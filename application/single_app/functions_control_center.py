@@ -58,7 +58,7 @@ def execute_control_center_refresh(manual_execution=False):
                 debug_print(f"🔄 [AUTO-REFRESH] Processing user {user_id}")
                 
                 # Force refresh of metrics for this user
-                enhanced_user = enhance_user_with_activity(user, force_refresh=True)
+                enhance_user_with_activity(user, force_refresh=True)
                 results['refreshed_users'] += 1
                 
             except Exception as user_error:
@@ -85,7 +85,7 @@ def execute_control_center_refresh(manual_execution=False):
                     debug_print(f"🔄 [AUTO-REFRESH] Processing group {group_id}")
                     
                     # Force refresh of metrics for this group
-                    enhanced_group = enhance_group_with_activity(group, force_refresh=True)
+                    enhance_group_with_activity(group, force_refresh=True)
                     results['refreshed_groups'] += 1
                     
                 except Exception as group_error:

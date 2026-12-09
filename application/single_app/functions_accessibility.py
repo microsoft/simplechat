@@ -97,7 +97,6 @@ MAX_PAGE_TAG_ITEMS = 120
 WORD_CHUNK_MIN_BUCKET_WORDS = 200
 WORD_CHUNK_BUCKET_DIVISOR = 12
 
-_ARTIFACT_PATTERN = re.compile(rb'/Artifact\b')
 _PPTX_SLIDE_XML_PATTERN = re.compile(r'^ppt/slides/slide(\d+)\.xml$', re.IGNORECASE)
 _PPTX_SLIDE_RELS_XML_PATTERN = re.compile(r'^ppt/slides/_rels/slide(\d+)\.xml\.rels$', re.IGNORECASE)
 _MANUAL_BULLET_PATTERN = re.compile(r'^\s*(?:[\u2022\u2023\u25E6\u2043\u2219\*\-\+]|(?:\d+|[a-zA-Z])[\.\)])\s+\S')

@@ -111,7 +111,6 @@ def read_front_matter(text: str) -> dict:
 def test_latest_release_docs_structure() -> bool:
     print("Testing latest-release documentation structure...")
 
-    config_content = read_text(CONFIG_FILE)
     index_content = read_text(LATEST_RELEASE_INDEX)
     release_data = yaml.safe_load(read_text(LATEST_RELEASE_DATA))
 

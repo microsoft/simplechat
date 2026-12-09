@@ -27,7 +27,8 @@ INLINE_TEX_FENCE_REGEX = re.compile(
 )
 CODE_FENCE_REGEX = re.compile(r"```[\s\S]*?```")
 DISPLAY_MATH_DOLLAR_REGEX = re.compile(r"\$\$([\s\S]+?)\$\$")
-DISPLAY_MATH_BRACKET_REGEX = re.compile(r"\\\[([\s\S]+?)\\\]")
+DISPLAY_MATH_BRACKET_OPEN = "\\["
+DISPLAY_MATH_BRACKET_CLOSE = "\\]"
 TEX_WRAPPER_STRIP_REGEX = re.compile(r"^(?:\$\$|\\\[|\\\(|\$)|(?:\$\$|\\\]|\\\)|\$)$")
 
 EXPORT_TEX_DPI = 200
@@ -72,8 +73,8 @@ def extract_tex_sources(content: str) -> list:
     ):
         for match in DISPLAY_MATH_DOLLAR_REGEX.finditer(segment):
             collect(match.group(1) or '')
-        for match in DISPLAY_MATH_BRACKET_REGEX.finditer(segment):
-            collect(match.group(1) or '')
+        for _, _, body in _iter_display_math_brackets(segment):
+            collect(body)
 
     return sources
 
@@ -104,7 +105,36 @@ def _replace_display_math(segment: str) -> str:
         return segment
 
     rendered_segment = DISPLAY_MATH_DOLLAR_REGEX.sub(_replace_tex_match, segment)
-    return DISPLAY_MATH_BRACKET_REGEX.sub(_replace_tex_match, rendered_segment)
+    rendered_parts = []
+    last_index = 0
+    for start, end, body in _iter_display_math_brackets(rendered_segment):
+        rendered_parts.append(rendered_segment[last_index:start])
+        rendered_parts.append(_build_export_tex_html(body) or rendered_segment[start:end])
+        last_index = end
+    rendered_parts.append(rendered_segment[last_index:])
+    return ''.join(rendered_parts)
+
+
+def _iter_display_math_brackets(text: str):
+    r"""Yield ``(start, end, body)`` for each ``\[ ... \]`` display math block.
+
+    Gives the same matches ``re.finditer`` gave for the earlier pattern ``\\\[([\s\S]+?)\\\]``:
+    from the leftmost ``\[``, the body runs to the first ``\]`` at least one character later.
+    Plain string searches replace that pattern, so text with many unclosed ``\[`` is scanned
+    once instead of once per opening.
+    """
+    position = 0
+    while True:
+        start = text.find(DISPLAY_MATH_BRACKET_OPEN, position)
+        if start < 0:
+            return
+        body_start = start + len(DISPLAY_MATH_BRACKET_OPEN)
+        close = text.find(DISPLAY_MATH_BRACKET_CLOSE, body_start + 1)
+        if close < 0:
+            return
+        end = close + len(DISPLAY_MATH_BRACKET_CLOSE)
+        yield start, end, text[body_start:close]
+        position = end
 
 
 def _replace_tex_fence_match(match: re.Match) -> str:

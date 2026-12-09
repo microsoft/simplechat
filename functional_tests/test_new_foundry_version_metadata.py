@@ -35,7 +35,6 @@ def test_new_foundry_version_metadata() -> None:
     runtime_path = ROOT / "application" / "single_app" / "foundry_agent_runtime.py"
     modal_js_path = ROOT / "application" / "single_app" / "static" / "js" / "agent_modal_stepper.js"
     modal_html_path = ROOT / "application" / "single_app" / "templates" / "_agent_modal.html"
-    config_path = ROOT / "application" / "single_app" / "config.py"
 
     assert_contains(runtime_path, '_extract_nested_version_value(item.get("versions"))')
     assert_contains(runtime_path, '_extract_nested_version_value(properties.get("versions"))')

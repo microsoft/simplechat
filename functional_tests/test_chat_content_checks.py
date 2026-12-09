@@ -31,7 +31,6 @@ from functions_chat_content_checks import (
     attach_chat_check,
     chat_content_form_updates,
     check_chat_content,
-    blocked_chat_payload,
     enabled_chat_scanners,
     evaluate_chat_content,
     prepare_checked_reply,

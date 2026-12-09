@@ -2,10 +2,12 @@
 # test_orchestration_claim_check.py
 """
 Functional test for the check of an answer claim by claim.
-Version: 1.0.51
+Version: 1.0.83
 Implemented in: 1.0.4; corrections from findings and the setting on by default in 1.0.8;
 server-numbered parts, items from the person's request, findings counted once, support by
-knowledge basis, every finding back to the answer step and emptied structures in 1.0.51
+knowledge basis, every finding back to the answer step and emptied structures in 1.0.51;
+a contradicted claim delivered with the difference stated, and a first-column cell's row, in
+1.0.83
 Checker stand-in returns an aspect from: 1.0.6
 
 This test ensures that the server divides an answer into numbered parts by the grammar of
@@ -171,7 +173,8 @@ def test_the_server_numbers_the_parts_of_the_answer():
         ("u5", "[[chart:abc123]]", {"placed": "chart"}, 4),
         ("u6", "Firm", {"table_header": True}, 5),
         ("u7", "Count", {"table_header": True}, 6),
-        ("u8", "Acme Foods", {"column": "Firm"}, 7),
+        # A cell of the first column is named by its row's number (from 1.0.83).
+        ("u8", "Acme Foods", {"column": "Firm", "row_number": 1}, 7),
         ("u9", "5 (Source: recalls.csv, Page: 1) [#doc_1]", {"column": "Count", "row": "Acme Foods"}, 8),
         # A citation marker states nothing, and a list item of nothing else is no part.
         ("u10", "The file covers 2025 only.", None, 9),
@@ -267,7 +270,12 @@ def test_each_kind_of_claim_is_decided_by_its_own_rule():
     }, too_large_above=1))
     assert requirements["supported_claims"]["status"] == "conflicting"
     assert requirements["supported_claims"]["evidence_refs"] == ["memo"]
-    assert requirements["supported_claims"]["shown"] == f'{claims.SHOWN_CONTRADICTED}: "{SIGNED}".'
+    # The difference is stated on its own line, in the answer's words and the source's, and what
+    # could not be confirmed beside it is still shown: before 1.0.83 a difference hid it.
+    assert requirements["supported_claims"]["differences"] == [
+        f'The answer says "{SIGNED}"; a source says "The source says otherwise.".',
+    ]
+    assert requirements["supported_claims"]["shown"] == f'{claims.SHOWN_UNSUPPORTED}: "{IN_FORCE}".'
     assert [finding for finding in record["findings"] if finding["kind"] == "contradicted"] == [{
         "kind": "contradicted", "part": "u1", "sentence": SIGNED, "claim_kind": "source",
         "pieces": ["memo"], "source_wording": "The source says otherwise.",
@@ -585,7 +593,7 @@ def test_every_finding_goes_back_to_the_answer_step():
     print("Test passed!")
 
 
-def test_only_a_contradicted_claim_withholds_an_answer():
+def test_no_finding_of_the_claim_check_withholds_an_answer():
     print("Testing which findings withhold an answer...")
     # Without an answer step to act, the findings are reported with the answer.
     answer, state = _check(Model(verdicts={"u1": {"contract_file": "supports"}}))
@@ -607,9 +615,15 @@ def test_only_a_contradicted_claim_withholds_an_answer():
     assert completeness.answer_deliverable_with_gaps(state) is True
     report = {**completeness.public_completeness_report(state), "delivered_with_gaps": True}
     assert completeness.unmet_requirements_note([report]).endswith(f'- {claims.SHOWN_MISSING}: "What is it worth?".')
-    # A claim a source contradicts withholds it.
+    # A claim a source contradicts is delivered too, with the difference stated as information
+    # before what could not be confirmed (decided 2026-12-07, from 1.0.83; before, it withheld it).
     _answer, state = _check(Model(verdicts={"u1": {"memo": "contradicts"}, "u2": {"contract_file": "supports"}}))
-    assert state["status"] == "incomplete" and completeness.answer_deliverable_with_gaps(state) is False
+    assert state["status"] == "incomplete" and completeness.answer_deliverable_with_gaps(state) is True
+    report = {**completeness.public_completeness_report(state), "delivered_with_gaps": True}
+    assert completeness.unmet_requirements_note([report]) == (
+        f'{completeness.DIFFERENCES_NOTE_HEADING}\n- The answer says "{SIGNED}"; a source says "The source says otherwise.".'
+        f'\n\n{completeness.UNMET_NOTE_HEADING}\n- {claims.SHOWN_UNSUPPORTED}: "{IN_FORCE}".'
+    )
     # Under the check made on the whole answer an unsupported claim still withholds it.
     whole = {"status": "incomplete", "deterministic_status": "passed", "candidate": ANSWER, "policy": {}, "attempts": [{
         "candidate_sha256": completeness._digest(ANSWER),

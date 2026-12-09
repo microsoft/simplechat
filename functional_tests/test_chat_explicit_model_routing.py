@@ -61,6 +61,9 @@ def load_chat_functions(settings, personal_endpoints=None, group_endpoints=None)
         "get_user_settings": lambda user_id: user_settings,
         "_ensure_public_chat_workspace_visible": lambda *args: None,
         "sanitize_settings_for_user": copy.deepcopy,
+        # Documents readiness has its own tests; this page renders with it either way.
+        "documents_available": lambda settings: True,
+        "documents_unavailable_message": lambda settings: "",
         "get_ai_notice_config": lambda settings: {},
         "is_ai_notice_dismissed": lambda *args: False,
         "session": {"user": {"roles": []}},

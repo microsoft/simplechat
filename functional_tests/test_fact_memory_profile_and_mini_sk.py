@@ -12,7 +12,6 @@ facts, and the profile route exposes typed CRUD endpoints.
 import ast
 import copy
 import logging
-import re
 import os
 import types
 import uuid

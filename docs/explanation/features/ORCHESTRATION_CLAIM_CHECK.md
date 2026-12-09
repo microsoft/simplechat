@@ -1,13 +1,17 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.56
+Version: 1.0.96
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
 every finding goes back to the answer step, a correction may not empty a structure, a correction
 replies as an object, and only a contradiction withholds an answer); 1.0.56 (content fields of a
 structured output, proposals, statements about the run's own work, delivered outputs and parts
-written for the reader as providing items)
+written for the reader as providing items); 1.0.83 (a contradiction is delivered with the
+difference stated, a proposal is not asked of the evidence, a statement about the run's own work
+is asked with the results the step reads, a cell is named by its column and row, and an item
+stated as not found in part is met by a stated gap); 1.0.96 (a page of the public web stands for
+a claim only when it states it of what the claim names, or a piece links the two)
 
 ## Overview
 
@@ -48,6 +52,21 @@ History:
   plan steps, their states and the files it made). The items call is given the images, charts
   and files the run delivers with the answer, and an item one of them provides is provided. A
   part labeled `address` keeps the items it provides.
+- 1.0.83 acted on test run 18
+  ([ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md](../fixes/ORCHESTRATION_CONTRADICTIONS_DELIVERED_FIX.md)).
+  By the project owner's decision of 2026-12-07 a contradiction is not a failure: the answer is
+  delivered, and its note states each difference as information. A proposal is not asked of the
+  evidence. A `work` statement is asked with the run's record, which now names what each step
+  reads and the file each render step makes, and with the results the answer step reads. A value
+  of a records output is named by its column and row. After test run 18A, a requested item the
+  answer says, in whole or in part, that what was gathered does not hold is met by a stated gap,
+  so Gather Again sees it.
+- 1.0.96 acted on test run 19
+  ([ORCHESTRATION_GATHER_AGAIN_NEW_GATHER_FIX.md](../fixes/ORCHESTRATION_GATHER_AGAIN_NEW_GATHER_FIX.md)).
+  A forecast page for a town supported "the forecast for the exercise area", a place only the
+  person's documents named, and nothing linked the two. A verdict that rests on a page of the
+  public web now says whether the page states it of what the claim names, or which piece links
+  them.
 
 Dependencies: the answer check (`enable_chat_orchestration_completeness_check`).
 
@@ -69,7 +88,8 @@ questions about them. Nothing is copied by a model.
 
 - A fenced block is one part, with `{"fenced": info}`.
 - Each table cell is a part. A header cell has `{"table_header": true}`; a body cell has its
-  column and row.
+  column and its row's first cell. A cell of the first column has its row's number instead
+  (from 1.0.83), so its own value is not repeated as its row.
 - Each heading is a part.
 - Each sentence of a paragraph line or a list item is a part.
 - A token the server replaces with a chart or an image (`[[chart:...]]`, `[[image:...]]`, and a
@@ -77,6 +97,11 @@ questions about them. Nothing is copied by a model.
   provides what it shows and is not asked about.
 - A JSON answer (records or structured values) is divided at its values, each with its path. A
   text value is divided as Markdown.
+- A value of a records output also has its column and its row (from 1.0.83). The column is the
+  declared column name, which is the CSV header. The row is named by the value of its key
+  column: the first declared column whose values are present, scalar and distinct in every row.
+  A cell of the key column, and every cell of rows that have no key column, is named by its
+  row's number.
 - The server's own citation markers (`(Source: ...) [#...]`, `[#...]`) and HTML tags are not
   parts. Text the server wrote into the answer, such as a native audit table, holds no part.
 
@@ -90,11 +115,22 @@ to the person is the server's: the person's own words, or else the deliverables'
 from the approved plan. At most 60 items.
 
 **The labels.** A role is a kind of claim (`source`, `absence`, `conclusion`, `context`,
-`general`), a part that states nothing (`heading`, `connective`, `citation`, `address`),
-`continuation` (the rest of the part before it, in the same block, which the numbering divided)
-or `placed`. The reply's format names every part of its call, so a reply that leaves one out
-does not match the format. A conclusion rests on the claims that hold the parts it names; a
-part that is no claim's is left out and counted (`rests_on_dropped_count`).
+`general`, and from 1.0.56 `proposal`, the answer's own recommendation, and `work`, a statement
+about what the run itself did), a part that states nothing (`heading`, `connective`,
+`citation`, `address`), `continuation` (the rest of the part before it, in the same block,
+which the numbering divided) or `placed`. The reply's format names every part of its call, so a
+reply that leaves one out does not match the format. A conclusion or a proposal rests on the
+claims that hold the parts it names; a part that is no claim's is left out and counted
+(`rests_on_dropped_count`).
+
+**Who is asked what.** A proposal is not asked of the evidence (from 1.0.83): no source states
+the answer's own recommendation, and none states otherwise. A `work` statement is asked with the
+run's record and the results the answer step reads, which are the run's own outputs (from 1.0.83;
+from 1.0.56 with the record alone). The record lists every step of the approved plan in order,
+with its state, what it reads (a result by the name of its piece, another step's output, or a
+result an earlier turn made) and the file a render step makes, whether or not it has run; and the
+files the run has made so far. Every other claim is asked with the evidence, which does not hold
+the run's record.
 
 **The evidence.** All the evidence is given to one call. A call whose input does not fit the
 model is divided in two and asked again, down to one piece. A single piece that does not fit is
@@ -110,6 +146,18 @@ verdict of its piece. Nothing is left out. Only a part that cannot be divided an
 ends the check as one that could not be made. At most 24 evidence calls are made for one check;
 a check that would need more ends as one that could not be made (`completeness_context_limit`,
 rule `evidence_call_limit`).
+
+**Pages of the public web** (from 1.0.96). A piece produced by `web_search`, `url_fetch` or
+`deep_research` (`public_web_results` in the registry) is a page of the public web, named by the
+capability that produced it and never by its content. A call that holds one names it in
+`web_pieces`, adds `WEB_PIECES_POLICY` to its policy, and asks two more fields of every verdict:
+`same_subject`, whether the page states it of the very place, organization, person, event or
+thing the claim names, and `link`, the piece of the call that states that what the page is about
+is what the claim names, or an empty string. A verdict of supports or contradicts on a page with
+`same_subject` false and no other piece as its link is silent, and the page is kept as
+`unlinked`: such a page knows nothing of the person's own material, and does not bear on the
+claim. An unsupported claim's finding names its `unlinked` pages, and the answer step is told
+what they are. A call with no page of the web is asked as before, with the same schema.
 
 **Every reply is checked.** Every part must have a label, a continuation must follow the part
 before it in the same block, every claim must have a verdict, and a verdict must name a piece of
@@ -133,6 +181,11 @@ knowledge basis decides which kinds of claim need a supporting piece:
 - A claim that the sources do not contain something holds unless a piece contains it.
 - A conclusion holds when a piece states it, or when it follows from the claims it rests on and
   those hold. One that rests on nothing holds unless general knowledge needs a piece.
+- A proposal holds when it follows from the claims it rests on and those hold. One that rests on
+  nothing holds under every basis (from 1.0.83; before, it was unsupported under a sources-only
+  basis, so every record an answer listed to request was shown as unconfirmed).
+- A `work` statement needs a supporting piece of the run's record or of the results the step
+  reads, under every basis.
 
 A requested item is met when a part of the answer addresses it: a claim, or a chart or image the
 answer places. Whether that claim holds is the claims' requirement. So a claim that does not
@@ -155,20 +208,47 @@ counted as unsupported and its item as missing).
   followed by the person's own words or the answer's, never the planner's instruction.
   - "Part of what you asked for may not be covered: "When does it renew?"."
   - "Some statements could not be confirmed against the sources: "The supplier is Northwind."."
-    A table cell is named with its column and row. A fenced block is named as "a chart, diagram
-    or code block in the answer".
-  - "A source states otherwise than: ...".
-- With Gather Again on, an item that every claim addressing it only states as not found is
-  reported as met by stating a gap.
+    A table cell or a value of a records output is named with its column and row, as
+    `"prior-reviewer-request-signed-closure" (record_id, row 4)`. A fenced block is named as "a
+    chart, diagram or code block in the answer".
+- From 1.0.83 a requirement with contradicted claims also carries `differences`, one line per
+  contradicted claim: what the answer says, in its place, and the words of the piece that states
+  otherwise, as `The answer says "Open" (status, FE-S2); a source says "FE-S2 closed on 3
+  March.".` A `work` statement names the run's record ("this run's record shows"), and a piece
+  that gave no words "says otherwise". `shown` holds only what could not be confirmed, so a
+  requirement with both kinds of finding carries both. The status stays `conflicting`.
+- With Gather Again on, an item is reported as met by stating a gap when a claim that addresses
+  it says what was gathered does not hold something, and that claim holds. Other claims may give
+  part of the item (from 1.0.83; before, every claim addressing it had to state it as not found,
+  so one figure given beside two not found was met by the answer). The requirement's reason
+  quotes those statements with their places, and the planner is given it. An absence claim that
+  addresses no requested item is not a stated gap, and one a piece contradicts is a difference.
+  This is read from the labels, the items each claim addresses and the verdicts, never from the
+  wording.
 
 ### Which findings withhold an answer
 
-From 1.0.51, by the project owner's decision, under the check made claim by claim only a claim a
-source contradicts withholds an answer. An answer whose check left only missing items,
-unsupported claims or uncertain requirements is delivered with the caveat after it ("A final
-check of this answer could not confirm all of it:" and one line per requirement). Under the
-check made on the whole answer, missing and uncertain requirements are delivered as before, and
-an unsupported or conflicting one withholds the answer.
+From 1.0.83, by the project owner's decision of 2026-12-07, no content finding of the check made
+claim by claim withholds an answer: a contradiction is not a failure. Every finding still goes
+back to the answer step, within the correction allowance. When a contradiction remains, the
+check ends `incomplete`, the answer is delivered in the same attempt, the step does not fail and
+no further attempt starts. From 1.0.51 to 1.0.82 a claim a source contradicted withheld the
+answer, and the attempt that started next checked the same answer again.
+
+The note after a delivered answer has two parts, and neither says the answer failed:
+
+1. The differences, under "A final check found where this answer differs from what it was
+   written from:", one line each.
+2. What could not be confirmed, under "A final check of this answer could not confirm all of
+   it:", one line per requirement, as from 1.0.51.
+
+Each part holds at most 8 lines of at most 400 characters. Past 8 differences, the eighth line
+counts the rest ("And 3 more differences."). The delivered log counts them
+(`difference_count`).
+
+Under the check made on the whole answer, missing and uncertain requirements are delivered as
+before, and an unsupported or conflicting one withholds the answer. A broken format withholds an
+answer under either check.
 
 A retained final answer (a report a step other than the answer step wrote) is delivered with its
 caveat under the rule of the check that was made, as an answer the answer step wrote is. Before
@@ -220,9 +300,11 @@ evidence, which removed what it could not confirm and left empty tables, charts 
   the same by digest. For a conclusion, the claims it rests on must not have changed either.
   Only new or reworded claims are asked again. A wording the earlier check held twice is asked
   again.
-- A check record saved under an earlier version of the check (1.0.4 to 1.0.38) is neither
-  resumed nor carried, and items listed by an earlier version are listed again from the
-  request.
+- A proposal, which has no verdicts, keeps its judgment while it and the claims it rests on are
+  unchanged (from 1.0.83).
+- A check record saved under an earlier version of the check (before 1.0.96, version 5 or
+  lower) is neither resumed nor carried, and items listed by an earlier version are listed again
+  from the request.
 
 ### The answer step in as many calls as its inputs need
 
@@ -317,7 +399,8 @@ Added to records that are always sent:
 
 - **`Answer check did not pass.`** (item 25): `checked_by_claims` and the findings by kind.
 - **`Answer delivered with unmet requirements stated.`**: from 1.0.51 also for a retained final
-  answer (`retained_final_answer`).
+  answer (`retained_final_answer`); from 1.0.83 with `difference_count`, the differences its note
+  states.
 - **`Task completeness verification unavailable.`** and **`Retained final-answer verification
   unavailable.`**: `validation_rule` names why a check made claim by claim could not be made
   (`input_too_large`, `evidence_call_limit`, `unit_limit`, or the rule a reply broke, such as
@@ -370,17 +453,34 @@ the correction and the answer step that existed before.
   text the server wrote, JSON, the request), the four calls, each rule by kind and knowledge
   basis, items from the request and the plan and never the instruction, evidence divided into
   calls, a check entered again, every kind of reply the check cannot use, an item only stated as
-  absent, emptied structures, every finding to the answer step, which findings withhold an
-  answer, an emptied structure returned once and then set aside, the reply object, and the
-  setting.
+  absent, emptied structures, every finding to the answer step, that no finding of the check
+  made claim by claim withholds an answer while the whole-answer check still does, an emptied
+  structure returned once and then set aside, the reply object, and the setting.
+- `functional_tests/test_orchestration_contradictions_delivered.py` (10 tests, 1.0.83): a full
+  turn whose only finding is a contradiction, delivered in the same attempt with the difference
+  stated after one correction round; a full turn whose statement about the file a later step
+  makes is asked with the run's record and the result the answer step reads; the note's two
+  parts; records cells and first-column table cells named by column and row; proposals not
+  asked of the evidence, a conclusion still asked, and a proposal's judgment carried; and the
+  reads and files of the run's record.
+- `functional_tests/test_orchestration_stated_gaps_gather_again.py` (6 tests, 1.0.83): an item
+  stated as not found in part is met by a stated gap, with the statements as its reason, and a
+  coverage remark or a contradicted statement is not; which checks give their stated gaps; and
+  full turns whose answer states a gap and differs from a source, held and then delivered with
+  the difference, or delivered at once with the skip recorded.
+- `functional_tests/test_orchestration_gather_again_new_gather.py` (1.0.96): a page of the
+  public web that states a claim of something else with nothing linking it, a linked page, a page
+  of the same subject, a contradiction from an unlinked page, evidence with no page of the web,
+  the strict reading of the new fields, and which inputs are pages of the web, by producer.
 - `functional_tests/test_orchestration_answer_redesign.py` (20 tests): what the answer step is
   given for each kind of finding, a missing item, a finding that comes back unchanged, a
   retained final answer, a broken format, every part numbered and labeled, a labels reply that
   leaves a part out, evidence divided by its structure, the evidence-call ceiling, carried
   verdicts, the gathering rules, an answer written from gathered statements through the compose
   step (its check asks the original inputs, and the writing again is given its finding and
-  replies as an object), a contradicted answer withheld and an unsupported one delivered with
-  its caveat, an input that cannot be divided, a writing that reaches its ceiling of gathering
+  replies as an object), a contradicted answer delivered with the difference stated (withheld
+  before 1.0.83) and an unsupported one delivered with its caveat, an input that cannot be
+  divided, a writing that reaches its ceiling of gathering
   calls, each new log field reaching telemetry as its value, image tokens, and the setting's
   default.
 - `functional_tests/test_orchestration_workflow_proposal_answer_outcome.py`: a proposal reaches
@@ -410,3 +510,7 @@ Limitations:
   calls.
 - A retained final answer is never corrected.
 - Inputs that need more than 24 gathering calls are found out only by making the 24 calls.
+- A conclusion the answer draws about its own content, such as a priority it assigns, is still
+  judged for following from what it rests on, and can be found not to follow.
+- A structured output whose schema marks no content field is content throughout, so its values
+  have a path but no column or row.

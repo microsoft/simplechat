@@ -1076,23 +1076,95 @@ def _check_window(step, require, where):
         }, measure_index=index, **where)
 
 
+RULE_FIELDS_BROKEN = (
+    "A rule the sources do not define names the output fields it leaves without a value; "
+    "each is a field the output writes and may hold no value."
+)
+# The expression of an output field that holds no value: a literal null (from 1.0.88).
+EXPRESSION_FOR_NO_VALUE = {"value": None}
+
+
+def _written_fields(output):
+    """The output's written fields by name, read from a program as written or normalized."""
+    fields = output.get("fields") if isinstance(output, dict) else None
+    if not isinstance(fields, list):
+        return {}
+    return {
+        field["name"]: field for field in fields
+        if isinstance(field, dict) and isinstance(field.get("name"), str)
+    }
+
+
+def _rule_field_gap(rule, fields):
+    """The fields one stated rule names that the output does not write, and those it declares never empty."""
+    named = rule.get("fields")
+    named = [name for name in named if isinstance(name, str)] if isinstance(named, list) else []
+    unknown = [name for name in named if name not in fields]
+    refused = [name for name in named if name in fields and fields[name].get("nullable") is False]
+    return unknown, refused
+
+
+def _rule_gap_entry(rule, unknown, refused):
+    """Which fields one stated rule names that its program cannot leave without a value."""
+    return {
+        "rule": rule["name"],
+        **({"fields_the_output_does_not_write": unknown[:MODEL_FEEDBACK_MAX_NAMES]} if unknown else {}),
+        **({"fields_declared_nullable_false": refused[:MODEL_FEEDBACK_MAX_NAMES]} if refused else {}),
+    }
+
+
+def _rule_fields_feedback(rule, unknown, refused, fields):
+    return {
+        **_rule_gap_entry(rule, unknown, refused),
+        # What the output does write, and how a field it writes holds no value (from 1.0.88).
+        "fields_the_output_writes": list(fields)[:MODEL_FEEDBACK_MAX_NAMES],
+        "expression_for_no_value": deepcopy(EXPRESSION_FOR_NO_VALUE),
+        "rule_broken": RULE_FIELDS_BROKEN,
+    }
+
+
 def _check_rules_not_defined(spec, require):
     """Each stated missing rule names output fields the program writes, which may hold no value."""
-    fields = {
-        field["name"]: field for field in spec["output"].get("fields") or () if isinstance(field, dict)
-    }
+    fields = _written_fields(spec["output"])
     for index, rule in enumerate(spec.get("rules_not_defined") or ()):
-        unknown = [name for name in rule["fields"] if name not in fields]
-        refused = [name for name in rule["fields"] if name in fields and fields[name].get("nullable") is False]
-        require(not unknown and not refused, check="rule_fields", feedback={
-            "rule": rule["name"],
-            **({"fields_the_output_does_not_write": unknown[:MODEL_FEEDBACK_MAX_NAMES]} if unknown else {}),
-            **({"fields_declared_nullable_false": refused[:MODEL_FEEDBACK_MAX_NAMES]} if refused else {}),
-            "rule_broken": (
-                "A rule the sources do not define names the output fields it leaves without a value; "
-                "each is a field the output writes and may hold no value."
-            ),
-        }, value_index=index)
+        unknown, refused = _rule_field_gap(rule, fields)
+        require(
+            not unknown and not refused, check="rule_fields",
+            feedback=_rule_fields_feedback(rule, unknown, refused, fields), value_index=index,
+        )
+
+
+def relational_rule_fields_gap(program):
+    """What a program, as its author wrote it, states about rules its sources do not define.
+
+    The rules its ``rules_not_defined`` names, the fields its output writes, and each rule
+    that meets the ``rule_fields`` finding with the fields it names that the output cannot leave
+    without a value. What the output writes and how a field holds no value are said once, not
+    for each rule: the result is kept with every finding of the step. Read without normalizing,
+    so a program that fails another check still says this (from 1.0.88): an author that states
+    a rule again is given what its last program lacks to state it.
+    """
+    if not isinstance(program, dict):
+        return {"written": False}
+    fields = _written_fields(program.get("output"))
+    stated = program.get("rules_not_defined")
+    rules = [
+        rule for rule in stated if isinstance(rule, dict) and isinstance(rule.get("name"), str)
+    ] if isinstance(stated, list) else []
+    gaps = []
+    for rule in rules:
+        unknown, refused = _rule_field_gap(rule, fields)
+        if unknown or refused:
+            gaps.append(_rule_gap_entry(rule, unknown, refused))
+    return {
+        "written": True,
+        "rules_not_defined": [rule["name"] for rule in rules][:MODEL_FEEDBACK_MAX_NAMES],
+        "fields_the_output_writes": list(fields)[:MODEL_FEEDBACK_MAX_NAMES],
+        "rule_fields_gap": gaps[:MODEL_FEEDBACK_MAX_NAMES],
+        **({
+            "expression_for_no_value": deepcopy(EXPRESSION_FOR_NO_VALUE), "rule_broken": RULE_FIELDS_BROKEN,
+        } if gaps else {}),
+    }
 
 
 def _check_date_formats(dataset, require, fail):
@@ -1212,6 +1284,9 @@ class _Budget:
         self.bytes = 0
         # Aliases and step ids, and the running step's position, only to describe a missing column.
         self.prefixes = frozenset()
+        # Each step's operation and each table evaluated so far, for the same (from 1.0.88).
+        self.steps = {}
+        self.tables = {}
         # The dataset aliases alone: where a column's date format can be declared.
         self.datasets = frozenset()
         self.position = None
@@ -1255,24 +1330,82 @@ def _column_category(name, columns, prefixes):
     return "prefix_not_in_input"
 
 
-def _missing_columns_error(columns, requested, role, prefixes, where):
-    """The failure for requested names a table does not have, or None when it has them all."""
+def _prefix_of(column):
+    return column.split(".", 1)[0]
+
+
+def _prefix_facts(prefix, steps, tables):
+    """What one prefix of the program names, for a column the step's input does not hold.
+
+    A dataset alias names its own columns. A step id names only the columns that step adds:
+    filter, sort, top_n, distinct and a join keep their inputs' names. So a step's output is
+    read by its id as an input, and its columns by the prefixes they hold, which are listed
+    when the step's output is known at this point of the program.
+    """
+    if prefix not in steps:
+        return {"prefix": prefix, "is": "dataset"}
+    facts = {"prefix": prefix, "is": "step", "op": steps[prefix]}
+    table = tables.get(prefix)
+    columns = getattr(table, "columns", table)
+    if columns is None:
+        facts["output_known"] = False
+        return facts
+    facts["its_output_columns_are_named"] = sorted({_prefix_of(column) for column in columns})[:MODEL_FEEDBACK_MAX_NAMES]
+    facts["columns_named_by_this_step"] = [
+        column for column in columns if _prefix_of(column) == prefix
+    ][:MODEL_FEEDBACK_MAX_NAMES]
+    return facts
+
+
+def _missing_columns_error(columns, requested, role, prefixes, where, steps=None, tables=None):
+    """The failure for requested names a table does not have, or None when it has them all.
+
+    ``steps`` maps each step id to its operation and ``tables`` each dataset and step to its
+    columns, where known. From 1.0.88 a name whose prefix is the program's own but not one this
+    input holds (``prefix_not_in_input``) is answered with the prefixes the input holds, what
+    that prefix names, and the input's columns of the same name. In run 18 one program read
+    ``sep_posted.program`` and nine more such names from a join of two filter steps, whose
+    columns kept their datasets' prefixes; each finding listed the input's columns and nothing
+    of why. Every missing name is described, not only the first.
+    """
     available = set(columns)
     missing = [name for name in requested if name not in available]
     if not missing:
         return None
-    return TabularRelationalError("relational_column_missing", detail={
-        "check": "column_missing", "role": role, "missing_count": len(missing),
-        "category": _column_category(missing[0], columns, prefixes), **where,
-    }, feedback={
+    categories = {name: _column_category(name, columns, prefixes) for name in missing}
+    feedback = {
         "missing_columns": missing[:MODEL_FEEDBACK_MAX_NAMES],
         "available_columns": list(columns)[:MODEL_FEEDBACK_MAX_NAMES],
-    })
+    }
+    if len(set(categories.values())) > 1:
+        feedback["missing_column_categories"] = {
+            name: categories[name] for name in missing[:MODEL_FEEDBACK_MAX_NAMES]
+        }
+    if {"prefix_not_in_input", "unknown_prefix"} & set(categories.values()):
+        feedback["prefixes_in_input"] = sorted({_prefix_of(column) for column in columns})[:MODEL_FEEDBACK_MAX_NAMES]
+    elsewhere = [name for name in missing if categories[name] == "prefix_not_in_input"]
+    if elsewhere:
+        named = list(dict.fromkeys(_prefix_of(name) for name in elsewhere))
+        feedback["prefixes_not_in_input"] = [
+            _prefix_facts(prefix, steps or {}, tables or {}) for prefix in named[:MODEL_FEEDBACK_MAX_NAMES]
+        ]
+        same = {}
+        for name in elsewhere[:MODEL_FEEDBACK_MAX_NAMES]:
+            header = name.split(".", 1)[1]
+            found = [column for column in columns if column.split(".", 1)[1] == header]
+            if found:
+                same[name] = found[:MODEL_FEEDBACK_MAX_NAMES]
+        if same:
+            feedback["same_name_in_input"] = same
+    return TabularRelationalError("relational_column_missing", detail={
+        "check": "column_missing", "role": role, "missing_count": len(missing),
+        "category": categories[missing[0]], **where,
+    }, feedback=feedback)
 
 
 def _require_columns(columns, requested, role, budget, step):
     where = {"step_op": step["op"], **({} if budget.position is None else {"step_index": budget.position})}
-    error = _missing_columns_error(columns, requested, role, budget.prefixes, where)
+    error = _missing_columns_error(columns, requested, role, budget.prefixes, where, budget.steps, budget.tables)
     if error is not None:
         raise error
 
@@ -1447,6 +1580,31 @@ def _require_column_keys(rows, column, role):
         })
 
 
+# How many colliding interval pairs an effective_interval_overlap finding names (from 1.0.95),
+# and how many characters of one key cell it gives.
+EFFECTIVE_INTERVAL_COLLISIONS_MAX = 5
+FEEDBACK_CELL_CHARS = 80
+
+
+def _feedback_cell(value):
+    """One key cell for its program's author: text cut to FEEDBACK_CELL_CHARS, a number as it is."""
+    if is_no_value(value):
+        return None
+    if type(value) in (int, float, bool):
+        return value
+    return str(value)[:FEEDBACK_CELL_CHARS]
+
+
+def _interval_row(position, interval):
+    """A right row of an effective join: its position and the interval it holds."""
+    start, end = interval
+    return {
+        "right_row_position": position,
+        "start": start.isoformat() if hasattr(start, "isoformat") else str(start),
+        "end": None if end is None else end.isoformat() if hasattr(end, "isoformat") else str(end),
+    }
+
+
 def _join(step, left, right, budget):
     left_keys = [item["left"] for item in step["on"]]
     right_keys = [item["right"] for item in step["on"]]
@@ -1530,18 +1688,44 @@ def _join(step, left, right, budget):
         # Counted for the whole join and by the way two intervals collide (from 0.261.549).
         # Before, the finding gave a step number only; an author told it twice had nothing
         # to correct it with, and the step ended (run 12, FEMA-02).
+        #
+        # From 1.0.95 it also names the colliding right rows: each pair's key values and both
+        # rows' start, end and position, for the first EFFECTIVE_INTERVAL_COLLISIONS_MAX pairs.
+        # With counts alone, an author in run 19 (TRE-14) could not tell which rate rows to
+        # filter or which interval to close, and stated an unrelated rule again instead.
         keys_overlapping = touching = overlapping = open_ended = 0
+        collisions = []
         for group in index.values():
-            ordered = sorted((intervals[position] for position, _row in group), key=lambda item: item[0])
+            ordered = sorted(
+                ((intervals[position], position, row) for position, row in group),
+                key=lambda item: (item[0][0], item[1]),
+            )
             collides = False
-            for previous, current in zip(ordered, ordered[1:]):
+            for (previous, previous_position, previous_row), (current, current_position, _current_row) in zip(
+                ordered, ordered[1:],
+            ):
+                how = None
                 if previous[1] is None:
-                    open_ended, collides = open_ended + 1, True
+                    open_ended, how = open_ended + 1, "one_has_no_end_and_another_follows"
                 elif previous[1] == current[0]:
                     if effective["end_inclusive"]:
-                        touching, collides = touching + 1, True
+                        touching, how = touching + 1, "one_ends_on_the_date_the_next_starts"
                 elif previous[1] > current[0]:
-                    overlapping, collides = overlapping + 1, True
+                    overlapping, how = overlapping + 1, "one_ends_after_the_next_starts"
+                if how is None:
+                    continue
+                collides = True
+                if len(collisions) < EFFECTIVE_INTERVAL_COLLISIONS_MAX:
+                    collisions.append({
+                        "right_key_values": {
+                            column: _feedback_cell(previous_row.values[column]) for column in right_keys
+                        },
+                        "how": how,
+                        "rows": [
+                            _interval_row(previous_position, previous),
+                            _interval_row(current_position, current),
+                        ],
+                    })
             keys_overlapping += collides
         if keys_overlapping:
             raise TabularRelationalError("relational_match_ambiguous", detail={
@@ -1559,6 +1743,9 @@ def _join(step, left, right, budget):
                     "one_ends_after_the_next_starts": overlapping,
                     "one_has_no_end_and_another_follows": open_ended,
                 },
+                "colliding_right_rows": collisions,
+                "colliding_pairs_not_listed": touching + overlapping + open_ended - len(collisions),
+                "right_row_position_is": "the row's position in the join's right input, counted from 0",
             })
     used = defaultdict(int)
     rows = []
@@ -3134,6 +3321,7 @@ def check_relational_columns(spec, headers, *, findings=None):
     prefixes = (
         frozenset(item["alias"] for item in spec["datasets"]) | frozenset(step["id"] for step in spec["steps"])
     )
+    operations = {step["id"]: step["op"] for step in spec["steps"]}
 
     def fail(error):
         if findings is None:
@@ -3141,7 +3329,7 @@ def check_relational_columns(spec, headers, *, findings=None):
         findings.append(error)
 
     def require(columns, requested, role, where):
-        error = _missing_columns_error(columns, requested, role, prefixes, where)
+        error = _missing_columns_error(columns, requested, role, prefixes, where, operations, tables)
         if error is not None:
             fail(error)
 
@@ -3325,7 +3513,7 @@ def check_relational_columns(spec, headers, *, findings=None):
         try:
             check_output()
         except (TabularRelationalError, TabularTransformationSpecError):
-            pass
+            pass  # The check only records findings here; findings already hold the failure.
         return
     check_output()
 
@@ -3801,7 +3989,9 @@ def calculate_relational_sources(
         frozenset(item["alias"] for item in spec["datasets"]) | frozenset(step["id"] for step in spec["steps"])
     )
     budget.datasets = frozenset(item["alias"] for item in spec["datasets"])
+    budget.steps = {step["id"]: step["op"] for step in spec["steps"]}
     tables = {}
+    budget.tables = tables
     sources = []
     total_rows = 0
     for selected in spec["datasets"]:

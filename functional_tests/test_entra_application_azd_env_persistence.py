@@ -40,7 +40,6 @@ def test_entra_application_azd_env_persistence() -> bool:
 
     script_content = SCRIPT_PATH.read_text(encoding="utf-8")
     parameters_content = PARAMETERS_PATH.read_text(encoding="utf-8")
-    config_content = CONFIG_PATH.read_text(encoding="utf-8")
     fix_doc_content = FIX_DOC_PATH.read_text(encoding="utf-8")
 
     require_contains(script_content, "[string]$AzdEnvironmentName", "azd environment override parameter")

@@ -84,6 +84,8 @@ from functions_debug import *
 from functions_activity_logging import log_document_upload
 from flask import current_app, g
 from swagger_wrapper import swagger_route, get_auth_security
+from functions_document_readiness import documents_ready_required
+from functions_route_errors import log_route_exception
 
 
 PENDING_GENERATED_ARTIFACT_NOTIFICATION_TYPES = [
@@ -624,6 +626,7 @@ def register_route_backend_group_documents(bp):
     @login_required
     @user_required
     @enabled_required("enable_group_workspaces")
+    @documents_ready_required
     @_group_document_management_boundary
     def api_scoped_group_document_upload(group_id):
         _group_management_query()
@@ -803,6 +806,7 @@ def register_route_backend_group_documents(bp):
     @login_required
     @user_required
     @enabled_required("enable_group_workspaces")
+    @documents_ready_required
     def api_upload_group_document():
         """
         Upload one or more documents to the currently active group.
@@ -858,10 +862,11 @@ def register_route_backend_group_documents(bp):
 
             try:
                 with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp_file:
-                    file.save(tmp_file.name)
                     temp_file_path = tmp_file.name
+                    file.save(tmp_file.name)
             except Exception as e:
-                upload_errors.append(f"Failed to save temporary file for {original_filename}: {e}")
+                log_route_exception('api_upload_group_document', e)
+                upload_errors.append(f"Failed to save temporary file for {original_filename}.")
                 if temp_file_path and os.path.exists(temp_file_path):
                     os.remove(temp_file_path)
                 continue
@@ -891,7 +896,7 @@ def register_route_backend_group_documents(bp):
                     original_filename=original_filename,
                     group_id=active_group_id,
                 )
-                future = current_app.extensions['executor'].submit_stored(
+                current_app.extensions['executor'].submit_stored(
                     parent_document_id,
                     process_document_upload_background,
                     document_id=parent_document_id,
@@ -1667,7 +1672,8 @@ def register_route_backend_group_documents(bp):
                 **delete_result,
             }), 200
         except Exception as e:
-            return jsonify({'error': f'Error deleting group document: {str(e)}'}), 500
+            log_route_exception('api_delete_group_document', e)
+            return jsonify({'error': 'Error deleting group document.'}), 500
 
     @bp.route('/api/group_documents/<document_id>/extract_metadata', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -1696,7 +1702,7 @@ def register_route_backend_group_documents(bp):
             return error_response
 
         # Queue the group metadata extraction task
-        future = current_app.extensions['executor'].submit_stored(
+        current_app.extensions['executor'].submit_stored(
             f"{document_id}_group_metadata",
             process_metadata_extraction_background,
             document_id=document_id,
@@ -1777,7 +1783,8 @@ def register_route_backend_group_documents(bp):
                 )
                 queued.append({'document_id': document_id})
             except Exception as e:
-                errors.append({'document_id': document_id, 'error': str(e)})
+                log_route_exception('api_extract_group_metadata_batch', e, extra={'document_id': document_id})
+                errors.append({'document_id': document_id, 'error': 'Metadata extraction could not be queued for this document.'})
 
         if queued:
             invalidate_group_search_cache(active_group_id)
@@ -1870,7 +1877,8 @@ def register_route_backend_group_documents(bp):
                 )
                 queued.append({'document_id': document_id, 'extraction_mode': target_mode})
             except Exception as e:
-                errors.append({'document_id': document_id, 'error': str(e)})
+                log_route_exception('api_reprocess_group_document_extraction', e, extra={'document_id': document_id})
+                errors.append({'document_id': document_id, 'error': 'Reprocessing could not be queued for this document.'})
 
         if queued:
             invalidate_group_search_cache(active_group_id)
@@ -1905,7 +1913,8 @@ def register_route_backend_group_documents(bp):
                 "message": f"Upgraded {count} group document(s) to the new format."
             }), 200
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_upgrade_legacy_group_documents', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route('/api/group_documents/<document_id>/shared-groups', methods=['GET'])
     @swagger_route(security=get_auth_security())
@@ -1970,7 +1979,8 @@ def register_route_backend_group_documents(bp):
 
             return jsonify({'shared_groups': shared_groups}), 200
         except Exception as e:
-            return jsonify({'error': f'Error retrieving shared groups: {str(e)}'}), 500
+            log_route_exception('api_get_document_shared_groups', e)
+            return jsonify({'error': 'Error retrieving shared groups.'}), 500
 
     @bp.route('/api/group_documents/<document_id>/approve-share-with-group', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -2186,7 +2196,8 @@ def register_route_backend_group_documents(bp):
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
         except Exception as e:
-            return jsonify({'error': f'Error approving generated artifact: {str(e)}'}), 500
+            log_route_exception('api_approve_group_generated_artifact', e)
+            return jsonify({'error': 'Error approving generated artifact.'}), 500
 
     @bp.route('/api/group_documents/<document_id>/deny-generated-artifact', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -2274,7 +2285,8 @@ def register_route_backend_group_documents(bp):
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
         except Exception as e:
-            return jsonify({'error': f'Error denying generated artifact: {str(e)}'}), 500
+            log_route_exception('api_deny_group_generated_artifact', e)
+            return jsonify({'error': 'Error denying generated artifact.'}), 500
 
     @bp.route('/api/group_documents/<document_id>/cancel-generated-artifact', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -2340,7 +2352,8 @@ def register_route_backend_group_documents(bp):
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
         except Exception as e:
-            return jsonify({'error': f'Error canceling generated artifact: {str(e)}'}), 500
+            log_route_exception('api_cancel_group_generated_artifact', e)
+            return jsonify({'error': 'Error canceling generated artifact.'}), 500
 
     @bp.route('/api/group_documents/<document_id>/share-with-group', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -2775,7 +2788,8 @@ def register_route_backend_group_documents(bp):
             }), 201
 
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_create_group_tag', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route('/api/group_documents/bulk-tag', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -2882,9 +2896,10 @@ def register_route_backend_group_documents(bp):
                     })
 
                 except Exception as doc_error:
+                    log_route_exception('api_bulk_tag_group_documents', doc_error, extra={'document_id': doc_id})
                     results['errors'].append({
                         'document_id': doc_id,
-                        'error': str(doc_error)
+                        'error': 'Tags could not be updated for this document.'
                     })
 
             if results['success']:
@@ -2894,7 +2909,8 @@ def register_route_backend_group_documents(bp):
             return jsonify(results), status_code
 
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_bulk_tag_group_documents', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route('/api/group_documents/tags/<tag_name>', methods=['PATCH'])
     @swagger_route(security=get_auth_security())
@@ -3025,7 +3041,8 @@ def register_route_backend_group_documents(bp):
             return jsonify({'error': 'No updates specified'}), 400
 
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_update_group_tag', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
 
     @bp.route('/api/group_documents/tags/<tag_name>', methods=['DELETE'])
     @swagger_route(security=get_auth_security())
@@ -3102,4 +3119,5 @@ def register_route_backend_group_documents(bp):
             }), 200
 
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_delete_group_tag', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500

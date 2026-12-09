@@ -22,7 +22,6 @@ import io
 import json
 import logging
 import random
-import re
 import sys
 import time
 import uuid
@@ -439,9 +438,9 @@ def chat(saved_chat, monkeypatch):
         "get_settings": lambda: {"conversation_history_limit": 10},
         "get_tabular_generated_output_format": tabular.get_tabular_generated_output_format,
         "log_event": lambda *args, **kwargs: None, "debug_print": lambda *args, **kwargs: None,
-        "make_json_serializable": lambda value: deepcopy(value),
+        "make_json_serializable": deepcopy,
         "cosmos_messages_container": messages,
-        "cosmos_conversations_container": SimpleNamespace(upsert_item=lambda item: deepcopy(item)),
+        "cosmos_conversations_container": SimpleNamespace(upsert_item=deepcopy),
         "_load_or_create_analyze_conversation": lambda *args, **kwargs: deepcopy(conversation),
         "_get_latest_chat_thread_id": lambda *args: "previous",
         "_initialize_assistant_response_tracking": lambda **kwargs: (
@@ -487,7 +486,7 @@ def chat(saved_chat, monkeypatch):
             "actual-selected-deployment", "aoai",
         ),
         "extract_chat_completion_response_text": lambda value: value.choices[0].message.content,
-        "filter_assistant_artifact_items": lambda values: list(values),
+        "filter_assistant_artifact_items": list,
         "exclude_soft_deleted_messages": deletion.exclude_soft_deleted_messages,
         "exclude_superseded_orchestration_attempts": attempts.exclude_superseded_orchestration_attempts,
         "build_message_artifact_payload_map": lambda values: {},
@@ -598,6 +597,10 @@ def chat(saved_chat, monkeypatch):
         "ConversationReferenceError": __import__("functions_conversation_references").ConversationReferenceError,
         # These requests name no other conversations, which the real resolver answers with None.
         "_resolve_chat_conversation_references": lambda *args, **kwargs: None,
+        # The real check: these requests ask for no workspace documents, so nothing is withheld.
+        "withhold_unavailable_document_request": __import__(
+            "functions_document_readiness"
+        ).withhold_unavailable_document_request,
     })
     names = {
         "SavedAnalysisFollowupUnsupported", "_invoke_saved_analysis_chat_reply",

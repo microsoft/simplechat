@@ -114,7 +114,16 @@ def sanitize_native_audit_transport(value, sanitize):
     return result
 
 
-def build_native_audit(payload, *, _source_records=None):
+def build_native_audit(payload, *, _source_records=None, document_facts=True):
+    """The audit facts of one native report: the document's, then the returned page's.
+
+    ``document_facts`` is False for a page read with a cursor (from 1.0.78). Such a page
+    continues an inventory whose first page carried the document's facts (properties, tag
+    tree, tables, graphics, sheet layout, styles, issues), so it carries only the facts of
+    its own records and its coverage. Each fact's id is derived from the document, the source
+    bytes and the fact's identity, so the facts of every page merge by id into the same set
+    the first page and its continuations held when each page repeated the document's facts.
+    """
     metadata = payload.get("accessibility_metadata") or {}
     if metadata.get("format") not in ("pdf", "pptx", "xlsx", "xlsm", "xls"):
         return None
@@ -168,41 +177,43 @@ def build_native_audit(payload, *, _source_records=None):
                 "values do not establish native attribute presence, emptiness or text-to-tag bindings.",
             ],
         }
-    fields("properties", "Native file properties", metadata.get("native_properties") or {})
+    if document_facts:
+        fields("properties", "Native file properties", metadata.get("native_properties") or {})
     if metadata.get("format") == "pdf":
-        add("catalog", "PDF catalog", "catalog_and_tagged_state", {
-            **metadata.get("native_catalog", {}),
-            "is_tagged": metadata.get("is_tagged"), "has_struct_tree": metadata.get("has_struct_tree"),
-        })
-        for order, node in enumerate(metadata.get("semantic_tag_tree", []), 1):
-            identity = node.get("node_id") or f"structure:{order}"
-            location = f"Page {node.get('page_number')}; {identity}"
-            bound = node.get("bound_text") or inaccessible_field("no_direct_content_binding")
-            add(identity, location, "logical_element", {
-                "logical_order": order, "tag": node.get("tag"),
-                "content_references": node.get("content_refs", []),
-                "text": bound.get("value"), "text_state": bound["state"],
-                **{key: node[key] for key in ("scope", "col_span", "row_span", "headers", "lang") if key in node},
+        if document_facts:
+            add("catalog", "PDF catalog", "catalog_and_tagged_state", {
+                **metadata.get("native_catalog", {}),
+                "is_tagged": metadata.get("is_tagged"), "has_struct_tree": metadata.get("has_struct_tree"),
             })
-            fields(identity, location, node.get("native_fields") or {})
-        for index, table in enumerate((metadata.get("tables_summary") or {}).get("items", [])):
-            add(f"table:{index}", f"Page {table.get('page_number')}; table {index + 1}", "native_table", table)
-        graphics = metadata.get("graphics_summary") or {}
-        add("graphics", "Native content streams", "observed_graphics", {
-            key: graphics.get(key) for key in ("raster_placements", "vector_groups", "coverage", "items_truncated")
-        })
-        for graphic in graphics.get("items", []):
-            add(f"graphic:{graphic['id']}", f"Page {graphic['page_number']}; {graphic['id']}", "native_graphic", {
-                key: graphic.get(key) for key in ("mcid", "stream_id", "tag", "raster_placements", "vector_paint_operations")
+            for order, node in enumerate(metadata.get("semantic_tag_tree", []), 1):
+                identity = node.get("node_id") or f"structure:{order}"
+                location = f"Page {node.get('page_number')}; {identity}"
+                bound = node.get("bound_text") or inaccessible_field("no_direct_content_binding")
+                add(identity, location, "logical_element", {
+                    "logical_order": order, "tag": node.get("tag"),
+                    "content_references": node.get("content_refs", []),
+                    "text": bound.get("value"), "text_state": bound["state"],
+                    **{key: node[key] for key in ("scope", "col_span", "row_span", "headers", "lang") if key in node},
+                })
+                fields(identity, location, node.get("native_fields") or {})
+            for index, table in enumerate((metadata.get("tables_summary") or {}).get("items", [])):
+                add(f"table:{index}", f"Page {table.get('page_number')}; table {index + 1}", "native_table", table)
+            graphics = metadata.get("graphics_summary") or {}
+            add("graphics", "Native content streams", "observed_graphics", {
+                key: graphics.get(key) for key in ("raster_placements", "vector_groups", "coverage", "items_truncated")
             })
-        for index, artifact in enumerate((metadata.get("artifacts_summary") or {}).get("items", [])):
-            identity = artifact.get("id") or f"artifact:{index}"
-            location = f"Page {artifact.get('page_number')}; {identity}"
-            add(identity, location, "artifact_text", artifact.get("text"), artifact.get("text_state", "inaccessible"))
-            fields(identity, location, artifact.get("native_fields", {}))
-        for record in metadata.get("unmarked_text", []):
-            add(record["id"], f"Page {record['page_number']}; {record['id']}", "unmarked_text",
-                record["text"], record["text_state"])
+            for graphic in graphics.get("items", []):
+                add(f"graphic:{graphic['id']}", f"Page {graphic['page_number']}; {graphic['id']}", "native_graphic", {
+                    key: graphic.get(key) for key in ("mcid", "stream_id", "tag", "raster_placements", "vector_paint_operations")
+                })
+            for index, artifact in enumerate((metadata.get("artifacts_summary") or {}).get("items", [])):
+                identity = artifact.get("id") or f"artifact:{index}"
+                location = f"Page {artifact.get('page_number')}; {identity}"
+                add(identity, location, "artifact_text", artifact.get("text"), artifact.get("text_state", "inaccessible"))
+                fields(identity, location, artifact.get("native_fields", {}))
+            for record in metadata.get("unmarked_text", []):
+                add(record["id"], f"Page {record['page_number']}; {record['id']}", "unmarked_text",
+                    record["text"], record["text_state"])
         page = (payload.get("native_inspection") or {}).get("page") or {}
         for record in _source_records if _source_records is not None else page.get("records", []):
             if record.get("kind") != "annotation":
@@ -213,7 +224,8 @@ def build_native_audit(payload, *, _source_records=None):
                 "page_number": record["page_number"], "object_ref": record["object_ref"],
             })
             fields(identity, location, record["native_fields"])
-    objects = (metadata.get("objects_summary") or {}).get("items", metadata.get("objects") or [])
+    # The stored object summary is the document's; a page's object records are its own.
+    objects = (metadata.get("objects_summary") or {}).get("items", metadata.get("objects") or []) if document_facts else []
     page = (payload.get("native_inspection") or payload.get("excel_inspection") or {}).get("page") or {}
     if _source_records is not None and metadata.get("format") != "pdf":
         objects = [
@@ -243,15 +255,15 @@ def build_native_audit(payload, *, _source_records=None):
             "description": inaccessible_field("legacy_native_state_unavailable"),
             "title": inaccessible_field("legacy_native_state_unavailable"),
         })
-        for index, run in enumerate(obj.get("text_runs", [])):
-            add(f"{identity}:run:{index}", location, "text_style", {
+        for run_index, run in enumerate(obj.get("text_runs", [])):
+            add(f"{identity}:run:{run_index}", location, "text_style", {
                 "text": run["text"], "text_complete": run["text_complete"],
                 "style": {key: field["value"] for key, field in run["native_fields"].items()},
                 "style_field_states": {key: field["state"] for key, field in run["native_fields"].items()},
                 "style_origins": run["style_origins"],
                 "contrast": run.get("contrast"),
             })
-    for sheet in metadata.get("sheets", []):
+    for sheet in metadata.get("sheets", []) if document_facts else []:
         add(f"sheet:{sheet['name']}", sheet["name"], "saved_layout_and_print", {
             key: sheet.get(key) for key in ("layout", "header_footer", "state")
         })
@@ -273,7 +285,7 @@ def build_native_audit(payload, *, _source_records=None):
                 f"saved_{section}_record", record)
         add("excel-inventory-counts", "Supported workbook inventory", "inventory_section_counts",
             page.get("section_counts") or {})
-    style = payload.get("style_inventory") or metadata.get("style_inventory")
+    style = (payload.get("style_inventory") or metadata.get("style_inventory")) if document_facts else None
     if style:
         add("style_summary", "Native formatting inspection", "observed_style_summary", {
             key: style[key] for key in (
@@ -281,7 +293,7 @@ def build_native_audit(payload, *, _source_records=None):
                 "colors", "emphasis", "non_embedded_fonts",
             ) if key in style
         })
-    for index, issue in enumerate(payload.get("issues", metadata.get("issues", []))):
+    for index, issue in enumerate(payload.get("issues", metadata.get("issues", [])) if document_facts else []):
         add(f"issue:{index}", "Native inspection issues", "reported_issue", issue)
     add(f"coverage:{page.get('section')}:{page.get('start_record')}:{page.get('fragment_offset')}",
         "Inspection coverage", "coverage", {
@@ -677,7 +689,7 @@ def _native_markdown_line_kinds(lines):
             kinds[index] = "indented"
             table = False
             continue
-        separator = re.match(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$", line)
+        separator = re.match(r"^\s*(?:\|\s*)?:?-{3,}:?(?:\s*\|\s*:?-{3,}:?)+(?:\s*\|)?\s*$", line)
         if (
             separator and index and "|" in lines[index - 1]
             and not re.match(r"^(?: {4}|\t)", lines[index - 1])
@@ -739,9 +751,9 @@ def decode_native_audit_answer(response, contract, *, require_answer=False):
             raise NativeAuditAnswerError("native_answer_text_invalid")
         allowed = {
             match.group(0).rstrip() for citation in contract.get("answer_citations", contract["citations"])
-            if (match := re.search(r"\[#[^\]\r\n]+\]\s*$", citation)) is not None
+            if (match := re.search(r"\[#[^\[\]\r\n]+\]\s*$", citation)) is not None
         }
-        if set(re.findall(r"\[#[^\]\r\n]+\]", answer)) - allowed:
+        if set(re.findall(r"\[#[^\[\]\r\n]+\]", answer)) - allowed:
             raise NativeAuditAnswerError("native_answer_citation_unknown")
         rendered = f"{_serialize_native_values(answer, contract).rstrip()}\n\n{rendered}"
     return value, rendered
@@ -759,10 +771,10 @@ def render_native_audit(contract):
         ).replace("`", "\\`").replace("\r", "\\r").replace("\n", "\\n")
     lines = [
         "## Native file evidence",
-        "These are the inspected source records. Absent, present-empty and inaccessible are different states. "
+        ("These are the inspected source records. Absent, present-empty and inaccessible are different states. "
         "Absent means not stored; present-empty means stored as an empty string; inaccessible means "
         "the inspection cannot establish the value. Graphics counts describe the returned native "
-        "coverage, not a rendered-page review or a conformance certificate.",
+        "coverage, not a rendered-page review or a conformance certificate."),
         "| Location | Field | Source state | Exact value / supported record |",
         "| --- | --- | --- | --- |",
     ]

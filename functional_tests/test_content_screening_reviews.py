@@ -10,7 +10,6 @@ Uses unittest and conditional in-memory stores; no Azure services are contacted.
 import copy
 import hashlib
 import importlib.util
-import logging
 import sys
 import types
 import unittest

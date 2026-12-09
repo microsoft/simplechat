@@ -6,6 +6,11 @@ order: 120
 category: Version History
 ---
 
+- [Staging Smoke Test Drives The Modern Interface Fix](STAGING_SMOKE_TEST_MODERN_INTERFACE_FIX.md)
+- [Streamed Answers Saved to Cosmos in the Background Fix](STREAM_REPLAY_BATCHED_COSMOS_SAVES_FIX.md)
+- [Selected Sources Described by Their Stored Titles, and Offered as Choices Fix](ORCHESTRATION_SELECTED_SOURCE_TITLES_FIX.md)
+- [Answer Given the Saved Workflow It States Fix](ORCHESTRATION_EXISTING_WORKFLOW_ANSWER_FIX.md)
+- [Answer Written After the Turn's Files Fix](ORCHESTRATION_ANSWER_AFTER_FILES_FIX.md)
 - [Agent Scope In The Turn Context, A Typed Decline, And Files After A Form Fix](AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md)
 - [A Document Action Reads the Whole Native Inventory of Each Selected Document Fix](NATIVE_INVENTORY_CONTINUATION_FIX.md)
 - [Answer Check Caveats on Correct Answers Fix](ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md)

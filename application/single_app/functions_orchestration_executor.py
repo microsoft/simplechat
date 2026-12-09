@@ -31,7 +31,7 @@ itself.
 
 A plan from the removed legacy contract is refused before anything runs.
 
-Version: 0.261.209
+Version: 1.0.96
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
 """
 
@@ -65,23 +65,25 @@ from functions_orchestration_context import (
     resolve_elicitation_references,
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
+from functions_orchestration_model_failures import ModelProviderUnavailableError
 from functions_orchestration_output_wait import (
     STAGE_WAIT_STARTED, log_output_wait, read_output_wait_facts,
 )
-from functions_orchestration_progress import ProgressLedger, gather_again_admitted
+from functions_orchestration_final_attempt import attempt_is_final
+from functions_orchestration_progress import ProgressLedger, gather_again_decision
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
     CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN,
-    DEPENDENCY_PLAN_CONTRACT_VERSION, admitted_export_pairs, external_effect_capability_ids, get_capability,
-    resolve_available_capability_ids,
+    DEPENDENCY_PLAN_CONTRACT_VERSION, admitted_export_pairs, approval_floor_capability_ids,
+    external_effect_capability_ids, get_capability, resolve_available_capability_ids,
 )
 from functions_orchestration_result_contracts import (
     InputBinding, PartialInputNotAcceptedError, ProducerIdentity, ResultContractError, ResultRef, TaskResult, digest,
     narrative_result_ready, uses_available_information,
 )
 from functions_orchestration_result_runtime import (
-    decode_step_result, raise_source_service_failure, read_complete_input, read_result_document_citations,
+    CALCULATION_INPUTS_LEFT_OUT, CALCULATION_INPUTS_NOT_SINGLE, decode_step_result, raise_source_service_failure, read_complete_input, read_result_document_citations,
     qualified_calculation_answer_ready, require_result_service, resolve_step_inputs,
     retain_gather_result, validate_task_diagnostics, validate_task_outputs,
 )
@@ -134,12 +136,32 @@ _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
 # pause is interruptible and never extends past the step or run deadline.
 _TRANSIENT_RETRY_DELAY_SECONDS = 1.5
 _TRANSIENT_RETRY_SUMMARY = 'Retrying after a temporary service error.'
+# A step result's mark that the step failed on its own model request, on a provider condition
+# that passes (from 1.0.89). Read only by the retry in place; never saved with the step.
+MODEL_REQUEST_FAILED = 'model_request_failed'
+
+
+def _model_request_retry_admitted(step, result):
+    """Whether a step whose model request met a provider condition that passes may make it again.
+
+    The request was the step's own and the provider never judged it, so the step runs again
+    after the provider's wait (from 1.0.89), as a read-only step does. A step that acts outside
+    the conversation, or needs the person to start it, is not run again by the server.
+    """
+    return (
+        isinstance(result, dict) and result.get(MODEL_REQUEST_FAILED) is True
+        and step.get('capability_id') not in external_effect_capability_ids() | approval_floor_capability_ids()
+    )
 
 
 def _should_retry_transient(step, result, step_cancel):
-    """Whether a failed read-only step should get its single transient-failure retry."""
+    """Whether a failed step should get its single transient-failure retry.
+
+    A read-only step (``retry_on_transient``) gets it for any transient failure. Any other step
+    gets it when the failure was its own model request's (``_model_request_retry_admitted``).
+    """
     capability = get_capability(step.get('capability_id'))
-    if not capability or not capability.get('retry_on_transient'):
+    if not capability or not (capability.get('retry_on_transient') or _model_request_retry_admitted(step, result)):
         return False
     if not isinstance(result, dict) or result.get('status') != STEP_STATUS_FAILED:
         return False
@@ -199,12 +221,18 @@ def _partial_input_log_fields(error):
 
 
 def _log_transient_retry(context, step, result):
+    failure = (result or {}).get('failure') or {}
     log_event(
         f'{_LOG_PREFIX} Retrying a read-only step after a transient failure.',
         extra={
             **_step_log_context(context, step),
-            'failure_code': ((result or {}).get('failure') or {}).get('code'),
-            'provider_status': ((result or {}).get('failure') or {}).get('provider_status'),
+            'failure_code': failure.get('code'),
+            'provider_status': failure.get('provider_status'),
+            # Whether the step's own model request failed, and the wait before the retry
+            # (from 1.0.89): the provider's, a minute for a limit, or the short default.
+            'model_request_failed': (result or {}).get(MODEL_REQUEST_FAILED) is True,
+            'retry_after_seconds': failure.get('retry_after_seconds'),
+            'wait_seconds': transient_retry_wait_seconds(failure, _TRANSIENT_RETRY_DELAY_SECONDS),
         },
         level=logging.WARNING,
     )
@@ -287,7 +315,6 @@ def _log_render_attempt(context, step, facts):
 # Budget fallbacks for when a setting is absent or unparseable. Chosen to match the shipped
 # defaults in functions_settings so a missing settings dict behaves like the default config
 # rather than like an unbounded run.
-_DEFAULT_MAX_STEPS = 8
 _DEFAULT_MAX_REPLANS = 2
 # Stops that bound time rather than express intent; a step that already finished keeps its result.
 _BUDGET_STOP_REASONS = frozenset({'step_timeout', 'run_timeout'})
@@ -409,6 +436,7 @@ class RunContext:
         original_seeds=None,
         seeds=None,
         resolved_message=None,
+        web_search_request=None,
         conversation_context=None,
         context_message_ids=None,
         allowed_user_urls=None,
@@ -533,6 +561,9 @@ class RunContext:
         self.user_message = user_message
         self.answered_questions = deepcopy(answered_questions or [])
         self.resolved_message = resolved_message if resolved_message is not None else user_message
+        # Set by a workflow task: the text a web search may send in place of user_message,
+        # which also holds context the workflow appended (from 1.0.93).
+        self.web_search_request = web_search_request if isinstance(web_search_request, str) else None
         self.user_request = build_elicitation_user_request(self.resolved_message, self.answered_questions)
         self.elicitation_references = list(elicitation_references or [])
         self.selected_document_ids = list(selected_document_ids or [])
@@ -753,7 +784,11 @@ def _recorded_observation_codes():
     # Imported here: the calculation engine is loaded where a calculation runs.
     from functions_tabular_relational import CALCULATION_OBSERVATION_CODES
 
-    return (RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES)
+    # An answer step's calculation inputs it could not use, or left out (from 1.0.86).
+    return (
+        RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES,
+        CALCULATION_INPUTS_NOT_SINGLE, CALCULATION_INPUTS_LEFT_OUT,
+    )
 
 
 def _step_record(context, step, index, status, result, started_at, completed_at, duration_ms):
@@ -1035,6 +1070,10 @@ def _dependency_source_manifest(context, document_ids, settings, cancel_probe):
 
 def _dependency_adapter_context(context, manifest, step, input_fingerprint):
     scoped = copy(context)
+    # The files earlier steps of this run made, which an answer step is told about and its check
+    # reads (from 1.0.87). ``artifacts`` below collects only this step's own files; before, the
+    # answer step read that empty list and was never told about the run's files.
+    scoped.run_files = deepcopy(getattr(context, 'artifacts', None) or [])
     for name in ('evidence', 'citations', 'artifacts', 'notes', 'saved_analyses', 'documents_touched'):
         setattr(scoped, name, [])
     scoped.step_documents = {}
@@ -1261,6 +1300,25 @@ def _run_dependency_step(
         return result
     except (MixedSourceCancellationError, OrchestrationExecutionStopped):
         raise
+    except ModelProviderUnavailableError as exc:
+        # The step's own model request met a rate limit, an outage, a timeout or a lost
+        # connection. The step is settled here as failed with that typed code, never left
+        # running (from 1.0.89; run 18: FDA-11), and the retry in place waits the provider.
+        failure = safe_failure(exc.failure)
+        log_event(
+            f"{_LOG_PREFIX} A step's model request met a provider condition that passes.",
+            level=logging.WARNING,
+            extra={
+                **_step_log_context(context, step), 'failure_code': failure['code'],
+                'provider_status': failure.get('provider_status'),
+                'retry_after_seconds': failure.get('retry_after_seconds'), 'stage': exc.stage,
+            },
+        )
+        failed = build_step_result(
+            status=STEP_STATUS_FAILED, failure=failure, summary=failure['message'], error=failure['message'],
+        )
+        failed[MODEL_REQUEST_FAILED] = True
+        return failed
     except Exception as exc:
         _raise_dependency_service_failure(step, exc)
         if isinstance(exc, OrchestrationFilePolicyError):
@@ -1704,11 +1762,16 @@ def _execute_dependency_plan(
     context.completeness_store = getattr(checkpoints, 'store', None)
     context.completeness_binding = getattr(checkpoints, 'binding', None)
     context.completeness_final_step = (plan.get('final_response') or {}).get('step_id')
-    # Whether an answer that states a gap in what was gathered is held for another gather.
-    context.gather_again_admitted = gather_again_admitted(
+    # Whether an answer that states a gap in what was gathered is held for another gather, and
+    # if not, the condition that was not met (from 1.0.96), which the answer's record names.
+    context.gather_again_reason = gather_again_decision(
         settings, steps, attempt_index=getattr(context, 'attempt_index', 1),
         followed=getattr(context, 'failure_followed', False),
     )
+    context.gather_again_admitted = context.gather_again_reason is None
+    # Whether no attempt follows this one by itself: its answer is then delivered with what its
+    # check found stated, never lost to the check alone (from 1.0.85).
+    context.final_attempt = attempt_is_final(settings, attempt_index=getattr(context, 'attempt_index', 1))
     context.completeness_final_output = (plan.get('final_response') or {}).get('output_name')
     context.completeness_context_only_step_ids = context_only_review_step_ids(steps)
     context.completeness_plan_scope = [
@@ -1736,6 +1799,8 @@ def _execute_dependency_plan(
     ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
     context.ledger_place = ledger_place
     ledger = ProgressLedger(settings, context)
+    # The last attempt asks it whether one more check of an answer still follows (from 1.0.85).
+    context.progress_ledger = ledger
     context._completed_result_step_ids = set()
     context._failed_result_step_ids = set()
     context.artifacts = []

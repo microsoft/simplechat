@@ -20,18 +20,20 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 from test_support.orchestration_research import stubbed_orchestration_imports  # noqa: E402
+from test_support.documents_ready import documents_ready_settings  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 REGISTRY = 'functions_orchestration_registry.py'
 
 
 def _settings(**values):
-    return {
+    return documents_ready_settings({
+        'enable_user_workspace': False,
         'document_action_capabilities': {
             'analyze': {'enabled': False}, 'comparison': {'enabled': False},
         },
         **values,
-    }
+    })
 
 
 def test_descriptors_are_well_formed_for_the_single_contract():
@@ -63,7 +65,8 @@ def test_descriptors_are_well_formed_for_the_single_contract():
             for name in schema.get('required') or ():
                 assert name in (schema.get('properties') or {})
 
-        source = open(os.path.join(APP_ROOT, REGISTRY), encoding='utf-8').read()
+        with open(os.path.join(APP_ROOT, REGISTRY), encoding='utf-8') as source_file:
+            source = source_file.read()
         assert 'def _render_file_descriptor' in source
         assert 'capabilities.append(_render_file_descriptor())' in source
         description = registry.describe_registry()

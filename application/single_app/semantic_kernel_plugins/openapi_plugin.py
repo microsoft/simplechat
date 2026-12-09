@@ -53,7 +53,7 @@ import json
 import time
 import logging
 import re
-from typing import Dict, Any, List, Optional, Union
+from typing import Dict, Any, List, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
@@ -323,7 +323,6 @@ class OpenApiPlugin(BasePlugin):
         }
 
     def _generate_metadata(self) -> Dict[str, Any]:
-        info = self.openapi.get("info", {})
         paths = self.openapi.get("paths", {})
         methods = []
         for path, ops in paths.items():
@@ -641,13 +640,11 @@ class OpenApiPlugin(BasePlugin):
             'max': ['maximum', 'Maximum'],
             'min': ['minimum', 'Minimum'],
             'num': ['number', 'Number'],
-            'src': ['source', 'Source'],
             'dst': ['destination', 'Destination'],
             'auth': ['authentication', 'Authentication'],
             'config': ['configuration', 'Configuration'],
             'info': ['information', 'Information'],
             'desc': ['description', 'Description'],
-            'temp': ['temporary', 'Temporary', 'template', 'Template'],
             'lang': ['language', 'Language'],
             'loc': ['location', 'Location'],
             'addr': ['address', 'Address'],
@@ -685,7 +682,6 @@ class OpenApiPlugin(BasePlugin):
             'total': ['Total'],
             'sum': ['Sum'],
             'avg': ['average', 'Average'],
-            'std': ['standard', 'Standard'],
             'dev': ['development', 'Development', 'device', 'Device'],
             'env': ['environment', 'Environment'],
             'sys': ['system', 'System'],

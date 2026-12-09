@@ -83,7 +83,7 @@ def capture_progress_events(monkeypatch, module):
     """Bypass lease/persistence plumbing and record emitted timeline events."""
     recorded = []
     monkeypatch.setattr(module, "_assert_data_management_job_lease", lambda *_a, **_k: None)
-    monkeypatch.setattr(module, "_save_data_management_job", lambda job: copy.deepcopy(job))
+    monkeypatch.setattr(module, "_save_data_management_job", copy.deepcopy)
 
     def record_event(job_id, step_name, job, status=None, message=None, details=None):
         recorded.append({

@@ -33,13 +33,14 @@ Reason prepares content, and Render delivers a file. Purposes are not ordered ph
 plan can gather, reason, and gather again. Steps exchange typed, retained results named in
 their ``inputs`` and ``outputs``.
 
-Version: 0.261.139
+Version: 1.0.96
 """
 
 import logging
 from copy import deepcopy
 
 from functions_appinsights import log_event
+from functions_document_readiness import documents_available
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, RESULT_KINDS, ResultContractError, canonical_bytes,
 )
@@ -182,6 +183,10 @@ WORKFLOW_TASK_ACTION_KINDS = ('email', 'calendar', 'onedrive', 'sharepoint', 'di
 # handle map can resolve a handle to a workflow.
 WORKFLOW_RUNS_MAX_PER_PLAN = 3
 WORKFLOW_HANDLE_PATTERN = '^[a-z][a-z0-9_-]{0,63}$'
+# How many saved workflows one compose step may name in its "workflows" argument: the most the
+# planner's workflows catalog lists (functions_orchestration_workflow_context.CATALOG_MAX_WORKFLOWS).
+COMPOSE_WORKFLOWS_ARGUMENT = 'workflows'
+COMPOSE_WORKFLOWS_MAX = 20
 # How many stored workflow results one plan may read, which run of the workflow a step reads, and
 # the run statuses a step may ask for. ``completed_on`` is a date in the user's own time zone.
 WORKFLOW_RESULTS_MAX_PER_PLAN = 2
@@ -775,7 +780,9 @@ CAPABILITY_REGISTRY = (
             'enable_group_workspaces',
             'enable_public_workspaces',
         ),
-        'gate': None,
+        # A workspace switch alone is not enough: the passages come from AI Search, built
+        # with the embedding model from files Document Intelligence read.
+        'gate': documents_available,
         'requires_scope': (SCOPE_PERSONAL, SCOPE_GROUP, SCOPE_PUBLIC),
         'inputs': {
             'type': 'object',
@@ -1383,6 +1390,13 @@ CAPABILITY_REGISTRY = (
         'max_per_plan': 2,
         'adapter': CAPABILITY_WEB_SEARCH,
         'retry_on_transient': True,
+        # Its results are pages of the public web, which do not know the person's own material:
+        # the answer check asks whether such a page states a claim of what the claim names
+        # (public_web_capability_ids, from 1.0.96).
+        'public_web_results': True,
+        # A search that stays unavailable after its retries may be left out: the answer is
+        # written from the other results and says web results were not available (1.0.89).
+        'answer_without_when_unavailable': True,
     },
     {
         'id': CAPABILITY_URL_FETCH,
@@ -1425,6 +1439,10 @@ CAPABILITY_REGISTRY = (
         'max_per_plan': 1,
         'adapter': CAPABILITY_URL_FETCH,
         'retry_on_transient': True,
+        # Its results are pages of the public web, which do not know the person's own material:
+        # the answer check asks whether such a page states a claim of what the claim names
+        # (public_web_capability_ids, from 1.0.96).
+        'public_web_results': True,
     },
     {
         'id': CAPABILITY_DEEP_RESEARCH,
@@ -1472,6 +1490,10 @@ CAPABILITY_REGISTRY = (
         'max_per_plan': 1,
         'adapter': CAPABILITY_DEEP_RESEARCH,
         'retry_on_transient': True,
+        # Its results are pages of the public web, which do not know the person's own material:
+        # the answer check asks whether such a page states a claim of what the claim names
+        # (public_web_capability_ids, from 1.0.96).
+        'public_web_results': True,
     },
     {
         'id': CAPABILITY_ACTION_INVOKE,
@@ -1709,6 +1731,19 @@ CAPABILITY_REGISTRY = (
                 'visuals': {
                     'type': 'array', 'items': {'type': 'string', 'enum': list(VISUAL_KINDS)},
                     'uniqueItems': True, 'maxItems': len(VISUAL_KINDS),
+                },
+                # Shown to the planner only when its workflows catalog lists a workflow
+                # (planner_capabilities_for_workflows; from 1.0.97).
+                COMPOSE_WORKFLOWS_ARGUMENT: {
+                    'type': 'array', 'minItems': 1, 'maxItems': COMPOSE_WORKFLOWS_MAX, 'uniqueItems': True,
+                    'items': {'type': 'string', 'pattern': WORKFLOW_HANDLE_PATTERN},
+                    'description': (
+                        'Handles from workflow_planning.catalog.workflows of the saved workflows this '
+                        'answer states, such as one that already does what the user asks. The step is '
+                        "given each one's name, schedule and tasks as they are saved, and the answer "
+                        'check reads them as sources, so knowledge_basis is sources or '
+                        'sources_and_general_knowledge.'
+                    ),
                 },
             },
             'required': ['instruction'],
@@ -2213,6 +2248,19 @@ def approval_floor_capability_ids():
     )
 
 
+def answer_without_when_unavailable_capability_ids():
+    """The capabilities an answer may be written without when their step stays unavailable.
+
+    A step of one of these that failed on a provider condition that passes, after its
+    retries, is left out of the plan that follows, and the answer says it was not available
+    (from 1.0.89). Read from the raw descriptors; only a real True marks a capability.
+    """
+    return frozenset(
+        descriptor['id'] for descriptor in CAPABILITY_REGISTRY
+        if descriptor.get('answer_without_when_unavailable') is True
+    )
+
+
 def external_effect_capability_ids():
     """The capabilities whose steps may act outside the plan, so an interrupted one is uncertain.
 
@@ -2221,6 +2269,18 @@ def external_effect_capability_ids():
     """
     return frozenset(
         descriptor['id'] for descriptor in CAPABILITY_REGISTRY if descriptor.get('external_effects') is True
+    )
+
+
+def public_web_capability_ids():
+    """The capabilities whose results are pages of the public web (from 1.0.96).
+
+    A web page knows nothing of the person's own material, so the answer check asks whether
+    such a result states a claim of the very thing the claim names, or another piece links
+    them (functions_claim_check.py). Read from the raw descriptors; only a real True marks one.
+    """
+    return frozenset(
+        descriptor['id'] for descriptor in CAPABILITY_REGISTRY if descriptor.get('public_web_results') is True
     )
 
 
@@ -2536,6 +2596,34 @@ def build_planner_capability_projection(capabilities):
             **({'result_output_variants': variants} if variants is not None else {}),
         })
     return projection
+
+
+def planner_capabilities_for_workflows(projection, workflow_planning):
+    """The planner's capability projection, with compose's "workflows" argument only when it can be used.
+
+    ``projection`` is ``build_planner_capability_projection``'s list and ``workflow_planning`` the
+    workflow planning projection the planner is shown. Compose names saved workflows by their
+    catalog handles, so the argument stays in its contract only when that projection lists at
+    least one workflow; a request without one sees compose exactly as it did before 1.0.97.
+    Returns a new list; ``projection`` is not changed.
+    """
+    catalog = workflow_planning.get('catalog') if isinstance(workflow_planning, dict) else None
+    workflows = catalog.get('workflows') if isinstance(catalog, dict) else None
+    if isinstance(workflows, list) and workflows:
+        return list(projection or ())
+    narrowed = []
+    for capability in projection or ():
+        if capability.get('id') == CAPABILITY_COMPOSE:
+            inputs = capability['inputs']
+            capability = {**capability, 'inputs': {
+                **inputs,
+                'properties': {
+                    name: rule for name, rule in inputs['properties'].items()
+                    if name != COMPOSE_WORKFLOWS_ARGUMENT
+                },
+            }}
+        narrowed.append(capability)
+    return narrowed
 
 
 def build_capability_client_projection(capabilities):

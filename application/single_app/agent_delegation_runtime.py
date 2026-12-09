@@ -632,14 +632,25 @@ def _has_delegation_tool(agent):
 class AgentExecution:
     """Request-owned facade, preserving the visible parent agent and retry budget."""
 
-    def __init__(self, agent, reference, *, identity, settings, cancel_requested=None, budget=None, prevent_replay=False):
+    def __init__(self, agent, reference, *, identity, settings, cancel_requested=None, budget=None, prevent_replay=False,
+                 web_result_count=None, owed_file_format=None, knowledge_result_count=None):
         self.agent = agent
         self.reference = deepcopy(reference)
         self.identity = identity
         self.settings = settings
         self.budget = budget if budget is not None else DelegationBudget()
         self.cancel_requested = cancel_requested
+        # What the person's turn gives the agent it was sent to (from 1.0.90): how many web
+        # results reached it when the person turned web search on, the file the reply owes, and
+        # how many document results the chat's search gave it (from the person's selection or
+        # the agent's assigned knowledge).
+        self.web_result_count = web_result_count if type(web_result_count) is int else None
+        self.owed_file_format = str(owed_file_format or "").strip().lower() or None
+        self.knowledge_result_count = knowledge_result_count if type(knowledge_result_count) is int else None
         self.last_usage = None
+        # The record of the extra round given after a refused call in the last run (from
+        # 1.0.102); the chat turn stores last_run_metadata in its message's agent_runtime.
+        self._refusal_round_records = []
         self._invocations = 0
         self.prevent_replay = prevent_replay
         self.prior_invocation_ids = {record["invocation_id"] for record in self.budget.snapshot()}
@@ -651,6 +662,14 @@ class AgentExecution:
 
     def __getattr__(self, name):
         return getattr(self.agent, name)
+
+    @property
+    def last_run_metadata(self):
+        """What the last run records in the chat message's metadata: the refused-call round."""
+        # Imported here: that module imports Semantic Kernel, which this module defers.
+        from functions_agent_refusal_round import refusal_round_metadata
+
+        return refusal_round_metadata(self._refusal_round_records)
 
     def _frame(self):
         return AgentExecutionFrame(self.identity, self.reference, self.budget, cancel_requested=self.cancel_requested)
@@ -672,11 +691,13 @@ class AgentExecution:
     async def _run(self, messages, *, streaming=False, **kwargs):
         from functions_action_credentials import _continuation, capture_chat_origin, credential_continuation
         from functions_action_credential_continuation import invoke_credential_agent, stream_credential_agent
+        from functions_agent_refusal_round import refusal_round_records
 
         if self.prevent_replay and self._invocations and self.budget.attempts:
             raise AgentDelegationError("This agent turn cannot be replayed after a delegated action.")
         self._invocations += 1
         self.last_usage = None
+        self._refusal_round_records = []
         frame = self._frame()
         kernel = None
         stream = None
@@ -690,7 +711,9 @@ class AgentExecution:
                 frame.budget.raise_authentication_requirement(frame.identity)
                 if frame.invocation_capture is not None:
                     frame.invocation_capture.refuse()
-                if _has_delegation_tool(selected) or frame.identity.supports_user_input:
+                # A reply that owes a file is given GeneratedFile.use_action_result, which is
+                # added only to a kernel built for this invocation (from 1.0.90).
+                if _has_delegation_tool(selected) or frame.identity.supports_user_input or self.owed_file_format:
                     from functions_settings import get_settings
 
                     authorization_context = self.identity.bridge(self.reference) if self.identity.bridge else nullcontext()
@@ -724,10 +747,19 @@ class AgentExecution:
                     "construction_profile": getattr(selected, "construction_profile", "agent-core"),
                     **capture_chat_origin(self.identity.user_id, self.identity.conversation_id),
                 }
+                # Kept with a question the agent asks, so the form's continuation has them too.
+                if self.web_result_count is not None:
+                    descriptor["web_result_count"] = self.web_result_count
+                if self.owed_file_format and kernel is not None:
+                    descriptor["owed_file_format"] = self.owed_file_format
+                if self.knowledge_result_count is not None:
+                    descriptor["knowledge_result_count"] = self.knowledge_result_count
             if frame.identity.supports_user_input:
                 descriptor = {**descriptor, "user_input_enabled": True}
             if streaming:
-                with agent_execution(frame), credential_continuation(descriptor):
+                with agent_execution(frame), credential_continuation(descriptor), refusal_round_records(
+                    self._refusal_round_records,
+                ):
                     # Stream wrappers such as the M365 continuation journal set
                     # ContextVars on the first pull and reset them on the last,
                     # so create, pull, and close the stream in one Context.
@@ -747,7 +779,9 @@ class AgentExecution:
                     # token across the yield; the inner stream keeps stream_context.
                     yield result
             else:
-                with agent_execution(frame), credential_continuation(descriptor):
+                with agent_execution(frame), credential_continuation(descriptor), refusal_round_records(
+                    self._refusal_round_records,
+                ):
                     result = await await_agent_operation(invoke_credential_agent(selected, messages, **kwargs), frame)
                     self.last_usage = _observed_usage(result, kernel or getattr(selected, "kernel", None))
                 yield result
@@ -771,6 +805,7 @@ class AgentExecution:
                     return result
             finally:
                 await stream.aclose()
+        return None
 
     async def invoke_stream(self, messages, **kwargs):
         with agent_usage_attempt(self.agent, self.reference, self.identity):
@@ -837,7 +872,8 @@ def conversation_usage_workspace(conversation):
 
 def prepare_agent_execution(agent, reference, *, user_id, settings, conversation_id=None,
                             cancel_requested=None, budget=None, identity=None, prevent_replay=False,
-                            usage_workspace=None):
+                            usage_workspace=None, web_result_count=None, owed_file_format=None,
+                            knowledge_result_count=None):
     from functions_workflow_loop_runners import assert_workflow_loop_agent_type
 
     assert_workflow_loop_agent_type(getattr(agent, "agent_type", "local"))
@@ -846,7 +882,9 @@ def prepare_agent_execution(agent, reference, *, user_id, settings, conversation
     if str(getattr(agent, "agent_type", "local") or "local").lower() != "local":
         return _TrackedExternalAgent(agent, reference, identity)
     return AgentExecution(agent, reference, identity=identity, settings=settings,
-                          cancel_requested=cancel_requested, budget=budget, prevent_replay=prevent_replay)
+                          cancel_requested=cancel_requested, budget=budget, prevent_replay=prevent_replay,
+                          web_result_count=web_result_count, owed_file_format=owed_file_format,
+                          knowledge_result_count=knowledge_result_count)
 
 
 async def invoke_scoped_agent(

@@ -22,7 +22,6 @@ def read_text(relative_path):
 
 
 def test_document_action_phase_progress_wiring():
-    config_content = read_text("application/single_app/config.py")
     analysis_service_content = read_text("application/single_app/functions_document_analysis.py")
     comparison_service_content = read_text("application/single_app/functions_document_comparison.py")
     chat_route_content = read_text("application/single_app/route_backend_chats.py")

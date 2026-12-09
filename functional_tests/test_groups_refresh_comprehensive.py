@@ -173,7 +173,7 @@ def test_comprehensive_groups_refresh():
         config_file = os.path.join(base_path, 'config.py')
         
         with open(config_file, 'r', encoding='utf-8') as f:
-            config_content = f.read()
+            pass
         
         if app_version_is_at_least("0.230.055"):
             print("   ✅ Version properly updated to 0.230.055")

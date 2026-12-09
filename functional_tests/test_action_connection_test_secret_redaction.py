@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for action connection test error sanitization.
-Version: 0.261.096
+Version: 1.0.75
 Implemented in: 0.250.217
 Updated in: 0.261.029
 
@@ -56,6 +56,10 @@ def _install_test_stubs():
     azure_maps_module.AZURE_MAPS_DEFAULT_TILESET_ID = "microsoft.base.road"
     azure_maps_module.AZURE_MAPS_DEFAULT_VIEW = "Auto"
     azure_maps_module.AZURE_MAPS_TILE_API_VERSION = "2024-04-01"
+    azure_maps_module.AZURE_MAPS_SOURCE_SHARED_SERVER = "shared_map_server"
+    azure_maps_module.get_azure_maps_source = (
+        lambda manifest: "shared_map_server" if ((manifest or {}).get("additionalFields") or {}).get("map_source") == "shared_map_server" else "azure_maps"
+    )
     sys.modules["functions_azure_maps"] = azure_maps_module
 
 

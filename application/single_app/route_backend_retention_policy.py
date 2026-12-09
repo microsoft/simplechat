@@ -225,7 +225,7 @@ def register_route_backend_retention_policy(bp):
             log_event(f"Manual retention policy execution failed: {e}", level=logging.ERROR)
             return jsonify({
                 'success': False,
-                'error': f'Failed to execute retention policy: {str(e)}'
+                'error': 'Failed to execute retention policy.'
             }), 500
     
     

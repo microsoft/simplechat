@@ -8,8 +8,7 @@ Factory class for creating OpenAPI plugins from different sources:
 """
 
 import os
-import tempfile
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 from .openapi_plugin import OpenApiPlugin
 from functions_debug import debug_print
 

@@ -20,39 +20,65 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.72 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.69 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.67 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.64 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.62 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.61 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.57 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.56 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.55 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.51 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.50 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.48 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.47 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.46 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.42 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.38 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.28 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.27 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.26 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.23 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.19 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.18 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.16 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.11 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.9 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.8 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.7 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.6 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.4 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.3 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.2 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.1 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
-| v1.0.0 | [Release notes 1.0 series]({{ '/explanation/release-notes/v1.0/' | relative_url }}) |
+| v1.0.116 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.106 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.105 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.104 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.102 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.101 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.100 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.99 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.98 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.97 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.96 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.95 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.93 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.92 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.90 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.89 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.88 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.87 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.86 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.85 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.83 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.82 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.78 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.76 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.75 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.74 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.72 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.69 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.67 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.64 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.62 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.61 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.57 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.56 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.55 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.51 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.50 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.48 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.47 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.46 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.42 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.38 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.28 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.27 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.26 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.23 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.19 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.18 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.16 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.11 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.9 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.8 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.7 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.6 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.4 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.3 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.2 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.1 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.0 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.556 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -463,193 +489,174 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.72)**
+### **(v1.0.116)**
 
 #### Bug Fixes
 
-*   **Full Functional Suite On The Development To Staging Merge**
-    *   `test_generated_artifact_paging_and_guidance.py` expects four uses of `_resolve_generated_file_guidance_format(`: the definition, the two chat paths, and the form continuation's file publication added in 1.0.59. It counted three, and only the full suite runs it.
-    *   `test_action_credentials_chat_reconstruction.py` held 24 cold-subprocess probes and ran for 14 to 15 minutes in the full suite, against the 900-second per-file limit, until a run went over. Its profile, identity and rejected-change scenarios moved unchanged to `test_action_credentials_chat_reconstruction_lifecycle.py`, 12 probes in each file.
-    *   (Ref: `test_generated_artifact_paging_and_guidance.py`, `test_action_credentials_chat_reconstruction.py`, `test_action_credentials_chat_reconstruction_lifecycle.py`, `run_tests.py`)
+*   **The Staging Smoke Test Drives The Modern Interface**
+    *   The Staging UI smoke test failed on every run since 1.0 made the Modern interface the default. It looked for the Terms of Use only at `/terms-of-use`, once, while the Modern interface opens them at `/v2/terms-of-use` after it loads, and its chat selectors exist only in the classic interface.
+    *   The test now opens the Modern chat page, waits for the terms or the composer, accepts the pinned terms on either interface's page, sends its prompt and waits for the model's unique marker as the whole reply.
+    *   The terms pin still guards consent: the Modern pages show the terms as plain text rather than rendered Markdown, so the pin may need to be recomputed from the Modern text.
+    *   (Ref: `staging-auth.js`, `staging-chat-smoke.spec.js`, `test_staging_terms_onboarding.mjs`, `test_staging_ui_cicd_workflow.py`, `STAGING_SMOKE_TEST_MODERN_INTERFACE_FIX.md`)
 
-### **(v1.0.69)**
-
-#### Bug Fixes
-
-*   **CodeQL Findings From The Development To Staging Merge**
-    *   `foundry_agent_runtime.py`, `functions_web_iq.py` and `test_workflow_chat_execution.py` import `uuid` and call `uuid.uuid4()`, so a patched `uuid.uuid4` is seen there too.
-    *   `functions_orchestration_rendering.py` no longer imports `logging` a second time inside a function.
-    *   In the research capture tests, `_fail_the_last_search` returns an empty list of reads on both of its paths. The guarded-stream test doubles in `test_chat_stream_source_recheck_cost.py` name their first parameter `self`.
-    *   The Cosmos boundary reviews for the two changed modules are kept: only their import fingerprints changed.
-    *   (Ref: `foundry_agent_runtime.py`, `functions_web_iq.py`, `functions_orchestration_rendering.py`, `test_workflow_chat_execution.py`, `test_orchestration_research_capture.py`, `test_chat_stream_source_recheck_cost.py`, `cosmos_response_boundaries.json`)
-
-### **(v1.0.67)**
+### **(v1.0.106)**
 
 #### Bug Fixes
 
-*   **Staging Images Publish Again, And Only Staging Pushes Redeploy Staging**
-    *   The `build-tomain` image publish had failed on every Development and Staging push since 21 October 2026: the registry its secrets named no longer existed, so the preflight stopped at the DNS lookup.
-    *   The secrets now name the staging registry. Staging pushes also tag the image `simple-chat-dev:staging`, and a new `deploy-staging` job signs in with the `Staging-Validation` environment's federated identity and points the staging App Service at that image by digest. Development pushes publish the dated tag and `latest` only.
-    *   (Ref: `docker_image_publish_dev.yml`, `test_registry_destination.py`, `STAGING_IMAGE_PUBLISH_FIX.md`)
+*   **Code Scanning Quality Notes and Warnings Cleared**
+    *   About 1,100 quality alerts are fixed in the code: unused imports, variables, globals and JavaScript functions removed, empty exception handlers explained, files closed with `with` blocks, explicit returns, side effects moved out of asserts, and unreachable code and repeated dictionary keys removed.
+    *   A few of these hid real problems. A `return` inside a `finally` block could swallow an error when a chat destination lease is released. A failed upload save could leave its temporary file behind. A Cosmos query in the Control Center ran on every public workspace and its results were never used.
+    *   The remaining alerts outside the import-structure rules are dismissed in GitHub with a reason on each. Cyclic and polluting imports stay open for separate work.
+    *   (Ref: `route_backend_chats.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_external_public_documents.py`, `route_backend_control_center.py`, `CODE_SCANNING_QUALITY_NOTES_FIX.md`, `test_code_scanning_quality_cleanup.py`)
 
-### **(v1.0.64)**
-
-#### Bug Fixes
-
-*   **Relative Dates Are Read Against the Data's Own Date Range**
-    *   Asked about "yesterday" over exercise flight data dated 2026-11-15, the planner read the day from today's calendar (2026-12-05) in every test run since at least run 14. Every row was filtered out, and the steps completed as empty results.
-    *   The planner is now told, for each selected table, each date column's earliest and latest day, measured by the server over every row (`date_columns`). When a relative date names a day outside them, it either asks which day the person means or reads the date from the latest day the data holds and says so in its assumptions.
-    *   A native query or transform's row expression is now read into the same typed conditions as a calculation filter, and a step that keeps no row is compared with what its columns hold.
-    *   A step that kept no row because what it selects lies outside the data (a calculation, a prepared calculation, a native query or a native transform) now fails with `filter_outside_data_range` before any result is published. Its observation (each compared column and its range) reaches the planner's plan revision. A filter that keeps no row while what it asks lies inside the data still completes, as before.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_tabular_merge.py`, `functions_orchestration_planner.py`, `functions_tabular_csv_query.py`, `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_executor.py`, `functions_orchestration_schema.py`, `test_orchestration_relative_dates_data_range.py`, `RELATIVE_DATES_DATA_RANGE_FIX.md`)
-
-### **(v1.0.62)**
+### **(v1.0.105)**
 
 #### Bug Fixes
 
-*   **An Agent Turn Continued After A Form Makes The Requested File**
-    *   In one test run, a person asked an agent for a CSV, the agent asked about the CSV's rows and columns in a form, and the continued turn ended with "The agent finished without writing a reply" and no file.
-    *   The first part of the turn tells the agent that the server makes the requested file after the reply. The continuation after a form saved only the agent's text and never made the file. It now runs the same file publication as a first reply, with the turn's own request and the results of both parts of the turn.
-    *   If the agent wrote nothing, the reply names the file that was made, or says that the requested file could not be made from the results the conversation holds. The saved reply records `agent_reply_outcome` (`reply_written`, `owed_file_format`, `file_created`), and so does the log record for an empty continuation.
-    *   (Ref: `route_backend_user_input.py`, `route_backend_chats.py` `finalize_resumed_agent_reply`, `agent_interaction_contracts.py`, `test_agent_paths_run17.py`, `test_guided_user_input_routes.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
+*   **Fixes For Medium-Severity Code Scanning Alerts**
+    *   Routes that catch an unexpected error no longer send its text to the browser. That text can carry Cosmos DB and Azure SDK error bodies, resource names, endpoint URLs and file paths. About 70 routes now log the error with its traceback through `log_route_exception` and return a fixed message such as "Error deleting document." Messages the code writes on purpose for validation, permission and not-found errors are unchanged.
+    *   Bulk document actions (upload, metadata extraction, reprocessing, tagging and bulk delete) report a fixed message for each document that fails, instead of that document's exception text. The same holds for Control Center bulk workspace actions and approval actions, the default-model agent migration, manual retention runs, workspace identities and bearer token validation.
+    *   Admin connection tests and plugin health checks still show the service's own error, so an administrator can see why a connection failed.
+    *   The chat page's fetch URLs encode the conversation ID, the V2 draft rebase refuses a field path that names an object prototype, and nine GitHub workflows now set their token permissions: read-only, except that the release notes check can also comment on pull requests.
+    *   (Ref: `functions_route_errors.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_enhanced_citations.py`, `route_backend_control_center.py`, `chat-conversations.js`, `chat-collaboration.js`, `rebaseDraft.ts`, `CODE_SCANNING_MEDIUM_SEVERITY_FIX.md`)
 
-*   **An Agent Is Told Its Own Scope**
-    *   An agent's turn context named only the agent and its model, beside the chat's own search state. With document search off in the chat, an agent whose own action is also called `document_search` asked the person for a handbook its action could read, and an agent asked a question outside its purpose asked for files instead of saying so.
-    *   The turn context now carries `runtime.agent.scope`: the agent's description, each action attached to it (name, type, description and functions, marked callable), and its assigned knowledge as counts and flags. No document ids or tag values are included. The agent's instructions and the chat's search state are unchanged.
-    *   The test agent's own settings were checked and need no change: its question asked for the handbook, which its instruction allows it to search for, and its action already reads the workspace that holds it. The fix document gives the reasoning for each setting.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_agent_turn_scope.py`, `functions_assigned_knowledge.py`, `functions_conversation_context.py`, `semantic_kernel_loader.py`, `agent_logging_chat_completion.py`, `route_backend_chats.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
-
-*   **An Agent Can Decline A Request Outside Its Scope**
-    *   An agent that may ask the person a question had no other way to interact, so a request outside its purpose could only be met by asking for material. In one test run, an agent asked to reconcile a Treasury ledger asked for the Treasury files.
-    *   Wherever the question form is offered, the agent is now also offered `AgentScope.decline_request(explanation)`. The call is recorded like any action call, so the reply's agent citations carry it as typed data (`declined`, code `outside_agent_scope`), and the agent then writes its reply.
-    *   An empty or over-long explanation goes back to the agent as a typed finding. Log records hold the code and the explanation's length, never its text. Nothing reads the request to decide whether it is in scope; the agent decides from its own description, instructions and scope.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `semantic_kernel_plugins/agent_scope_plugin.py`, `functions_action_credential_continuation.py`, `functions_action_credential_runtime.py`, `test_agent_paths_run17.py`, `AGENT_SCOPE_AND_FORM_CONTINUATION_FILES_FIX.md`)
-
-### **(v1.0.61)**
+### **(v1.0.104)**
 
 #### Bug Fixes
 
-*   **Appearance Settings No Longer Stop A Run In Flight**
-    *   A run is bound to the settings it started with, and its next attempt is refused when they change. In one test run, an administrator turned off the app title on public pages, and two turns lost their next attempt.
-    *   The binding now leaves out the 48 settings of the Admin Settings Appearance group: branding, notices, the landing page, custom pages and external links. No orchestration module reads them. Every other setting still binds the run as before.
-    *   (Ref: `functions_settings_runtime_state.py`, `functions_orchestration_checkpoints.py`, `test_orchestration_run17_settings_binding.py`, `RUN17_SETTINGS_BINDING_AND_SDK_LOGGING_FIX.md`)
-*   **An Attempt The Server Can Never Start Ends Instead Of Waiting**
-    *   When admission refused the server's own next attempt because its saved context changed, the attempt was handed back to the person as waiting for approval. Running it would have been refused again, and the page showed the turn as working for 50 minutes.
-    *   That attempt now ends as failed (`context_unavailable`), and the page shows the failure. Any other refusal is still handed back to the person. The 409 `recovery_unavailable` response now includes `reason_code`.
-    *   (Ref: `functions_orchestration_recovery.py`, `route_backend_orchestration.py`, `test_orchestration_run17_settings_binding.py`)
-*   **Azure SDK Request Logging Kept At Warning**
-    *   In one test run, the Azure SDK's own loggers sent 5.3 million records to Application Insights against the application's 26,000: one for every Cosmos DB, Search and identity request, and one for each telemetry upload.
-    *   Those loggers are now set to WARNING when Application Insights logging is set up, in the web app, the scheduler and after an admin settings save. Their warnings and errors still arrive. The application's own records and request telemetry are unchanged.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_appinsights.py`, `test_orchestration_run17_settings_binding.py`)
+*   **Without Redis, Answers Stream As Fast As The Model Writes Them**
+    *   Without Redis, every streamed piece of an answer was saved to Cosmos before the browser received it: one write per piece for a chat model answer and two for an agent answer, each returning the whole growing replay item. From a laptop connected to an Azure Government deployment, answers arrived about one word a second. In Azure the writes nearly kept up for one user, but a long answer needed more RU/s than a container's default 1,000.
+    *   The browser now receives each piece at once. A background writer saves each stream's waiting text to Cosmos every half second as one merged entry, one save at a time per stream. Reconnects on other workers read that copy, which trails the browser by about half a second; the worker that writes a stream serves its own reconnects from its local copy.
+    *   Status events, the final answer, errors and Stop first save the waiting text, so the saved replay keeps the order the browser saw. A failed save still stops a chat model answer, as a failed write did.
+    *   In a benchmark of a 1,000-word answer from a laptop, the last word arrived after 183 s (chat model) and 324 s (agent) before the fix, and at the model's own speed, 26 s, after it. Cosmos writes per answer fell from 1,306 (chat model) and 2,605 (agent) to 57, and estimated RU from about 43,000 to 50,000 to about 410. There is no setting; deployments with Redis are unchanged.
+    *   (Ref: `functions_stream_replay_writer.py`, `route_backend_chats.py`, `app_settings_cache.py`, `scripts/benchmark_stream_replay.py`, `test_chat_stream_replay_batching.py`, `STREAM_REPLAY_BATCHED_COSMOS_SAVES_FIX.md`)
 
-### **(v1.0.57)**
+### **(v1.0.102)**
 
 #### Bug Fixes
 
-*   **A Document Action Reads the Whole Native Inventory of Each Selected Document**
-    *   In one test run, a review of a PDF against a checklist said three times that only 30 of the PDF's 94 native records were read. A PDF's native inventory comes in pages of about 14 KB, each with a cursor for the next. The action's model read the checklist and the PDF's first page, then ended its reply without passing the cursor back. With the PDF selected alone, it read all four pages.
-    *   When the action's reply ends while an inventory it began has records left, the server now reads the rest itself, on from the cursor the returned pages end with. Each read is the model's own request with that cursor, made through the same function and the same checks (document binding, authorization, request contract, read trace), and its page is captured with the step's other pages, so the answer step reads every record.
-    *   The model's function-call limit no longer bounds how much of an inventory is read: it bounds the model's own calls. Each server read must continue the inventory; one that does not stops the reads. A read the reader refuses ends the step as the same failure on a model read would.
-    *   The model is not asked again. A sentence after its reply says which inventory the server read on and how many records the step's results now hold.
-    *   Every page of an inventory is now cut from one extraction of the source for the length of the step, instead of parsing the whole document again for each page.
-    *   Logging: `Native inventory read to its end by the server.` and `Native inventory read stopped before its end.` (`outcome` `no_progress`), and a `server` `call` entry `native_inventory_read_on` in the turn ledger. No log record carries a document id, cursor or record content.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_orchestration_actions.py`, `functions_native_document_inspection.py`, `functions_native_audit.py`, `test_orchestration_native_inventory_continuation.py`, `NATIVE_INVENTORY_CONTINUATION_FIX.md`)
+*   **An Agent Gets One More Round After A Call It Could Have Corrected**
+    *   In run 19 (AGT-02), an agent named a Yamcs parameter in words. The refusal listed the qualified names, including the one it needed, but the agent answered without calling again, so the value was never read.
+    *   Now, when the results of the agent's last round of calls include a call refused for its arguments and the agent replies without another call, the reply is held. The agent is given the typed finding `argument_refusal_not_acted_on` with the refused call, its arguments and the correction the action gave, and continues the same thread. Whatever it writes next stands, whether it calls again or writes the same reply.
+    *   Given at most once per agent turn, also across a form. A streamed reply that is held is never shown. A reply after a call that was not refused is delivered as before.
+    *   Applies to classic chat agents, orchestration agent steps and delegated agents. It is recorded in the turn ledger, in telemetry (codes and counts only) and in the chat message's `agent_runtime` metadata.
+    *   (Ref: `functions_agent_refusal_round.py`, `functions_action_credential_continuation.py`, `agent_delegation_runtime.py`, `AGENT_ARGUMENT_REFUSAL_ROUND_FIX.md`, `test_agent_argument_refusal_round.py`)
 
-### **(v1.0.56)**
+*   **Actions Say What Is Valid When They Refuse A Call's Arguments**
+    *   One shared shape for a call an action refused because of its arguments: `error_type: invalid_argument`, the argument, the check's code, and what is valid (allowed values, qualified names, the expected format or the tool's input schema), taken from the action's own configuration and checks.
+    *   Yamcs uses it with the same answer as before. Databricks, Snowflake, Tableau, MCP and SQL query now answer the argument checks they already made in this shape, before any outside call, instead of `error_type: validation` (or, for SQL query, a raised error).
+    *   (Ref: `functions_argument_refusal.py`, `databricks_plugin.py`, `snowflake_plugin.py`, `tableau_plugin.py`, `mcp_plugin.py`, `sql_query_plugin.py`, `yamcs_plugin.py`, `test_action_argument_refusals.py`)
 
-#### Bug Fixes
-
-*   **The Answer Check No Longer Questions Correct Answers For Its Own Reasons**
-    *   In test run 17, 30 delivered answers ended with "A final check of this answer could not confirm all of it:", and many of them were correct.
-    *   A slide deck's schema version, slide count, layout names and box measurements were checked as claims and listed with their internal paths. Only the fields an output's own schema marks as content are now checked: the deck's titles, notes, text, table cells and image and diagram descriptions. Validation is unchanged. A caveat never shows a JSON path or field name.
-    *   A proposal the person asked for, such as a site layout, is its own kind of claim. It rests on the claims it uses, as a conclusion does, and is not looked for in the sources.
-    *   A statement about the run's own work, such as "the internal memo was left unchanged", is checked against the run's record (its plan steps, their states and the files it made), not the sources. If it cannot be confirmed, the caveat says so in its own sentence.
-    *   Images, charts and files the run delivers with an answer count toward what the person asked for. An illustration that was made and shown is no longer reported as possibly not covered.
-    *   Questions and other parts written for the reader can be what was asked for. An answer whose requested "questions to ask next" were all there is no longer reported as missing them.
-    *   A sentence the planner told the answer step to state is still checked against the step's inputs; only text the server writes is left out.
-    *   Logging: `Answer check measured.` adds `proposal_claim_count`, `work_claim_count`, `delivered_count` and `delivered_item_count`. Records saved by the previous version of the check are not reused.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_generated_export_registry.py`, `test_orchestration_answer_check_caveats.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_ANSWER_CHECK_CAVEATS_FIX.md`)
-
-### **(v1.0.55)**
-
-#### New Features
-
-*   **Calculations Rank, Window, Pivot, Allocate In Order And Follow Supersession Chains**
-    *   In one test run, `calculation_program_invalid` ended 16 of 23 failed runs. Several asked for a calculation the program grammar could not express: the latest approved document in a chain of supersessions, the largest exceptions per group, and an accepted quantity given to invoice lines in order up to what each billed.
-    *   Nine step operations are added: `sort`, `rank` (row_number, rank, dense_rank, ntile), `top_n`, `distinct`, `window` (lag, lead, running and framed sum, average, min, max, count, first and last value), `unpivot`, `pivot`, `allocate_sequential` and `resolve_chain`.
-    *   `resolve_chain` follows a chain to any depth. The latest member is the deepest one for which the program's `eligible` condition holds, so a draft or a member not yet effective does not replace the one before it. Each row keeps its chain's first member, its depth and its path. A branched chain or a cycle is marked and counted, never resolved by a guess.
-    *   `allocate_sequential` gives each amount to its lines in the declared order (numeric order for numbers). Each line takes up to its capacity and the rest carries on, with exact decimals. An unknown capacity makes that line and every later line of the event unknown.
-    *   Joins add `semi` and the `alphanumeric_casefold` key normalization (INV-001 matches inv 001). Aggregates add average, median, percentile, sample standard deviation and list measures, and a `where` condition on any measure.
-    *   Expressions add these functions:
-        *   `date_trunc` and `date_part`;
-        *   `months` and `weekdays` units for `date_add` and `date_diff`;
-        *   `lower`, `upper`, `trim`, `length`, `concat` and `substring`;
-        *   `contains`, `starts_with` and `ends_with`;
-        *   `abs`, `least` and `greatest`.
-    *   Each operation has a contract read from the schema and typed findings that go back to the program's author. Each is evaluated deterministically under the work limit, the time limit and stop checks. A program that uses any of these parts is `tabular-relate-v2`, which the server derives.
-    *   Eighteen operations in all, not fifty: the schema each authoring call reads grew from 17,000 to 34,000 characters going from 9 operations to 18, and the remaining cases compose from these. The fix document lists what was left out and why.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `test_tabular_relational_operations.py`, `CALCULATION_ENGINE_OPERATIONS_FIX.md`)
+### **(v1.0.101)**
 
 #### Bug Fixes
 
-*   **A Wide Output, An Empty Non-Null Field And A Missing Business Rule Are Findings The Program's Author Can Act On**
-    *   **Output width.** An output may name inputs to carry whole (`output.carry`). Carried columns are not written into the program, so they cost the author's reply nothing. Written fields are at most 200; written and carried together at most 500. Past that, `relational_output_too_wide` says what was written and carried, and why: every record is read whole by the steps after it. A calculation table may hold 500 columns, up from 256.
-    *   **The result store.** A kept result held at most 256 columns, so a wider output would have been computed and then refused when it was kept. It now holds 500. Field names and types are saved with the step's result and with each step that reads it, so a field list past 48 KB, or a name past 256 bytes, is a finding before any file is read.
-    *   **Every operation in a schema finding.** A schema finding listed at most 12 allowed names, so an author who misnamed an operation was shown 12 of the 18. A calculation program's findings, and the planner's correction of a calculation step's arguments, now list all of them.
-    *   **Wide inputs.** An expression over a table of more than 200 columns was refused before it was read, because the bound on the fields a transform writes also bounded the columns it reads. It no longer is.
-    *   **Non-null fields.** An output field the program declares `nullable: false` no longer stops at the first record without a value. Every such field is counted with its records without a value and the columns it reads. The finding, `relational_output_null`, says the declaration is the program's own and how to correct it.
-    *   **Missing rules.** A program can state a business rule the sources do not define, such as a valuation basis or a threshold, in `rules_not_defined`. It computes everything else, and the rule reaches the answer as a stated gap and a plan revision as a step observation (`calculation_rules_not_defined`).
-    *   **Missing rules, stated by the author.** An author can also say `missing: "rule"`. The first time, it is given that contract. Said again, the statement stands: the step ends with its own cause, `calculation_rule_undefined`. That cause asks the person for the rule and is not retried automatically.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_tabular_relational.py`, `functions_tabular_transformations.py`, `functions_orchestration_native_results.py`, `functions_orchestration_schema.py`, `functions_orchestration_executor.py`, `functions_orchestration_result_contracts.py`, `functions_schema_diagnostics.py`, `test_tabular_relational_operations.py`, `test_tabular_relational_calculations.py`, `CALCULATION_ENGINE_OPERATIONS_FIX.md`)
+*   **Web Search Uses The User's Own Date**
+    *   Web searches, Source Review, Deep Research planning and the research ledger now state the current date and time in the user's own time zone, with UTC beside it. Before, they gave the UTC date only.
+    *   Example: at 01:03 UTC on 8 December, a user in Chicago is still on 7 December, so "tomorrow" is 8 December. Before this fix, they were told "tomorrow, December 9".
+    *   Without a valid time zone in the request, the dates are UTC, and the prompt says the user's own date may differ.
+    *   Classic chat, orchestration steps and workflow URL Access all pass the request's zone.
+    *   (Ref: `functions_source_review.py`, `route_backend_chats.py`, `functions_orchestration_adapters.py`, `functions_workflow_runner.py`, `CLASSIC_WEB_SEARCH_LOCAL_DATES_AND_COVERAGE_FIX.md`, `test_web_search_local_dates_and_coverage.py`)
+*   **Classic Chat Searches Again When Its Sources Do Not Answer The Question**
+    *   After a normal web search, one check asks whether the results answer the question. If they do not, classic chat makes one targeted follow-up search.
+    *   If the follow-up search also does not answer it, the model writing the reply is told, as a typed fact, what no source states and which searches were made, so it can say so plainly.
+    *   Deep Research and orchestration keep their own checks.
+    *   (Ref: `functions_web_search_coverage.py`, `route_backend_chats.py`, `CLASSIC_WEB_SEARCH_LOCAL_DATES_AND_COVERAGE_FIX.md`)
 
-### **(v1.0.51)**
-
-#### Bug Fixes
-
-*   **The Answer Check Reads The Answer's Parts And The Person's Own Request**
-    *   In one test run, the check that reads an answer claim by claim passed 29 of its 448 checks and ended 137 of the run's 159 failed runs. Answers it let through could show a correction's raw JSON (`{"candidate": ...}`), empty charts, table columns and sections, or a caveat that listed the planner's own instruction lines as things the person asked for.
-    *   The server now numbers the answer's parts by the grammar of Markdown (each sentence, table cell, heading, fenced block, chart and image), or a JSON answer's values, and the check labels them by number. Nothing is copied, so a copy that differs by a character no longer ends the check, and every part is checked.
-    *   What the answer must cover comes from the person's own request and what the approved plan has this answer provide. The planner's instruction to the step is not read. What another step provides, a workflow proposal card and what cannot be provided here are not counted as missing.
-    *   Each finding counts once: a requested item is missing only when no part of the answer addresses it.
-    *   The step's knowledge basis decides what needs a supporting source. A general-knowledge answer's values need none; what the answer says the person or the conversation said always does.
-    *   Every finding goes back to the answer step, which writes the answer again from its inputs. It is given the earlier answer and each finding in the answer's own words, with the source's words for a contradiction. The edit that removed what it could not confirm is gone. A correction that leaves a chart, table column, section, list item or JSON value without content is returned once; if it empties one again, it is set aside and the earlier answer is kept.
-    *   A correction of a text answer replies with the object `{"candidate": text}`, which the server reads, in a chat and in a saved workflow. A reply that is not that object is asked for once more; a second ends the correction (`candidate_object_required`).
-    *   Only a claim a source contradicts withholds an answer. An answer with missing items, unsupported claims or uncertain requirements is delivered with the caveat after it, which names the person's words or the answer's. A report another step wrote is delivered with its caveat under the rule of the check that was made, where any finding used to withhold it.
-    *   Logging: `Answer check measured.` has `items_call_count` and `labels_call_count` in place of `listing_call_count`, no edit counts, and new counts of numbered parts, placed charts and images, emptied structures and replies asked again. Queries that read the old fields need updating.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py`, `functions_workflow_runner.py`, `test_orchestration_claim_check.py`, `test_orchestration_answer_redesign.py`, `test_task_completeness_runtime.py`, `ORCHESTRATION_CLAIM_CHECK.md`, `ORCHESTRATION_CLAIM_CHECK_REDESIGN_FIX.md`)
-
-### **(v1.0.50)**
+### **(v1.0.100)**
 
 #### Bug Fixes
 
-*   **The Server's Next Attempt Records the Server as Its Approver**
-    *   When an attempt failed, the server could start the next attempt by itself. That attempt's record said the person approved it by hand. It was created as a manual retry waiting for approval (`awaiting_approval`, mode `manual`, the plan's countdown), and when the server started it, `approved_by` became the signed-in person.
-    *   It now has its own approval record, written when the server prepares it: mode `automatic_continuation`, state `approved` from the start and `approved_by` `system`. Its `inherited_approval` gives the run, mode and time of the approval a person gave that it continues under. It never waits for approval, and no request, setting or planner can ask for that mode.
-    *   The server starts only an attempt recorded that way, and a failed attempt that names no approval a person gave is not continued. The gates are unchanged: a revised plan that adds to the approved plan, a needed confirmation, or an external action run again still waits for the person. Approval floors and conversation sends still need the person's own manual approval.
-    *   A retry the person asks for records the person as before. So does an attempt the server prepared that the person runs first. An attempt the server could not start goes back to the person as a manual retry, without the server's approval.
-    *   The turn ledger's `started` entry adds `approval_mode` and `approval_run_id`. The turn record export adds each attempt's `approval`, with `approver` `person` or `system` and no user ids. In the V2 interface such an attempt has no countdown and nothing to approve. Its plan card says it started automatically under the approval given this turn.
-    *   Not yet measured by a run in the deployed app.
-    *   (Ref: `functions_orchestration_approval.py`, `functions_orchestration_recovery.py`, `functions_orchestration_plan_revisions.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `functions_orchestration_turn_ledger.py`, `orchestrationPlan.ts`, `OrchestrationPlanCard.tsx`, `test_orchestration_server_continuation_approval.py`, `test_v2_orchestration_automatic_continuation_approval.mjs`, `ORCHESTRATION_SERVER_CONTINUATION_APPROVAL_FIX.md`)
+*   **A Request Can Name A Selected File By What It Is**
+    *   In run 19 a user with 16 files selected asked for "the structure from the reference briefing" (FEMA-08). The briefing was `fc1-ics-201.pdf`, but the request resolver and the planner saw each selected file by its name only, so the planner's "which item did you mean" question offered only the earlier report.
+    *   The resolver and the planner now see each selected file's own stored title and abstract, from the document's record. No extra model call is made. A file without them is shown by its name, as before.
+    *   In a large selection, descriptions and then titles are left out of the last files first, before any table structure, so the planning context stays within its limit.
+    *   A "which item did you mean" question offers the selected files the planner names as choices, beside the items from the conversation. The server writes those choices from the files' records, labelled with their titles. A question that names files but not the field to put them in goes back to the planner with a typed reason.
+    *   (Ref: `functions_orchestration_source_context.py`, `functions_mixed_source_orchestration.py`, `functions_orchestration_planner.py`, `functions_orchestration_context.py`, `test_orchestration_selected_source_titles.py`, `ORCHESTRATION_SELECTED_SOURCE_TITLES_FIX.md`)
 
-### **(v1.0.48)**
+### **(v1.0.99)**
 
 #### Bug Fixes
 
-*   **Yamcs Functions Read Only The Instance The Action Is Configured For**
-    *   Every Yamcs function except `list_instances` took an optional `instance` argument. In a test run, a chat agent asked about a spacecraft's battery voltage passed the spacecraft's name as the instance. The server had no instance by that name, the call was refused, and the agent stopped without reading anything.
-    *   No Yamcs function takes an instance now. Each one reads the instance set on the action, as calls without the argument already did. The argument is gone from the tool schemas the chat agent and the orchestration action step build, and from the plugin's method list.
-    *   The refusal for an unknown instance argument is removed, because no call can name one. If a model still sends `instance`, Semantic Kernel answers that the argument is unexpected before the function runs, so nothing is read.
-    *   `list_instances` still lists the server's instances, and now also names the instance this action reads (`configured_instance`).
-    *   A parameter name that is neither a qualified name (`/SPACE/SYSTEM/Name`) nor a `NAMESPACE/NAME` alias, such as the test run's "Orbit-1 battery voltage", is now refused before anything is read, as the call's argument (`error_type: invalid_argument`, `code: parameter_name_not_qualified`). Before, it came back as a `validation` error, which an orchestration action step recorded as one the model could not correct. `get_parameter_values`, `describe_parameter` and `list_parameter_history` all check names this way.
-    *   To read another instance, add another Yamcs action. The agent then chooses the action, not an instance name. Both action editors say so in the instance field's help. Saved actions keep working unchanged.
-    *   Not yet measured by a test run in the deployed app.
-    *   (Ref: `yamcs_plugin.py`, `_plugin_modal.html`, `workspaceActionRegistry.ts`, `yamcs_plugin.additional_settings.schema.json`, `test_yamcs_no_instance_argument.py`, `test_yamcs_parameter_name_refusal.py`, `test_orchestration_run13_findings.py`, `YAMCS_INSTANCE_ARGUMENT_REMOVAL_FIX.md`)
+*   **A Planner Is Shown the Step It Wrote as a String**
+    *   When a plan step is not an object, the correction sent back to the planner now includes the value it wrote in that place, up to 600 characters (it says so when the value was cut), and the shape a step needs: an object with `step_id` and `capability_id`, and the kind of each field.
+    *   Before, the planner was told only the kind of value and its length. In a test run it wrote the same string step again, and planning stopped at its second attempt.
+    *   The value goes only to the planner that wrote it and is never logged.
+    *   (Ref: `functions_orchestration_schema.py`, `step_value_feedback`, `PLANNER_STEP_SHAPE_CORRECTION_FIX.md`, `test_orchestration_planner_step_shape_value.py`)
+
+#### User Interface Enhancements
+
+*   **A Failed Planning Shows Its Error Code**
+    *   In V2, the alert under a question whose planning failed keeps its plain sentence and adds a small line with the error's code and rule, for example "Error code: plan_structure_invalid (step_shape_invalid)". Retry is unchanged.
+    *   (Ref: `functions_orchestration_planning.py`, `chatRetryAttempts.ts`, `MessageList.tsx`, `orchestrationController.ts`, `test_orchestration_planning_failure_detail_logic.ts`)
+
+### **(v1.0.98)**
+
+#### Bug Fixes
+
+*   **A Document Search Step That Met A Rate Limit Runs Again Without Confirmation**
+    *   In run 19 an orchestration step that ran a Document Search action got an HTTP 429 (FAA-11). Recovery waited for the person to confirm the step, because Document Search was not on the list of action types that only read. So the turn had no answer.
+    *   All four Document Search functions were read: search, chunk retrieval, the accessibility report and the summary. Each only reads. The accessibility report can also rebuild a missing Excel inventory cache from the workbook itself.
+    *   Document Search, under every type name the app already accepts for it, is now on that list. A failed step of it runs again as a Yamcs step does.
+    *   A test fails if the plugin ever gains a function, until that function has been read.
+    *   (Ref: `functions_action_manifest.py`, `document_search_plugin.py`, `test_run19_provider_throttling.py`, `PROVIDER_THROTTLING_AND_YAMCS_QUALIFIED_NAMES_FIX.md`)
+*   **Classic Chat Waits Out A Rate Limit Once Before Giving Up**
+    *   In run 19 the model deployment was over its quota for about seven minutes (WEB-01). Classic chat retried for only a few seconds, as the SDK does, so it saved no reply.
+    *   When the provider says to come back later, classic chat now waits once and then makes the request again. The wait is the provider's Retry-After, or a minute for a rate limit that gives none. Orchestration already waited this way.
+    *   During the wait the page shows "The model service asked to wait; trying again in N seconds." The stream's keep-alive holds the connection. Cancelling ends the wait.
+    *   The rate-limit message is shown only if the second request also fails.
+    *   A rate limit on a message with images no longer makes classic chat drop the images and retry.
+    *   (Ref: `route_backend_chats.py`, `functions_orchestration_model_failures.py`, `test_run19_provider_throttling.py`)
+*   **Yamcs Functions Say Up Front That Parameter Names Must Be Qualified**
+    *   In run 19 a Yamcs refusal listed the qualified name the agent needed, and the agent still answered without calling again (AGT-02).
+    *   `get_parameter_values`, `describe_parameter` and `list_parameter_history` now say in their own descriptions that a parameter is named by its qualified name, never in words, and that `list_parameters` returns those names. Each function's name argument says the same.
+    *   The refusal now says to make the call again with the qualified names. The plugin does not guess or match names, and agent configurations are unchanged.
+    *   (Ref: `yamcs_plugin.py`, `test_run19_provider_throttling.py`)
+
+### **(v1.0.97)**
+
+#### Bug Fixes
+
+*   **An Answer Is Given The Saved Workflow It States**
+    *   In run 19 (FAA-10) the user asked for a repeatable daily briefing while a saved workflow already did that. The planner was told to say so in the answer, so it planned one answer step with no inputs. That step was given nothing of the workflow and wrote that its inputs did not establish that the workflow existed. The selected files were not read.
+    *   A compose step now names the saved workflows it states in a new `workflows` argument, by their catalog handles. The planner sees that argument only when its workflows catalog lists one, so other requests plan exactly as before.
+    *   When the step runs, each named workflow is read as it is saved now. The answer is given its name, schedule, whether it is turned on, and its tasks' names and instructions, with no ids. The answer check reads the same values as a source.
+    *   The plan check refuses a handle the catalog did not offer (`compose_workflow_unknown`). It also refuses a step whose knowledge basis is general knowledge, under which a stated source needs no support (`compose_workflows_general_knowledge`). Both go back to the planner to correct.
+    *   When a saved workflow already does what the user asks and they have not said which they want, the planner now asks: use that workflow, or create a new one. Either way, a recurring request still gets its preview of the current period.
+    *   A compose step that names no saved workflow keeps the checkpoint fingerprint an earlier version saved, so a run waiting across the upgrade still resumes.
+    *   (Ref: `functions_orchestration_registry.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_checkpoints.py`, `ORCHESTRATION_EXISTING_WORKFLOW_ANSWER_FIX.md`, `test_orchestration_existing_workflow_answer.py`)
+
+### **(v1.0.96)**
+
+#### Bug Fixes
+
+*   **Gathering Again After a Held Answer Now Has to Gather Something New**
+    *   When an answer says that what was gathered leaves a gap, the attempt holds that answer and the planner is asked once for a plan that gathers more. That plan is now accepted only if it runs a gather step the attempt did not already complete: a search, a page fetch, a document read or another gather capability with different arguments or inputs. A completed step written again under a new step ID does not count.
+    *   A plan that only writes the answer again does not run. The held answer is delivered as it stands, from its saved check, with no further model call.
+    *   In test run 19, 11 of 13 revisions after a held answer gathered nothing new, and 10 of the 13 answers stated the same gap again, 3 to 24 minutes later.
+    *   The planner is told the rule before it writes. A plan that gathers nothing new is saved on the attempt as not accepted, with rule `no_new_gather_step`, and the turn's record and log say so.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `route_backend_orchestration.py`, `ORCHESTRATION_GATHER_AGAIN_NEW_GATHER_FIX.md`, `test_orchestration_gather_again_new_gather.py`)
+
+*   **The Gather-Again Decision Is Recorded With Its Reason**
+    *   Every answer whose check says it states a gap now records `gather_again: held` or `gather_again: delivered` on its check report.
+    *   A delivered one names the condition that was not met: `setting_off`, `not_followed`, `not_first_attempt`, `no_rounds`, `acting_step` or `no_gather_step`. Before, all of these were recorded as `attempt_not_admitted`. Most answers in run 19 that were not held came from plans whose only reads were analyses, which now shows as `no_gather_step`.
+    *   The turn's record carries the same reason.
+    *   (Ref: `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
+
+*   **A Web Page About Something Else No Longer Supports a Claim About the User's Own Subject**
+    *   The answer check now tells apart evidence from the public web (web search, URL fetch and Deep Research results), by the capability that produced it.
+    *   For each claim such a page supports or contradicts, the check asks whether the page says it about the place, organization, person, event or thing the claim names, or which other evidence links the two.
+    *   A page about something else, with nothing linking it to the claim's subject, no longer supports the claim. The claim is reported as unsupported, and when the answer is written again, the answer step is told which pages were about something else.
+    *   In run 19 a forecast page for a town was taken as the forecast for an exercise area that only the user's documents located.
+    *   Answers with no web evidence are checked exactly as before. Checks saved by earlier versions are not reused.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_answer_gathering.py`, `functions_orchestration_registry.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+
+### **(v1.0.95)**
+
+#### Bug Fixes
+
+*   **Calculations No Longer Stall on a Rule They Already Declared**
+    *   When a calculation's program had already declared a missing business rule and was returned for a different problem (for example, overlapping exchange-rate date ranges), the step could state the same rule again until it failed. Each refusal now includes the problem the last program was returned for: its category, check and details.
+    *   An overlapping date-range finding now names the colliding rows: their key values, start and end dates, and row positions, for up to five pairs. It also says how many pairs it left out. Before, it gave counts only.
+    *   When a calculation is retried after ending this way, the retry starts from the last program and the problem it was returned for, instead of the repeated rule statement.
+    *   (Ref: `functions_orchestration_native_results.py`, `functions_tabular_relational.py`, `RUN19_CALCULATION_AUTHOR_DECLARED_RULE_LOOP_FIX.md`, `test_orchestration_run19_calculation_author.py`)

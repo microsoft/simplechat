@@ -102,7 +102,6 @@ def test_chat_multi_endpoint_notice_ui_removed():
 
 def test_config_version_bumped_for_notice_suppression():
     """Verify config version was bumped for the user-facing notice removal."""
-    config_content = CONFIG_FILE.read_text(encoding="utf-8")
 
     assert_app_version_at_least("0.240.073")
 

@@ -285,7 +285,7 @@ def register_route_backend_conversation_export(bp):
         except Exception as exc:
             debug_print(f"Export error: {str(exc)}")
             log_event(f"Conversation export failed: {exc}", level="WARNING")
-            return jsonify({'error': f'Export failed: {str(exc)}'}), 500
+            return jsonify({'error': 'Export failed.'}), 500
 
     @bp.route('/api/conversations/export/visual-scan', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -657,7 +657,7 @@ def _load_exportable_conversation_for_user(
         ))
         return conversation, messages
     except Exception:
-        pass
+        pass  # Not a personal conversation; try it as a collaboration conversation below.
 
     try:
         conversation = get_collaboration_conversation(conversation_id)
@@ -3124,22 +3124,23 @@ def _message_to_pptx_bytes(
     return buffer.read()
 
 
+def _describe_powerpoint_inline_image(match: re.Match) -> str:
+    alt_match = re.search(r'alt="([^"]*)"', match.group(0), flags=re.IGNORECASE)
+    if alt_match is None:
+        return '[Image]'
+    return f"[Image: {alt_match.group(1).strip() or 'Inline visual'}]"
+
+
 def _sanitize_powerpoint_source_content(content: str) -> str:
     if not content:
         return ''
 
     sanitized = POWERPOINT_DATA_URI_PATTERN.sub('[inline-image]', content)
-    sanitized = re.sub(
-        r'<img[^>]*alt="([^"]*)"[^>]*>',
-        lambda match: f"[Image: {match.group(1).strip() or 'Inline visual'}]",
-        sanitized,
-        flags=re.IGNORECASE,
-    )
-    sanitized = re.sub(r'<img[^>]*>', '[Image]', sanitized, flags=re.IGNORECASE)
+    sanitized = re.sub(r'<img[^<>]*>', _describe_powerpoint_inline_image, sanitized, flags=re.IGNORECASE)
     sanitized = sanitized.replace('</div>', '\n')
     sanitized = sanitized.replace('</section>', '\n')
     sanitized = sanitized.replace('<br>', '\n').replace('<br/>', '\n').replace('<br />', '\n')
-    sanitized = re.sub(r'<[^>]+>', ' ', sanitized)
+    sanitized = re.sub(r'<[^<>]+>', ' ', sanitized)
     sanitized = re.sub(r'\n{3,}', '\n\n', sanitized)
     return sanitized.strip()
 
@@ -3353,13 +3354,13 @@ def _match_powerpoint_slide_marker(line: str) -> Optional[Dict[str, str]]:
     if not candidate:
         return None
 
-    heading_match = re.match(r'^#{1,6}\s+(.+?)\s*$', candidate)
+    heading_match = re.match(r'^#{1,6}\s+(\S(?:.*\S)?)\s*$', candidate)
     if heading_match:
         candidate = heading_match.group(1).strip()
 
     candidate = candidate.strip('*_` ')
     marker_match = re.match(
-        r'^(?:slide|page)\s+(\d{1,3})(?:\s*(?:[:.)-]|\u2013|\u2014)\s*(.+?))?$',
+        r'^(?:slide|page)\s+(\d{1,3})(?:\s*(?:[:.)-]|\u2013|\u2014)\s*(\S.*))?$',
         candidate,
         flags=re.IGNORECASE,
     )
@@ -3393,7 +3394,7 @@ def _resolve_powerpoint_slide_title_and_content(
         if not stripped_line:
             continue
 
-        heading_match = re.match(r'^#{1,6}\s+(.+?)\s*$', stripped_line)
+        heading_match = re.match(r'^#{1,6}\s+(\S(?:.*\S)?)\s*$', stripped_line)
         if heading_match and not _match_powerpoint_slide_marker(stripped_line):
             remaining_lines = content_lines[:index] + content_lines[index + 1:]
             return (
@@ -3424,7 +3425,7 @@ def _extract_powerpoint_labeled_title(content: str) -> Tuple[str, str]:
 
 def _parse_powerpoint_structured_label_line(line: str) -> Tuple[str, str]:
     match = re.match(
-        r'^\s*(title|subtitle|bullet\s*points?|speaker\s*notes?|visual|image|chart)\s*:\s*(.*?)\s*$',
+        r'^\s*(title|subtitle|bullet\s*points?|speaker\s*notes?|visual|image|chart)\s*:(.*)$',
         str(line or '').strip(),
         flags=re.IGNORECASE,
     )
@@ -3457,7 +3458,7 @@ def _extract_powerpoint_preamble_title(lines: List[str]) -> str:
         if not stripped_line:
             continue
 
-        heading_match = re.match(r'^#{1,6}\s+(.+?)\s*$', stripped_line)
+        heading_match = re.match(r'^#{1,6}\s+(\S(?:.*\S)?)\s*$', stripped_line)
         if heading_match and not _match_powerpoint_slide_marker(stripped_line):
             return _clean_slide_text(heading_match.group(1), 100)
 
@@ -3588,7 +3589,7 @@ def _is_powerpoint_non_slide_tail_marker(line: str) -> bool:
     if normalized_line.startswith('if you want') or normalized_line.startswith('would you like'):
         return True
 
-    heading_match = re.match(r'^#{1,6}\s+(.+?)\s*$', line)
+    heading_match = re.match(r'^#{1,6}\s+(\S(?:.*\S)?)\s*$', line)
     if not heading_match:
         return False
 
@@ -3660,7 +3661,7 @@ def _extract_structured_powerpoint_bullets(content: str, max_bullets: int) -> Li
                     bullets.append(cleaned_label_value)
             continue
 
-        heading_match = re.match(r'^#{1,6}\s+(.+?)\s*$', stripped_line)
+        heading_match = re.match(r'^#{1,6}\s+(\S(?:.*\S)?)\s*$', stripped_line)
         if heading_match:
             flush_paragraph_lines()
             cleaned_heading = _clean_slide_text(heading_match.group(1), POWERPOINT_STRUCTURED_BULLET_CHAR_LIMIT)
@@ -3670,7 +3671,7 @@ def _extract_structured_powerpoint_bullets(content: str, max_bullets: int) -> Li
                 break
             continue
 
-        bullet_match = re.match(r'^(?:[-*+]\s+|\d+[.)]\s+)(.+)$', stripped_line)
+        bullet_match = re.match(r'^(?:[-*+]|\d+[.)])\s+(\S.*)$', stripped_line)
         if bullet_match:
             flush_paragraph_lines()
             cleaned_bullet = _clean_slide_text(bullet_match.group(1), POWERPOINT_STRUCTURED_BULLET_CHAR_LIMIT)
@@ -4123,7 +4124,7 @@ def _extract_powerpoint_sections(content: str) -> List[Dict[str, str]]:
     sections: List[Dict[str, str]] = []
     current_title = ''
     current_lines: List[str] = []
-    heading_pattern = re.compile(r'^\s*#{1,6}\s+(.+?)\s*$')
+    heading_pattern = re.compile(r'^\s*#{1,6}\s+(\S(?:.*\S)?)\s*$')
 
     for line in content.splitlines():
         heading_match = heading_pattern.match(line)
@@ -4166,7 +4167,7 @@ def _extract_powerpoint_bullets(content: str, max_bullets: int) -> List[str]:
         if _looks_like_markdown_table_row(stripped_line) or _looks_like_markdown_table_divider(stripped_line):
             continue
 
-        bullet_match = re.match(r'^(?:[-*+]\s+|\d+[.)]\s+)(.+)$', stripped_line)
+        bullet_match = re.match(r'^(?:[-*+]|\d+[.)])\s+(\S.*)$', stripped_line)
         if bullet_match:
             cleaned_bullet = _clean_slide_text(bullet_match.group(1), 120)
             if cleaned_bullet and cleaned_bullet not in bullets:
@@ -4193,7 +4194,7 @@ def _sentence_bullets(text: str, max_bullets: int) -> List[str]:
     if not normalized_text:
         return []
 
-    sentence_candidates = re.split(r'(?<=[.!?])\s+|\s*;\s+', normalized_text)
+    sentence_candidates = re.split(r'(?<=[.!?])\s+|\s?;\s+', normalized_text)
     bullets = []
     for sentence in sentence_candidates:
         cleaned_sentence = _clean_slide_text(sentence, 120)
@@ -4250,7 +4251,7 @@ def _build_powerpoint_subtitle(role_label: str, timestamp: str) -> str:
 
 def _clean_slide_text(value: Any, max_chars: int) -> str:
     text = str(value or '')
-    text = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', r'\1', text)
+    text = re.sub(r'\[([^\[\]]+)\]\(([^()]+(?:\([^()]*\)[^()]*)*)\)', r'\1', text)
     text = re.sub(r'[`*_~]+', '', text)
     text = re.sub(r'^#{1,6}\s+', '', text)
     text = re.sub(r'^>\s*', '', text)
@@ -5391,7 +5392,7 @@ def _extract_message_email_subject(content: str) -> Optional[str]:
         if not stripped_line:
             continue
 
-        heading_match = re.match(r'^#{1,6}\s+(.+)$', stripped_line)
+        heading_match = re.match(r'^#{1,6}\s+(\S.*)$', stripped_line)
         if heading_match:
             cleaned_subject = _clean_email_subject(heading_match.group(1))
             if cleaned_subject:
@@ -5793,7 +5794,7 @@ def _append_inline_html_runs(paragraph, node: Any, formatting: Optional[Dict[str
                 paragraph.add_run().add_picture(io.BytesIO(image_bytes), width=Inches(6.0))
                 return
             except Exception:
-                pass
+                pass  # The image could not be embedded; write its fallback text instead.
 
         alt_text = node.get('alt') or 'Image'
         run = paragraph.add_run(f'[{alt_text}]')

@@ -72,6 +72,15 @@
       "notes": "Legacy citation viewer that returns a PDF extract of up to three pages around the requested page (doc_id and page). V2 has its own citation viewers, so it is not ported; the only caller is static/js/chat/chat-citations.js."
     },
     {
+      "key": "shared-map-viewer",
+      "classic": "/maps/<map_id>",
+      "methods": ["GET"],
+      "status": "deliberate",
+      "v2": null,
+      "templates": ["shared_map_viewer.html"],
+      "notes": "Full-page viewer for a conversation's shared map, opened from the shared map change cards in classic chat (conversation_id and an optional version in the query). V2 shows the same map in the chat's live map panel (SharedMapPanel), so it has no page of its own."
+    },
+    {
       "key": "document-view",
       "classic": "/view_document",
       "methods": ["GET"],

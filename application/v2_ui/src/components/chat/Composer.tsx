@@ -28,8 +28,7 @@ import {
 } from 'lucide-react';
 import { currentConversationEpoch, useChatStore, type ComposerOptions } from '../../stores/chatStore';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
-import { selectActiveTurnRunInFlight, selectPlan, useOrchestrationStore } from '../../stores/orchestrationStore';
-import { isOrchestrationRunWaiting } from '../../lib/orchestration';
+import { selectComposerRunInFlight, selectPlan, useOrchestrationStore } from '../../stores/orchestrationStore';
 import { useCollaborationStore } from '../../stores/collaborationStore';
 import { useUserSettingsStore } from '../../stores/userSettingsStore';
 import { sendCollaborationTyping } from '../../lib/collaboration';
@@ -387,7 +386,12 @@ export function Composer({
             : undefined,
         chatLinkReference: initialChatLinkLaunch?.reference,
     });
-    const options = { ...manualOptions, documentSearch: attachments.documentSearch };
+    // A conversation restored from before documents were switched off may carry "search all";
+    // it is not sent while documents are unavailable, so neither chat nor a plan asks for it.
+    const options = {
+        ...manualOptions,
+        documentSearch: attachments.documentSearch && features.documents_available === true,
+    };
     useEffect(() => {
         if (
             !initialChatLinkLaunch
@@ -1758,15 +1762,9 @@ export function Composer({
         stopTyping();
     };
 
-    // A durable wait stays tracked, but does not own the composer's stream or Stop button.
-    const activePlanInFlight = useOrchestrationStore((state) => {
-        const conversationId = activeConversationId ?? '';
-        const turnId = state.activeTurns[conversationId];
-        const plan = turnId ? selectPlan(state, conversationId, turnId) : null;
-        const recovery = plan ? state.runRecovery[plan.run_id] : undefined;
-        const waiting = recovery ? isOrchestrationRunWaiting(recovery) : plan?.status === 'waiting';
-        return selectActiveTurnRunInFlight(state, conversationId) && !waiting;
-    });
+    // A run waiting on the person shows their form; any other run this page follows owns Stop.
+    const activePlanInFlight = useOrchestrationStore((state) =>
+        selectComposerRunInFlight(state, activeConversationId ?? ''));
     /** Stop the visible stream's owner, not another orchestration running in the background. */
     const handleStop = () => {
         if (activeConversationId && (useChatStore.getState().orchestrationSurface || (!streaming && activePlanInFlight))
@@ -2482,20 +2480,22 @@ export function Composer({
 
                                 <span className="mx-0.5 h-6 w-px bg-edge-strong" aria-hidden="true" />
 
-                                <ToolToggle
-                                    active={options.documentSearch || contextItems.length > 0 || Boolean(publicWorkspaceSelection)}
-                                    disabled={gating.documentsDisabledByImageGeneration}
-                                    onClick={() => {
-                                        clearAnalysisResultContext();
-                                        setPickerOpen((open) => !open);
-                                    }}
-                                    icon={<Search size={15} />}
-                                    label={
-                                        `Documents${publicWorkspaceSelection
-                                            ? ` · All ${publicLabels.plural.toLowerCase()}`
-                                            : ''}${contextItems.length > 0 ? ` · ${contextItems.length}` : ''}`
-                                    }
-                                />
+                                {gating.showDocuments && (
+                                    <ToolToggle
+                                        active={options.documentSearch || contextItems.length > 0 || Boolean(publicWorkspaceSelection)}
+                                        disabled={gating.documentsDisabledByImageGeneration}
+                                        onClick={() => {
+                                            clearAnalysisResultContext();
+                                            setPickerOpen((open) => !open);
+                                        }}
+                                        icon={<Search size={15} />}
+                                        label={
+                                            `Documents${publicWorkspaceSelection
+                                                ? ` · All ${publicLabels.plural.toLowerCase()}`
+                                                : ''}${contextItems.length > 0 ? ` · ${contextItems.length}` : ''}`
+                                        }
+                                    />
+                                )}
 
                                 {gating.showWeb && (
                                     <ToolToggle

@@ -33,6 +33,7 @@ from agent_execution_context import (
 from functions_action_catalog import resolve_action_manifest
 from functions_action_manifest import is_document_search_action
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
+from functions_argument_refusal import ARGUMENT_REFUSED
 from functions_chart_operations import (
     CHART_PLUGIN_TYPE,
     CORE_CHART_PLUGIN_NAME,
@@ -76,8 +77,9 @@ from native_document_evidence import (
 RETRIEVED_CHARTS_PLUGIN_NAME = 'retrieved_data_charts'
 CHART_STEP_CALL_LIMIT = 4
 _LOG_TOKEN = re.compile(r'[a-z][a-z0-9_]{0,79}')
-# The error type a function gives a call it refused for its arguments, having done nothing.
-FUNCTION_REFUSED_ARGUMENTS = 'invalid_argument'
+# The error type a function gives a call it refused for its arguments, having done nothing
+# (the shared shape is functions_argument_refusal's, from 1.0.102).
+FUNCTION_REFUSED_ARGUMENTS = ARGUMENT_REFUSED
 
 
 def _function_result_failed(value):
@@ -446,13 +448,20 @@ def _compact_value(value):
     return str(value)[:80]
 
 
+# Arguments of a native report call that a read-on does not repeat: the cursor it replaces,
+# and the reads that are not the inventory's (a page's stored chunk text, saved cells).
+_NATIVE_READ_ON_EXCLUDED_ARGUMENTS = frozenset({'native_cursor', 'page_number', 'sheet_name', 'cell_range'})
+
+
 def _track_native_inventory_page(native_chains, invocation):
     """Keep a native report page under its inventory: document, section and source bytes.
 
     Only the paged native inventories (``native_inspection`` for PDF/PPTX, ``excel_inspection``
     for workbooks) are kept; a report without one has no continuation to follow. With the pages
     are kept the function and arguments that read them, so the inventory can be read on from
-    where they end with the same request.
+    where they end with the same request. The arguments that read something besides the
+    inventory (a page's stored chunk text, saved cells) are not kept (from 1.0.78): a read-on
+    continues the inventory, and those reads were returned with the call that asked for them.
     """
     if getattr(invocation.function, 'name', '') != DOCUMENT_NATIVE_INSPECTION_FUNCTION:
         return
@@ -479,7 +488,7 @@ def _track_native_inventory_page(native_chains, invocation):
         chain['plugin_name'] = getattr(invocation.function, 'plugin_name', None)
         chain['arguments'] = {
             name: deepcopy(argument) for name, argument in invocation.arguments.items()
-            if name != 'native_cursor'
+            if name not in _NATIVE_READ_ON_EXCLUDED_ARGUMENTS
         }
         chain['file_name'] = str((value.get('document') or {}).get('file_name') or 'Selected document')
 

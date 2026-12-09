@@ -58,6 +58,8 @@ import requests
 from flask import current_app
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
+from functions_document_readiness import documents_ready_required
+from functions_route_errors import log_route_exception
 
 
 def _extract_citation_document_id(chunk, citation_id):
@@ -560,7 +562,8 @@ def register_route_backend_documents(bp):
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Conversation not found'}), 404
         except Exception as e:
-            return jsonify({'error': f'Error reading conversation: {str(e)}'}), 500
+            log_route_exception('get_file_content', e)
+            return jsonify({'error': 'Error reading conversation.'}), 500
 
         if conversation_item.get('user_id') != user_id:
             return jsonify({'error': 'Forbidden'}), 403
@@ -675,7 +678,8 @@ def register_route_backend_documents(bp):
 
                 except Exception as blob_err:
                     debug_print(f"[GET_FILE_CONTENT] Error reading from blob: {blob_err}")
-                    return jsonify({'error': f'Error reading file from storage: {str(blob_err)}'}), 500
+                    log_route_exception('get_file_content', blob_err)
+                    return jsonify({'error': 'Error reading file from storage.'}), 500
 
             add_file_task_to_file_processing_log(document_id=file_id, user_id=user_id, content="Combining file content from chunks, filename: " + filename + ", is_table: " + str(is_table))
             combined_parts = []
@@ -703,7 +707,6 @@ def register_route_backend_documents(bp):
                 else:
                     # If it's neither a list nor a string, handle as needed (e.g., skip or log)
                     debug_print(f"[GET_FILE_CONTENT] WARNING: Unexpected file_content type: {type(fc).__name__}, value: {fc}")
-                    pass
 
             combined_content = "\n".join(combined_parts)
             debug_print(f"[GET_FILE_CONTENT] Combined content length: {len(combined_content)}")
@@ -724,7 +727,8 @@ def register_route_backend_documents(bp):
             debug_print(f"[GET_FILE_CONTENT] EXCEPTION: {str(e)}")
             debug_print(f"[GET_FILE_CONTENT] Traceback: {traceback.format_exc()}")
             add_file_task_to_file_processing_log(document_id=file_id, user_id=user_id, content="Error retrieving file content: " + str(e))
-            return jsonify({'error': f'Error retrieving file content: {str(e)}'}), 500
+            log_route_exception('get_file_content', e)
+            return jsonify({'error': 'Error retrieving file content.'}), 500
     
     @bp.route('/api/documents/upload', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -732,6 +736,7 @@ def register_route_backend_documents(bp):
     @user_required
     @file_upload_required
     @enabled_required("enable_user_workspace")
+    @documents_ready_required
     def api_user_upload_document():
         user_id = get_current_user_id()
         if not user_id:
@@ -780,10 +785,11 @@ def register_route_backend_documents(bp):
 
                 # Use NamedTemporaryFile for automatic cleanup, generate safe suffix
                 with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext, dir=sc_temp_files_dir) as tmp_file:
-                    file.save(tmp_file.name)
                     temp_file_path = tmp_file.name
+                    file.save(tmp_file.name)
             except Exception as e:
-                 upload_errors.append(f"Failed to save temporary file for {original_filename}: {e}")
+                 log_route_exception('api_user_upload_document', e)
+                 upload_errors.append(f"Failed to save temporary file for {original_filename}.")
                  if temp_file_path and os.path.exists(temp_file_path):
                      os.remove(temp_file_path) # Clean up if partially created
                  continue # Skip this file
@@ -815,7 +821,7 @@ def register_route_backend_documents(bp):
                     temp_file_path=temp_file_path,
                     original_filename=original_filename,
                 )
-                future = current_app.extensions['executor'].submit_stored(
+                current_app.extensions['executor'].submit_stored(
                     parent_document_id, 
                     process_document_upload_background, 
                     document_id=parent_document_id, 
@@ -1121,7 +1127,8 @@ def register_route_backend_documents(bp):
                     doc["shared_approval_status"] = status or "none"
         except Exception as e:
             debug_print(f"Error executing data query: {e}")
-            return jsonify({"error": f"Error fetching documents: {str(e)}"}), 500
+            log_route_exception('api_get_user_documents', e)
+            return jsonify({"error": "Error fetching documents."}), 500
 
         
         # --- new: do we have any legacy documents? ---
@@ -1449,7 +1456,8 @@ def register_route_backend_documents(bp):
                 **delete_result,
             }), 200
         except Exception as e:
-            return jsonify({'error': f'Error deleting document: {str(e)}'}), 500
+            log_route_exception('api_delete_user_document', e)
+            return jsonify({'error': 'Error deleting document.'}), 500
 
     @bp.route('/api/documents/bulk-delete', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -1541,10 +1549,11 @@ def register_route_backend_documents(bp):
                     **(delete_result or {}),
                 })
             except Exception as delete_error:
+                log_route_exception('api_bulk_delete_user_documents', delete_error, extra={'document_id': document_id})
                 errors.append({
                     'document_id': document_id,
                     'error': 'document_delete_failed',
-                    'message': str(delete_error),
+                    'message': 'This document could not be deleted.',
                     'needs_confirmation': False,
                 })
 
@@ -1610,7 +1619,7 @@ def register_route_backend_documents(bp):
             return jsonify({'error': 'Metadata extraction not enabled'}), 403
 
         # Queue the background task and store with tracking key
-        future = current_app.extensions['executor'].submit_stored(
+        current_app.extensions['executor'].submit_stored(
             f"{document_id}_metadata", 
             process_metadata_extraction_background, 
             document_id=document_id, 
@@ -1674,7 +1683,8 @@ def register_route_backend_documents(bp):
                 )
                 queued.append({'document_id': document_id})
             except Exception as e:
-                errors.append({'document_id': document_id, 'error': str(e)})
+                log_route_exception('api_extract_user_metadata_batch', e, extra={'document_id': document_id})
+                errors.append({'document_id': document_id, 'error': 'Metadata extraction could not be queued for this document.'})
 
         if queued:
             invalidate_personal_search_cache(user_id)
@@ -1738,7 +1748,8 @@ def register_route_backend_documents(bp):
                 )
                 queued.append({'document_id': document_id, 'extraction_mode': target_mode})
             except Exception as e:
-                errors.append({'document_id': document_id, 'error': str(e)})
+                log_route_exception('api_reprocess_document_extraction', e, extra={'document_id': document_id})
+                errors.append({'document_id': document_id, 'error': 'Reprocessing could not be queued for this document.'})
 
         if queued:
             invalidate_personal_search_cache(user_id)
@@ -1898,7 +1909,8 @@ def register_route_backend_documents(bp):
                 tags = get_workspace_tags(user_id)
             return jsonify({'tags': tags}), 200
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_get_workspace_tags', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
     
     @bp.route('/api/documents/tags', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -1983,7 +1995,8 @@ def register_route_backend_documents(bp):
             }), 201
             
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('api_create_tag', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
     
     @bp.route('/api/documents/bulk-tag', methods=['POST'])
     @swagger_route(security=get_auth_security())
@@ -2469,7 +2482,8 @@ def register_route_backend_documents(bp):
         except exceptions.CosmosResourceNotFoundError:
             return jsonify({'error': 'Document not found or access denied'}), 404
         except Exception as e:
-            return jsonify({'error': f'Error sharing document: {str(e)}'}), 500
+            log_route_exception('api_share_document', e)
+            return jsonify({'error': 'Error sharing document.'}), 500
 
     @bp.route('/api/documents/<document_id>/unshare', methods=['DELETE'])
     @swagger_route(security=get_auth_security())
@@ -2585,7 +2599,8 @@ def register_route_backend_documents(bp):
             return jsonify({'shared_users': shared_users}), 200
                 
         except Exception as e:
-            return jsonify({'error': f'Error getting shared users: {str(e)}'}), 500
+            log_route_exception('api_get_shared_users', e)
+            return jsonify({'error': 'Error getting shared users.'}), 500
 
     @bp.route('/api/documents/<document_id>/remove-self', methods=['DELETE'])
     @swagger_route(security=get_auth_security())

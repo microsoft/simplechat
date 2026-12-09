@@ -17,6 +17,9 @@ on:
       - '.github/prompts/prepare-for-pull-request.prompt.md'
       - '.github/workflows/swagger-route-check.yml'
 
+permissions:
+  contents: read
+
 jobs:
   swagger-route-check:
     runs-on: ubuntu-24.04

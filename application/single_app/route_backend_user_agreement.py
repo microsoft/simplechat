@@ -163,5 +163,5 @@ def register_route_backend_user_agreement(bp):
             log_event(f"Error recording user agreement acceptance: {str(e)}", level=logging.ERROR)
             return jsonify({
                 "success": False,
-                "error": f"Failed to record acceptance: {str(e)}"
+                "error": "Failed to record acceptance."
             }), 500

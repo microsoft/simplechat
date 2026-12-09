@@ -131,7 +131,6 @@ def test_config_version_matches_selector_change():
     print("Testing config version...")
 
     try:
-        config_content = read_file(CONFIG_FILE)
         assert_app_version_at_least("0.241.152")
 
         print("Config version passed")

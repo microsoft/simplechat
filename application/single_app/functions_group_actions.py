@@ -154,7 +154,7 @@ def save_group_action(group_id: str, action_data: Dict[str, Any], user_id: Optio
             partition_key=group_id,
         )
     except exceptions.CosmosResourceNotFoundError:
-        pass
+        pass  # No existing action; this is a new one.
     validate_legacy_action_update(submitted_action, existing_action, 'group_id', group_id)
     require_m365_action_source_enabled(payload)
     validate_mcp_tool_pinning_for_save(payload, existing_action)

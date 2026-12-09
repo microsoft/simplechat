@@ -40,7 +40,6 @@ def test_streaming_only_chat_path() -> None:
     chat_streaming = ROOT / "application" / "single_app" / "static" / "js" / "chat" / "chat-streaming.js"
     route_backend_chats = ROOT / "application" / "single_app" / "route_backend_chats.py"
     chats_template = ROOT / "application" / "single_app" / "templates" / "chats.html"
-    config_file = ROOT / "application" / "single_app" / "config.py"
 
     assert_contains(chat_messages, "sendMessageWithStreaming(")
     assert_not_contains(chat_messages, 'fetch("/api/chat"')

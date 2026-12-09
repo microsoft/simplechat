@@ -1,7 +1,7 @@
 # test_analysis_answer_and_export_data.py
 """
 Functional tests for readable Analyze answers and authoritative export values.
-Version: 0.261.511
+Version: 1.0.90
 Implemented in: 0.261.109
 
 Display text is not the data handoff, and intermediate notes cannot replace
@@ -304,12 +304,12 @@ def test_generic_export_uses_explicit_final_analysis_without_raw_or_history_fall
     def no_raw_rows(*args, **kwargs):
         raise AssertionError("Accepted final Analyze exports must not read raw or legacy rows.")
 
-    monkeypatch.setattr(exports, "extract_authorized_function_result_rows", no_raw_rows)
+    # Action rows reach a file only when named (from 1.0.90); an Analyze export never reads them.
+    monkeypatch.setattr(exports, "find_named_action_result", no_raw_rows)
     artifact = exports.build_generated_file_export(
         f"Export this analysis as {output_format}.",
         json.dumps({"record_id": "RAW_ENVELOPE", "source": "RAW_SOURCE", "score": 900}),
         function_results=[{"function_result": {"rows": [{"score": 99998765}]}}],
-        prior_function_results_loader=no_raw_rows,
         analysis_result=result,
     )
     assert artifact["_structured_rows"] == exports.get_analysis_export_rows(result)

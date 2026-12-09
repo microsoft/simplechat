@@ -41,6 +41,7 @@ def resolve_orchestration_source_manifest(
             raise
         except Exception as error:
             raise_source_authority_error(error)
+    return None
 
 
 def read_orchestration_source_metadata(document_id, user_id, group_id=None, public_workspace_id=None):
@@ -67,6 +68,7 @@ def verify_orchestration_input_sources(
             raise
         except Exception as error:
             raise_source_authority_error(error)
+        return None
 
     with strict_source_authority():
         checked = authorize_analysis_sources(

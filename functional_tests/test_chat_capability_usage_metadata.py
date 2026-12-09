@@ -129,7 +129,6 @@ def test_capability_usage_helper_tracks_analyze_and_compare():
 def test_capability_usage_is_wired_to_chat_paths_and_drawer():
     _, route_source = load_capability_helpers()
     chat_messages_source = read_text(CHAT_MESSAGES_JS)
-    config_source = read_text(CONFIG_FILE)
 
     assert_app_version_at_least("0.241.123")
     assert "user_metadata['capability_usage'] = _build_capability_usage_metadata(" in route_source

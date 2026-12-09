@@ -2,10 +2,11 @@
 """
 Functional contracts for balanced orchestration research selection and its opt-in evaluator.
 
-Version: 0.261.500
+Version: 1.0.97
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Harness-boundary evaluation fixtures aligned in: 0.261.445
+Planner projection narrowed by the workflow catalog in: 1.0.97
 
 Runs actual planner, capability projection, request gates and plan normalization with
 controlled completions. Azure-dependent imports are excluded through AST extraction.
@@ -191,10 +192,10 @@ class ResearchSelectionContracts(OfflineTestCase):
 
     def test_balanced_fixture_has_evidence_based_review_not_a_research_quota(self):
         self.assertEqual(len(self.cases), len(self.suite["cases"]))
-        self.assertTrue({
+        self.assertLessEqual({
             "coastal-tide-planning", "short-tide-question", "coastal-planning-paraphrase",
             "explicit-web-selection", "explicit-research-selection", "neutral-web-selection",
-        } <= set(self.cases))
+        }, set(self.cases))
         self.assertEqual(
             set(self.cases["original-playlist"]["acceptable_choices"]),
             {"web_search", "deep_research"},
@@ -299,9 +300,13 @@ class ResearchSelectionContracts(OfflineTestCase):
                     settings, allowed_ids=settings["chat_orchestration_enabled_capabilities"],
                     request_context=request_context,
                 )
+                # Compose's "workflows" argument is shown only with a workflow catalog (1.0.97).
                 self.assertEqual(
                     payload["capabilities"],
-                    self.runtime.registry["build_planner_capability_projection"](available),
+                    self.runtime.registry["planner_capabilities_for_workflows"](
+                        self.runtime.registry["build_planner_capability_projection"](available),
+                        payload.get("workflow_planning"),
+                    ),
                 )
                 self.assertNotIn("acceptable_choices", payload)
                 self.assertNotIn("evidence_objectives", payload)

@@ -578,6 +578,7 @@ class WorkflowResultStore:
         except CosmosResourceExistsError:
             existing = self.container.read_item(item=record["id"], partition_key=record["run_id"])
             _require_fields(existing, record)
+        return None
 
     def _get_blob(self, identity, reference):
         if self.blob_client is None:
@@ -907,7 +908,7 @@ class WorkflowResultStore:
                             match_condition=MatchConditions.IfNotModified,
                         )
                     except ResourceNotFoundError:
-                        pass
+                        pass  # The result blob was already deleted.
             raise
         return dict(reference)
 
@@ -1404,7 +1405,7 @@ class WorkflowResultStore:
             try:
                 self.container.delete_item(item=row["id"], partition_key=identity["run_id"])
             except CosmosResourceNotFoundError:
-                pass
+                pass  # Another cleanup already removed the checkpoint row.
 
     def _read_chunk(self, identity, reference, manifest, index):
         self._check_orchestration_execution(identity)
@@ -1676,7 +1677,7 @@ class WorkflowResultStore:
             try:
                 self.container.delete_item(item=row["id"], partition_key=run_id)
             except CosmosResourceNotFoundError:
-                pass
+                pass  # Another cleanup already removed the journal row.
 
     def delete_chat_results(self, user_id, conversation_id, message_id=None):
         """Delete every private section/revision for a real message or conversation.

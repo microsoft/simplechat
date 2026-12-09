@@ -74,7 +74,7 @@ def test_m365_scheduler_uses_the_leased_engine_only_for_durable_workflows(group,
     )
     namespace = {name: Mock() for name in names}
     namespace.update(
-        get_m365_approval_service=lambda: SimpleNamespace(),
+        get_m365_approval_service=SimpleNamespace,
         _get_workflow_runner_app=lambda: SimpleNamespace(test_request_context=nullcontext),
         load_current_workflow=lambda reference: workflow,
         get_settings=lambda: {"allow_user_workflows": True, "enable_workflow_completeness_check": False},

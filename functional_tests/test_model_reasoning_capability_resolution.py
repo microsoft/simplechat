@@ -150,7 +150,7 @@ class ReasoningPolicyTests(unittest.TestCase):
                 self.assertIsInstance(value, bool)
             if policy := model.get("reasoningPolicy"):
                 self.assertTrue(policy["sourceIds"])
-                self.assertTrue(set(policy["sourceIds"]) <= sources)
+                self.assertLessEqual(set(policy["sourceIds"]), sources)
                 self.assertEqual(self.policy(model["id"])["status"], policy["status"])
         public = self.policy()
         public["efforts"].clear()

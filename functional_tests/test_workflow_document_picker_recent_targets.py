@@ -13,7 +13,6 @@ document workflows can be saved and resolved at run time.
 
 import ast
 import importlib
-import os
 import sys
 import types
 from contextlib import contextmanager
@@ -340,7 +339,6 @@ def test_recent_target_runner_hooks() -> None:
     print('Testing recent target runner hooks...')
     workflow_runner = read_text(WORKFLOW_RUNNER_PY)
     document_actions = read_text(DOCUMENT_ACTIONS_PY)
-    config = read_text(CONFIG_PY)
 
     assert_app_version_at_least("0.241.188")
     assert "DOCUMENT_ACTION_TYPE_SEARCH = 'search'" in document_actions

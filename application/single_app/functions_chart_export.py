@@ -693,7 +693,7 @@ def _apply_value_axis_scale(axis, options: Dict[str, Any], chart_kind: str):
             _, current_upper = get_limit()
             set_limit(0 if current_upper >= 0 else current_upper, None)
         except Exception:
-            pass
+            pass  # Keep the automatic axis limits when zero cannot be applied.
 
     try:
         if minimum is not None and (not logarithmic or minimum > 0):
@@ -701,7 +701,7 @@ def _apply_value_axis_scale(axis, options: Dict[str, Any], chart_kind: str):
         if maximum is not None:
             set_limit(None, maximum)
     except Exception:
-        pass
+        pass  # Keep the automatic axis limits when the configured ones cannot be applied.
 
 
 def _apply_category_tick_style(axis, options: Dict[str, Any], chart_kind: str, labels: Sequence[Any]):
@@ -723,7 +723,7 @@ def _apply_category_tick_style(axis, options: Dict[str, Any], chart_kind: str, l
                 tick.set_rotation(rotation)
                 tick.set_horizontalalignment('right')
         except Exception:
-            pass
+            pass  # Label rotation is cosmetic; keep the default labels if it fails.
 
     # Thinning is done by hiding ticks rather than by asking matplotlib for a locator, because
     # the positions are fixed category slots and moving them would detach the labels from the
@@ -735,7 +735,7 @@ def _apply_category_tick_style(axis, options: Dict[str, Any], chart_kind: str, l
                 if index % step:
                     tick.set_visible(False)
         except Exception:
-            pass
+            pass  # Tick thinning is cosmetic; keep the default labels if it fails.
 
 
 def _render_cartesian_chart(axis, chart_spec: Dict[str, Any], chart_kind: str):

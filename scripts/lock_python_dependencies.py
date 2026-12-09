@@ -27,7 +27,8 @@ PROFILES = {
     "deployer": (("deployers/bicep/requirements.txt",), "deployers/bicep/requirements.lock.txt"),
     "external": (
         ("application/external_apps/bulkloader/requirements.txt",
-         "application/external_apps/databaseseeder/requirements.txt"),
+         "application/external_apps/databaseseeder/requirements.txt",
+         "application/external_apps/map_server/requirements.txt"),
         "application/external_apps/requirements.lock.txt",
     ),
     "tools": (("scripts/requirements-dependency-locks.txt",), "scripts/requirements-dependency-locks.lock.txt"),

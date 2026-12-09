@@ -4,6 +4,7 @@
 Version: 0.261.139
 Implemented in: 0.261.104
 Single orchestration contract updated in: 0.261.139
+Tool citations stored apart from the saved answer in: 1.0.78
 
 Uses the shared memory reader and the Gather / Reason / Render compose adapter seam.
 Only storage, membership, embedding and model boundaries are replaced. Planning and
@@ -275,7 +276,13 @@ def test_editing_refreshes_memory_without_persisting_raw_prompt_context(harness,
     assert done.get("agent_citations") == [{"plugin_name": "fact_memory", "id": "fact-1"}]
     messages = harness.assistant_messages()
     assert len(messages) == 1
-    assert messages[0].get("agent_citations") == [{"plugin_name": "fact_memory", "id": "fact-1"}]
+    # The saved answer keeps a compact citation naming the stored record; readers get it whole.
+    stored = harness.stored_assistant_messages()[0]["agent_citations"]
+    assert [citation.get("raw_payload_externalized") for citation in stored] == [True]
+    assert [
+        {key: value for key, value in citation.items() if key not in ("artifact_id", "raw_payload_externalized")}
+        for citation in messages[0].get("agent_citations")
+    ] == [{"plugin_name": "fact_memory", "id": "fact-1"}]
 
 
 def test_memory_disabled_during_execution_removes_final_context_and_citations(harness, monkeypatch):

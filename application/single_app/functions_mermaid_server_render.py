@@ -242,7 +242,7 @@ def get_embedded_render_font_path() -> Optional[str]:
         if os.path.exists(candidate):
             return candidate
     except Exception:
-        pass
+        pass  # Matplotlib is optional; fall back to the next font source.
 
     return None
 

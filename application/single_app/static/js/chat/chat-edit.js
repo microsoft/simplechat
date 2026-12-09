@@ -88,7 +88,7 @@ window.executeMessageEdit = function() {
         return;
     }
     
-    const { messageDiv, messageId, messageType } = pendingEdit;
+    const { messageId, messageType } = pendingEdit;
     
     console.log(`🚀 Executing edit for ${messageType} message: ${messageId}`);
     

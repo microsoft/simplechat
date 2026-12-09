@@ -26,7 +26,6 @@ The Node probes execute the real TypeScript modules; the browser behaviour is in
 ui_tests/test_v2_workflow_activity.py.
 """
 
-import ast
 import json
 import os
 import re

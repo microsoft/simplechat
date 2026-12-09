@@ -21,7 +21,6 @@ def read_text(relative_path):
 
 
 def test_document_analysis_scope_select_fix_wiring():
-    config_content = read_text("application/single_app/config.py")
     documents_content = read_text("application/single_app/functions_documents.py")
     chat_route_content = read_text("application/single_app/route_backend_chats.py")
     workflow_runner_content = read_text("application/single_app/functions_workflow_runner.py")

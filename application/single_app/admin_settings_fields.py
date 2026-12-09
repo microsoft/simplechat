@@ -237,6 +237,7 @@ from functions_workflow_limits import (
     validate_workflow_max_repeat_iterations,
     validate_workflow_min_schedule_interval_seconds,
 )
+from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from support_menu_config import (
     get_support_latest_feature_catalog,
     normalize_support_latest_features_visibility,
@@ -1624,7 +1625,8 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Enable Web Search",
             "help": (
                 "Routes web search queries through the selected provider. Only the "
-                "user's current message is sent; conversation history is not."
+                "user's current message is sent; conversation history is not, unless "
+                "Allow Conversation Context In Web Searches is on under Chat Orchestration."
             ),
             "default": False,
             "role": "capability",
@@ -1927,6 +1929,14 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Notice Text",
             "help": "Shown once per session, the first time a user runs a web search.",
             "default": WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT,
+            "notice_level": "info",
+            "notice": (
+                "What is sent: a web search sends the user's current message. An orchestrated "
+                "search can also include details from earlier in the conversation when Allow "
+                "Conversation Context In Web Searches is on under Chat Orchestration. Left at "
+                "its built-in wording, this notice switches to say so; custom text is shown "
+                "as written, so check it still matches."
+            ),
             "rows": 3,
             "max_length": 1000,
             "fallback_when_empty": True,
@@ -4691,6 +4701,37 @@ ADMIN_SETTINGS_FIELDS = {
             ],
             "depends_on": {"key": "enable_chat_orchestration", "equals": True},
         },
+        {
+            "key": "enable_chat_orchestration_web_search_context",
+            "type": "switch",
+            "label": "Allow Conversation Context In Web Searches",
+            "help": (
+                "When off, an orchestrated web search or Deep Research search sends only the "
+                "user's current message and the answers they gave to its questions. When on, "
+                "the plan can write a search request that stands on its own, so a follow-up "
+                "such as \"what about their pricing?\" is searched with the name from earlier "
+                "in the conversation. The full conversation history, files and documents are "
+                "never sent either way. Workflow tasks follow this too: off, a task's search "
+                "sends only that task's own instructions, never the earlier task's output."
+            ),
+            "default": False,
+            "notice_level": "info",
+            "notice": (
+                "This decides what leaves the tenant for web search. Trade-off when off: a "
+                "follow-up that depends on earlier messages is searched with just its own "
+                "words, so results can be weaker, and if a plan has several web search "
+                "steps, they all send the same text. Example: a user asks \"Tell me about "
+                "Contoso's new tablet\", then \"what do reviewers say about its battery?\". "
+                "Off, the search sends \"what do reviewers say about its battery?\", which "
+                "doesn't name the product. On, it can send \"Contoso tablet battery life "
+                "reviews\". A web search notice left at its built-in wording tells users "
+                "which applies; custom notice text under Web Search is shown as written."
+            ),
+            "depends_on": [
+                {"key": "enable_chat_orchestration", "equals": True},
+                {"key": "enable_web_search", "equals": True},
+            ],
+        },
     ],
     "chat-orchestration-limits-section": [
         {
@@ -6064,6 +6105,44 @@ ADMIN_SETTINGS_FIELDS = {
                 "without loading it."
             ),
             "depends_on": {"key": "enable_semantic_kernel", "equals": True},
+        },
+    ],
+    # The shared map server is a map source for the Azure Maps action. SimpleChat calls it with its own
+    # managed identity, so there is no key here: only where it is and which token audience it accepts.
+    "shared-map-server-card": [
+        {
+            "key": "enable_shared_map_server",
+            "type": "switch",
+            "label": "Enable Shared Map Server",
+            "help": (
+                "Lets Azure Maps actions use SimpleChat's shared map server, which keeps one persistent map per "
+                "piece of work that agents add to in phases. Deploy it with "
+                "application/external_apps/map_server/deploy/Deploy-MapServer.ps1 first."
+            ),
+            "default": False,
+        },
+        {
+            "key": "shared_map_server_url",
+            "type": "text",
+            "input_type": "url",
+            "group": "Connection",
+            "label": "Map Server URL",
+            "help": "The URL the deploy script prints. It must use https.",
+            "default": "",
+            "max_length": 500,
+            "placeholder": "https://my-simplechat-mapserver.azurewebsites.net",
+            "depends_on": {"key": "enable_shared_map_server", "equals": True},
+        },
+        {
+            "key": "shared_map_server_audience",
+            "type": "text",
+            "group": "Connection",
+            "label": "Token Audience",
+            "help": "The map server's application ID URI. SimpleChat's identity needs its MapServer.ActOnBehalf role.",
+            "default": "",
+            "max_length": 300,
+            "placeholder": "api://00000000-0000-0000-0000-000000000000",
+            "depends_on": {"key": "enable_shared_map_server", "equals": True},
         },
     ],
     # --- Inbound MCP ------------------------------------------------------
@@ -10685,7 +10764,7 @@ _DELEGATED_NORMALIZERS = {
     "rate_limit_message": lambda value, field: normalize_rate_limit_message(value),
     "admin_review_ai_guidance": lambda value, field: normalize_admin_review_guidance(value),
     # This component builds an editable text setting, not a separately persisted resource.
-    "speech_service_resource_id": lambda value, field: _normalize_text(value, field),
+    "speech_service_resource_id": _normalize_text,
     # Declared as a component field, so it never reaches the type-driven
     # normalization below and would otherwise be written through unvalidated.
     "agents_page_promoted_popular_agents": lambda value, field: (
@@ -11229,6 +11308,16 @@ def normalize_admin_settings_updates(updates, current_settings=None):
                 errors[key] = enablement_error
             else:
                 normalized[key] = enablement
+            continue
+
+        if key in ("shared_map_server_url", "shared_map_server_audience"):
+            normalize_shared_map_value = (
+                normalize_map_server_url if key == "shared_map_server_url" else normalize_map_server_audience
+            )
+            try:
+                normalized[key] = normalize_shared_map_value(value)
+            except ValueError as exc:
+                errors[key] = str(exc)
             continue
 
         if key == "front_door_url":

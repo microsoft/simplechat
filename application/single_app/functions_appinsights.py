@@ -599,7 +599,7 @@ def _load_logging_settings() -> Dict[str, Any]:
         if isinstance(cache, dict):
             return cache
     except Exception:
-        pass
+        pass  # Load settings without the cache below.
     finally:
         _logging_settings_load_state.active = False
 
@@ -734,7 +734,7 @@ def _emit_appinsights_debug_trace(
         # parent logger stays at INFO to avoid broad third-party debug noise.
         debug_logger.debug(LOGGER_DEBUG_MESSAGE, extra=logger_extra, stacklevel=3)
     except Exception:
-        pass
+        pass  # Debug logging is best effort.
 
 
 def debug_print(message: Any, *args: Any, category: str = "INFO", **kwargs: Any) -> None:
@@ -830,10 +830,7 @@ def log_event(
                 _emit_appinsights_debug_trace(formatted_message, category, safe_extra)
             return
 
-        try:
-            cache = cache or None
-        except Exception:
-            cache = None
+        cache = cache or None
 
         # Get logger - use Azure Monitor logger if configured, otherwise standard logger
         logger = get_appinsights_logger()

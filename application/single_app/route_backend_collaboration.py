@@ -2610,7 +2610,7 @@ def register_route_backend_collaboration(bp):
                         source_doc, 'assistant', result['prompt'], submission_id=submission_id
                     )
                 except ImageRevisionError:
-                    pass
+                    pass  # A revision without a stored prompt adds no chat turns.
 
             revisions = _save_collaboration_image_revisions(
                 conversation_id,
@@ -3282,7 +3282,7 @@ def register_route_backend_collaboration(bp):
                                     }
                                     cosmos_collaboration_messages_container.upsert_item(saved_user_message_doc)
                                 except Exception:
-                                    pass
+                                    pass  # Linking the source message is best effort; the message is already saved.
 
                             try:
                                 source_message_doc = _read_source_message_doc(source_conversation_id, source_message_id)

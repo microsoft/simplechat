@@ -359,18 +359,21 @@ def test_delete_requires_body_fields(environment):
     source = create_source(environment)
     as_user(environment, "owner")
     # Missing expected_config_revision.
-    assert environment.client.delete(
+    delete_response = environment.client.delete(
         f"{LIST_PATH}/{source['id']}", json={"delete_associated_files": False},
-    ).status_code == 400
+    )
+    assert delete_response.status_code == 400
     # Missing delete_associated_files.
-    assert environment.client.delete(
+    delete_response = environment.client.delete(
         f"{LIST_PATH}/{source['id']}", json={"expected_config_revision": source["config_revision"]},
-    ).status_code == 400
+    )
+    assert delete_response.status_code == 400
     # Unknown field.
-    assert environment.client.delete(
+    delete_response = environment.client.delete(
         f"{LIST_PATH}/{source['id']}",
         json={"expected_config_revision": source["config_revision"], "delete_associated_files": False, "surprise": 1},
-    ).status_code == 400
+    )
+    assert delete_response.status_code == 400
 
 
 def test_delete_refused_while_run_active(environment):

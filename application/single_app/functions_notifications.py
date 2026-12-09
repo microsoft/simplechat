@@ -1221,7 +1221,6 @@ def get_user_notifications(
         filtered_notifications = []
         for notif in all_notifications:
             notif = sanitize_workflow_alert_record(notif)
-            notif_id = notif.get('id', 'unknown')
             read_by = notif.get('read_by', [])
             dismissed_by = notif.get('dismissed_by', [])
             

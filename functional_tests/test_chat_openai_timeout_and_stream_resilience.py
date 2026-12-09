@@ -37,7 +37,6 @@ APP_ROOT = REPO_ROOT / "application" / "single_app"
 sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 sys.path.insert(0, str(APP_ROOT))
 
-from test_support.app_stubs import import_app_module
 from test_support.versioning import assert_app_version_at_least
 
 import model_endpoint_clients as endpoint_clients

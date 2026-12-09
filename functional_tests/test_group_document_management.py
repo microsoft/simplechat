@@ -46,6 +46,7 @@ from test_group_document_read_apis import (
     get,
 )
 from test_support.agent_delegation import APP_ROOT, execute_functions
+from test_support.documents_ready import documents_ready_settings
 from test_support.document_search_sync import install_fake_search, run_document_search_syncs
 from test_support.versioning import assert_app_version_at_least
 
@@ -226,6 +227,8 @@ def management(environment):
         "enable_extract_meta_data": True, "enable_enhanced_extraction": True,
         "enable_enhanced_citations": True, "max_file_size_mb": 1,
     })
+    # Uploads are refused unless AI Search, embeddings and Document Intelligence are set up.
+    env.settings.update(documents_ready_settings(env.settings))
     env.source = MutableContainer(env.source.records)
     env.group_container = MutableContainer(env.groups)
     env.blobs = BlobStore()

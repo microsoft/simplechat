@@ -12,6 +12,7 @@ from collaboration_models import is_shared_conversation_backing
 from functions_authentication import *
 from functions_content import *
 from functions_settings import *
+from functions_document_readiness import documents_available, documents_unavailable_message
 from functions_chat_model_catalog import (
     build_chat_model_catalog as _build_chat_model_catalog,
     filter_chat_model_endpoints_by_governance as _filter_chat_model_endpoints_by_governance,
@@ -69,6 +70,7 @@ from functions_chat_bootstrap_cache import (
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
+from functions_route_errors import log_route_exception
 
 logger = logging.getLogger(__name__)
 
@@ -816,9 +818,6 @@ def register_route_frontend_chats(bp):
                         "icon": model.get("icon") if isinstance(model.get("icon"), dict) else {}
                     })
 
-        if not user_id:
-            return redirect(url_for('frontend_authentication.login'))
-        
         # Get user display name from user settings
         user_display_name = user_settings.get('display_name', '')
 
@@ -936,6 +935,7 @@ def register_route_frontend_chats(bp):
         return render_template(
             'chats.html',
             settings=public_settings,
+            documents_available=documents_available(settings),
             ai_notice=ai_notice,
             enable_user_feedback=enable_user_feedback,
             active_group_id=active_group_id,
@@ -1029,7 +1029,8 @@ def register_route_frontend_chats(bp):
         except PermissionError as access_error:
             return jsonify({'error': str(access_error)}), 403
         except Exception as read_error:
-            return jsonify({'error': f'Error reading conversation: {str(read_error)}'}), 500
+            log_route_exception('upload_file', read_error)
+            return jsonify({'error': 'Error reading conversation.'}), 500
 
         conversation_item = upload_context['conversation_item']
         conversation_id = upload_context['conversation_id']
@@ -1098,7 +1099,13 @@ def register_route_frontend_chats(bp):
             message_id=file_message_id,
             collaboration_conversation_id=(collaboration_conversation or {}).get('id'),
         )
-        workspace_upload_enabled = _is_setting_enabled(settings.get('enable_group_workspaces', False)) if group_upload_target else _is_setting_enabled(settings.get('enable_user_workspace', False))
+        workspace_switch_on = _is_setting_enabled(settings.get('enable_group_workspaces', False)) if group_upload_target else _is_setting_enabled(settings.get('enable_user_workspace', False))
+        # A workspace copy is only useful when it can be read, indexed and searched. Without
+        # that, the file stays an ordinary chat attachment.
+        workspace_upload_enabled = workspace_switch_on and documents_available(settings)
+        workspace_unavailable_reason = (
+            documents_unavailable_message(settings) if workspace_switch_on and not workspace_upload_enabled else ''
+        )
         workspace_upload_supported = file_ext_nodot in CHAT_WORKSPACE_UPLOAD_EXTENSIONS and allowed_file(original_filename)
 
         if file_ext_nodot in SCHEMA_EXTENSIONS and not _is_setting_enabled(settings.get('enable_enhanced_citations', False)):
@@ -1112,13 +1119,13 @@ def register_route_frontend_chats(bp):
             if temp_file_path and os.path.exists(temp_file_path):
                 os.remove(temp_file_path)
             return jsonify({
-                'error': 'XSD uploads require an enabled personal or group workspace.'
+                'error': workspace_unavailable_reason or 'XSD uploads require an enabled personal or group workspace.'
             }), 409
 
         if group_upload_target and not workspace_upload_enabled:
             if temp_file_path and os.path.exists(temp_file_path):
                 os.remove(temp_file_path)
-            return jsonify({'error': 'Group workspace uploads are disabled.'}), 403
+            return jsonify({'error': workspace_unavailable_reason or 'Group workspace uploads are disabled.'}), 403
 
         if group_upload_target and not workspace_upload_supported:
             if temp_file_path and os.path.exists(temp_file_path):
@@ -1367,8 +1374,9 @@ def register_route_frontend_chats(bp):
                 cosmos_conversations_container.upsert_item(conversation_item)
 
             except Exception as e:
+                log_route_exception('upload_file', e)
                 return jsonify({
-                    'error': f'Error adding workspace-backed file to conversation: {str(e)}'
+                    'error': 'Error adding workspace-backed file to conversation.'
                 }), 500
             finally:
                 if temp_file_path and os.path.exists(temp_file_path):
@@ -1529,12 +1537,14 @@ def register_route_frontend_chats(bp):
                 try:
                     extracted_content = extract_word_text(temp_file_path, f'.{file_ext_nodot}')
                 except Exception as e:
-                    return jsonify({'error': f'Error extracting text from {filename}: {e}'}), 500
+                    log_route_exception('upload_file', e)
+                    return jsonify({'error': f'Error extracting text from {filename}.'}), 500
             elif file_ext_nodot == 'msg':
                 try:
                     extracted_content = extract_outlook_msg_text(temp_file_path)
                 except Exception as e:
-                    return jsonify({'error': f'Error extracting text from {filename}: {e}'}), 500
+                    log_route_exception('upload_file', e)
+                    return jsonify({'error': f'Error extracting text from {filename}.'}), 500
             elif file_ext_nodot == 'txt':
                 extracted_content  = extract_text_file(temp_file_path)
             elif file_ext_nodot == 'md':
@@ -1578,7 +1588,8 @@ def register_route_frontend_chats(bp):
                 return jsonify({'error': 'Unsupported file type'}), 400
 
         except Exception as e:
-            return jsonify({'error': f'Error processing file: {str(e)}'}), 500
+            log_route_exception('upload_file', e)
+            return jsonify({'error': 'Error processing file.'}), 500
         finally:
             os.remove(temp_file_path)
 
@@ -1604,7 +1615,7 @@ def register_route_frontend_chats(bp):
                     if last_msgs:
                         previous_thread_id = last_msgs[0].get('thread_id')
                 except Exception:
-                    pass
+                    pass  # Without a previous message the thread starts fresh.
 
                 current_thread_id = str(uuid.uuid4())
                 image_message = {
@@ -1684,8 +1695,8 @@ def register_route_frontend_chats(bp):
                     last_msgs = list(cosmos_messages_container.query_items(query=last_msg_query, partition_key=conversation_id))
                     if last_msgs:
                         previous_thread_id = last_msgs[0].get('thread_id')
-                except Exception as ex:
-                    pass
+                except Exception:
+                    pass  # Without a previous message the thread starts fresh.
 
                 current_thread_id = str(uuid.uuid4())
                 
@@ -1769,8 +1780,9 @@ def register_route_frontend_chats(bp):
             cosmos_conversations_container.upsert_item(conversation_item)
 
         except Exception as e:
+            log_route_exception('upload_file', e)
             return jsonify({
-                'error': f'Error adding file to conversation: {str(e)}'
+                'error': 'Error adding file to conversation.'
             }), 500
 
         return jsonify({
@@ -1811,7 +1823,6 @@ def register_route_frontend_chats(bp):
         if status_code != 200:
             return doc_response, status_code
 
-        raw_doc = doc_response.get_json()
         try:
             raw_doc = assert_document_available(doc_id, user_id=user_id, purpose="preview")
         except ScreeningError as error:
@@ -1937,7 +1948,8 @@ def register_route_frontend_chats(bp):
             # Clean up on error
             if os.path.exists(temp_pdf_path):
                 os.remove(temp_pdf_path)
-            return jsonify({"error": str(e)}), 500
+            log_route_exception('view_pdf', e)
+            return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
         finally:
             # Clean up the temp file after the request finishes
             # (You can also do this in an after_request or teardown block.)
@@ -1969,7 +1981,6 @@ def register_route_frontend_chats(bp):
             # Pass through the error response from get_user_document
             return doc_response, status_code
 
-        raw_doc = doc_response.get_json() # Assuming get_user_document returns jsonify response
         try:
             raw_doc = assert_document_available(doc_id, user_id=user_id, purpose="preview")
         except ScreeningError as error:
@@ -2053,7 +2064,7 @@ def register_route_frontend_chats(bp):
         is_word = file_ext in ('.docx', '.doc', '.docm')
         is_ppt = file_ext in ('.pptx', '.ppt')
         is_image = file_ext.lstrip('.') in (IMAGE_EXTENSIONS | {'gif', 'webp'}) # Added more image types
-        is_text = file_ext.lstrip('.') in (BASE_ALLOWED_EXTENSIONS - {'doc', 'docm'}) # Common text-based types
+        file_ext.lstrip('.') in (BASE_ALLOWED_EXTENSIONS - {'doc', 'docm'}) # Common text-based types
 
         try:
             # Download the file to the specified location

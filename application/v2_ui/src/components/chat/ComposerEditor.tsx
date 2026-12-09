@@ -248,6 +248,9 @@ export function ComposerEditor({
     const features = bootstrap?.features ?? {};
     const contextEnabled = !restricted || allowContext;
     const conversationsEnabled = (allowConversationReferences ?? (contextEnabled && !referenceUploadsOnly)) && !shared;
+    // Documents, tags and workspaces are offered only once workspaces, AI Search, an embedding
+    // model and Document Intelligence are all set up (the server's `documents_available`).
+    const workspaceContextEnabled = contextEnabled && features.documents_available === true;
     const [conversationQuery, setConversationQuery] = useState<ReturnType<typeof readConversationQuery>>(null);
     const [conversationIndex, setConversationIndex] = useState(0);
     const [conversationError, setConversationError] = useState('');
@@ -285,7 +288,7 @@ export function ComposerEditor({
         documentsOnly: restricted && contextDocumentsOnly,
     }), [bootstrap?.scope, contextDocumentsOnly, features.enable_group_workspaces, features.enable_public_workspaces, restricted, publicWorkspaceSelection, referenceUploadsOnly]);
     const { candidates, loading, error: contextError, retry: retryContext } = useContextSuggestions(
-        disabled || !contextEnabled ? null : contextQuery?.query ?? null, scope,
+        disabled || !workspaceContextEnabled ? null : contextQuery?.query ?? null, scope,
     );
     const mentionSuggestions = useMentionSuggestions(
         mentionsActive && !disabled ? mention?.query ?? null : null,
@@ -457,7 +460,7 @@ export function ComposerEditor({
         const caret = element.selectionStart ?? 0;
         setConversationQuery(conversationsEnabled ? readConversationQuery(element.value, caret) : null);
         setConversationIndex(0);
-        setContextQuery(contextEnabled ? readContextQuery(element.value, caret) : null);
+        setContextQuery(workspaceContextEnabled ? readContextQuery(element.value, caret) : null);
         setContextIndex(0);
         setSlash(slashEnabled ? readSlashQuery(element.value, caret) : null);
         setSlashIndex(0);
@@ -1081,7 +1084,7 @@ export function ComposerEditor({
                     error={contextError} onRetry={retryContext}
                     selectedKeys={contextKeys} onSelect={applyContextCandidate} placement={menuPlacement} />
             )}
-            {pickerOpen && !disabled && (
+            {pickerOpen && workspaceContextEnabled && !disabled && (
                 <DocumentPickerPopover scope={scope} searchAll={searchAll} selectedKeys={contextKeys}
                     conversationId={conversationId}
                     scopeControl={!shared && !restricted && !referenceUploadsOnly ? documentScopeControl : undefined}
@@ -1269,7 +1272,7 @@ export function ComposerEditor({
                 <input ref={fileInputRef} type="file" accept={uploadAccept} multiple={multipleFiles}
                     disabled={disabled || !uploadsEnabled} className="hidden" onChange={(event) => void onSelectFiles(event)} />
             )}
-            {showTools && contextEnabled && (
+            {showTools && workspaceContextEnabled && (
                 <div className="flex flex-wrap items-center gap-2 px-1 pb-1">
                     <button type="button" disabled={disabled} onClick={() => setPickerOpen(!pickerOpen)}
                         aria-expanded={pickerOpen} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-text-2 hover:bg-surface-2 disabled:opacity-40">

@@ -790,7 +790,9 @@ class V2PlanBackendTests(unittest.TestCase):
             self.edit(record, self.reply(record), export_catalog=narrowed, rendering_service=rendering)
         self.assertEqual(failure.exception.code, 'capability_unavailable')
         self.assertEqual(checked['steps'], record['plan']['steps'])
-        self.assertEqual(checked['steps'][1]['arguments']['profile'], 'exact_records_v1')
+        # The file reads a saved result, not the answer, so it runs before the answer (from 1.0.87).
+        file_step = next(step for step in checked['steps'] if step['step_id'] == 'file')
+        self.assertEqual(file_step['arguments']['profile'], 'exact_records_v1')
         current = self.read()
         self.assertEqual(current, record)
         self.assertEqual(self.model_calls, [])

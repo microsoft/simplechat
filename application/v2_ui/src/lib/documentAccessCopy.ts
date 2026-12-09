@@ -73,6 +73,14 @@ function managementReason(access: SharedDocumentAccess): ManagementReason {
  * Why a viewer can't add documents to this workspace: the description an empty explorer shows them,
  * and the answer to an upload they try while holding other document operations.
  */
+/**
+ * Why no workspace can take documents yet: the server's `documents_available` is false
+ * because workspaces, AI Search, an embedding model or Document Intelligence is missing.
+ */
+export const DOCUMENTS_NOT_READY =
+    'Documents are not set up yet. An administrator needs to configure workspaces, Azure AI Search, '
+    + 'an embedding model and Document Intelligence before files can be uploaded and searched.';
+
 export function documentUploadUnavailable(scope: SharedDocumentScope, access: SharedDocumentAccess): string {
     return UPLOAD_UNAVAILABLE[scope][uploadReason(access)];
 }

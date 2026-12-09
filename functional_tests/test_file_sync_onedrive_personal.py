@@ -45,7 +45,6 @@ def function_names(parsed):
 
 def test_version_and_source_defaults():
     """Validate OneDrive code remains present while admin defaults exclude it."""
-    config_text = read_text("application/single_app/config.py")
     settings_text = read_text("application/single_app/functions_settings.py")
     file_sync_text = read_text("application/single_app/functions_file_sync.py")
 

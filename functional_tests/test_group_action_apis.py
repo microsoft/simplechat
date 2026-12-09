@@ -179,7 +179,8 @@ def test_writes_are_refused_outside_active_status(environment, group_id):
     assert environment.client.post(path, json=write_body(name="x", type="openapi")).status_code == 403
     update = environment.client.patch(f"{path}/a1", json=write_body(seed["_etag"], description="y"))
     assert update.status_code == 403
-    assert environment.client.delete(f"{path}/a1").status_code == 403
+    delete_response = environment.client.delete(f"{path}/a1")
+    assert delete_response.status_code == 403
 
 
 # --------------------------------------------------------------------------
@@ -406,7 +407,8 @@ def test_writes_on_a_global_id_are_refused(environment):
     as_user(environment, "owner")
     update = environment.client.patch(f"{LIST_PATH}/g1", json=write_body('"etag-1"', description="x"))
     assert update.status_code == 404
-    assert environment.client.delete(f"{LIST_PATH}/g1").status_code == 404
+    delete_response = environment.client.delete(f"{LIST_PATH}/g1")
+    assert delete_response.status_code == 404
     assert ("g1", "g1") in environment.global_container.records
 
 
@@ -427,7 +429,8 @@ def test_every_route_refuses_when_an_availability_flag_is_off(environment, flag)
     assert environment.client.get(f"{LIST_PATH}/types").status_code == 403
     assert environment.client.post(LIST_PATH, json=write_body(name="x", type="openapi")).status_code == 403
     assert environment.client.patch(f"{LIST_PATH}/a1", json=write_body(seed["_etag"], description="y")).status_code == 403
-    assert environment.client.delete(f"{LIST_PATH}/a1").status_code == 403
+    delete_response = environment.client.delete(f"{LIST_PATH}/a1")
+    assert delete_response.status_code == 403
 
 
 def test_every_route_refuses_when_governance_denies(environment, monkeypatch):
@@ -446,7 +449,8 @@ def test_every_route_refuses_when_governance_denies(environment, monkeypatch):
     assert environment.client.get(f"{LIST_PATH}/types").status_code == 403
     assert environment.client.post(LIST_PATH, json=write_body(name="x", type="openapi")).status_code == 403
     assert environment.client.patch(f"{LIST_PATH}/a1", json=write_body(seed["_etag"], description="y")).status_code == 403
-    assert environment.client.delete(f"{LIST_PATH}/a1").status_code == 403
+    delete_response = environment.client.delete(f"{LIST_PATH}/a1")
+    assert delete_response.status_code == 403
 
 
 def test_management_projection_is_empty_when_unavailable(environment):
@@ -511,7 +515,8 @@ def test_update_logs_action_update_with_group_scope(environment):
 def test_delete_logs_action_deletion_with_group_scope(environment):
     seed_action(environment.group_container, "a1")
     as_user(environment, "owner")
-    assert environment.client.delete(f"{LIST_PATH}/a1").status_code == 200
+    delete_response = environment.client.delete(f"{LIST_PATH}/a1")
+    assert delete_response.status_code == 200
     environment.activity.log_action_deletion.assert_called_once()
     kwargs = environment.activity.log_action_deletion.call_args.kwargs
     assert kwargs["scope"] == "group" and kwargs["group_id"] == "group-a" and kwargs["action_id"] == "a1"
@@ -538,7 +543,8 @@ def test_a_refused_action_write_logs_nothing(environment, role):
     seed = seed_action(environment.group_container, "a1")
     as_user(environment, ROLE_USER[role])
     assert environment.client.post(LIST_PATH, json=write_body(name="x", type="openapi")).status_code == 403
-    assert environment.client.delete(f"{LIST_PATH}/a1").status_code == 403
+    delete_response = environment.client.delete(f"{LIST_PATH}/a1")
+    assert delete_response.status_code == 403
     as_user(environment, "owner")
     environment.client.patch(f"{LIST_PATH}/a1", json=write_body(seed["_etag"], description="first"))
     conflict = environment.client.patch(f"{LIST_PATH}/a1", json=write_body(seed["_etag"], description="second"))

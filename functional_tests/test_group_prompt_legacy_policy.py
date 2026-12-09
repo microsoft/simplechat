@@ -26,9 +26,7 @@ It also proves ``PromptManager`` -- a role that exists only in the V1 template's
 
 import ast
 import socket
-import sys
 from copy import deepcopy
-from functools import wraps
 from pathlib import Path
 from unittest.mock import Mock
 

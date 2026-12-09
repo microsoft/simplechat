@@ -116,6 +116,7 @@ def captured_local(runtime, monkeypatch):
         if state.refuse:
             return False
         kwargs["settings"]["enable_semantic_kernel"] = False
+        return None
 
     state.resolve = Mock(side_effect=lambda *args, **kwargs: deepcopy(canonical))
     monkeypatch.setattr(runtime, "resolve_delegation_agent", state.resolve)
@@ -625,6 +626,7 @@ def test_ancestor_deadline_is_not_reset_by_descendant(runtime, monkeypatch):
             await asyncio.sleep(60)
         finally:
             cleaned.append(True)
+        return None
 
     monkeypatch.setattr(runtime, "execute_target", execute)
 

@@ -1252,7 +1252,7 @@ def keyvault_plugin_get_helper(plugin_dict, scope_value, scope="global", return_
             value = auth.get(auth_field)
             if value and validate_secret_name_dynamic(value):
                 try:
-                    is_expected_reference = secret_reference_matches_context(
+                    secret_reference_matches_context(
                         value,
                         scope_value=scope_value,
                         scope=scope,
@@ -1315,7 +1315,7 @@ def keyvault_plugin_get_helper(plugin_dict, scope_value, scope="global", return_
         for k, v in additional_fields.items():
             if (k.endswith('__Secret') or _is_sensitive_plugin_additional_field(updated, k)) and v and validate_secret_name_dynamic(v):
                 try:
-                    is_expected_reference = secret_reference_matches_context(
+                    secret_reference_matches_context(
                         v,
                         scope_value=scope_value,
                         scope=scope,
@@ -1877,7 +1877,6 @@ def keyvault_plugin_delete_helper(plugin_dict, scope_value, scope="global"):
     if not enable_key_vault_secret_storage or not key_vault_name:
         log_event("Key Vault secret storage is not enabled or key vault name is missing.", level=logging.WARNING)
         return plugin_dict
-    source = "action"
     plugin_name = plugin_dict.get('name', 'plugin')
     auth = plugin_dict.get('auth', {})
     if isinstance(auth, dict):

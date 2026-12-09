@@ -23,7 +23,6 @@ def read_text(relative_path):
 def test_simplechat_admin_action_save_fix_contracts():
     plugin_modal_source = read_text("application/single_app/static/js/plugin_modal_stepper.js")
     backend_plugins_source = read_text("application/single_app/route_backend_plugins.py")
-    config_source = read_text("application/single_app/config.py")
 
     assert_app_version_at_least("0.241.066")
     assert "const isSimpleChatType = this.isSimpleChatType();" in plugin_modal_source

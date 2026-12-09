@@ -132,13 +132,7 @@ class FactMemoryStore:
             {"name": "@scope_id", "value": scope_id},
             {"name": "@scope_type", "value": scope_type}
         ]
-        useOptionalFilters = False
-        if useOptionalFilters and agent_id is not None:
-            query += " AND c.agent_id=@agent_id"
-            params.append({"name": "@agent_id", "value": agent_id})
-        if useOptionalFilters and conversation_id is not None:
-            query += " AND c.conversation_id=@conversation_id"
-            params.append({"name": "@conversation_id", "value": conversation_id})
+        # agent_id and conversation_id do not narrow the query: facts apply to the whole scope.
         items = [
             self.normalize_fact_item(item)
             for item in self.container.query_items(query=query, parameters=params, partition_key=partition_key)

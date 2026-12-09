@@ -99,6 +99,10 @@ WORKFLOW_NAME_MATCH_MIN_LENGTH = 3
 NAME_MAX_LENGTH = 80
 AGENT_DESCRIPTION_MAX_LENGTH = 200
 WORKFLOW_DESCRIPTION_MAX_LENGTH = 160
+# The saved limits of a task's name and instructions (functions_personal_workflows), which an
+# answer that states an existing workflow is given whole (from 1.0.97).
+TASK_NAME_MAX_LENGTH = 120
+TASK_INSTRUCTIONS_MAX_LENGTH = 12000
 DOCUMENT_NAME_MAX_LENGTH = 120
 ACTION_NAME_MAX_LENGTH = 80
 SOURCE_TYPE_MAX_LENGTH = 40
@@ -488,7 +492,11 @@ def _read_workflows(user_id):
 
 
 def _read_wait_workflows(user_id, workflow_ids):
-    """The full saved definitions of the catalog's workflows, read only to decide which are quick."""
+    """The full saved definitions of the named catalog workflows.
+
+    Read to decide which are quick, and, from 1.0.97, to give an answer step the workflows its
+    plan names (``existing_workflow_reports``).
+    """
     from config import cosmos_personal_workflows_container
     ids = [value for value in workflow_ids or () if isinstance(value, str)]
     if not ids:
@@ -1702,6 +1710,62 @@ def workflow_answer_time_line(workflow_planning, time_zone, now=None):
     if not workflow_planning_ready(workflow_planning):
         return ''
     return request_local_time_line(resolve_turn_time_zone(time_zone, workflow_planning.get('time_zone')), now)
+
+
+def existing_workflow_reports(workflow_planning, handles, *, user_id, readers=None):
+    """What an answer step is given of each saved workflow its plan names, or None (from 1.0.97).
+
+    ``handles`` are the step's ``workflows`` argument, handles from the turn's
+    ``workflow_planning.catalog.workflows``. Each workflow is read as it is saved now, in one
+    query of the user's own partition, and given in the order named as
+    ``{'name', 'schedule', 'enabled', 'tasks': [{'name', 'instructions'}]}``: no record, task,
+    agent or document id. A workflow deleted since the turn was planned is given as
+    ``{'name': <its catalog name>, 'saved': False}``. Returns None when a handle names no
+    workflow the turn's catalog offered. A failed read raises.
+
+    Before 1.0.97 an answer that relied on a saved workflow was given nothing of it, so it could
+    neither state nor cite the workflow (run 19, FAA-10).
+    """
+    # The catalog lookup lives with the plan checks, which name the same workflows.
+    from functions_orchestration_schema import workflow_run_catalog_entry
+
+    named = []
+    for handle in handles or ():
+        entry = workflow_run_catalog_entry(workflow_planning, handle)
+        if entry is None:
+            return None
+        named.append((entry, workflow_planning['handles']['workflows'][handle]['id']))
+    if not named:
+        return []
+    saved = {
+        workflow['id']: workflow
+        for workflow in _readers(readers)['wait_workflows'](user_id, sorted({record_id for _, record_id in named})) or ()
+        if isinstance(workflow, dict) and isinstance(workflow.get('id'), str) and workflow.get('user_id') == user_id
+        and workflow.get('deleting') is not True
+    }
+    reports = []
+    for entry, record_id in named:
+        workflow = saved.get(record_id)
+        name = clean_catalog_text(entry.get('name'), NAME_MAX_LENGTH) or 'Workflow'
+        if workflow is None:
+            reports.append({'name': name, 'saved': False})
+            continue
+        reports.append({
+            'name': clean_catalog_text(workflow.get('name'), NAME_MAX_LENGTH) or name,
+            'schedule': _trigger_summary(workflow.get('trigger_type'), workflow.get('schedule')),
+            'enabled': workflow.get('is_enabled') is True,
+            'tasks': [
+                {
+                    'name': clean_catalog_text(task.get('name'), TASK_NAME_MAX_LENGTH)
+                    or f'Task {position}',
+                    'instructions': clean_catalog_text(task.get('instructions'), TASK_INSTRUCTIONS_MAX_LENGTH),
+                }
+                for position, task in enumerate(
+                    (task for task in workflow.get('tasks') or () if isinstance(task, dict)), start=1,
+                )
+            ],
+        })
+    return reports
 
 
 def workflow_draft_handles(context):

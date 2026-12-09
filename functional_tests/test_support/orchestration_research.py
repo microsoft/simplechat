@@ -2,7 +2,7 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 1.0.50
+Version: 1.0.89
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
@@ -11,6 +11,7 @@ Planner refusal-site helper seeded in: 0.261.495
 Section-built planner prompt and source matches seeded in: 0.261.497
 Accepted-plan record seeded (as disabled telemetry) in: 1.0.19
 Approval modes and states seeded from the approval module in: 1.0.50
+Provider wait around the planner's call seeded (as a single call) in: 1.0.89
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -19,6 +20,7 @@ This is an evaluation seam, not a second implementation of planning or authoriza
 
 import ast
 import copy
+import functools
 import hashlib
 import json
 import logging
@@ -33,10 +35,12 @@ from contextvars import ContextVar
 from dataclasses import dataclass, fields
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, ClassVar, Dict, Iterable, List, Optional
+from typing import Any, ClassVar, Dict, Iterable, List, Mapping, Optional
 from unittest.mock import patch
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from jsonschema import Draft202012Validator
+
+from test_support.documents_ready import documents_ready_settings
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -135,7 +139,13 @@ def _definitions(filename, seed=None, names=None):
         seed = {
             "IMAGE_ASSET_KIND": contracts["IMAGE_ASSET_KIND"], "RESULT_KINDS": contracts["RESULT_KINDS"],
             "TABULAR_COLUMN_MAPPING_PROFILE": merge["TABULAR_COLUMN_MAPPING_PROFILE"],
-            "deepcopy": copy.deepcopy, **web_iq, **(seed or {}),
+            "deepcopy": copy.deepcopy, **web_iq,
+            # Document search follows the real readiness answer, a pure function of the settings.
+            **_definitions(
+                "functions_document_readiness.py",
+                seed={"functools": functools, "Mapping": Mapping},
+            ),
+            **(seed or {}),
         }
     elif filename == "functions_orchestration_schema.py":
         contracts = _definitions(RESULT_CONTRACTS_FILE)
@@ -192,7 +202,11 @@ def _definitions(filename, seed=None, names=None):
             "assign_step_models": lambda *_args, **_kwargs: None,
             "authorized_routing_candidates": lambda *_args, **_kwargs: [],
             "ModelCatalogError": RuntimeError,
-            **_definitions("functions_orchestration_source_context.py"),
+            # The source context reads the question-choice limits (from 1.0.100).
+            **_definitions(
+                "functions_orchestration_source_context.py",
+                seed=_definitions("elicitation_choices.py"),
+            ),
             **_definitions(
                 "functions_document_analysis_results.py",
                 seed=_definitions(
@@ -215,6 +229,10 @@ def _definitions(filename, seed=None, names=None):
             # (see ``log_event`` below); it never changes the plan. Its own behaviour is
             # checked in test_orchestration_plan_shape_logging.py.
             "log_accepted_plan": lambda *_args, **_kwargs: None,
+            # The wait after a provider's rate limit or outage. No evaluation call meets one,
+            # so the call is made once. Its own behaviour is checked in
+            # test_orchestration_run18_transient_waits.py.
+            "call_after_provider_wait": lambda call, **_kwargs: call(),
             # The rule that decides whether the planner is asked again. It depends on nothing
             # but the standard library, so the real functions are loaded, not doubled.
             **_definitions("functions_orchestration_correction.py"),
@@ -463,7 +481,7 @@ def load_case_suite():
 
 def case_inputs(runtime, suite, case):
     """Adapt synthetic data through the production context builder; no resources are read."""
-    settings = copy.deepcopy(suite["settings"])
+    settings = documents_ready_settings(suite["settings"])
     settings.update(case.get("settings", {}))
     request_context = {
         "user_id": "synthetic-evaluation-user",

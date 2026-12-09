@@ -10,7 +10,7 @@ import {
 import {
     actionAuthMethod, actionForSave, actionText, actionValueAt, validateActionDraft,
 } from './workspaceActionLogic';
-import { nativeActionDefinition, sqlConnectionMethod } from './workspaceActionRegistry';
+import { nativeActionDefinition, sqlConnectionMethod, usesSharedMapServer } from './workspaceActionRegistry';
 import {
     actionTestScopeName, isGroupActionTestScope,
     type ActionIdentity, type ActionTestScope,
@@ -157,7 +157,7 @@ export function buildActionConnectionPayload(
     const clearPaths = buildEditorWrite(draft, original).clear_secret_paths;
     // Legacy test endpoints may keep empty credentials. Fail before testing a cleared active secret.
     for (const path of clearPaths) {
-        if ((path === '/auth/key' && !draft.identity_id && !['NoAuth', 'user', 'identity'].includes(String(auth.type))) ||
+        if ((path === '/auth/key' && !draft.identity_id && !usesSharedMapServer(draft) && !['NoAuth', 'user', 'identity'].includes(String(auth.type))) ||
             (sql && path === '/additionalFields/password' && !draft.identity_id && fields.database_type !== 'sqlite' &&
                 connectionMethod === 'parameters' && sqlAuthType === 'username_password') ||
             (sql && path === '/additionalFields/connection_string' && connectionMethod === 'connection_string' && !draft.identity_id)) {

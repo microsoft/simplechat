@@ -223,7 +223,7 @@ def save_global_agent(agent_data, user_id=None):
                 partition_key=cleaned_agent['id']
             )
         except Exception:
-            pass
+            pass  # No readable existing agent; treat this as a new one.
 
         validate_agent_delegation_bindings(
             cleaned_agent, user_id=user_id, scope_type="global", scope_id="global",

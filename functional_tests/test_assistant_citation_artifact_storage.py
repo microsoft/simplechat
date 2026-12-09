@@ -9,7 +9,6 @@ the full raw citation payload is preserved in linked artifact records that can
 be rehydrated for exports or later analysis.
 """
 
-import os
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -141,7 +140,6 @@ def test_filter_assistant_artifact_items_excludes_child_records():
 
 def test_config_and_route_reference_phase_one_storage_fix():
     """Verify the application version and route integration reflect phase one."""
-    config_content = CONFIG_FILE.read_text(encoding='utf-8')
     route_content = ROUTE_FILE.read_text(encoding='utf-8')
 
     assert_app_version_at_least("0.240.013")

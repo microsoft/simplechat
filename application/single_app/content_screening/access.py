@@ -798,6 +798,7 @@ def assert_evidence_available(evidence, user_id=None, *, metadata_reader=None, c
                     raise_source_authority_error(error)
                 _remember_screening_failure(error)
                 raise error
+    return None
 
 
 def _resolve_native_evidence(value, user_id, *, resolve_filename=False):

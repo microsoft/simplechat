@@ -10,13 +10,10 @@ and provides DDOS protection.
 """
 
 import sys
-import os
 import requests
-import json
 import time
 import urllib3
 from concurrent.futures import ThreadPoolExecutor
-import threading
 
 # Disable SSL warnings
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)

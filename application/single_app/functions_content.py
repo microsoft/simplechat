@@ -1916,7 +1916,7 @@ def _parse_retry_after_seconds(response_headers):
         if retry_after > 0:
             return retry_after
     except (TypeError, ValueError):
-        pass
+        pass  # Use the default retry delay below.
 
     if not retry_header:
         return None

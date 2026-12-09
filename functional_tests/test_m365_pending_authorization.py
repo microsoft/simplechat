@@ -99,7 +99,7 @@ def authorized_delivery(cards, monkeypatch):
 
     monkeypatch.setattr(transport, "get_m365_cloud_config", cloud)
     monkeypatch.setattr(approvals, "_service", approvals.M365ApprovalService(
-        container_factory=lambda: CosmosContainer(),
+        container_factory=CosmosContainer,
     ))
     with patch.dict(sys.modules, seams):
         runtime = load_module("test_pending_runtime", APP / "functions_m365_runtime.py")

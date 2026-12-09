@@ -80,9 +80,12 @@ from functions_orchestration_registry import (
     CAPABILITY_WORKFLOW_PROPOSE,
     CAPABILITY_WORKFLOW_RESULTS,
     CAPABILITY_WORKFLOW_RUN,
+    COMPOSE_WORKFLOWS_ARGUMENT,
     DEPENDENCY_PLAN_CONTRACT_VERSION,
     GENERAL_KNOWLEDGE_BASES,
+    KNOWLEDGE_BASIS_GENERAL,
     admitted_export_pairs,
+    answer_without_when_unavailable_capability_ids,
     approval_floor_capability_ids,
     get_capability,
     get_capability_document_limit,
@@ -881,6 +884,100 @@ def completed_work_answer_plan(raw, *, retained):
     return plan
 
 
+# What a compose step is told when steps it read stayed unavailable and were left out (1.0.89).
+# The steps are named by their capabilities' labels, from the registry.
+UNAVAILABLE_SOURCE_ANSWER_NOTE = (
+    'These planned steps stayed unavailable after they were retried, so their results are not '
+    'supplied: {labels}. Answer from the supplied results, and say that these results were not '
+    'available for this answer.'
+)
+
+
+def unavailable_gather_answer_plan(raw, *, retained, unavailable):
+    """The approved plan answered without steps that stayed unavailable, or None.
+
+    For an attempt whose only failed steps are of a capability an answer may be written
+    without (``answer_without_when_unavailable``: web search), each failed on a provider
+    condition that passes after its retries. In run 18 one web search failed on all three
+    attempts of a turn, and the turn ended with no answer although the documents it was to
+    be read with had been analyzed (OWEB-02).
+
+    The plan this returns is derived from the approved one and nothing else, so the same
+    attempt always gives the same plan. Every completed step stays exactly as it was. The
+    unavailable steps are left out. Each compose step that read them reads its other inputs
+    only, answers from what is available, and is told which planned steps were not available
+    (by their capabilities' labels), so the answer says so. It adds no capability and no
+    source. Every other step that did not complete must be a compose step or a file made
+    from one; anything else gives None, and so does a compose step that read nothing but the
+    unavailable steps.
+    """
+    if type(raw) is not dict or type(raw.get('steps')) is not list:
+        return None
+    unavailable = {value for value in unavailable or () if isinstance(value, str)}
+    retained = {value for value in retained or () if isinstance(value, str)}
+    steps = [step for step in raw['steps'] if type(step) is dict]
+    allowed = answer_without_when_unavailable_capability_ids()
+    remaining = [step for step in steps if step.get('enabled', True) and step.get('step_id') not in retained]
+    remaining_ids = {step.get('step_id') for step in remaining}
+    if not unavailable or not unavailable <= remaining_ids or unavailable & retained:
+        return None
+    labels = []
+    for step in remaining:
+        if step.get('step_id') in unavailable:
+            if step.get('capability_id') not in allowed:
+                return None
+            label = (get_capability(step['capability_id']) or {}).get('label') or step['capability_id']
+            if label not in labels:
+                labels.append(label)
+        elif step.get('capability_id') not in (CAPABILITY_COMPOSE, 'render_file'):
+            return None
+    note = UNAVAILABLE_SOURCE_ANSWER_NOTE.format(labels='; '.join(labels))
+    plan = deepcopy(raw)
+    plan['steps'] = [
+        step for step in plan['steps'] if not (type(step) is dict and step.get('step_id') in unavailable)
+    ]
+    answered = set()
+    for step in plan['steps']:
+        if type(step) is not dict or step.get('step_id') not in remaining_ids:
+            continue
+        inputs = step.get('inputs') if type(step.get('inputs')) is dict else {}
+        dropped = {
+            name for name, value in inputs.items()
+            if type(value) is dict and ((value.get('binding') or {}).get('step_id') in unavailable)
+        }
+        if dropped and step.get('capability_id') != CAPABILITY_COMPOSE:
+            return None
+        if dropped:
+            kept = {name: value for name, value in inputs.items() if name not in dropped}
+            if not kept:
+                return None
+            step['inputs'] = kept
+            arguments = step.get('arguments') if type(step.get('arguments')) is dict else {}
+            instruction = str(arguments.get('instruction') or '').strip()
+            step['arguments'] = {
+                **arguments, 'instruction': f'{instruction} {note}'.strip(),
+            }
+            answered.add(step['step_id'])
+        step['depends_on'] = [
+            value for value in step.get('depends_on') or () if value not in unavailable
+        ]
+    if not answered:
+        return None
+    plan = available_information_plan(plan, step_ids=answered)
+    approval = deepcopy(plan.get('approval'))
+    try:
+        # The checks a saved plan gets before it runs, with nothing further edited.
+        plan = apply_plan_edits(plan, {})
+    except (PlanValidationError, ResultContractError, KeyError, TypeError, ValueError):
+        return None
+    if approval is None:
+        plan.pop('approval', None)
+    else:
+        plan['approval'] = approval
+    plan['outputs'] = build_plan_outputs(plan)
+    return plan
+
+
 def _dependency_outputs(raw, capability, composition_profiles, arguments):
     required, optional = get_capability_result_outputs(capability, arguments)
     fixed = [{'name': name, 'kind': kind} for name, kind in required.items()]
@@ -1508,13 +1605,13 @@ def validate_dependency_plan(
                         'step_index': step_index, 'allowed_step_fields': sorted(fields),
                         'unknown_step_fields': sorted(str(name) for name in set(raw) - fields)
                         if type(raw) is dict else [],
-                        # A step that is not an object has no fields to name. Told only the
-                        # allowed fields and an empty list, one planner returned the same
-                        # steps and planning ended at its second attempt (from 1.0.2).
+                        # A step that is not an object has no fields to name. Told only its kind
+                        # and length, a planner wrote the same string step again and planning
+                        # ended at its second attempt (from 1.0.2; FAA-02, 1.0.93). See 1.0.99.
                         **({} if type(raw) is dict else {
                             'step_is_not_an_object': True,
                             'step_value_kind': _JSON_KIND.get(type(raw), type(raw).__name__),
-                            **({'items_in_the_value': len(raw)} if type(raw) in (list, str) else {}),
+                            **step_value_feedback(raw),
                         }),
                     },
                 )
@@ -1627,6 +1724,8 @@ def validate_dependency_plan(
             arguments = deepcopy(arguments)
             if analysis_options is not None:
                 arguments['analysis_options'] = analysis_options
+            if capability_id == CAPABILITY_COMPOSE and COMPOSE_WORKFLOWS_ARGUMENT in arguments:
+                check_compose_workflows(raw, arguments, workflow_planning)
             if capability_id in ('web_search', 'deep_research') and 'result_types' in arguments:
                 try:
                     if get_web_search_provider(settings) == 'web_iq':
@@ -1974,7 +2073,7 @@ def validate_dependency_plan(
     compiled.update({
         'planner_contract_version': DEPENDENCY_PLAN_CONTRACT_VERSION,
         'deliverables': deliverables,
-        'steps': _workflow_proposals_first(order_dependency_steps(accepted)),
+        'steps': _workflow_proposals_first(answer_after_independent_files(order_dependency_steps(accepted), final_binding)),
         'validation': {'ok': True, 'errors': [], 'repairs': []},
     })
     return compiled
@@ -2084,6 +2183,7 @@ def validate_plan_document_source_kinds(
     _validate_tabular_composition_requirements(
         plan, document_source_kinds, selected_document_ids=selected_document_ids,
         required_capabilities=required_capabilities, result_producers=result_producers,
+        result_documents=result_documents,
     )
     steps_by_id = {
         step['step_id']: step for step in (plan.get('steps') or ())
@@ -2298,6 +2398,7 @@ def validate_plan_requirements(
                 repairs.append(warning)
     _validate_tabular_composition_requirements(
         plan, required_capabilities=required_capability_ids(seeds), result_producers=result_producers,
+        result_documents=result_documents,
     )
     return plan
 
@@ -2386,9 +2487,33 @@ def _annotation_provenance_problem(declared, facts):
     return None
 
 
+def earlier_calculation_record_inputs(step, required_ids, result_producers, result_documents):
+    """The inputs of ``step`` that read an earlier turn's complete calculation records of
+    every document in ``required_ids``, by input name (from 1.0.86).
+
+    The answer step's run-time rule (``calculation_not_single``) counts these beside the
+    plan's own calculation. What each earlier result is and the documents it was made from
+    are the server's own facts about the aliases this turn holds.
+    """
+    names = []
+    for name, value in (step.get('inputs') or {}).items():
+        binding = value.get('binding') if isinstance(value, dict) else None
+        alias = binding.get('existing_result') if isinstance(binding, dict) else None
+        producer = (result_producers or {}).get(alias) if isinstance(alias, str) else None
+        if (
+            isinstance(producer, dict)
+            and producer.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
+            and producer.get('output_name') == 'records'
+            and producer.get('complete') is True
+            and set(required_ids) <= set(_string_list((result_documents or {}).get(alias)))
+        ):
+            names.append(name)
+    return sorted(names)
+
+
 def _validate_tabular_composition_requirements(
     plan, document_source_kinds=None, *, selected_document_ids=None, required_capabilities=None,
-    result_producers=None,
+    result_producers=None, result_documents=None,
 ):
     source_kind_validation = document_source_kinds is not None
     document_source_kinds = document_source_kinds or {}
@@ -2657,6 +2782,37 @@ def _validate_tabular_composition_requirements(
                     'A complete calculation must bind records, lineage and coverage from one '
                     'native tabular relate producer.',
                     step, code='plan_arguments_invalid', rule='tabular_calculation_required',
+                )
+            earlier = earlier_calculation_record_inputs(
+                step, required_ids, result_producers, result_documents,
+            )
+            if earlier:
+                # The answer reads one calculation's records of these sources (from 1.0.86).
+                # A saved calculation of an earlier turn bound beside this plan's own is a
+                # second, and the answer step refuses it at run time (calculation_not_single).
+                # Run 18A, TRE-14 t4: two revised plans bound both and no answer was written.
+                calculation_inputs = sorted(
+                    name for name, value in (step.get('inputs') or {}).items()
+                    if isinstance(value, dict)
+                    and (value.get('binding') or {}).get('step_id') in calculations
+                    and (value.get('binding') or {}).get('output_name') == 'records'
+                )
+                raise _step_contract_error(
+                    'A calculation answer reads the records of one calculation of its sources.',
+                    step, code='plan_arguments_invalid', rule='tabular_calculation_not_single',
+                    earlier_calculation_count=len(earlier),
+                    feedback={
+                        'tabular_requirement_mode': 'calculation',
+                        'calculation_record_inputs_of_this_plan': calculation_inputs[:PLAN_FEEDBACK_MAX_STEPS],
+                        'earlier_calculation_record_inputs': earlier[:PLAN_FEEDBACK_MAX_STEPS],
+                        'correction': (
+                            'Each input listed reads the complete records of a calculation of '
+                            'every document in tabular_requirement.document_ids. In mode '
+                            '"calculation" the answer reads exactly one. Bind one calculation\'s '
+                            'records, lineage and coverage: this plan\'s step or the earlier result, '
+                            'not both. To set the two side by side, use mode "complete_records".'
+                        ),
+                    },
                 )
 
 
@@ -3190,6 +3346,9 @@ def summarize_plan(plan):
 # --------------------------------------------------------------------------------------
 
 FAILURE_CONTRACT_VERSION = 1
+# An answer held because its check says it states a gap in what was gathered (from 0.261.555).
+# Defined here, where every reader of failure codes already imports from (from 1.0.96).
+ANSWER_STATES_GAP_CODE = 'answer_states_gap'
 FAILURE_MESSAGES = {
     'user_cancelled': 'You stopped this run. Already submitted external actions may still finish.',
     'step_timeout': (
@@ -3310,6 +3469,18 @@ FAILURE_MESSAGES = {
         'saved. Ask again to read the current result.'
     ),
     'result_invalid': 'The operation did not produce the complete named results declared by the plan.',
+    # From 1.0.86: an answer given two calculations of the same sources, such as this
+    # request's and an earlier answer's, cannot tell which figures to answer from.
+    'calculation_inputs_not_single': (
+        'The answer was given more than one calculation of the same sources, so it could not '
+        'tell which figures to use.'
+    ),
+    # From 1.0.86, on a turn's last attempt: the answer used this request's own calculation
+    # and left out an earlier answer's calculation of the same sources.
+    'calculation_inputs_left_out': (
+        "This answer uses this request's own calculation. An earlier answer's calculation of "
+        'the same sources was also given to it and was left out.'
+    ),
     'source_schema_mismatch': (
         "The calculation's column assertion does not match the complete source header. "
         'Review the source schema and calculation plan; no result was published.'
@@ -3335,22 +3506,25 @@ FAILURE_MESSAGES = {
     'result_not_ready': 'Required computation is still pending. Its result is not ready to consume.',
     'result_commit_unconfirmed': 'The producer stopped before its retained completion checkpoint was confirmed. Its work will not be repeated automatically.',
     'result_partial': 'Required work produced only an explicitly limited partial result.',
+    # A calculation of any kind, not only a financial one (from 1.0.88: run 18A showed
+    # "financial" on a gate turnaround-time calculation).
     'calculation_program_invalid': (
-        'The complete calculation could not be expressed by a valid deterministic program. '
-        'No financial result was published.'
+        'The complete calculation could not be expressed by a valid deterministic program, so no '
+        'calculated result was published.'
     ),
     'generation_incomplete': (
         'The calculation program generation did not complete, so no unverified calculation was used.'
     ),
+    # What the person can do is in FAILURE_NEXT_STEPS, said only in the reply (from 1.0.88).
     'calculation_rule_undefined': (
         "The selected sources don't define a rule this calculation needs, such as how to value an "
-        'item or which threshold applies. No result was published. Say which rule to use and ask again.'
+        'item or which threshold applies, so no result was published.'
     ),
     'relationship_grain_invalid': (
         'The declared relationship did not match the complete source grains. Valid split or '
         'multi-line records were not treated as duplicate or fraudulent activity.'
     ),
-    'answer_states_gap': (
+    ANSWER_STATES_GAP_CODE: (
         'The answer was prepared, and it says that part of what was asked is not in what was '
         'gathered. Another search or read may find it. Retry delivers the answer as it stands.'
     ),
@@ -3493,9 +3667,13 @@ def _m365_approval_id(value):
 def build_failure(
     code='step_failed', *, step_id=None, capability_id=None, provider_status=None, m365_sources=None,
     approval_id=None, calculation_cause=None, calculation_revisable=None, repeats_on_retry=None,
-    render_refusal=None,
+    render_refusal=None, retry_after_seconds=None,
 ):
-    """Only application-owned text may cross a failure boundary."""
+    """Only application-owned text may cross a failure boundary.
+
+    ``retry_after_seconds`` is the wait a provider asked for before the request is made again,
+    in whole seconds (from 1.0.89). It is kept only on a failure that passes.
+    """
     code = code if code in FAILURE_MESSAGES else 'step_failed'
     result = {'code': code, 'message': FAILURE_MESSAGES[code]}
     if step_id:
@@ -3529,6 +3707,11 @@ def build_failure(
     if refusal:
         # The rule a renderer refused a file's content for: names and counts only.
         result['render_refusal'] = refusal
+    if (
+        type(retry_after_seconds) is int and 0 < retry_after_seconds <= MAX_PROVIDER_RETRY_AFTER_SECONDS
+        and failure_is_transient(result)
+    ):
+        result['retry_after_seconds'] = retry_after_seconds
     return result
 
 
@@ -3564,6 +3747,7 @@ def safe_failure(value, *, step_id=None, capability_id=None):
         calculation_revisable=value.get('calculation_revisable'),
         repeats_on_retry=value.get('repeats_on_retry'),
         render_refusal=value.get('render_refusal'),
+        retry_after_seconds=value.get('retry_after_seconds'),
     )
 
 
@@ -3627,6 +3811,9 @@ TRANSIENT_FAILURE_CODES = frozenset({
 RATE_LIMIT_FAILURE_CODES = frozenset({'provider_rate_limited'})
 RATE_LIMIT_RETRY_WAIT_SECONDS = 60
 TRANSIENT_PROVIDER_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
+# The longest provider Retry-After a failure keeps (from 1.0.89). It is the same bound the
+# model endpoint diagnostics read it with.
+MAX_PROVIDER_RETRY_AFTER_SECONDS = 300
 
 
 def failure_is_transient(failure):
@@ -3639,8 +3826,15 @@ def failure_is_transient(failure):
 
 
 def transient_retry_wait_seconds(failure, default):
-    """How long a step waits before its retry in place: a minute for a request limit."""
+    """How long a step waits before its retry in place.
+
+    The wait the provider asked for, where it gave one (from 1.0.89); otherwise a minute for a
+    request limit, and ``default`` for any other failure.
+    """
     failure = failure if isinstance(failure, dict) else {}
+    asked = failure.get('retry_after_seconds')
+    if type(asked) is int and 0 < asked <= MAX_PROVIDER_RETRY_AFTER_SECONDS and failure_is_transient(failure):
+        return asked
     limited = failure.get('code') in RATE_LIMIT_FAILURE_CODES or (
         failure.get('code') == 'provider_http_error' and failure.get('provider_status') == 429
     )
@@ -3676,6 +3870,17 @@ def failure_repeats_on_retry(failure):
 
 
 ANSWERED_PARTIAL_NOTE = 'Part of this request could not be completed, so this answer may be incomplete.'
+# Failures that say what a delivered answer left out: its note states them (from 1.0.86).
+ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out'})
+
+# What the person can do about a failure, by code. It is said only in the reply of the attempt
+# that failed (``failure_causes``), never in the step's own failure (from 1.0.88). A step's
+# failure is shown in the step list as it happens, before the server decides whether another
+# attempt follows by itself. The reply is held back when one does (``turn_continues``). In run
+# 18A, "Say which rule to use and ask again" showed on attempts the server then retried.
+FAILURE_NEXT_STEPS = {
+    'calculation_rule_undefined': 'Say which rule to use and ask again.',
+}
 
 
 def failure_heading(*, partial=False, cancelled=False):
@@ -3693,7 +3898,11 @@ def failure_causes(failures):
     """
     stated = [safe_failure(value) for value in failures or []]
     causes = [failure for failure in stated if failure.get('code') != 'dependency_unavailable'] or stated
-    return list(dict.fromkeys(failure['message'] for failure in causes))
+    return list(dict.fromkeys(
+        f"{failure['message']} {FAILURE_NEXT_STEPS[failure['code']]}" if failure['code'] in FAILURE_NEXT_STEPS
+        else failure['message']
+        for failure in causes
+    ))
 
 
 def failure_explanation(failures, *, partial=False, cancelled=False, answered=False):
@@ -3708,7 +3917,12 @@ def failure_explanation(failures, *, partial=False, cancelled=False, answered=Fa
     the reply, holds the retry control and the details.
     """
     if answered and partial and not cancelled:
-        return ANSWERED_PARTIAL_NOTE
+        # A cause that names what the delivered answer left out is stated with it (from 1.0.86).
+        stated = [
+            failure['message'] for failure in (safe_failure(value) for value in failures or [])
+            if failure.get('code') in ANSWER_STATED_FAILURE_CODES
+        ]
+        return '\n'.join([ANSWERED_PARTIAL_NOTE, *dict.fromkeys(stated)])
     facts = failure_causes(failures)
     return failure_heading(partial=partial, cancelled=cancelled) + ('\n\n' + '\n'.join(facts) if facts else '')
 
@@ -4114,3 +4328,123 @@ def validate_elicitation_response(elicitation, response):
         return None, errors
 
     return {'action': action, 'content': cleaned}, []
+
+
+def answer_after_independent_files(steps, final_response):
+    """Run the answer step after every render step that does not read it (from 1.0.87).
+
+    ``steps`` are in dependency order. A render step that neither reads the answer nor reads a
+    step computed from it can run before the answer, so it does: the answer is then written
+    with the files the run made, and is never written while they are still to be made. Before,
+    an answer listed ahead of the export steps in the plan ran first and said "the export
+    operation has not run, so the CSV files are not ready" while the same turn made both
+    files (run 18A, FAA-02 and TRIB-04).
+
+    The answer step moves to just after the last such render step, and every step computed
+    from the answer that stood before that place moves with it, in its order. Every other step
+    keeps its place, so every declared edge is kept: nothing that the moved steps read moves
+    after them, and nothing that reads them moves before them. ``final_response`` is the plan's
+    answer binding (``InputBinding``) or the answer step's id; this function sits at the end of
+    the module so that the line numbers the planner fixtures pin stay where they were.
+    """
+    final_step_id = getattr(final_response, 'step_id', final_response)
+    if not isinstance(final_step_id, str) or not any(step['step_id'] == final_step_id for step in steps):
+        return steps
+    after_answer = {final_step_id}
+    for step in steps:
+        if set(step.get('depends_on') or ()) & after_answer:
+            after_answer.add(step['step_id'])
+    independent = [
+        index for index, step in enumerate(steps)
+        if step['capability_id'] == 'render_file' and step['step_id'] not in after_answer
+    ]
+    answer_index = next(index for index, step in enumerate(steps) if step['step_id'] == final_step_id)
+    if not independent or independent[-1] < answer_index:
+        return steps
+    last = independent[-1]
+    moved = [step for step in steps[:last + 1] if step['step_id'] in after_answer]
+    kept = [step for step in steps[:last + 1] if step['step_id'] not in after_answer]
+    return kept + moved + steps[last + 1:]
+
+
+def check_compose_workflows(step, arguments, workflow_planning=None):
+    """Check the saved workflows a compose step names in its ``workflows`` argument (from 1.0.97).
+
+    The step is given each named workflow as it is saved, and the check of its answer reads them
+    as sources. Under ``knowledge_basis`` general_knowledge a stated source needs no supporting
+    piece, so such a step is refused (``compose_workflows_general_knowledge``). With
+    ``workflow_planning`` (a new plan or a plan revision), every handle must name a workflow the
+    request's catalog offered (``compose_workflow_unknown``); without it (a stored plan checked
+    again for execution), the step resolves its handles when it runs. Raises
+    ``PlanValidationError`` with code ``plan_arguments_invalid``; neither the message nor the
+    feedback repeats a handle, which carries a slug of the workflow's name.
+    """
+    handles = arguments.get(COMPOSE_WORKFLOWS_ARGUMENT) or ()
+    if arguments.get('knowledge_basis') == KNOWLEDGE_BASIS_GENERAL:
+        raise _step_contract_error(
+            'A compose step that names saved workflows states them from what is saved.', step,
+            code='plan_arguments_invalid', rule='compose_workflows_general_knowledge',
+            feedback={
+                'step': step.get('step_id'),
+                'correction': (
+                    'The answer check reads the workflows named in "workflows" as sources: set '
+                    'knowledge_basis to sources or sources_and_general_knowledge, or name no workflows.'
+                ),
+            },
+        )
+    if workflow_planning is None:
+        return
+    unknown = [
+        position for position, handle in enumerate(handles)
+        if workflow_run_catalog_entry(workflow_planning, handle) is None
+    ]
+    if unknown:
+        raise _step_contract_error(
+            'A compose step names a workflow that is not in workflow_planning.catalog.workflows.', step,
+            code='plan_arguments_invalid', rule='compose_workflow_unknown',
+            unknown_workflow_count=len(unknown),
+            feedback={
+                'step': step.get('step_id'),
+                'workflows_positions_not_in_catalog': unknown[:PLAN_FEEDBACK_MAX_PROBLEMS],
+                'correction': (
+                    'Name in "workflows" only handles from workflow_planning.catalog.workflows, '
+                    'or name no workflows.'
+                ),
+            },
+        )
+
+
+# The bound on a step value shown back to the planner that wrote it.
+PLAN_FEEDBACK_MAX_STEP_VALUE = 600
+
+# The shape a plan step has, for a planner that wrote something else where a step belongs.
+# Every field here is one the validator reads with this kind; the others in STEP_FIELDS are
+# server-owned or rarely written, and ``allowed_step_fields`` names them all.
+STEP_OBJECT_SHAPE = {
+    'kind': 'object',
+    'required_fields': ['capability_id', 'step_id'],
+    'field_kinds': {
+        'step_id': 'string', 'capability_id': 'string', 'title': 'string', 'rationale': 'string',
+        'arguments': 'object', 'inputs': 'object', 'outputs': 'array', 'depends_on': 'array',
+        'delivers': 'array', 'enabled': 'boolean', 'optional': 'boolean', 'model_task': 'string',
+    },
+}
+
+
+def step_value_feedback(raw):
+    """What a planner wrote where a step object belongs, bounded, and the shape a step has.
+
+    Model-only: it is the planner's own output, returned in its correction request and never
+    logged (see ``PlanValidationError.feedback``). Told only the value's kind and length, a
+    planner that wrote ``steps[1]`` as a string wrote the same string on its next attempt and
+    planning ended there (run 19, FAA-02, 1.0.93). A string is shown as written; any other
+    value as its JSON text. This function sits at the end of the module so that the line
+    numbers the planner fixtures pin stay where they were (from 1.0.99).
+    """
+    text = raw if type(raw) is str else json.dumps(raw, ensure_ascii=False, default=str)
+    truncated = len(text) > PLAN_FEEDBACK_MAX_STEP_VALUE
+    return {
+        'step_value_written': text[:PLAN_FEEDBACK_MAX_STEP_VALUE],
+        **({'step_value_truncated': True, 'step_value_length': len(text)} if truncated else {}),
+        'step_object_shape': deepcopy(STEP_OBJECT_SHAPE),
+    }

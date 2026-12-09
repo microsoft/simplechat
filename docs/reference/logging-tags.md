@@ -1,6 +1,6 @@
 # SimpleChat Logging Tags
 
-This reference lists the bracketed logging tags currently used in Python logging-style calls under `application/single_app`.
+This reference lists the bracketed logging tags currently used in Python logging-style calls under `application/single_app` and `application/external_apps/map_server`.
 
 Logging tags must use the normalized `[UPPERCASE_WITH_UNDERSCORES]` format. Prefer static tags and move dynamic values into the message body or `extra` metadata.
 
@@ -494,6 +494,10 @@ See `docs/explanation/features/V2_INTERFACE_SELECTION_PREREQUISITES.md`.
 - `[LOGGING_TIMERS]`
 - `[MAGENTIC_AGENT_RESPONSE_CALLBACK]`
 - `[MAGENTIC_STREAMING_AGENT_RESPONSE_CALLBACK]`
+- `[MAP_SERVER]`
+- `[MAP_SERVER_AUTH]`
+- `[MAP_SERVER_STORE]`
+- `[MAP_SERVER_TILES]`
 - `[MASK]`
 - `[MASK_API_ERROR]`
 - `[MASK_MESSAGE]`
@@ -568,6 +572,7 @@ See `docs/explanation/features/V2_INTERFACE_SELECTION_PREREQUISITES.md`.
 - `[SERVICE_HEALTH]`
 - `[SESSION_STORE]`
 - `[SHARED_CACHE]`
+- `[SHARED_MAPS]`
 - `[SIMPLE_CHAT]`
 - `[SIMPLE_CHAT_DEBUG_TRACE]`
 - `[SIMPLE_CHAT_EXTERNAL_EVENT]`

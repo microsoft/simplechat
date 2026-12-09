@@ -128,7 +128,6 @@ class LoggingChatCompletionAgent(ChatCompletionAgent):
         log_event(f"[AGENT_LOGGING] Skipping plugin method patching - using plugin invocation logger instead",
                  extra={"agent_name": getattr(self, 'name', 'unknown')}, 
                  level=logging.DEBUG)
-        pass
     
     def infer_sql_query_from_context(self, user_question, response_content):
         """Infer the likely SQL query based on user question and response."""
@@ -225,7 +224,6 @@ class LoggingChatCompletionAgent(ChatCompletionAgent):
         response = None
         try:
             # Store initial message count to detect new messages from tool usage
-            initial_message_count = len(args[0]) if args and args[0] else 0
             result = super().invoke(*args, **kwargs)
 
             log_event(

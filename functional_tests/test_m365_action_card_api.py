@@ -17,7 +17,7 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from flask import Blueprint, Flask, session
+from flask import Blueprint, Flask
 import pytest
 
 

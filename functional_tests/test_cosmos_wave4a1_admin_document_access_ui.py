@@ -222,7 +222,6 @@ def test_admin_javascript_uses_existing_maintenance_api_safely():
 
 def test_wave4a1_version_is_current():
     """Config version should reflect the current cache admin UI change."""
-    config_source = _read(os.path.join("application", "single_app", "config.py"))
 
     assert_app_version_at_least("0.250.047")
 

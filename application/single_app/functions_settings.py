@@ -58,7 +58,7 @@ from functions_document_actions import get_default_document_action_capabilities
 # in a leaf module because admin_settings_fields needs them and cannot import
 # this one, which builds a Cosmos client at import time through config.
 from functions_group_assignment_ids import (
-    GROUP_WORKFLOW_ALLOWED_GROUP_ID_PARSE_DEPTH_LIMIT,
+    GROUP_WORKFLOW_ALLOWED_GROUP_ID_PARSE_DEPTH_LIMIT,  # noqa: F401 - re-exported for existing callers
     _iter_group_workflow_allowed_group_id_candidates,
     normalize_group_workflow_allowed_group_id,
     normalize_group_workflow_allowed_group_ids,
@@ -176,6 +176,36 @@ WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT = (
     "history is not sent for web search, but any sensitive content you paste into this "
     "message may be sent."
 )
+# The built-in wording when an administrator lets orchestrated searches carry
+# conversation context (enable_chat_orchestration_web_search_context, from 1.0.93).
+WEB_SEARCH_USER_NOTICE_CONVERSATION_CONTEXT_TEXT = (
+    "Your message will be sent to Microsoft Bing for web search. When Chat Orchestration "
+    "plans a search, the search request may also include details from earlier in this "
+    "conversation, such as a name or topic you mentioned before. The full conversation "
+    "history and your files are not sent, but any sensitive content in your message may be."
+)
+
+
+def resolve_web_search_user_notice_text(settings):
+    """Return the web search notice text that matches what searches actually send.
+
+    An administrator's own wording is shown unchanged. Left blank or at either built-in
+    wording, the notice follows the orchestration setting, so the default notice cannot
+    claim that no conversation context is sent while the deployment allows it.
+    """
+    settings = settings if isinstance(settings, dict) else {}
+    text = str(settings.get("web_search_user_notice_text") or "").strip()
+    if text and text not in (
+        WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT, WEB_SEARCH_USER_NOTICE_CONVERSATION_CONTEXT_TEXT,
+    ):
+        return text
+    if settings.get("enable_chat_orchestration") and settings.get(
+        "enable_chat_orchestration_web_search_context"
+    ):
+        return WEB_SEARCH_USER_NOTICE_CONVERSATION_CONTEXT_TEXT
+    return WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT
+
+
 USER_UI_SETTINGS_KEYS = (
     "preferredUiMode",
     "profileImage",
@@ -1722,6 +1752,10 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_math_plugin': True,
         'enable_text_plugin': True,
         'enable_default_embedding_model_plugin': False,
+        # SimpleChat's shared map server, a map source for the Azure Maps action (functions_shared_maps.py).
+        'enable_shared_map_server': False,
+        'shared_map_server_url': '',
+        'shared_map_server_audience': '',
         'enable_fact_memory_plugin': True,
         'enable_tabular_processing_plugin': False,
         'enable_analysis_deliverable_contract_telemetry': False,
@@ -1831,6 +1865,10 @@ def get_settings(use_cosmos=False, include_source=False):
         'chat_orchestration_timed_approval_seconds': 10,
         'chat_orchestration_allow_user_approval_override': True,
         'chat_orchestration_show_manual_controls': True,
+        # Off: an orchestrated web search or Deep Research search sends only the user's
+        # current message and the answers they gave to its questions, never a query the
+        # planner wrote from the conversation (from 1.0.93).
+        'enable_chat_orchestration_web_search_context': False,
         # Empty means every capability the deployment's other settings already allow.
         # A non-empty list narrows the registry the planner is shown.
         'chat_orchestration_enabled_capabilities': [],
@@ -3102,7 +3140,7 @@ def get_chunk_size_cap(settings=None, unit=None):
         if base_context and base_context > 0:
             return base_context * 2
     except Exception:
-        pass
+        pass  # Fall back to the default chunk size below.
 
     return CHUNK_SIZE_STRUCTURAL_FALLBACK_CAP
 

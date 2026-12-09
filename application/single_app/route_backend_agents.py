@@ -2245,7 +2245,7 @@ def run_default_model_agent_migration():
                 'scope_id': scope_id,
                 'agent_id': record['agent_id'],
                 'agent_name': record['agent_name'],
-                'error': str(exc),
+                'error': 'This agent could not be migrated. See the application log for details.',
             })
 
     migrated_count = sum(migrated_by_scope.values())

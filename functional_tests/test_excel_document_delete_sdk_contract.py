@@ -12,7 +12,7 @@ import ast
 from pathlib import Path
 import os
 import sys
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 from unittest.mock import patch
 
 import pytest

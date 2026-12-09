@@ -2,7 +2,7 @@
 # test_orchestration_gather_again.py
 """
 Functional test for a turn that goes back to gather when its answer states a gap.
-Version: 1.0.4
+Version: 1.0.96
 Implemented in: 0.261.555
 
 This test ensures that the answer check says how each satisfied requirement was met only
@@ -18,7 +18,7 @@ import importlib
 import json
 import os
 import sys
-from copy import copy, deepcopy
+from copy import copy
 
 import pytest
 
@@ -126,9 +126,9 @@ def test_the_check_says_how_a_requirement_was_met_only_while_the_setting_is_on()
 
 def test_an_answer_is_held_only_under_conditions_the_server_holds():
     print("Testing when an attempt may hold an answer that states a gap...")
-    admitted = lambda settings=ON, steps=(GATHER, WRITE), attempt=1, followed=True: progress.gather_again_admitted(
+    admitted = lambda settings=ON, steps=(GATHER, WRITE), attempt=1, followed=True: progress.gather_again_decision(
         settings, list(steps), attempt_index=attempt, followed=followed,
-    )
+    ) is None
     assert admitted() is True
     # Each setting it needs, and each of them alone, leaves it off.
     for name in ON:
@@ -259,9 +259,9 @@ def _plan(harness):
 def _admit_as_if_the_plan_gathered(monkeypatch):
     """The fixture's plan has no step that gathers; every other condition is the real one."""
     executor = importlib.import_module("functions_orchestration_executor")
-    real = progress.gather_again_admitted
+    real = progress.gather_again_decision
     monkeypatch.setattr(
-        executor, "gather_again_admitted",
+        executor, "gather_again_decision",
         lambda settings, steps, **facts: real(settings, [*steps, GATHER], **facts),
     )
 

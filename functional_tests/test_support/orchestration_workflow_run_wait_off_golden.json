@@ -4066,6 +4066,17 @@
           },
           "uniqueItems": true,
           "maxItems": 3
+         },
+         "workflows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "description": "Handles from workflow_planning.catalog.workflows of the saved workflows this answer states, such as one that already does what the user asks. The step is given each one's name, schedule and tasks as they are saved, and the answer check reads them as sources, so knowledge_basis is sources or sources_and_general_knowledge."
          }
         },
         "required": [
@@ -10149,6 +10160,17 @@
           },
           "uniqueItems": true,
           "maxItems": 3
+         },
+         "workflows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+          },
+          "description": "Handles from workflow_planning.catalog.workflows of the saved workflows this answer states, such as one that already does what the user asks. The step is given each one's name, schedule and tasks as they are saved, and the answer check reads them as sources, so knowledge_basis is sources or sources_and_general_knowledge."
          }
         },
         "required": [

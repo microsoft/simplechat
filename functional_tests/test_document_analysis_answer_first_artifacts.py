@@ -38,7 +38,6 @@ def read_current_version() -> str:
 def test_backend_answer_first_reply_contract() -> None:
     print("Testing document analysis answer-first backend reply contract...")
 
-    current_version = read_current_version()
     workflow_runner_content = read_text(WORKFLOW_RUNNER_FILE)
 
     assert app_version_is_at_least(EXPECTED_VERSION), (

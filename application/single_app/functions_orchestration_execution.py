@@ -150,6 +150,9 @@ from functions_orchestration_executor import RunContext, execute_plan
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCancelledError, OrchestrationInvocationControlError,
 )
+from functions_orchestration_model_failures import (
+    ModelProviderUnavailableError, log_model_provider_failure, model_provider_failure,
+)
 from functions_orchestration_memory import (
     OrchestrationMemoryError,
     load_orchestration_memory,
@@ -209,6 +212,7 @@ from functions_workflow_context import (
     WorkflowContextBudgetError,
     calculate_workflow_context_budget,
 )
+from functions_orchestration_final_attempt import final_attempt_note
 from functions_task_completeness import CompletenessError, unmet_requirements_note
 from model_endpoint_clients import (
     ModelEndpointBehavior, create_completion_with_response_format,
@@ -285,7 +289,7 @@ def _is_invocation_cancellation(error):
 def _failure(error):
     if _is_invocation_cancellation(error):
         return build_failure("user_cancelled")
-    if isinstance(error, (CheckpointError, HarnessExecutionError)):
+    if isinstance(error, (CheckpointError, HarnessExecutionError, ModelProviderUnavailableError)):
         return safe_failure(error.failure)
     if isinstance(error, (
         ConversationContextError, OrchestrationMemoryError, PermissionError,
@@ -527,7 +531,12 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                 )
             except Exception as exc:
                 transient_check = stage == "completeness_check" and is_transient_model_error(exc)
-                if transient_check or isinstance(exc, (OpenAIError, AzureError)):
+                # A rate limit, an outage, a timeout or a lost connection passes: the step that
+                # made this request settles as failed with its typed code and is retried after
+                # the provider's wait (from 1.0.89). Before, it ended the turn as model_failed
+                # and left the step running (run 18: FDA-11).
+                provider = None if transient_check else model_provider_failure(exc)
+                if transient_check or provider is not None or isinstance(exc, (OpenAIError, AzureError)):
                     log_event(
                         "[ORCHESTRATION] The answer model request failed.",
                         level=logging.WARNING,
@@ -535,6 +544,9 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                     )
                     if transient_check:
                         raise CompletenessError("completeness_checker_unavailable") from exc
+                    if provider is not None:
+                        log_model_provider_failure(provider, stage=stage)
+                        raise ModelProviderUnavailableError.from_failure(provider, stage=stage) from exc
                     raise HarnessExecutionError("model_failed", rule="request_failed", stage=stage) from exc
                 raise
             usage = getattr(response, "usage", None)
@@ -1041,6 +1053,7 @@ class HarnessExecution:
             seeds=seeds,
             original_seeds=self.record.get("original_seeds") or {},
             resolved_message=self.record.get("resolved_message") or user_message,
+            web_search_request=self.record.get("web_search_request"),
             conversation_context=snapshot, analysis_result_contexts=self.record.get("analysis_result_contexts"),
             context_message_ids=(self.record.get("request_resolution") or {}).get("message_ids"),
             allowed_user_urls=allowed_urls, revalidate_conversation_context=self._revalidate_context,
@@ -1182,8 +1195,14 @@ class HarnessExecution:
             self._saved_reasoning["reasoning_adjustments"] = merge_reasoning_adjustments(
                 previous.get("reasoning_adjustments"), self.record.get("reasoning_adjustments"),
             )
+            # A saved answer keeps compact tool citations and their full records apart (from
+            # 1.0.78); the memory citations it carries forward are read back whole. Imported
+            # here: importing this module discovers no configuration.
+            from functions_message_artifacts import hydrate_stored_message_agent_citations
+
             self._saved_memory_citations = [
-                deepcopy(citation) for citation in previous.get("agent_citations") or []
+                deepcopy(citation)
+                for citation in hydrate_stored_message_agent_citations(self.lease.message_container, previous)
                 if isinstance(citation, dict) and citation.get("plugin_name") == "fact_memory"
                 and not citation.get("document_id")
             ]
@@ -1283,6 +1302,7 @@ class HarnessExecution:
             user_message=self.record.get("user_message") or "",
             user_message_id=self.record.get("user_message_id"),
             resolved_message=self.record.get("resolved_message") or self.record.get("user_message"),
+            web_search_request=self.record.get("web_search_request"),
             answered_questions=self.record.get("answered_questions") or [],
             conversation_context=snapshot, original_seeds=self.record.get("original_seeds") or {},
             elicitation_references=seeds.get("elicitation_references") or [],
@@ -1928,12 +1948,18 @@ class HarnessExecution:
                 content.append(unused_sources)
             # Deterministic, model-free: what the answer's own check left unmet in an answer
             # that was delivered anyway.
-            unmet = unmet_requirements_note(
+            reports = [
                 step.get("task_completeness") for step in current.get("execution_steps") or []
                 if isinstance(step, dict)
-            ) if prepared else ""
+            ]
+            unmet = unmet_requirements_note(reports) if prepared else ""
             if unmet:
                 content.append(unmet)
+            # What that note does not list for an answer the turn's last attempt delivered
+            # without passing its check (from 1.0.85).
+            final_draft = final_attempt_note(reports) if prepared else ""
+            if final_draft:
+                content.append(final_draft)
         # Only a reply that carries the composed answer names the results it read; any other reply
         # keeps just the fixed lines about results that were not read. The same flag tells a waited
         # run step's note whether its result reached this answer, so "used in this answer" is never

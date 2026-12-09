@@ -250,6 +250,7 @@ def check_logging_timers_once():
 
     if settings_updates:
         return update_settings(settings_updates, expected_etag=settings.get('_etag'))
+    return None
 
 
 def check_expired_approvals_once():
@@ -658,7 +659,7 @@ def check_due_workflows_once():
                         if datetime.fromisoformat(next_run_at) > datetime.now(timezone.utc):
                             continue
                     except Exception:
-                        pass
+                        pass  # Run the workflow when its next run time cannot be parsed.
 
                 if refreshed_workflow.get('durable_execution') is True:
                     if not refreshed_workflow.get('active_run_id'):
@@ -756,7 +757,7 @@ def check_due_workflows_once():
                         if datetime.fromisoformat(next_run_at) > datetime.now(timezone.utc):
                             continue
                     except Exception:
-                        pass
+                        pass  # Run the workflow when its next run time cannot be parsed.
 
                 if refreshed_workflow.get('durable_execution') is True:
                     if not refreshed_workflow.get('active_run_id'):

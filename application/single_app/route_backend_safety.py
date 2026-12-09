@@ -99,6 +99,7 @@ from functions_safety_remediation import (
 from functions_activity_logging import log_general_admin_action
 from functions_settings import *
 from swagger_wrapper import swagger_route, get_auth_security
+from functions_route_errors import log_route_exception
 
 
 ALLOWED_SAFETY_PAGE_SIZES = {10, 20, 50, 100}
@@ -458,7 +459,7 @@ def _build_safety_stats(logs):
                 if parsed_timestamp.replace(tzinfo=None) >= recent_cutoff:
                     stats['recent_30_day_count'] += 1
             except ValueError:
-                pass
+                pass  # Skip timestamps that cannot be parsed when counting recent items.
 
     return stats
 
@@ -1401,7 +1402,8 @@ def register_route_backend_safety(bp):
             logging.exception("Invalid parameters when exporting safety logs")
             return jsonify({"error": "Invalid request parameters."}), 400
         except Exception as e:
-            return jsonify({"error": f"Failed to export safety logs: {str(e)}"}), 500
+            log_route_exception('export_safety_logs', e)
+            return jsonify({"error": "Failed to export safety logs."}), 500
 
     @bp.route('/api/safety/logs/<string:log_id>', methods=['PATCH'])
     @swagger_route(security=get_auth_security())

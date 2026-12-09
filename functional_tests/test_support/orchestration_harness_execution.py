@@ -4,6 +4,7 @@
 Version: 0.261.445
 Implemented in: 0.261.127
 Completion-marker test responses added in: 0.261.445
+Assistant messages read back with their stored-apart tool citations in: 1.0.78
 Publication-only admission guard updated in: 0.261.129
 Direct result-store binding guard updated in: 0.261.130
 
@@ -27,6 +28,7 @@ from openpyxl import Workbook
 from functions_orchestration_context import build_conversation_snapshot, normalize_history_message
 from functions_orchestration_memory import validate_memory_audience
 from test_native_tabular_compute_service import MemoryBlobs, MemoryContainer, transformation_spec
+from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_results import ResultFixture
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_workflow_result_store import FakeBlobService
@@ -203,7 +205,7 @@ class HarnessEnvironment:
         self.config = importlib.import_module("config")
         self.artifacts = importlib.import_module("functions_orchestration_artifacts")
         self.planner = importlib.import_module("functions_orchestration_planner")
-        self.settings = {
+        self.settings = documents_ready_settings({
             "enable_chat_orchestration": True,
             # Legacy scripted replies exercise composition without a verification model.
             # Completeness integration tests explicitly opt into the new default-on path.
@@ -220,7 +222,7 @@ class HarnessEnvironment:
             "azure_openai_gpt_endpoint": "https://offline.invalid",
             "azure_openai_gpt_api_version": "2024-10-21",
             "azure_openai_gpt_key": "offline-fixture-not-a-credential",
-        }
+        })
         self.conversations = AtomicMemoryContainer("id")
         self.messages = HarnessMessageContainer()
         self.runs = AtomicMemoryContainer("conversation_id")
@@ -463,6 +465,21 @@ class HarnessEnvironment:
         )
 
     def assistant_messages(self):
+        """The assistant messages as the conversation's readers return them.
+
+        A published answer keeps compact tool citations and stores each full citation apart
+        (from 1.0.78); readers rebuild them from those records, and so does this. The helpers
+        load the application's configuration, so they are imported here, after the harness has
+        initialized it, and not when a cold process imports this module.
+        """
+        artifacts = importlib.import_module("functions_message_artifacts")
+        return artifacts.hydrate_agent_citations_from_artifacts(
+            self.stored_assistant_messages(),
+            artifacts.build_message_artifact_payload_map(list(self.messages.items.values())),
+        )
+
+    def stored_assistant_messages(self):
+        """The assistant messages exactly as they are stored."""
         return [
             deepcopy(message) for message in self.messages.items.values()
             if message.get("role") == "assistant"

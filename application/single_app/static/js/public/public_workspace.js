@@ -1657,7 +1657,6 @@ function renderPublicDocumentRow(doc) {
     return;
   }
   const canManage = ['Owner', 'Admin', 'DocumentManager'].includes(userRoleInActivePublic);
-  const currentWorkspaceStatus = window.currentPublicStatus || 'active';
 
   // Create main document row
   const tr = document.createElement('tr');
@@ -1668,7 +1667,6 @@ function renderPublicDocumentRow(doc) {
   const docStatus = doc.status || "";
   const hasError = window.DocumentStatus.isFailure(docStatus);
   const isComplete = pct >= 100 || window.DocumentStatus.isComplete(docStatus) || hasError;
-  const isPendingGeneratedArtifact = isPendingGeneratedArtifactDocument(doc);
 
   let firstTdHtml = "";
   if (isComplete && !hasError) {
@@ -3470,7 +3468,6 @@ async function renderPublicFolderContents(tagName) {
     displayName = tagName; tagColor = getPublicTagColorByName(tagName, '#6c757d');
   }
 
-  const viewInfo = document.getElementById('public-docs-view-info');
   //if (viewInfo) viewInfo.textContent = `Viewing: ${displayName}`;
 
   container.innerHTML = buildPublicBreadcrumbHtml(displayName, tagColor, publicCurrentFolderType || 'tag') +

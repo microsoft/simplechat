@@ -18,7 +18,7 @@ def register_route_frontend_group_workspaces(bp):
         """Render the Group workspaces page for the current active group."""
         user_id = get_current_user_id()
         settings = get_settings()
-        user_settings = get_user_settings(user_id)
+        get_user_settings(user_id)
         public_settings = sanitize_settings_for_user(settings)
         try:
             active_group_id = require_active_group(user_id)

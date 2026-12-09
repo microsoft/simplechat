@@ -17,12 +17,11 @@ context guarantees that still apply after legacy plan execution was removed.
 """
 
 import json
-import importlib
 import sys
 import unittest
 from types import ModuleType
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
 from azure.core.exceptions import AzureError
@@ -34,6 +33,7 @@ from test_orchestration_conversation_context import LATEST, RESOLVED, fake_modul
 from test_orchestration_model_selection import TERRA_SELECTION, endpoint_runtime, model_endpoint
 from test_orchestration_harness_routes import modules, real_http_harness  # noqa: F401
 from test_support.app_stubs import stubbed_config
+from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_harness_execution import compose_step, input_binding
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_support.versioning import assert_app_version_at_least
@@ -182,7 +182,8 @@ class ConversationRouteTests(unittest.TestCase):
         self.conversations.upsert_item({"id": "conv1", "user_id": "user1", "title": "Wineries"})
         for row in winery_history():
             self.messages.upsert_item(row)
-        self.settings = {
+        # Document search is offered only when AI Search, embeddings and Document Intelligence are set up.
+        self.settings = documents_ready_settings({
             "enable_chat_orchestration": True,
             "enable_user_workspace": True,
             "conversation_history_limit": 6,
@@ -190,7 +191,7 @@ class ConversationRouteTests(unittest.TestCase):
             "azure_openai_gpt_endpoint": "https://offline.invalid",
             "azure_openai_gpt_api_version": "2024-10-21",
             "azure_openai_gpt_key": "offline-fixture-not-a-credential",
-        }
+        })
         config = {
             "cosmos_conversations_container": self.conversations,
             "cosmos_messages_container": self.messages,
@@ -347,7 +348,7 @@ class ConversationRouteTests(unittest.TestCase):
                             system_messages_for_augmentation=augmentation,
                         )
                     except Exception:
-                        pass
+                        pass  # Web search failures leave the augmentation empty, as the route does.
                     if augmentation:
                         claimed["resolved_message"] = (
                             f"{claimed.get('resolved_message')}\n"

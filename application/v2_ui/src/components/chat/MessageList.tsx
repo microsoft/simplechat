@@ -41,6 +41,7 @@ import {
     StreamingPendingActions,
 } from './PendingActionSlots';
 import { InlineMapCards } from './InlineMapCard';
+import { SharedMapChangeCards } from './SharedMapChangeCard';
 import { ChatFilePreview } from './ChatFilePreview';
 import { GeneratedArtifactCard } from './GeneratedArtifactCard';
 import type { AgentCredentialRecovery, SavedAnalysisDescriptor } from '../../lib/types';
@@ -85,7 +86,9 @@ import { ImageEditor } from './ImageEditor';
 import { ImageReferenceThumbnail } from './ImageReferenceThumbnail';
 import { ImageProposalScope } from './ImageProposalContext';
 import { normalizeFoundryAuthUrl } from '../../lib/foundryAuth';
-import { initialPlanningState, messageOrchestrationTurn, savedResponseAttempt, selectedAttemptError } from '../../lib/chatRetryAttempts';
+import {
+    initialPlanningState, messageOrchestrationTurn, savedResponseAttempt, selectedAttemptError, selectedAttemptErrorDetail,
+} from '../../lib/chatRetryAttempts';
 import {
     answerGeneratedImages,
     extractProposalSpecs,
@@ -111,7 +114,8 @@ import {
 import { MessageMentionPills } from './MentionPills';
 import { readGeneratedArtifacts, suppressesAssistantText } from '../../lib/generatedArtifacts';
 import {
-    isSupersededOrchestrationAttempt, normalizeOrchestrationAttempt, supersededOrchestrationRunIds,
+    isOrchestrationAttemptContinuing, isSupersededOrchestrationAttempt, normalizeOrchestrationAttempt,
+    supersededOrchestrationRunIds,
 } from '../../lib/orchestration';
 import { isOrchestrationOutputArtifact } from '../../lib/orchestrationOutputs';
 import { orchestrationProposedWorkflow } from '../../lib/workflowProposals';
@@ -946,6 +950,12 @@ function MessageBubbleInner({
     );
     const liveOutputs = useOrchestrationStore((state) =>
         orchestration.run_id ? state.runRecovery[orchestration.run_id]?.outputs : undefined);
+    // A failed attempt the server goes on from is not the turn's end (from 1.0.82): its saved
+    // failure text is not shown, and its notice says the turn is still being worked on.
+    const attemptContinues = useOrchestrationStore((state) => {
+        const saved = orchestration.run_id ? state.runRecovery[orchestration.run_id] : undefined;
+        return saved ? isOrchestrationAttemptContinuing(saved) : false;
+    });
     const managedOutputs = orchestration.outputs !== undefined || liveOutputs !== undefined;
     const savedAnalyses = useMemo(() => readSavedAnalyses(message.metadata), [message.metadata]);
     const hasSavedAnalysis = savedAnalyses.length > 0;
@@ -1223,7 +1233,7 @@ function MessageBubbleInner({
                         {message.thoughts && message.thoughts.length > 0 && (
                             <ThoughtsPanel thoughts={message.thoughts} />
                         )}
-                        {!artifactsReplaceText && !(masks.ranges.length === 0
+                        {!artifactsReplaceText && !attemptContinues && !(masks.ranges.length === 0
                             && isCheckingFailureNotice(message.content, message.metadata?.orchestration)) && (
                             <div ref={hasSavedAnalysis ? bodyRef : undefined}>
                                 <ImageProposalScope
@@ -1263,6 +1273,10 @@ function MessageBubbleInner({
                                 citations={message.agent_citations}
                                 conversationId={message.conversation_id}
                             />
+                        )}
+                        {/* What the action changed on the conversation's shared map, with a way to open it. */}
+                        {masks.ranges.length === 0 && (
+                            <SharedMapChangeCards citations={message.agent_citations} />
                         )}
                         {(message.model_deployment_name || message.agent_display_name) && (
                             <p className="mt-2 flex items-center gap-1.5 text-[11px] text-text-3">
@@ -1667,8 +1681,10 @@ function ActiveOrchestrationCard({ conversationId }: { conversationId: string })
     return null;
 }
 
-function ResponseError({ message, authUrl, agentCredentialRecovery }: {
+function ResponseError({ message, detail, authUrl, agentCredentialRecovery }: {
     message: string;
+    /** A typed code for support, shown small under the sentence. */
+    detail?: string;
     authUrl?: string | null;
     agentCredentialRecovery?: AgentCredentialRecovery | null;
 }) {
@@ -1684,6 +1700,7 @@ function ResponseError({ message, authUrl, agentCredentialRecovery }: {
             <TriangleAlert size={16} className="mt-0.5 shrink-0" />
             <div className="min-w-0 space-y-2 break-words">
                 <p>{message}</p>
+                {detail && <p className="text-xs text-text-2" data-error-detail>{detail}</p>}
                 {safeAuthUrl && (
                     <>
                         <a href={safeAuthUrl} target="_blank" rel="noopener noreferrer"
@@ -1867,6 +1884,7 @@ export function MessageList() {
                                     {here && <StreamingBubble />}
                                     {here && <StreamingPendingActions />}
                                     {error && <div data-retry-error={message.id}><ResponseError message={error}
+                                        detail={localRetry?.error ? undefined : selectedAttemptErrorDetail(message)}
                                         authUrl={localRetry?.authUrl} agentCredentialRecovery={localRetry?.agentCredentialRecovery} /></div>}
                                     {!here && savedResponseAttempt(message).state === 'prepared' && (
                                         <p role="status" className="px-1 text-sm text-text-3">This retry is prepared. Select Retry to generate its response.</p>

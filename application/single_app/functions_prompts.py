@@ -187,7 +187,7 @@ def _read_prompt_from_container(cosmos_container, *, prompt_id, prompt_type, id_
         if item.get('type') == prompt_type and item.get(id_field) == id_value:
             return item
     except CosmosResourceNotFoundError:
-        pass
+        pass  # Not in this container; the caller checks the next one.
 
     query = f"SELECT * FROM c WHERE c.id=@pid AND c.{id_field}=@id AND c.type=@type"
     parameters = [

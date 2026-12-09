@@ -380,7 +380,7 @@ def generate_signing_key(key_id, private_key_out, channel="production"):
     try:
         os.chmod(target, 0o600)
     except OSError:
-        pass
+        pass  # Some file systems do not support POSIX permissions; the key file still exists.
     try:
         trust_path = add_trusted_key(key_id, public_pem, channel)
     except Exception:

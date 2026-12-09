@@ -34,6 +34,7 @@ from test_cosmos_wave5a_document_access_read_switch import (
     _succeeded_backfill_state,
 )
 from test_support.agent_delegation import APP_ROOT, execute_functions, module_stub
+from test_support.documents_ready import documents_ready_settings
 from test_support.document_search_sync import load_document_search_sync_definitions
 from test_support.versioning import assert_app_version_at_least
 
@@ -152,12 +153,13 @@ def load_real_module(monkeypatch, name):
 
 @pytest.fixture
 def environment(monkeypatch):
-    settings = {
+    # Uploads are refused unless AI Search, embeddings and Document Intelligence are set up.
+    settings = documents_ready_settings({
         **_settings(),
         "enable_group_workspaces": True,
         "enable_document_access_index_cache": False,
         "enable_content_screening": False,
-    }
+    })
     with _load_document_access_index_module(settings=settings) as (index, index_container, index_settings):
         with monkeypatch.context() as scoped:
             scoped.syspath_prepend(str(APP_ROOT))
