@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.147)**
+
+#### Bug Fixes
+
+*   **The Answer Check Judges What The Turn Delivers**
+    *   In run 21, two orchestration turns told the person something might be missing although the next step of the same turn made it. In ARMY-08 the answer step was asked for the "DOCX export" itself, and the reply said part of the request may not be covered while the next step made the `.docx`. In FAA-10 "Word briefing made" was shown as a difference because the run's record said the step making it had not run yet.
+    *   The files a plan's later render steps make are now among the outputs the answer is delivered with, each tied to the step that makes it. An item one of them provides is that step's, not the answer step's. The run's record lists those steps as running before delivery, and a statement about their work waits for them.
+    *   Once the steps have run, the server settles each check against the files the run produced and builds the reply's note from the result. A file its step did not make is still stated: as a missing part in the person's words, or as a difference with the run's record.
+    *   An answer held to gather again keeps its check as made, and contradictions are still delivered in the note.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_DELIVERED_CHECK_FIX.md`, `test_orchestration_delivered_check.py`)
+
 ### **(v1.0.142)**
 
 #### New Features

@@ -5,6 +5,8 @@ Version: 1.0.132
 Qualified preparation-only calculation answers added in: 0.261.446
 Proposed workflows reach the answer and its check as what their cards show in: 1.0.10
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
+The claim check is given the files the plan's later steps make, and the run's record names
+those steps as running before delivery, in: 1.0.147
 Charts drawn upstream reach the model as their placement tokens in: 0.261.293
 Every claim-check finding returns to the answer step, with its reply as {"candidate": text}, in: 1.0.51
 An answer stating a gap is held only when gathering could fill it, and the claim check is given
@@ -44,7 +46,7 @@ from functions_answer_gathering import (
 )
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE, normalize_inline_chart_markdown
-from functions_claim_check import TURN_PIECE
+from functions_claim_check import STATE_BEFORE_DELIVERY, TURN_PIECE
 from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
 from functions_document_citations import build_inline_citation_marker
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
@@ -635,7 +637,58 @@ def _run_files(context):
     return list(files) if isinstance(files, list) else []
 
 
-def _delivered_outputs(context, *, images=(), charts=()):
+def _plan_step_state(entry, step, context):
+    """The state of one step of the approved plan, as the answer step ``step`` sees it.
+
+    ``this_step``, ``disabled``, ``failed``, ``completed``, or ``STATE_BEFORE_DELIVERY`` for a
+    step that runs after the answer step and before the answer is delivered (from 1.0.147;
+    before, ``not_run_yet``).
+    """
+    completed = set(getattr(context, '_completed_result_step_ids', None) or ()) | set(
+        getattr(context, 'task_results', None) or {}
+    )
+    failed = {
+        failure.get('step_id') for failure in getattr(context, 'failures', None) or () if isinstance(failure, dict)
+    } | set(getattr(context, '_failed_result_step_ids', None) or ())
+    return (
+        'this_step' if entry['step_id'] == step['step_id']
+        else 'disabled' if entry.get('enabled') is False
+        else 'failed' if entry['step_id'] in failed
+        else 'completed' if entry['step_id'] in completed
+        else STATE_BEFORE_DELIVERY
+    )
+
+
+def _planned_files(step, context):
+    """The files the approved plan's render steps make after this answer step (from 1.0.147).
+
+    Typed from the plan: each enabled render step that has not run, with the file name and
+    format its arguments give. ``[{"step_id", "file_name", "output_format"}]``. A file a step
+    has made is among the run's files (``_run_files``), and a step that failed makes none.
+    """
+    made = {
+        artifact.get('file_name') for artifact in _run_files(context) if isinstance(artifact, dict)
+    }
+    planned = []
+    for entry in getattr(context, 'plan_steps', None) or ():
+        if not isinstance(entry, dict) or not isinstance(entry.get('step_id'), str):
+            continue
+        arguments = entry.get('arguments') if isinstance(entry.get('arguments'), dict) else {}
+        if (
+            entry.get('role') != 'render' or not isinstance(arguments.get('file_name'), str)
+            or not arguments['file_name'] or arguments['file_name'] in made
+            or _plan_step_state(entry, step, context) != STATE_BEFORE_DELIVERY
+        ):
+            continue
+        planned.append({
+            'step_id': entry['step_id'], 'file_name': arguments['file_name'],
+            **({'output_format': arguments['output_format']}
+               if isinstance(arguments.get('output_format'), str) else {}),
+        })
+    return planned
+
+
+def _delivered_outputs(context, *, images=(), charts=(), step=None):
     """What the run delivers with this answer whatever its text says (from 1.0.56).
 
     Each image given to the step, which the server places at its token or adds after the
@@ -644,6 +697,12 @@ def _delivered_outputs(context, *, images=(), charts=()):
     claim check's items stage reads them, so an item one of them provides is not shown as not
     covered: before, an illustration the person asked for was delivered and the answer still
     ended saying the request may not be covered.
+
+    From 1.0.147 also each file a render step of the plan makes after the answer step ``step``
+    (``_planned_files``), with the step that makes it (``awaits``). The answer is delivered with
+    those files, so an item one of them provides is that step's, settled once it has run. In
+    run 21 (ARMY-08) the list was empty while the step exporting the report was still to run,
+    and the answer ended saying the export may not be covered.
     """
     delivered = [
         {'kind': 'image', 'description': image['title']}
@@ -659,6 +718,12 @@ def _delivered_outputs(context, *, images=(), charts=()):
         )}
         for artifact in _run_files(context)
         if isinstance(artifact, dict) and isinstance(artifact.get('file_name'), str)
+    )
+    delivered.extend(
+        {'kind': 'file', 'description': ' '.join(
+            str(part) for part in (planned['file_name'], planned.get('output_format')) if part
+        ), 'awaits': planned['step_id'], 'file_name': planned['file_name']}
+        for planned in (_planned_files(step, context) if isinstance(step, dict) else ())
     )
     return delivered
 
@@ -864,25 +929,21 @@ def _run_record(step, context, pieces=None):
     that piece. A render step names the file it makes whether or not it has run: the list of
     files holds only those already made, and before, "Reconciliation CSV: a 20-record register"
     was checked against an empty list while the step exporting it was still to run.
+
+    From 1.0.147 the record is of what the turn delivers. A step that runs after the answer
+    step has the state ``STATE_BEFORE_DELIVERY`` (before, ``not_run_yet``), and ``files`` lists
+    the files the run delivers with the answer: those it has made and, with ``made_by``, those
+    such a step makes (``_planned_files``). The answer is read when the run has ended, and the
+    server confirms each such file once its step has run. In run 21 (FAA-10) "Word briefing
+    made" was contradicted by ``not_run_yet`` and shown to the person as a difference, although
+    the next step made the file.
     """
     pieces = pieces or {}
-    completed = set(getattr(context, '_completed_result_step_ids', None) or ()) | set(
-        getattr(context, 'task_results', None) or {}
-    )
-    failed = {
-        failure.get('step_id') for failure in getattr(context, 'failures', None) or () if isinstance(failure, dict)
-    }
     steps = []
     for entry in getattr(context, 'plan_steps', None) or ():
         if not isinstance(entry, dict) or not isinstance(entry.get('step_id'), str):
             continue
-        state = (
-            'this_step' if entry['step_id'] == step['step_id']
-            else 'disabled' if entry.get('enabled') is False
-            else 'failed' if entry['step_id'] in failed
-            else 'completed' if entry['step_id'] in completed
-            else 'not_run_yet'
-        )
+        state = _plan_step_state(entry, step, context)
         reads = _step_reads(entry, pieces)
         arguments = entry.get('arguments') if isinstance(entry.get('arguments'), dict) else {}
         makes = {
@@ -906,10 +967,16 @@ def _run_record(step, context, pieces=None):
         for artifact in _run_files(context)
         if isinstance(artifact, dict) and isinstance(artifact.get('file_name'), str)
     ]
+    files.extend(
+        {key: planned[key] for key in ('file_name', 'output_format') if key in planned}
+        | {'made_by': planned['step_id']}
+        for planned in _planned_files(step, context)
+    )
     return {
         'record': (
             "Every step of this run's approved plan, in order, with its state, what it reads and the "
-            "file it makes; and the files the run has made so far."
+            "file it makes; and the files the run delivers with the answer: those it has made and, "
+            "with made_by, those a step that runs before delivery makes."
         ),
         'steps': steps, 'files': files,
     }
@@ -1173,7 +1240,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
             ),
             # The step's other outputs are the run's own results: a statement about the run's work
             # is asked with them and the run's record, which names them (from 1.0.83).
-            delivered=_delivered_outputs(context),
+            delivered=_delivered_outputs(context, step=step),
             run_record=_run_record(step, context, pieces={
                 ('step', step['step_id'], name): name for name in legacy_evidence
             }),
@@ -2107,7 +2174,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # What the run delivers with the answer, and its own record (from 1.0.56). A
                 # statement about the run's work is also asked with the results the step reads,
                 # which the record names as the pieces they are (from 1.0.83).
-                delivered=_delivered_outputs(context, images=images, charts=_input_charts(inputs)),
+                delivered=_delivered_outputs(context, images=images, charts=_input_charts(inputs), step=step),
                 run_record=_run_record(step, context, pieces=_input_pieces(step, model_inputs)),
                 results=tuple(model_inputs),
                 # The inputs that are pages of the public web (from 1.0.96).
