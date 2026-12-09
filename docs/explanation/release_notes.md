@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.151)**
+
+#### Bug Fixes
+
+*   **Container Images Move To The Current Azure Linux Release**
+    *   Three SimpleChat images were flagged for OS package remediation under the WinterChimes / Phantom Keepsake 2 engagement. Every build inherited Azure Linux 3.0 release `20261028`, five releases behind.
+    *   The builder, runtime and V2 UI build images now use Azure Linux release `20261207`, still pinned by digest. The checksum-locked RPM closure (SQL ODBC driver, Chromium runtime libraries) was regenerated inside the new builder against current packages.
+    *   The repository owner approved taking these releases before the 14-day minimum. The pin audit now accepts such an approval as a recorded `security_exception` (advisory, approver, date, reason) and still refuses an incomplete one.
+    *   (Ref: `Dockerfile`, `azurelinux-packages.lock.json`, `dependency-selections.json`, `check_dependency_pins.py`, `lock_azurelinux_packages.py`, `test_dependency_pin_audit.py`, `WINTERCHIMES_AZURE_LINUX_IMAGE_REFRESH_FIX.md`)
+
 ### **(v1.0.142)**
 
 #### New Features
