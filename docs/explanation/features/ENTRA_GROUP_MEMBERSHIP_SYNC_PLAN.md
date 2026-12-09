@@ -3,8 +3,12 @@
 Planning baseline version: **1.0.127** (application)
 
 - **Branch:** `feature/entra-group-membership-sync`, from `origin/Development` at `13dc74cd3`
-- **Status:** Draft for review (revision 4)
+- **Status:** Draft for review (revision 5)
 - **Date:** December 9, 2026
+- **Tracking:** [issue #2156](https://github.com/microsoft/simplechat/issues/2156)
+- **Specification:** [ENTRA_GROUP_MEMBERSHIP_SYNC_SPEC.md](./ENTRA_GROUP_MEMBERSHIP_SYNC_SPEC.md). Where it and this proposal differ, the specification wins.
+- **Implementation plan:** [ENTRA_GROUP_MEMBERSHIP_SYNC_IMPLEMENTATION_PLAN.md](./ENTRA_GROUP_MEMBERSHIP_SYNC_IMPLEMENTATION_PLAN.md)
+- **Revision 5:** admins choose a directory read mode (least privilege or filtering), and the decisions confirmed on December 9 are recorded.
 - **Applies to:** Group workspaces only
 - **Code references:** pinned to commit [`1d58aa67`][commit] (version 1.0.105), where the design was reviewed. Later changes through `13dc74cd3` don't affect the code it relies on.
 
@@ -286,6 +290,7 @@ Names follow File Sync's conventions and are placeholders.
 | Setting | Proposed default | Purpose |
 |---|---|---|
 | `enable_group_membership_sync` | Off | Turns the feature on. Turning it off pauses syncing and keeps current membership. |
+| `group_membership_sync_directory_read_mode` | Least privilege | Which Graph user permission the sync uses; see [Credentials and permissions](#credentials-and-permissions) |
 | `group_membership_sync_min_interval_minutes` | 15 | Shortest interval admins can choose |
 | `group_membership_sync_default_interval_minutes` | 60 | Interval for new synced groups |
 | `group_membership_sync_allowed_addition_modes` | Both | Whether workspaces may choose automatic additions, approval, or either |
@@ -303,9 +308,15 @@ Names follow File Sync's conventions and are placeholders.
 ### Credentials and permissions
 
 - **Credential.** Add a membership sync usage type to the shared credential framework, supporting managed identity (preferred, especially in Azure Government) and client secret. The app-only Graph helper File Sync uses today supports client secret only ([_get_graph_app_token][graph-token]).
-- **Graph application permissions** ([reference][ms-permissions]), both requiring admin consent:
-  - `GroupMember.Read.All`, to read each group's direct members.
-  - `User.Read.All`, for names and email addresses, whether an account is enabled, and whether it's a guest. Skipping disabled accounts and the guest setting both depend on it. The narrower `User.ReadBasic.All` returns only a basic profile, without those two properties.
+- **Graph application permissions** ([reference][ms-permissions]). Admins choose one directory read mode, never both, and every permission needs admin consent:
+
+| Mode | Permissions | Disabled accounts and guests |
+|---|---|---|
+| Least privilege (default) | `GroupMember.Read.All` and `User.ReadBasic.All` | Synced like any other member; a disabled account can't sign in anyway |
+| Filtering | `GroupMember.Read.All` and `User.Read.All` | Disabled accounts are skipped; guests are included only when the synced group allows them |
+
+- **Why these permissions.** `GroupMember.Read.All` reads each group's direct members, plus the owners and group properties the admin lookup tools show. `User.ReadBasic.All` returns names and email addresses only. Filtering needs `User.Read.All`, because only it returns whether an account is enabled and whether it's a guest.
+- **Connection test.** Control Center checks that the credential has the permissions the chosen mode needs.
 - **Hidden-membership groups** need `Member.Read.Hidden`, so they're refused instead.
 - **Clouds.** Graph requests already use the configured cloud, including Azure Government and custom endpoints ([get_graph_base_url][graph-base]).
 - **What the sync never uses:**
@@ -436,7 +447,7 @@ Names follow File Sync's conventions and are placeholders.
 | A deleted group, or data moved to another tenant, removes everyone | Treated as a large removal and held for admin review |
 | One wrong approval affects many workspaces | Availability per group, the review threshold, and a pause switch per group |
 | Requests used to discover groups | Workspace admins only search approved groups, and the request form reveals nothing |
-| The sync's credential can read every group's membership and every user's profile in the tenant | Admin consent, managed identity, management only in Control Center, and audit records |
+| The sync's credential can read every group's membership, and every user's basic profile, or full profile in filtering mode | Least-privilege mode by default, admin consent, managed identity, management only in Control Center, and audit records |
 | A group's member names and emails become visible to workspace members | Admins accept this at approval, with a warning when they choose all workspaces for a large group. Availability limits which workspaces see them, pending people are shown only to workspace admins, and hidden-membership groups are refused |
 | Features that act on every member reach tens of thousands of people | The bulk-action cap |
 | Very large first syncs spike Cosmos DB usage | Paced writes |
@@ -457,6 +468,7 @@ Names follow File Sync's conventions and are placeholders.
 - **Access decisions:** own members only, synced only, both, pending, approved by the mark, approved individually, excluded, left in place, kept after a declined removal, in two groups, promoted, availability narrowed, feature off, and a failed read.
 - **Sync service,** with a fake Graph client:
   - only direct members are added;
+  - disabled accounts and guests are handled as each directory read mode requires;
   - multi-page reads work, and partial failures change nothing;
   - 401, 403, and 404 responses;
   - the review threshold and its minimum count;
@@ -487,9 +499,9 @@ Names follow File Sync's conventions and are placeholders.
 | Who can request and attach | Workspace Owners and Admins | Agreed |
 | Who approves group requests | Admin or ControlCenterAdmin, never the requester | Agreed |
 | Availability at approval | Admins choose all workspaces or a list; the requesting workspace is pre-selected; a warning when all workspaces is chosen for a large group | Agreed; warning new in revision 4 |
-| Graph permissions | `GroupMember.Read.All` and `User.Read.All` | Agreed in revision 4; replaces the two "ReadBasic" permissions |
+| Graph permissions | Admins choose one directory read mode: least privilege (`GroupMember.Read.All` and `User.ReadBasic.All`, the default) or filtering (`GroupMember.Read.All` and `User.Read.All`) | Agreed December 9; replaces revision 4's single choice |
 | Approving additions | Each attachment is automatic or needs approval; admins set which modes are allowed | Agreed in revision 4 |
-| Default addition mode | Approval required | New |
+| Default addition mode | Approval required | Agreed December 9 |
 | Approving removals | Each attachment is automatic or needs approval; declining keeps the person as an own member. Replaces "add only" | Agreed in revision 4 |
 | Default removal mode | Automatic | Agreed |
 | Who approves people | Workspace Owners and Admins; Admins and ControlCenterAdmins from Control Center | Agreed in revision 4 |
@@ -500,14 +512,14 @@ Names follow File Sync's conventions and are placeholders.
 | Detaching and retiring | Remove by default; Leave in place available, keeping the group's label. Retiring freezes the list; detaching copies it once | Agreed; mechanics changed in revision 4 |
 | Turning the feature off | Pause syncing and keep current membership | Agreed |
 | Allowed Entra group types | Security groups and Microsoft 365 groups; no distribution lists or hidden-membership groups | Agreed |
-| Disabled accounts and guests | Skip disabled accounts; include guests only when a synced group allows it | Agreed |
+| Disabled accounts and guests | In filtering mode, skip disabled accounts and include guests only when a synced group allows it. In least-privilege mode, sync them like any other member | Agreed; depends on the directory read mode since revision 5 |
 | Second-admin approval when admins create a synced group directly | Not in the first version | Agreed |
-| Request expiry | 14 days | New; implements the agreed "longer than 3 days" |
-| When existing members move off the workspace document | Deferred until a deployment needs it. Until then, people added by hand are limited to roughly 5,000 per workspace | Agreed in revision 4; was Phase 3 |
+| Request expiry | 14 days | Agreed December 9 |
+| When existing members move off the workspace document | Deferred until a deployment needs it. Until then, people added by hand are limited to roughly 5,000 per workspace | Agreed December 9 |
 | Member list | Shown per source, with stored counts | Agreed in revision 4 |
-| Bulk-action cap | 500 | New |
+| Bulk-action cap | 500 | Agreed December 9 |
 | Membership cache time | 60 seconds, cleared on the handling server when membership is edited | Agreed |
-| Locked or inactive workspaces | Attaching waits until the workspace allows new members; detaching is allowed; attached groups keep following Entra | New |
+| Locked or inactive workspaces | Attaching waits until the workspace allows new members; detaching is allowed; attached groups keep following Entra | Agreed December 9 |
 
 ## References
 
