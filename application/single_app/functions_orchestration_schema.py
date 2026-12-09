@@ -2340,9 +2340,73 @@ def validate_plan_native_source_schemas(plan, selected_sources):
             ) from exc
 
 
+def _step_ancestors(step, steps_by_id):
+    """The enabled steps whose results ``step`` reads, directly or through other steps."""
+    found = {}
+    pending = [step]
+    while pending:
+        current = pending.pop()
+        producers = list(current.get('depends_on') or ())
+        for named in (current.get('inputs') or {}).values() if isinstance(current.get('inputs'), dict) else ():
+            binding = named.get('binding') if isinstance(named, dict) else None
+            if isinstance(binding, dict) and isinstance(binding.get('step_id'), str):
+                producers.append(binding['step_id'])
+        for step_id in producers:
+            producer = steps_by_id.get(step_id)
+            if producer is not None and step_id not in found:
+                found[step_id] = producer
+                pending.append(producer)
+    return list(found.values())
+
+
+def named_workflow_unread_sources(plan, seeds=None, workflow_planning=None, result_documents=None):
+    """Selected sources a saved workflow the answer names reads, that the answer is not given.
+
+    A compose step that names a saved workflow in ``workflows`` answers from what that workflow
+    does. When the workflow reads documents this turn selected, the answer shows them only if the
+    step, or a step whose result it reads, reads them too (from 1.0.133). Before, the person chose
+    their saved daily briefing and was told what it does, without the briefing read from the
+    eight sources it uses (run 20, FAA-10). The workflow's documents come from the server-side
+    handle record, never from the plan. Returns ``[{'step', 'workflow', 'document_ids'}]`` in
+    plan order, one per compose step and workflow with sources left unread.
+    """
+    selected = set(_string_list((seeds or {}).get('document_ids')))
+    if not selected or not isinstance(workflow_planning, dict):
+        return []
+    steps = [
+        step for step in (plan or {}).get('steps') or ()
+        if isinstance(step, dict) and step.get('enabled', True) and isinstance(step.get('step_id'), str)
+    ]
+    steps_by_id = {step['step_id']: step for step in steps}
+    handles = workflow_planning.get('handles')
+    records = handles.get('workflows') if isinstance(handles, dict) else None
+    records = records if isinstance(records, dict) else {}
+    findings = []
+    for step in steps:
+        if step.get('capability_id') != CAPABILITY_COMPOSE:
+            continue
+        named = (step.get('arguments') or {}).get(COMPOSE_WORKFLOWS_ARGUMENT) or ()
+        if not named:
+            continue
+        given = set(effective_plan_document_ids(
+            {'steps': [*_step_ancestors(step, steps_by_id), step]}, seeds, result_documents,
+        ))
+        for position, handle in enumerate(named):
+            if workflow_run_catalog_entry(workflow_planning, handle) is None:
+                continue
+            record = records.get(handle) or {}
+            unread = [
+                document_id for document_id in _string_list(record.get('document_ids'))
+                if document_id in selected and document_id not in given
+            ]
+            if unread:
+                findings.append({'step': step['step_id'], 'workflow': position, 'document_ids': unread})
+    return findings
+
+
 def validate_plan_requirements(
     plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
-    result_documents=None, result_producers=None,
+    result_documents=None, result_producers=None, workflow_planning=None,
 ):
     """Do not silently lose selected operations or sources during normalization.
 
@@ -2353,8 +2417,38 @@ def validate_plan_requirements(
     planner was told which. A selected operation the plan does not use is still refused.
     ``coverage_names`` are file names by document ID. When given, a plan accepted with
     selected documents unread carries ``source_coverage`` and says so for review.
+
+    ``workflow_planning`` is the request's server-side workflow planning context. With it, an
+    answer that names a saved workflow must be given the selected sources that workflow reads
+    (``named_workflow_sources_unread``), whether or not unused sources otherwise stand: they are
+    what the answer is about, not an optional extra read (from 1.0.133).
     """
     seeds = seeds or {}
+    if not allow_changes:
+        unread = named_workflow_unread_sources(plan, seeds, workflow_planning, result_documents)
+        if unread:
+            raise PlanValidationError(
+                'An answer that names a saved workflow is not given the selected sources that '
+                'workflow reads.',
+                code='selected_requirements_missing', rule='named_workflow_sources_unread',
+                feedback={
+                    'answer_steps_missing_workflow_sources': [
+                        {
+                            'step': finding['step'],
+                            'workflows_position': finding['workflow'],
+                            'unread_selected_document_ids': finding['document_ids'][:PLAN_FEEDBACK_MAX_PROBLEMS],
+                        }
+                        for finding in unread[:PLAN_FEEDBACK_MAX_PROBLEMS]
+                    ],
+                    'correction': (
+                        'Each listed compose step names a saved workflow in "workflows" that reads '
+                        'these selected documents. Read them now, with the source-reading steps '
+                        'the workflow\'s tasks need, and bind their results to that compose step, '
+                        'so the answer gives what the workflow produces from today\'s data. Do not '
+                        'start, create or change the workflow to do this.'
+                    ),
+                },
+            )
     # Server-owned: stated again below for the plan as it now stands.
     plan.pop('source_coverage', None)
     steps = [step for step in plan.get('steps') or () if step.get('enabled', True)]
