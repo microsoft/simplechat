@@ -3,22 +3,24 @@
 Planning baseline version: **1.0.127** (application)
 
 - **Branch:** `feature/entra-group-membership-sync`, from `origin/Development` at `13dc74cd3`
-- **Status:** Draft for review (revision 3)
-- **Date:** December 8, 2026
+- **Status:** Draft for review (revision 4)
+- **Date:** December 9, 2026
 - **Applies to:** Group workspaces only
 - **Code references:** pinned to commit [`1d58aa67`][commit] (version 1.0.105), where the design was reviewed. Later changes through `13dc74cd3` don't affect the code it relies on.
 
 ## Summary
 
-Today, people join a SimpleChat group workspace only when someone adds them, and every member is stored on the workspace's single Cosmos DB document. This proposal adds **Entra group membership sync** and moves workspace membership off that document, so a workspace can grow to **50,000 members**.
+Today, people join a SimpleChat group workspace only when someone adds them, and every member is stored on the workspace's single Cosmos DB document. This proposal adds **Entra group membership sync** and stores synced members outside that document, so a workspace can reach **50,000 members** through synced groups.
 
 - **One catalog of approved groups.** Each Entra group is approved once, read from Microsoft Graph once per sync, and stored once, however many workspaces use it.
 - **Governance at approval.** When admins approve a group, they choose which workspaces may use it. The rule is stored with SimpleChat's existing governance policy model but managed in Control Center.
 - **Requests can't be used to discover groups.** Workspace admins can only browse groups already approved for their workspace. To ask for another, they submit its name and, optionally, its ID. Admins look the group up and confirm it in Control Center.
 - **Direct members only.** Members of nested groups aren't included. Entra applies the same rule when an app role is assigned to a group, which is how SimpleChat roles are granted today.
-- **Sized for 50,000 members.** Membership is stored as small per-person records in member lists outside the workspace document, the way a document's chunks are stored apart from the document record. The document's 2 MB limit no longer caps how many people a workspace can have.
-- **What changes.** Workspace membership checks read the member lists. Sign-in and app roles don't change.
-- **Clean exits.** Detaching a group from a workspace, or retiring it everywhere, either removes the people it brought in or leaves them in place as regular members.
+- **Workspace admins approve who comes in.** People a sync brings in can wait as pending until a workspace admin approves them, one at a time or all at once. Removals can be held the same way. Admins choose which of these modes workspaces may use.
+- **Removed people stay removed.** Someone a workspace admin removed is never brought back by a sync. Bringing them back takes a deliberate step and a comment.
+- **Sized for 50,000 members.** Synced members are stored as small per-person records in member lists outside the workspace document, the way a document's chunks are stored apart from the document record. The document's 2 MB limit doesn't cap how many people a synced group brings in. Moving hand-added members off the document is deferred until a deployment needs it.
+- **What changes.** Workspace membership checks read the member lists as well as the workspace document. Sign-in and app roles don't change.
+- **Clean exits.** Detaching a group from a workspace, or retiring it everywhere, either removes the people it brought in or leaves them in place, still labeled with the group they came from.
 
 **Decision requested:** agreement on the approach and on the recommendations under [Open decisions](#open-decisions).
 
@@ -47,13 +49,14 @@ SimpleChat roles such as Admin, User, and CreateGroups are Entra app roles. They
 
 1. Admins approve which Entra groups SimpleChat may use, and which workspaces may use each one.
 2. Workspace admins attach approved groups to their workspaces and request new ones.
-3. Direct members of an attached group are members of the workspace, with the User role. Nested groups are ignored.
-4. A workspace can have up to 50,000 members, whether they come from synced groups or are added to the workspace itself.
+3. Direct members of an attached group become members of the workspace, with the User role, once they're approved under the workspace's approval mode. Nested groups are ignored.
+4. A workspace can have up to 50,000 members through synced groups. People added to the workspace itself stay limited to roughly 5,000 until they move off the document, which is deferred.
 5. Each synced group's membership is stored once, however many workspaces use it.
 6. People added to a workspace itself are never affected by a sync.
-7. Detaching or retiring a group can either remove its people or leave them in place.
-8. Admins control whether the feature is on, how often groups sync, and the safety limits.
+7. Detaching or retiring a group can either remove its people or leave them in place, labeled with where they came from.
+8. Admins control whether the feature is on, how often groups sync, which approval modes workspaces may use, and the safety limits.
 9. It works in Azure Commercial and Azure Government.
+10. Someone removed from a workspace by hand is never brought back by a sync.
 
 ## Non-goals
 
@@ -82,7 +85,7 @@ SimpleChat roles such as Admin, User, and CreateGroups are Entra app roles. They
 | Check Microsoft Graph on every request | Adds a Graph call to every request, blocks workspace access whenever Graph is unavailable, and only covers synced members. |
 | Read group claims from the sign-in token | Group claims [include nested groups][ms-claims] unless limited to groups assigned to the app, are left out entirely when a user is in more than 200 groups, refresh only at sign-in, and need authentication changes. |
 | Entra provisioning (SCIM) | Needs a new inbound API with its own authentication, plus provisioning setup in each tenant. |
-| **Member lists with per-person records (recommended)** | Also stored apart from the workspace, like chunks, but arranged both by list and by person. An access check reads one small partition, a person's workspaces come from the same read, and each synced group is stored once. Costs a contained change to membership checks and to the places that list or edit members. |
+| **Member lists with per-person records (recommended)** | Also stored apart from the workspace, like chunks, with one small record per person per list. An access check is a few direct reads of that person's records, a separate index lists a person's workspaces, and each synced group is stored once. Costs a contained change to membership checks and to the places that list or edit members. |
 
 Two earlier ideas, making a workspace's membership come only from Entra and recording a source on every member, are superseded by this design.
 
@@ -94,35 +97,38 @@ Two earlier ideas, making a workspace's membership come only from Entra and reco
 |---|---|
 | **Synced group** | An Entra group that admins have approved. SimpleChat reads its direct members on a schedule and stores them once. |
 | **Availability** | Which workspaces may use a synced group, set by admins when they approve it. |
-| **Attachment** | A link from a workspace to a synced group. The group's direct members become members of the workspace. |
+| **Attachment** | A link from a workspace to a synced group. The group's direct members become members of the workspace once they're approved. |
+| **Approval mode** | Per attachment: whether people the group brings in become members automatically or wait for approval, and the same choice for people who leave the group. |
+| **Pending** | Someone an attached group has brought in who hasn't been approved yet. They aren't a member. |
 | **Request** | A workspace admin's request to add an Entra group to the catalog. |
-| **Member list** | People stored outside the workspace document, one small record each. There's one list per synced group and one per workspace for its own members. |
-| **Own member** | Someone who belongs to a workspace itself rather than through a group: added by hand or by CSV import, approved from a join request, or left in place when a group was detached or retired. |
-| **Exclusion** | A person a workspace admin removed, or who left the workspace, while still in an attached group. |
+| **Member list** | People stored outside the workspace document, one small record each. There's one list per synced group and one per workspace for records that belong to the workspace itself. |
+| **Frozen list** | A member list that no longer follows Entra: the people left in place when a group was detached or retired. |
+| **Own member** | Someone who belongs to a workspace itself rather than through a group: added by hand or by CSV import, approved from a join request, promoted, or kept when a removal was declined. |
+| **Exclusion** | A record that a person was removed from a workspace by hand, or left it, while a group or frozen list would otherwise make them a member. It keeps them out until someone deliberately brings them back. |
 
 ### How access is decided
 
-A person is a member of a workspace if either is true:
+A person is a member of a workspace if any of these is true:
 
-1. They're one of the workspace's own members. Own members keep their role (Admin, DocumentManager, or User).
-2. They're a direct member of a synced group that's attached to the workspace and available to it, and they aren't excluded. They get the User role.
+1. They're the owner or one of the workspace's own members. Own members keep their role (Admin, DocumentManager, or User).
+2. They're a direct member of a synced group that's attached to the workspace and available to it, they've been approved under the attachment's approval mode, and they aren't excluded. They get the User role.
+3. They're on a frozen list attached to the workspace, and they aren't excluded. They get the User role.
 
-The owner stays on the workspace document. If someone qualifies both ways, their own-member role applies.
+The owner stays on the workspace document. If someone qualifies more than one way, their own-member role applies.
 
-- **One partition per person.** SimpleChat also stores each person's memberships together: every list they're on, their role on workspace lists, and their exclusions.
-- **One query per request.** A single query returns everything about a person. The result is reused for the rest of the request and cached briefly: 60 seconds is proposed, the same as governance policies ([GOVERNANCE_CACHE_TTL_SECONDS][gov-cache-ttl]).
-- **Same failure behavior as today.** If the lookup fails, the request gets no workspace access from the member lists, just as a failed workspace document read denies access today.
+- **The member lists are the authority.** An access check reads the workspace document, which names the attached lists. It then reads the person's record directly from the workspace's own list and from each attached list. With at most five attached lists, that's at most six small direct reads.
+- **One record per person per workspace.** A person's record in the workspace's own list holds whatever is specific to them there: an individual approval, an exclusion, or their place as a kept member.
+- **Cached briefly.** The result is reused for the rest of the request and cached: 60 seconds is proposed, the same as governance policies ([GOVERNANCE_CACHE_TTL_SECONDS][gov-cache-ttl]). Changing membership in SimpleChat clears the cached result on the server that handled the change. Other servers catch up within the cache time.
+- **A separate index lists a person's workspaces.** SimpleChat also stores, per person, which lists they're on. The index only finds candidate workspaces. Each candidate is confirmed with the access rule before it's shown, so an error in the index can't grant access. Each sync run checks the index against the group's list and repairs any difference.
+- **Same failure behavior as today.** If a read fails, the request gets no workspace access from the member lists, just as a failed workspace document read denies access today.
 
 ### Getting past the document size limit
 
-- **Members move off the workspace document.** Each membership is a small record in a member list, stored twice:
-  - by list, for the sync, member lists, and counts;
-  - by person, for access checks and for listing a person's workspaces.
-
-  Neither copy grows the workspace document.
-- **Cost doesn't grow with workspace size.** Checking access, or listing a person's workspaces, reads only that person's records, whether the workspace has 50 members or 50,000.
-- **Shared groups are stored once.** A 50,000-person synced group is about 100,000 small records, however many workspaces attach it. That's far below Cosmos DB's per-partition limit.
-- **Two steps.** Phase 1 stores synced groups, and people left in place, in member lists. Phase 3 moves each workspace's existing members off the document into its own member list, and points every membership edit there (see [Moving existing members off the workspace document](#moving-existing-members-off-the-workspace-document)). Until Phase 3, people added by hand stay on the document, and access checks read both places.
+- **Synced members live outside the workspace document.** Each is a small record in the synced group's member list. Nothing about them is written to the workspace document apart from the attachment itself.
+- **Cost doesn't grow with workspace size.** An access check reads only that person's records, whether the workspace has 50 members or 50,000.
+- **Shared groups are stored once.** A 50,000-person synced group is about 50,000 list records and the same number of index records, however many workspaces attach it. That's far below Cosmos DB's per-partition limit. Approvals don't add a record per person (see [Approving who joins and who leaves](#approving-who-joins-and-who-leaves)).
+- **Hand-added members stay on the document for now.** They remain limited to roughly 5,000 per workspace, and access checks read both the document and the member lists. Moving them is deferred (see [Moving existing members off the workspace document](#moving-existing-members-off-the-workspace-document)).
+- **A member cap.** A setting caps a workspace's total members; 50,000 is proposed. It's checked when a group is attached and when people are added. If an attached group later grows past it, the workspace owner and admins are alerted.
 
 ### What each sync run does
 
@@ -130,32 +136,40 @@ The owner stays on the workspace document. If someone qualifies both ways, their
 2. **Compare** the result with the synced group's member list to find who joined and who left.
 3. **Check the safety limits** before writing anything. One review covers every workspace that uses the group.
 4. **Write the changes.**
-   - Add a record for each person who joined, and delete the record of each person who left.
-   - Clear the exclusions of people who left, so they're included again if they rejoin later.
-   - If the group's removal policy is "add only", people who leave become own members of each attached workspace instead of losing access.
-5. **Save** a run record.
+   - Add a record for each person who joined, stamped with the time they joined. Approval marks are compared with that time.
+   - For each person who left, delete their record if no attached workspace holds removals for approval. Otherwise mark the record as left, with the time, and delete it once every such workspace has decided.
+   - Leave exclusions alone. A sync never clears one.
+   - Update the index of each person's lists, and repair any difference between the index and the list.
+5. **Update the counts**: the group's stored member count, and for each attached workspace the number of people waiting to join or to be removed.
+6. **Save** a run record.
 
-Records are written in an order that's safe to repeat, so the next run completes any run that stopped partway. Attaching or detaching a group only changes the workspace's list of attached groups. No members are copied.
+Records are written in an order that's safe to repeat, so the next run completes any run that stopped partway. Attaching a group changes the workspace's list of attached groups and the group's index of workspaces. No members are copied, except by a detach that leaves people in place.
 
 ### Behavior summary
 
 | Situation | Result |
 |---|---|
-| Person is a direct member of an attached synced group | Member of the workspace (User) after the next sync |
+| Person is a direct member of an attached synced group, additions automatic | Member of the workspace (User) after the next sync |
+| Person is a direct member of an attached synced group, additions need approval | Pending after the next sync; a member once a workspace admin approves them |
 | Person is only in a nested group inside it | Not a member through the group |
 | Person is one of the workspace's own members | Access and role unchanged by any sync |
 | An own member is also in an attached group, then leaves the Entra group | Still a member, as an own member |
-| Synced person leaves the Entra group | Loses access through the group at the next sync, unless the group is "add only" |
-| A workspace admin removes a synced person, or the person leaves the workspace | Excluded; stays out while they remain in the Entra group |
+| Synced person leaves the Entra group, removals automatic | Loses access through the group at the next sync |
+| Synced person leaves the Entra group, removals need approval | Keeps access until the removal is approved. If it's declined, they become an own member labeled with the group |
+| A workspace admin removes a synced person, or the person leaves the workspace | Excluded; stays out even if they leave the Entra group and rejoin it |
+| An excluded person is still in an attached group | Listed as "Previously removed"; bringing them back needs a comment |
+| Someone tries to add an excluded person by hand | The UI shows the earlier removal and asks for a note; CSV import skips the row and reports it; the agent tool refuses and explains |
 | A workspace admin promotes a synced person, or makes them Owner | Becomes an own member with that role, or the owner, so they keep access if they leave the group |
-| Person is in two attached groups | Member while they're in either |
-| Group is detached or retired with "leave in place" | Current members become own members, no longer tied to the group |
+| Person is in two attached groups | Member while they're approved through either |
+| Group is detached with "leave in place" | Its approved members are copied once to a frozen list on that workspace, labeled with the group |
+| Group is retired with "leave in place" | Its list is frozen where it is and stays attached; nothing is copied |
 | Workspace is locked or inactive | Attaching waits until the workspace allows new members; detaching is allowed; attached groups keep following Entra |
 | Person was never in an attached group | Never affected |
 
 ### Governance: which workspaces may use a synced group
 
 - **Choosing workspaces.** When admins approve a request, or create a synced group themselves, they choose the workspaces that may use it: all workspaces, or a list. The requesting workspace is pre-selected. Admins can change the list later or deny specific workspaces.
+- **A warning for "all workspaces".** Choosing all workspaces lets any workspace attach the group, including workspaces created later. Control Center says so, with the group's size, when admins choose it for a large group. The choice stays theirs.
 - **Existing policy model.** Availability is stored as a governance item policy ([upsert_item_policy][gov-upsert]) under a new entity type ([DEFAULT_ITEM_POLICY_ENTITY_TYPES][gov-entity-types]), with the workspace as the principal. The format already supports:
   - allowing all workspaces or a list;
   - deny lists that override allows ([policy_allows_principal][gov-allows]);
@@ -179,42 +193,78 @@ Records are written in an order that's safe to repeat, so the next run completes
 
 ### Attaching, detaching, and retiring
 
-- **Attaching.** Workspace Owners and Admins attach available synced groups from the workspace's settings, after a preview of how many people the group adds. Attaching follows the existing rule that new members can only be added while a workspace is `active` or `upload_disabled` ([GROUP_MEMBER_ADD_STATUSES][add-statuses]).
+- **Attaching.** Workspace Owners and Admins attach available synced groups from the workspace's settings. A preview shows how many people the group adds and the workspace's total against the member cap. They choose the attachment's approval modes. Attaching follows the existing rule that new members can only be added while a workspace is `active` or `upload_disabled` ([GROUP_MEMBER_ADD_STATUSES][add-statuses]).
 - **Detaching** asks what to do with the group's people, with a preview:
   - **Remove** (default): people who were members only through the group lose access.
-  - **Leave in place:** the group's current members become own members of the workspace, stored in its member list. They stay as regular members, are no longer labeled as coming from the group, and stop following it.
-- **Retiring** a synced group stops new attachments and stops syncing. Admins then choose Remove or Leave in place for every attached workspace at once, with a preview of the totals. Leave in place adds the own members before the group's records are deleted, so nobody loses access in between.
+  - **Leave in place:** the group's approved members at that moment are copied once into a frozen list attached to the workspace. They stay members, labeled "From <group>, left in place on <date>", and stop following the group.
+- **Retiring** a synced group stops new attachments and stops syncing. Admins then choose Remove or Leave in place for every attached workspace at once, with a preview of the totals. Leave in place freezes the group's list where it is. The list stays attached to each workspace, nothing is copied, and nobody loses access in between. People still pending stay pending.
+- **Frozen lists.** A frozen list counts toward a workspace's limit on attached lists. Workspace admins can remove people from it one at a time, which excludes them, or remove the whole list.
 
-Changes to the workspace document, such as its list of attached groups, go through the existing conditional-write helper ([update_group_document_with_etag_guard][etag-guard]), so they never overwrite a concurrent edit.
+The workspace document is the authority for what's attached. Each entry names the list and holds the attachment's approval modes and approval marks. Changes to it go through the existing conditional-write helper ([update_group_document_with_etag_guard][etag-guard]), so they never overwrite a concurrent edit. Each synced group also keeps one small index record per attached workspace, used to find workspaces from a group. Every sync run corrects that index against the workspace documents.
+
+### Approving who joins and who leaves
+
+Each attachment has two approval modes. The workspace's Owner or an Admin chooses them, within what admins allow.
+
+**People the group brings in**
+
+- **Approval required** (proposed default): they're pending. They aren't members, and only the workspace's Owner and Admins and Control Center admins can see them.
+- **Automatic:** they become members at the sync that finds them.
+
+**People who leave the Entra group**
+
+- **Automatic** (default): they lose access through the group at the next sync.
+- **Approval required:** they keep access until someone approves the removal. Declining keeps that person as an own member, labeled with the group they came from. This replaces the "add only" policy in earlier revisions.
+
+How it works:
+
+- **"Approve all" is one write.** Each attachment stores an "approved through" time. Everyone who joined the group before that time is approved, and anyone who joined after it is pending. Removals have the same kind of mark. Only a decision about one person gets its own record. At first attach, the preview is followed by **Approve all**.
+- **Who approves.** The workspace's Owner and Admins, from the workspace's settings or the approvals page. Admins and ControlCenterAdmins can do the same from Control Center.
+- **Approvals page.** The approvals page shows one item per workspace per group, such as "12 people waiting to join", not one item per person. Pending people never expire and are never denied automatically.
+- **Notifications.** Workspace owners and admins get a digest when people are waiting, not one notification per person.
+- **Admin control.** Admins set which modes workspaces may choose and the defaults. They can also require approval for a specific synced group, whatever a workspace chose.
+- **Large removals come first.** The admin review of a large removal covers the whole group. A workspace's removal approval then applies to whatever that run removes.
+
+### People removed by hand
+
+- **What's recorded.** When a workspace admin removes someone who's a member through an attached group or a frozen list, or that person leaves the workspace, SimpleChat records an exclusion: who did it, when, why, and whether the person was removed or left.
+- **Per workspace.** An exclusion applies to the workspace, not to one group. No attached group brings the person back.
+- **Never cleared by a sync.** The exclusion stays if the person leaves the Entra group and rejoins it.
+- **"Previously removed".** While an excluded person is in an attached group, they're listed separately from pending people, with the record of their removal. Bringing them back needs a comment, even when additions are automatic.
+- **Every way of adding people honors it.**
+  - The workspace UI and Control Center show the earlier removal and ask for a note before adding the person.
+  - CSV import skips those rows and reports them.
+  - The agent tool ([add_group_member_for_current_user][agent-add]) refuses and explains.
 
 ### Moving existing members off the workspace document
 
-This is Phase 3, after self-service.
+This is deferred. It's needed only when a deployment has workspaces with more than about 5,000 hand-added members, and no deployment does today. Synced groups don't depend on it.
 
 - **What moves.** `users[]`, `admins`, and `documentManagers` move into each workspace's own member list, with their roles. The owner and the workspace's settings stay on the document. Pending join requests are short-lived and stay unless their volume requires moving them too.
 - **How.**
   1. Copy each workspace's members into its member list. The copy can be repeated safely.
-  2. Check that every workspace's members and roles match between the document and the list.
+  2. Check that the workspace's members and roles match between the document and the list, and mark the workspace as moved.
   3. Switch access checks and member lists to the member list.
-  4. For one release, write membership edits to both places and keep the document as a fallback: adding, CSV import, approving join requests, removing, leaving, role changes, and ownership transfer.
-  5. After that release, stop writing to the document and remove its member arrays.
+  4. Write membership edits to both places and keep the document as a fallback: adding, CSV import, approving join requests, removing, leaving, role changes, and ownership transfer.
+  5. Once every workspace is marked as moved, stop writing to the document and remove its member arrays.
+- **No fixed release count.** Deployments skip releases when they upgrade, so step 5 depends on the per-workspace marks, not on how many releases have passed.
 - **Rollback.** Until step 5, the document holds the same members as the list, so reads can switch back without losing anything.
 
 ### Data model
 
 | Store | Partition key | Contents |
 |---|---|---|
-| `synced_groups` | `/id` | One record per synced group: Entra group ID and name, interval, removal policy, guest setting, status, attached workspaces, and last run summary |
-| `member_lists` | `/list_id` | One record per person per list: each synced group's members, and each workspace's own members with their roles |
-| `memberships_by_user` | `/user_id` | The same memberships arranged by person, plus exclusions; read by access checks and to list a person's workspaces |
+| `synced_groups` | `/synced_group_id` | One record per synced group: Entra group ID and name, interval, guest setting, whether approval is required, status, stored member count, and last run summary. Plus one small index record per attached workspace |
+| `member_lists` | `/list_id` | One record per person per list. Synced group lists and frozen lists hold when each person joined and, while a removal is waiting, when they left. A workspace's own list holds kept members with the group they came from, individual approvals, and exclusions. **The authority for access** |
+| `memberships_by_user` | `/user_id` | An index of the lists each person is on; used only to list a person's workspaces |
 | `synced_group_runs` | `/synced_group_id` | Run history: people added, removed, and skipped, nested groups ignored, and any error code |
-| Workspace document (existing) | — | Keeps the owner and settings, and gains the list of attached synced groups. Its member arrays move out in Phase 3. |
+| Workspace document (existing) | — | Keeps the owner, settings, and member arrays. Gains the list of attached lists, each with its approval modes and approval marks |
 | Governance item policies (existing) | — | Availability of each synced group |
-| Approvals (existing) | — | Requests for new groups |
+| Approvals (existing) | — | Requests for new groups, and the per-workspace items for people waiting |
 
 - **Names** are placeholders.
-- **Two arrangements.** `member_lists` and `memberships_by_user` hold the same facts arranged two ways, a common Cosmos DB pattern: by list for the sync, member lists, and counts, and by person for fast access checks.
-- **Finding workspaces.** Each synced group's record lists its attached workspaces, so finding a person's workspaces takes direct reads rather than a scan.
+- **One authority and one index.** Access is decided from `member_lists` and the workspace document. `memberships_by_user` and the group's per-workspace records are indexes for finding things. Each sync run repairs them, and a mistake in either can't grant access.
+- **Finding workspaces.** A person's workspaces come from the index of their lists, then each list's per-workspace records, then a check of each candidate with the access rule. No scan is needed.
 
 ### Reuse of File Sync patterns
 
@@ -223,7 +273,7 @@ This is Phase 3, after self-service.
 | `enable_file_sync`, an admin-only option, and an allowed-workspaces list ([is_file_sync_enabled_for_group][fs-enabled]) | `enable_group_membership_sync`, a catalog managed in Control Center, and availability as a governance policy |
 | Sources container | Synced groups |
 | Items container recording what each source synced | Member lists |
-| `remote_delete_policy`: `ignore` or `hard_delete`, affecting only what the source created ([_handle_remote_deletes][fs-deletes]) | Removal policy: "remove people who leave" or "add only", affecting only access that came from the group |
+| `remote_delete_policy`: `ignore` or `hard_delete`, affecting only what the source created ([_handle_remote_deletes][fs-deletes]) | Removal mode: automatic or held for approval, affecting only access that came from the group |
 | Runs container | Run history |
 | 15-minute minimum interval ([settings][fs-settings]) | Minimum and default intervals |
 | Shared credentials with client secret or managed identity ([functions_workspace_identities.py][identities]) | A shared credential with Microsoft Graph application permissions |
@@ -238,10 +288,15 @@ Names follow File Sync's conventions and are placeholders.
 | `enable_group_membership_sync` | Off | Turns the feature on. Turning it off pauses syncing and keeps current membership. |
 | `group_membership_sync_min_interval_minutes` | 15 | Shortest interval admins can choose |
 | `group_membership_sync_default_interval_minutes` | 60 | Interval for new synced groups |
-| `group_membership_sync_default_removal_policy` | Remove people who leave | The alternative is "add only" |
+| `group_membership_sync_allowed_addition_modes` | Both | Whether workspaces may choose automatic additions, approval, or either |
+| `group_membership_sync_default_addition_mode` | Approval required | Addition mode for new attachments |
+| `group_membership_sync_allowed_removal_modes` | Both | Whether workspaces may choose automatic removals, approval, or either |
+| `group_membership_sync_default_removal_mode` | Automatic | Removal mode for new attachments |
 | `group_membership_sync_removal_review_percent` | 25 | A run that would remove a larger share of a group's members waits for admin review |
+| `group_membership_sync_removal_review_min_count` | 10 | The review applies only when the run would also remove at least this many people |
 | `group_membership_sync_request_expiry_days` | 14 | How long a request waits before it's denied automatically |
-| `group_membership_sync_max_attached_groups` | 5 | Synced groups one workspace can attach |
+| `group_membership_sync_max_attached_groups` | 5 | Synced groups and frozen lists one workspace can attach |
+| `group_membership_sync_max_workspace_members` | 50,000 | Most members a workspace can have, counting every source |
 | `group_membership_sync_bulk_action_cap` | 500 | Largest number of synced members included by features that act on every member |
 | `group_membership_sync_cache_seconds` | 60 | How long a person's memberships are cached |
 
@@ -249,8 +304,8 @@ Names follow File Sync's conventions and are placeholders.
 
 - **Credential.** Add a membership sync usage type to the shared credential framework, supporting managed identity (preferred, especially in Azure Government) and client secret. The app-only Graph helper File Sync uses today supports client secret only ([_get_graph_app_token][graph-token]).
 - **Graph application permissions** ([reference][ms-permissions]), both requiring admin consent:
-  - `GroupMember.ReadBasic.All` (the least privileged option) or `GroupMember.Read.All`.
-  - `User.ReadBasic.All`, for names and email addresses. Without it, Graph returns only each member's ID and type.
+  - `GroupMember.Read.All`, to read each group's direct members.
+  - `User.Read.All`, for names and email addresses, whether an account is enabled, and whether it's a guest. Skipping disabled accounts and the guest setting both depend on it. The narrower `User.ReadBasic.All` returns only a basic profile, without those two properties.
 - **Hidden-membership groups** need `Member.Read.Hidden`, so they're refused instead.
 - **Clouds.** Graph requests already use the configured cloud, including Azure Government and custom endpoints ([get_graph_base_url][graph-base]).
 - **What the sync never uses:**
@@ -260,21 +315,25 @@ Names follow File Sync's conventions and are placeholders.
 
 ### Timing
 
-- **Interval.** Admins set each synced group's interval, no shorter than the minimum. Control Center also has a **Sync now** action.
+- **Interval.** Admins set each synced group's interval, no shorter than the 15-minute minimum, which keeps the sync clear of Graph throttling. Control Center also has a **Sync now** action for when a change can't wait.
 - **On-premises AD.** On-premises AD groups have to reach Entra first. Entra Connect Sync runs [every 30 minutes by default][ms-connect]; Cloud Sync runs [about every two minutes][ms-cloud-sync].
-- **Worst-case delay.** Roughly the AD sync interval, plus the SimpleChat interval, plus the cache time. Groups created in the cloud skip the AD step.
+- **Worst-case delay.** Roughly the AD sync interval, plus the SimpleChat interval, plus the cache time. Groups created in the cloud skip the AD step. Where approval is required, add the time until someone approves.
 - **Comparison.** App roles only refresh when the user signs in again.
 
 ### Scale and performance
 
 - **Graph reads.** A 50,000-member group is about 50 pages per sync.
 - **Cosmos DB writes.**
-  - The first sync of a large group writes about two small records per person. A "leave in place" exit, or the Phase 3 move, writes about two per person per workspace.
+  - The first sync of a large group writes about two small records per person: one in the list and one in the index.
+  - "Approve all" is one write, however large the group.
+  - Retiring a group with "leave in place" copies nothing. Detaching one workspace with "leave in place" copies the group's approved members once, for that workspace only.
   - These writes are paced so they don't starve the app's Cosmos DB throughput.
   - Later syncs write only changes.
-- **Access checks.** One single-partition query per request, cached as described above.
-- **Member lists and counts.** Member lists page through members instead of loading tens of thousands of names at once. Counts come from each list rather than from loading members.
-- **CSV import** keeps its 1,000-row batches. After Phase 3, the only limit on adding more is the 50,000-member target.
+- **Access checks.** At most six direct reads per request, cached as described above.
+- **Member lists and counts.**
+  - Members are shown per source: the workspace's own members, then one section per attached group or frozen list. Each section pages through its list. There's no single merged list to build.
+  - Counts are stored: each group's when it syncs, and each workspace's own when its members change. The workspace total is shown as the sum by source, because people in two sources are counted in each.
+- **CSV import** keeps its 1,000-row batches.
 - **Features that act on every member** include synced members only up to the bulk-action cap. Above it, they cover own members and managers, and say so:
   - group-wide notifications ([_get_group_notification_recipient_ids][notify-recipients]);
   - inviting all group members to a meeting from the Microsoft Graph plugin ([msgraph_plugin.py][msgraph-invite]).
@@ -284,11 +343,11 @@ Names follow File Sync's conventions and are placeholders.
 ### Safety controls
 
 - **Incomplete reads.** A run changes nothing unless it read every page of the Entra group. Authorization errors (401, 403) and throttling are failures, never an empty group. The sync waits as long as Graph's `Retry-After` header asks, and backs off after repeated failures.
-- **Large removals.** A run that would remove more than the review percentage waits for admin review. A missing group (404) means the group was deleted or the data moved to another tenant. That counts as removing everyone, so it waits too. One review covers every attached workspace.
+- **Large removals.** A run that would remove more than the review percentage, and at least the minimum count, waits for admin review. The minimum count keeps small groups from waiting on every change. A missing group (404) means the group was deleted or the data moved to another tenant. That counts as removing everyone, so it always waits. One review covers every attached workspace.
 - **Pausing.** Admins can pause any synced group.
 - **Concurrency.** One run per synced group at a time.
 - **Stale syncs.** Admins are alerted when a group hasn't synced successfully for a set time.
-- **Cleanup.** Deleting a workspace deletes its attachments, exclusions, and member list.
+- **Cleanup.** Deleting a workspace deletes its attachments, exclusions, approvals, frozen lists, and member list.
 
 ### Audit and notifications
 
@@ -296,13 +355,17 @@ Names follow File Sync's conventions and are placeholders.
   - requests and approvals;
   - availability changes, in the governance audit log;
   - attachments, detachments, and retirements, with the exit choice made;
-  - each run's joiners and leavers.
+  - each run's joiners and leavers;
+  - who approved additions and removals, whether one person or everyone waiting;
+  - exclusions and the comments given when someone is brought back;
+  - the group a person came from, kept when they're left in place or kept after a declined removal.
 
   Together with the existing records of manual changes ([_log_group_member_addition][log-add]), Control Center can show who had access to a workspace and when.
 - **Notifications.**
   - Requesters and admins are notified through the approval workflow.
   - Workspace owners get a summary when a group is attached, detached, or retired.
-  - People get the usual "added to group" notification ([_notify_group_member_addition][notify-add]) only for groups within the bulk-action cap.
+  - Workspace owners and admins get a digest when people are waiting to join or to be removed.
+  - People get the usual "added to group" notification ([_notify_group_member_addition][notify-add]) only for groups within the bulk-action cap, and only once they're approved.
 
 ### User experience
 
@@ -310,111 +373,140 @@ Names follow File Sync's conventions and are placeholders.
   - the catalog, with each group's status, size, availability, and attached workspaces;
   - the request queue and the lookup tool;
   - the availability editor and run history;
+  - people waiting in any workspace, with the same approve and decline actions workspace admins have;
   - **Sync now**, **Pause**, and **Retire**.
 - **Workspace settings → Entra groups:**
-  - attach an available group, after a preview;
+  - attach an available group, after a preview, and choose its approval modes;
   - request a new group with its name, an optional ID, and a justification;
-  - see each attached group's status;
+  - see each attached group's status and how many people are waiting;
+  - approve or decline people waiting to join or to be removed, one at a time or with **Approve all**;
+  - see people previously removed, and bring one back with a comment;
   - detach with Remove or Leave in place.
-- **Member list.** Synced members show a "From <group>" label. The list is paged and searchable. Own members appear as regular members.
+- **Member list.** Members are shown per source: the workspace's own members, then a section for each attached group and frozen list, labeled "From <group>". Each section is paged and searchable. Pending and previously removed people are shown only to the workspace's Owner and Admins.
+- **Approvals page.** One item per workspace per group when people are waiting.
 
 ## What changes and what doesn't
 
 **New**
 
-- **Service and APIs.** The sync service and its scheduled job, Control Center APIs and UI, and workspace attach and request APIs and UI. New routes get route policy tests.
+- **Service and APIs.** The sync service and its scheduled job, Control Center APIs and UI, and workspace attach, request, and approval APIs and UI. New routes get route policy tests.
 - **Containers.** Four new Cosmos DB containers. The deployers ([Bicep][deploy-bicep], [Terraform][deploy-tf], [Azure CLI][deploy-cli]) and data management ([functions_data_management.py][data-mgmt]) each list containers explicitly, so they all need the new ones, including for data export and migration.
-- **Governance and approvals.** A governance entity type for synced groups, and an approval request type with its own expiry.
+- **Governance and approvals.** A governance entity type for synced groups, an approval request type for new groups with its own expiry, and an approval item for people waiting that workspace Owners and Admins can act on and that never expires.
 - **Credentials.** A membership sync usage type for shared credentials.
 - **Settings and documentation.** The repo's docs coverage tests require documentation for new admin settings.
 
 **Changed**
 
-- **Membership checks.** The membership helpers read the member lists. The roughly 250 places that call them don't change.
+- **One membership module, first.** Before any storage changes, every place that reads the workspace's member arrays directly goes through the membership module. A static test then forbids reading those arrays anywhere else. Without this, a synced member could chat in a workspace that never appears in their list.
+- **Membership checks.** The membership helpers read the member lists as well as the workspace document. The roughly 250 places that call them don't change.
 - **Lists of a user's workspaces** include workspaces they reach through member lists:
   - [get_user_groups][get-user-groups] and [search_groups][search-groups];
   - the group directory ([functions_group_directory.py][directory-query]);
   - Control Center's user details ([route_backend_control_center.py][cc-user-groups]).
 
   Anything built on these lists counts that membership too, including governance policies for agents and actions that target workspaces ([get_user_governance_group_ids][gov-user-groups]).
-- **Member counts and lists** read from member lists and page through them.
+- **Member counts and lists** read from member lists, per source.
 - **Features that act on every member, and member pickers,** change as described under [Scale and performance](#scale-and-performance).
 - **Code that edits membership.**
-  - Phase 1: removing or leaving adds an exclusion, and promoting a synced person, or transferring ownership to them, makes them an own member.
-  - Phase 3: every membership edit writes to the member lists. That covers the classic routes ([route_backend_groups.py][classic-routes]), the newer membership API ([functions_group_membership.py][native-api]), Control Center, CSV import, and the agent tool ([add_group_member_for_current_user][agent-add]).
-- **Chat cache.** The chat bootstrap cache is refreshed when membership changes.
+  - Removing or leaving adds an exclusion, and promoting a synced person, or transferring ownership to them, makes them an own member.
+  - Every way of adding a person checks for an exclusion first: the classic routes ([route_backend_groups.py][classic-routes]), the newer membership API ([functions_group_membership.py][native-api]), Control Center, CSV import, and the agent tool ([add_group_member_for_current_user][agent-add]).
+  - With the deferred move, every membership edit writes to the member lists.
+- **Chat cache.** The chat bootstrap cache expires on a timer, so a sync doesn't have to refresh it for every person it touches. A membership change made in SimpleChat refreshes it for the person changed.
 
 **Unchanged**
 
 - Sign-in and app roles.
 - The workspace owner and settings, which stay on the workspace document.
+- Hand-added members, which stay on the workspace document until the deferred move.
 - API responses that return selected fields, such as [build_group_details_payload][details-payload]. New fields are added only where they're needed.
 
 ## Risks and mitigations
 
 | Risk | Mitigation |
 |---|---|
-| A bug in the new lookup grants or denies access wrongly | Focused tests of every access combination, plus parity checks against the document before Phase 3 switches reads. The feature is off by default |
-| Extra cost per request | One single-partition query per request, cached |
-| Moving existing members in Phase 3 loses or changes someone's access | A copy that can be repeated, per-workspace parity checks, and a release with writes to both places and the document as a fallback |
+| A bug in the new lookup grants or denies access wrongly | Focused tests of every access combination. Access is decided from one authority, and the indexes can't grant it. The feature is off by default |
+| Extra cost per request | At most six direct reads per request, cached |
+| A place that reads member arrays directly is missed, so synced members are only half recognized | All readers go through one membership module first, enforced by a static test |
+| Whoever manages the Entra group decides who gets into the workspace | Approval of additions, required by default, so a workspace admin sees each new joiner |
+| A sync brings back someone removed on purpose | Exclusions are per workspace and never cleared by a sync; bringing someone back needs a comment |
+| People wait as pending and nobody approves them | Digests, one approvals-page item per workspace per group, Approve all, and the same actions for admins in Control Center |
+| A held removal keeps access for someone who left the Entra group | Automatic removal is the default; held removals are an opt-in and show on the approvals page |
+| Moving existing members later loses or changes someone's access | Deferred until needed; then a copy that can be repeated, per-workspace parity checks and marks, and the document as a fallback |
 | A failed or partial Graph read removes people | Changes apply only after a complete read, and errors never count as an empty group |
 | A deleted group, or data moved to another tenant, removes everyone | Treated as a large removal and held for admin review |
 | One wrong approval affects many workspaces | Availability per group, the review threshold, and a pause switch per group |
 | Requests used to discover groups | Workspace admins only search approved groups, and the request form reveals nothing |
-| The sync's credential can read every group's membership in the tenant | Admin consent, managed identity, management only in Control Center, and audit records |
-| A group's member names and emails become visible to workspace members | Admins accept this at approval, availability limits which workspaces see them, and hidden-membership groups are refused |
+| The sync's credential can read every group's membership and every user's profile in the tenant | Admin consent, managed identity, management only in Control Center, and audit records |
+| A group's member names and emails become visible to workspace members | Admins accept this at approval, with a warning when they choose all workspaces for a large group. Availability limits which workspaces see them, pending people are shown only to workspace admins, and hidden-membership groups are refused |
 | Features that act on every member reach tens of thousands of people | The bulk-action cap |
-| Very large first syncs or moves spike Cosmos DB usage | Paced writes |
+| Very large first syncs spike Cosmos DB usage | Paced writes |
 | Removals take up to one interval plus the cache time | The interval minimum, Sync now, and a documented delay |
 
 ## Rollout
 
-1. **Foundation (admins only).** Member lists and lookups, synced groups, availability policies, attachments made by admins in Control Center, the sync service, and audit. The feature is off by default. Workspaces can reach 50,000 members through synced groups.
-2. **Self-service.** Workspace admins attach available groups and request new ones. Adds the request queue and lookup tools, plus member list labels and paging.
-3. **Existing members move off the workspace document.** Copy, parity checks, a release with writes to both places, then the switch. This removes the remaining limit on people added to a workspace itself.
-4. **Later.** Automatic approval rules (for example, a naming convention, or groups already assigned to the SimpleChat app in Entra) and Graph delta queries.
+1. **Foundation (admins only).**
+   - First, route every reader of the member arrays through the membership module, with no storage change.
+   - Then member lists and lookups, synced groups, availability policies, attachments made by admins in Control Center, approval modes, exclusions, the sync service, and audit.
+   - The feature is off by default. Workspaces can reach 50,000 members through synced groups.
+2. **Self-service.** Workspace admins attach available groups, request new ones, and approve people from workspace settings and the approvals page. Adds the request queue and lookup tools, plus the per-source member list.
+3. **Later.** Automatic approval rules for group requests (for example, a naming convention, or groups already assigned to the SimpleChat app in Entra) and Graph delta queries.
+4. **Deferred until needed.** Existing members move off the workspace document, which removes the limit on people added to a workspace itself.
 
 ## Testing
 
-- **Access decisions:** own members only, synced only, both, excluded, left in place, in two groups, promoted, availability narrowed, feature off, and lookup failure.
+- **Access decisions:** own members only, synced only, both, pending, approved by the mark, approved individually, excluded, left in place, kept after a declined removal, in two groups, promoted, availability narrowed, feature off, and a failed read.
 - **Sync service,** with a fake Graph client:
   - only direct members are added;
   - multi-page reads work, and partial failures change nothing;
   - 401, 403, and 404 responses;
-  - the review threshold;
+  - the review threshold and its minimum count;
   - a run that stops partway is completed by the next one;
-  - "add only".
-- **Exits:** detach and retire, each with Remove and with Leave in place. Leave in place must leave no gap in access.
+  - a wrong index entry is repaired and never grants access.
+- **Approvals:**
+  - Approve all writes one mark, and later joiners are pending;
+  - held removals keep access until decided, and a declined removal keeps the person with the group's label;
+  - a group that requires approval overrides the workspace's choice;
+  - pending people aren't members anywhere and are visible only to workspace admins.
+- **Exclusions:**
+  - an excluded person stays out through a leave and rejoin of the Entra group, and with two attached groups;
+  - bringing someone back requires a comment;
+  - the UI, CSV import, and the agent tool each handle an excluded person as described.
+- **Exits:** detach and retire, each with Remove and with Leave in place. Leave in place must leave no gap in access, and retiring must copy nothing.
 - **Requests:** search returns approved groups only, the request form reveals nothing, requesters can't approve their own requests, and requests expire.
 - **Governance:** availability is enforced when browsing, when attaching, and on every access check. System-managed policies can't be edited from the governance page.
-- **Scale:**
-  - a synced group of 50,000 members: the sync, access checks, member list paging, and leave in place;
-  - after Phase 3, a 50,000-member workspace built from CSV imports.
-- **Phase 3 move:** per-workspace parity, writes to both places, and switching back.
-- **Static test:** no transitive Graph APIs are used.
+- **Scale:** a synced group of 50,000 members: the sync, access checks, Approve all, paging a source's members, and both exits.
+- **Static tests:** no transitive Graph APIs are used, and the member arrays are read only inside the membership module.
 - **Existing tests:** membership and permission tests keep passing.
 
 ## Open decisions
 
 | Decision | Recommendation | Status |
 |---|---|---|
-| Capacity target | 50,000 members per workspace | Agreed |
+| Capacity target | 50,000 members per workspace through synced groups, enforced by a member cap | Agreed; cap new in revision 4 |
 | Who manages synced groups | Admins, in Control Center | Agreed |
 | Who can request and attach | Workspace Owners and Admins | Agreed |
-| Who approves | Admin or ControlCenterAdmin, never the requester | Agreed |
-| Availability at approval | Admins choose all workspaces or a list; the requesting workspace is pre-selected | New; replaces "all workspaces by default" |
-| Default removal policy | Remove people who leave; "add only" available | Agreed |
-| Sync interval | 60 minutes by default, 15 minutes minimum | Agreed |
-| Review threshold for removals | 25% of a group's members | Agreed |
-| Detaching and retiring | Remove by default; Leave in place available | Agreed |
+| Who approves group requests | Admin or ControlCenterAdmin, never the requester | Agreed |
+| Availability at approval | Admins choose all workspaces or a list; the requesting workspace is pre-selected; a warning when all workspaces is chosen for a large group | Agreed; warning new in revision 4 |
+| Graph permissions | `GroupMember.Read.All` and `User.Read.All` | Agreed in revision 4; replaces the two "ReadBasic" permissions |
+| Approving additions | Each attachment is automatic or needs approval; admins set which modes are allowed | Agreed in revision 4 |
+| Default addition mode | Approval required | New |
+| Approving removals | Each attachment is automatic or needs approval; declining keeps the person as an own member. Replaces "add only" | Agreed in revision 4 |
+| Default removal mode | Automatic | Agreed |
+| Who approves people | Workspace Owners and Admins; Admins and ControlCenterAdmins from Control Center | Agreed in revision 4 |
+| People removed by hand | Excluded per workspace, never cleared by a sync; bringing them back needs a comment | Agreed in revision 4 |
+| Authority for access | The member lists and the workspace document; the by-person records are only an index | Agreed in revision 4 |
+| Sync interval | 60 minutes by default, 15 minutes minimum, with Sync now | Agreed |
+| Review threshold for removals | 25% of a group's members, and at least 10 people | Agreed; minimum count new in revision 4 |
+| Detaching and retiring | Remove by default; Leave in place available, keeping the group's label. Retiring freezes the list; detaching copies it once | Agreed; mechanics changed in revision 4 |
 | Turning the feature off | Pause syncing and keep current membership | Agreed |
 | Allowed Entra group types | Security groups and Microsoft 365 groups; no distribution lists or hidden-membership groups | Agreed |
 | Disabled accounts and guests | Skip disabled accounts; include guests only when a synced group allows it | Agreed |
 | Second-admin approval when admins create a synced group directly | Not in the first version | Agreed |
 | Request expiry | 14 days | New; implements the agreed "longer than 3 days" |
-| When existing members move off the workspace document | Phase 3, after self-service. Until then, people added by hand are limited to roughly 5,000 per workspace | New |
+| When existing members move off the workspace document | Deferred until a deployment needs it. Until then, people added by hand are limited to roughly 5,000 per workspace | Agreed in revision 4; was Phase 3 |
+| Member list | Shown per source, with stored counts | Agreed in revision 4 |
 | Bulk-action cap | 500 | New |
-| Membership cache time | 60 seconds | New |
+| Membership cache time | 60 seconds, cleared on the handling server when membership is edited | Agreed |
 | Locked or inactive workspaces | Attaching waits until the workspace allows new members; detaching is allowed; attached groups keep following Entra | New |
 
 ## References
