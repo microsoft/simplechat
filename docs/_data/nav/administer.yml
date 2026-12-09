@@ -14,6 +14,16 @@ groups:
       - title: Choose models for orchestration
         url: /guides/model-catalog-routing/
 
+  - title: Common admin tasks
+    summary: Requests admins get every week, from start to finish.
+    links:
+      - title: Set up a group workspace for a new team
+        url: /guides/admin-set-up-a-team-workspace/
+      - title: Pilot a capability with a group of people
+        url: /guides/admin-pilot-a-capability/
+      - title: Help someone who can't sign in or see a workspace
+        url: /guides/admin-help-with-access/
+
   - title: Admin settings
     summary: One page for each group of settings in Admin Settings.
     links:

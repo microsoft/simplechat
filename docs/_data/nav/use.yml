@@ -3,6 +3,10 @@ groups:
   - title: Chat
     summary: Ask questions and get answers grounded in your sources.
     links:
+      - title: Research across your documents and the web
+        url: /guides/research-across-documents-and-web/
+      - title: Pick up an earlier conversation
+        url: /guides/pick-up-an-earlier-conversation/
       - title: Use prompts in chat
         url: /guides/use-prompts-in-chat/
       - title: Use web search
@@ -29,6 +33,8 @@ groups:
   - title: Documents and workspaces
     summary: Add documents, organize them, and choose what chat searches.
     links:
+      - title: Share documents with your team
+        url: /guides/share-documents-with-your-team/
       - title: Upload and manage documents
         url: /guides/upload-and-manage-documents/
       - title: Add documents

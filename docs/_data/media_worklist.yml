@@ -123,6 +123,14 @@
   source: docs/guides/admin-first-configuration.md
   file: guides/admin-first-configuration-workspaces.png
   shows: Capture the Workspaces tab with approved scopes and retention controls visible.
+- page: /guides/admin-help-with-access/
+  source: docs/guides/admin-help-with-access.md
+  file: guides/admin-help-with-access-no-role.png
+  shows: Sign in with a test account that has no SimpleChat app role and capture the home page with the access message and the signed-in account. Use a test account name.
+- page: /guides/admin-help-with-access/
+  source: docs/guides/admin-help-with-access.md
+  file: guides/admin-help-with-access-memberships.png
+  shows: In the Control Center, open Users, open a test user, and select Memberships so two group memberships show. Use invented names.
 - page: /guides/admin-operate-simplechat/
   source: docs/guides/admin-operate-simplechat.md
   file: guides/admin-operate-simplechat-monitor.png
@@ -135,6 +143,14 @@
   source: docs/guides/admin-operate-simplechat.md
   file: guides/admin-operate-simplechat-diagnose.png
   shows: Capture the troubleshooting flow or a monitoring workbook that separates app, data, search, and AI service checks.
+- page: /guides/admin-pilot-a-capability/
+  source: docs/guides/admin-pilot-a-capability.md
+  file: guides/admin-pilot-a-capability-requirement.png
+  shows: In the Modern interface, open Admin Settings, Knowledge, Web & Research, and capture Enable Deep Research for chat and Require DeepResearchUser App Role both on, before saving.
+- page: /guides/admin-set-up-a-team-workspace/
+  source: docs/guides/admin-set-up-a-team-workspace.md
+  file: guides/admin-set-up-a-team-workspace-settings.png
+  shows: In the Modern interface, open Admin Settings, Workspaces, Workspace Types, and capture the Group Workspaces settings with Enable Group Workspaces and Allow Users to Create Groups on.
 - page: /guides/admin-update-simplechat/
   source: docs/guides/admin-update-simplechat.md
   file: guides/admin-update-simplechat-inventory.png
@@ -287,6 +303,22 @@
   source: docs/guides/manage-notifications.md
   file: guides/manage-notifications-v2-alert-notice.png
   shows: Capture the V2 rail with a high priority workflow alert notice under the notification bell, using realistic sample alerts. Redact workflow and conversation names.
+- page: /guides/pick-up-an-earlier-conversation/
+  source: docs/guides/pick-up-an-earlier-conversation.md
+  file: guides/pick-up-an-earlier-conversation-find.png
+  shows: In the Modern interface, with a dozen sample conversations, type a word into Search chats so two match, one of them pinned. Use invented titles.
+- page: /guides/pick-up-an-earlier-conversation/
+  source: docs/guides/pick-up-an-earlier-conversation.md
+  file: guides/pick-up-an-earlier-conversation-details.png
+  shows: Open View conversation details on a sample conversation that cited three documents, generate its summary, and capture Summary, Workspace scope and Source documents.
+- page: /guides/research-across-documents-and-web/
+  source: docs/guides/research-across-documents-and-web.md
+  file: guides/research-across-documents-and-web-sources.png
+  shows: In the Modern interface, open Documents under the message box, select Choose sources, and tick one group workspace and two tagged documents from sample data. Redact real names.
+- page: /guides/research-across-documents-and-web/
+  source: docs/guides/research-across-documents-and-web.md
+  file: guides/research-across-documents-and-web-answer.png
+  shows: Ask the sample travel-policy question with two policy documents selected and Web on. Capture the finished answer with its document and web citations and one citation open, with no real names or tenant details.
 - page: /guides/review-approval-requests/
   source: docs/guides/review-approval-requests.md
   file: guides/review-approval-requests-step-3.png
@@ -311,6 +343,14 @@
   source: docs/guides/send-feedback.md
   file: guides/send-feedback-step-6.png
   shows: Capture the send feedback task at this step in SimpleChat with realistic sample data and redact secrets.
+- page: /guides/share-documents-with-your-team/
+  source: docs/guides/share-documents-with-your-team.md
+  file: guides/share-documents-with-your-team-create.png
+  shows: In the Modern interface, open Group Workspaces, Browse all groups, then Create group. Fill in a sample team name and description before you create it.
+- page: /guides/share-documents-with-your-team/
+  source: docs/guides/share-documents-with-your-team.md
+  file: guides/share-documents-with-your-team-documents.png
+  shows: In a sample group's Documents, upload four sample files and capture the list while one still shows Processing. Use invented file names.
 - page: /guides/trigger-a-workflow/
   source: docs/guides/trigger-a-workflow.md
   file: guides/trigger-a-workflow-step-3.png

@@ -38,6 +38,11 @@
     These problems usually come from permission gaps, failed indexing, or a
     missing embeddings or extraction setup.
 
+- id: workspaces-conversations
+  anchor: workspaces-and-conversations
+  title: Workspaces and conversations
+  intro: Sharing with a team, and finding and continuing your work.
+
 - id: models
   anchor: model-configuration
   title: Models and endpoints

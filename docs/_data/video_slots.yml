@@ -27,6 +27,37 @@
     Upload a file to a workspace, wait until it is ready, ask a question about
     it, and open the citation in the answer.
 
+- id: research-documents-and-web
+  page: /guides/research-across-documents-and-web/
+  topic: Research a question across your documents and the web
+  show: >-
+    Choose sources in Documents, turn on Web, ask one question that needs both,
+    then open a document citation and a web citation and show the sources in
+    the conversation details.
+
+- id: share-with-team
+  page: /guides/share-documents-with-your-team/
+  topic: Share documents with your team and chat over them
+  show: >-
+    Create a group, add two teammates with different roles, upload files, wait
+    for processing, then select documents and choose Chat to get a cited answer.
+
+- id: admin-team-workspace
+  page: /guides/admin-set-up-a-team-workspace/
+  topic: Set up a group workspace for a new team
+  show: >-
+    Check Workspace Types, create a group for a team, add members from the
+    Control Center, make the team's lead the owner, and set the group to locked
+    when the project ends.
+
+- id: admin-pilot
+  page: /guides/admin-pilot-a-capability/
+  topic: Pilot a capability with a group of people
+  show: >-
+    Assign an app role to a pilot group in the Enterprise App, turn on Deep
+    research with its role requirement in one save, then compare a pilot user
+    with someone outside the pilot.
+
 - id: agents-and-actions
   page: /guides/create-an-agent-with-actions/
   topic: Build an agent that uses an action

@@ -2338,8 +2338,9 @@ details.docs-faq-item .docs-faq-answer {
         grid-template-columns: repeat(2, 1fr);
     }
 
+    // A flow with fewer tiles sets --docs-pipes on the element, e.g. style="--docs-pipes: 4".
     .docs-pipeline {
-        grid-template-columns: repeat(5, 1fr);
+        grid-template-columns: repeat(var(--docs-pipes, 5), 1fr);
         gap: 26px;
     }
 
