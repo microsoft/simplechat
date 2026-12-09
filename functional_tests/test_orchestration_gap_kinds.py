@@ -500,7 +500,7 @@ def test_a_line_about_the_person_is_checked_against_the_turn():
     """USFS-08: "prepared for" the person was checked against the sources and found unsupported."""
     print("Testing the turn's own context in the answer check...")
     context = SimpleNamespace(
-        user_display_name=PERSON, attempt_created_at="2026-12-08T19:30:00+00:00", time_zone="America/New_York",
+        user_display_name=PERSON, turn_started_at="2026-12-08T19:30:00+00:00", time_zone="America/New_York",
     )
     turn = {
         "person": PERSON, "local_date": "2026-12-08", "weekday": "Tuesday", "local_time": "14:30",
@@ -508,7 +508,7 @@ def test_a_line_about_the_person_is_checked_against_the_turn():
     }
     assert composition._turn_context_piece(context) == turn
     assert composition._turn_context_piece(SimpleNamespace()) == {}
-    assert composition._turn_context_piece(SimpleNamespace(attempt_created_at="2026-12-08T03:00:00Z")) == {
+    assert composition._turn_context_piece(SimpleNamespace(turn_started_at="2026-12-08T03:00:00Z")) == {
         "local_date": "2026-12-08", "weekday": "Tuesday", "local_time": "03:00", "time_zone": "UTC",
     }
 
@@ -537,24 +537,26 @@ def test_a_line_about_the_person_is_checked_against_the_turn():
 
 
 def test_the_turn_keeps_the_persons_display_name_for_every_attempt(harness):
-    print("Testing where the person's display name is kept...")
+    print("Testing where the person's display name and the turn's start are kept...")
     route = _source("route_backend_orchestration.py")
     captured = route[route.index("request_time_zone = validated_request_time_zone"):]
     captured = captured[:captured.index("prior_elicitation")]
     assert "turn_context['user_display_name'] = user_display_name" in captured
     restore = route[route.index("def _restore_turn_selections("):route.index("def _regeneration_input_fingerprint(")]
-    assert "'user_display_name'" in restore
+    assert "'user_display_name'" in restore and "'turn_started_at'" in restore
     editing = importlib.import_module("functions_orchestration_plan_editing")
     revisions = importlib.import_module("functions_orchestration_plan_revisions")
-    assert "user_display_name" in editing.TURN_CONTEXT_FIELDS
-    assert "user_display_name" in revisions._OPTIONAL_TURN_FIELDS
+    assert {"user_display_name", "turn_started_at"} <= set(editing.TURN_CONTEXT_FIELDS)
+    assert {"user_display_name", "turn_started_at"} <= set(revisions._OPTIONAL_TURN_FIELDS)
 
     harness.create(user_display_name=PERSON, time_zone="America/New_York")
     stored = harness.read()
     assert stored["user_display_name"] == PERSON
     execution = harness.prepare()
     assert execution.context.user_display_name == PERSON
-    assert execution.context.attempt_created_at == stored["created_at"]
+    # The turn began when its first attempt was created.
+    assert stored["turn_started_at"] == stored["created_at"]
+    assert execution.context.turn_started_at == stored["turn_started_at"]
     print("Test passed!")
 
 

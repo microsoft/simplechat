@@ -492,7 +492,7 @@ class RunContext:
         workflow_planning=None,
         time_zone=None,
         user_display_name=None,
-        attempt_created_at=None,
+        turn_started_at=None,
         attempt_root_run_id=None,
         signed_in_session=False,
         conversation_send_plan_revision=0,
@@ -562,15 +562,15 @@ class RunContext:
         # 1.0.6); it is None when the request carried none.
         self.workflow_planning = deepcopy(workflow_planning) if isinstance(workflow_planning, dict) else None
         self.time_zone = time_zone if isinstance(time_zone, str) and time_zone else None
-        # The person's display name as the turn's request carried it, and when this attempt was
-        # created. The answer check is given both, with the local date and time in the turn's
+        # The person's display name as the turn's request carried it, and when the turn began (its
+        # first attempt's creation, the same on every attempt). The answer check is given both, with the local date and time in the turn's
         # zone, as the turn's own context (from 1.0.132). Never logged.
         self.user_display_name = (
             user_display_name.strip()[:200] if isinstance(user_display_name, str) and user_display_name.strip()
             else None
         )
-        self.attempt_created_at = (
-            attempt_created_at if isinstance(attempt_created_at, str) and attempt_created_at else None
+        self.turn_started_at = (
+            turn_started_at if isinstance(turn_started_at, str) and turn_started_at else None
         )
 
         self.invoke_prompt = invoke_prompt

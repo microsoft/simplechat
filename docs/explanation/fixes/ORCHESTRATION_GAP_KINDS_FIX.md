@@ -222,8 +222,14 @@ characters). It is carried by:
 - plan edits;
 - restored selections.
 
-`RunContext` gains `user_display_name`, and `attempt_created_at`, which is the run's
-`created_at`. The display name is never logged.
+The run record also keeps `turn_started_at`: the first attempt's creation, which every later
+attempt, revision and edit of the turn keeps. `RunContext` gains `user_display_name` and
+`turn_started_at`. The display name is never logged.
+
+The time is the turn's, not the attempt's. With each attempt's own creation time, an attempt
+the server started in a later minute changed the check's evidence, so the check an earlier
+attempt saved was not resumed and was asked again from the start. CI found this in
+`test_orchestration_one_turn.py`, where the second attempt ran out of scripted replies.
 
 The piece is not a source the answer was written from. An answer written only from the person's
 message keeps the rule that delivers it when its check cannot finish: `turn_context` is allowed

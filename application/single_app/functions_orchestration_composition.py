@@ -812,8 +812,9 @@ def _turn_context_piece(context):
     """The turn's own context, a source the answer check is given (from 1.0.132).
 
     The person the answer is written for, by their display name, and the local date, weekday,
-    time and time zone of the attempt, from when its run was created, so the piece is the same
-    every time the attempt's answer is checked. In run 20 (USFS-08) a line naming who an answer
+    time and time zone of when the turn began (its first attempt's creation, which every later
+    attempt keeps), so the piece is the same every time the turn's answer is checked, and a later
+    attempt can resume the check an earlier one saved. In run 20 (USFS-08) a line naming who an answer
     was prepared for was checked against the sources, which know nothing of the person, and was
     reported as not supported. Empty when the run holds neither.
     """
@@ -821,7 +822,7 @@ def _turn_context_piece(context):
     name = getattr(context, 'user_display_name', None)
     if isinstance(name, str) and name:
         piece['person'] = name
-    created = getattr(context, 'attempt_created_at', None)
+    created = getattr(context, 'turn_started_at', None)
     try:
         moment = datetime.fromisoformat(created.replace('Z', '+00:00')) if isinstance(created, str) else None
     except ValueError:

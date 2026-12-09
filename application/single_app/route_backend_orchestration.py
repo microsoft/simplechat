@@ -1243,7 +1243,7 @@ def _restore_turn_selections(context, previous):
     for key in (
         'user_message_id', 'user_message_fingerprint', 'seeds', 'original_seeds',
         'answered_questions', 'prompt_selection', 'memory_audience', 'memory_scope', 'time_zone',
-        'user_display_name',
+        'user_display_name', 'turn_started_at',
     ):
         if key in previous:
             context[key] = deepcopy(previous[key])

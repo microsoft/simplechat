@@ -1082,10 +1082,10 @@ class HarnessExecution:
             # The turn's zone on every turn: Microsoft 365 times are shown and bounded in it (from
             # 1.0.6; before, only while a workflow proposal or results feature was on).
             **workflow_run_options(workflow_planning, self.record.get("time_zone")),
-            # The person and when this attempt began, which the answer check is given as the
-            # turn's own context (from 1.0.132).
+            # The person and when the turn began, which the answer check is given as the turn's
+            # own context (from 1.0.132).
             user_display_name=self.record.get("user_display_name"),
-            attempt_created_at=self.record.get("created_at"),
+            turn_started_at=self.record.get("turn_started_at"),
         )
         self._bind_public_chat_scope(self.context, conversation_id)
         self.context.read_conversation_messages = lambda: _conversation_context(
@@ -1331,7 +1331,7 @@ class HarnessExecution:
             task_results={name: TaskResult.from_dict(value) for name, value in tasks.items()},
             execution_deadline_at=self.record["execution_deadline_at"],
             user_display_name=self.record.get("user_display_name"),
-            attempt_created_at=self.record.get("created_at"),
+            turn_started_at=self.record.get("turn_started_at"),
         )
         self._bind_public_chat_scope(self.context, conversation_id)
         self.context.pending_results = deepcopy(pending)

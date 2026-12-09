@@ -17,7 +17,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **The Claim Check No Longer Checks Citation Markers Or Lines About The Person**
     *   In run 20 a citation marker that closed one sentence began the next part of the answer and was checked as a claim (OIG-08). The line saying who a review was prepared for was checked against the sources and left unconfirmed (USFS-08).
     *   The server's own citation markers are now found as the exact strings it built for the answer's inputs, never by a pattern, and are left out of every part.
-    *   The turn's context is a piece of evidence for every claim: the person's display name and their local date, time and time zone. The display name is never logged.
+    *   The turn's context is a piece of evidence for every claim: the person's display name and their local date, time and time zone when the turn began. Every attempt of the turn keeps that time, so a later attempt resumes the check an earlier one saved. The display name is never logged.
     *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_GAP_KINDS_FIX.md`, `test_orchestration_gap_kinds.py`)
 
 ### **(v1.0.131)**

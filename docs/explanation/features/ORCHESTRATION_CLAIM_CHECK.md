@@ -169,7 +169,9 @@ From 1.0.132 every claim is also asked with the turn's context, the piece `turn_
 holds:
 
 - the person's display name;
-- the local date, weekday and time when the attempt was created, in the turn's time zone;
+- the local date, weekday and time when the turn began (its first attempt's creation, which
+  every later attempt keeps, so a later attempt resumes the check an earlier one saved), in the
+  turn's time zone;
 - the time zone.
 
 A statement about the person or about when they asked is supported or contradicted by it. The

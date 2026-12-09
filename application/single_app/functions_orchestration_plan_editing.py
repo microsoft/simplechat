@@ -72,7 +72,7 @@ TURN_CONTEXT_FIELDS = (
     'planning_token_usage', 'prompt_selection', 'edit_user_urls',
     'reasoning_adjustments', 'memory_audience', 'memory_scope',
     'planner_contract_version', 'result_aliases', 'time_zone', 'workflow_planning',
-    'web_search_request', 'user_display_name',
+    'web_search_request', 'user_display_name', 'turn_started_at',
 )
 
 
