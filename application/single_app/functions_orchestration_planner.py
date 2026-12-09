@@ -46,6 +46,7 @@ from config import cognitive_services_scope
 from functions_action_manifest import is_document_search_action
 from functions_appinsights import exception_log_fields, is_debug_enabled, log_event, workflow_log_context
 from functions_document_analysis_results import narrative_analysis_options
+from functions_gap_loop import CANNOT_BE_FILLED_REASONS, GAP_REPLY_CANNOT_BE_FILLED
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_context import (
     conversation_reference_messages, exact_requested_source_matches, resolve_elicitation_candidates,
@@ -376,7 +377,25 @@ deliverables. The request, the sources and the offered capabilities are unchange
   reply that each was not delivered.
 - An answer states only what a step result it reads establishes. Where a result the answer
   was to rest on does not exist, the answer says so.
-- Return one JSON plan. Do not return an elicitation or a message.
+- Return one JSON plan, or the cannot_be_filled reply where plan_revision.gap allows it. Do
+  not return an elicitation or a message.
+"""
+
+# What a planner revising at a gap is told besides (from 1.0.145; functions_gap_loop): the
+# object that holds the gap, and the two replies the server accepts. The gap itself is data in
+# plan_revision.gap; nothing here names a fault.
+GAP_REVISION_INSTRUCTIONS = """
+plan_revision.gap is present. Its answer step prepared an answer, and the answer's check says
+the answer met each requirement listed there only by stating that what was gathered does not
+hold it. approved_plan shows what each step read, and completed_steps what each returned.
+Decide whether a gather this request may run can fill those gaps, and reply with exactly one of:
+- kind "plan": a plan whose steps to run now include at least one step of role gather that is
+  not a completed step again, such as another query, another source, or a deeper read of a
+  source already read, and the answer step again after it, reading what it read and what the
+  new steps return.
+- {"kind": "cannot_be_filled", "reason": "<one of plan_revision.gap.cannot_be_filled_reasons>"}
+  when no such gather can fill them. The prepared answer is then delivered as it stands, with
+  the gaps stated.
 """
 
 # Appended to the system prompt only when the request offers "workflow_planning", so a request
@@ -1097,7 +1116,9 @@ def build_planner_messages(
             ) + (
                 '\n\n' + PLAN_EDIT_INSTRUCTIONS if edit_context is not None else ''
             ) + (
-                '\n\n' + PLAN_REVISION_INSTRUCTIONS if revision_context is not None else ''
+                '\n\n' + PLAN_REVISION_INSTRUCTIONS + (
+                    GAP_REVISION_INSTRUCTIONS if isinstance(revision_context, dict) and revision_context.get('gap') else ''
+                ) if revision_context is not None else ''
             ) + workflow_instructions,
         },
         {'role': 'user', 'content': user_content},
@@ -1819,7 +1840,9 @@ def _plan_repair_guidance(error, *, handoff_present=False):
     if (getattr(error, 'diagnostics', None) or {}).get('successor_rule'):
         return (
             f'The server rejected that revision ({error.rule}): {error}\n'
-            'Return the complete corrected plan as one JSON object for the same request.'
+            'Return the complete corrected plan as one JSON object for the same request'
+            # A plan given for a gap may give way to the reply that no gather can fill it (1.0.145).
+            + (', or the cannot_be_filled reply.' if error.rule == 'no_new_gather_step' else '.')
         )
     steer = ''
     if handoff_present and getattr(error, 'rule', None) == 'missing_final_response':
@@ -2739,7 +2762,13 @@ def plan_request(
         parsed.pop('source_coverage', None)
 
         kind = str(parsed.get('kind') or ('plan' if isinstance(parsed.get('steps'), list) else '')).strip().lower()
-        if kind not in ('plan', 'elicitation') and not (edit_context is not None and kind == 'message'):
+        # A planner deciding about a gap an answer states may reply that no gather can fill it
+        # (from 1.0.145; functions_gap_loop). No other request accepts that reply.
+        gap_open = successor is not None and getattr(successor, 'gap', None) is not None
+        if (
+            kind not in ('plan', 'elicitation') and not (edit_context is not None and kind == 'message')
+            and not (gap_open and kind == GAP_REPLY_CANNOT_BE_FILLED)
+        ):
             guidance = (
                 'The response kind is unsupported. Return one complete JSON plan, or an '
                 'allowed elicitation, for the unchanged request and authorized selections.'
@@ -2750,6 +2779,26 @@ def plan_request(
                 )
                 continue
             return _failure('invalid_planner_response_kind')
+        if gap_open and kind == GAP_REPLY_CANNOT_BE_FILLED:
+            reason = parsed.get('reason')
+            if reason not in CANNOT_BE_FILLED_REASONS:
+                guidance = (
+                    'A cannot_be_filled reply gives one reason from plan_revision.gap.cannot_be_filled_reasons ('
+                    + ', '.join(CANNOT_BE_FILLED_REASONS) + '). Return {"kind": "cannot_be_filled", '
+                    '"reason": "<one of them>"}, or a plan that gathers again.'
+                )
+                if _correctable(guidance, 'cannot_be_filled_reason_invalid'):
+                    messages = _protocol_correction_messages(
+                        'cannot_be_filled_reason_invalid', guidance, 'plan_protocol', attempt, reply,
+                    )
+                    continue
+                return _failure('cannot_be_filled_reason_invalid', stage='plan_protocol', attempt=attempt)
+            _ended(GAP_REPLY_CANNOT_BE_FILLED, rule=reason)
+            return GAP_REPLY_CANNOT_BE_FILLED, {
+                'reason': reason,
+                'reasoning_adjustments': reasoning_metadata.get('reasoning_adjustments', []),
+                **({'token_usage': dict(token_usage)} if usage_seen else {}),
+            }
 
         if edit_context is not None:
             if kind == 'message':

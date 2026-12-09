@@ -6,7 +6,7 @@ The revision store owns concurrency and publication. This module prepares the sc
 request, reuses the planner and source authorization boundaries, and never executes work
 or writes conversation messages.
 
-Version: 0.261.140
+Version: 1.0.145
 """
 
 import json
@@ -14,6 +14,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 
 from functions_assist_references import REQUEST_REFERENCE_LIMIT
+from functions_gap_loop import GAP_REPLY_CANNOT_BE_FILLED
 import functions_conversation_reference_runtime as _conversation_reference_runtime
 from functions_conversation_references import (
     ConversationReferenceError,
@@ -824,6 +825,9 @@ def build_plan_edit_outcome(
         document.get('reasoning_adjustments'),
     )
     if revising:
+        if kind == GAP_REPLY_CANNOT_BE_FILLED and getattr(successor, 'gap', None) is not None:
+            # The planner's word that no gather can fill the gap it was asked about (1.0.145).
+            return {'kind': kind, 'reason': document['reason'], 'turn_context': context}
         if kind != 'plan':
             raise PlanRevisionError('A revision is a plan.', code='plan_changed')
         return {'kind': 'plan', 'document': document, 'turn_context': context, 'origin': 'ai'}

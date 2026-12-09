@@ -22,7 +22,7 @@ turn in one place.
 
 The loop is off unless ``enable_chat_orchestration_reactive_loop`` is set.
 
-Version: 1.0.96
+Version: 1.0.145
 Implemented in: 0.261.457
 """
 
@@ -33,7 +33,7 @@ from functions_appinsights import log_event, workflow_log_context
 from functions_claim_check import GAP_INFORMATION, GAP_PERSON
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, ROLE_GATHER, approval_floor_capability_ids,
-    external_effect_capability_ids, get_capability, public_web_capability_ids,
+    external_effect_capability_ids, get_capability,
 )
 from functions_orchestration_schema import ANSWER_STATES_GAP_CODE, failure_is_transient
 from functions_orchestration_turn_ledger import ledger_of
@@ -66,6 +66,9 @@ GATHER_AGAIN_NOT_FIRST_ATTEMPT = 'not_first_attempt'
 GATHER_AGAIN_NO_ROUNDS = 'no_rounds'
 GATHER_AGAIN_ACTING_STEP = 'acting_step'
 GATHER_AGAIN_NO_GATHER_STEP = 'no_gather_step'
+# A step runs after the answer step without reading what it writes (from 1.0.145). The planner
+# is asked while the answer step runs, so what the attempt completes must be known then.
+GATHER_AGAIN_STEP_AFTER_ANSWER = 'step_after_answer'
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'
@@ -162,7 +165,17 @@ def gather_again_enabled(settings):
     )
 
 
-def gather_again_decision(settings, steps, *, attempt_index, followed):
+def _reads(step_id, by_id, seen=None):
+    """The steps one step reads, directly or through the steps it reads."""
+    seen = set() if seen is None else seen
+    for dependency in (by_id.get(step_id) or {}).get('depends_on') or ():
+        if isinstance(dependency, str) and dependency not in seen:
+            seen.add(dependency)
+            _reads(dependency, by_id, seen)
+    return seen
+
+
+def gather_again_decision(settings, steps, *, attempt_index, followed, final_step_id=None, gap_round=None):
     """Why this attempt may not hold an answer that states a gap, or None when it may.
 
     Every condition is a fact the server holds before the answer step runs, and each has its
@@ -171,21 +184,27 @@ def gather_again_decision(settings, steps, *, attempt_index, followed):
     - ``setting_off``: the setting is off, or the loop or the planner's revision it needs.
     - ``not_followed``: the server does not follow this attempt when it ends. An attempt
       nothing follows, such as one the scheduler resumed, delivers its answer as it always did.
-    - ``not_first_attempt``: the planner is asked once per turn, after its first attempt.
-    - ``no_rounds``: no further attempt is allowed (``chat_orchestration_max_recovery_rounds``).
+    - ``not_first_attempt``: a later attempt that does not run a round of the gap loop
+      (``gap_round``; from 1.0.145), such as a retry after another failure. Before 1.0.145 the
+      planner was asked once per turn, and every later attempt delivered its answer.
+    - ``no_rounds``: no further attempt is allowed (``chat_orchestration_max_recovery_rounds``):
+      the attempt that would follow this one is past the round limit.
     - ``acting_step``: a step of the plan acts outside the conversation or needs the person to
       start it. The server never starts such a step again by itself, and an attempt it could
       not follow would leave the held answer undelivered.
     - ``no_gather_step``: the plan has no step that gathers, so a revised plan has nothing it
       may gather with. A plan whose only reads are analyses is one.
+    - ``step_after_answer``: a step after the answer step (``final_step_id``) does not read it
+      (from 1.0.145). The planner decides while the answer step runs, so every step the attempt
+      completes has to have run by then.
     """
     if not gather_again_enabled(settings):
         return GATHER_AGAIN_SETTING_OFF
     if followed is not True:
         return GATHER_AGAIN_NOT_FOLLOWED
-    if attempt_index != 1:
+    if attempt_index != 1 and not isinstance(gap_round, dict):
         return GATHER_AGAIN_NOT_FIRST_ATTEMPT
-    if round_limit(settings) < 1:
+    if int(attempt_index or 1) > round_limit(settings):
         return GATHER_AGAIN_NO_ROUNDS
     enabled = [step for step in steps or () if isinstance(step, dict) and step.get('enabled', True)]
     acting = external_effect_capability_ids() | approval_floor_capability_ids()
@@ -193,6 +212,14 @@ def gather_again_decision(settings, steps, *, attempt_index, followed):
         return GATHER_AGAIN_ACTING_STEP
     if not any(step.get('role') == ROLE_GATHER for step in enabled):
         return GATHER_AGAIN_NO_GATHER_STEP
+    order = [step.get('step_id') for step in enabled]
+    if final_step_id in order:
+        by_id = {step.get('step_id'): step for step in enabled}
+        if any(
+            final_step_id not in _reads(step_id, by_id)
+            for step_id in order[order.index(final_step_id) + 1:]
+        ):
+            return GATHER_AGAIN_STEP_AFTER_ANSWER
     return None
 
 
@@ -204,74 +231,32 @@ def answer_is_held(context, step):
     )
 
 
-# Why an answer that states a gap is delivered without gathering again, from what would fill
-# each gap it states (``gap_kinds``; from 1.0.132). In run 20 every one of 14 held answers
-# gathered again, three closed their gap, and a held turn took a median of 503 s:
-# - ``nothing_new_to_gather``: a source could fill the gap, and the attempt left no source
-#   unread: no document the person selected that its plan does not read, and no web when its
-#   plan read none of it and the turn may. Another gather reads what was read.
+# Why an answer that states a gap is delivered without asking the planner, from what would fill
+# each gap it states (``gap_kinds``; from 1.0.132):
 # - ``person_only``: only the person can supply what is missing, such as their own location.
 # - ``deliverable_made_by_its_step``: what is missing is a chart, diagram, image or file. The
 #   step that makes it does: a render step runs once the answer is delivered (holding the answer
 #   skipped it), and a missing chart is drawn again by the answer's own finalization.
-GAP_NOT_HELD_NOTHING_NEW = 'nothing_new_to_gather'
+# A gap another gather could fill is the planner's to decide (functions_gap_loop; from 1.0.145).
+# From 1.0.132 until 1.0.145 the server decided it instead: ``nothing_new_to_gather`` when the
+# attempt had left no selected document and no web capability unused.
 GAP_NOT_HELD_PERSON_ONLY = 'person_only'
 GAP_NOT_HELD_DELIVERABLE = 'deliverable_made_by_its_step'
-# What another gather could read that this attempt's plan does not (from 1.0.132), as the
-# executor records it before the answer step runs (``gather_again_new``).
-NEW_SOURCES = 'unread_sources'
-NEW_CAPABILITIES = 'unused_capabilities'
 
 
-def gather_again_new(steps, *, selected_document_ids=(), read_document_ids=(), available_capability_ids=()):
-    """What another gather could read that this attempt's plan does not (from 1.0.132).
-
-    A source the attempt left unread, never another way to read one it read:
-
-    - ``unread_sources``: the documents the person selected for the turn that the plan does not
-      read (``read_document_ids``).
-    - ``unused_capabilities``: when no enabled step of the plan reads the public web, the
-      capabilities that do (``public_web_capability_ids``) and that this turn may use
-      (``available_capability_ids``, resolved for the turn as the planner's are). A plan that
-      read the web has read that source: another query of it, or a deeper read, is not new.
-
-    Not counted: documents the person did not select, which the server's candidate probe
-    searched for the planner when none was named; capabilities that read no source of the
-    question, such as conversation search or document inspection, which every turn is
-    offered; and capabilities that act. Facts the server holds before the answer step runs,
-    never read from the answer.
-    """
-    used = {
-        step.get('capability_id') for step in steps or ()
-        if isinstance(step, dict) and step.get('enabled', True)
-    }
-    read = {value for value in read_document_ids or () if isinstance(value, str)}
-    web = public_web_capability_ids()
-    return {
-        NEW_SOURCES: sorted({
-            value for value in selected_document_ids or () if isinstance(value, str) and value not in read
-        }),
-        NEW_CAPABILITIES: [] if used & web else sorted({
-            value for value in available_capability_ids or () if value in web
-        }),
-    }
-
-
-def gap_not_held_reason(stated_gaps, new):
-    """Why an answer stating ``stated_gaps`` is delivered without gathering again, or None to hold it.
+def gap_not_held_reason(stated_gaps):
+    """Why an answer stating ``stated_gaps`` is delivered without asking the planner, or None to ask.
 
     Decided from what would fill each gap (``gap_kinds``; from 1.0.132). A gap a source could
-    fill holds the answer only while there is something new to gather (``new``, from
-    ``gather_again_new``); without it the answer is delivered at once with the gap stated
-    (``nothing_new_to_gather``). A gap only the person can fill (``person_only``) and a missing
-    chart, diagram, image or file (``deliverable_made_by_its_step``) never hold it: gathering
-    again fills neither. A stated gap saved before 1.0.132 has no kinds and is read as
-    ``information_missing`` (``stated_gap_requirements``).
+    fill (``information_missing``) is the planner's to decide (from 1.0.145). A gap only the
+    person can fill (``person_only``) and a missing chart, diagram, image or file
+    (``deliverable_made_by_its_step``) never hold the answer: gathering again fills neither. A
+    stated gap saved before 1.0.132 has no kinds and is read as ``information_missing``
+    (``stated_gap_requirements``).
     """
     kinds = {kind for gap in stated_gaps or () for kind in gap.get('gap_kinds') or (GAP_INFORMATION,)}
     if GAP_INFORMATION in kinds:
-        new = new if isinstance(new, dict) else {}
-        return None if new.get(NEW_SOURCES) or new.get(NEW_CAPABILITIES) else GAP_NOT_HELD_NOTHING_NEW
+        return None
     if GAP_PERSON in kinds:
         return GAP_NOT_HELD_PERSON_ONLY
     return GAP_NOT_HELD_DELIVERABLE
@@ -398,13 +383,11 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         return None, OUTCOME_NEEDS_APPROVAL
     may_revise = plan_revision_enabled(settings) and recovery.get('can_revise_plan') is True
     if revised:
+        # A held answer's attempt ends with the planner's plan that gathers again already
+        # accepted (functions_gap_loop; from 1.0.145): the planner decided while the answer
+        # step waited. An attempt that holds one without such a plan is followed as any other,
+        # by the same plan again, which delivers the held answer from its saved check.
         kind, recovery_id = 'available_information', RECOVERY_REVISE_PLAN
-    elif may_revise and answer_held(record):
-        # The attempt holds an answer that states a gap in what was gathered (from
-        # 0.261.555). The planner is asked first for a plan that gathers more. Once it has
-        # been asked, with or without a plan accepted, this is no longer chosen: the same
-        # plan again then delivers the held answer.
-        kind, recovery_id = 'revise_plan', RECOVERY_REVISE_PLAN
     elif recovery.get('eligible') is True:
         kind, recovery_id = 'retry', RECOVERY_CONTINUE_ATTEMPT
     elif recovery.get('can_use_available_information') is True:
