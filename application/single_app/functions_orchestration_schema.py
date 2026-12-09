@@ -2364,7 +2364,7 @@ def named_workflow_unread_sources(plan, seeds=None, workflow_planning=None, resu
 
     A compose step that names a saved workflow in ``workflows`` answers from what that workflow
     does. When the workflow reads documents this turn selected, the answer shows them only if the
-    step, or a step whose result it reads, reads them too (from 1.0.113). Before, the person chose
+    step, or a step whose result it reads, reads them too (from 1.0.133). Before, the person chose
     their saved daily briefing and was told what it does, without the briefing read from the
     eight sources it uses (run 20, FAA-10). The workflow's documents come from the server-side
     handle record, never from the plan. Returns ``[{'step', 'workflow', 'document_ids'}]`` in
@@ -2421,7 +2421,7 @@ def validate_plan_requirements(
     ``workflow_planning`` is the request's server-side workflow planning context. With it, an
     answer that names a saved workflow must be given the selected sources that workflow reads
     (``named_workflow_sources_unread``), whether or not unused sources otherwise stand: they are
-    what the answer is about, not an optional extra read (from 1.0.113).
+    what the answer is about, not an optional extra read (from 1.0.133).
     """
     seeds = seeds or {}
     if not allow_changes:

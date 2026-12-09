@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.113)**
+### **(v1.0.133)**
 
 #### Bug Fixes
 
@@ -11,6 +11,94 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The workflow catalog keeps, on the server only, the documents each saved workflow reads. A plan whose answer names a saved workflow without reading the selected documents that workflow uses is returned to the planner with a typed finding that lists them.
     *   Nothing starts, creates, changes or schedules the workflow. Choosing "create new", answers that name no saved workflow, and plans you edit are checked as before.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `ORCHESTRATION_EXISTING_WORKFLOW_SELECTED_SOURCES_FIX.md`, `test_orchestration_existing_workflow_selected_sources.py`)
+
+### **(v1.0.132)**
+
+#### Bug Fixes
+
+*   **An Answer Is Held To Gather Again Only When Gathering Could Fill Its Gap**
+    *   In run 20, 14 answers that said something was not found were held for another gather, and 3 gaps closed. A held turn took a median of 503 s. Two of the useful second attempts made a missing chart (W-09) and a missing Word file (OWEB-02), which a search cannot make. One gap was where the person's exercise takes place (OWEB-06), which no source holds.
+    *   The answer check now gives each stated gap a kind: a missing deliverable, missing information, or something only the person can supply. A missing chart or file, and a gap only the person can fill, are delivered at once. The render step makes the file in the same attempt, and a chart the answer does not show is drawn again by the answer step alone.
+    *   For a gap only the person can fill, such as where they are, the reply carries a note that names what only they can give, so they can add it in their next message. No form is asked after a run.
+    *   Missing information is held only when the attempt left something new to read: a document the person selected that its plan did not read, or the web when its plan read none of it. Otherwise the answer is delivered at once with the gap stated. A plan that follows a held answer must read one of those. A new query over what was already read no longer counts. A plan that adds the web waits for the person's approval, as any wider plan does.
+    *   The record says why each such answer was not held: `nothing_new_to_gather`, `person_only` or `deliverable_made_by_its_step`.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_execution.py`, `functions_orchestration_composition.py`, `functions_orchestration_plan_successor.py`, `ORCHESTRATION_GAP_KINDS_FIX.md`, `test_orchestration_gap_kinds.py`)
+
+*   **The Claim Check No Longer Checks Citation Markers Or Lines About The Person**
+    *   In run 20 a citation marker that closed one sentence began the next part of the answer and was checked as a claim (OIG-08). The line saying who a review was prepared for was checked against the sources and left unconfirmed (USFS-08).
+    *   The server's own citation markers are now found as the exact strings it built for the answer's inputs, never by a pattern, and are left out of every part.
+    *   The turn's context is a piece of evidence for every claim: the person's display name and their local date, time and time zone when the turn began. Every attempt of the turn keeps that time, so a later attempt resumes the check an earlier one saved. The display name is never logged.
+    *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_GAP_KINDS_FIX.md`, `test_orchestration_gap_kinds.py`)
+
+### **(v1.0.131)**
+
+#### Bug Fixes
+
+*   **Classic Chat Web Search Sees Earlier Cited Sources And Follows Up Per Missing Item**
+    *   In run 20 (WEB-07), the user asked to stick to the faa.gov source used in the previous turn. The coverage check saw only the new search, accepted a different page, and the reply named the wrong regulation. The check now receives the web sources earlier replies cited, as typed items with an id, URL, title and turn. It can ask to read one of them again by its id. The read goes through URL Access with the same admin, role and domain policy as a pasted URL, and is offered only when URL Access is open to the user.
+    *   In run 20 (WEB-06), a question needed two figures and one combined follow-up search found neither. The check now lists each missing item with its own follow-up: a search for that item alone, a read of an earlier source, or none. At most two follow-ups run, one per missing item.
+    *   The not-found fact given to the reply model now lists only what the final check still names as missing. A first search that answers the question still runs no follow-up.
+    *   (Ref: `functions_web_search_coverage.py`, `route_backend_chats.py`, `CLASSIC_WEB_SEARCH_EARLIER_SOURCES_AND_TARGETED_FOLLOW_UPS_FIX.md`, `test_web_search_coverage_earlier_sources_and_targeted_follow_ups.py`)
+
+### **(v1.0.130)**
+
+#### Bug Fixes
+
+*   **An Agent's Attached CSV Is No Longer Followed By A False "Background Processing" Note**
+    *   In run 20 (NASA-02 turn 3) an agent named a one-row, five-column action result as its CSV, and the server attached the file. The reply still ended by saying the app "did not start background processing of the full dataset" and covered "only what fits in a single chat response". The keywords had nominated a background export, and the request check had withheld it, so the note was added although the turn delivered the complete file itself.
+    *   The request decision now records what a background run would have delivered: a complete export, an analysis of every row, or one result per row, and the formats the request named. A withheld run nominated only for an export is not reported when the reply has a complete attached file in one of those formats. Withheld analysis and per-row runs are still reported.
+    *   The owed-file outcome counts a file as made only when it is attached to the saved reply, as an artifact message or a workspace document. A selection or payload that did not become a file never counts, so the "no file was made" note fires. A queued background run is recorded as pending, and its hand-off names it.
+    *   (Ref: `functions_request_intent.py`, `route_backend_chats.py`, `AGENT_CSV_OWED_FILE_OUTCOME_FIX.md`, `test_agent_csv_named_rows_reach_message.py`)
+### **(v1.0.129)**
+
+#### Bug Fixes
+
+*   **The Answer Check No Longer Fails On Its Own Continuation Labels**
+    *   In run 20, the check of an answer claim by claim refused its own labeling reply 21 times because a part was labeled the rest of the part before it across a block. The one repair repeated the mistake, and three TRIB-11 runs ended with "I couldn't finish checking the prepared answer."
+    *   A list item's later lines, such as a formula after a line break, now belong to that item, as Markdown shows them. Before, the server put them in a paragraph of their own and refused a correct label.
+    *   The labels' response format offers "continuation" only to a part that can continue the one before it. A part that begins a paragraph, list item, heading or table cell cannot be labeled that way.
+    *   When a reply still breaks the rule, the check names every offending part, the part before it and both their blocks, and the one repair is given that list.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `COMPLETENESS_CONTINUATION_LABELS_FIX.md`, `test_orchestration_continuation_labels.py`)
+
+### **(v1.0.128)**
+
+#### Bug Fixes
+
+*   **A Rate-Limit Burst No Longer Loses A Turn, A Check Or A Step**
+    *   Every model call now follows one wait policy. When the model service says to come back later (a rate limit or an outage), the call waits the time the service asked, or a minute for a limit, and tries again. It keeps trying while the waits fit in a three-minute budget per call site. Before, a call waited once and then failed.
+    *   In beta run 20, one two-minute burst of 429s lost a turn that was never planned, and ended an answer check as unavailable. Planning now waits inside its own stream: the page shows "The model service asked to wait; trying again in N seconds," and Cancel stops the wait.
+    *   This applies to planning, a step's retry in place, the answer check and its corrections, and classic chat's answer. A wait longer than a step has left is not started. A request the service rejected is never retried.
+    *   (Ref: `functions_orchestration_model_failures.py`, `functions_orchestration_executor.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `functions_task_completeness.py`, `PROVIDER_WAIT_BUDGET_FIX.md`, `test_orchestration_run20_provider_wait_budget.py`)
+
+### **(v1.0.127)**
+
+#### Bug Fixes
+
+*   **An Agent's Own Sources Are Seen Again, So It Searches Before It Asks**
+    *   In run 20 (AGT-01, AGT-06), an agent with a Document Search action and a read-only Yamcs action asked the person for a handbook its Document Search could read. The check that returns `knowledge_not_consulted` to such an agent never fired.
+    *   The check found an agent's actions through each kernel function's bound plugin instance. The action-usage and invocation-logging wrappers that the loader puts on every configured action have no bound instance, so the agent appeared to have no read sources, and its turn context listed no attached actions. This applied to personal, group and global actions alike.
+    *   Each action is now recorded with its trusted manifest when it is registered. The agent's read sources and scope are read from that record, the same way for every origin. A question or reply written before the agent consults its sources now goes back to it with `knowledge_not_consulted`.
+    *   (Ref: `action_bound_registry.py`, `action_runtime_contracts.py`, `functions_agent_turn_scope.py`, `test_agent_sources_loaded_actions.py`, `AGENT_SOURCES_FROM_REGISTERED_ACTIONS_FIX.md`)
+
+### **(v1.0.126)**
+
+#### Bug Fixes
+
+*   **The Python Staging Smoke Test Drives The Modern Interface Too**
+    *   With the terms pin recomputed from the Modern page's text, the Node staging smoke test passed end to end. The workflow's next step, the Python smoke test, then failed: it still opened the classic `/chats` page and looked for `#user-input`.
+    *   `ui_tests/staging_auth.py` and `ui_tests/test_staging_chat_smoke.py` now match their Node counterparts from 1.0.116: the same terms pages, the same pin and guards, and the same Modern chat steps.
+    *   (Ref: `staging_auth.py`, `test_staging_chat_smoke.py`, `test_staging_terms_onboarding.py`, `test_staging_ui_cicd_workflow.py`, `STAGING_SMOKE_TEST_MODERN_INTERFACE_FIX.md`)
+
+### **(v1.0.116)**
+
+#### Bug Fixes
+
+*   **The Staging Smoke Test Drives The Modern Interface**
+    *   The Staging UI smoke test failed on every run since 1.0 made the Modern interface the default. It looked for the Terms of Use only at `/terms-of-use`, once, while the Modern interface opens them at `/v2/terms-of-use` after it loads, and its chat selectors exist only in the classic interface.
+    *   The test now opens the Modern chat page, waits for the terms or the composer, accepts the pinned terms on either interface's page, sends its prompt and waits for the model's unique marker as the whole reply.
+    *   The terms pin still guards consent: the Modern pages show the terms as plain text rather than rendered Markdown, so the pin may need to be recomputed from the Modern text.
+    *   (Ref: `staging-auth.js`, `staging-chat-smoke.spec.js`, `test_staging_terms_onboarding.mjs`, `test_staging_ui_cicd_workflow.py`, `STAGING_SMOKE_TEST_MODERN_INTERFACE_FIX.md`)
+
 ### **(v1.0.106)**
 
 #### Bug Fixes

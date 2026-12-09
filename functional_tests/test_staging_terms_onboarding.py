@@ -1,8 +1,9 @@
 # test_staging_terms_onboarding.py
 """Verify pinned, CI-only staging onboarding without bypassing consent changes.
 
-Version: 0.261.402
+Version: 1.0.126
 Implemented in: 0.261.401
+Modern interface terms pages added in: 1.0.126
 """
 
 import hashlib
@@ -11,6 +12,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -73,7 +75,13 @@ class Page:
         return self.active_content
 
     def get_by_role(self, role, **kwargs):
+        assert urlsplit(self.url).path == "/terms-of-use"
         assert role == "button" and kwargs == {"name": "Accept and continue", "exact": True}
+        return self
+
+    def get_by_test_id(self, test_id):
+        assert urlsplit(self.url).path == "/v2/terms-of-use"
+        assert test_id in {"v2-terms-of-use-message", "v2-terms-accept"}
         return self
 
     def click(self):
@@ -92,6 +100,40 @@ def test_current_reviewed_content_is_accepted_in_ci_only():
     assert completed is True
     assert page.clicks == 1
     assert page.url == BASE_URL + "/chats"
+
+
+def test_modern_interface_terms_page_is_accepted_with_the_same_pin():
+    page = Page(path="/v2/terms-of-use", text="  Reviewed \n staging notice ")
+    page.destination = BASE_URL + "/v2/chat"
+    completed = AUTH.complete_staging_terms_onboarding(
+        page, BASE_URL, access_token="ci-test-token", terms_sha256=PIN,
+    )
+    assert completed is True
+    assert page.clicks == 1
+    assert page.url == BASE_URL + "/v2/chat"
+
+
+def test_changed_modern_interface_terms_never_reuse_previous_approval():
+    page = Page(path="/v2/terms-of-use", text="Different terms")
+    with pytest.raises(AssertionError, match="terms changed"):
+        AUTH.complete_staging_terms_onboarding(
+            page, BASE_URL, access_token="ci-test-token", terms_sha256=PIN,
+        )
+    assert page.clicks == 0
+
+
+def test_modern_interface_terms_page_still_needs_the_ci_identity():
+    page = Page(path="/v2/terms-of-use")
+    with pytest.raises(AssertionError, match="dedicated CI bearer identity"):
+        AUTH.complete_staging_terms_onboarding(page, BASE_URL, terms_sha256=PIN)
+    assert page.clicks == 0
+
+
+@pytest.mark.parametrize("path,expected", [
+    ("/terms-of-use", True), ("/v2/terms-of-use", True), ("/v2/chat", False), ("/v2/terms-of-use/extra", False),
+])
+def test_only_known_terms_paths_are_terms_pages(path, expected):
+    assert AUTH.is_staging_terms_path(path) is expected
 
 
 def test_existing_onboarding_needs_no_pin_or_additional_consent():

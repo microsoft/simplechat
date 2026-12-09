@@ -1,4 +1,4 @@
-# Answer Naming a Saved Workflow Reads the Sources It Uses Fix - Version 1.0.113
+# Answer Naming a Saved Workflow Reads the Sources It Uses Fix - Version 1.0.133
 
 ## Issue and root cause
 
@@ -25,7 +25,7 @@ sources the answer was about.
 The saved workflow names its documents in its shared reference inputs. Here those were exactly
 the eight sources the person selected.
 
-**Fixed in version: 1.0.113**, recorded in `application/single_app/config.py`.
+**Fixed in version: 1.0.133**, recorded in `application/single_app/config.py`.
 
 ## Technical details
 

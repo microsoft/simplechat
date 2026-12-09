@@ -933,12 +933,12 @@ def _workflow_source_keys(workflow):
 
 # Placeholder a File Sync workflow's document action holds for the document each run syncs.
 _DYNAMIC_DOCUMENT_ID = '__dynamic_file_sync_document__'
-# The most document ids the server-only handle record keeps for one saved workflow (from 1.0.113).
+# The most document ids the server-only handle record keeps for one saved workflow (from 1.0.133).
 WORKFLOW_RECORD_MAX_DOCUMENTS = 100
 
 
 def _workflow_document_ids(workflow):
-    """The ids of the documents a saved workflow reads, as it is saved (from 1.0.113).
+    """The ids of the documents a saved workflow reads, as it is saved (from 1.0.133).
 
     Its shared reference inputs and each task's document action name them. Kept only in the
     server-side handle record, never in the planner-facing catalog: the plan check reads them to

@@ -1349,11 +1349,13 @@ def _normalize_request_resolution(parsed, valid_ids, *, has_answers=False):
 def resolve_conversation_request(
     user_message, snapshot, settings=None, answered_questions=None, planner_model=None,
     *, seeds=None, memory_context=None, selected_sources=None, previous_source_requests=None,
-    conversation_id=None, turn_id=None, ledger=None,
+    conversation_id=None, turn_id=None, ledger=None, provider_wait_notice=None, provider_wait_cancelled=None,
 ):
     """Resolve context before retrieval, using the captured model binding when supplied.
 
     ``ledger`` is the turn's ledger. Every call and every refused reply is recorded in it.
+    ``provider_wait_notice`` and ``provider_wait_cancelled`` are the page's waiting notice and
+    the person's cancellation while the model service is waited on, as for ``plan_request``.
     """
     message = str(user_message or '').strip()
     history = conversation_reference_messages(snapshot)
@@ -1437,8 +1439,8 @@ def resolve_conversation_request(
     for attempt in range(1, RESOLUTION_MAX_ATTEMPTS + 1):
         exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
         try:
-            # A rate limit or an outage on this call is waited out once, then the call is made
-            # again (from 1.0.89; run 18: FDA-11, OIG-04).
+            # A rate limit or an outage on this call is waited out, and the call made again,
+            # within the wait budget every model call shares (from 1.0.128; once from 1.0.89).
             reply, usage = call_after_provider_wait(
                 lambda: _call_planner(
                     client, deployment, names.outbound(messages),
@@ -1446,6 +1448,7 @@ def resolve_conversation_request(
                     require_complete_response=True,
                 ),
                 stage='request_resolution', extra={'attempt': attempt},
+                notice=provider_wait_notice, cancel_requested=provider_wait_cancelled,
             )
         except (APIError, PlannerError) as exc:
             reason = exc.reason if isinstance(exc, PlannerResponseError) else 'model_request_failed'
@@ -2014,6 +2017,8 @@ def plan_request(
     export_catalog=None,
     ledger=None,
     successor=None,
+    provider_wait_notice=None,
+    provider_wait_cancelled=None,
 ):
     """Produce a validated plan, or a question set, for one request.
 
@@ -2033,6 +2038,13 @@ def plan_request(
 
     ``ledger`` is the turn's ledger. The planner's calls, what it is told about each reply
     the server does not accept, and how planning ended are recorded in it.
+
+    ``provider_wait_notice(seconds)`` and ``provider_wait_cancelled()`` are given to the
+    planner's model call (from 1.0.128). Where the model service says to come back later, the
+    call is made again within the wait budget every model call shares
+    (``call_after_provider_wait``), the notice tells the page it is waiting, and the probe
+    stops the wait when the person cancels. Planning the turn waits inside its own stream,
+    so a limit no longer loses the turn (run 20: FAA-07).
 
     ``successor`` is a ``PlanRevision``: the request is for the plan that follows a failed
     attempt. The planner is given how that attempt ended, the server's part of the reply is
@@ -2579,15 +2591,16 @@ def plan_request(
     for attempt in range(1, PLAN_REPAIR_ATTEMPTS + 2):
         exchange.call(reply_budget=reply_tokens)
         try:
-            # A rate limit or an outage on this call is waited out once, then the call is made
-            # again (from 1.0.89; run 18: FDA-11, OIG-04). A second failure ends planning as
-            # before.
+            # A rate limit or an outage on this call is waited out, and the call made again,
+            # within the wait budget every model call shares (from 1.0.128; once from 1.0.89,
+            # run 18: FDA-11, OIG-04). A failure that outlasts the budget ends planning.
             reply, usage = call_after_provider_wait(
                 lambda: _call_planner(
                     client, deployment, names.outbound(messages), max_tokens=reply_tokens,
                     require_complete_response=True,
                 ),
                 stage='model_request', extra={**correlation, 'attempt': attempt, 'revision': revision},
+                notice=provider_wait_notice, cancel_requested=provider_wait_cancelled,
             )
         except (PlannerError, APIError, AzureError) as exc:
             if isinstance(exc, PlannerResponseError) and exc.finish_reason == 'length':

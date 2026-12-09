@@ -2,8 +2,8 @@
 # test_orchestration_existing_workflow_selected_sources.py
 """
 Functional test for an answer that names a saved workflow reading the sources that workflow uses.
-Version: 1.0.113
-Implemented in: 1.0.113
+Version: 1.0.133
+Implemented in: 1.0.133
 
 This test ensures that when the person chooses an existing saved workflow, the plan reads the
 selected sources that workflow uses, so the answer gives what the workflow produces from today's
@@ -13,7 +13,7 @@ the eight selected sources, returned the same plan, and that plan stood: the ans
 workflow and said it had read none of the selected sources. The same happened to the follow-up
 that asked to keep the day's weather snapshot with each run.
 
-From 1.0.113 the workflow catalog keeps, in its server-side handle record only, the ids of the
+From 1.0.133 the workflow catalog keeps, in its server-side handle record only, the ids of the
 documents each saved workflow reads (its shared reference inputs and its tasks' document
 actions). A compose step that names a saved workflow must read, itself or through the steps whose
 results it is given, the selected documents that workflow reads. A plan that does not is returned
@@ -165,7 +165,7 @@ def _plan(raw_steps):
 
 
 def test_version_includes_the_existing_workflow_sources():
-    assert_app_version_at_least("1.0.113")
+    assert_app_version_at_least("1.0.133")
 
 
 def test_the_handle_record_keeps_the_documents_a_workflow_reads(wf, planning):
@@ -228,7 +228,7 @@ def test_create_new_and_other_plans_are_checked_as_before(schema, planning):
     assert schema.named_workflow_unread_sources(proposal, seeds, planning) == []
     with pytest.raises(schema.PlanValidationError) as caught:
         schema.validate_plan_requirements(proposal, seeds, workflow_planning=planning)
-    # The same coverage refusal as before 1.0.113.
+    # The same coverage refusal as before 1.0.133.
     assert caught.value.rule == "selected_documents_missing"
     schema.validate_plan_requirements(proposal, seeds, unused_sources_stand=True, workflow_planning=planning)
 
