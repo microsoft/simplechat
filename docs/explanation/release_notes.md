@@ -27,6 +27,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Long URLs, file names and setting names wrap instead of widening the page. All 442 reader pages fit at 390 and 360 pixels wide.
     *   (Ref: `docs/assets/css/main.scss`, `docs/_layouts/page.html`, `test_docs_showcase_pages.py`, `test_docs_site_responsive.js`)
 
+### **(v1.0.135)**
+
+#### Bug Fixes
+
+*   **Classic Chat Replies Are Written To The Length The User Asks For**
+    *   In the beta test, a classic chat request for about 1,000 words got 1,388 words in run 20, up from 1,171 and 1,204 in the two runs before. Nothing turned the length into a fact or counted the reply.
+    *   One strict-schema model call now reads the requested length as `{unit, value, bound}` (words or characters; about, at most or at least). It runs in the background while the turn searches and builds its context. The reply model is told the target and the range the server accepts.
+    *   The server counts the reply, leaving out code blocks and bare markdown marks. A reply outside the range (±20% for "about") gets one revision pass that is given the count and the target. The server counts again and keeps the version nearer the range.
+    *   A streamed reply that is revised is replaced on the page by one `replace_content` event, and the saved message, the cited-source subsets and file exports all use the revised text. The message records what happened in `metadata.requested_length`.
+    *   Replies that ask for no length are unchanged. Each classic chat turn now makes one small extra call (about 250 tokens plus the message in, about 20 out).
+    *   (Ref: `functions_requested_length.py`, `route_backend_chats.py`, `CLASSIC_CHAT_REQUESTED_REPLY_LENGTH_FIX.md`, `test_chat_requested_length_revision.py`)
+
 ### **(v1.0.133)**
 
 #### Bug Fixes
