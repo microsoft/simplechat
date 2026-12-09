@@ -70,13 +70,16 @@ from functions_orchestration_output_wait import (
     STAGE_WAIT_STARTED, log_output_wait, read_output_wait_facts,
 )
 from functions_orchestration_final_attempt import attempt_is_final
-from functions_orchestration_progress import ProgressLedger, gather_again_decision
+from functions_orchestration_progress import (
+    ProgressLedger, gather_again_decision, gather_again_new,
+)
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
     CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN,
     DEPENDENCY_PLAN_CONTRACT_VERSION, admitted_export_pairs, approval_floor_capability_ids,
-    external_effect_capability_ids, get_capability, resolve_available_capability_ids,
+    external_effect_capability_ids, get_capability, public_web_capability_ids,
+    resolve_available_capability_ids,
 )
 from functions_orchestration_result_contracts import (
     InputBinding, PartialInputNotAcceptedError, ProducerIdentity, ResultContractError, ResultRef, TaskResult, digest,
@@ -488,6 +491,8 @@ class RunContext:
         export_catalog=None,
         workflow_planning=None,
         time_zone=None,
+        user_display_name=None,
+        turn_started_at=None,
         attempt_root_run_id=None,
         signed_in_session=False,
         conversation_send_plan_revision=0,
@@ -557,6 +562,16 @@ class RunContext:
         # 1.0.6); it is None when the request carried none.
         self.workflow_planning = deepcopy(workflow_planning) if isinstance(workflow_planning, dict) else None
         self.time_zone = time_zone if isinstance(time_zone, str) and time_zone else None
+        # The person's display name as the turn's request carried it, and when the turn began (its
+        # first attempt's creation, the same on every attempt). The answer check is given both, with the local date and time in the turn's
+        # zone, as the turn's own context (from 1.0.132). Never logged.
+        self.user_display_name = (
+            user_display_name.strip()[:200] if isinstance(user_display_name, str) and user_display_name.strip()
+            else None
+        )
+        self.turn_started_at = (
+            turn_started_at if isinstance(turn_started_at, str) and turn_started_at else None
+        )
 
         self.invoke_prompt = invoke_prompt
         self.planner_client = planner_client
@@ -1772,6 +1787,18 @@ def _execute_dependency_plan(
         followed=getattr(context, 'failure_followed', False),
     )
     context.gather_again_admitted = context.gather_again_reason is None
+    # What another gather could read that this plan does not: the selected documents it does not
+    # read, and the web when it reads none of it, resolved as the planner's capabilities are
+    # (from 1.0.132). An answer that states a gap a source could fill is held only when there is
+    # something here (functions_orchestration_progress.gap_not_held_reason).
+    context.gather_again_new = gather_again_new(
+        steps, selected_document_ids=context.selected_document_ids, read_document_ids=planned_ids,
+        available_capability_ids=resolve_available_capability_ids(
+            settings, allowed_ids=settings.get('chat_orchestration_enabled_capabilities'),
+            request_context=_dependency_request_context(context), candidate_ids=public_web_capability_ids(),
+            contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION, export_catalog=context.export_catalog,
+        ),
+    ) if context.gather_again_admitted else None
     # Whether no attempt follows this one by itself: its answer is then delivered with what its
     # check found stated, never lost to the check alone (from 1.0.85).
     context.final_attempt = attempt_is_final(settings, attempt_index=getattr(context, 'attempt_index', 1))
