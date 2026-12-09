@@ -28302,8 +28302,9 @@ def register_route_backend_chats(bp):
                                 )
 
                         # A request the provider said to make again later (a limit or an
-                        # outage) waits once, what the provider asked or a minute for a limit,
-                        # and is then made once more (from 1.0.98), as orchestration's model
+                        # outage) waits what the provider asked or a minute for a limit, and
+                        # is made again while the waits fit in the budget every model call
+                        # shares (from 1.0.128; once from 1.0.98), as orchestration's model
                         # calls are. Before, a limit that outlasted the SDK's own short retry
                         # ended the reply with no answer (run 19: WEB-01). The page is told it
                         # is waiting, and the stream's keep-alive holds the connection.

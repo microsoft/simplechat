@@ -65,7 +65,7 @@ from functions_orchestration_context import (
     resolve_elicitation_references,
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
-from functions_orchestration_model_failures import ModelProviderUnavailableError
+from functions_orchestration_model_failures import ModelProviderUnavailableError, ProviderWaitBudget
 from functions_orchestration_output_wait import (
     STAGE_WAIT_STARTED, log_output_wait, read_output_wait_facts,
 )
@@ -112,7 +112,6 @@ from functions_orchestration_schema import (
     failure_from_exception,
     failure_explanation,
     failure_is_transient,
-    transient_retry_wait_seconds,
     optional_input_producers,
     step_input_specs,
     plan_contract_version,
@@ -155,10 +154,11 @@ def _model_request_retry_admitted(step, result):
 
 
 def _should_retry_transient(step, result, step_cancel):
-    """Whether a failed step should get its single transient-failure retry.
+    """Whether a failed step may be retried in place after a transient failure.
 
-    A read-only step (``retry_on_transient``) gets it for any transient failure. Any other step
-    gets it when the failure was its own model request's (``_model_request_retry_admitted``).
+    A read-only step (``retry_on_transient``) may for any transient failure. Any other step
+    may when the failure was its own model request's (``_model_request_retry_admitted``). How
+    often is ``ProviderWaitBudget``'s to say.
     """
     capability = get_capability(step.get('capability_id'))
     if not capability or not (capability.get('retry_on_transient') or _model_request_retry_admitted(step, result)):
@@ -220,7 +220,7 @@ def _partial_input_log_fields(error):
     return fields
 
 
-def _log_transient_retry(context, step, result):
+def _log_transient_retry(context, step, result, *, delay, waits):
     failure = (result or {}).get('failure') or {}
     log_event(
         f'{_LOG_PREFIX} Retrying a read-only step after a transient failure.',
@@ -232,7 +232,10 @@ def _log_transient_retry(context, step, result):
             # (from 1.0.89): the provider's, a minute for a limit, or the short default.
             'model_request_failed': (result or {}).get(MODEL_REQUEST_FAILED) is True,
             'retry_after_seconds': failure.get('retry_after_seconds'),
-            'wait_seconds': transient_retry_wait_seconds(failure, _TRANSIENT_RETRY_DELAY_SECONDS),
+            'wait_seconds': delay,
+            # Which wait of the step's budget this is (from 1.0.128).
+            'wait_number': waits.waits, 'wait_spent_seconds': waits.spent,
+            'wait_budget_seconds': waits.seconds,
         },
         level=logging.WARNING,
     )
@@ -1980,20 +1983,35 @@ def _execute_dependency_plan(
                         input_fingerprint=input_fingerprint, finished_stop=finished_stop,
                         execution_control=execution_control,
                     )
-                    if _should_retry_transient(step, result, step_cancel):
-                        _log_transient_retry(context, step, result)
+                    # A transient failure is retried in place under the one provider wait
+                    # policy every model call shares (from 1.0.128; before, once): the
+                    # provider's wait, again and again while the waits fit in the step's
+                    # budget and in the time the step has left. A wait the time left cannot
+                    # hold is not started: the deadline that leaves no room for it ends the
+                    # step, as the step's or the run's timeout, at once.
+                    waits = ProviderWaitBudget()
+                    while _should_retry_transient(step, result, step_cancel):
+                        delay = waits.next_wait(
+                            result.get('failure'), available=execution_control.remaining_seconds(),
+                        )
+                        if delay is None:
+                            if waits.outlasts_available:
+                                step_left = step_timeout - (time.monotonic() - started)
+                                run_left = (deadline - datetime.now(timezone.utc)).total_seconds()
+                                reason = 'run_timeout' if run_left <= step_left else 'step_timeout'
+                            break
+                        _log_transient_retry(context, step, result, delay=delay, waits=waits)
                         _emit(emit, {
                             'type': 'step', 'phase': STEP_STATUS_RUNNING, **running,
                             'summary': _TRANSIENT_RETRY_SUMMARY, 'completed': index, 'total': len(steps),
                         })
-                        if _pause_before_retry(step_cancel, delay=transient_retry_wait_seconds(
-                            result.get('failure'), _TRANSIENT_RETRY_DELAY_SECONDS,
-                        )):
-                            result = _run_dependency_step(
-                                step, context, settings, user_id, emit, step_cancel, resolver,
-                                input_fingerprint=input_fingerprint, finished_stop=finished_stop,
-                                execution_control=execution_control,
-                            )
+                        if not _pause_before_retry(step_cancel, delay=delay):
+                            break
+                        result = _run_dependency_step(
+                            step, context, settings, user_id, emit, step_cancel, resolver,
+                            input_fingerprint=input_fingerprint, finished_stop=finished_stop,
+                            execution_control=execution_control,
+                        )
                     # A typed failure is an observation: apply the one recovery the server
                     # defines for it and run the step again, bounded by the progress ledger.
                     while result.get('status') == STEP_STATUS_FAILED and not step_cancel():

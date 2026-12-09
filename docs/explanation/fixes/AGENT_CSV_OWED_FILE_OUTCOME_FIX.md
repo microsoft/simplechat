@@ -19,7 +19,7 @@ Two real defects remained:
 
 ## Version
 
-Fixed in **1.0.110**.
+Fixed in **1.0.130**.
 
 ## Technical Details
 

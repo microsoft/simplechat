@@ -427,6 +427,10 @@ def _planning_turn_row(conversation_id, user_id, message_id, turn_id, *, include
     return row
 
 
+# How often a planning wait for the model service reads whether the person cancelled.
+PLANNING_WAIT_CANCEL_PROBE_SECONDS = 5
+
+
 def _stream_planning(events, holder, context, user_id, settings, run_plan):
     """The browser observes a worker; disconnecting never closes its planner."""
     frames = queue.Queue(maxsize=128)
@@ -450,6 +454,26 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                 frames.put_nowait(frame)
             except queue.Full:
                 attached.clear()
+
+    # Planning waits for the model service inside this stream (from 1.0.128; run 20: FAA-07):
+    # the page is told each wait, and a cancellation stops it. The saved attempt is read at
+    # most every few seconds while it waits; a cancellation is raised as the fence's own stop.
+    probed = {'at': None}
+
+    def planning_wait_notice(seconds):
+        emit(build_planning_thought(
+            f'The model service asked to wait; trying again in {seconds} seconds.',
+        ))
+
+    def planning_wait_cancelled():
+        now = time.monotonic()
+        if probed['at'] is None or now - probed['at'] >= PLANNING_WAIT_CANCEL_PROBE_SECONDS:
+            probed['at'] = now
+            _require_planning_owner(holder)
+        return False
+
+    holder['provider_wait_notice'] = planning_wait_notice
+    holder['provider_wait_cancelled'] = planning_wait_cancelled
 
     def renew():
         while not stop_heartbeat.wait(PLANNING_HEARTBEAT_SECONDS):
@@ -4464,6 +4488,8 @@ def register_route_backend_orchestration(bp):
                     previous_source_requests=ledger.get('runs') or [],
                     conversation_id=resolved_conversation_id, turn_id=turn_id,
                     ledger=turn_ledger,
+                    provider_wait_notice=planning_holder.get('provider_wait_notice'),
+                    provider_wait_cancelled=planning_holder.get('provider_wait_cancelled'),
                 )
                 log_event(
                     '[ORCHESTRATION_PLANNER] Resolved request with saved memory context.',
@@ -4818,6 +4844,8 @@ def register_route_backend_orchestration(bp):
                         export_catalog=context['export_catalog'],
                         composition_profiles=composition_profiles(),
                         ledger=turn_ledger,
+                        provider_wait_notice=planning_holder.get('provider_wait_notice'),
+                        provider_wait_cancelled=planning_holder.get('provider_wait_cancelled'),
                     )
 
                 try:

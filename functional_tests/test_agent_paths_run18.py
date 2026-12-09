@@ -44,6 +44,7 @@ CHAT_ROUTE_FILE = SINGLE_APP_DIR / "route_backend_chats.py"
 sys.path.insert(0, str(SINGLE_APP_DIR))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from semantic_kernel import Kernel  # noqa: E402
 from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion  # noqa: E402
 from semantic_kernel.contents import (  # noqa: E402
     AuthorRole, ChatHistory, ChatMessageContent, FunctionCallContent, StreamingChatMessageContent,
@@ -51,6 +52,7 @@ from semantic_kernel.contents import (  # noqa: E402
 from semantic_kernel.functions import kernel_function  # noqa: E402
 
 from agent_interaction_contracts import REPLY_NO_FILE_NOTE  # noqa: E402
+from action_runtime_contracts import register_action_plugin  # noqa: E402
 from functions_action_manifest import bind_action_origin  # noqa: E402
 from functions_agent_turn_scope import describe_read_sources, unconsulted_sources  # noqa: E402
 from functions_assigned_knowledge import describe_assigned_knowledge  # noqa: E402
@@ -91,12 +93,17 @@ def _text(content):
     return ChatMessageContent(role="assistant", content=content)
 
 
-TELEMETRY_ACTION = {"name": "mission_telemetry", "plugin_name": "telemetry", "searches_documents": False}
-DOCUMENTS_ACTION = {"name": "exercise_documents", "plugin_name": "documents", "searches_documents": True}
+TELEMETRY_ACTION = {"name": "mission_telemetry", "plugin_name": "mission_telemetry", "searches_documents": False}
+DOCUMENTS_ACTION = {"name": "exercise_documents", "plugin_name": "exercise_documents", "searches_documents": True}
+
+
+def _register(kernel, action):
+    """Register a configured action as the loader does: by its trusted manifest."""
+    return register_action_plugin(kernel, action, action.manifest)
 
 
 def _read_call():
-    return FunctionCallContent(id="read-1", index=0, name="telemetry-list_parameters", arguments="{}")
+    return FunctionCallContent(id="read-1", index=0, name="mission_telemetry-list_parameters", arguments="{}")
 
 
 def _sources_finding(held, knowledge_result_count=None, actions_not_called=(TELEMETRY_ACTION,)):
@@ -125,7 +132,7 @@ def _streamed(env, monkeypatch, script, effects):
     contexts = env.runtime.contexts
     credentials = importlib.import_module("functions_action_credentials")
     kernel, agent = env.make_agent()
-    kernel.add_plugin(Telemetry(effects), plugin_name="telemetry")
+    _register(kernel, Telemetry(effects))
     frame = contexts.AgentExecutionFrame(env.identity, {"id": "reader", "name": "Reader"}, contexts.DelegationBudget())
 
     async def run():
@@ -241,32 +248,27 @@ def test_only_the_agent_given_web_results_is_told_of_them(input_runtime, monkeyp
 
 def test_read_sources_are_typed_from_the_agent_configuration():
     effects = []
-    kernel = SimpleNamespace(plugins={})
+    kernel = Kernel()
     agent = SimpleNamespace(kernel=kernel, assigned_knowledge_scope=describe_assigned_knowledge({"other_settings": {
         "assigned_knowledge": {"enabled": True, "document_ids": ["d1", "d2"], "tags": ["t"],
                                "scopes": {"personal": True, "group_ids": [], "public_workspace_ids": []}},
     }}))
-
-    def plugin(instance, *names):
-        return SimpleNamespace(functions={name: SimpleNamespace(method=getattr(instance, name)) for name in names})
-
     writer = Telemetry(effects)
-    writer.manifest = bind_action_origin({"id": "action-3", "name": "ticket_writer", "type": "openapi"}, "personal", "actor")
+    writer.manifest = bind_action_origin({"id": "action-3", "name": "writer", "type": "openapi"}, "personal", "actor")
     search = Telemetry(effects)
-    search.manifest = bind_action_origin({"id": "action-4", "name": "documents", "type": "document_search"}, "personal", "actor")
-    kernel.plugins.update({
-        "telemetry": plugin(Telemetry(effects), "list_parameters"),
-        "writer": plugin(writer, "list_parameters"),
-        "search": plugin(search, "list_parameters"),
-        "Time": SimpleNamespace(functions={"now": SimpleNamespace(method=lambda: None)}),
-    })
+    search.manifest = bind_action_origin({"id": "action-4", "name": "search", "type": "document_search"}, "personal", "actor")
+    _register(kernel, Telemetry(effects))
+    _register(kernel, writer)
+    _register(kernel, search)
+    kernel.add_plugin(Telemetry(effects), plugin_name="Time")
     sources = describe_read_sources(agent)
     assert sources["assigned_knowledge"]["enabled"] is True and sources["assigned_knowledge"]["document_count"] == 2
     # Only actions whose stored type reads: not a write-capable action, not a built-in plugin.
     # The native Document Search is marked: an agent that has one has documents to read first.
+    # The Time plugin was added without registration: it is the application's, not the agent's.
     assert sources["read_actions"] == [
-        {"plugin_name": "telemetry", "name": "mission_telemetry", "searches_documents": False},
-        {"plugin_name": "search", "name": "documents", "searches_documents": True},
+        {"plugin_name": "mission_telemetry", "name": "mission_telemetry", "searches_documents": False},
+        {"plugin_name": "search", "name": "search", "searches_documents": True},
     ]
     assert "d1" not in str(sources)
     agent.assigned_knowledge_scope = {**sources["assigned_knowledge"], "enabled": False}
@@ -280,7 +282,7 @@ def test_the_first_question_with_unread_sources_is_returned_and_asked_again_open
     env = input_runtime
     logged = _logged(monkeypatch, user_input_plugin)
     effects = []
-    env.kernel.add_plugin(Telemetry(effects), plugin_name="telemetry")
+    _register(env.kernel, Telemetry(effects))
     question = {"specification": json.dumps(question_spec())}
     env.runtime.replies = [
         _call("UserInput-request_user_input", question, "question-1"),
@@ -320,9 +322,9 @@ def test_a_question_after_the_agent_read_its_sources_opens_at_once(input_runtime
     env = input_runtime
     _logged(monkeypatch, user_input_plugin)
     effects = []
-    env.kernel.add_plugin(Telemetry(effects), plugin_name="telemetry")
+    _register(env.kernel, Telemetry(effects))
     env.runtime.replies = [
-        _call("telemetry-list_parameters", {}, "read-1"),
+        _call("mission_telemetry-list_parameters", {}, "read-1"),
         _call("UserInput-request_user_input", {"specification": json.dumps(question_spec())}, "question-1"),
     ]
     with pytest.raises(env.stop):
@@ -343,14 +345,14 @@ def test_the_finding_is_due_once_while_the_agent_has_not_consulted_its_sources(m
     assert unconsulted_sources(sources, (), knowledge_result_count=0)["knowledge_result_count"] == 0
     # With no Document Search action: consulted once it called a read action, or the chat's
     # search gave it documents (NASA-01: the person selected the handbook).
-    assert unconsulted_sources(sources, [("telemetry", "list_parameters")]) is None
+    assert unconsulted_sources(sources, [("mission_telemetry", "list_parameters")]) is None
     assert unconsulted_sources(sources, (), knowledge_result_count=4) is None
     # With one, documents come first (run 18A AGT-01 read telemetry, then wrote that the handbook
     # was missing): still due after the telemetry read, listing only what it has not called.
     both = {**sources, "read_actions": [TELEMETRY_ACTION, DOCUMENTS_ACTION]}
-    assert unconsulted_sources(both, [("telemetry", "list_parameters")])["actions_not_called"] == [DOCUMENTS_ACTION]
-    assert unconsulted_sources(both, [("documents", "search_documents")]) is None
-    assert unconsulted_sources(both, [("telemetry", "list_parameters")], knowledge_result_count=9) is None
+    assert unconsulted_sources(both, [("mission_telemetry", "list_parameters")])["actions_not_called"] == [DOCUMENTS_ACTION]
+    assert unconsulted_sources(both, [("exercise_documents", "search_documents")]) is None
+    assert unconsulted_sources(both, [("mission_telemetry", "list_parameters")], knowledge_result_count=9) is None
     # Nothing to search with: knowledge alone, which the chat searches before the agent runs.
     assert unconsulted_sources({"assigned_knowledge": knowledge, "read_actions": []}, ()) is None
     assert unconsulted_sources(None, ()) is None
@@ -389,7 +391,7 @@ def test_a_reply_before_the_agent_read_its_sources_goes_back_and_written_again_s
     env = input_runtime
     logged = _logged(monkeypatch, user_input_plugin)
     effects = []
-    env.kernel.add_plugin(Telemetry(effects), plugin_name="telemetry")
+    _register(env.kernel, Telemetry(effects))
     env.runtime.replies = [_text("No selected handbook is available."), _text("The handbook was not found.")]
     ledger = TurnLedger()
     with ledger_scope(ledger):
@@ -413,8 +415,8 @@ def test_a_reply_after_a_read_or_with_knowledge_results_is_delivered_at_once(inp
     env = input_runtime
     _logged(monkeypatch, user_input_plugin)
     effects = []
-    env.kernel.add_plugin(Telemetry(effects), plugin_name="telemetry")
-    env.runtime.replies = [_call("telemetry-list_parameters", {}, "read-1"), _text("Below 26.5 V.")]
+    _register(env.kernel, Telemetry(effects))
+    env.runtime.replies = [_call("mission_telemetry-list_parameters", {}, "read-1"), _text("Below 26.5 V.")]
     assert str(asyncio.run(env.invoke())) == "Below 26.5 V."
     assert effects == ["read"] and len(env.runtime.requests) == 2
     # The chat's search gave the agent document results (run 18A NASA-01): it consulted them.
@@ -430,12 +432,12 @@ def test_an_agent_that_can_search_documents_has_consulted_its_sources_once_it_ha
     env = input_runtime
     _logged(monkeypatch, user_input_plugin)
     effects = []
-    env.kernel.add_plugin(Telemetry(effects), plugin_name="telemetry")
-    env.kernel.add_plugin(Documents(effects), plugin_name="documents")
+    _register(env.kernel, Telemetry(effects))
+    _register(env.kernel, Documents(effects))
     env.runtime.replies = [
-        _call("telemetry-list_parameters", {}, "read-1"),
+        _call("mission_telemetry-list_parameters", {}, "read-1"),
         _text("No selected handbook is available."),
-        _call("documents-search_documents", {"query": "battery warning"}, "search-1"),
+        _call("exercise_documents-search_documents", {"query": "battery warning"}, "search-1"),
         _text("Below 26.5 V; check the timestamp first."),
     ]
     assert str(asyncio.run(env.invoke())) == "Below 26.5 V; check the timestamp first."
@@ -445,7 +447,7 @@ def test_an_agent_that_can_search_documents_has_consulted_its_sources_once_it_ha
     assert json.dumps(returned, ensure_ascii=True) in env.runtime.requests[2]
     # With documents from the chat's search, the telemetry answer is delivered at once.
     env.descriptor["knowledge_result_count"] = 9
-    env.runtime.replies = [_call("telemetry-list_parameters", {}, "read-2"), _text("Below 26.5 V.")]
+    env.runtime.replies = [_call("mission_telemetry-list_parameters", {}, "read-2"), _text("Below 26.5 V.")]
     assert str(asyncio.run(env.invoke())) == "Below 26.5 V."
     assert len(env.runtime.requests) == 6
     assert all("knowledge_not_consulted" not in request for request in env.runtime.requests[4:])
@@ -456,7 +458,7 @@ def test_a_reply_after_a_typed_decline_is_delivered_at_once(input_runtime, monke
     env = input_runtime
     _logged(monkeypatch, user_input_plugin)
     _logged(monkeypatch, agent_scope_plugin)
-    env.kernel.add_plugin(Telemetry([]), plugin_name="telemetry")
+    _register(env.kernel, Telemetry([]))
     env.runtime.replies = [
         _call("AgentScope-decline_request", EXPLANATION, "decline-1"),
         _text("Launch schedules are outside this exercise review."),
@@ -476,7 +478,7 @@ def test_only_the_agent_the_chat_turn_was_sent_to_is_given_the_finding(input_run
 
     def reply(descriptor, depth=0):
         kernel, agent = env.make_agent()
-        kernel.add_plugin(Telemetry([]), plugin_name="telemetry")
+        _register(kernel, Telemetry([]))
         frame = contexts.AgentExecutionFrame(env.identity, {"id": "reader"}, contexts.DelegationBudget(), depth=depth)
         env.runtime.replies = [_text("No handbook is available.")]
         with contexts.agent_execution(frame), credentials.credential_continuation(descriptor):
@@ -492,7 +494,7 @@ def test_only_the_agent_the_chat_turn_was_sent_to_is_given_the_finding(input_run
 def test_a_question_after_a_returned_reply_opens_and_the_thread_keeps_the_record(input_runtime, monkeypatch):
     env = input_runtime
     _logged(monkeypatch, user_input_plugin)
-    env.kernel.add_plugin(Telemetry([]), plugin_name="telemetry")
+    _register(env.kernel, Telemetry([]))
     question = {"specification": json.dumps(question_spec())}
     env.runtime.replies = [_text("Please select the handbook."), _call("UserInput-request_user_input", question, "q-1")]
     ledger = TurnLedger()
