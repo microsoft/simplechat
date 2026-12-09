@@ -353,7 +353,7 @@ already captures the surrounding structure.
 | XML (characters) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 4000 characters | `chunk_size_xml` |
 | YAML (characters) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 4000 characters | `chunk_size_yaml` |
 | YML (characters) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 4000 characters | `chunk_size_yml` |
-| JSON (characters) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 4000 characters | `chunk_size_json` |
+| JSON (characters) | Defines a capacity or timing boundary that keeps the feature inside supported limits. GeoJSON uploads use this size too, packing whole feature records into each chunk. | 4000 characters | `chunk_size_json` |
 | Transcripts (words) | Applies to new audio transcripts. | 400 words | `chunk_size_transcript` |
 | PDF (pages) | Pages per chunk after extraction. | 1 page | `chunk_size_pdf` |
 | PPT/PPTX (slides) | Slides per chunk after extraction. | 1 slide | `chunk_size_pptx` |

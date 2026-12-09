@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.144)**
+
+#### New Features
+
+*   **GeoJSON Files Can Be Uploaded And Mapped**
+    *   Workspace uploads (personal, group and public) and chat uploads now accept `.geojson` (`application/geo+json`). Until now these files were rejected at upload. Upload dialogs list them under "Maps and geospatial data".
+    *   Each file is validated as RFC 7946 GeoJSON: a FeatureCollection, a Feature or a geometry, in WGS 84 longitude/latitude, with closed polygon rings. A file that fails is marked with an error that names the failing member.
+    *   The index holds a file summary (geometry types, feature count, bounding box, collection members) and one record per feature with its id, properties, bounding box and exact `[longitude, latitude]` coordinates. Those are the arrays the Azure Maps action and the shared map server take, so chat and orchestration can draw an uploaded file's shapes on a map. With Enhanced Citations, the original file is stored unchanged.
+    *   Records use the JSON chunk size. A feature too large for one chunk is indexed with its bounding box and vertex count, without its coordinates.
+    *   (Ref: `functions_geojson.py`, `functions_documents.py`, `config.py`, `route_frontend_chats.py`, `functions_mixed_source_orchestration.py`, `chatUploads.ts`, `GEOJSON_UPLOAD_SUPPORT.md`, `test_geojson_upload_support.py`)
+
 ### **(v1.0.142)**
 
 #### New Features

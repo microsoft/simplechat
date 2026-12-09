@@ -17,6 +17,7 @@ import {
     FileType,
     FileVideo,
     Loader2,
+    MapPin,
     type LucideIcon,
 } from 'lucide-react';
 import type { WorkspaceDocument } from '../../lib/types';
@@ -70,6 +71,7 @@ const EXTENSION_ICONS: Record<string, LucideIcon> = {
     tar: FileArchive,
     gz: FileArchive,
     json: FileCode,
+    geojson: MapPin,
     xml: FileCode,
     yaml: FileCode,
     yml: FileCode,

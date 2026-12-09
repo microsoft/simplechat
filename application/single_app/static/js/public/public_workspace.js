@@ -1090,6 +1090,7 @@ function getPublicDocumentIcon(fileName) {
     txt: 'bi-file-earmark-text',
     md: 'bi-file-earmark-text',
     json: 'bi-file-earmark-code',
+    geojson: 'bi-geo-alt',
     html: 'bi-file-earmark-code',
   };
   return iconMap[extension] || 'bi-file-earmark-text';
