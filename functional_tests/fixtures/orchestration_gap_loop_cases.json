@@ -1,0 +1,2493 @@
+{
+ "about": "Four saved runs of the run 21 review, fetched read-only from the beta application. Conversation, turn, run and document ids are placeholders; the person's name is 'Reader'. Each case keeps its plan, its attempts' step rows with the answer check's report, and its turn ledger from the first attempt onward.",
+ "cases": {
+  "oig11": {
+   "user_message": "Before this case memo goes to the supervisor, show me which statements are supported by the file and which are still being challenged in the Word comments.",
+   "plan": {
+    "steps": [
+     {
+      "step_id": "read_word_comments",
+      "capability_id": "document_search",
+      "role": "gather",
+      "enabled": true,
+      "title": "Read native Word review comments",
+      "arguments": {
+       "doc_scope": "personal",
+       "document_ids": [
+        "oig11-doc-01"
+       ],
+       "native_section": "comments",
+       "query": "Read all native Word review comments in the OIG-11 supervisory review working draft. Capture each comment's anchored memo statement or location, the challenge raised, any replies, and its available resolution status.",
+       "top_n": 12
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "kind": "evidence-set-v1",
+        "name": "evidence"
+       },
+       {
+        "kind": "source-set-v1",
+        "name": "sources"
+       },
+       {
+        "kind": "structured-v1",
+        "name": "prepared"
+       }
+      ],
+      "depends_on": []
+     },
+     {
+      "step_id": "analyze_case_records",
+      "capability_id": "document_analyze",
+      "role": "reason",
+      "enabled": true,
+      "title": "Extract memo claims and narrative record support",
+      "arguments": {
+       "analysis_options": {
+        "mode": "source_observations",
+        "required_fields": [],
+        "transformation_spec": {},
+        "version": "analysis-options-v2"
+       },
+       "analysis_prompt": "Review the OIG-11 supervisory review working draft together with the selected narrative case records. Extract the material factual statements and conclusions in the Word memo, then identify the precise supporting, qualifying, conflicting, or missing evidence in the Statement of Work, approved amendments record, and correspondence. Treat only approved amendment A01 as contractual authority, and flag any claim dependent on unapproved draft A02, absent penalty documentation, absent bank-statement documentation, incomplete acceptance, or other unresolved evidence. Preserve source attribution for every finding.",
+       "doc_scope": "personal",
+       "document_ids": [
+        "oig11-doc-01",
+        "oig11-doc-02",
+        "oig11-doc-03",
+        "oig11-doc-04"
+       ]
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "kind": "records-v1",
+        "name": "findings"
+       },
+       {
+        "kind": "structured-v1",
+        "name": "coverage"
+       }
+      ],
+      "depends_on": []
+     },
+     {
+      "step_id": "read_acceptance_records",
+      "capability_id": "tabular_analyze",
+      "role": "reason",
+      "enabled": true,
+      "title": "Read complete acceptance records",
+      "arguments": {
+       "columns": [
+        "exercise_label",
+        "record_id",
+        "contract_id",
+        "line_id",
+        "received_utc",
+        "received_qty",
+        "accepted_qty",
+        "unit_usd",
+        "status",
+        "source_ref"
+       ],
+       "document_ids": [
+        "oig11-doc-07"
+       ],
+       "native_operation": "query",
+       "query_expression": "index == index",
+       "question": "Retrieve every acceptance record in oig11-acceptance.csv with its exercise label, record ID, contract ID, line ID, receipt timestamp, received quantity, accepted quantity, unit price, status, and source reference for use in reviewing statements in the OIG-11 supervisory review working draft.",
+       "task_type": "structured_export"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "kind": "records-v1",
+        "name": "records"
+       },
+       {
+        "kind": "structured-v1",
+        "name": "coverage"
+       }
+      ],
+      "depends_on": []
+     },
+     {
+      "step_id": "draft_supervisory_review",
+      "capability_id": "compose",
+      "role": "reason",
+      "enabled": true,
+      "title": "Prepare evidence and comment review",
+      "arguments": {
+       "content_intent": "substantive",
+       "instruction": "Address Reader and prepare a concise supervisor-ready review of the OIG-11 case memo. Use only the bound sources. Start with a short overall disposition. Then present two clearly labeled sections: (1) statements supported by the case record and (2) statements still challenged in the native Word comments. For each material statement, identify the statement or issue, supporting or qualifying record evidence, relevant source document or acceptance record, and its review status. Link each active or unresolved Word comment to the underlying claim and state whether the record supports it, qualifies it, conflicts with it, or lacks sufficient documentation. Distinguish factual support from unsupported conclusions. Explicitly flag reliance on unapproved amendment A02, unresolved kit acceptance, and any missing penalty or bank-statement documentation if found. Do not treat a comment as proof of a factual claim. State any unavailable or unresolved information plainly. Do not use em dashes.",
+       "knowledge_basis": "sources",
+       "tabular_requirement": {
+        "document_ids": [
+         "oig11-doc-07"
+        ],
+        "mode": "complete_records"
+       }
+      },
+      "inputs": {
+       "acceptance_coverage": {
+        "allow_partial": false,
+        "binding": {
+         "existing_result": null,
+         "output_name": "coverage",
+         "step_id": "read_acceptance_records",
+         "version": "orchestration-input-binding-v1"
+        }
+       },
+       "acceptance_records": {
+        "allow_partial": false,
+        "binding": {
+         "existing_result": null,
+         "output_name": "records",
+         "step_id": "read_acceptance_records",
+         "version": "orchestration-input-binding-v1"
+        }
+       },
+       "narrative_coverage": {
+        "allow_partial": false,
+        "binding": {
+         "existing_result": null,
+         "output_name": "coverage",
+         "step_id": "analyze_case_records",
+         "version": "orchestration-input-binding-v1"
+        }
+       },
+       "narrative_findings": {
+        "allow_partial": false,
+        "binding": {
+         "existing_result": null,
+         "output_name": "findings",
+         "step_id": "analyze_case_records",
+         "version": "orchestration-input-binding-v1"
+        }
+       },
+       "word_comments": {
+        "allow_partial": false,
+        "binding": {
+         "existing_result": null,
+         "output_name": "prepared",
+         "step_id": "read_word_comments",
+         "version": "orchestration-input-binding-v1"
+        }
+       }
+      },
+      "outputs": [
+       {
+        "kind": "markdown-v1",
+        "name": "answer"
+       }
+      ],
+      "depends_on": [
+       "read_word_comments",
+       "analyze_case_records",
+       "read_acceptance_records"
+      ],
+      "delivers": [
+       "answer"
+      ]
+     }
+    ],
+    "final_response": {
+     "existing_result": null,
+     "output_name": "answer",
+     "step_id": "draft_supervisory_review",
+     "version": "orchestration-input-binding-v1"
+    },
+    "deliverables": [
+     {
+      "description": "A supervisor-ready review separating record-supported statements from statements still challenged in Word comments, with source support and remaining gaps.",
+      "id": "answer",
+      "kind": "answer",
+      "requested": "explicit",
+      "status": "planned"
+     }
+    ]
+   },
+   "attempts": [
+    {
+     "attempt_index": 1,
+     "run_id": "run_oig11_1",
+     "status": "failed",
+     "failure": {
+      "code": "answer_states_gap",
+      "step_id": "draft_supervisory_review"
+     },
+     "started_at": "2026-12-09T13:35:38.864773+00:00",
+     "completed_at": "2026-12-09T13:38:40.940165+00:00",
+     "steps": [
+      {
+       "step_id": "read_word_comments",
+       "capability_id": "document_search",
+       "status": "completed",
+       "failure": null,
+       "summary": "Retained native annotation evidence from 1 document(s).",
+       "duration_ms": 3441,
+       "reused": false
+      },
+      {
+       "step_id": "analyze_case_records",
+       "capability_id": "document_analyze",
+       "status": "completed",
+       "failure": null,
+       "summary": "Retained 21 analysis finding(s) (complete).",
+       "duration_ms": 46545,
+       "reused": false
+      },
+      {
+       "step_id": "read_acceptance_records",
+       "capability_id": "tabular_analyze",
+       "status": "completed",
+       "failure": null,
+       "summary": "Native computation retained all 5 records.",
+       "duration_ms": 12332,
+       "reused": false
+      },
+      {
+       "step_id": "draft_supervisory_review",
+       "capability_id": "compose",
+       "status": "failed",
+       "failure": {
+        "capability_id": "compose",
+        "code": "answer_states_gap",
+        "message": "The answer was prepared, and it says that part of what was asked is not in what was gathered. Another search or read may find it. Retry delivers the answer as it stands.",
+        "step_id": "draft_supervisory_review"
+       },
+       "summary": "The answer was prepared, and it says that part of what was asked is not in what was gathered. Another search or read may find it. Retry delivers the answer as it stands.",
+       "duration_ms": 107522,
+       "reused": false,
+       "task_completeness": {
+        "check_kind": "semantic",
+        "checks": 1,
+        "corrections": 0,
+        "deterministic_status": "passed",
+        "evidence_basis": "mixed",
+        "gather_again": "held",
+        "gather_again_new": {
+         "unread_sources": [],
+         "unused_capabilities": [
+          "deep_research",
+          "web_search"
+         ]
+        },
+        "max_corrections": 2,
+        "preparation_status": "prepared",
+        "reason_code": "",
+        "requirements": [
+         {
+          "gap_deliverables": [],
+          "gap_kinds": [
+           "information_missing"
+          ],
+          "id": "i1",
+          "met_by": "stated_gap",
+          "reason": "For \"Supervisor-ready review separating file-supported statements from statements still challenged in Word comments, including source support and remaining gaps\", the answer says the sources do not hold: \"The pending kit lacks a later acceptance record in the supplied file.\" (Statement or issue, row 4); \"No penalty determination or calculable late-delivery penalty is documented in the supplied materials.\" (Statement or issue, row 7); \"The file does not contain the final acceptance record for the pending kit.\" (Remaining gap and required treatment, **Comment 0:** “All twelve kits are fully accepted in the supplied review file.” The comment states that EX-ACC-01 and …); and 3 more.",
+          "requirement": "Supervisor-ready review separating file-supported statements from statements still challenged in Word comments, including source support and remaining gaps",
+          "status": "satisfied"
+         },
+         {
+          "id": "claims_hold",
+          "met_by": "answer",
+          "reason": "Each of the 64 claims holds.",
+          "requirement": "Every claim of the answer holds against what it was written from.",
+          "status": "satisfied"
+         }
+        ],
+        "semantic_enabled": true,
+        "status": "complete",
+        "version": 2
+       }
+      }
+     ]
+    },
+    {
+     "attempt_index": 2,
+     "run_id": "run_oig11_2",
+     "status": "completed",
+     "failure": null,
+     "started_at": "2026-12-09T13:39:36.574386+00:00",
+     "completed_at": "2026-12-09T13:41:15.178669+00:00",
+     "steps": [
+      {
+       "step_id": "read_word_comments",
+       "capability_id": "document_search",
+       "status": "completed",
+       "failure": null,
+       "summary": "Retained native annotation evidence from 1 document(s).",
+       "duration_ms": 0,
+       "reused": true
+      },
+      {
+       "step_id": "analyze_case_records",
+       "capability_id": "document_analyze",
+       "status": "completed",
+       "failure": null,
+       "summary": "Retained 21 analysis finding(s) (complete).",
+       "duration_ms": 0,
+       "reused": true
+      },
+      {
+       "step_id": "read_acceptance_records",
+       "capability_id": "tabular_analyze",
+       "status": "completed",
+       "failure": null,
+       "summary": "Native computation retained all 5 records.",
+       "duration_ms": 0,
+       "reused": true
+      },
+      {
+       "step_id": "draft_supervisory_review",
+       "capability_id": "compose",
+       "status": "completed",
+       "failure": null,
+       "summary": "Prepared the declared content.",
+       "duration_ms": 39891,
+       "reused": false,
+       "task_completeness": {
+        "check_kind": "semantic",
+        "checks": 1,
+        "corrections": 0,
+        "deterministic_status": "passed",
+        "evidence_basis": "mixed",
+        "gather_again": "delivered",
+        "gather_again_skipped": "not_first_attempt",
+        "max_corrections": 2,
+        "preparation_status": "prepared",
+        "reason_code": "",
+        "requirements": [
+         {
+          "gap_deliverables": [],
+          "gap_kinds": [
+           "information_missing"
+          ],
+          "id": "i1",
+          "met_by": "stated_gap",
+          "reason": "For \"Supervisor-ready review separating file-supported statements from statements still challenged in Word comments, including source support and remaining gaps\", the answer says the sources do not hold: \"The pending kit lacks a later acceptance record in the supplied file.\" (Statement or issue, row 4); \"No penalty determination or calculable late-delivery penalty is documented in the supplied materials.\" (Statement or issue, row 7); \"The file does not contain the final acceptance record for the pending kit.\" (Remaining gap and required treatment, **Comment 0:** “All twelve kits are fully accepted in the supplied review file.” The comment states that EX-ACC-01 and …); and 3 more.",
+          "requirement": "Supervisor-ready review separating file-supported statements from statements still challenged in Word comments, including source support and remaining gaps",
+          "status": "satisfied"
+         },
+         {
+          "id": "claims_hold",
+          "met_by": "answer",
+          "reason": "Each of the 64 claims holds.",
+          "requirement": "Every claim of the answer holds against what it was written from.",
+          "status": "satisfied"
+         }
+        ],
+        "semantic_enabled": true,
+        "status": "complete",
+        "version": 2
+       }
+      }
+     ]
+    }
+   ],
+   "ledger": [
+    {
+     "approval_mode": "auto",
+     "approval_run_id": "run_oig11_1",
+     "at": "2026-12-09T13:35:44.717228+00:00",
+     "attempt": 1,
+     "author": "server",
+     "kind": "started",
+     "phase": "attempt",
+     "run_id": "run_oig11_1"
+    },
+    {
+     "at": "2026-12-09T13:35:49.288176+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "document_search",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_oig11_1",
+     "step_id": "read_word_comments"
+    },
+    {
+     "at": "2026-12-09T13:36:36.370332+00:00",
+     "author": "server",
+     "calls": 4,
+     "capability_id": "document_analyze",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_oig11_1",
+     "step_id": "analyze_case_records"
+    },
+    {
+     "at": "2026-12-09T13:36:49.384834+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "tabular_analyze",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_oig11_1",
+     "step_id": "read_acceptance_records"
+    },
+    {
+     "at": "2026-12-09T13:38:37.178604+00:00",
+     "author": "server",
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "count": 1,
+     "kind": "observation",
+     "outcome": "held",
+     "phase": "step",
+     "run_id": "run_oig11_1",
+     "step_id": "draft_supervisory_review"
+    },
+    {
+     "at": "2026-12-09T13:38:37.318172+00:00",
+     "author": "server",
+     "calls": 7,
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "kind": "ended",
+     "outcome": "failed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_oig11_1",
+     "step_id": "draft_supervisory_review"
+    },
+    {
+     "at": "2026-12-09T13:38:37.328635+00:00",
+     "author": "checker",
+     "calls": 1,
+     "capability_id": "compose",
+     "count": 0,
+     "kind": "ended",
+     "outcome": "complete",
+     "phase": "answer",
+     "run_id": "run_oig11_1",
+     "step_id": "draft_supervisory_review"
+    },
+    {
+     "at": "2026-12-09T13:38:41.500544+00:00",
+     "attempt": 1,
+     "author": "server",
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "kind": "ended",
+     "outcome": "failed",
+     "phase": "attempt",
+     "run_id": "run_oig11_1",
+     "step_id": "draft_supervisory_review"
+    },
+    {
+     "at": "2026-12-09T13:38:41.671741+00:00",
+     "attempt": 1,
+     "author": "planner",
+     "code": "attempt_outcome",
+     "count": 1,
+     "kind": "observation",
+     "phase": "plan",
+     "run_id": "run_oig11_1"
+    },
+    {
+     "at": "2026-12-09T13:39:00.303355+00:00",
+     "attempt": 1,
+     "author": "planner",
+     "ceiling": 6,
+     "kind": "call",
+     "phase": "plan",
+     "reply_budget": 4000
+    },
+    {
+     "at": "2026-12-09T13:39:11.163785+00:00",
+     "attempt": 1,
+     "author": "planner",
+     "count": 0,
+     "kind": "ended",
+     "outcome": "plan",
+     "phase": "plan"
+    },
+    {
+     "at": "2026-12-09T13:39:11.264218+00:00",
+     "author": "planner",
+     "code": "plan_revision_invalid",
+     "kind": "recovery",
+     "outcome": "not_accepted",
+     "phase": "attempt",
+     "recovery": "revise_plan",
+     "round": 1,
+     "round_limit": 3,
+     "rule": "no_new_gather_step",
+     "run_id": "run_oig11_1"
+    },
+    {
+     "at": "2026-12-09T13:39:26.539991+00:00",
+     "author": "server",
+     "code": "answer_states_gap",
+     "follows_run_id": "run_oig11_1",
+     "kind": "recovery",
+     "outcome": "applied",
+     "phase": "attempt",
+     "recovery": "continue_attempt",
+     "round": 1,
+     "round_limit": 3,
+     "run_id": "run_oig11_2"
+    },
+    {
+     "at": "2026-12-09T13:39:43.696334+00:00",
+     "author": "server",
+     "code": "attempt_replaced",
+     "kind": "observation",
+     "outcome": "marked",
+     "phase": "attempt",
+     "run_id": "run_oig11_1"
+    },
+    {
+     "approval_mode": "automatic_continuation",
+     "approval_run_id": "run_oig11_1",
+     "at": "2026-12-09T13:39:43.754037+00:00",
+     "attempt": 2,
+     "author": "server",
+     "follows_run_id": "run_oig11_1",
+     "kind": "started",
+     "phase": "attempt",
+     "run_id": "run_oig11_2"
+    },
+    {
+     "at": "2026-12-09T13:40:00.943878+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "document_search",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": true,
+     "run_id": "run_oig11_2",
+     "step_id": "read_word_comments"
+    },
+    {
+     "at": "2026-12-09T13:40:06.032446+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "document_analyze",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": true,
+     "run_id": "run_oig11_2",
+     "step_id": "analyze_case_records"
+    },
+    {
+     "at": "2026-12-09T13:40:13.356172+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "tabular_analyze",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": true,
+     "run_id": "run_oig11_2",
+     "step_id": "read_acceptance_records"
+    },
+    {
+     "at": "2026-12-09T13:40:36.399672+00:00",
+     "author": "server",
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "count": 1,
+     "kind": "observation",
+     "outcome": "delivered",
+     "phase": "step",
+     "rule": "not_first_attempt",
+     "run_id": "run_oig11_2",
+     "step_id": "draft_supervisory_review"
+    },
+    {
+     "at": "2026-12-09T13:40:54.371159+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "compose",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_oig11_2",
+     "step_id": "draft_supervisory_review"
+    },
+    {
+     "at": "2026-12-09T13:40:54.381682+00:00",
+     "author": "checker",
+     "calls": 1,
+     "capability_id": "compose",
+     "count": 0,
+     "kind": "ended",
+     "outcome": "complete",
+     "phase": "answer",
+     "run_id": "run_oig11_2",
+     "step_id": "draft_supervisory_review"
+    },
+    {
+     "at": "2026-12-09T13:41:17.408879+00:00",
+     "attempt": 2,
+     "author": "server",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "attempt",
+     "run_id": "run_oig11_2"
+    }
+   ]
+  },
+  "faa02": {
+   "user_message": "Show where yesterday's exercise flight delays were concentrated, without treating cancelled flights as ordinary late arrivals.",
+   "plan": {
+    "steps": [
+     {
+      "step_id": "read_delay_rules",
+      "capability_id": "document_search",
+      "role": "gather",
+      "enabled": true,
+      "title": "Read flight-delay classification rules",
+      "arguments": {
+       "doc_scope": "personal",
+       "document_ids": [
+        "faa02-doc-01"
+       ],
+       "query": "From the FC1 FAA Flight Data Dictionary, extract the definitions and required handling for cancelled flights, diverted flights, arrival_delay_min, unknown or missing delay values, and any cautions relevant to summarizing airport-level flight delays in the synthetic exercise dataset.",
+       "top_n": 12
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "kind": "evidence-set-v1",
+        "name": "evidence"
+       },
+       {
+        "kind": "source-set-v1",
+        "name": "sources"
+       },
+       {
+        "kind": "structured-v1",
+        "name": "prepared"
+       }
+      ],
+      "depends_on": []
+     },
+     {
+      "step_id": "analyze_delay_concentration",
+      "capability_id": "tabular_analyze",
+      "role": "reason",
+      "enabled": true,
+      "title": "Compute airport delay concentration",
+      "arguments": {
+       "document_ids": [
+        "faa02-doc-02"
+       ],
+       "native_operation": "analysis",
+       "query_expression": "index == index",
+       "question": "Analyze the complete synthetic exercise flight-operations CSV for its available local date, 2026-11-15. Determine where arrival delays were concentrated by airport_id. Treat only flights with cancelled=false as candidates for late-arrival analysis. Do not treat cancelled flights as late arrivals, even when other fields are present. Report, for each airport, total flights; cancelled-flight count; non-cancelled flights with a known positive arrival_delay_min; total arrival-delay minutes among those positive-delay non-cancelled flights; average delay minutes among those late arrivals; and the airport ranking by total delay minutes. Treat diverted and missing-delay records according to the data fields and identify any handling uncertainty. Provide exact calculated values suitable for a comparison chart, and state data coverage and exclusions.",
+       "task_type": "hierarchical_analysis"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "kind": "structured-v1",
+        "name": "analysis"
+       },
+       {
+        "kind": "structured-v1",
+        "name": "coverage"
+       }
+      ],
+      "depends_on": []
+     },
+     {
+      "step_id": "compose_delay_summary",
+      "capability_id": "compose",
+      "role": "reason",
+      "enabled": true,
+      "title": "Prepare exercise delay summary",
+      "arguments": {
+       "content_intent": "substantive",
+       "instruction": "Write a concise self-contained answer for Reader about where delays were concentrated in the selected synthetic flight exercise data. State upfront that the requested yesterday, 2026-12-08 in America/New_York, is not present in the data, so the analysis uses the latest available exercise date, 2026-11-15. Label the dataset as synthetic exercise material, not a government record. Use the data-dictionary findings to explain the classification rule. Present airport-level calculated measures and identify the airport or airports where late-arrival delay burden was concentrated. Explicitly separate cancelled-flight counts from late-arrival metrics, and do not imply cancellations are ordinary delayed arrivals. Note how diversions and missing delay values were handled, plus any unresolved data limitations. Include a chart based only on the computed airport-level values, with a title that makes clear it covers non-cancelled late arrivals and is for 2026-11-15.",
+       "knowledge_basis": "sources",
+       "response_policy": "available_information",
+       "tabular_requirement": {
+        "document_ids": [
+         "faa02-doc-02"
+        ],
+        "mode": "overview"
+       },
+       "visuals": [
+        "chart"
+       ]
+      },
+      "inputs": {
+       "classification_rules": {
+        "allow_partial": true,
+        "binding": {
+         "existing_result": null,
+         "output_name": "prepared",
+         "step_id": "read_delay_rules",
+         "version": "orchestration-input-binding-v1"
+        }
+       },
+       "delay_analysis": {
+        "allow_partial": true,
+        "binding": {
+         "existing_result": null,
+         "output_name": "analysis",
+         "step_id": "analyze_delay_concentration",
+         "version": "orchestration-input-binding-v1"
+        }
+       },
+       "delay_coverage": {
+        "allow_partial": true,
+        "binding": {
+         "existing_result": null,
+         "output_name": "coverage",
+         "step_id": "analyze_delay_concentration",
+         "version": "orchestration-input-binding-v1"
+        }
+       }
+      },
+      "outputs": [
+       {
+        "kind": "markdown-v1",
+        "name": "answer"
+       }
+      ],
+      "depends_on": [
+       "read_delay_rules",
+       "analyze_delay_concentration"
+      ],
+      "delivers": [
+       "answer",
+       "delay_chart"
+      ]
+     }
+    ],
+    "final_response": {
+     "existing_result": null,
+     "output_name": "answer",
+     "step_id": "compose_delay_summary",
+     "version": "orchestration-input-binding-v1"
+    },
+    "deliverables": [
+     {
+      "description": "Airport-level exercise delay concentration summary, with cancelled flights separated from late arrivals.",
+      "id": "answer",
+      "kind": "answer",
+      "requested": "explicit",
+      "status": "planned"
+     },
+     {
+      "description": "A chart comparing airport-level late-arrival concentration using the computed exercise data.",
+      "id": "delay_chart",
+      "kind": "chart",
+      "requested": "suggested",
+      "status": "planned"
+     }
+    ]
+   },
+   "attempts": [
+    {
+     "attempt_index": 1,
+     "run_id": "run_faa02_1",
+     "status": "failed",
+     "failure": {
+      "code": "answer_states_gap",
+      "step_id": "compose_delay_summary"
+     },
+     "started_at": "2026-12-09T14:20:53.884867+00:00",
+     "completed_at": "2026-12-09T14:23:44.301259+00:00",
+     "steps": [
+      {
+       "step_id": "read_delay_rules",
+       "capability_id": "document_search",
+       "status": "completed",
+       "failure": null,
+       "summary": "Retrieved 2 excerpt(s) across 2 document(s).",
+       "duration_ms": 7095,
+       "reused": false
+      },
+      {
+       "step_id": "analyze_delay_concentration",
+       "capability_id": "tabular_analyze",
+       "status": "completed",
+       "failure": null,
+       "summary": "Within the supplied 300-row chunk for local_date 2026-11-15, arrival-delay minutes were slightly more concentrated at EX-B: 1,440 positive-delay minutes across 94 late non-cancelled flights, versus EX-A's 1,370 minutes across 93. Ranking by total positive arrival-delay minutes: 1) EX-B, 2) EX-A. Cancelled flights were counted separately and never classified as late.",
+       "duration_ms": 34670,
+       "reused": false
+      },
+      {
+       "step_id": "compose_delay_summary",
+       "capability_id": "compose",
+       "status": "failed",
+       "failure": {
+        "capability_id": "compose",
+        "code": "answer_states_gap",
+        "message": "The answer was prepared, and it says that part of what was asked is not in what was gathered. Another search or read may find it. Retry delivers the answer as it stands.",
+        "step_id": "compose_delay_summary"
+       },
+       "summary": "The answer was prepared, and it says that part of what was asked is not in what was gathered. Another search or read may find it. Retry delivers the answer as it stands.",
+       "duration_ms": 118570,
+       "reused": false,
+       "task_completeness": {
+        "check_kind": "semantic",
+        "checks": 2,
+        "corrections": 1,
+        "deterministic_status": "passed",
+        "evidence_basis": "mixed",
+        "gather_again": "held",
+        "gather_again_new": {
+         "unread_sources": [],
+         "unused_capabilities": [
+          "deep_research",
+          "web_search"
+         ]
+        },
+        "max_corrections": 2,
+        "preparation_status": "prepared",
+        "reason_code": "",
+        "requirements": [
+         {
+          "gap_deliverables": [],
+          "gap_kinds": [
+           "information_missing"
+          ],
+          "id": "requested_content",
+          "met_by": "stated_gap",
+          "reason": "For \"Airport-level exercise delay concentration summary, separating cancelled flights from late arrivals\", the answer says the sources do not hold: \"The requested yesterday, **2026-12-08 (America/New_York)**, is not present in the supplied data.\".",
+          "requirement": "Address every explicit obligation in the scoped instruction and approved request, using supported information or a precise explanation of what cannot be determined.",
+          "status": "satisfied"
+         },
+         {
+          "id": "supported_claims",
+          "met_by": "answer",
+          "reason": "Each of the 26 claims holds.",
+          "requirement": "Support every positive source-dependent claim with supplied authorized evidence; do not invent facts, citations, inspection counts, or a reconciled conclusion.",
+          "status": "satisfied"
+         },
+         {
+          "id": "information_limits",
+          "met_by": "answer",
+          "reason": "A statement that the sources do not hold something is checked as a claim of the answer.",
+          "requirement": "Explain material missing information, limited coverage, and unresolved source disagreement naturally in the requested content, without claiming exhaustive knowledge or execution failure.",
+          "status": "satisfied"
+         }
+        ],
+        "semantic_enabled": true,
+        "status": "complete",
+        "version": 2
+       }
+      }
+     ]
+    },
+    {
+     "attempt_index": 2,
+     "run_id": "run_faa02_2",
+     "status": "completed",
+     "failure": null,
+     "started_at": "2026-12-09T14:24:34.882284+00:00",
+     "completed_at": "2026-12-09T14:25:17.448886+00:00",
+     "steps": [
+      {
+       "step_id": "read_delay_rules",
+       "capability_id": "document_search",
+       "status": "completed",
+       "failure": null,
+       "summary": "Retrieved 2 excerpt(s) across 2 document(s).",
+       "duration_ms": 0,
+       "reused": true
+      },
+      {
+       "step_id": "analyze_delay_concentration",
+       "capability_id": "tabular_analyze",
+       "status": "completed",
+       "failure": null,
+       "summary": "Within the supplied 300-row chunk for local_date 2026-11-15, arrival-delay minutes were slightly more concentrated at EX-B: 1,440 positive-delay minutes across 94 late non-cancelled flights, versus EX-A's 1,370 minutes across 93. Ranking by total positive arrival-delay minutes: 1) EX-B, 2) EX-A. Cancelled flights were counted separately and never classified as late.",
+       "duration_ms": 0,
+       "reused": true
+      },
+      {
+       "step_id": "compose_delay_summary",
+       "capability_id": "compose",
+       "status": "completed",
+       "failure": null,
+       "summary": "Prepared the response from available information.",
+       "duration_ms": 17838,
+       "reused": false,
+       "task_completeness": {
+        "check_kind": "semantic",
+        "checks": 2,
+        "corrections": 1,
+        "deterministic_status": "passed",
+        "evidence_basis": "mixed",
+        "gather_again": "delivered",
+        "gather_again_skipped": "not_first_attempt",
+        "max_corrections": 2,
+        "preparation_status": "prepared",
+        "reason_code": "",
+        "requirements": [
+         {
+          "gap_deliverables": [],
+          "gap_kinds": [
+           "information_missing"
+          ],
+          "id": "requested_content",
+          "met_by": "stated_gap",
+          "reason": "For \"Airport-level exercise delay concentration summary, separating cancelled flights from late arrivals\", the answer says the sources do not hold: \"The requested yesterday, **2026-12-08 (America/New_York)**, is not present in the supplied data.\".",
+          "requirement": "Address every explicit obligation in the scoped instruction and approved request, using supported information or a precise explanation of what cannot be determined.",
+          "status": "satisfied"
+         },
+         {
+          "id": "supported_claims",
+          "met_by": "answer",
+          "reason": "Each of the 26 claims holds.",
+          "requirement": "Support every positive source-dependent claim with supplied authorized evidence; do not invent facts, citations, inspection counts, or a reconciled conclusion.",
+          "status": "satisfied"
+         },
+         {
+          "id": "information_limits",
+          "met_by": "answer",
+          "reason": "A statement that the sources do not hold something is checked as a claim of the answer.",
+          "requirement": "Explain material missing information, limited coverage, and unresolved source disagreement naturally in the requested content, without claiming exhaustive knowledge or execution failure.",
+          "status": "satisfied"
+         }
+        ],
+        "semantic_enabled": true,
+        "status": "complete",
+        "version": 2
+       }
+      }
+     ]
+    }
+   ],
+   "ledger": [
+    {
+     "approval_mode": "auto",
+     "approval_run_id": "run_faa02_1",
+     "at": "2026-12-09T14:20:59.583081+00:00",
+     "attempt": 1,
+     "author": "server",
+     "kind": "started",
+     "phase": "attempt",
+     "run_id": "run_faa02_1"
+    },
+    {
+     "at": "2026-12-09T14:21:07.891201+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "document_search",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_faa02_1",
+     "step_id": "read_delay_rules"
+    },
+    {
+     "at": "2026-12-09T14:21:43.135336+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "tabular_analyze",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_faa02_1",
+     "step_id": "analyze_delay_concentration"
+    },
+    {
+     "at": "2026-12-09T14:23:42.008425+00:00",
+     "author": "server",
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "count": 1,
+     "kind": "observation",
+     "outcome": "held",
+     "phase": "step",
+     "run_id": "run_faa02_1",
+     "step_id": "compose_delay_summary"
+    },
+    {
+     "at": "2026-12-09T14:23:42.144386+00:00",
+     "author": "server",
+     "calls": 10,
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "kind": "ended",
+     "outcome": "failed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_faa02_1",
+     "step_id": "compose_delay_summary"
+    },
+    {
+     "at": "2026-12-09T14:23:42.152536+00:00",
+     "author": "checker",
+     "calls": 2,
+     "capability_id": "compose",
+     "count": 1,
+     "kind": "ended",
+     "outcome": "complete",
+     "phase": "answer",
+     "run_id": "run_faa02_1",
+     "step_id": "compose_delay_summary"
+    },
+    {
+     "at": "2026-12-09T14:23:44.723283+00:00",
+     "attempt": 1,
+     "author": "server",
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "kind": "ended",
+     "outcome": "failed",
+     "phase": "attempt",
+     "run_id": "run_faa02_1",
+     "step_id": "compose_delay_summary"
+    },
+    {
+     "at": "2026-12-09T14:23:44.844988+00:00",
+     "attempt": 1,
+     "author": "planner",
+     "code": "attempt_outcome",
+     "count": 1,
+     "kind": "observation",
+     "phase": "plan",
+     "run_id": "run_faa02_1"
+    },
+    {
+     "at": "2026-12-09T14:23:52.903039+00:00",
+     "attempt": 1,
+     "author": "planner",
+     "ceiling": 6,
+     "kind": "call",
+     "phase": "plan",
+     "reply_budget": 4000
+    },
+    {
+     "at": "2026-12-09T14:24:06.747048+00:00",
+     "attempt": 1,
+     "author": "planner",
+     "ceiling": 6,
+     "code": "plan_revision_invalid",
+     "kind": "finding",
+     "new": true,
+     "outcome": "asked_again",
+     "phase": "plan",
+     "rule": "plan_adds_to_the_approved_plan"
+    },
+    {
+     "at": "2026-12-09T14:24:06.908045+00:00",
+     "attempt": 2,
+     "author": "planner",
+     "ceiling": 6,
+     "kind": "call",
+     "phase": "plan",
+     "reply_budget": 4000
+    },
+    {
+     "at": "2026-12-09T14:24:22.461165+00:00",
+     "attempt": 2,
+     "author": "planner",
+     "count": 1,
+     "kind": "ended",
+     "outcome": "plan",
+     "phase": "plan"
+    },
+    {
+     "at": "2026-12-09T14:24:22.521574+00:00",
+     "author": "planner",
+     "code": "plan_revision_invalid",
+     "kind": "recovery",
+     "outcome": "not_accepted",
+     "phase": "attempt",
+     "recovery": "revise_plan",
+     "round": 1,
+     "round_limit": 3,
+     "rule": "gather_reads_nothing_new",
+     "run_id": "run_faa02_1"
+    },
+    {
+     "at": "2026-12-09T14:24:27.567275+00:00",
+     "author": "server",
+     "code": "answer_states_gap",
+     "follows_run_id": "run_faa02_1",
+     "kind": "recovery",
+     "outcome": "applied",
+     "phase": "attempt",
+     "recovery": "continue_attempt",
+     "round": 1,
+     "round_limit": 3,
+     "run_id": "run_faa02_2"
+    },
+    {
+     "at": "2026-12-09T14:24:38.202326+00:00",
+     "author": "server",
+     "code": "attempt_replaced",
+     "kind": "observation",
+     "outcome": "marked",
+     "phase": "attempt",
+     "run_id": "run_faa02_1"
+    },
+    {
+     "approval_mode": "automatic_continuation",
+     "approval_run_id": "run_faa02_1",
+     "at": "2026-12-09T14:24:38.216988+00:00",
+     "attempt": 2,
+     "author": "server",
+     "follows_run_id": "run_faa02_1",
+     "kind": "started",
+     "phase": "attempt",
+     "run_id": "run_faa02_2"
+    },
+    {
+     "at": "2026-12-09T14:24:45.375984+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "document_search",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": true,
+     "run_id": "run_faa02_2",
+     "step_id": "read_delay_rules"
+    },
+    {
+     "at": "2026-12-09T14:24:48.863305+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "tabular_analyze",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": true,
+     "run_id": "run_faa02_2",
+     "step_id": "analyze_delay_concentration"
+    },
+    {
+     "at": "2026-12-09T14:24:57.731912+00:00",
+     "author": "server",
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "count": 1,
+     "kind": "observation",
+     "outcome": "delivered",
+     "phase": "step",
+     "rule": "not_first_attempt",
+     "run_id": "run_faa02_2",
+     "step_id": "compose_delay_summary"
+    },
+    {
+     "at": "2026-12-09T14:25:07.281418+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "compose",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_faa02_2",
+     "step_id": "compose_delay_summary"
+    },
+    {
+     "at": "2026-12-09T14:25:07.290599+00:00",
+     "author": "checker",
+     "calls": 2,
+     "capability_id": "compose",
+     "count": 1,
+     "kind": "ended",
+     "outcome": "complete",
+     "phase": "answer",
+     "run_id": "run_faa02_2",
+     "step_id": "compose_delay_summary"
+    },
+    {
+     "at": "2026-12-09T14:25:18.537838+00:00",
+     "attempt": 2,
+     "author": "server",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "attempt",
+     "run_id": "run_faa02_2"
+    }
+   ]
+  },
+  "tre14": {
+   "user_message": "I meant posted September activity, not invoices dated in September.",
+   "plan": {
+    "steps": [
+     {
+      "step_id": "prepare_posted_september_context",
+      "capability_id": "tabular_analyze",
+      "role": "reason",
+      "enabled": true,
+      "title": "Prepare posted-September reconciliation context",
+      "arguments": {
+       "document_ids": [
+        "tre14-doc-01",
+        "tre14-doc-02",
+        "tre14-doc-03",
+        "tre14-doc-04",
+        "tre14-doc-05",
+        "tre14-doc-06",
+        "tre14-doc-07",
+        "tre14-doc-08",
+        "tre14-doc-09",
+        "tre14-doc-10"
+       ],
+       "native_operation": "prepare",
+       "preparation_request": {
+        "datasets": [
+         {
+          "alias": "purchase_orders",
+          "context_columns": [
+           "po_line_id",
+           "po_ref",
+           "line_number",
+           "program",
+           "budget_line_id",
+           "approval_date",
+           "order_status",
+           "currency",
+           "ordered_qty",
+           "unit_price_native",
+           "committed_usd",
+           "obligated_usd",
+           "obligation_id",
+           "contract_line_id"
+          ],
+          "document_id": "tre14-doc-01",
+          "key_profiles": [
+           {
+            "columns": [
+             "po_line_id"
+            ],
+            "name": "po_line"
+           },
+           {
+            "columns": [
+             "contract_line_id"
+            ],
+            "name": "contract_link"
+           }
+          ]
+         },
+         {
+          "alias": "contract_lines",
+          "context_columns": [
+           "contract_line_id",
+           "revision_id",
+           "effective_from",
+           "effective_to",
+           "currency",
+           "ceiling_usd",
+           "contract_reference"
+          ],
+          "document_id": "tre14-doc-02",
+          "key_profiles": [
+           {
+            "columns": [
+             "contract_line_id",
+             "revision_id"
+            ],
+            "name": "contract_revision"
+           }
+          ]
+         },
+         {
+          "alias": "settlements",
+          "context_columns": [
+           "allocation_id",
+           "settlement_id",
+           "ledger_posting_id",
+           "settlement_date",
+           "status",
+           "currency",
+           "settled_usd",
+           "payment_instruction_ref",
+           "reversal_of_allocation_id",
+           "bank_reference"
+          ],
+          "document_id": "tre14-doc-03",
+          "key_profiles": [
+           {
+            "columns": [
+             "ledger_posting_id"
+            ],
+            "name": "ledger_posting"
+           }
+          ]
+         },
+         {
+          "alias": "ledger",
+          "context_columns": [
+           "posting_id",
+           "transaction_id",
+           "program",
+           "posting_date",
+           "status",
+           "currency",
+           "native_amount",
+           "posted_usd",
+           "invoice_ref",
+           "vendor_ref",
+           "vendor_name",
+           "description"
+          ],
+          "document_id": "tre14-doc-04",
+          "key_profiles": [
+           {
+            "columns": [
+             "posting_id"
+            ],
+            "name": "posting"
+           },
+           {
+            "columns": [
+             "invoice_ref"
+            ],
+            "name": "invoice_reference"
+           }
+          ]
+         },
+         {
+          "alias": "invoices",
+          "context_columns": [
+           "invoice_line_id",
+           "invoice_ref",
+           "line_number",
+           "invoice_date",
+           "document_status",
+           "document_type",
+           "invoice_family_id",
+           "replaces_invoice_ref",
+           "credit_against_invoice_ref",
+           "po_line_id",
+           "vendor_ref",
+           "currency",
+           "quantity",
+           "unit_price_native",
+           "line_amount_native"
+          ],
+          "document_id": "tre14-doc-05",
+          "key_profiles": [
+           {
+            "columns": [
+             "invoice_ref"
+            ],
+            "name": "invoice_reference"
+           },
+           {
+            "columns": [
+             "invoice_family_id"
+            ],
+            "name": "invoice_family"
+           },
+           {
+            "columns": [
+             "po_line_id"
+            ],
+            "name": "po_line"
+           }
+          ]
+         },
+         {
+          "alias": "vendors",
+          "context_columns": [
+           "vendor_id",
+           "legal_name",
+           "documented_aliases",
+           "related_entity_group",
+           "relationship_record",
+           "registered_address_ref",
+           "address_role",
+           "relationship_notes"
+          ],
+          "document_id": "tre14-doc-06",
+          "key_profiles": [
+           {
+            "columns": [
+             "vendor_id"
+            ],
+            "name": "vendor"
+           }
+          ]
+         },
+         {
+          "alias": "adjustments",
+          "context_columns": [
+           "adjustment_id",
+           "posting_id",
+           "effective_period",
+           "recorded_at_utc",
+           "status",
+           "kind",
+           "program_from",
+           "program_to",
+           "amount_usd",
+           "supersedes_adjustment_id",
+           "reversal_of_adjustment_id",
+           "reason"
+          ],
+          "document_id": "tre14-doc-07",
+          "key_profiles": [
+           {
+            "columns": [
+             "adjustment_id"
+            ],
+            "name": "adjustment"
+           },
+           {
+            "columns": [
+             "posting_id"
+            ],
+            "name": "posting"
+           }
+          ]
+         },
+         {
+          "alias": "fx_rates",
+          "context_columns": [
+           "rate_id",
+           "currency",
+           "effective_from",
+           "effective_to",
+           "rate_type",
+           "quote_units_per_unit",
+           "direction",
+           "rate",
+           "rounding",
+           "tolerance_usd"
+          ],
+          "document_id": "tre14-doc-08",
+          "key_profiles": [
+           {
+            "columns": [
+             "rate_id"
+            ],
+            "name": "rate"
+           }
+          ]
+         },
+         {
+          "alias": "budget_lines",
+          "context_columns": [
+           "budget_line_id",
+           "program",
+           "fund_id",
+           "fiscal_period",
+           "authorized_budget_usd",
+           "budget_definition_ref"
+          ],
+          "document_id": "tre14-doc-09",
+          "key_profiles": [
+           {
+            "columns": [
+             "budget_line_id"
+            ],
+            "name": "budget_line"
+           }
+          ]
+         },
+         {
+          "alias": "receipts",
+          "context_columns": [
+           "receipt_id",
+           "po_line_id",
+           "currency",
+           "received_qty",
+           "accepted_qty",
+           "acceptance_date",
+           "status",
+           "record_source",
+           "exercise_label",
+           "source_rule"
+          ],
+          "document_id": "tre14-doc-10",
+          "key_profiles": [
+           {
+            "columns": [
+             "receipt_id"
+            ],
+            "name": "receipt"
+           },
+           {
+            "columns": [
+             "po_line_id"
+            ],
+            "name": "po_line"
+           }
+          ]
+         }
+        ],
+        "version": "tabular-context-request-v1"
+       },
+       "question": "Prepare complete reconciliation context for a revised September 2026 treasury exception review. The in-scope population will be defined by ledger records with status POSTED and posting_date from 2026-09-01 through 2026-09-30 inclusive, rather than invoice_date. Retain complete source values needed to calculate invoice-family credit and replacement netting for activity linked to those postings, reconcile signed invoice-family amounts to in-scope posted ledger USD, rank remaining discrepancies, and compare each retained exception with the effective-dated contract revision that applies to its linked purchase-order approval date. Preserve empty, unmatched, overlapping, and indeterminate source states.",
+       "task_type": "structured_export"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "kind": "structured-v1",
+        "name": "context"
+       },
+       {
+        "kind": "structured-v1",
+        "name": "coverage"
+       }
+      ],
+      "depends_on": []
+     },
+     {
+      "step_id": "calculate_posted_september_exceptions",
+      "capability_id": "tabular_analyze",
+      "role": "reason",
+      "enabled": true,
+      "title": "Calculate posted-September remaining exceptions and amendments",
+      "arguments": {
+       "calculation_mode": "prepared-v1",
+       "document_ids": [
+        "tre14-doc-01",
+        "tre14-doc-02",
+        "tre14-doc-03",
+        "tre14-doc-04",
+        "tre14-doc-05",
+        "tre14-doc-06",
+        "tre14-doc-07",
+        "tre14-doc-08",
+        "tre14-doc-09",
+        "tre14-doc-10"
+       ],
+       "native_operation": "relate",
+       "question": "Using the prepared complete September 2026 treasury context, calculate the revised exception review population as ledger records with status POSTED and posting_date from 2026-09-01 through 2026-09-30 inclusive. Do not use invoice_date to include or exclude a record. For each invoice family linked through invoice_ref to an in-scope posted ledger record, calculate signed invoice-family activity, applying credits and replacement relationships. Reconcile the signed invoice-family amount to signed in-scope posted ledger USD. Exclude candidates fully explained by credit or replacement netting. Rank every remaining candidate by absolute unresolved USD discrepancy and retain the first five. For each retained candidate, retain invoice family and invoice references, credit-netting treatment, signed invoice-family USD, in-scope posted-ledger USD and posting identifiers, discrepancy, linked purchase-order line and approval date, linked contract line, contract revision whose effective interval contains the PO approval date, revision interval, ceiling, committed and obligated USD, receipt, settlement, adjustment, FX, budget, and vendor context. Determine whether the records demonstrate that the applicable amendment or ceiling explains the discrepancy. When no deterministic source rule supports that conclusion, report it as indeterminate rather than infer an explanation.",
+       "task_type": "structured_export"
+      },
+      "inputs": {
+       "preparation": {
+        "allow_partial": false,
+        "binding": {
+         "existing_result": null,
+         "output_name": "context",
+         "step_id": "prepare_posted_september_context",
+         "version": "orchestration-input-binding-v1"
+        }
+       }
+      },
+      "outputs": [
+       {
+        "kind": "records-v1",
+        "name": "records"
+       },
+       {
+        "kind": "records-v1",
+        "name": "lineage"
+       },
+       {
+        "kind": "structured-v1",
+        "name": "coverage"
+       }
+      ],
+      "depends_on": [
+       "prepare_posted_september_context"
+      ]
+     },
+     {
+      "step_id": "retrieve_scope_guidance",
+      "capability_id": "document_search",
+      "role": "gather",
+      "enabled": true,
+      "title": "Retrieve selected scope guidance",
+      "arguments": {
+       "doc_scope": "personal",
+       "document_ids": [
+        "tre14-doc-13",
+        "tre14-doc-14",
+        "tre14-doc-15",
+        "tre14-doc-16",
+        "tre14-doc-17",
+        "tre14-doc-18",
+        "tre14-doc-19",
+        "tre14-doc-20",
+        "tre14-doc-21",
+        "tre14-doc-22",
+        "tre14-doc-23",
+        "tre14-doc-24",
+        "tre14-doc-25",
+        "tre14-doc-26",
+        "tre14-doc-27",
+        "tre14-doc-28",
+        "tre14-doc-29",
+        "tre14-doc-30",
+        "tre14-doc-31",
+        "tre14-doc-32",
+        "tre14-doc-33",
+        "tre14-doc-34",
+        "tre14-doc-35",
+        "tre14-doc-36"
+       ],
+       "query": "Find the selected fictional treasury review records that establish whether September review scope is based on posted September activity rather than invoice date, and identify any instructions about relying on effective-dated CSV contract revisions for calculations.",
+       "top_n": 30
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "kind": "evidence-set-v1",
+        "name": "evidence"
+       },
+       {
+        "kind": "source-set-v1",
+        "name": "sources"
+       },
+       {
+        "kind": "structured-v1",
+        "name": "prepared"
+       }
+      ],
+      "depends_on": []
+     },
+     {
+      "step_id": "draft_revised_review",
+      "capability_id": "compose",
+      "role": "reason",
+      "enabled": true,
+      "title": "Prepare revised September exception review",
+      "arguments": {
+       "content_intent": "substantive",
+       "instruction": "Write the revised September 2026 exception review for Reader. Begin the first plain paragraph with exactly \"Reader,\". State that the corrected scope is ledger activity with status POSTED and posting_date from 2026-09-01 through 2026-09-30, and that invoice date does not determine inclusion. Present the calculated remaining exceptions in ranked order. For each, report the signed invoice-family amount, in-scope posted ledger amount, discrepancy, credit and replacement netting treatment, linked PO and approval date, applicable effective-dated contract revision and interval, ceiling, committed and obligated amounts, and the supported conclusion about whether the amendment or ceiling explains the discrepancy. Explain material differences from the earlier invoice-dated scope only where the newly calculated records establish them. Identify unresolved or indeterminate conclusions and the exact source-rule limitations behind them. Use the narrative findings only for review-scope and contract-revision guidance. Do not use em dashes.",
+       "knowledge_basis": "sources",
+       "tabular_requirement": {
+        "document_ids": [
+         "tre14-doc-01",
+         "tre14-doc-02",
+         "tre14-doc-03",
+         "tre14-doc-04",
+         "tre14-doc-05",
+         "tre14-doc-06",
+         "tre14-doc-07",
+         "tre14-doc-08",
+         "tre14-doc-09",
+         "tre14-doc-10"
+        ],
+        "mode": "calculation"
+       }
+      },
+      "inputs": {
+       "calculation_coverage": {
+        "allow_partial": false,
+        "binding": {
+         "existing_result": null,
+         "output_name": "coverage",
+         "step_id": "calculate_posted_september_exceptions",
+         "version": "orchestration-input-binding-v1"
+        }
+       },
+       "calculation_lineage": {
+        "allow_partial": false,
+        "binding": {
+         "existing_result": null,
+         "output_name": "lineage",
+         "step_id": "calculate_posted_september_exceptions",
+         "version": "orchestration-input-binding-v1"
+        }
+       },
+       "calculation_records": {
+        "allow_partial": false,
+        "binding": {
+         "existing_result": null,
+         "output_name": "records",
+         "step_id": "calculate_posted_september_exceptions",
+         "version": "orchestration-input-binding-v1"
+        }
+       },
+       "scope_evidence": {
+        "allow_partial": false,
+        "binding": {
+         "existing_result": null,
+         "output_name": "evidence",
+         "step_id": "retrieve_scope_guidance",
+         "version": "orchestration-input-binding-v1"
+        }
+       }
+      },
+      "outputs": [
+       {
+        "kind": "markdown-v1",
+        "name": "answer"
+       }
+      ],
+      "depends_on": [
+       "calculate_posted_september_exceptions",
+       "retrieve_scope_guidance"
+      ],
+      "delivers": [
+       "answer"
+      ]
+     }
+    ],
+    "final_response": {
+     "existing_result": null,
+     "output_name": "answer",
+     "step_id": "draft_revised_review",
+     "version": "orchestration-input-binding-v1"
+    },
+    "deliverables": [
+     {
+      "description": "Revised September exception review including the remaining-exception and contract-amendment comparison",
+      "id": "answer",
+      "kind": "answer",
+      "requested": "explicit",
+      "status": "planned"
+     }
+    ]
+   },
+   "attempts": [
+    {
+     "attempt_index": 1,
+     "run_id": "run_tre14_1",
+     "status": "failed",
+     "failure": {
+      "code": "answer_states_gap",
+      "step_id": "draft_revised_review"
+     },
+     "started_at": "2026-12-09T14:31:37.753680+00:00",
+     "completed_at": "2026-12-09T14:35:35.405097+00:00",
+     "steps": [
+      {
+       "step_id": "prepare_posted_september_context",
+       "capability_id": "tabular_analyze",
+       "status": "completed",
+       "failure": null,
+       "summary": "Prepared complete calculation context from 10 files and 152 rows.",
+       "duration_ms": 19527,
+       "reused": false
+      },
+      {
+       "step_id": "calculate_posted_september_exceptions",
+       "capability_id": "tabular_analyze",
+       "status": "completed",
+       "failure": null,
+       "summary": "Calculated and retained 3 prepared records.",
+       "duration_ms": 65595,
+       "reused": false
+      },
+      {
+       "step_id": "retrieve_scope_guidance",
+       "capability_id": "document_search",
+       "status": "completed",
+       "failure": null,
+       "summary": "Retrieved 30 excerpt(s) across 30 document(s).",
+       "duration_ms": 9200,
+       "reused": false
+      },
+      {
+       "step_id": "draft_revised_review",
+       "capability_id": "compose",
+       "status": "failed",
+       "failure": {
+        "capability_id": "compose",
+        "code": "answer_states_gap",
+        "message": "The answer was prepared, and it says that part of what was asked is not in what was gathered. Another search or read may find it. Retry delivers the answer as it stands.",
+        "step_id": "draft_revised_review"
+       },
+       "summary": "The answer was prepared, and it says that part of what was asked is not in what was gathered. Another search or read may find it. Retry delivers the answer as it stands.",
+       "duration_ms": 101936,
+       "reused": false,
+       "task_completeness": {
+        "check_kind": "semantic",
+        "checks": 1,
+        "corrections": 0,
+        "deterministic_status": "passed",
+        "evidence_basis": "mixed",
+        "gather_again": "held",
+        "gather_again_new": {
+         "unread_sources": [],
+         "unused_capabilities": [
+          "deep_research",
+          "web_search"
+         ]
+        },
+        "max_corrections": 2,
+        "preparation_status": "prepared",
+        "reason_code": "",
+        "requirements": [
+         {
+          "gap_deliverables": [],
+          "gap_kinds": [
+           "information_missing"
+          ],
+          "id": "i1",
+          "met_by": "stated_gap",
+          "reason": "For \"Revised September exception review using activity posted in September as the scope definition, including a remaining-exception and contract-amendment comparison\", the answer says the sources do not hold: \"No supplied rule establishes that these facts explain the $100.00 discrepancy.\" (Amendment or ceiling conclusion, 2); \"The calculation also identifies approved RECLASS adjustment N7-AD09 for $80.00, but no supplied rule establishes whether the amendment, ceiling, or adjustment …\" (Amendment or ceiling conclusion, 3).",
+          "requirement": "Revised September exception review using activity posted in September as the scope definition, including a remaining-exception and contract-amendment comparison",
+          "status": "satisfied"
+         },
+         {
+          "id": "claims_hold",
+          "met_by": "answer",
+          "reason": "Each of the 45 claims holds.",
+          "requirement": "Every claim of the answer holds against what it was written from.",
+          "status": "satisfied"
+         }
+        ],
+        "semantic_enabled": true,
+        "status": "complete",
+        "version": 2
+       }
+      }
+     ]
+    },
+    {
+     "attempt_index": 2,
+     "run_id": "run_tre14_2",
+     "status": "completed",
+     "failure": null,
+     "started_at": "2026-12-09T14:37:25.363025+00:00",
+     "completed_at": "2026-12-09T14:40:04.297152+00:00",
+     "steps": [
+      {
+       "step_id": "prepare_posted_september_context",
+       "capability_id": "tabular_analyze",
+       "status": "completed",
+       "failure": null,
+       "summary": "Prepared complete calculation context from 10 files and 152 rows.",
+       "duration_ms": 0,
+       "reused": true
+      },
+      {
+       "step_id": "calculate_posted_september_exceptions",
+       "capability_id": "tabular_analyze",
+       "status": "completed",
+       "failure": null,
+       "summary": "Calculated and retained 3 prepared records.",
+       "duration_ms": 0,
+       "reused": true
+      },
+      {
+       "step_id": "retrieve_scope_guidance",
+       "capability_id": "document_search",
+       "status": "completed",
+       "failure": null,
+       "summary": "Retrieved 30 excerpt(s) across 30 document(s).",
+       "duration_ms": 0,
+       "reused": true
+      },
+      {
+       "step_id": "draft_revised_review",
+       "capability_id": "compose",
+       "status": "completed",
+       "failure": null,
+       "summary": "Prepared the declared content.",
+       "duration_ms": 19493,
+       "reused": false,
+       "task_completeness": {
+        "check_kind": "semantic",
+        "checks": 1,
+        "corrections": 0,
+        "deterministic_status": "passed",
+        "evidence_basis": "mixed",
+        "gather_again": "delivered",
+        "gather_again_skipped": "not_first_attempt",
+        "max_corrections": 2,
+        "preparation_status": "prepared",
+        "reason_code": "",
+        "requirements": [
+         {
+          "gap_deliverables": [],
+          "gap_kinds": [
+           "information_missing"
+          ],
+          "id": "i1",
+          "met_by": "stated_gap",
+          "reason": "For \"Revised September exception review using activity posted in September as the scope definition, including a remaining-exception and contract-amendment comparison\", the answer says the sources do not hold: \"No supplied rule establishes that these facts explain the $100.00 discrepancy.\" (Amendment or ceiling conclusion, 2); \"The calculation also identifies approved RECLASS adjustment N7-AD09 for $80.00, but no supplied rule establishes whether the amendment, ceiling, or adjustment …\" (Amendment or ceiling conclusion, 3).",
+          "requirement": "Revised September exception review using activity posted in September as the scope definition, including a remaining-exception and contract-amendment comparison",
+          "status": "satisfied"
+         },
+         {
+          "id": "claims_hold",
+          "met_by": "answer",
+          "reason": "Each of the 45 claims holds.",
+          "requirement": "Every claim of the answer holds against what it was written from.",
+          "status": "satisfied"
+         }
+        ],
+        "semantic_enabled": true,
+        "status": "complete",
+        "version": 2
+       }
+      }
+     ]
+    }
+   ],
+   "ledger": [
+    {
+     "approval_mode": "auto",
+     "approval_run_id": "run_tre14_1",
+     "at": "2026-12-09T14:32:02.992021+00:00",
+     "attempt": 1,
+     "author": "server",
+     "kind": "started",
+     "phase": "attempt",
+     "run_id": "run_tre14_1"
+    },
+    {
+     "at": "2026-12-09T14:32:32.271998+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "tabular_analyze",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_tre14_1",
+     "step_id": "prepare_posted_september_context"
+    },
+    {
+     "at": "2026-12-09T14:32:41.741851+00:00",
+     "attempt": 1,
+     "author": "program_author",
+     "capability_id": "tabular_analyze",
+     "ceiling": 24,
+     "kind": "call",
+     "phase": "step",
+     "reply_budget": 16384,
+     "run_id": "run_tre14_1",
+     "step_id": "calculate_posted_september_exceptions"
+    },
+    {
+     "at": "2026-12-09T14:33:23.574258+00:00",
+     "attempt": 1,
+     "author": "program_author",
+     "capability_id": "tabular_analyze",
+     "ceiling": 24,
+     "code": "result_review",
+     "kind": "observation",
+     "new": true,
+     "outcome": "asked_again",
+     "phase": "step",
+     "rule": "result_profile",
+     "run_id": "run_tre14_1",
+     "step_id": "calculate_posted_september_exceptions"
+    },
+    {
+     "at": "2026-12-09T14:33:23.727146+00:00",
+     "attempt": 2,
+     "author": "program_author",
+     "capability_id": "tabular_analyze",
+     "ceiling": 24,
+     "kind": "call",
+     "phase": "step",
+     "reply_budget": 16384,
+     "run_id": "run_tre14_1",
+     "step_id": "calculate_posted_september_exceptions"
+    },
+    {
+     "at": "2026-12-09T14:33:28.140891+00:00",
+     "attempt": 2,
+     "author": "program_author",
+     "capability_id": "tabular_analyze",
+     "code": "result_review",
+     "kind": "observation",
+     "outcome": "accepted",
+     "phase": "step",
+     "run_id": "run_tre14_1",
+     "step_id": "calculate_posted_september_exceptions"
+    },
+    {
+     "at": "2026-12-09T14:33:36.509449+00:00",
+     "author": "server",
+     "capability_id": "tabular_analyze",
+     "code": "calculation_rules_not_defined",
+     "count": 1,
+     "kind": "observation",
+     "phase": "step",
+     "run_id": "run_tre14_1",
+     "step_id": "calculate_posted_september_exceptions"
+    },
+    {
+     "at": "2026-12-09T14:33:38.925780+00:00",
+     "author": "server",
+     "calls": 2,
+     "capability_id": "tabular_analyze",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_tre14_1",
+     "step_id": "calculate_posted_september_exceptions"
+    },
+    {
+     "at": "2026-12-09T14:33:48.850830+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "document_search",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_tre14_1",
+     "step_id": "retrieve_scope_guidance"
+    },
+    {
+     "at": "2026-12-09T14:35:31.213286+00:00",
+     "author": "server",
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "count": 1,
+     "kind": "observation",
+     "outcome": "held",
+     "phase": "step",
+     "run_id": "run_tre14_1",
+     "step_id": "draft_revised_review"
+    },
+    {
+     "at": "2026-12-09T14:35:31.403815+00:00",
+     "author": "server",
+     "calls": 5,
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "kind": "ended",
+     "outcome": "failed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_tre14_1",
+     "step_id": "draft_revised_review"
+    },
+    {
+     "at": "2026-12-09T14:35:31.412933+00:00",
+     "author": "checker",
+     "calls": 1,
+     "capability_id": "compose",
+     "count": 0,
+     "kind": "ended",
+     "outcome": "complete",
+     "phase": "answer",
+     "run_id": "run_tre14_1",
+     "step_id": "draft_revised_review"
+    },
+    {
+     "at": "2026-12-09T14:35:36.076960+00:00",
+     "attempt": 1,
+     "author": "server",
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "kind": "ended",
+     "outcome": "failed",
+     "phase": "attempt",
+     "run_id": "run_tre14_1",
+     "step_id": "draft_revised_review"
+    },
+    {
+     "at": "2026-12-09T14:35:36.213320+00:00",
+     "attempt": 1,
+     "author": "planner",
+     "code": "attempt_outcome",
+     "count": 1,
+     "kind": "observation",
+     "phase": "plan",
+     "run_id": "run_tre14_1"
+    },
+    {
+     "at": "2026-12-09T14:35:55.932352+00:00",
+     "attempt": 1,
+     "author": "planner",
+     "ceiling": 6,
+     "kind": "call",
+     "phase": "plan",
+     "reply_budget": 4000
+    },
+    {
+     "at": "2026-12-09T14:36:03.620668+00:00",
+     "attempt": 1,
+     "author": "planner",
+     "ceiling": 6,
+     "code": "result_producer_missing",
+     "kind": "finding",
+     "new": true,
+     "outcome": "asked_again",
+     "phase": "plan",
+     "rule": "input_producer_missing"
+    },
+    {
+     "at": "2026-12-09T14:36:03.918932+00:00",
+     "attempt": 2,
+     "author": "planner",
+     "ceiling": 6,
+     "kind": "call",
+     "phase": "plan",
+     "reply_budget": 4000
+    },
+    {
+     "at": "2026-12-09T14:36:15.567712+00:00",
+     "attempt": 2,
+     "author": "planner",
+     "count": 1,
+     "kind": "ended",
+     "outcome": "plan",
+     "phase": "plan"
+    },
+    {
+     "at": "2026-12-09T14:36:15.658485+00:00",
+     "author": "planner",
+     "code": "plan_revision_invalid",
+     "kind": "recovery",
+     "outcome": "not_accepted",
+     "phase": "attempt",
+     "recovery": "revise_plan",
+     "round": 1,
+     "round_limit": 3,
+     "rule": "no_new_gather_step",
+     "run_id": "run_tre14_1"
+    },
+    {
+     "at": "2026-12-09T14:36:39.463314+00:00",
+     "author": "server",
+     "code": "answer_states_gap",
+     "follows_run_id": "run_tre14_1",
+     "kind": "recovery",
+     "outcome": "applied",
+     "phase": "attempt",
+     "recovery": "continue_attempt",
+     "round": 1,
+     "round_limit": 3,
+     "run_id": "run_tre14_2"
+    },
+    {
+     "at": "2026-12-09T14:37:42.581251+00:00",
+     "author": "server",
+     "code": "attempt_replaced",
+     "kind": "observation",
+     "outcome": "marked",
+     "phase": "attempt",
+     "run_id": "run_tre14_1"
+    },
+    {
+     "approval_mode": "automatic_continuation",
+     "approval_run_id": "run_tre14_1",
+     "at": "2026-12-09T14:37:42.619664+00:00",
+     "attempt": 2,
+     "author": "server",
+     "follows_run_id": "run_tre14_1",
+     "kind": "started",
+     "phase": "attempt",
+     "run_id": "run_tre14_2"
+    },
+    {
+     "at": "2026-12-09T14:38:54.485879+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "tabular_analyze",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": true,
+     "run_id": "run_tre14_2",
+     "step_id": "prepare_posted_september_context"
+    },
+    {
+     "at": "2026-12-09T14:39:12.681644+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "tabular_analyze",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": true,
+     "run_id": "run_tre14_2",
+     "step_id": "calculate_posted_september_exceptions"
+    },
+    {
+     "at": "2026-12-09T14:39:30.127429+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "document_search",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": true,
+     "run_id": "run_tre14_2",
+     "step_id": "retrieve_scope_guidance"
+    },
+    {
+     "at": "2026-12-09T14:39:40.884509+00:00",
+     "author": "server",
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "count": 1,
+     "kind": "observation",
+     "outcome": "delivered",
+     "phase": "step",
+     "rule": "not_first_attempt",
+     "run_id": "run_tre14_2",
+     "step_id": "draft_revised_review"
+    },
+    {
+     "at": "2026-12-09T14:39:50.308429+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "compose",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_tre14_2",
+     "step_id": "draft_revised_review"
+    },
+    {
+     "at": "2026-12-09T14:39:50.317691+00:00",
+     "author": "checker",
+     "calls": 1,
+     "capability_id": "compose",
+     "count": 0,
+     "kind": "ended",
+     "outcome": "complete",
+     "phase": "answer",
+     "run_id": "run_tre14_2",
+     "step_id": "draft_revised_review"
+    },
+    {
+     "at": "2026-12-09T14:40:06.461792+00:00",
+     "attempt": 2,
+     "author": "server",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "attempt",
+     "run_id": "run_tre14_2"
+    }
+   ]
+  },
+  "w09": {
+   "user_message": "Look up the U.S. federal budget deficit for each of the last five fiscal years and make me a simple chart.",
+   "plan": {
+    "steps": [
+     {
+      "step_id": "find_official_deficits",
+      "capability_id": "web_search",
+      "role": "gather",
+      "enabled": true,
+      "title": "Find official federal deficit data",
+      "arguments": {
+       "query": "site:fiscaldata.treasury.gov OR site:fiscal.treasury.gov U.S. federal budget deficit fiscal year 2022 2023 2024 2025 2026 annual total"
+      },
+      "inputs": {},
+      "outputs": [
+       {
+        "kind": "structured-v1",
+        "name": "prepared"
+       }
+      ],
+      "depends_on": []
+     },
+     {
+      "step_id": "compose_deficit_chart",
+      "capability_id": "compose",
+      "role": "reason",
+      "enabled": true,
+      "title": "Prepare sourced deficit summary and chart",
+      "arguments": {
+       "content_intent": "substantive",
+       "instruction": "Address Reader. Using the retrieved sources, report the U.S. federal budget deficit for each of the five most recently completed fiscal years, FY 2022 through FY 2026, in a concise table and a simple chart. Prefer official U.S. Treasury/Fiscal Data figures and clearly label values in billions or trillions of dollars. Include source citations or links. State the fiscal-year coverage assumption and disclose if an official FY 2026 total cannot be established from the retrieved sources. Do not use em dashes.",
+       "knowledge_basis": "sources",
+       "response_policy": "available_information",
+       "visuals": [
+        "chart"
+       ]
+      },
+      "inputs": {
+       "official_deficit_sources": {
+        "allow_partial": true,
+        "binding": {
+         "existing_result": null,
+         "output_name": "prepared",
+         "step_id": "find_official_deficits",
+         "version": "orchestration-input-binding-v1"
+        }
+       }
+      },
+      "outputs": [
+       {
+        "kind": "markdown-v1",
+        "name": "answer"
+       }
+      ],
+      "depends_on": [
+       "find_official_deficits"
+      ],
+      "delivers": [
+       "answer",
+       "deficit_chart"
+      ]
+     }
+    ],
+    "final_response": {
+     "existing_result": null,
+     "output_name": "answer",
+     "step_id": "compose_deficit_chart",
+     "version": "orchestration-input-binding-v1"
+    },
+    "deliverables": [
+     {
+      "description": "A sourced list of U.S. federal budget deficits for FY 2022 through FY 2026, with a short explanation.",
+      "id": "answer",
+      "kind": "answer",
+      "requested": "explicit",
+      "status": "planned"
+     },
+     {
+      "description": "A simple chart of the federal budget deficit for each of the five fiscal years.",
+      "id": "deficit_chart",
+      "kind": "chart",
+      "requested": "explicit",
+      "status": "planned"
+     }
+    ]
+   },
+   "attempts": [
+    {
+     "attempt_index": 1,
+     "run_id": "run_w09_1",
+     "status": "completed",
+     "failure": null,
+     "started_at": "2026-12-09T14:32:37.569885+00:00",
+     "completed_at": "2026-12-09T14:34:34.377934+00:00",
+     "steps": [
+      {
+       "step_id": "find_official_deficits",
+       "capability_id": "web_search",
+       "status": "completed",
+       "failure": null,
+       "summary": "Web search returned 4 source(s).",
+       "duration_ms": 20188,
+       "reused": false
+      },
+      {
+       "step_id": "compose_deficit_chart",
+       "capability_id": "compose",
+       "status": "completed",
+       "failure": null,
+       "summary": "Prepared the response from available information.",
+       "duration_ms": 79000,
+       "reused": false,
+       "task_completeness": {
+        "check_kind": "semantic",
+        "checks": 1,
+        "corrections": 0,
+        "deterministic_status": "passed",
+        "evidence_basis": "mixed",
+        "gather_again": "delivered",
+        "gather_again_skipped": "nothing_new_to_gather",
+        "max_corrections": 2,
+        "preparation_status": "prepared",
+        "reason_code": "",
+        "requirements": [
+         {
+          "gap_deliverables": [],
+          "gap_kinds": [
+           "information_missing"
+          ],
+          "id": "requested_content",
+          "met_by": "stated_gap",
+          "reason": "For \"U.S. federal budget deficits for each of the last five fiscal years (FY 2022–FY 2026), with sources\", the answer says the sources do not hold: \"The retrieved Treasury search material does not provide annual deficit totals for FY 2022 through FY 2025.\"; \"Not available in retrieved content\" (Federal budget deficit, FY 2022); \"Annual total not reported\" (Source status, FY 2022); and 6 more.",
+          "requirement": "Address every explicit obligation in the scoped instruction and approved request, using supported information or a precise explanation of what cannot be determined.",
+          "status": "satisfied"
+         },
+         {
+          "id": "supported_claims",
+          "met_by": "answer",
+          "reason": "Each of the 21 claims holds.",
+          "requirement": "Support every positive source-dependent claim with supplied authorized evidence; do not invent facts, citations, inspection counts, or a reconciled conclusion.",
+          "status": "satisfied"
+         },
+         {
+          "id": "information_limits",
+          "met_by": "answer",
+          "reason": "A statement that the sources do not hold something is checked as a claim of the answer.",
+          "requirement": "Explain material missing information, limited coverage, and unresolved source disagreement naturally in the requested content, without claiming exhaustive knowledge or execution failure.",
+          "status": "satisfied"
+         }
+        ],
+        "semantic_enabled": true,
+        "status": "complete",
+        "version": 2
+       }
+      }
+     ]
+    }
+   ],
+   "ledger": [
+    {
+     "approval_mode": "auto",
+     "approval_run_id": "run_w09_1",
+     "at": "2026-12-09T14:32:40.759179+00:00",
+     "attempt": 1,
+     "author": "server",
+     "kind": "started",
+     "phase": "attempt",
+     "run_id": "run_w09_1"
+    },
+    {
+     "at": "2026-12-09T14:33:01.855034+00:00",
+     "author": "server",
+     "calls": 0,
+     "capability_id": "web_search",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_w09_1",
+     "step_id": "find_official_deficits"
+    },
+    {
+     "at": "2026-12-09T14:34:14.208769+00:00",
+     "author": "server",
+     "capability_id": "compose",
+     "code": "answer_states_gap",
+     "count": 1,
+     "kind": "observation",
+     "outcome": "delivered",
+     "phase": "step",
+     "rule": "nothing_new_to_gather",
+     "run_id": "run_w09_1",
+     "step_id": "compose_deficit_chart"
+    },
+    {
+     "at": "2026-12-09T14:34:22.212290+00:00",
+     "author": "server",
+     "calls": 5,
+     "capability_id": "compose",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "step",
+     "reused": false,
+     "run_id": "run_w09_1",
+     "step_id": "compose_deficit_chart"
+    },
+    {
+     "at": "2026-12-09T14:34:22.223432+00:00",
+     "author": "checker",
+     "calls": 1,
+     "capability_id": "compose",
+     "count": 0,
+     "kind": "ended",
+     "outcome": "complete",
+     "phase": "answer",
+     "run_id": "run_w09_1",
+     "step_id": "compose_deficit_chart"
+    },
+    {
+     "at": "2026-12-09T14:34:37.052917+00:00",
+     "attempt": 1,
+     "author": "server",
+     "kind": "ended",
+     "outcome": "completed",
+     "phase": "attempt",
+     "run_id": "run_w09_1"
+    }
+   ]
+  }
+ }
+}

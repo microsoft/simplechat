@@ -1,12 +1,13 @@
 # functions_orchestration_execution.py
 """Headless preparation and guarded publication for saved orchestration attempts.
 
-Version: 0.261.446
+Version: 1.0.145
 Implemented in: 0.261.127
 Shared conversation answers mirrored into the shared thread in: 0.261.270
 Charts gather steps drew are shown, and chart and diagram delivery is checked, in: 0.261.293
 Saved reply verification tolerates lossless Cosmos numeric round trips in: 0.261.380
 Prepared program completion gating added in: 0.261.446
+An attempt carries the round of the gap loop it runs in: 1.0.145
 
 Every saved attempt uses the Gather / Reason / Render contract; a run from the removed
 legacy contract is refused before any preparation. The ``Harness*`` names below are the
@@ -1088,6 +1089,11 @@ class HarnessExecution:
             turn_started_at=self.record.get("turn_started_at"),
         )
         self._bind_public_chat_scope(self.context, conversation_id)
+        # The round of the gap loop this attempt runs, as its plan's acceptance saved it (from
+        # 1.0.145; functions_gap_loop): the executor reads it to decide another round.
+        self.context.gap_round = deepcopy(self.record.get("gap_round")) if isinstance(
+            self.record.get("gap_round"), dict,
+        ) else None
         self.context.read_conversation_messages = lambda: _conversation_context(
             self.record, self.lease.message_container, self._read_conversation,
             full_message_ids=self.context.context_message_ids or [],
