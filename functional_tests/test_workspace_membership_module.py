@@ -15,7 +15,6 @@ import importlib.util
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional
 
 import pytest
 
@@ -44,6 +43,19 @@ EXPECTED_USER_GROUPS_SEARCH_QUERY = """
         )
     """
 
+EXPECTED_GROUPS_BY_IDS_QUERY = """
+        SELECT c.id, c.name, c.description, c.users
+        FROM c
+        WHERE (c.type = 'group' OR NOT IS_DEFINED(c.type)) AND ARRAY_CONTAINS(@ids, c.id)
+    """
+
+EXPECTED_ADMIN_DIRECTORY_QUERY = """
+        SELECT c.id, c.name, c.description, c.users
+        FROM c
+        WHERE (c.type = 'group' OR NOT IS_DEFINED(c.type))
+        OFFSET 0 LIMIT @limit
+    """
+
 
 class QueryCapture:
     def __init__(self):
@@ -54,164 +66,7 @@ class QueryCapture:
         return []
 
 
-def _load_group_legacy():
-    namespace = {}
-    execute_functions(
-        "functions_group.py",
-        {
-            "get_user_role_in_group",
-            "get_group_document_reviewer_ids",
-            "is_user_in_group",
-            "_to_group_directory_row",
-            "get_user_groups",
-            "search_groups",
-        },
-        namespace,
-    )
-    return namespace
-
-
-def _load_membership_legacy(group_namespace):
-    namespace = dict(group_namespace)
-    execute_functions(
-        "functions_group_membership.py",
-        {"_string_ids", "_list_field", "_group_view", "_member_entries", "_pending_entries"},
-        namespace,
-    )
-    return namespace
-
-
-def _load_collaboration_legacy():
-    namespace = {}
-    execute_functions("collaboration_models.py", {"_clean_string", "normalize_collaboration_user"}, namespace)
-    summary_namespace = {
-        "Any": Any,
-        "Dict": Dict,
-        "List": List,
-        "Optional": Optional,
-        "normalize_collaboration_user": namespace["normalize_collaboration_user"],
-    }
-    execute_functions(
-        "functions_simplechat_operations.py",
-        {"_group_member_summaries", "_get_group_notification_recipient_ids"},
-        summary_namespace,
-    )
-    return summary_namespace
-
-
-def _list_field(group, key):
-    value = group.get(key)
-    return value if isinstance(value, list) else []
-
-
-def _is_member_entry(entry, user_id):
-    return isinstance(entry, dict) and entry.get("userId") == user_id
-
-
-def _remove_id(group, key, user_id):
-    values = group.get(key)
-    if isinstance(values, list) and user_id in values:
-        group[key] = [value for value in values if value != user_id]
-
-
-def _append_id(group, key, user_id):
-    values = _list_field(group, key)
-    if user_id not in values:
-        group[key] = [*values, user_id]
-
-
-def _legacy_add_stored_member(group, entry):
-    group["users"] = [*_list_field(group, "users"), dict(entry)]
-    return group
-
-
-def _legacy_remove_stored_member(group, user_id):
-    users = _list_field(group, "users")
-    removed = [entry for entry in users if _is_member_entry(entry, user_id)]
-    if removed:
-        group["users"] = [entry for entry in users if not _is_member_entry(entry, user_id)]
-    _remove_id(group, "admins", user_id)
-    _remove_id(group, "documentManagers", user_id)
-    return group
-
-
-def _legacy_set_stored_role(group, user_id, role):
-    _remove_id(group, "admins", user_id)
-    _remove_id(group, "documentManagers", user_id)
-    if role == "Admin":
-        _append_id(group, "admins", user_id)
-    elif role == "DocumentManager":
-        _append_id(group, "documentManagers", user_id)
-    return group
-
-
-def _legacy_set_owner(group, owner):
-    group["owner"] = dict(owner)
-    return group
-
-
-def _legacy_append_pending(group, entry):
-    group["pendingUsers"] = [*_list_field(group, "pendingUsers"), dict(entry)]
-    return group
-
-
-def _legacy_remove_pending(group, user_id):
-    pending = _list_field(group, "pendingUsers")
-    if any(_is_member_entry(entry, user_id) for entry in pending):
-        group["pendingUsers"] = [
-            entry for entry in pending if not _is_member_entry(entry, user_id)
-        ]
-    return group
-
-
-def _legacy_implementation():
-    group_namespace = _load_group_legacy()
-    membership_namespace = _load_membership_legacy(group_namespace)
-    collaboration_namespace = _load_collaboration_legacy()
-
-    def user_groups_query():
-        container = QueryCapture()
-        namespace = {"cosmos_groups_container": container}
-        execute_functions("functions_group.py", {"get_user_groups"}, namespace)
-        namespace["get_user_groups"]("member-1")
-        return container.query
-
-    def user_groups_search_query():
-        container = QueryCapture()
-        namespace = {"cosmos_groups_container": container}
-        execute_functions("functions_group.py", {"search_groups"}, namespace)
-        namespace["search_groups"]("", "member-1")
-        return container.query
-
-    return SimpleNamespace(
-        stored_owner=lambda group: membership_namespace["_group_view"](group)["owner"],
-        stored_member_entries=lambda group: membership_namespace["_member_entries"](
-            membership_namespace["_group_view"](group)
-        ),
-        stored_admin_ids=lambda group: membership_namespace["_group_view"](group)["admins"],
-        stored_document_manager_ids=lambda group: membership_namespace["_group_view"](group)["documentManagers"],
-        stored_pending_entries=membership_namespace["_pending_entries"],
-        stored_role=group_namespace["get_user_role_in_group"],
-        is_stored_member=group_namespace["is_user_in_group"],
-        stored_member_count=lambda group: group_namespace["_to_group_directory_row"](group)["member_count"],
-        manager_ids=group_namespace["get_group_document_reviewer_ids"],
-        member_summaries=collaboration_namespace["_group_member_summaries"],
-        notification_recipient_ids=collaboration_namespace["_get_group_notification_recipient_ids"],
-        user_groups_query=user_groups_query,
-        user_groups_search_query=user_groups_search_query,
-        add_stored_member=_legacy_add_stored_member,
-        remove_stored_member=_legacy_remove_stored_member,
-        set_stored_role=_legacy_set_stored_role,
-        set_owner=_legacy_set_owner,
-        append_pending=_legacy_append_pending,
-        remove_pending=_legacy_remove_pending,
-    )
-
-
 def _membership_implementation():
-    if not MEMBERSHIP_MODULE_PATH.exists():
-        return _legacy_implementation()
-
     app_root = str(Path(APP_ROOT))
     if app_root not in sys.path:
         sys.path.insert(0, app_root)
@@ -480,6 +335,72 @@ def test_raw_role_predicates_preserve_malformed_entry_behavior(membership):
 def test_query_builders_return_current_text_byte_for_byte(membership):
     assert membership.user_groups_query() == EXPECTED_USER_GROUPS_QUERY
     assert membership.user_groups_search_query() == EXPECTED_USER_GROUPS_SEARCH_QUERY
+
+
+def test_directory_queries_keep_current_text_byte_for_byte(membership):
+    container = QueryCapture()
+    namespace = {
+        "GROUP_DIRECTORY_TYPE_FILTER": "(c.type = 'group' OR NOT IS_DEFINED(c.type))",
+        "GROUP_DIRECTORY_DEFAULT_LIMIT": 50,
+        "GROUP_DIRECTORY_MAX_LIMIT": 200,
+        "cosmos_groups_container": container,
+        "workspace_membership": membership,
+    }
+    execute_functions(
+        "functions_group.py",
+        {"_to_group_directory_row", "find_groups_by_ids", "list_groups_for_admin_directory"},
+        namespace,
+    )
+
+    namespace["find_groups_by_ids"](["group-1"])
+    assert container.query == EXPECTED_GROUPS_BY_IDS_QUERY
+
+    namespace["list_groups_for_admin_directory"]()
+    assert container.query == EXPECTED_ADMIN_DIRECTORY_QUERY
+
+
+def test_new_group_membership_matches_create_group_body(membership):
+    created = []
+    cache_bumps = []
+    namespace = {
+        "DEFAULT_WORKSPACE_HERO_COLOR": "#0078d4",
+        "bump_chat_bootstrap_global_cache_version": (
+            lambda *, reason: cache_bumps.append(reason)
+        ),
+        "cosmos_groups_container": SimpleNamespace(create_item=created.append),
+        "datetime": __import__("datetime").datetime,
+        "functions_authentication": SimpleNamespace(get_current_user_info=lambda: {
+            "userId": "owner-1",
+            "email": "owner@example.test",
+            "displayName": "Olive Owner",
+        }),
+        "uuid": __import__("uuid"),
+        "workspace_membership": membership,
+    }
+    execute_functions("functions_group.py", {"create_group"}, namespace)
+
+    result = namespace["create_group"]("Team", "Shared workspace")
+
+    assert created == [result]
+    assert {
+        key: result[key]
+        for key in ("owner", "admins", "documentManagers", "users", "pendingUsers")
+    } == {
+        "owner": {
+            "id": "owner-1",
+            "email": "owner@example.test",
+            "displayName": "Olive Owner",
+        },
+        "admins": [],
+        "documentManagers": [],
+        "users": [{
+            "userId": "owner-1",
+            "email": "owner@example.test",
+            "displayName": "Olive Owner",
+        }],
+        "pendingUsers": [],
+    }
+    assert cache_bumps == ["group_created"]
 
 
 def test_add_stored_member_preserves_existing_entries_and_copies_the_new_entry(membership):

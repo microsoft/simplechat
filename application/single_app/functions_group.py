@@ -56,21 +56,11 @@ def create_group(name, description):
         "createdDate": now_str,
         "modifiedDate": now_str
     }
-    workspace_membership.set_owner(group_doc, {
+    group_doc.update(workspace_membership.new_group_membership({
         "id": user_info["userId"],
         "email": user_info["email"],
         "displayName": user_info["displayName"]
-    })
-    workspace_membership.add_stored_member(group_doc, {
-        "userId": user_info["userId"],
-        "email": user_info["email"],
-        "displayName": user_info["displayName"]
-    })
-    group_doc.update({
-        "admins": workspace_membership.stored_admin_ids(group_doc),
-        "documentManagers": workspace_membership.stored_document_manager_ids(group_doc),
-        "pendingUsers": workspace_membership.stored_pending_entries(group_doc),
-    })
+    }))
     cosmos_groups_container.create_item(group_doc)
     bump_chat_bootstrap_global_cache_version(reason="group_created")
     return group_doc
@@ -154,7 +144,7 @@ def find_groups_by_ids(group_ids):
         return []
 
     query = f"""
-        SELECT c.id, c.name, c.description, c.users
+        SELECT {workspace_membership.directory_row_fields()}
         FROM c
         WHERE {GROUP_DIRECTORY_TYPE_FILTER} AND ARRAY_CONTAINS(@ids, c.id)
     """
@@ -194,7 +184,7 @@ def list_groups_for_admin_directory(search_query="", limit=GROUP_DIRECTORY_DEFAU
     # No ORDER BY: Cosmos drops documents that lack the sorted property, which
     # would hide legacy groups saved without a name. The page is sorted below.
     query = f"""
-        SELECT c.id, c.name, c.description, c.users
+        SELECT {workspace_membership.directory_row_fields()}
         FROM c
         WHERE {' AND '.join(filters)}
         OFFSET 0 LIMIT @limit

@@ -52,6 +52,24 @@ def stored_pending_entries(group):
     return _list_field(group, "pendingUsers")
 
 
+def new_group_membership(owner):
+    return {
+        "owner": {
+            "id": owner["id"],
+            "email": owner["email"],
+            "displayName": owner["displayName"],
+        },
+        "admins": [],
+        "documentManagers": [],
+        "users": [{
+            "userId": owner["id"],
+            "email": owner["email"],
+            "displayName": owner["displayName"],
+        }],
+        "pendingUsers": [],
+    }
+
+
 def stored_role(group, user_id):
     if not group:
         return None
@@ -153,6 +171,10 @@ def user_groups_search_query():
             WHERE u.userId = @user_id
         )
     """
+
+
+def directory_row_fields():
+    return "c.id, c.name, c.description, c.users"
 
 
 def _remove_id(group, key, user_id):
