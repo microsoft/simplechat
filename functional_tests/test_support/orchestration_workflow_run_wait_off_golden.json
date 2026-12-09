@@ -1,5 +1,5 @@
 {
- "captured_from": "e1657efd9 (before waiting); recaptured on 1.0.6 after a field-by-field trace",
+ "captured_from": "e1657efd9 (before waiting); recaptured on 1.0.113 after a field-by-field trace",
  "profiles": {
   "results_off": {
    "context": {
@@ -173,64 +173,84 @@
      "handles": {
       "workflows": {
        "workflow-weekly-digest-702b6c": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000001"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000001",
+        "document_ids": []
        },
        "workflow-filler-workflow-24-317dd6": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000124"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000124",
+        "document_ids": []
        },
        "workflow-filler-workflow-21-d72869": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121",
+        "document_ids": []
        },
        "workflow-filler-workflow-18-eb3f30": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118",
+        "document_ids": []
        },
        "workflow-filler-workflow-15-63cb22": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115",
+        "document_ids": []
        },
        "workflow-filler-workflow-12-a51384": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112",
+        "document_ids": []
        },
        "workflow-filler-workflow-09-2223b2": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109",
+        "document_ids": []
        },
        "workflow-filler-workflow-06-d6383c": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106",
+        "document_ids": []
        },
        "workflow-filler-workflow-03-375e76": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103",
+        "document_ids": []
        },
        "workflow-filler-workflow-23-64b30e": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000123"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000123",
+        "document_ids": []
        },
        "workflow-filler-workflow-22-c19fb0": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000122"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000122",
+        "document_ids": []
        },
        "workflow-filler-workflow-20-ccaa35": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000120"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000120",
+        "document_ids": []
        },
        "workflow-filler-workflow-19-3f2842": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000119"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000119",
+        "document_ids": []
        },
        "workflow-filler-workflow-17-104155": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000117"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000117",
+        "document_ids": []
        },
        "workflow-filler-workflow-16-269464": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000116"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000116",
+        "document_ids": []
        },
        "workflow-filler-workflow-14-87f4cf": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000114"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000114",
+        "document_ids": []
        },
        "workflow-filler-workflow-13-ccb6cd": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000113"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000113",
+        "document_ids": []
        },
        "workflow-filler-workflow-11-e0c8bb": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000111"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000111",
+        "document_ids": []
        },
        "workflow-filler-workflow-10-5086ad": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000110"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000110",
+        "document_ids": []
        },
        "workflow-filler-workflow-08-aba7fd": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000108"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000108",
+        "document_ids": []
        }
       }
      },
@@ -6243,64 +6263,84 @@
      "handles": {
       "workflows": {
        "workflow-weekly-digest-702b6c": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000001"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000001",
+        "document_ids": []
        },
        "workflow-filler-workflow-24-317dd6": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000124"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000124",
+        "document_ids": []
        },
        "workflow-filler-workflow-21-d72869": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121",
+        "document_ids": []
        },
        "workflow-filler-workflow-18-eb3f30": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118",
+        "document_ids": []
        },
        "workflow-filler-workflow-15-63cb22": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115",
+        "document_ids": []
        },
        "workflow-filler-workflow-12-a51384": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112",
+        "document_ids": []
        },
        "workflow-filler-workflow-09-2223b2": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109",
+        "document_ids": []
        },
        "workflow-filler-workflow-06-d6383c": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106",
+        "document_ids": []
        },
        "workflow-filler-workflow-03-375e76": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103",
+        "document_ids": []
        },
        "workflow-filler-workflow-23-64b30e": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000123"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000123",
+        "document_ids": []
        },
        "workflow-filler-workflow-22-c19fb0": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000122"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000122",
+        "document_ids": []
        },
        "workflow-filler-workflow-20-ccaa35": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000120"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000120",
+        "document_ids": []
        },
        "workflow-filler-workflow-19-3f2842": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000119"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000119",
+        "document_ids": []
        },
        "workflow-filler-workflow-17-104155": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000117"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000117",
+        "document_ids": []
        },
        "workflow-filler-workflow-16-269464": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000116"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000116",
+        "document_ids": []
        },
        "workflow-filler-workflow-14-87f4cf": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000114"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000114",
+        "document_ids": []
        },
        "workflow-filler-workflow-13-ccb6cd": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000113"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000113",
+        "document_ids": []
        },
        "workflow-filler-workflow-11-e0c8bb": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000111"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000111",
+        "document_ids": []
        },
        "workflow-filler-workflow-10-5086ad": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000110"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000110",
+        "document_ids": []
        },
        "workflow-filler-workflow-08-aba7fd": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000108"
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000108",
+        "document_ids": []
        }
       }
      },

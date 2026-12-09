@@ -2,8 +2,8 @@
 # test_orchestration_selection_is_scope.py
 """
 Functional test for the selection as the answer to a which-source question.
-Version: 1.0.115
-Implemented in: 1.0.115
+Version: 1.0.139
+Implemented in: 1.0.139
 
 This test ensures that when a person selected several sources, the planner's question about
 which of them to use stands only when the request singles some out without naming them, as

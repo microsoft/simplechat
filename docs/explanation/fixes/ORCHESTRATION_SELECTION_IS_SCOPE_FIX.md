@@ -1,7 +1,7 @@
 # When Several Sources Are Selected, the Selection Is the Answer Fix
 
-Version: 1.0.115
-Fixed in: 1.0.115
+Version: 1.0.139
+Fixed in: 1.0.139
 
 ## Issue
 
@@ -38,7 +38,7 @@ export format.
 
 - `application/single_app/functions_orchestration_source_context.py`
 - `application/single_app/functions_orchestration_planner.py`
-- `application/single_app/config.py` (1.0.115)
+- `application/single_app/config.py` (1.0.139)
 - `functional_tests/test_orchestration_selection_is_scope.py` (new)
 
 ### The typed selection reference

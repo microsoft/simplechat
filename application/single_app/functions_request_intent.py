@@ -41,6 +41,10 @@ ACTION_FILE_EXPORT = "file_export"
 ACTION_BACKGROUND_RUN = "background_run"
 REQUEST_INTENT_ACTIONS = (ACTION_FILE_EXPORT, ACTION_BACKGROUND_RUN)
 
+# What a background run delivers, as nominate_side_effect_actions reports it.
+BACKGROUND_RUN_KIND_FULL_EXPORT = "full_export"
+BACKGROUND_RUN_KINDS = (BACKGROUND_RUN_KIND_FULL_EXPORT, "full_analysis", "per_row_output")
+
 PERMISSION_ALLOWED = "allowed"
 PERMISSION_WITHHELD = "withheld"
 
@@ -392,6 +396,14 @@ def resolve_request_intent(
         "sources": sources,
         "nominated": sorted(nominated),
         "formats": formats if permissions.get(ACTION_FILE_EXPORT) == PERMISSION_ALLOWED else [],
+        # What a background run would have delivered, as the detectors nominated it (from
+        # 1.0.110): the withheld notice reports such a run only when this turn did not
+        # deliver the same thing itself.
+        "background_kinds": sorted(
+            kind for kind in BACKGROUND_RUN_KINDS
+            if (nominated.get(ACTION_BACKGROUND_RUN) or {}).get(kind)
+        ),
+        "nominated_formats": nominated_formats,
         "model_status": model_status,
         "shadow_verdict": (
             {action: (verdict or {}).get(action, "unclear") for action in undecided}
@@ -522,9 +534,32 @@ def _withheld_actions_by_source(decision, sources):
     ]
 
 
-def build_request_intent_withheld_notice(decision):
-    """Tell the user what was held back when the app, not the user, made that call."""
+def background_run_delivered_in_turn(decision, delivered_file_formats=()):
+    """Whether this turn delivered, itself, all a withheld background run would have.
+
+    A run nominated only for a complete export delivers a file. When the turn attached a
+    complete file in a format the request named, that file is the deliverable, and there is
+    nothing held back to report (run 20, NASA-02 turn 3: a one-row CSV was attached, and the
+    reply still said background processing had not started). ``delivered_file_formats`` are
+    the formats of files attached to the saved reply whose rows are complete.
+    """
+    if not isinstance(decision, dict):
+        return False
+    if list(decision.get("background_kinds") or []) != [BACKGROUND_RUN_KIND_FULL_EXPORT]:
+        return False
+    delivered = {str(item or "").strip().lower() for item in delivered_file_formats or ()}
+    requested = {str(item or "").strip().lower() for item in decision.get("nominated_formats") or ()}
+    return bool(delivered & requested)
+
+
+def build_request_intent_withheld_notice(decision, delivered_file_formats=()):
+    """Tell the user what was held back when the app, not the user, made that call.
+
+    A withheld background run whose deliverable the turn attached itself is not reported.
+    """
     withheld = _withheld_actions_by_source(decision, {SOURCE_MODEL, SOURCE_FALLBACK})
+    if ACTION_BACKGROUND_RUN in withheld and background_run_delivered_in_turn(decision, delivered_file_formats):
+        withheld.remove(ACTION_BACKGROUND_RUN)
     if not withheld:
         return ""
     parts = []

@@ -427,6 +427,10 @@ def _planning_turn_row(conversation_id, user_id, message_id, turn_id, *, include
     return row
 
 
+# How often a planning wait for the model service reads whether the person cancelled.
+PLANNING_WAIT_CANCEL_PROBE_SECONDS = 5
+
+
 def _stream_planning(events, holder, context, user_id, settings, run_plan):
     """The browser observes a worker; disconnecting never closes its planner."""
     frames = queue.Queue(maxsize=128)
@@ -450,6 +454,26 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
                 frames.put_nowait(frame)
             except queue.Full:
                 attached.clear()
+
+    # Planning waits for the model service inside this stream (from 1.0.128; run 20: FAA-07):
+    # the page is told each wait, and a cancellation stops it. The saved attempt is read at
+    # most every few seconds while it waits; a cancellation is raised as the fence's own stop.
+    probed = {'at': None}
+
+    def planning_wait_notice(seconds):
+        emit(build_planning_thought(
+            f'The model service asked to wait; trying again in {seconds} seconds.',
+        ))
+
+    def planning_wait_cancelled():
+        now = time.monotonic()
+        if probed['at'] is None or now - probed['at'] >= PLANNING_WAIT_CANCEL_PROBE_SECONDS:
+            probed['at'] = now
+            _require_planning_owner(holder)
+        return False
+
+    holder['provider_wait_notice'] = planning_wait_notice
+    holder['provider_wait_cancelled'] = planning_wait_cancelled
 
     def renew():
         while not stop_heartbeat.wait(PLANNING_HEARTBEAT_SECONDS):
@@ -1219,6 +1243,7 @@ def _restore_turn_selections(context, previous):
     for key in (
         'user_message_id', 'user_message_fingerprint', 'seeds', 'original_seeds',
         'answered_questions', 'prompt_selection', 'memory_audience', 'memory_scope', 'time_zone',
+        'user_display_name', 'turn_started_at',
     ):
         if key in previous:
             context[key] = deepcopy(previous[key])
@@ -2567,7 +2592,12 @@ def _step_findings(record, steps, turn_ledger, authorize):
             # What the answer's check said the answer could only state as not found. The
             # requirement and the check's reason, as the run saved them.
             stated = [
-                {'requirement': item.get('requirement'), 'what_the_check_found': item.get('reason')}
+                {
+                    'requirement': item.get('requirement'), 'what_the_check_found': item.get('reason'),
+                    # What would fill the gap (from 1.0.132): the answer is held only for a gap a
+                    # source could fill, so this is information_missing.
+                    **({'gap_kinds': list(item['gap_kinds'])} if isinstance(item.get('gap_kinds'), list) else {}),
+                }
                 for item in (row.get('task_completeness') or {}).get('requirements') or ()
                 if isinstance(item, dict) and item.get('met_by') == 'stated_gap'
             ]
@@ -2683,6 +2713,12 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             'new_gather_step_count': (
                 len(successor.new_gather) if isinstance(getattr(successor, 'new_gather', None), list) else None
             ),
+            # How much the held answer's attempt did not read, which a plan that gathers again
+            # must read some of (from 1.0.132). Counts only.
+            **({
+                'unread_source_count': len(successor.something_new['unread_sources']),
+                'unused_capability_count': len(successor.something_new['unused_capabilities']),
+            } if getattr(successor, 'held', None) else {}),
             'duration_ms': int((time.monotonic() - started) * 1000),
         },
     )
@@ -3989,6 +4025,12 @@ def register_route_backend_orchestration(bp):
         request_time_zone = validated_request_time_zone(data.get('time_zone'))
         if request_time_zone:
             turn_context['time_zone'] = request_time_zone
+        # The person's display name, from their signed-in account. The answer check is given it
+        # as the turn's own context, so a line such as "prepared for" a person is checked against
+        # who asked rather than against the sources (from 1.0.132: run 20, USFS-08). Never logged.
+        user_display_name = _text((get_current_user_info() or {}).get('displayName'), 200)
+        if user_display_name:
+            turn_context['user_display_name'] = user_display_name
         prior_elicitation = data.get('elicitation')
         if is_reply:
             try:
@@ -4464,6 +4506,8 @@ def register_route_backend_orchestration(bp):
                     previous_source_requests=ledger.get('runs') or [],
                     conversation_id=resolved_conversation_id, turn_id=turn_id,
                     ledger=turn_ledger,
+                    provider_wait_notice=planning_holder.get('provider_wait_notice'),
+                    provider_wait_cancelled=planning_holder.get('provider_wait_cancelled'),
                 )
                 log_event(
                     '[ORCHESTRATION_PLANNER] Resolved request with saved memory context.',
@@ -4818,6 +4862,8 @@ def register_route_backend_orchestration(bp):
                         export_catalog=context['export_catalog'],
                         composition_profiles=composition_profiles(),
                         ledger=turn_ledger,
+                        provider_wait_notice=planning_holder.get('provider_wait_notice'),
+                        provider_wait_cancelled=planning_holder.get('provider_wait_cancelled'),
                     )
 
                 try:

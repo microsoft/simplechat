@@ -1,9 +1,9 @@
 # functions_orchestration_source_context.py
 """Bounded discovery of explicitly selected sources; never execution evidence.
 
-Version: 1.0.115
+Version: 1.0.139
 Stored titles and descriptions, and selected sources as choices, added in: 1.0.100
-The selection as the answer to a which-source question added in: 1.0.115
+The selection as the answer to a which-source question added in: 1.0.139
 
 The owner supplies authorized manifests and a screening-aware bounded byte reader.
 No client, configuration, storage location or callback enters the model projection.
@@ -274,14 +274,14 @@ def offer_selected_sources(elicitation, selected_sources):
     return revised
 
 
-# What a request does with the selected sources, as the resolver states it (from 1.0.115).
+# What a request does with the selected sources, as the resolver states it (from 1.0.139).
 #   whole_selection  the request works on the selection as given and singles none out
 #   named            it singles out particular selected sources, and says which
 #   unnamed          it singles out particular selected sources without saying which
 #   other            what it works on is not one of the selected sources
 SELECTION_SCOPES = ("whole_selection", "named", "unnamed", "other")
 
-# What each refusal of a selected-source question tells its author to change (from 1.0.115).
+# What each refusal of a selected-source question tells its author to change (from 1.0.139).
 SELECTION_QUESTION_CORRECTIONS = {
     "selection_is_scope": (
         " The request does not single out any of the selected sources, so the person's"
