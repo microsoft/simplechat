@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.155)**
+
+#### New Features
+
+*   **Container Base Images Refresh Every Week**
+    *   On 2026-12-09, three SimpleChat images were flagged for OS-package remediation because their Azure Linux base images (release 20261028) and RPM lock (resolved 2026-11-19) had never been advanced.
+    *   A weekly workflow, also runnable by hand, now reads the MCR catalog for `azurelinux/base/python`, `azurelinux/distroless/python` (3.12) and `azurelinux/base/nodejs` (24) and selects the newest release published at least 14 days ago. The Python builder and runtime images move together, a newer pin held under a security exception is never moved back, and each digest is checked against the registry's multi-arch manifest.
+    *   When the release is newer, it rewrites both Dockerfiles, `BASE_IMAGE` and the selection evidence, and regenerates the RPM lock inside the new builder image. It runs the pin audit and pin tests, builds the image with Chromium on and off, and opens a pull request against Development.
+    *   It removes a `security_exception` record once its release is 14 days old, and regenerates an RPM lock that is 28 days old even when no new image is out.
+    *   `python scripts/refresh_azurelinux_base_images.py --dry-run` shows the plan locally; the workflow's *dry_run* input shows it in the job summary.
+    *   (Ref: `refresh-azurelinux-base-images.yml`, `refresh_azurelinux_base_images.py`, `lock_azurelinux_packages.py`, `dependency-selections.json`, `dependency-pinning.md`, `AZURE_LINUX_BASE_IMAGE_REFRESH.md`, `test_azurelinux_base_image_refresh.py`)
+
 ### **(v1.0.145)**
 
 #### Bug Fixes

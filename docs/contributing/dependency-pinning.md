@@ -104,6 +104,16 @@ against tdnf's 14-day snapshot, verifies signed-repository metadata and package
 checksums, and models common packages before Chromium. Review the closure and
 rebuild both enabled/disabled browser configurations.
 
+The weekly **Refresh Azure Linux base images** workflow does this routinely. It
+selects the newest Azure Linux 3.0 release on each pinned version line that has
+been published for 14 full days, rewrites the Dockerfiles, `BASE_IMAGE` and the
+selection evidence, regenerates the RPM lock inside the new builder image, runs
+the audit and both image builds, and opens a pull request against Development.
+It never moves a newer pin back, and it removes a `security_exception` once the
+release is 14 days old. Preview it with
+`python scripts/refresh_azurelinux_base_images.py --dry-run`; see
+[Azure Linux Base Image Refresh](../explanation/features/AZURE_LINUX_BASE_IMAGE_REFRESH.md).
+
 The devcontainer base and Databricks customization use Ubuntu/Debian snapshots
 at `20261104T000000Z`. Only expired snapshot `Valid-Until` checks are disabled;
 archive signature verification remains enabled. Advance snapshots only
