@@ -188,17 +188,18 @@ def _finalizer(generated=None, assistant_file=None, owed="csv", background="", w
     names = {
         "finalize_resumed_agent_reply", "_build_assistant_file_output_handoff",
         "resolve_owed_file_outcome", "note_owed_file_not_made",
+        "_generated_output_failed", "_generated_output_attached", "_generated_output_pending",
     }
     nodes = [node for node in tree.body if (isinstance(node, ast.FunctionDef) and node.name in names) or (
         isinstance(node, ast.Assign) and any(getattr(target, "id", "") == "OWED_FILE_NOTE_FORMATS" for target in node.targets)
     )]
-    assert len(nodes) == 5
+    assert len(nodes) == 8
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
     return namespace["finalize_resumed_agent_reply"], calls
 
 
 def test_a_continued_csv_request_ends_with_the_file():
-    csv_file = {"output_format": "csv", "file_name": "exceptions.csv"}
+    csv_file = {"output_format": "csv", "file_name": "exceptions.csv", "artifact_message_id": "c1_generated_file_1"}
     finalize, calls = _finalizer(generated=csv_file)
     citations = [{"function_name": "list_parameter_history"}]
     finished = finalize(user_message="Put the exceptions in a CSV.", reply="", conversation_id="c1",
@@ -209,7 +210,7 @@ def test_a_continued_csv_request_ends_with_the_file():
     assert '"exceptions.csv"' in finished["content"] and "CSV" in finished["content"]
     assert finished["metadata"]["generated_tabular_outputs"] == [csv_file]
     assert finished["metadata"]["agent_reply_outcome"] == {
-        "reply_written": False, "owed_file_format": "csv", "file_created": True,
+        "reply_written": False, "owed_file_format": "csv", "file_created": True, "file_pending": False,
         "file_failure_reported": False, "file_export_withheld": False,
     }
     # A written reply is kept beside the file.

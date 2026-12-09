@@ -213,7 +213,7 @@ from functions_workflow_context import (
     calculate_workflow_context_budget,
 )
 from functions_orchestration_final_attempt import final_attempt_note
-from functions_task_completeness import CompletenessError, unmet_requirements_note
+from functions_task_completeness import CompletenessError, person_only_note, unmet_requirements_note
 from model_endpoint_clients import (
     ModelEndpointBehavior, create_completion_with_response_format,
     extract_chat_completion_response_text, is_transient_model_error,
@@ -1082,6 +1082,10 @@ class HarnessExecution:
             # The turn's zone on every turn: Microsoft 365 times are shown and bounded in it (from
             # 1.0.6; before, only while a workflow proposal or results feature was on).
             **workflow_run_options(workflow_planning, self.record.get("time_zone")),
+            # The person and when the turn began, which the answer check is given as the turn's
+            # own context (from 1.0.132).
+            user_display_name=self.record.get("user_display_name"),
+            turn_started_at=self.record.get("turn_started_at"),
         )
         self._bind_public_chat_scope(self.context, conversation_id)
         self.context.read_conversation_messages = lambda: _conversation_context(
@@ -1326,6 +1330,8 @@ class HarnessExecution:
             plan_contract_version=2, result_service=self.services.results,
             task_results={name: TaskResult.from_dict(value) for name, value in tasks.items()},
             execution_deadline_at=self.record["execution_deadline_at"],
+            user_display_name=self.record.get("user_display_name"),
+            turn_started_at=self.record.get("turn_started_at"),
         )
         self._bind_public_chat_scope(self.context, conversation_id)
         self.context.pending_results = deepcopy(pending)
@@ -1960,6 +1966,11 @@ class HarnessExecution:
             final_draft = final_attempt_note(reports) if prepared else ""
             if final_draft:
                 content.append(final_draft)
+            # Deterministic, model-free: what only the person can give, which the answer says it
+            # is missing (from 1.0.132). No form follows a run, so this note is how they are asked.
+            asked = person_only_note(reports) if prepared else ""
+            if asked:
+                content.append(asked)
         # Only a reply that carries the composed answer names the results it read; any other reply
         # keeps just the fixed lines about results that were not read. The same flag tells a waited
         # run step's note whether its result reached this answer, so "used in this answer" is never

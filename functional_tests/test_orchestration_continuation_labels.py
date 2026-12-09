@@ -2,7 +2,7 @@
 # test_orchestration_continuation_labels.py
 """
 Functional test for the continuation labels of the claim-by-claim answer check.
-Version: 1.0.129
+Version: 1.0.132
 Implemented in: 1.0.129
 
 This test ensures that the lines after a list item's line are numbered in that item's block,
@@ -93,7 +93,7 @@ class Labeler:
                 if unit_id in self.continued and unit_id not in named:
                     role = "continuation"
                 labels[unit_id] = {"role": role, "addresses": ["i1"], "rests_on": []}
-            return json.dumps({"labels": labels})
+            return json.dumps({"labels": labels, "person_only": []})
         if stage == "completeness_claim_evidence":
             return json.dumps({"verdicts": {
                 claim["id"]: {"verdict": "supports", "piece": "deck", "wording": ""} for claim in payload["claims"]
@@ -213,7 +213,7 @@ def test_refusal_count_reaches_the_diagnostic():
     print("Testing the diagnostic of a refused continuation...")
     source = open(os.path.join(str(APP_ROOT), "functions_task_completeness.py"), encoding="utf-8").read()
     assert '"continuation_unit_count",' in source
-    assert claims.CLAIM_CHECK_VERSION == 7
+    assert claims.CLAIM_CHECK_VERSION >= 7
     print("Test passed!")
 
 

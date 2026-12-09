@@ -2,6 +2,43 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.132)**
+
+#### Bug Fixes
+
+*   **An Answer Is Held To Gather Again Only When Gathering Could Fill Its Gap**
+    *   In run 20, 14 answers that said something was not found were held for another gather, and 3 gaps closed. A held turn took a median of 503 s. Two of the useful second attempts made a missing chart (W-09) and a missing Word file (OWEB-02), which a search cannot make. One gap was where the person's exercise takes place (OWEB-06), which no source holds.
+    *   The answer check now gives each stated gap a kind: a missing deliverable, missing information, or something only the person can supply. A missing chart or file, and a gap only the person can fill, are delivered at once. The render step makes the file in the same attempt, and a chart the answer does not show is drawn again by the answer step alone.
+    *   For a gap only the person can fill, such as where they are, the reply carries a note that names what only they can give, so they can add it in their next message. No form is asked after a run.
+    *   Missing information is held only when the attempt left something new to read: a document the person selected that its plan did not read, or the web when its plan read none of it. Otherwise the answer is delivered at once with the gap stated. A plan that follows a held answer must read one of those. A new query over what was already read no longer counts. A plan that adds the web waits for the person's approval, as any wider plan does.
+    *   The record says why each such answer was not held: `nothing_new_to_gather`, `person_only` or `deliverable_made_by_its_step`.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_execution.py`, `functions_orchestration_composition.py`, `functions_orchestration_plan_successor.py`, `ORCHESTRATION_GAP_KINDS_FIX.md`, `test_orchestration_gap_kinds.py`)
+
+*   **The Claim Check No Longer Checks Citation Markers Or Lines About The Person**
+    *   In run 20 a citation marker that closed one sentence began the next part of the answer and was checked as a claim (OIG-08). The line saying who a review was prepared for was checked against the sources and left unconfirmed (USFS-08).
+    *   The server's own citation markers are now found as the exact strings it built for the answer's inputs, never by a pattern, and are left out of every part.
+    *   The turn's context is a piece of evidence for every claim: the person's display name and their local date, time and time zone when the turn began. Every attempt of the turn keeps that time, so a later attempt resumes the check an earlier one saved. The display name is never logged.
+    *   (Ref: `functions_claim_check.py`, `functions_orchestration_composition.py`, `route_backend_orchestration.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_GAP_KINDS_FIX.md`, `test_orchestration_gap_kinds.py`)
+
+### **(v1.0.131)**
+
+#### Bug Fixes
+
+*   **Classic Chat Web Search Sees Earlier Cited Sources And Follows Up Per Missing Item**
+    *   In run 20 (WEB-07), the user asked to stick to the faa.gov source used in the previous turn. The coverage check saw only the new search, accepted a different page, and the reply named the wrong regulation. The check now receives the web sources earlier replies cited, as typed items with an id, URL, title and turn. It can ask to read one of them again by its id. The read goes through URL Access with the same admin, role and domain policy as a pasted URL, and is offered only when URL Access is open to the user.
+    *   In run 20 (WEB-06), a question needed two figures and one combined follow-up search found neither. The check now lists each missing item with its own follow-up: a search for that item alone, a read of an earlier source, or none. At most two follow-ups run, one per missing item.
+    *   The not-found fact given to the reply model now lists only what the final check still names as missing. A first search that answers the question still runs no follow-up.
+    *   (Ref: `functions_web_search_coverage.py`, `route_backend_chats.py`, `CLASSIC_WEB_SEARCH_EARLIER_SOURCES_AND_TARGETED_FOLLOW_UPS_FIX.md`, `test_web_search_coverage_earlier_sources_and_targeted_follow_ups.py`)
+
+### **(v1.0.130)**
+
+#### Bug Fixes
+
+*   **An Agent's Attached CSV Is No Longer Followed By A False "Background Processing" Note**
+    *   In run 20 (NASA-02 turn 3) an agent named a one-row, five-column action result as its CSV, and the server attached the file. The reply still ended by saying the app "did not start background processing of the full dataset" and covered "only what fits in a single chat response". The keywords had nominated a background export, and the request check had withheld it, so the note was added although the turn delivered the complete file itself.
+    *   The request decision now records what a background run would have delivered: a complete export, an analysis of every row, or one result per row, and the formats the request named. A withheld run nominated only for an export is not reported when the reply has a complete attached file in one of those formats. Withheld analysis and per-row runs are still reported.
+    *   The owed-file outcome counts a file as made only when it is attached to the saved reply, as an artifact message or a workspace document. A selection or payload that did not become a file never counts, so the "no file was made" note fires. A queued background run is recorded as pending, and its hand-off names it.
+    *   (Ref: `functions_request_intent.py`, `route_backend_chats.py`, `AGENT_CSV_OWED_FILE_OUTCOME_FIX.md`, `test_agent_csv_named_rows_reach_message.py`)
 ### **(v1.0.129)**
 
 #### Bug Fixes
