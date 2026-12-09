@@ -477,18 +477,56 @@ def _read_sources(user_id, settings, user_info):
     return sources
 
 
+# What the workflows catalog reads of each saved workflow (from 1.0.146): the name a catalog row
+# holds it under, and the Cosmos expression that selects it. The catalog query is written from
+# these, and ``_workflow_catalog_row`` keeps only these names, so the catalog is built from
+# exactly what the query selects, whoever supplies the rows. Before, the documents a workflow
+# reads were taken from ``reference_inputs`` and ``tasks``, which the query did not select: every
+# handle record held no document ids, and the check that an answer naming a saved workflow reads
+# its selected sources never found any (run 21, FAA-10). The two arrays are selected narrowly, as
+# the ids of the reference inputs and the tasks' document actions, because up to
+# WORKFLOW_SCAN_LIMIT workflows are read and a task's instructions can be long.
+WORKFLOW_CATALOG_COLUMNS = (
+    ('id', 'c.id'),
+    ('name', 'c.name'),
+    ('description', 'c.description'),
+    ('trigger_type', 'c.trigger_type'),
+    ('schedule', 'c.schedule'),
+    ('is_enabled', 'c.is_enabled'),
+    ('durable_execution', 'c.durable_execution'),
+    ('deleting', 'c.deleting'),
+    ('updated_at', 'c.updated_at'),
+    ('created_at', 'c.created_at'),
+    ('file_sync', 'c.file_sync'),
+    ('one_time', 'c.origin.one_time AS one_time'),
+    (
+        'reference_document_ids',
+        'ARRAY(SELECT VALUE r.document_id FROM r IN c.reference_inputs) AS reference_document_ids',
+    ),
+    (
+        'task_document_actions',
+        'ARRAY(SELECT VALUE t.document_action FROM t IN c.tasks) AS task_document_actions',
+    ),
+)
+WORKFLOW_CATALOG_QUERY = (
+    f'SELECT TOP {WORKFLOW_SCAN_LIMIT} '
+    + ', '.join(expression for _, expression in WORKFLOW_CATALOG_COLUMNS)
+    + ' FROM c WHERE c.user_id = @user_id'
+)
+
+
 def _read_workflows(user_id):
     from config import cosmos_personal_workflows_container
     return list(cosmos_personal_workflows_container.query_items(
-        query=(
-            f'SELECT TOP {WORKFLOW_SCAN_LIMIT} c.id, c.name, c.description, c.trigger_type, c.schedule, '
-            'c.is_enabled, c.durable_execution, c.deleting, c.updated_at, c.created_at, c.file_sync, '
-            'c.origin.one_time AS one_time '
-            'FROM c WHERE c.user_id = @user_id'
-        ),
+        query=WORKFLOW_CATALOG_QUERY,
         parameters=[{'name': '@user_id', 'value': user_id}],
         partition_key=user_id,
     ))
+
+
+def _workflow_catalog_row(workflow):
+    """One saved workflow as the catalog query selects it: the catalog columns and nothing else."""
+    return {name: workflow[name] for name, _ in WORKFLOW_CATALOG_COLUMNS if name in workflow}
 
 
 def _read_wait_workflows(user_id, workflow_ids):
@@ -938,18 +976,18 @@ WORKFLOW_RECORD_MAX_DOCUMENTS = 100
 
 
 def _workflow_document_ids(workflow):
-    """The ids of the documents a saved workflow reads, as it is saved (from 1.0.133).
+    """The ids of the documents a saved workflow reads, from its catalog row (from 1.0.133).
 
-    Its shared reference inputs and each task's document action name them. Kept only in the
-    server-side handle record, never in the planner-facing catalog: the plan check reads them to
-    find which of the turn's selected sources a workflow the answer names uses (run 20, FAA-10).
+    Its shared reference inputs and each task's document action name them, and the catalog query
+    selects exactly those (``reference_document_ids`` and ``task_document_actions``, from
+    1.0.146). Kept only in the server-side handle record, never in the planner-facing catalog:
+    the plan check reads them to find which of the turn's selected sources a workflow the answer
+    names uses (run 20, FAA-10).
     """
-    document_ids = []
-    for reference in workflow.get('reference_inputs') or ():
-        if isinstance(reference, dict):
-            document_ids.append(reference.get('document_id'))
-    for task in workflow.get('tasks') or ():
-        action = task.get('document_action') if isinstance(task, dict) else None
+    references = workflow.get('reference_document_ids')
+    document_ids = list(references) if isinstance(references, list) else []
+    actions = workflow.get('task_document_actions')
+    for action in actions if isinstance(actions, list) else ():
         if not isinstance(action, dict):
             continue
         document_ids.extend(action.get('document_ids') if isinstance(action.get('document_ids'), list) else ())
@@ -990,7 +1028,7 @@ def _named_by(request_text):
 
 def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_text=None):
     workflows = [
-        workflow for workflow in readers['workflows'](user_id) or ()
+        _workflow_catalog_row(workflow) for workflow in readers['workflows'](user_id) or ()
         if isinstance(workflow, dict) and _record_id(workflow.get('id')) and workflow.get('deleting') is not True
     ]
     workflows.sort(
@@ -1030,6 +1068,11 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
             },
         })
     return entries
+
+
+def _reading_documents(entries):
+    """How many catalog workflows' handle records name documents, for the context log (a count only)."""
+    return sum(1 for item in entries if item['record']['document_ids'])
 
 
 def _catalog_size(catalog):
@@ -1245,7 +1288,8 @@ def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, res
     workflows = _bounded_catalog({'workflows': entries, 'documents': [], 'sources': [], 'agents': []})['workflows']
     _log_context(
         'Workflow run planning context built.', logging.INFO,
-        workflow_count=len(workflows), duration_ms=int((time.monotonic() - started) * 1000),
+        workflow_count=len(workflows), workflows_reading_documents=_reading_documents(entries),
+        duration_ms=int((time.monotonic() - started) * 1000),
     )
     return _with_workflow_markers({
         **context,
@@ -1324,6 +1368,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
         'Workflow planning context built.', logging.INFO,
         agent_count=len(catalog['agents']), source_count=len(catalog['sources']),
         document_count=len(catalog['documents']), workflow_count=len(catalog['workflows']),
+        workflows_reading_documents=_reading_documents(groups['workflows']),
         duration_ms=int((time.monotonic() - started) * 1000),
     )
     return context

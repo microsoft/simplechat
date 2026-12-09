@@ -2,8 +2,9 @@
 # test_orchestration_existing_workflow_selected_sources.py
 """
 Functional test for an answer that names a saved workflow reading the sources that workflow uses.
-Version: 1.0.133
+Version: 1.0.146
 Implemented in: 1.0.133
+Saved workflows given as the catalog query returns them from: 1.0.146
 
 This test ensures that when the person chooses an existing saved workflow, the plan reads the
 selected sources that workflow uses, so the answer gives what the workflow produces from today's
@@ -54,6 +55,7 @@ from test_orchestration_workflow_setting_off_golden import (
 )
 from test_support.orchestration_harness_execution import input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_catalog_query import catalog_rows
 
 
 MESSAGE = "Turn the weekly review into a repeatable weekly briefing."
@@ -66,7 +68,12 @@ ANSWER_DELIVERABLES = [
 
 
 def _saved_workflows(user_id):
-    """The fixture's workflows, with the weekly one reading the selected document and another."""
+    """The fixture's workflows, with the weekly one reading the selected document and another.
+
+    Returned as the catalog query returns them (from 1.0.146). Before, this reader returned the
+    whole saved workflows, whose ``reference_inputs`` and ``tasks`` the real query did not select,
+    so these tests passed while the app's records held no documents (run 21, FAA-10).
+    """
     workflows = deepcopy(_workflows(user_id))
     weekly = next(workflow for workflow in workflows if workflow["id"] == WEEKLY_WORKFLOW_ID)
     weekly["reference_inputs"] = [
@@ -79,7 +86,7 @@ def _saved_workflows(user_id):
             "type": "analyze", "document_ids": [OTHER_ID, SELECTED_ID, "__dynamic_file_sync_document__"],
         },
     }]
-    return workflows
+    return catalog_rows(workflows)
 
 
 @pytest.fixture
