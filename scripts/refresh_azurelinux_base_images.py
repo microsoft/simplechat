@@ -365,10 +365,15 @@ def describe(plan):
     else:
         lines.append("- RPM closure lock is current.")
     lines.append("")
-    lines.append("Result: " + (
-        "base images change." if plan.changed
-        else "no base image change" + ("; RPM lock refresh only." if plan.regenerate_rpm_lock else ".")
-    ))
+    if plan.updates:
+        result = "base images change."
+    elif plan.expired_exceptions:
+        result = "no base image change; expired security exceptions are removed."
+    elif plan.regenerate_rpm_lock:
+        result = "no base image change; RPM lock refresh only."
+    else:
+        result = "no change."
+    lines.append("Result: " + result)
     return "\n".join(lines) + "\n"
 
 
