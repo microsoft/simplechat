@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.139)**
+### **(v1.0.142)**
 
 #### New Features
 
@@ -11,6 +11,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Users without the role keep the ordinary chat composer: Orchestrate mode and its preference are hidden, and the server refuses their requests to plan, run, retry, continue, edit or regenerate an orchestrated turn. Conversations they already orchestrated stay readable.
     *   The role is in `deployers/azurecli/appRegistrationRoles.json` (deployer 1.0.45). In an existing deployment, add it to the app registration and assign it before turning the requirement on.
     *   (Ref: `functions_settings.py`, `route_backend_orchestration.py`, `route_backend_v2.py`, `admin_app_roles.py`, `admin_settings_fields.py`, `chat-orchestration.html`, `ORCHESTRATION_APP_ROLE.md`, `test_orchestration_app_role.py`)
+
+### **(v1.0.139)**
+
+#### Bug Fixes
+
+*   **When Several Sources Are Selected, The Selection Is The Answer**
+    *   In run 20, two orchestration turns asked a question the person's selection already answered. TRIB-08 asked "Which project source should I use?", where the only real answer was "All selected project materials". ARMY-10 asked for "the single training-site preparation file", although the case selects five site files, and its form allowed only one.
+    *   When the planner proposes a question about which of several selected sources to use, the server now asks the request resolver what the request does with the selection. The resolver returns a typed reference: the whole selection, sources it names, sources it singles out without naming, or something that is not a selected source. It reads the request, earlier answers and the sources' stored titles, not the planner's question, and it is asked once per request, only when such a question is proposed.
+    *   The question stands only when the request singles out selected sources without naming them, such as FEMA-11's "the one we're about to circulate". Otherwise the planner gets the typed finding `selection_is_scope` or `selected_sources_named` and plans over the selection.
+    *   A question that stands offers the sources the request may mean as choices written by the server, labelled with their stored titles, and lets the person choose several.
+    *   Other questions are unchanged: FAA-10's existing-or-new workflow, FEMA-02's export format and FAA-02's date question, where the day the person asked for is not in the selected data.
+    *   (Ref: `functions_orchestration_source_context.py`, `functions_orchestration_planner.py`, `test_orchestration_selection_is_scope.py`, `ORCHESTRATION_SELECTION_IS_SCOPE_FIX.md`)
 
 ### **(v1.0.135)**
 

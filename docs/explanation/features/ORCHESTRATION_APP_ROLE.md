@@ -8,7 +8,7 @@ still choose who uses it, the same way URL Access, Deep Research, personal workf
 file uploads can be narrowed to an app role. Holders of the `OrchestrationUser` app role get
 Orchestrate mode; everyone else keeps the ordinary chat composer.
 
-- **Version:** 1.0.139
+- **Version:** 1.0.142
 - **Deployer version:** 1.0.45 (adds the role to `appRegistrationRoles.json`)
 - **Dependencies:** Chat Orchestration (`enable_chat_orchestration`), the V2 interface, Entra ID
   app roles on the SimpleChat app registration

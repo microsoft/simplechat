@@ -286,7 +286,6 @@ from functions_orchestration_schema import (
 from functions_settings import (
     enabled_required,
     get_settings,
-    get_user_settings,
     is_chat_orchestration_enabled_for_user,
     workflow_user_required,
 )

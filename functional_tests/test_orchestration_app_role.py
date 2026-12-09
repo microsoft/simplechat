@@ -2,8 +2,8 @@
 # test_orchestration_app_role.py
 """
 Functional test for the OrchestrationUser app role requirement.
-Version: 1.0.139
-Implemented in: 1.0.139
+Version: 1.0.142
+Implemented in: 1.0.142
 
 This test ensures that chat orchestration can be narrowed to holders of the OrchestrationUser
 app role: the per-user check follows the deployment switch and the role, every orchestration
@@ -195,7 +195,7 @@ def test_setting_is_registered_saved_and_shown():
     roles = json.loads((ROOT / "deployers" / "azurecli" / "appRegistrationRoles.json").read_text(encoding="utf-8"))
     assert ROLE in {role.get("value") for role in roles}
 
-    assert_app_version_at_least("1.0.139")
+    assert_app_version_at_least("1.0.142")
 
 
 if __name__ == "__main__":

@@ -1843,7 +1843,7 @@ def get_settings(use_cosmos=False, include_source=False):
         # This is the plan/approve/execute layer over chat, and an administrator reading
         # the settings document should not have to guess which is which.
         'enable_chat_orchestration': False,
-        # Narrows chat orchestration to holders of the OrchestrationUser app role (from 1.0.139).
+        # Narrows chat orchestration to holders of the OrchestrationUser app role (from 1.0.142).
         'require_member_of_orchestration_user': False,
         'enable_chat_orchestration_completeness_check': True,
         # The next four are part of orchestration and on by default from 0.261.506. Each

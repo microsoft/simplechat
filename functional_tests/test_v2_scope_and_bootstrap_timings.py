@@ -2,9 +2,9 @@
 """
 Functional contracts for the lightweight V2 active-scope read and phase timings.
 
-Version: 1.0.139
+Version: 1.0.142
 Implemented in: 0.261.305
-Updated in: 1.0.139 (the OrchestrationUser per-user check is stubbed with the others)
+Updated in: 1.0.142 (the OrchestrationUser per-user check is stubbed with the others)
 
 The real route bodies, scope helper, timer, and authentication decorators execute
 against isolated storage seams, without importing Azure client initialization.
