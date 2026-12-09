@@ -1,9 +1,9 @@
 # test_docs_showcase_pages.py
 """
 UI test for docs showcase pages.
-Version: 1.0.134
+Version: 1.0.140
 Implemented in: 0.241.012
-Updated in: 1.0.134
+Updated in: 1.0.140
 
 This test ensures that the documentation home page, section landing pages,
 guides, references, and explanations render the shared shell at desktop and

@@ -1,9 +1,9 @@
 # test_docs_capability_slides.py
 """
 Browser coverage for screenshots on documentation pages.
-Version: 1.0.134
+Version: 1.0.140
 Implemented in: 0.261.398
-Updated in: 1.0.134
+Updated in: 1.0.140
 
 Docs pages show application screenshots, videos, and diagrams drawn in the
 site's style. The presentation slide screenshots stay in the repository as a

@@ -1,9 +1,9 @@
 # test_docs_capability_slides.py
 """
 Regression coverage for the presentation slide record and its absence from docs pages.
-Version: 1.0.134
+Version: 1.0.140
 Implemented in: 0.261.398
-Updated in: 1.0.134
+Updated in: 1.0.140
 
 The repository keeps screenshots of the approved customer presentation as a
 record: their source and fingerprints in capability_slides.yml, their image
