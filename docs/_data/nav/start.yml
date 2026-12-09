@@ -1,0 +1,22 @@
+# Get started: orientation, architecture, and the first deployment.
+# A link's optional `match` claims every page whose URL starts with it.
+groups:
+  - title: Orientation and first deployment
+    links:
+      - title: Overview
+        url: /
+      - title: What SimpleChat is
+        url: /start/about/
+      - title: Architecture
+        url: /explanation/architecture/
+      - title: Choose a deployment path
+        url: /start/deployment-options/
+      - title: "Tutorial: first deployment to first answer"
+        url: /guides/getting-started/
+      - title: What's new in 1.0
+        url: /latest-release/
+        match: /latest-release/
+      - title: Design principles
+        url: /explanation/design_principles/
+      - title: Frequently asked questions
+        url: /start/faqs/

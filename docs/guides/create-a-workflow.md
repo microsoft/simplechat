@@ -11,13 +11,6 @@ version: "0.261.382"
 
 A workflow saves repeatable work with a selected model or agent, using an ordered task list or explicitly structured branches and loops. This guide creates a workflow with runner, trigger, tasks, reliability choices, and review.
 
-{% include media.html id="slide-workflows" %}
-
-{% include media.html type="video"
-                      title="Create a workflow walkthrough"
-                      poster="video-posters/guide-create-a-workflow.png"
-                      capture="Recording planned. Show create a workflow end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use workflows for repeatable work where sequence matters: weekly document checks, multi-stage summaries, or group processes that should run the same way each time. It replaces copying a checklist into chat; it is not ideal for exploratory conversations that need a human decision after every answer.
@@ -616,10 +609,8 @@ People who can't manage the workflow see only whether an account is selected
 
 ## Choose branches and optional work
 
-{% include media.html id="slide-workflow-logic" %}
-
-Use the illustration to reason about paths and named results, then configure
-the actual bindings and limits in List or Flow. A human checkpoint approves
+Work out the paths and the named results each one needs first, then configure
+the bindings and limits in List or Flow. A human checkpoint approves
 specific work; it does not repair missing evidence or grant new source access.
 
 In **0.261.116**, **Enable structured control flow** explicitly converts a V2
@@ -1126,8 +1117,6 @@ Starting in **0.261.111**, new V2 workflows enable **Durable execution**.
 Existing workflows keep their previous setting until you opt in. The run saves
 its definition, completed task results, and decisions so closing the browser or
 restarting a worker does not discard progress.
-
-{% include media.html id="slide-durable-workflows" %}
 
 Saved progress, result delivery, and alerts are separate choices. Configure
 the destinations and alerts you need, and inspect the saved run before

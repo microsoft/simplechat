@@ -102,4 +102,4 @@ work again when it is turned back on.
 ## Related
 
 - [Chat interface controls]({{ '/reference/chat-controls/' | relative_url }})
-- [V2 Control Center]({{ '/guides/v2-control-center/' | relative_url }})
+- [Control Center]({{ '/guides/v2-control-center/' | relative_url }})

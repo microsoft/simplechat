@@ -1,0 +1,34 @@
+{%- comment -%}
+diagrams/data-boundary.html: where SimpleChat keeps data, and what crosses
+out of your environment only when an admin turns a capability on. Styled by
+.dgm-boundary in assets/css/main.scss.
+{%- endcomment -%}
+<figure class="dgm dgm-boundary" aria-labelledby="dgm-boundary-caption">
+  <div class="dgm-entry"><i class="bi bi-people" aria-hidden="true"></i><span><strong>People</strong><small>Signed in with Microsoft Entra ID</small></span></div>
+  <div class="dgm-boundary-body">
+    <section class="dgm-zone">
+      <p class="dgm-zone-title"><i class="bi bi-building-lock" aria-hidden="true"></i> Your Azure subscription, in the regions you choose</p>
+      <ul class="dgm-tiles">
+        <li class="dgm-tile is-hub"><i class="bi bi-window-stack" aria-hidden="true"></i><span><strong>SimpleChat</strong><small>App Service</small></span></li>
+        <li class="dgm-tile"><i class="bi bi-database" aria-hidden="true"></i><span><strong>Cosmos DB</strong><small>Conversations, settings, document records</small></span></li>
+        <li class="dgm-tile"><i class="bi bi-search" aria-hidden="true"></i><span><strong>AI Search</strong><small>Indexed passages from your documents</small></span></li>
+        <li class="dgm-tile"><i class="bi bi-archive" aria-hidden="true"></i><span><strong>Storage</strong><small>Uploaded files</small></span></li>
+        <li class="dgm-tile"><i class="bi bi-cpu" aria-hidden="true"></i><span><strong>Models</strong><small>Prompts and the passages retrieved for them</small></span></li>
+        <li class="dgm-tile"><i class="bi bi-safe" aria-hidden="true"></i><span><strong>Key Vault</strong><small>Remaining secrets</small></span></li>
+        <li class="dgm-tile"><i class="bi bi-activity" aria-hidden="true"></i><span><strong>Application Insights</strong><small>Telemetry and logs</small></span></li>
+      </ul>
+    </section>
+    <div class="dgm-gate" role="presentation"><i class="bi bi-toggle-on" aria-hidden="true"></i><span>Only when an admin turns it on</span></div>
+    <section class="dgm-zone is-outside">
+      <p class="dgm-zone-title"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Leaves your environment</p>
+      <ul class="dgm-tiles is-list">
+        <li class="dgm-tile"><i class="bi bi-globe2" aria-hidden="true"></i><span><strong>Web search</strong><small>Only the message just typed, as the query</small></span></li>
+        <li class="dgm-tile"><i class="bi bi-link-45deg" aria-hidden="true"></i><span><strong>URL Access</strong><small>A request for the page someone pasted</small></span></li>
+        <li class="dgm-tile"><i class="bi bi-plug" aria-hidden="true"></i><span><strong>Actions and agents</strong><small>What each action is built to send</small></span></li>
+        <li class="dgm-tile"><i class="bi bi-microsoft" aria-hidden="true"></i><span><strong>Microsoft Graph</strong><small>Requests on the person's behalf</small></span></li>
+        <li class="dgm-tile"><i class="bi bi-cpu" aria-hidden="true"></i><span><strong>Models elsewhere</strong><small>Prompts and retrieved passages</small></span></li>
+      </ul>
+    </section>
+  </div>
+  <figcaption id="dgm-boundary-caption">Everything SimpleChat stores stays in services you deploy. Data crosses the boundary only through a capability an admin has turned on.</figcaption>
+</figure>

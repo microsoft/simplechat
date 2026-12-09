@@ -11,11 +11,6 @@ version: "0.261.362"
 
 This guide starts a saved workflow, explains scheduling, and points you to the activity view after a run begins. It applies to personal and group workflows.
 
-{% include media.html type="video"
-                      title="Trigger a workflow walkthrough"
-                      poster="video-posters/guide-trigger-a-workflow.png"
-                      capture="Recording planned. Show trigger a workflow end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 A workflow only helps when it runs at the right moment and leaves evidence you can inspect. Manual runs are best for tests and controlled work; schedules fit routine checks. A scheduled durable run can wait for approval, but later due triggers do not overlap that waiting run.

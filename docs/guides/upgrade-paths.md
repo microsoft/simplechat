@@ -1,26 +1,8 @@
 ---
 layout: showcase-page
-title: "Upgrade Paths"
+title: "Upgrade paths"
 permalink: /guides/upgrade-paths/
-menubar: docs_menu
-accent: emerald
-eyebrow: "How-To Guide"
 description: "Choose the right upgrade method based on whether your deployment is native Python App Service or one of the repo's container-based deployment paths."
-hero_icons:
-  - bi-arrow-repeat
-  - bi-box-seam
-  - bi-cloud-arrow-up
-hero_pills:
-  - Deployment model first
-  - Container and native paths differ
-  - Validate before closing the release
-hero_links:
-  - label: "Deployment reference"
-    url: /reference/deploy/
-    style: primary
-  - label: "Manual deployment notes"
-    url: /reference/deploy/manual_deploy/
-    style: secondary
 section: "Guides"
 redirect_from:
   - /how-to/upgrade_paths/

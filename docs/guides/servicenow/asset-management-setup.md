@@ -1,14 +1,8 @@
 ---
 layout: showcase-page
-title: "ServiceNow Asset Management Setup"
+title: "ServiceNow asset management setup"
 permalink: /guides/servicenow/asset-management-setup/
-menubar: docs_menu
-accent: orange
-eyebrow: "How-To Guide"
 description: "Set up a ServiceNow asset-management agent with separate actions for querying, creating, updating, and deleting records in the `alm_asset` table."
-hero_icons: ["bi-pc-display-horizontal", "bi-database-gear", "bi-arrow-repeat"]
-hero_pills: ["Four-action asset workflow", "Direct `alm_asset` table operations", "Query-first pattern for update and delete"]
-hero_links: [{ label: "ServiceNow guides", url: "/guides/servicenow/", style: "primary" }, { label: "OAuth setup", url: "/guides/servicenow/oauth-setup/", style: "secondary" }]
 section: "Guides"
 redirect_from:
   - /how-to/agents/ServiceNow/servicenow_asset_management_setup/

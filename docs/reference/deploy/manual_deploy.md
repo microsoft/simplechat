@@ -1,29 +1,11 @@
 ---
 layout: showcase-page
-title: "Manual Deployment Notes"
+title: "Manual deployment notes"
 permalink: /reference/deploy/manual_deploy/
-menubar: docs_menu
-accent: orange
-eyebrow: "Deployment Reference"
-description: "Use these notes when you are intentionally running Simple Chat as a native Python Azure App Service deployment instead of the repo's container deployers."
-hero_icons:
-  - bi-box-arrow-up-right
-  - bi-file-earmark-zip
-  - bi-gear
-hero_pills:
-  - Native Python only
-  - Explicit startup command required
-  - Upgrade validation matters
-hero_links:
-  - label: "Upgrade paths"
-    url: /guides/upgrade-paths/
-    style: primary
-  - label: "Deployment reference"
-    url: /reference/deploy/
-    style: secondary
+description: "Use these notes when you are intentionally running SimpleChat as a native Python Azure App Service deployment instead of the repo's container deployers."
 nav_links:
   prev:
-    title: "Terraform Deployment"
+    title: "Terraform deployment"
     url: /reference/deploy/terraform_deploy/
 show_nav: true
 ---

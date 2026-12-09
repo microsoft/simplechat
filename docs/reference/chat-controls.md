@@ -124,8 +124,6 @@ See [Inspect Excel workbooks]({{ '/guides/inspect-excel-workbooks/' | relative_u
 
 ### Conversation details
 
-{% include media.html id="slide-conversation-details" %}
-
 Open the conversation's **Details** to inspect its recorded scope and state,
 associated documents, model or agent attribution, and any available summary.
 These are conversation-level facts: a linked document does not establish that
@@ -581,8 +579,6 @@ for that reply, separately from what the assistant says in its answer. Tool and
 web evidence is available as soon as the stream finishes, without reopening the
 conversation. Ordinary and orchestrated answers use the same evidence handoff.
 
-{% include media.html id="slide-message-details" %}
-
 Message-level details describe the selected reply rather than the whole
 conversation. Read recorded attribution, capability use, source references,
 and limitations together. **Show reasoning** exposes recorded processing
@@ -780,8 +776,6 @@ Orchestrate keeps its own model choice; see
 | `document-comparison-edit-btn` | Reopens comparison setup for source/target document selections. The child label `document-comparison-edit-btn-label` supplies the visible text. | Use it when the wrong source or target document was selected for Compare. | Always available |
 
 ### Inspect a cited source
-
-{% include media.html id="slide-citations" %}
 
 A citation connects a claim to recorded source material; it is not proof that
 the answer reviewed an entire file or found every relevant fact. Standard

@@ -1,14 +1,8 @@
 ---
 layout: showcase-page
-title: "Running Simple Chat in Azure Production"
+title: "Running SimpleChat in Azure production"
 permalink: /explanation/running_simplechat_azure_production/
-menubar: docs_menu
-accent: emerald
-eyebrow: "Explanation"
 description: "Use the deployment model first, then choose the right Azure production startup pattern for web workers and scheduler work."
-hero_icons: ["bi-cloud-check", "bi-box-seam", "bi-gear-wide-connected"]
-hero_pills: ["Container App Service by default", "Native Python is a separate path", "Separate scheduler work when scaling"]
-hero_links: [{ label: "Deployment reference", url: "/reference/deploy/", style: "primary" }, { label: "Running locally", url: "/explanation/running_simplechat_locally/", style: "secondary" }]
 order: 150
 category: Explanation
 ---
@@ -43,7 +37,7 @@ Production startup guidance only makes sense after you identify the deployment m
 	<p>If the site runs the repo container image, let the image entrypoint launch Gunicorn. If the site runs native Python directly, set the startup command yourself. Most confusion in Azure production comes from mixing those two models.</p>
 </div>
 
-This guide explains the supported production startup patterns for Simple Chat in Azure.
+This guide explains the supported production startup patterns for SimpleChat in Azure.
 
 Current documentation version: 0.241.009
 
@@ -72,7 +66,7 @@ python3 -m gunicorn -c /app/gunicorn.conf.py app:app
 
 ## Native Python App Service Option
 
-If you intentionally deploy Simple Chat as a native Python App Service instead of using the repo container image, deploy the `application/single_app` folder and set the web startup command explicitly.
+If you intentionally deploy SimpleChat as a native Python App Service instead of using the repo container image, deploy the `application/single_app` folder and set the web startup command explicitly.
 
 Use this Startup command:
 
@@ -104,7 +98,7 @@ Operationally, that scheduler can run as:
 
 ## Gunicorn Guidance for Azure
 
-Gunicorn is the production web server for Simple Chat in Azure-oriented deployments.
+Gunicorn is the production web server for SimpleChat in Azure-oriented deployments.
 
 The shared runtime config supports these tuning variables:
 

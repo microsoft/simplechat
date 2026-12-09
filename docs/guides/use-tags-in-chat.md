@@ -10,11 +10,6 @@ audience: user
 
 Tags in chat narrow the document pool used by **Grounded Search**. This guide chooses scope, tags, optional documents, and a document action before sending a question.
 
-{% include media.html type="video"
-                      title="Use tags in chat walkthrough"
-                      poster="video-posters/guide-use-tags-in-chat.png"
-                      capture="Recording planned. Show use tags in chat end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use tag filters when a workspace contains many documents but your question belongs to one project, case, client, or review batch. Tags reduce irrelevant citations and avoid selecting files one by one; skip them when you need every accessible document.

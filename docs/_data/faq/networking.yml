@@ -1,0 +1,28 @@
+# Questions about firewalls, WAFs, and private endpoints.
+- id: firewall-blocks-api
+  q: Why did uploads, search, or admin updates stop working after we put SimpleChat behind a firewall or WAF?
+  a: |-
+    The browser still needs to reach the backend API routes that power the app.
+
+    - SimpleChat serves a frontend in the browser and a backend API from the app service, so blocking `/api/*` traffic breaks core features even when the page shell still loads.
+    - Allow browser-originated `GET`, `POST`, `PUT`, `PATCH`, and `DELETE` calls to the app service's API routes.
+    - The repository's OpenAPI specification, `artifacts/open_api/openapi.yaml`, lists the endpoints the frontend depends on.
+  links:
+    - { title: "Enterprise networking", url: /guides/enterprise-networking/ }
+  pages:
+    - /guides/enterprise-networking/
+    - /troubleshooting/
+
+- id: private-endpoints
+  q: Can I use Azure OpenAI and related services through private endpoints?
+  a: |-
+    Yes, as long as the app service can resolve and reach those private addresses.
+
+    - Integrate the app service with a virtual network that can reach the private endpoints for Azure OpenAI, AI Search, Cosmos DB, Storage, and every other service you use.
+    - Make sure private DNS zones or custom DNS resolve those endpoints to the expected private IP addresses.
+    - Test outbound connectivity from the app service, not only from an admin workstation.
+  links:
+    - { title: "Enterprise networking", url: /guides/enterprise-networking/ }
+  pages:
+    - /guides/enterprise-networking/
+    - /explanation/architecture/

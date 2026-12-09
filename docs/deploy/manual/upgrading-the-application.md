@@ -2,15 +2,13 @@
 
 layout: page
 
-title: "Upgrading the Application"
+title: "Upgrading the application"
 
 description: "Manual setup reference for upgrading the application."
 
 section: "Deploy & Operate"
 
 permalink: /deploy/manual/upgrading-the-application/
-
-menubar: docs_menu
 
 ---
 
@@ -20,7 +18,6 @@ menubar: docs_menu
 
 
 
-## Upgrading the Application
 
 
 
@@ -52,7 +49,7 @@ For a shorter decision guide that also covers container-based upgrades, see [Upg
 
 
 
-Keeping your Simple Chat application up-to-date involves deploying the newer version of the code. Using **Deployment Slots** is the recommended approach for production environments to ensure zero downtime and provide easy rollback capabilities.
+Keeping your SimpleChat application up-to-date involves deploying the newer version of the code. Using **Deployment Slots** is the recommended approach for production environments to ensure zero downtime and provide easy rollback capabilities.
 
 
 

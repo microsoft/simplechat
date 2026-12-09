@@ -1,30 +1,12 @@
 ---
 layout: showcase-page
-title: "Document Classification Tutorial"
+title: "Classify documents"
 permalink: /guides/classify-documents/
-menubar: docs_menu
-accent: emerald
-eyebrow: "Tutorial 4"
 description: "Build a classification scheme that helps users organize content, filter retrieval, and support real workflows instead of just adding labels for decoration."
-hero_icons:
-  - bi-tags
-  - bi-funnel
-  - bi-grid-3x3-gap
-hero_pills:
-  - Better organization
-  - Better filtering
-  - Better context for AI responses
-hero_links:
-  - label: Tutorial index
-    url: /guides/
-    style: primary
-  - label: Admin configuration
-    url: /admin_configuration/
-    style: secondary
 show_nav: true
 nav_links:
    prev:
-      title: Uploading and Managing Documents
+      title: "Upload and manage documents"
       url: /guides/upload-and-manage-documents/
    next:
       title: How-to Guides
@@ -57,8 +39,6 @@ Classification works when the categories reflect how your organization actually 
 ## What Is Document Classification?
 
 Document classification allows you to tag documents with categories that indicate their type, purpose, sensitivity level, or department. Think of it like adding colored labels to file folders.
-
-{% include media.html id="slide-document-classification" %}
 
 Labels and metadata help readers understand a source and its context. They
 do **not** enforce permissions, automatically route an approval, or make a

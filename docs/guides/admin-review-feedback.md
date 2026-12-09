@@ -11,8 +11,6 @@ version: "0.261.299"
 
 Feedback review gives authorized reviewers a queue for the feedback users submit on assistant replies. It is distinct from the personal Feedback tab, which only shows a user's own submissions. In the V2 interface it is the **Feedback** section of the [Review center]({{ '/guides/admin-review-center/' | relative_url }}); the classic **Feedback Review** page offers the same review through the same APIs.
 
-{% include media.html id="slide-feedback" %}
-
 This loop begins with feedback on an assistant response, not the
 [Support email-draft form]({{ '/guides/send-feedback/' | relative_url }}).
 Review, retesting, and follow-up are human decisions; submitting a rating

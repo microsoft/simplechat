@@ -10,11 +10,6 @@ audience: user
 
 Chat file upload adds a local file to the current conversation without first visiting a workspace document page. The upload starts automatically after you choose a file.
 
-{% include media.html type="video"
-                      title="Upload documents in chat walkthrough"
-                      poster="video-posters/guide-upload-documents-in-chat.png"
-                      capture="Recording planned. Show upload documents in chat end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use chat upload when you need to ask about a file in the moment: a PDF someone sent you, a spreadsheet you are checking, or a document that is not worth adding to a shared workspace yet. Use a workspace or File Sync source instead for material a team should reuse.

@@ -1,12 +1,10 @@
 ---
 layout: page
-title: "Contributing"
-description: "How developers should contribute to Simple Chat"
+title: "Contributing to SimpleChat"
+description: "How developers should contribute to SimpleChat"
 section: "Overview"
 permalink: /contributing/
 ---
-
-# Contributing to Simple Chat
 
 This page mirrors the repository root contribution guide and should stay aligned with the root `CONTRIBUTING.md` file.
 
@@ -75,7 +73,7 @@ For the full local workflow, environment guidance, and notes about Docker, WSL2,
 
 - [Setup Instructions]({{ '/start/deployment-options/' | relative_url }})
 - [Manual Setup]({{ '/setup_instructions_manual/' | relative_url }})
-- [Running Simple Chat Locally]({{ '/explanation/running_simplechat_locally/' | relative_url }})
+- [Running SimpleChat Locally]({{ '/explanation/running_simplechat_locally/' | relative_url }})
 
 ## Pull Request Expectations
 
@@ -100,14 +98,13 @@ Before opening a pull request, run the tests that match your change.
 
 Pull requests are reviewed by the SimpleChat team and go through repository validation. Depending on the files changed, that can include Python syntax checks, release-note validation, Swagger route validation, and additional maintainer review. Maintainers may also run additional security or AI-assisted review before merge.
 
-## Documentation illustrations
+## Screenshots, videos, and diagrams
 
-Feature and architecture pages use complete slides from the approved
-customer-facing presentation. Follow
-[Maintain the capability slide screenshots]({{ '/contributing/capability-slides/' | relative_url }})
-to update their images, provenance, accessible captions, and generated feature
-pages together. Presentation slides complement useful task instructions and
-real application screenshots; they do not replace them.
+Documentation pages use screenshots of the application, videos on the
+SimpleChat YouTube channel, and diagrams drawn in the site's own style.
+Presentation slides stay out of reader pages. The
+[media status page]({{ '/contributing/media-status/' | relative_url }}) lists
+the screenshots and videos that are still needed, and where each one goes.
 
 ## Security and Repo Conventions
 

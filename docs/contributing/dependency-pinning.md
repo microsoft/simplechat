@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "Dependency Pinning"
+title: "Dependency pinning"
 description: "How to maintain explicit dependency graphs and verify the age of newly selected releases."
 section: "Contributing"
 permalink: /contributing/dependency-pinning/
