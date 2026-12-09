@@ -2,8 +2,8 @@
 # test_chat_requested_length_revision.py
 """
 Functional test for the requested reply length in classic chat.
-Version: 1.0.114
-Implemented in: 1.0.114
+Version: 1.0.135
+Implemented in: 1.0.135
 
 This test ensures that classic chat reads a typed requested length ``{unit, value, bound}``
 through one strict-schema model call, that the server counts the reply deterministically, that a
@@ -220,7 +220,7 @@ def test_chat_routes_wire_the_requested_length():
 
 
 def test_version():
-    assert_app_version_at_least("1.0.114")
+    assert_app_version_at_least("1.0.135")
 
 
 def run_all():

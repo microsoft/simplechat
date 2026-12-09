@@ -317,6 +317,10 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
         namespace["withhold_unavailable_document_request"] = __import__(
             "functions_document_readiness",
         ).withhold_unavailable_document_request
+        # The real empty read (1.0.135): image turns read no reply length.
+        namespace["RequestedLengthRead"] = __import__(
+            "functions_requested_length",
+        ).RequestedLengthRead
         load_route_functions("route_backend_chats.py", (
             "_metadata_item_count", "_safe_metadata_int", "_normalize_capability_action",
             "_normalize_conversation_task_document_ids", "_normalize_chat_document_context_contract",

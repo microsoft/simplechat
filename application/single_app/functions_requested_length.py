@@ -5,7 +5,7 @@ In runs 17 to 20 the classic chat case that asks for "about 1,000 words" got 1,1
 1,171, 1,204 and then 1,388 words. Nothing told the reply model the target as a fact, and
 nothing counted the reply.
 
-From 1.0.114:
+From 1.0.135:
 
 * One strict-schema model call reads the request and returns ``{unit, value, bound}`` for the
   length the user set for the whole reply, or nothing. Classic chat has no request-understanding
@@ -192,7 +192,7 @@ def read_requested_length(create_completion, model, user_message):
     """Ask once for the reply length the request sets; the typed length, or None.
 
     None means the request sets no length in a unit the server can count, or that the call
-    failed, which is logged. Either way the turn goes on as it did before 1.0.114.
+    failed, which is logged. Either way the turn goes on as it did before 1.0.135.
     """
     message = str(user_message or "").strip()
     if not callable(create_completion) or not model or not message:

@@ -1,12 +1,14 @@
 # functions_orchestration_composition.py
 """Explicit content preparation from named authorized result readers.
 
-Version: 1.0.96
+Version: 1.0.132
 Qualified preparation-only calculation answers added in: 0.261.446
 Proposed workflows reach the answer and its check as what their cards show in: 1.0.10
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
 Charts drawn upstream reach the model as their placement tokens in: 0.261.293
 Every claim-check finding returns to the answer step, with its reply as {"candidate": text}, in: 1.0.51
+An answer stating a gap is held only when gathering could fill it, and the claim check is given
+the turn's own context and the server's citation markers, in: 1.0.132
 No retrieval, file-format inference, upload, publication, or implicit sibling inputs.
 
 Answer-writing steps receive saved memory, the resolved conversation references, the
@@ -30,6 +32,8 @@ import json
 import logging
 import re
 from copy import deepcopy
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from jsonschema import Draft202012Validator
 
@@ -40,6 +44,7 @@ from functions_answer_gathering import (
 )
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE, normalize_inline_chart_markdown
+from functions_claim_check import TURN_PIECE
 from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
 from functions_document_citations import build_inline_citation_marker
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
@@ -72,7 +77,7 @@ from functions_orchestration_result_runtime import (
 from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, ResultUnavailableError
 from functions_orchestration_usage import ANSWER_COMPOSE_STAGE
 from functions_orchestration_final_attempt import deliver_on_final_attempt
-from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_is_held
+from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_is_held, gap_not_held_reason
 from functions_orchestration_turn_ledger import ledger_of
 from functions_orchestration_schema import (
     STEP_STATUS_COMPLETED, STEP_STATUS_FAILED, STEP_STATUS_PARTIAL, access_failure, build_failure,
@@ -737,7 +742,10 @@ def _difference_count(report):
 # answer an earlier step made, which is never written again. From 1.0.96 an attempt that was not
 # admitted is recorded with the condition it did not meet (``gather_again_decision``:
 # ``setting_off``, ``not_followed``, ``not_first_attempt``, ``no_rounds``, ``acting_step`` or
-# ``no_gather_step``), in place of the single ``attempt_not_admitted`` of 1.0.83.
+# ``no_gather_step``), in place of the single ``attempt_not_admitted`` of 1.0.83. From 1.0.132 an
+# admitted attempt delivers it too when what would fill its gaps is not another gather
+# (``gap_not_held_reason``: ``nothing_new_to_gather``, ``person_only`` or
+# ``deliverable_made_by_its_step``).
 GAP_NOT_HELD_NOT_THE_TURNS_ANSWER = 'not_the_turns_answer'
 GAP_NOT_HELD_RETAINED = 'retained_final_answer'
 # The gather-again decision on an answer that states a gap, as its report records it beside the
@@ -745,6 +753,11 @@ GAP_NOT_HELD_RETAINED = 'retained_final_answer'
 # reason in ``gather_again_skipped``. The turn's ledger records the same outcome.
 GATHER_AGAIN_HELD = 'held'
 GATHER_AGAIN_DELIVERED = 'delivered'
+
+
+def _gap_kinds(stated_gaps):
+    """What would fill the gaps an answer states, each kind once (from 1.0.132). Closed codes."""
+    return sorted({kind for gap in stated_gaps or () for kind in gap.get('gap_kinds') or ()})
 
 
 def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_gaps, reason=None):
@@ -761,6 +774,9 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
     executor recorded before the answer step ran (``gather_again_reason``), and the report says
     ``gather_again: delivered``. In run 19 most such answers came from plans whose only reads
     were analyses, and the record could not say so.
+
+    From 1.0.132 the log names what would fill the gaps (``gap_kinds``), and an admitted attempt
+    gives the reason ``gap_not_held_reason`` found.
     """
     reason = reason or (
         GAP_NOT_HELD_NOT_THE_TURNS_ANSWER
@@ -783,12 +799,55 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
             ),
             'stage': 'gather_again', 'gather_again_skipped': reason,
             'stated_gap_requirement_count': len(stated_gaps),
+            'gap_kinds': _gap_kinds(stated_gaps),
             'attempt_index': getattr(context, 'attempt_index', 1),
             'failure_followed': getattr(context, 'failure_followed', False) is True,
             'check_status': state.get('status'), 'delivered_with_gaps': delivered_with_gaps,
         },
     )
     return reason
+
+
+def _turn_context_piece(context):
+    """The turn's own context, a source the answer check is given (from 1.0.132).
+
+    The person the answer is written for, by their display name, and the local date, weekday,
+    time and time zone of when the turn began (its first attempt's creation, which every later
+    attempt keeps), so the piece is the same every time the turn's answer is checked, and a later
+    attempt can resume the check an earlier one saved. In run 20 (USFS-08) a line naming who an answer
+    was prepared for was checked against the sources, which know nothing of the person, and was
+    reported as not supported. Empty when the run holds neither.
+    """
+    piece = {}
+    name = getattr(context, 'user_display_name', None)
+    if isinstance(name, str) and name:
+        piece['person'] = name
+    created = getattr(context, 'turn_started_at', None)
+    try:
+        moment = datetime.fromisoformat(created.replace('Z', '+00:00')) if isinstance(created, str) else None
+    except ValueError:
+        moment = None
+    if moment is not None:
+        zone = resolve_turn_time_zone(getattr(context, 'time_zone', None))
+        local = (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).astimezone(ZoneInfo(zone))
+        piece.update(
+            local_date=local.date().isoformat(), weekday=local.strftime('%A'),
+            local_time=local.strftime('%H:%M'), time_zone=zone,
+        )
+    return piece
+
+
+def _citation_markers(inputs):
+    """The citation markers the server wrote into the answer's inputs, each exactly as written.
+
+    The answer copies them where it cites a source. The claim check takes them out of the parts
+    it labels and checks (from 1.0.132): in run 20 (OIG-08) a marker was checked as a claim.
+    """
+    return tuple(dict.fromkeys(
+        citation['citation'] for entry in (inputs or {}).values() if isinstance(entry, dict)
+        for citation in entry.get('document_citations') or ()
+        if isinstance(citation, dict) and isinstance(citation.get('citation'), str) and citation['citation']
+    ))
 
 
 def _run_record(step, context, pieces=None):
@@ -1051,6 +1110,11 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
         }
         legacy_evidence = dict(evidence)
         evidence['user_provided_content'] = context.user_request
+        # The person and their local date and time, a source of the answer's claims about them
+        # (from 1.0.132).
+        turn = _turn_context_piece(context)
+        if turn:
+            evidence[TURN_PIECE] = turn
         store = getattr(context, 'completeness_store', None)
         binding = getattr(context, 'completeness_binding', None)
         saved = store.load_completeness(step['step_id'], binding=binding) if store is not None else None
@@ -1101,7 +1165,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                          if reference.completeness.status == 'partial' and narrative_result_ready(reference) else {})},
             evidence=evidence, policy=policy, invoke=invoke_check,
             validate=lambda value: [], checkpoint=checkpoint, saved_state=saved, recheck=recheck,
-            owner_step_id=step['step_id'],
+            owner_step_id=step['step_id'], cancel_requested=cancel_requested,
             evidence_basis='mixed' if legacy_evidence else 'request', legacy_evidence=legacy_evidence,
             on_diagnostic=lambda diagnostic: _log_completeness_diagnostic(
                 step, context, diagnostic,
@@ -1963,6 +2027,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 *deliverable_guidance,
                 *visual_guidance,
             ) if part)
+            turn_piece = _turn_context_piece(context)
             completeness_evidence = {
                 **model_inputs,
                 **({'images': images} if images else {}),
@@ -1975,6 +2040,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 **({'saved_memory': memory['context_messages']} if memory.get('context_messages') else {}),
                 **({'conversation_history': history} if history else {}),
                 **({'native_audit_contract': audit_contract} if audit_contract else {}),
+                # The person and their local date and time, a source of the answer's claims
+                # about them and about when they asked (from 1.0.132).
+                **({TURN_PIECE: turn_piece} if turn_piece else {}),
             }
             legacy_evidence = dict(completeness_evidence)
             completeness_evidence['user_provided_content'] = context.user_request
@@ -2015,6 +2083,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 },
                 evidence=completeness_evidence,
                 policy=check_policy, invoke=invoke_check, validate=validate_candidate,
+                cancel_requested=cancel_requested,
                 checkpoint=save_completeness, saved_state=saved_completeness, recheck=recheck,
                 owner_step_id=step['step_id'],
                 evidence_basis=(
@@ -2043,6 +2112,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 results=tuple(model_inputs),
                 # The inputs that are pages of the public web (from 1.0.96).
                 public_results=_public_web_inputs(readers, model_inputs),
+                # The citation markers the server wrote into the inputs, which the answer copies:
+                # they are not claims, and the check takes them out of what it checks (1.0.132).
+                citation_markers=_citation_markers(inputs),
             )
             # The measures of section 6.6 for every checked answer: calls by stage, corrections
             # by who made them, requirements by status, findings by kind, and what writing the
@@ -2137,7 +2209,13 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 result['observation'] = {'preparation_status': completeness_report.get('preparation_status')}
                 return result
             stated_gaps = stated_gap_requirements(completeness_state)
-            if stated_gaps and answer_is_held(context, step):
+            # What would fill each gap decides whether an admitted attempt holds the answer
+            # (from 1.0.132): only a gap a source could fill, and only while there is something
+            # this attempt did not read. Any other is delivered now with the gap stated.
+            gap_reason = gap_not_held_reason(
+                stated_gaps, getattr(context, 'gather_again_new', None),
+            ) if stated_gaps and answer_is_held(context, step) else None
+            if stated_gaps and answer_is_held(context, step) and gap_reason is None:
                 # The answer may be delivered as it stands, and its check says it met a
                 # requirement by stating that what was gathered does not hold it (from
                 # 0.261.555). The answer is kept with its check and the attempt ends here, so the
@@ -2147,8 +2225,11 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # the check could not confirm or a difference stated: before, the hold came
                 # after that exit and such an answer never gathered again (run 18A: FDA-10).
                 failure = build_failure(ANSWER_STATES_GAP_CODE)
-                # The decision is on the report the run keeps with the step (from 1.0.96).
+                # The decision is on the report the run keeps with the step (from 1.0.96), with
+                # what the attempt did not read, which the plan that follows must read (from
+                # 1.0.132; functions_orchestration_plan_successor.PlanRevision.require_gather).
                 completeness_report['gather_again'] = GATHER_AGAIN_HELD
+                completeness_report['gather_again_new'] = deepcopy(context.gather_again_new)
                 ledger_of(context).append(
                     'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
                     capability_id=step['capability_id'], code=ANSWER_STATES_GAP_CODE, count=len(stated_gaps),
@@ -2163,6 +2244,13 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         ),
                         'stage': 'gather_again', 'failure_code': failure['code'],
                         'stated_gap_requirement_count': len(stated_gaps),
+                        # What would fill the gaps, and how much there is to read that this
+                        # attempt did not (from 1.0.132). Closed codes and counts.
+                        'gap_kinds': _gap_kinds(stated_gaps),
+                        'unread_source_count': len(context.gather_again_new.get('unread_sources') or ()),
+                        'unused_capability_count': len(
+                            context.gather_again_new.get('unused_capabilities') or (),
+                        ),
                         'requirement_count': len(completeness_report.get('requirements') or ()),
                         # Whether the check passed or left what the answer is delivered with
                         # (from 1.0.83), and how many requirements it left unmet.
@@ -2184,7 +2272,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             if stated_gaps:
                 _gap_not_held(
                     step, context, completeness_state, completeness_report, stated_gaps,
-                    delivered_with_gaps=delivered_with_gaps,
+                    delivered_with_gaps=delivered_with_gaps, reason=gap_reason,
                 )
             if delivered_with_gaps:
                 completeness_report['delivered_with_gaps'] = True

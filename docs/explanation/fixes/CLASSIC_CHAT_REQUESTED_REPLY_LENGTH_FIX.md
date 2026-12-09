@@ -1,6 +1,6 @@
 # Classic Chat Requested Reply Length Fix
 
-**Version:** 1.0.114
+**Version:** 1.0.135
 
 ## Issue
 
@@ -30,7 +30,7 @@ Run 20's 1,388 words is 39% over the target. K-10 (an orchestration case, 683 wo
 |---|---|
 | `application/single_app/functions_requested_length.py` | New. The schema, the read, the count, the system message and the revision. |
 | `application/single_app/route_backend_chats.py` | Starts the read in both chat routes, adds the target to the reply model's messages at the three places that already add the request intent, and fits the reply before it is saved. |
-| `application/single_app/config.py` | Version 1.0.114. |
+| `application/single_app/config.py` | Version 1.0.135. |
 | `functional_tests/test_chat_requested_length_revision.py` | New functional test. |
 | `functional_tests/cosmos_response_boundaries.json` | Refreshed digests and review sentences for the chat route's owners. |
 
@@ -110,7 +110,7 @@ The non-streaming route revises in the same place before its save, and returns t
   - **Latency:** it runs in the background alongside the turn's conversation load, search and context build, so a turn only waits for it if it takes longer than all of those. Its limit is 12 s.
   - **Model:** it uses the turn's own chat model and endpoint.
 
-  A turn that ends before the reply model (an image request, a blocked input) still pays for the read.
+  An image turn answers with an image, so it skips the read; streaming already refuses image turns. A blocked input stops before the read starts.
 - Turns with a countable length that land in range make no further call. Only out-of-range replies pay for the revision: one call of about the reply's size in and out.
 
 ## Testing
