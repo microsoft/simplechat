@@ -441,7 +441,10 @@ from functions_assistant_table_exports import (
     has_generated_tabular_csv_output,
     neutralize_csv_spreadsheet_formula,
 )
-from functions_web_search_results import describe_web_search_exception, format_linked_search_results
+from functions_web_search_results import (
+    describe_web_search_exception, format_linked_search_results, note_web_search_unavailable,
+    web_search_unavailable_message,
+)
 from functions_web_iq import (
     WebIQError, get_web_search_provider, resolve_web_iq_types,
     search_web_iq, select_manual_web_iq_types,
@@ -593,7 +596,13 @@ from functions_message_deletion import (
 )
 from functions_orchestration_attempts import exclude_superseded_orchestration_attempts
 from functions_orchestration_model_failures import (
-    PROVIDER_WAIT_CANCELLED, call_after_provider_wait_with_notice, provider_wait_failure,
+    PROVIDER_WAIT_CANCELLED, call_after_provider_wait as call_model_after_provider_wait,
+    call_after_provider_wait_with_notice, provider_wait_failure,
+)
+from functions_provider_conditions import (
+    SERVICE_MODEL, SERVICE_WEB_SEARCH, ProviderWaitStopped, TurnProviderWait, call_after_provider_wait,
+    is_rate_limit_condition, provider_cause, provider_condition, provider_condition_of,
+    provider_condition_of_run, provider_facts_of, provider_wait_notice,
 )
 from functions_message_visual_styles import (
     UNSET as VISUAL_STYLE_HEIGHT_UNSET,
@@ -16784,10 +16793,6 @@ def resolve_streaming_multi_endpoint_gpt_config(settings, data, user_id, active_
     )
 
 
-# How long a directly made web search waits before each further try after a failure.
-WEB_SEARCH_RETRY_WAIT_SECONDS = (3, 10)
-
-
 def classify_agent_stream_retry_mode(stream_error):
     """Return retry details for agent streaming failures that can recover without tools."""
     normalized_error = str(stream_error or '').lower()
@@ -16923,22 +16928,13 @@ def register_route_backend_chats(bp):
         Retries already absorb transient 429s, so reaching this point means the
         throttle outlasted them. That is the case an admin wants to explain in
         their own words instead of showing a generic failure.
-        """
-        if exc is not None:
-            if isinstance(exc, RateLimitError):
-                return True
-            if str(getattr(exc, 'status_code', '')) == '429':
-                return True
 
-        normalized_message = str(error_message or '').lower()
-        return (
-            # Bounded so an unrelated number such as 14290 cannot look like a 429.
-            re.search(r'\b429\b', normalized_message) is not None
-            or 'rate limit' in normalized_message
-            or 'rate_limit' in normalized_message
-            or 'too many requests' in normalized_message
-            or 'throttl' in normalized_message
-        )
+        Read from the error's typed facts by the one provider-condition policy (from
+        1.0.153): an HTTP 429 on the error or a cause, or the provider run's own limit
+        code. ``error_message`` is no longer read: before, any failure whose text held
+        "rate limit", "throttl" or a bare 429 was reported as throttling.
+        """
+        return exc is not None and is_rate_limit_condition(provider_condition_of(exc))
 
     def build_background_stream_response(event_generator_factory, stream_session=None, *, content_check_settings=None):
         """Run SSE generation in background execution so it survives disconnects."""
@@ -22458,6 +22454,12 @@ def register_route_backend_chats(bp):
                         user_roles=current_user_roles, conversation_id=conversation_id,
                         time_zone=get_m365_display_time_zone(),
                     ),
+                    # One wait budget for this turn's searches; each wait is recorded as a thought.
+                    provider_wait=TurnProviderWait(
+                        notice=lambda seconds: thought_tracker.add_thought(
+                            'web_search', provider_wait_notice(SERVICE_WEB_SEARCH, seconds),
+                        ),
+                    ),
                 )
                 deep_research_query_plan = research_search_result.get('query_plan', {})
                 deep_research_web_search_runs = research_search_result.get('web_search_runs', [])
@@ -23689,38 +23691,54 @@ def register_route_backend_chats(bp):
                 )
 
                 api_params['reasoning_effort'] = reasoning_effort
-                try:
-                    api_params['messages'] = _fit_direct_chat_persona_context(
-                        api_params['messages'],
-                        client=gpt_client,
-                        model_name=gpt_model,
-                        provider=gpt_provider,
-                        output_tokens=(
-                            api_params.get('max_completion_tokens')
-                            or api_params.get('max_tokens')
-                        ),
-                    )
-                    response, reasoning_resolution = _create_chat_completion_with_reasoning(
-                        gpt_client.chat.completions.create, api_params, gpt_reasoning_model_name,
-                    )
-                except Exception as vision_call_error:
-                    if not current_turn_images_attached:
-                        raise
-                    log_event(
-                        '[CHAT_API] Current-turn vision payload failed; retrying the model call without images.',
-                        extra={
-                            'conversation_id': conversation_id,
-                            'user_id': user_id,
-                            'model': gpt_model,
-                            'error_type': type(vision_call_error).__name__,
-                        },
-                        level=logging.WARNING,
-                        debug_only=True,
-                    )
-                    api_params['messages'] = fitted_text_messages
-                    response, reasoning_resolution = _create_chat_completion_with_reasoning(
-                        gpt_client.chat.completions.create, api_params, gpt_reasoning_model_name,
-                    )
+
+                def create_answer():
+                    try:
+                        api_params['messages'] = _fit_direct_chat_persona_context(
+                            api_params['messages'],
+                            client=gpt_client,
+                            model_name=gpt_model,
+                            provider=gpt_provider,
+                            output_tokens=(
+                                api_params.get('max_completion_tokens')
+                                or api_params.get('max_tokens')
+                            ),
+                        )
+                        return _create_chat_completion_with_reasoning(
+                            gpt_client.chat.completions.create, api_params, gpt_reasoning_model_name,
+                        )
+                    except Exception as vision_call_error:
+                        # A provider that said to come back later did not judge the images.
+                        if not current_turn_images_attached or provider_wait_failure(vision_call_error):
+                            raise
+                        log_event(
+                            '[CHAT_API] Current-turn vision payload failed; retrying the model call without images.',
+                            extra={
+                                'conversation_id': conversation_id,
+                                'user_id': user_id,
+                                'model': gpt_model,
+                                'error_type': type(vision_call_error).__name__,
+                            },
+                            level=logging.WARNING,
+                            debug_only=True,
+                        )
+                        api_params['messages'] = fitted_text_messages
+                        return _create_chat_completion_with_reasoning(
+                            gpt_client.chat.completions.create, api_params, gpt_reasoning_model_name,
+                        )
+
+                # The same wait every model call makes (from 1.0.153; the streamed answer
+                # from 1.0.98): a limit or an outage waits what the provider asked, or a
+                # minute for a limit, and the call is made again while the waits fit in the
+                # budget. Before, this answer was made once and a limit ended it with
+                # "I encountered an error".
+                response, reasoning_resolution = call_model_after_provider_wait(
+                    create_answer, stage='chat_answer',
+                    extra={'conversation_id': conversation_id, 'model': gpt_model},
+                    notice=lambda seconds: thought_tracker.add_thought(
+                        'generation', provider_wait_notice(SERVICE_MODEL, seconds),
+                    ),
+                )
 
                 msg = response.choices[0].message.content
                 notice = None
@@ -23762,8 +23780,15 @@ def register_route_backend_chats(bp):
                     raise e
                 if "context length" in str(e).lower():
                     return ("Sorry, the conversation history is too long even after summarization. Please start a new conversation or try a shorter message.", gpt_model, None, None, None)
-                else:
-                    return ("Sorry, I encountered an error generating the response. Please try again.", gpt_model, None, None, None)
+                # A provider condition that outlasted the wait is stated by its typed cause
+                # (from 1.0.153): a limit in the administrator's own words, any other in
+                # this application's sentence for it.
+                provider_failure = provider_wait_failure(e)
+                if is_rate_limit_condition(provider_failure):
+                    return (get_rate_limit_message(), gpt_model, None, None, None)
+                if provider_failure is not None:
+                    return (provider_cause(SERVICE_MODEL, provider_failure)['message'], gpt_model, None, None, None)
+                return ("Sorry, I encountered an error generating the response. Please try again.", gpt_model, None, None, None)
             fallback_steps.append({
                 'name': 'gpt',
                 'func': invoke_gpt_fallback,
@@ -23986,6 +24011,9 @@ def register_route_backend_chats(bp):
                     ai_message, user_message, conversation_id,
                     generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                 )
+            # A web search that gave up is stated by its typed cause, written by the server
+            # (from 1.0.153): the person is told why whatever the reply model wrote.
+            ai_message = note_web_search_unavailable(ai_message, deep_research_web_search_runs)
             generated_analysis_metadata = _build_generated_analysis_metadata(
                 generated_analysis_artifacts=generated_analysis_artifacts_list,
                 generated_tabular_outputs=generated_tabular_outputs_list,
@@ -27100,6 +27128,16 @@ def register_route_backend_chats(bp):
                             user_roles=current_user_roles, conversation_id=conversation_id,
                             time_zone=get_m365_display_time_zone(),
                         ),
+                        # One wait budget for this turn's searches. The page is told before
+                        # each wait, and a cancel ends the wait: the cancel check that
+                        # follows the augmentation then ends the turn.
+                        provider_wait=TurnProviderWait(
+                            notice=lambda seconds: record_and_publish_streaming_thought({
+                                'step_type': 'web_search',
+                                'content': provider_wait_notice(SERVICE_WEB_SEARCH, seconds),
+                            }),
+                            cancel_requested=stream_cancel_requested,
+                        ),
                     )
                     deep_research_query_plan = research_search_result.get('query_plan', {})
                     deep_research_web_search_runs = research_search_result.get('web_search_runs', [])
@@ -28749,6 +28787,11 @@ def register_route_backend_chats(bp):
                             accumulated_content, user_message, conversation_id,
                             generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                         )
+                    # A web search that gave up is stated by its typed cause, written by the
+                    # server (from 1.0.153): the person is told why whatever the model wrote.
+                    accumulated_content = note_web_search_unavailable(
+                        accumulated_content, deep_research_web_search_runs,
+                    )
                     # A reply that owed a file the server did not make says so (from 1.0.90).
                     # A schema-bound XML reply reports its own failure above.
                     owed_file_outcome = resolve_owed_file_outcome(
@@ -29062,8 +29105,14 @@ def register_route_backend_chats(bp):
                     # reaches here, so tell the user that plainly rather than
                     # letting it look like an unexplained stream failure.
                     stream_rate_limited = is_rate_limit_error(error_msg, e)
+                    # An outage of the model provider that outlasted the wait is stated by
+                    # its typed cause too (from 1.0.153); any other failure keeps the
+                    # generic message.
+                    stream_model_outage = None if stream_rate_limited else provider_wait_failure(e)
                     stream_failure_message = (
                         get_rate_limit_message() if stream_rate_limited
+                        else provider_cause(SERVICE_MODEL, stream_model_outage)['message']
+                        if stream_model_outage is not None
                         else CLIENT_SAFE_STREAM_ERROR_MESSAGE
                     )
                     safe_partial_content = (
@@ -32241,6 +32290,7 @@ def perform_research_web_searches(
     coverage_model=None,
     earlier_sources=(),
     read_cited_source=None,
+    provider_wait=None,
 ):
     """Run one or more current-message-only web searches for normal or Deep Research mode.
 
@@ -32251,7 +32301,14 @@ def perform_research_web_searches(
     two), and what is still missing is told to the reply model (from 1.0.101, see
     functions_web_search_coverage). ``earlier_sources`` and ``read_cited_source`` give the
     check the earlier replies' cited web sources and a way to read one (from 1.0.131).
+
+    ``provider_wait`` (a ``TurnProviderWait``) is what the searches classic chat makes
+    directly share when a provider condition makes one wait: one budget for the turn, the
+    page's notice and the turn's cancellation (from 1.0.153). Searches inside an
+    orchestration step have none: the step's own retry waits.
     """
+    if invocation_capture is None and _execution_control is None and provider_wait is None:
+        provider_wait = TurnProviderWait(cancel_requested=cancel_requested)
     web_search_runs = []
     query_results = []
     query_plan = {}
@@ -32361,6 +32418,7 @@ def perform_research_web_searches(
                 result_types=result_types,
                 cancel_requested=cancel_requested,
                 time_zone=time_zone,
+                provider_wait=provider_wait,
                 **invocation_kwargs,
             )
         except Exception as failed:
@@ -32392,12 +32450,19 @@ def perform_research_web_searches(
                     'status', 'provider_status', 'provider_code', 'provider_timeout',
                     'provider_connection', 'error_type', 'provider_run_status',
                     'provider_incomplete_reason', 'provider_run_read', 'cause_types',
+                    'provider_retry_after_seconds',
                 )
             }} if isinstance(failed_run, dict) else {}),
         })
+        if provider_wait is not None and provider_wait.stopped:
+            # The turn was cancelled during a wait: no further search is made.
+            break
 
     coverage = None
-    if coverage_client is not None and not deep_research_enabled and invocation_capture is None:
+    if (
+        coverage_client is not None and not deep_research_enabled and invocation_capture is None
+        and not (provider_wait is not None and provider_wait.stopped)
+    ):
         coverage = _follow_up_web_search_coverage(
             settings=settings,
             conversation_id=conversation_id,
@@ -32421,6 +32486,7 @@ def perform_research_web_searches(
             coverage_model=coverage_model,
             earlier_sources=earlier_sources,
             read_cited_source=read_cited_source,
+            provider_wait=provider_wait,
         )
 
     return {
@@ -32455,6 +32521,7 @@ def _follow_up_web_search_coverage(
     coverage_model,
     earlier_sources=(),
     read_cited_source=None,
+    provider_wait=None,
 ):
     """Check that classic chat's search results answer the question; follow up per missing item.
 
@@ -32524,6 +32591,7 @@ def _follow_up_web_search_coverage(
                 result_types=result_types,
                 cancel_requested=cancel_requested,
                 time_zone=time_zone,
+                provider_wait=provider_wait,
             ) is not False
             coverage['follow_ups'].append({
                 'item': follow_up['item'], 'follow_up': FOLLOW_UP_SEARCH,
@@ -32586,7 +32654,79 @@ def perform_web_search(
     result_types=None,
     cancel_requested=None,
     time_zone=None,
+    provider_wait=None,
 ):
+    """Make one web search and add what it found to the caller's lists.
+
+    A search that meets a provider condition (a request limit, an outage, a timeout) is
+    handled by the one provider-condition policy (``functions_provider_conditions``, from
+    1.0.153). Made directly by classic chat, it waits here by that policy's rule, within
+    the budget the turn's searches share (``provider_wait``, a ``TurnProviderWait``), and
+    when it gives up its run record carries the typed ``cause`` the reply states. Made
+    inside an orchestration step it is that step's single captured invocation: the step's
+    own retry in place waits, by the same rule.
+    """
+    # A search made directly, not inside an orchestration step.
+    direct_search = invocation_capture is None and _execution_control is None
+    if direct_search and provider_wait is None:
+        provider_wait = TurnProviderWait(cancel_requested=cancel_requested)
+    search_waits = {'count': 0, 'seconds': 0, 'facts': {}}
+
+    def search_condition_of(error):
+        search_waits['facts'] = describe_web_search_exception(error)
+        return provider_condition_of(error)
+
+    def log_search_wait(failure, *, stage, waiting_seconds=None, extra=None):
+        if waiting_seconds is None:
+            return
+        search_waits['count'] += 1
+        search_waits['seconds'] += waiting_seconds
+        facts = search_waits['facts']
+        log_event(
+            "[WEB_SEARCH] A web search failed and is being made again.",
+            extra={
+                "conversation_id": conversation_id, "search_attempt": search_waits['count'],
+                "wait_seconds": waiting_seconds, "failure_code": failure.get('code'),
+                "retry_after_seconds": failure.get('retry_after_seconds'),
+                **(extra or {}),
+                **{**facts, "cause_types": ">".join(facts.get("cause_types") or ()) or None},
+            },
+            level=logging.WARNING,
+        )
+
+    def search_with_provider_wait(search):
+        """Make ``search``; made directly, wait out a provider condition by the one policy.
+
+        Returns the search's result, or ``ProviderWaitStopped`` (the class) when the turn
+        was cancelled during a wait. The failure that outlasts the wait is raised as it came.
+        """
+        if not direct_search:
+            return search()
+        try:
+            return call_after_provider_wait(
+                search, failure_of=search_condition_of, stage='web_search',
+                budget=provider_wait.budget, cancel_requested=provider_wait.cancel_requested,
+                notice=provider_wait.notice, log=log_search_wait,
+            )
+        except ProviderWaitStopped:
+            provider_wait.stopped = True
+            return ProviderWaitStopped
+
+    def search_gave_up(error=None, *, condition=None):
+        """The typed cause of a search that gave up, and the fact the reply model is given.
+
+        ``condition`` is given for a search that never reached the provider (not configured).
+        """
+        condition = condition or provider_condition_of(error) or provider_condition(None)
+        cause = provider_cause(SERVICE_WEB_SEARCH, condition)
+        system_messages_for_augmentation.append(web_search_unavailable_message(
+            cause, attempts=search_waits['count'] + 1, waited_seconds=search_waits['seconds'],
+        ))
+        return {
+            'failure_code': condition['code'], 'cause': {'code': cause['code'], 'message': cause['message']},
+            'attempts': search_waits['count'] + 1, 'waited_seconds': search_waits['seconds'],
+        }
+
     # The request's IANA zone (from 1.0.101): the search request and its results name the
     # user's own date and time, with UTC beside them.
     temporal_line = research_temporal_context_line(build_research_temporal_context(time_zone=time_zone))
@@ -32595,13 +32735,11 @@ def perform_web_search(
         settings.get("enable_web_search") and str(AZURE_ENVIRONMENT).lower() not in ("public", "azurecloud")
     ):
         log_event("[WEB_SEARCH] Search configuration is unavailable in this environment.", level=logging.WARNING)
-        system_messages_for_augmentation.append({
-            "role": "system", "content": "Web search is unavailable in this environment. Do not claim it completed.",
-        })
+        gave_up = search_gave_up(condition=provider_condition_of_run({'status': 'agent_not_configured'}))
         if isinstance(web_search_runs_list, list):
             web_search_runs_list.append({
                 "provider": provider if provider in ("foundry", "web_iq") else "unknown",
-                "success": False, "status": "configuration_error",
+                "success": False, "status": "configuration_error", **gave_up,
             })
         return False
     if provider == "web_iq":
@@ -32615,29 +32753,34 @@ def perform_web_search(
             runtime_settings = {**settings, "azure_environment": AZURE_ENVIRONMENT}
             if result_types is None and invocation_capture is None:
                 result_types = select_manual_web_iq_types(settings, user_message)
-            result = search_web_iq(
+            result = search_with_provider_wait(lambda: search_web_iq(
                 runtime_settings, web_search_query_text or user_message, result_types=result_types,
                 cancel_requested=cancel_requested, invocation_capture=invocation_capture,
                 invocation_source_type=invocation_source_type,
-            )
+            ))
         except InterruptedError:
             raise_if_mixed_source_cancelled(lambda: True, phase='research_web_search')
         except WebIQError as exc:
             log_event("[WEB_SEARCH] Web IQ retrieval failed.",
-                      extra={"code": exc.code, "provider_status": exc.provider_status},
+                      extra={"code": exc.code, "provider_status": exc.provider_status,
+                             "retry_after_seconds": exc.retry_after_seconds,
+                             "search_attempts": search_waits['count'] + 1,
+                             "waited_seconds": search_waits['seconds']},
                       level=logging.WARNING)
-            system_messages_for_augmentation.append({
-                "role": "system",
-                "content": "Web IQ search was requested but is unavailable. Tell the user search failed; "
-                           "do not claim current facts from a search that did not complete.",
-            })
+            gave_up = search_gave_up(exc)
             if isinstance(web_search_runs_list, list):
                 web_search_runs_list.append({
                     "provider": "web_iq", "success": False, "status": "web_iq_error",
                     "error_type": exc.code, "provider_status": exc.provider_status,
                     "provider_timeout": exc.code == "provider_timeout",
                     "provider_connection": exc.code == "connection_failed",
+                    "provider_retry_after_seconds": exc.retry_after_seconds,
+                    **gave_up,
                 })
+            return False
+        if result is ProviderWaitStopped:
+            if isinstance(web_search_runs_list, list):
+                web_search_runs_list.append({"provider": "web_iq", "success": False, "status": "cancelled"})
             return False
         if result["message"]:
             system_messages_for_augmentation.append({
@@ -32688,7 +32831,7 @@ def perform_web_search(
         success, status, error=None, result_message_length=0, raw_citation_count=0,
         error_type=None, provider_status=None, provider_timeout=False, provider_connection=False,
         provider_code=None, provider_run_status=None, provider_incomplete_reason=None,
-        provider_run_read=None, cause_types=None,
+        provider_run_read=None, cause_types=None, provider_retry_after_seconds=None, gave_up=None,
     ):
         # The provider run's status and incomplete reason, whether a run was read, and the
         # type names along the error's cause chain (from 1.0.89; run 18: OWEB-02). Closed
@@ -32712,6 +32855,15 @@ def perform_web_search(
                     ),
                     "provider_run_read": provider_run_read if isinstance(provider_run_read, str) else None,
                     "cause_types": ">".join(cause_names) or None,
+                    # The condition the policy typed, the cause the reply states, and how
+                    # long this search waited before it gave up (from 1.0.153).
+                    "failure_code": (gave_up or {}).get('failure_code'),
+                    "cause_code": ((gave_up or {}).get('cause') or {}).get('code'),
+                    "search_attempts": (gave_up or {}).get('attempts'),
+                    "waited_seconds": (gave_up or {}).get('waited_seconds'),
+                    "retry_after_seconds": (
+                        provider_retry_after_seconds if type(provider_retry_after_seconds) is int else None
+                    ),
                 },
                 level=logging.WARNING,
             )
@@ -32744,6 +32896,10 @@ def perform_web_search(
             ),
             'provider_run_read': provider_run_read if isinstance(provider_run_read, str) else None,
             'cause_types': cause_names,
+            'provider_retry_after_seconds': (
+                provider_retry_after_seconds if type(provider_retry_after_seconds) is int else None
+            ),
+            **(gave_up or {}),
         })
 
     enable_web_search = settings.get("enable_web_search")
@@ -32784,12 +32940,11 @@ def perform_web_search(
             level=logging.WARNING,
         )
         debug_print("[WEB_SEARCH] Foundry agent_id not configured, skipping web search.")
-        # Add failure message so the model knows search was requested but not configured
-        system_messages_for_augmentation.append({
-            "role": "system",
-            "content": "Web search was requested but is not properly configured. Please inform the user that web search is currently unavailable and you cannot provide real-time information. Do not attempt to answer questions requiring current information from your training data.",
-        })
-        record_web_search_run(False, 'agent_not_configured', error='agent_id_not_configured')
+        # The reply model and the reply's note are told the search is not set up.
+        record_web_search_run(
+            False, 'agent_not_configured', error='agent_id_not_configured',
+            gave_up=search_gave_up(condition=provider_condition_of_run({'status': 'agent_not_configured'})),
+        )
         return False  # Configuration error
 
     debug_print(f"[WEB_SEARCH] Agent ID is configured: {agent_id}")
@@ -32830,46 +32985,26 @@ def perform_web_search(
         } if invocation_capture is not None else {}
         if _execution_control is not None:
             invocation_kwargs["_execution_control"] = _execution_control
-        # A web search reads and changes nothing, so a search that failed is made again:
-        # after 3 seconds, then after 10 (from 0.261.549). In one test run three of the
-        # first searches failed because the search model was rate limited for a moment, and
-        # each was answered with "the web search encountered an error". A failure that says
-        # the request itself was refused (a 4xx other than 408 and 429) is not made again.
-        # Only for a search made directly: one made inside an orchestration step is
-        # captured as that step's single invocation and is retried by the run.
-        search_waits = WEB_SEARCH_RETRY_WAIT_SECONDS if (
-            invocation_capture is None and _execution_control is None
-        ) else ()
-        for search_attempt in range(len(search_waits) + 1):
-            try:
-                result = asyncio.run(
-                    execute_foundry_agent(
-                        foundry_settings=foundry_settings,
-                        global_settings=settings,
-                        message_history=message_history,
-                        metadata={k: v for k, v in foundry_metadata.items() if v is not None},
-                        **invocation_kwargs,
-                    )
-                )
-                break
-            except OrchestrationExecutionStopped:
-                raise
-            except Exception as search_error:
-                facts = describe_web_search_exception(search_error)
-                status = facts.get('provider_status')
-                refused = isinstance(status, int) and 400 <= status <= 499 and status not in (408, 429)
-                if search_attempt >= len(search_waits) or refused:
-                    raise
-                log_event(
-                    "[WEB_SEARCH] A web search failed and is being made again.",
-                    extra={
-                        "conversation_id": conversation_id, "search_attempt": search_attempt + 1,
-                        "wait_seconds": search_waits[search_attempt],
-                        **{**facts, "cause_types": ">".join(facts.get("cause_types") or ()) or None},
-                    },
-                    level=logging.WARNING,
-                )
-                time.sleep(search_waits[search_attempt])
+        # A web search reads and changes nothing, so a search that met a provider condition
+        # is made again. Whether, and after how long, is the one provider-condition policy's
+        # to say (from 1.0.153): the wait the provider asked for, a minute for a request
+        # limit, a doubling wait for an outage, one short wait for a timeout or a failure
+        # the provider did not explain, while the waits fit in the budget the turn's
+        # searches share. A request the provider refused is not made again. Before, a
+        # direct search tried again after a fixed 3 and then 10 seconds whatever had
+        # happened: in run 21 four searches spent those 13 seconds inside a limit that
+        # lasted about three minutes. Only for a search made directly: one made inside an
+        # orchestration step is that step's single captured invocation, and the step's own
+        # retry in place waits by the same policy.
+        result = search_with_provider_wait(lambda: asyncio.run(
+            execute_foundry_agent(
+                foundry_settings=foundry_settings,
+                global_settings=settings,
+                message_history=message_history,
+                metadata={k: v for k, v in foundry_metadata.items() if v is not None},
+                **invocation_kwargs,
+            )
+        ))
     except OrchestrationExecutionStopped:
         raise
     except FoundryAgentInvocationError as exc:
@@ -32877,6 +33012,8 @@ def perform_web_search(
         # when the capture check below reports that nothing had been acquired yet.
         record_web_search_run(
             False, 'foundry_invocation_error', error=str(exc), **describe_web_search_exception(exc),
+            provider_retry_after_seconds=provider_facts_of(exc)['retry_after_seconds'],
+            gave_up=search_gave_up(exc),
         )
         if invocation_capture is not None:
             invocation_capture.require_valid(captured=True)
@@ -32890,15 +33027,12 @@ def perform_web_search(
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        # Add failure message so the model informs the user
-        system_messages_for_augmentation.append({
-            "role": "system",
-            "content": f"Web search failed with error: {exc}. Please inform the user that the web search encountered an error and you cannot provide real-time information for this query. Do not attempt to answer questions requiring current information from your training data - instead, acknowledge the search failure and suggest the user try again.",
-        })
-        return False  # Search failed
+        return False  # Search failed; search_gave_up told the reply model its typed cause
     except Exception as exc:
         record_web_search_run(
             False, 'unexpected_error', error=str(exc), **describe_web_search_exception(exc),
+            provider_retry_after_seconds=provider_facts_of(exc)['retry_after_seconds'],
+            gave_up=search_gave_up(exc),
         )
         if invocation_capture is not None:
             invocation_capture.require_valid(captured=True)
@@ -32912,12 +33046,12 @@ def perform_web_search(
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        # Add failure message so the model informs the user
-        system_messages_for_augmentation.append({
-            "role": "system",
-            "content": f"Web search failed with an unexpected error: {exc}. Please inform the user that the web search encountered an error and you cannot provide real-time information for this query. Do not attempt to answer questions requiring current information from your training data - instead, acknowledge the search failure and suggest the user try again.",
-        })
-        return False  # Search failed
+        return False  # Search failed; search_gave_up told the reply model its typed cause
+
+    if result is ProviderWaitStopped:
+        # The turn was cancelled during a wait: nothing was found and nothing is reported.
+        record_web_search_run(False, 'cancelled')
+        return False
 
     debug_print("[WEB_SEARCH] ========== FOUNDRY AGENT RESULT ==========")
     debug_print(f"[WEB_SEARCH] Result type: {type(result)}")

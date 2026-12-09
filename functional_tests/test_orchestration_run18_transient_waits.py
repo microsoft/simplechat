@@ -153,7 +153,7 @@ def test_the_planner_waits_out_a_rate_limit_once_and_calls_again(harness, monkey
     planner = harness.planner
     failures = importlib.import_module("functions_orchestration_model_failures")
     waits = []
-    monkeypatch.setattr(failures, "_wait", waits.append)
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", waits.append)
     monkeypatch.setattr(planner, "resolve_planner_client", lambda *args, **kwargs: (object(), "planner"))
     plan = {
         "kind": "plan", "revised_request": "Say hello.",
@@ -207,7 +207,8 @@ def test_the_planner_waits_out_a_rate_limit_once_and_calls_again(harness, monkey
     outage = Mock(side_effect=[_rate_limit(status=503), (json.dumps(plan), usage)])
     monkeypatch.setattr(planner, "_call_planner", outage)
     plan_request()
-    assert outage.call_count == 2 and waits == [20, 60, 60, 60, 1.5]
+    # An outage that named no wait waits two seconds first (the one policy, 1.0.153; 1.5 before).
+    assert outage.call_count == 2 and waits == [20, 60, 60, 60, 2]
 
 
 def test_the_wait_helper_takes_an_injected_clock():

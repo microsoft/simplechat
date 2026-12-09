@@ -1,5 +1,12 @@
 # model_tool_chat_completion.py
-"""Apply the selected model's tool policy at the Semantic Kernel SDK boundary."""
+"""Apply the selected model's tool policy at the Semantic Kernel SDK boundary.
+
+An agent's own model request that meets a provider condition (a request limit or an
+outage) waits and is made again by the one provider-condition policy every model call
+shares (``functions_provider_conditions``, from 1.0.153). The wait is around the request
+alone, before any of its output exists, so the agent's tools are never run a second time.
+Before, such a request failed at once and the agent's reply ended with it.
+"""
 
 from copy import deepcopy
 from contextvars import ContextVar
@@ -32,6 +39,39 @@ from model_endpoint_clients import configure_mai_async_openai_client
 
 
 _RESPONSE_OWNER = ContextVar("simplechat_responses_owner", default=None)
+# The stage a wait for an agent's own model request is logged under.
+AGENT_MODEL_REQUEST_STAGE = "agent_model_request"
+
+
+def _agent_turn_cancelled():
+    """Whether the turn this agent runs in was stopped, by the turn's own probe."""
+    # Imported here, as in _after_provider_wait: see the note there.
+    from agent_execution_context import current_agent_execution
+
+    frame = current_agent_execution()
+    probe = getattr(frame, "cancel_requested", None)
+    return bool(callable(probe) and probe())
+
+
+async def _after_provider_wait(request, model):
+    """Make an agent's model request under the one provider wait policy.
+
+    A turn stopped during a wait ends as every stopped agent turn does, with
+    ``AgentExecutionCancelled``.
+    """
+    # Imported at the first request, not with this module: it is a model wire module that
+    # loads without the application's settings or its orchestration modules, and the
+    # policy's typed failures come from the orchestration schema.
+    from agent_execution_context import AgentExecutionCancelled
+    from functions_orchestration_model_failures import ProviderWaitStopped, call_after_provider_wait_async
+
+    try:
+        return await call_after_provider_wait_async(
+            request, stage=AGENT_MODEL_REQUEST_STAGE, extra={"model": model},
+            cancel_requested=_agent_turn_cancelled,
+        )
+    except ProviderWaitStopped:
+        raise AgentExecutionCancelled("Agent execution was cancelled during a wait for the model service.") from None
 
 
 def _response_history_owner(chat_history):
@@ -95,7 +135,9 @@ class _ModelToolPolicy:
             parameters["messages"] = prepared.messages
             safe_error = None
             try:
-                response = await self.client.responses.create(**responses_request(parameters))
+                response = await _after_provider_wait(
+                    lambda: self.client.responses.create(**responses_request(parameters)), self.ai_model_id,
+                )
             except APIError as error:
                 safe_error = build_sanitized_model_endpoint_error(
                     "The selected Responses endpoint could not complete the request.",
@@ -108,7 +150,8 @@ class _ModelToolPolicy:
             completion = responses_completion(response)
             completion._responses_owner = _RESPONSE_OWNER.get()
             return completion
-        return await super()._send_request(prepared)
+        send = super()._send_request
+        return await _after_provider_wait(lambda: send(prepared), self.ai_model_id)
 
     async def _inner_get_streaming_chat_message_contents(self, chat_history, settings, function_invoke_attempt=0):
         if self.inference_api != "responses":
@@ -145,7 +188,7 @@ class _ModelToolPolicy:
         stream = None
         completed = False
         try:
-            stream = await self.client.responses.create(**request)
+            stream = await _after_provider_wait(lambda: self.client.responses.create(**request), self.ai_model_id)
             if not hasattr(stream, "__aiter__"):
                 completion = responses_completion(stream)
                 completion._responses_owner = owner

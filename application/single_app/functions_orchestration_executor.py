@@ -65,7 +65,10 @@ from functions_orchestration_context import (
     resolve_elicitation_references,
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
-from functions_orchestration_model_failures import ModelProviderUnavailableError, ProviderWaitBudget
+from functions_orchestration_model_failures import ModelProviderUnavailableError
+from functions_provider_conditions import (
+    TRANSIENT_RETRY_WAIT_SECONDS, ProviderWaitBudget, provider_run_condition_of,
+)
 from functions_orchestration_output_wait import (
     STAGE_WAIT_STARTED, log_output_wait, read_output_wait_facts,
 )
@@ -136,7 +139,7 @@ _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
 
 # One retry of a read-only step after a transient provider failure, after this pause. The
 # pause is interruptible and never extends past the step or run deadline.
-_TRANSIENT_RETRY_DELAY_SECONDS = 1.5
+_TRANSIENT_RETRY_DELAY_SECONDS = TRANSIENT_RETRY_WAIT_SECONDS
 _TRANSIENT_RETRY_SUMMARY = 'Retrying after a temporary service error.'
 # A step result's mark that the step failed on its own model request, on a provider condition
 # that passes (from 1.0.89). Read only by the retry in place; never saved with the step.
@@ -1356,7 +1359,9 @@ def _run_dependency_step(
                 repeats_on_retry=True if _error_code(exc) == 'result_output_missing' else None,
             )
         else:
-            failure = failure_from_exception(exc)
+            # A provider run that ended on its own limit or refusal carries that code beside
+            # the error's sentence: the one provider-condition policy types it (from 1.0.153).
+            failure = provider_run_condition_of(exc) or failure_from_exception(exc)
         log_event(
             f'{_LOG_PREFIX} A dependency-bound step could not complete.',
             level=logging.WARNING,

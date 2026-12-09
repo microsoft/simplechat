@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.153)**
+
+#### Bug Fixes
+
+*   **A Busy Web Search Or Model Service Is Waited Out By One Rule, And The Reply Says Why**
+    *   In run 21 the web search provider was over its request limit for about three minutes. Four classic chat web searches could not tell. They tried again after a fixed 3 and 10 seconds, all inside the limit, and the reply said only that the search "encountered an error". Orchestrated searches in the same minutes read the limit and waited a minute.
+    *   A web search classic chat makes now keeps its own Foundry thread, so the provider's code for the failed run is read, as an orchestrated search's is. Every Foundry invocation now deletes the thread it made.
+    *   One module now decides, for every outside call, whether to wait and how long, from typed facts only: the HTTP status, the provider run's code and the wait the provider asked for. It waits the provider's Retry-After, or a minute for a request limit, or a doubling wait for an outage, for up to three minutes. A timeout gets one short retry, and a refused request none. It covers classic and orchestrated web search (Foundry and Web IQ), model calls including a classic answer made without streaming, and an agent's own model requests.
+    *   A turn's web searches share one three-minute budget. The page says before each wait that the service asked to wait, and Stop ends the wait.
+    *   When a search gives up, the reply model gets the typed cause, never the provider's text, and the server appends it to the reply. For example: "Web search returned no results for this reply. The web search service is busy right now. Try again in a minute."
+    *   A chat stream that ended on a limit is recognized from the error's typed facts, not from words in its text. A model outage that outlasted the wait gets its own message instead of the generic one.
+    *   (Ref: `functions_provider_conditions.py`, `functions_orchestration_model_failures.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_web_search_results.py`, `functions_web_iq.py`, `model_tool_chat_completion.py`, `PROVIDER_CONDITION_POLICY_FIX.md`, `test_run21_provider_condition_policy.py`)
+
 ### **(v1.0.142)**
 
 #### New Features

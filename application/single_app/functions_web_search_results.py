@@ -6,11 +6,13 @@ read what it returned: they replace Foundry's citation placeholders with links t
 sources they annotate, and they describe a provider failure by its type and HTTP status
 without keeping any provider text. Both ordinary chat and orchestration use them.
 
-Version: 1.0.89
+Version: 1.0.153
 Run status, incomplete reason, run read state and cause types in a failure's facts: 1.0.89
+The typed cause of a search that gave up, for the reply model and for the reply's note: 1.0.153
 """
 
 import asyncio
+import json
 import re
 
 
@@ -129,3 +131,65 @@ def describe_web_search_exception(exc):
         'provider_run_read': run_read,
         'cause_types': cause_types,
     }
+
+
+# What a web search run's status is when no search was asked of the provider at all.
+_NOT_SEARCHED_STATUSES = frozenset({'disabled', 'empty_query'})
+
+
+def web_search_unavailable_message(cause, *, attempts=1, waited_seconds=0):
+    """The fact given to the reply model when a web search gave up, with its typed cause.
+
+    ``cause`` is the provider-condition policy's (``provider_cause``): its code and this
+    application's sentence for it. No provider text is passed on (from 1.0.153; before, the
+    error's own text was, with a request to say the search "encountered an error").
+    """
+    fact = {
+        'type': 'web_search_unavailable',
+        'cause': cause['code'],
+        'attempts': int(attempts or 1),
+        'waited_seconds': int(waited_seconds or 0),
+    }
+    return {
+        'role': 'system',
+        'content': (
+            '[WEB_SEARCH_UNAVAILABLE]\n'
+            f'{json.dumps(fact)}\n'
+            f"This web search returned no results. {cause['message']} The reply already shows "
+            'the user that notice. Answer only from what you were given, and do not present '
+            'current information as if it had been searched.'
+        ),
+    }
+
+
+def web_search_unavailable_note(runs):
+    """The note a reply carries when web searches of its turn gave up, or None.
+
+    Written by the server from the runs' typed causes (``cause``, set when each search gave
+    up), so the person is told the cause whatever the reply model wrote: how many of the
+    turn's searches returned nothing, and the first such search's cause.
+    """
+    searched = [
+        run for run in runs or ()
+        if isinstance(run, dict) and run.get('status') not in _NOT_SEARCHED_STATUSES
+    ]
+    failed = [
+        run for run in searched
+        if run.get('success') is False and isinstance(run.get('cause'), dict)
+        and isinstance(run['cause'].get('message'), str)
+    ]
+    if not failed:
+        return None
+    message = failed[0]['cause']['message']
+    if len(failed) == len(searched):
+        return f'**Web search returned no results for this reply.** {message}'
+    return f'**{len(failed)} of {len(searched)} web searches returned no results.** {message}'
+
+
+def note_web_search_unavailable(content, runs):
+    """``content`` with the turn's web search note appended, when a search gave up."""
+    note = web_search_unavailable_note(runs)
+    text = str(content or '').rstrip()
+    if not note or not text or note in text:
+        return content
+    return f'{text}\n\n{note}'

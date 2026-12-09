@@ -223,14 +223,31 @@ def test_http_failures_are_safe_and_not_empty_success(status):
     assert failed.value.provider_status == status
     assert "provider-private" not in str(failed.value)
     assert client.post.call_count == 1
+    # The failure states its typed facts for the one provider-condition policy (1.0.153):
+    # the status and the wait the provider asked for, never its text.
+    assert failed.value.retry_after_seconds == 120
+    assert failed.value.provider_condition_facts == {
+        "status": status, "retry_after_seconds": 120, "timeout": False, "connection": False,
+    }
 
 
-def test_bounded_retry_cancellation_and_malformed_response():
-    client = transport([response({}, 429, {"Retry-After": "0"}), response({"webResults": []})])
+def test_a_limit_is_raised_with_its_wait_cancellation_and_malformed_response():
+    """Version 1.0.153: Web IQ no longer makes a limited search again itself.
+
+    Before, a 429 or 503 that asked for at most two seconds was made again here once, and a
+    longer wait was dropped. The wait is the provider-condition policy's: the failure is
+    raised with the wait the provider asked for, and its caller waits by the one rule.
+    """
+    client = transport([response({}, 429, {"Retry-After": "1"}), response({"webResults": []})])
     with patch("functions_web_iq.requests.Session", return_value=client):
-        result = search_web_iq(settings(), "query")
-    assert result["runs"][0]["success"] is True
-    assert client.post.call_count == 2
+        with pytest.raises(WebIQError) as limited:
+            search_web_iq(settings(), "query")
+    assert limited.value.provider_status == 429 and limited.value.retry_after_seconds == 1
+    assert client.post.call_count == 1
+    # A failure that is not the provider's states that no wait can change it.
+    with pytest.raises(WebIQError) as invalid:
+        search_web_iq(settings(), "x" * 1001)
+    assert invalid.value.provider_condition_facts is None
     with patch("functions_web_iq.requests.Session") as session:
         with pytest.raises(InterruptedError):
             search_web_iq(settings(), "query", cancel_requested=lambda: True)
@@ -315,17 +332,16 @@ PRIVATE = "PRIVATE provider text"
 @pytest.mark.parametrize("answers,phases,code", [
     # Every request answered with a refusal: none ran.
     ([response({}, 400)], ["definition", "not_started"], "provider_http_error"),
-    ([response({}, 429, {"Retry-After": "0"}), response({}, 400)], ["definition", "not_started"], "provider_http_error"),
+    # A limit is one answered refusal (from 1.0.153 the search is not made again here).
+    ([response({}, 429, {"Retry-After": "0"})], ["definition", "not_started"], "provider_http_error"),
     # A request never answered may still run: the invocation stays open.
     ([requests.Timeout(PRIVATE)], ["definition"], "provider_timeout"),
     ([requests.ConnectionError(PRIVATE)], ["definition"], "connection_failed"),
-    ([response({}, 429, {"Retry-After": "0"}), requests.Timeout(PRIVATE)], ["definition"], "provider_timeout"),
     # A search the provider answered ran, whatever happened to the next one.
     ([response({"webResults": []}), requests.Timeout(PRIVATE)], ["definition", "run"], "provider_timeout"),
     ([response({"webResults": []}), response({}, 400)], ["definition", "run"], "provider_http_error"),
 ], ids=[
-    "refused", "limited_then_refused", "timeout", "connection", "limited_then_timeout",
-    "ran_then_timeout", "ran_then_refused",
+    "refused", "limited", "timeout", "connection", "ran_then_timeout", "ran_then_refused",
 ])
 def test_a_failed_search_closes_its_invocation_with_what_its_answers_prove(answers, phases, code):
     """Version 1.0.23: Web IQ has no run list to read, so only its answers close a failed search."""

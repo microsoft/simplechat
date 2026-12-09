@@ -37,6 +37,7 @@ from semantic_kernel.contents.chat_message_content import ChatMessageContent
 from functions_appinsights import log_event
 from functions_authentication import get_valid_access_token_for_plugins
 from functions_debug import debug_print
+from functions_model_endpoint_diagnostics import retry_after_seconds_from_headers
 from functions_keyvault import (
     retrieve_secret_from_key_vault_by_full_name,
     validate_secret_name_dynamic,
@@ -101,7 +102,29 @@ class NewFoundryStreamState:
 
 
 class FoundryAgentInvocationError(RuntimeError):
-    """Raised when the Foundry agent invocation cannot be completed."""
+    """Raised when the Foundry agent invocation cannot be completed.
+
+    ``status_code`` and ``retry_after_seconds`` are the HTTP status and the wait the service
+    asked for, when the failure was its HTTP answer (from 1.0.153): the provider-condition
+    policy reads them as values, never from the message.
+    """
+
+    def __init__(self, message="", *, status_code=None, retry_after_seconds=None):
+        super().__init__(message)
+        self.status_code = status_code if type(status_code) is int and 400 <= status_code <= 599 else None
+        self.retry_after_seconds = retry_after_seconds if type(retry_after_seconds) is int else None
+
+
+def _foundry_http_error(message, response):
+    """A Foundry HTTP failure as an invocation error that carries the response's typed facts.
+
+    ``response`` is a requests or an aiohttp response: the status is ``status_code`` or ``status``.
+    """
+    status = getattr(response, "status_code", None)
+    return FoundryAgentInvocationError(
+        message, status_code=status if type(status) is int else getattr(response, "status", None),
+        retry_after_seconds=retry_after_seconds_from_headers(getattr(response, "headers", None)),
+    )
 
 
 _RUN_ERROR_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
@@ -757,7 +780,7 @@ async def _execute_foundry_agent(
     credential = _build_async_credential(foundry_settings, global_settings)
     client = None
     resolved_max_completion_tokens = _normalize_max_completion_tokens(max_completion_tokens)
-    delegation_thread = None
+    invocation_thread = None
     captured_runs = None
     original_runs = None
     agent_operations = None
@@ -787,13 +810,17 @@ async def _execute_foundry_agent(
             "messages": message_history,
             "metadata": {k: str(v) for k, v in metadata.items() if v is not None},
         }
-        if metadata.get("delegation_invocation_id") or invocation_capture is not None or _execution_control is not None:
-            # Retain the ephemeral thread before the first provider response so
-            # cancellation can clean it up even when invoke never yields.
-            from semantic_kernel.agents import AzureAIAgentThread
+        # Every invocation keeps its own thread from before the first provider response
+        # (from 1.0.153; before, only one under delegation, capture or execution control).
+        # A run that fails is then read by this thread's id for the provider's own code, and
+        # the thread is deleted whether the invoke yields, fails or is cancelled. A web
+        # search made directly by classic chat kept no thread, so its failed run could not
+        # be read: a request limit reached it with no code at all, and the thread the SDK
+        # made for it was never deleted (run 21: W-02, W-03, W-08, W-10).
+        from semantic_kernel.agents import AzureAIAgentThread
 
-            delegation_thread = AzureAIAgentThread(client=client)
-            invoke_kwargs["thread"] = delegation_thread
+        invocation_thread = AzureAIAgentThread(client=client)
+        invoke_kwargs["thread"] = invocation_thread
         if resolved_max_completion_tokens is not None:
             invoke_kwargs["max_completion_tokens"] = resolved_max_completion_tokens
         if invocation_capture is not None:
@@ -828,6 +855,11 @@ async def _execute_foundry_agent(
                 invocation_capture.refuse()
 
         try:
+            if not invoke_kwargs["messages"]:
+                # The SDK creates a thread it is given when the first message is added to
+                # it, and one it makes itself at once. With no message to add, the thread
+                # is created here, as the SDK's own was for a direct invocation.
+                await invocation_thread.create()
             async for response in azure_agent.invoke(**invoke_kwargs):
                 if invocation_capture is not None:
                     captured_runs.require_observed_run()
@@ -840,7 +872,7 @@ async def _execute_foundry_agent(
             # under capture is closed from what the same read proves (from 1.0.23).
             runs = original_runs or getattr(client.agents, "runs", None)
             if captured_runs is None:
-                read, latest = await _read_latest_run(runs, getattr(delegation_thread, "id", None))
+                read, latest = await _read_latest_run(runs, getattr(invocation_thread, "id", None))
                 run_read = RUN_READ_UNKNOWN if not read else RUN_READ_RUN if latest is not None else RUN_READ_NO_RUN
             else:
                 latest, run_read = await _close_failed_invocation(captured_runs, runs)
@@ -856,25 +888,7 @@ async def _execute_foundry_agent(
         if not responses:
             raise FoundryAgentInvocationError("Foundry agent returned no messages.")
 
-        last_response = responses[-1]
-
-        thread_id = None
-        if last_response.thread is not None:
-            thread_id = getattr(last_response.thread, "id", None)
-
-        message_obj = last_response.message
-
-        if not thread_id:
-            metadata_thread_id = None
-            if isinstance(message_obj.metadata, dict):
-                metadata_thread_id = message_obj.metadata.get("thread_id")
-            thread_id = metadata_thread_id or metadata.get("thread_id")
-
-        if delegation_thread is None:
-            if last_response.thread is not None and hasattr(last_response.thread, "delete"):
-                delegation_thread = last_response.thread
-            elif thread_id and hasattr(client.agents, "delete_thread"):
-                await _bounded_foundry_cleanup(client.agents.delete_thread(thread_id))
+        message_obj = responses[-1].message
         text = _extract_message_text(message_obj)
         citations = _extract_citations(message_obj)
         model_name = getattr(definition, "model", None)
@@ -920,8 +934,8 @@ async def _execute_foundry_agent(
                 await _bounded_foundry_cleanup(original_runs.cancel(thread_id=thread_id, run_id=run_id))
         finally:
             try:
-                if delegation_thread is not None:
-                    await _bounded_foundry_cleanup(delegation_thread.delete())
+                if invocation_thread is not None:
+                    await _bounded_foundry_cleanup(invocation_thread.delete())
             finally:
                 try:
                     if client is not None:
@@ -995,7 +1009,7 @@ async def execute_new_foundry_agent(
                     url, params={"api-version": responses_api_version}, headers=headers, json=payload,
                 ) as response:
                     if response.status >= 400:
-                        raise FoundryAgentInvocationError("The delegated Foundry request failed.")
+                        raise _foundry_http_error("The delegated Foundry request failed.", response)
                     response_payload = await response.json(content_type=None)
         else:
             response = await asyncio.to_thread(
@@ -1008,8 +1022,8 @@ async def execute_new_foundry_agent(
             )
             response_payload = _parse_json_response(response)
             if response.status_code >= 400:
-                raise FoundryAgentInvocationError(
-                    _build_http_error_message("new Foundry response", response, response_payload)
+                raise _foundry_http_error(
+                    _build_http_error_message("new Foundry response", response, response_payload), response,
                 )
 
         result = _build_new_foundry_invocation_result(
@@ -1107,12 +1121,13 @@ async def execute_new_foundry_agent_stream(
         )
         if response.status_code >= 400:
             response_payload = _try_parse_json_response(response)
-            raise FoundryAgentInvocationError(
+            raise _foundry_http_error(
                 _build_http_error_message(
                     "new Foundry stream",
                     response,
                     response_payload or {},
-                )
+                ),
+                response,
             )
 
         content_type = (response.headers.get("Content-Type") or "").lower()
@@ -1261,7 +1276,7 @@ async def _execute_delegated_foundry_workflow(
             try:
                 async with client.post(candidate["conversations_url"], params=conversation_params, headers=headers, json={}) as response:
                     if response.status >= 400:
-                        raise FoundryAgentInvocationError("The delegated workflow could not create its conversation.")
+                        raise _foundry_http_error("The delegated workflow could not create its conversation.", response)
                     conversation = await response.json(content_type=None)
                     conversation_id = conversation.get("id")
                     if not conversation_id:
@@ -1272,7 +1287,7 @@ async def _execute_delegated_foundry_workflow(
                     headers=headers, json=payload,
                 ) as response:
                     if response.status >= 400:
-                        raise FoundryAgentInvocationError("The delegated workflow request failed.")
+                        raise _foundry_http_error("The delegated workflow request failed.", response)
                     if "text/event-stream" not in response.headers.get("Content-Type", "").lower():
                         return _build_foundry_workflow_invocation_result(
                             response_payload=await response.json(content_type=None), workflow_name=name,
@@ -1440,8 +1455,8 @@ async def execute_foundry_workflow_agent_stream(
 
         if response.status_code >= 400:
             response_payload = _try_parse_json_response(response) or {}
-            raise FoundryAgentInvocationError(
-                _build_http_error_message("Foundry workflow stream", response, response_payload)
+            raise _foundry_http_error(
+                _build_http_error_message("Foundry workflow stream", response, response_payload), response,
             )
 
         content_type = (response.headers.get("Content-Type") or "").lower()
@@ -1754,8 +1769,9 @@ def _create_foundry_workflow_conversation(
     )
     payload = _parse_json_response(response)
     if response.status_code >= 400:
-        raise FoundryAgentInvocationError(
-            f"{_build_http_error_message('Foundry workflow conversation create', response, payload)} at {conversations_url} with params {params}"
+        raise _foundry_http_error(
+            f"{_build_http_error_message('Foundry workflow conversation create', response, payload)} at {conversations_url} with params {params}",
+            response,
         )
     conversation_id = str(payload.get("id") or "").strip()
     if not conversation_id:
@@ -3235,8 +3251,8 @@ async def _list_new_foundry_agents_async(
         )
         payload = _parse_json_response(response)
         if response.status_code >= 400:
-            raise FoundryAgentInvocationError(
-                _build_http_error_message("new Foundry agent list", response, payload)
+            raise _foundry_http_error(
+                _build_http_error_message("new Foundry agent list", response, payload), response,
             )
 
         items = payload.get("value") or payload.get("data") or payload.get("items") or []

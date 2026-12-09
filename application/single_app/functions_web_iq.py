@@ -6,7 +6,6 @@ import ipaddress
 import json
 import os
 import re
-import time
 from urllib.parse import urlsplit
 import uuid
 
@@ -23,12 +22,27 @@ RESULT_FIELDS = {"web": "webResults", "news": "newsResults", "image": "imageResu
 RESULT_PATHS = {"web": "web", "news": "news", "image": "images", "video": "videos"}
 
 
-class WebIQError(ValueError):
-    """Stable, client-safe retrieval failure."""
+# The codes of a failure that is the provider's own: its HTTP answer, a timeout, a lost connection.
+WEB_IQ_PROVIDER_FAILURE_CODES = frozenset({"provider_http_error", "provider_timeout", "connection_failed"})
 
-    def __init__(self, code, *, provider_status=None):
+
+class WebIQError(ValueError):
+    """Stable, client-safe retrieval failure.
+
+    ``provider_condition_facts`` states the failure for the provider-condition policy (from
+    1.0.153): the typed facts of a failure that is the provider's own (its HTTP status, the
+    wait it asked for, a timeout, a lost connection), or None for any other code, which a
+    wait cannot change (a configuration, a query, a budget).
+    """
+
+    def __init__(self, code, *, provider_status=None, retry_after_seconds=None):
         self.code = code
         self.provider_status = provider_status
+        self.retry_after_seconds = retry_after_seconds if type(retry_after_seconds) is int else None
+        self.provider_condition_facts = {
+            "status": provider_status, "retry_after_seconds": self.retry_after_seconds,
+            "timeout": code == "provider_timeout", "connection": code == "connection_failed",
+        } if code in WEB_IQ_PROVIDER_FAILURE_CODES else None
         super().__init__(f"Web IQ is unavailable ({code}).")
 
 
@@ -356,44 +370,43 @@ def search_web_iq(settings, query, result_types=None, cancel_requested=None,
                     body.update(contentFormat="passage", maxLength=config["max_length"])
                 if kind != "news":
                     body["safeSearch"] = "strict"
-                for attempt in range(2):
-                    try:
-                        awaiting = True
-                        response = session.post(f"{WEB_IQ_ENDPOINT}/search/{RESULT_PATHS[kind]}",
-                                                headers=headers, params=params, json=body, timeout=(5, 20),
-                                                allow_redirects=False, stream=True)
-                        awaiting = False
-                        with response:
-                            if response.status_code in (429, 503) and attempt == 0:
-                                retry_after = response.headers.get("Retry-After", "1")
-                                if not retry_after.isdigit() or int(retry_after) > 2:
-                                    raise WebIQError("provider_http_error", provider_status=response.status_code)
-                                retry_seconds = int(retry_after)
-                            elif response.status_code != 200:
-                                raise WebIQError("provider_http_error", provider_status=response.status_code)
-                            else:
-                                ran = True
-                                content = bytearray()
-                                for chunk in response.iter_content(chunk_size=65536):
-                                    if cancel_requested and cancel_requested():
-                                        raise InterruptedError("Web IQ search cancelled.")
-                                    content.extend(chunk)
-                                    if len(content) > 2_000_000:
-                                        raise WebIQError("response_limit_exceeded")
-                                try:
-                                    payload = json.loads(content)
-                                except (ValueError, UnicodeError):
-                                    raise WebIQError("invalid_response") from None
-                                break
-                    except requests.Timeout:
-                        raise WebIQError("provider_timeout") from None
-                    except requests.RequestException:
-                        raise WebIQError("connection_failed") from None
-                    deadline = time.monotonic() + retry_seconds
-                    while time.monotonic() < deadline:
-                        if cancel_requested and cancel_requested():
-                            raise InterruptedError("Web IQ search cancelled.")
-                        time.sleep(min(0.1, max(0, deadline - time.monotonic())))
+                # A 429, a 503 or any other failure is raised with its typed facts, the wait
+                # the provider asked for among them. Whether and how long to wait is the
+                # provider-condition policy's to decide, for this search as for every
+                # outside call (from 1.0.153; before, a 429 or 503 that asked for at most
+                # two seconds was made again here once, and a longer wait was dropped).
+                try:
+                    awaiting = True
+                    response = session.post(f"{WEB_IQ_ENDPOINT}/search/{RESULT_PATHS[kind]}",
+                                            headers=headers, params=params, json=body, timeout=(5, 20),
+                                            allow_redirects=False, stream=True)
+                    awaiting = False
+                    with response:
+                        if response.status_code != 200:
+                            # Imported here: this module stays free of the application's
+                            # model endpoint modules until a search has actually failed.
+                            from functions_model_endpoint_diagnostics import retry_after_seconds_from_headers
+
+                            raise WebIQError(
+                                "provider_http_error", provider_status=response.status_code,
+                                retry_after_seconds=retry_after_seconds_from_headers(response.headers),
+                            )
+                        ran = True
+                        content = bytearray()
+                        for chunk in response.iter_content(chunk_size=65536):
+                            if cancel_requested and cancel_requested():
+                                raise InterruptedError("Web IQ search cancelled.")
+                            content.extend(chunk)
+                            if len(content) > 2_000_000:
+                                raise WebIQError("response_limit_exceeded")
+                        try:
+                            payload = json.loads(content)
+                        except (ValueError, UnicodeError):
+                            raise WebIQError("invalid_response") from None
+                except requests.Timeout:
+                    raise WebIQError("provider_timeout") from None
+                except requests.RequestException:
+                    raise WebIQError("connection_failed") from None
                 policy = web_iq_policy(settings)
                 found = normalize_web_iq_response(
                     payload, kind, mode=policy.get(kind, "text_only"),

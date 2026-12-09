@@ -281,9 +281,11 @@ def test_no_control_keeps_sdk_defaults_and_token_limit(polling_runtime):
 @pytest.mark.parametrize("error,code,retryable", [
     (ConnectionResetError("PRIVATE_TRANSPORT"), "connection_failed", True),
     (TimeoutError("PRIVATE_TIMEOUT"), "provider_timeout", True),
+    # A 429 is a request limit under the one provider-condition policy (1.0.153), as a model
+    # request's 429 is; before, a search's 429 was provider_http_error with the status.
     (HttpResponseError(message="PRIVATE_429", response=SimpleNamespace(
         status_code=429, reason="throttled", headers={}, content_type="application/json",
-    )), "provider_http_error", True),
+    )), "provider_rate_limited", True),
     (HttpResponseError(message="PRIVATE_400", response=SimpleNamespace(
         status_code=400, reason="bad request", headers={}, content_type="application/json",
     )), "provider_http_error", False),

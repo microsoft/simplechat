@@ -55,6 +55,8 @@ def load_search_helpers(query_planner, web_search, cancel_guard, capture_planner
         'perform_web_search': web_search,
         'raise_if_mixed_source_cancelled': cancel_guard,
         'capture_research_planner_configuration': capture_planner,
+        # What a turn's directly made searches share when a provider makes one wait (1.0.153).
+        'TurnProviderWait': importlib.import_module('functions_provider_conditions').TurnProviderWait,
     })
     exec(compile(ast.Module(body=body, type_ignores=[]), str(path), 'exec'), module.__dict__)
     return module
@@ -516,7 +518,8 @@ class DeepResearchTests(unittest.TestCase):
         self.run_facts[3] = {'status': 'unexpected_error', 'provider_status': 429}
         self.search_calls.clear()
         result = self.run_research()
-        self.assertEqual(result['failure']['code'], 'provider_http_error')
+        # From 1.0.153 an HTTP 429 is typed as the request limit it is.
+        self.assertEqual(result['failure']['code'], 'provider_rate_limited')
         self.assertEqual(result['failure']['provider_status'], 429)
         # With no failure that passes, the first search's failure is the step's.
         self.run_facts = {
