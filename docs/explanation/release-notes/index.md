@@ -20,6 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
+| v1.0.139 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.133 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.132 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.131 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -31,62 +32,62 @@ This page includes the latest release notes inline. Older release sections are s
 | v1.0.116 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.106 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.105 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.104 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.102 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.101 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.100 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.99 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.98 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.97 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.96 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.95 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.93 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.92 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.90 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.89 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.88 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.87 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.86 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.85 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.83 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.82 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.78 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.76 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.75 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.74 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.72 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.69 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.67 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.64 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.62 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.61 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.57 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.56 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.55 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.51 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.50 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.48 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.47 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.46 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.42 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.38 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.28 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.27 | [Release notes 1.0.102 – 1.0.27]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.26 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.23 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.19 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.18 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.16 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.11 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.9 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.8 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.7 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.6 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.4 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.3 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.2 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.1 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.0 | [Release notes 1.0.26 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.104 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.102 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.101 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.100 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.99 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.98 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.97 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.96 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.95 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.93 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.92 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.90 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.89 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.88 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.87 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.86 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.85 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.83 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.82 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.78 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.76 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.75 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.74 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.72 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.69 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.67 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.64 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.62 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.61 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.57 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.56 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.55 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.51 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.50 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.48 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.47 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.46 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.42 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.38 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.28 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.27 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.26 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.23 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.19 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.18 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.16 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.11 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.9 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.8 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.7 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.6 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.4 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.3 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.2 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.1 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.0 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.556 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -497,6 +498,16 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
+### **(v1.0.139)**
+
+#### New Features
+
+*   **Chat Orchestration Can Require An App Role**
+    *   Admins can now turn orchestration on for the deployment and still choose who uses it. **Require OrchestrationUser App Role**, under Chat Orchestration in Admin Settings, narrows it to holders of the `OrchestrationUser` app role.
+    *   Users without the role keep the ordinary chat composer: Orchestrate mode and its preference are hidden, and the server refuses their requests to plan, run, retry, continue, edit or regenerate an orchestrated turn. Conversations they already orchestrated stay readable.
+    *   The role is in `deployers/azurecli/appRegistrationRoles.json` (deployer 1.0.45). In an existing deployment, add it to the app registration and assign it before turning the requirement on.
+    *   (Ref: `functions_settings.py`, `route_backend_orchestration.py`, `route_backend_v2.py`, `admin_app_roles.py`, `admin_settings_fields.py`, `chat-orchestration.html`, `ORCHESTRATION_APP_ROLE.md`, `test_orchestration_app_role.py`)
+
 ### **(v1.0.133)**
 
 #### Bug Fixes
@@ -615,14 +626,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Admin connection tests and plugin health checks still show the service's own error, so an administrator can see why a connection failed.
     *   The chat page's fetch URLs encode the conversation ID, the V2 draft rebase refuses a field path that names an object prototype, and nine GitHub workflows now set their token permissions: read-only, except that the release notes check can also comment on pull requests.
     *   (Ref: `functions_route_errors.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_enhanced_citations.py`, `route_backend_control_center.py`, `chat-conversations.js`, `chat-collaboration.js`, `rebaseDraft.ts`, `CODE_SCANNING_MEDIUM_SEVERITY_FIX.md`)
-
-### **(v1.0.104)**
-
-#### Bug Fixes
-
-*   **Without Redis, Answers Stream As Fast As The Model Writes Them**
-    *   Without Redis, every streamed piece of an answer was saved to Cosmos before the browser received it: one write per piece for a chat model answer and two for an agent answer, each returning the whole growing replay item. From a laptop connected to an Azure Government deployment, answers arrived about one word a second. In Azure the writes nearly kept up for one user, but a long answer needed more RU/s than a container's default 1,000.
-    *   The browser now receives each piece at once. A background writer saves each stream's waiting text to Cosmos every half second as one merged entry, one save at a time per stream. Reconnects on other workers read that copy, which trails the browser by about half a second; the worker that writes a stream serves its own reconnects from its local copy.
-    *   Status events, the final answer, errors and Stop first save the waiting text, so the saved replay keeps the order the browser saw. A failed save still stops a chat model answer, as a failed write did.
-    *   In a benchmark of a 1,000-word answer from a laptop, the last word arrived after 183 s (chat model) and 324 s (agent) before the fix, and at the model's own speed, 26 s, after it. Cosmos writes per answer fell from 1,306 (chat model) and 2,605 (agent) to 57, and estimated RU from about 43,000 to 50,000 to about 410. There is no setting; deployments with Redis are unchanged.
-    *   (Ref: `functions_stream_replay_writer.py`, `route_backend_chats.py`, `app_settings_cache.py`, `scripts/benchmark_stream_replay.py`, `test_chat_stream_replay_batching.py`, `STREAM_REPLAY_BATCHED_COSMOS_SAVES_FIX.md`)

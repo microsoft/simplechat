@@ -283,7 +283,13 @@ from functions_orchestration_schema import (
     plan_approval_floor,
     safe_failure,
 )
-from functions_settings import enabled_required, get_settings, get_user_settings, workflow_user_required
+from functions_settings import (
+    enabled_required,
+    get_settings,
+    get_user_settings,
+    is_chat_orchestration_enabled_for_user,
+    workflow_user_required,
+)
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_model_routing import answer_selection, validate_auto_bindings
 from functions_prompt_metadata import build_prompt_selection_metadata
@@ -671,7 +677,13 @@ def _stream_planning(events, holder, context, user_id, settings, run_plan):
 
 
 def _orchestration_enabled(settings):
-    return bool((settings or {}).get('enable_chat_orchestration'))
+    """Whether chat orchestration is on for the signed-in caller.
+
+    The deployment switch and, when required, the caller's OrchestrationUser app role. Outside
+    a request there is no caller, so a role requirement is not met.
+    """
+    roles = (session.get('user') or {}).get('roles', []) if has_request_context() else []
+    return is_chat_orchestration_enabled_for_user(settings, user_roles=roles)
 
 
 def _legacy_plan_response():

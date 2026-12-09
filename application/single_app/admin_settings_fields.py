@@ -4457,6 +4457,20 @@ ADMIN_SETTINGS_FIELDS = {
             "default": False,
             "role": "capability",
         },
+        {
+            "key": "require_member_of_orchestration_user",
+            "type": "switch",
+            "label": "Require OrchestrationUser App Role",
+            "help": (
+                "Narrows chat orchestration to holders of the OrchestrationUser app role, "
+                "so it can be rolled out to a named audience first. Everyone else keeps "
+                "the ordinary chat composer. Assign the role in the Enterprise App before "
+                "turning this on, or nobody will be able to use orchestration."
+            ),
+            "default": False,
+            "group": {"id": "access", "label": "Access", "variant": "access"},
+            "depends_on": {"key": "enable_chat_orchestration", "equals": True},
+        },
     ],
     "chat-orchestration-approval-section": [
         {

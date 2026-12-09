@@ -151,6 +151,7 @@ uses Auto (or the default model when Auto cannot be used) regardless of a saved 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Enable Chat Orchestration | Makes orchestration mode available in the V2 chat composer. New plans use Gather / Reason / Render whenever this is on. | Off | `enable_chat_orchestration` |
+| Require OrchestrationUser App Role | Narrows orchestration to holders of the `OrchestrationUser` app role, so you can turn it on for the deployment and roll it out to a named audience. Users without the role keep the ordinary chat composer and never see Orchestrate mode; every orchestration request they send is refused. Conversations they already orchestrated stay readable. Assign the role in the Enterprise App before turning this on, or nobody will be able to use orchestration. | Off | `require_member_of_orchestration_user`; requires Chat Orchestration. Since **1.0.139** |
 
 ### Single Gather / Reason / Render contract
 
