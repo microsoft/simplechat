@@ -3,8 +3,8 @@
 """
 Functional test for classic chat web search coverage with earlier cited sources and targeted
 follow-ups.
-Version: 1.0.111
-Implemented in: 1.0.111
+Version: 1.0.131
+Implemented in: 1.0.131
 
 This test ensures that the classic chat coverage check sees the web sources earlier replies
 cited as typed items, can ask for one of them to be re-read by its id through the URL Access

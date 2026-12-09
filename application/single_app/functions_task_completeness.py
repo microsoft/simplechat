@@ -27,6 +27,7 @@ from functions_claim_check import (
     json_candidate,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
+from functions_orchestration_model_failures import call_after_provider_wait
 
 
 REPORT_VERSION = 2
@@ -926,9 +927,14 @@ def check_and_correct(
     candidate, *, instruction, contract, evidence, policy, invoke, validate,
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
     evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
-    delivered=(), run_record=None, results=(), public_results=(),
+    delivered=(), run_record=None, results=(), public_results=(), cancel_requested=None,
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
+
+    Each model call of the check and its corrections waits for the model service under the
+    policy every model call shares (``call_after_provider_wait``; from 1.0.128, before which a
+    limit on one call ended the check as unavailable: run 20, TRE-08). ``cancel_requested()``
+    stops such a wait when the person cancels.
 
     ``invoke(messages, stage, response_format=...)`` must be authorized, budgeted,
     deadline-bounded and tool-free. Corrections do not receive a review response format.
@@ -1050,6 +1056,9 @@ def check_and_correct(
                 for key in (
                     "evidence_ref_count", "evidence_refs_list",
                     "requirement_index", "requirement_count", "answer_quote_chars", "candidate_chars",
+                    # From 1.0.109: how many units a labeling reply called a continuation that
+                    # begins its own block. A count only; the units go to the repair.
+                    "continuation_unit_count",
                 ):
                     if type(error.details.get(key)) in (int, bool):
                         diagnostic[key] = error.details[key]
@@ -1071,7 +1080,10 @@ def check_and_correct(
         # log (section 6.6). A call refused before it was sent, because its input did not
         # fit the model, is not a call.
         try:
-            reply = invoke(messages, stage, **options)
+            reply = call_after_provider_wait(
+                lambda: invoke(messages, stage, **options), stage=stage,
+                cancel_requested=cancel_requested,
+            )
         except Exception as error:
             if not budget_refused(error):
                 count_call(stage)

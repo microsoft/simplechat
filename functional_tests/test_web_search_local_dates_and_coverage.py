@@ -3,7 +3,7 @@
 """
 Functional test for classic chat web search dates in the user's time zone and the
 search coverage check.
-Version: 1.0.111
+Version: 1.0.131
 Implemented in: 1.0.101
 
 This test ensures that research and web search temporal context is built in the request's

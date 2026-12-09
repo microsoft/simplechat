@@ -10,7 +10,7 @@ sources answered the question.
 
 From 1.0.101 one model call reads the question and the results and returns a typed verdict.
 
-From 1.0.111 the verdict lists each missing item with its own typed follow-up, and the check sees
+From 1.0.131 the verdict lists each missing item with its own typed follow-up, and the check sees
 the web sources the conversation's earlier replies cited:
 
 - ``earlier_cited_web_sources`` turns the earlier replies' web citations into typed items

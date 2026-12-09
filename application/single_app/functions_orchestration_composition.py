@@ -1101,7 +1101,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                          if reference.completeness.status == 'partial' and narrative_result_ready(reference) else {})},
             evidence=evidence, policy=policy, invoke=invoke_check,
             validate=lambda value: [], checkpoint=checkpoint, saved_state=saved, recheck=recheck,
-            owner_step_id=step['step_id'],
+            owner_step_id=step['step_id'], cancel_requested=cancel_requested,
             evidence_basis='mixed' if legacy_evidence else 'request', legacy_evidence=legacy_evidence,
             on_diagnostic=lambda diagnostic: _log_completeness_diagnostic(
                 step, context, diagnostic,
@@ -2015,6 +2015,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 },
                 evidence=completeness_evidence,
                 policy=check_policy, invoke=invoke_check, validate=validate_candidate,
+                cancel_requested=cancel_requested,
                 checkpoint=save_completeness, saved_state=saved_completeness, recheck=recheck,
                 owner_step_id=step['step_id'],
                 evidence_basis=(

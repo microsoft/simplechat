@@ -1,6 +1,6 @@
 # Classic Chat Web Search Earlier Sources And Targeted Follow-Ups Fix
 
-**Version:** 1.0.111
+**Version:** 1.0.131
 
 ## Issue
 

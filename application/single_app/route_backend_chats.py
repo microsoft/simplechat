@@ -3925,12 +3925,49 @@ def maybe_create_assistant_file_generated_output(
 OWED_FILE_NOTE_FORMATS = frozenset({'csv', 'json', 'xml', 'docx', 'pdf'})
 
 
+def _generated_output_failed(output):
+    return str(output.get('status') or '').strip().lower() == 'failed'
+
+
+def _generated_output_attached(output):
+    """Whether a generated output is a file the saved reply carries (from 1.0.110).
+
+    An uploaded chat artifact has its artifact message, and a file saved to a workspace its
+    document. A selection, a payload or a queued run is not a file on the message.
+    """
+    return (
+        isinstance(output, dict) and not _generated_output_failed(output)
+        and bool(str(output.get('artifact_message_id') or output.get('document_id') or '').strip())
+    )
+
+
+def _generated_output_pending(output):
+    """A background run queued to deliver the file later; its hand-off says so."""
+    return (
+        isinstance(output, dict) and not _generated_output_failed(output)
+        and not _generated_output_attached(output)
+        and bool(str(output.get('export_run_id') or output.get('run_id') or '').strip())
+    )
+
+
+def complete_attached_file_formats(outputs):
+    """The formats of files attached to the saved reply whose rows are complete."""
+    return sorted({
+        str(output.get('output_format') or '').strip().lower()
+        for output in outputs or []
+        if _generated_output_attached(output) and not output.get('rows_truncated')
+        and str(output.get('output_format') or '').strip()
+    })
+
+
 def resolve_owed_file_outcome(owed_format, outputs, user_message, conversation_id):
     """Whether the file a reply owed was made: the typed outcome its saved reply carries.
 
-    ``file_created`` counts only an output in the owed format that did not fail. A failed
-    export shows its own failure, and a withheld export its own notice, so neither gets the
-    reply's note (from 1.0.90).
+    ``file_created`` counts only a file in the owed format that is attached to the saved
+    reply (from 1.0.110): a selection or payload that did not become a file never counts. A
+    queued background run is ``file_pending``, and its hand-off names it. A failed export
+    shows its own failure, and a withheld export its own notice, so neither gets the reply's
+    note (from 1.0.90).
     """
     owed = str(owed_format or '').strip().lower()
     if owed not in OWED_FILE_NOTE_FORMATS:
@@ -3939,11 +3976,11 @@ def resolve_owed_file_outcome(owed_format, outputs, user_message, conversation_i
         output for output in outputs or []
         if owed and isinstance(output, dict) and has_generated_file_output([output], owed)
     ]
-    failed = [output for output in matching if str(output.get('status') or '').strip().lower() == 'failed']
     return {
         'owed_file_format': owed or None,
-        'file_created': len(matching) > len(failed),
-        'file_failure_reported': bool(failed),
+        'file_created': any(_generated_output_attached(output) for output in matching),
+        'file_pending': any(_generated_output_pending(output) for output in matching),
+        'file_failure_reported': any(_generated_output_failed(output) for output in matching),
         'file_export_withheld': bool(owed) and action_withheld(
             user_message, ACTION_FILE_EXPORT, conversation_id=conversation_id,
         ),
@@ -3960,6 +3997,7 @@ def note_owed_file_not_made(content, outcome):
     text = str(content or '')
     if (
         not outcome.get('owed_file_format') or outcome.get('file_created')
+        or outcome.get('file_pending')
         or outcome.get('file_failure_reported') or outcome.get('file_export_withheld')
         or not text.strip()
     ):
@@ -8876,10 +8914,15 @@ def maybe_append_request_intent_system_message(conversation_history, user_messag
     return insert_system_message_after_existing_system_messages(conversation_history, system_message)
 
 
-def append_request_intent_withheld_notice(content, user_message, conversation_id=None):
-    """Append the visible note for actions the app, rather than the user, held back."""
+def append_request_intent_withheld_notice(content, user_message, conversation_id=None, generated_outputs=None):
+    """Append the visible note for actions the app, rather than the user, held back.
+
+    ``generated_outputs`` are the turn's generated files: a withheld background run whose
+    deliverable is attached to this reply, complete, is not reported as held back (1.0.110).
+    """
     notice = build_request_intent_withheld_notice(
-        current_request_intent(user_message, conversation_id=conversation_id)
+        current_request_intent(user_message, conversation_id=conversation_id),
+        delivered_file_formats=complete_attached_file_formats(generated_outputs),
     )
     normalized_content = str(content or '').rstrip()
     if not notice or not normalized_content or notice in normalized_content:
@@ -23854,7 +23897,10 @@ def register_route_backend_chats(bp):
             if tabular_background_handoff_content:
                 ai_message = tabular_background_handoff_content
             else:
-                ai_message = append_request_intent_withheld_notice(ai_message, user_message, conversation_id)
+                ai_message = append_request_intent_withheld_notice(
+                    ai_message, user_message, conversation_id,
+                    generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
+                )
             generated_analysis_metadata = _build_generated_analysis_metadata(
                 generated_analysis_artifacts=generated_analysis_artifacts_list,
                 generated_tabular_outputs=generated_tabular_outputs_list,
@@ -28280,8 +28326,9 @@ def register_route_backend_chats(bp):
                                 )
 
                         # A request the provider said to make again later (a limit or an
-                        # outage) waits once, what the provider asked or a minute for a limit,
-                        # and is then made once more (from 1.0.98), as orchestration's model
+                        # outage) waits what the provider asked or a minute for a limit, and
+                        # is made again while the waits fit in the budget every model call
+                        # shares (from 1.0.128; once from 1.0.98), as orchestration's model
                         # calls are. Before, a limit that outlasted the SDK's own short retry
                         # ended the reply with no answer (run 19: WEB-01). The page is told it
                         # is waiting, and the stream's keep-alive holds the connection.
@@ -28579,6 +28626,7 @@ def register_route_backend_chats(bp):
                     else:
                         accumulated_content = append_request_intent_withheld_notice(
                             accumulated_content, user_message, conversation_id,
+                            generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                         )
                     # A reply that owed a file the server did not make says so (from 1.0.90).
                     # A schema-bound XML reply reports its own failure above.
@@ -31980,7 +32028,7 @@ def _classic_chat_earlier_web_sources(conversation_id):
     """The web sources the conversation's earlier replies cited, as typed items with ids.
 
     Read before this turn's search so the coverage check can tell when the user means a source
-    an earlier reply used (from 1.0.111, see functions_web_search_coverage).
+    an earlier reply used (from 1.0.131, see functions_web_search_coverage).
     """
     query = (
         'SELECT c.web_search_citations, c.metadata.thread_info.active_thread AS active_thread FROM c '
@@ -32080,7 +32128,7 @@ def perform_research_web_searches(
     answer the question; when they do not, each missing item gets its own follow-up (at most
     two), and what is still missing is told to the reply model (from 1.0.101, see
     functions_web_search_coverage). ``earlier_sources`` and ``read_cited_source`` give the
-    check the earlier replies' cited web sources and a way to read one (from 1.0.111).
+    check the earlier replies' cited web sources and a way to read one (from 1.0.131).
     """
     web_search_runs = []
     query_results = []
