@@ -2,9 +2,9 @@
 /**
  * Responsive and search verification for the SimpleChat documentation site.
  *
- * Version: 1.0.134
+ * Version: 1.0.140
  * Implemented in: 0.250.230
- * Updated in: 1.0.134
+ * Updated in: 1.0.140
  *
  * Verifies that the redesigned documentation site works on phone, tablet, and
  * desktop viewports, that search and navigation are reachable and functional at

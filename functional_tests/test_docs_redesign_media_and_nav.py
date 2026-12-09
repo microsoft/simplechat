@@ -2,8 +2,8 @@
 # test_docs_redesign_media_and_nav.py
 """
 Functional test for the documentation site's videos, FAQ, scenarios, media worklist, and page titles.
-Version: 1.0.134
-Implemented in: 1.0.134
+Version: 1.0.140
+Implemented in: 1.0.140
 
 This test ensures that the redesigned documentation site never shows readers a
 placeholder, that every video, video slot, FAQ question, and scenario points at

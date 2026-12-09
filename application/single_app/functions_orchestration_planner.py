@@ -3056,6 +3056,7 @@ def plan_request(
                     unused_sources_stand=coverage_told,
                     coverage_names=source_file_names if by_name else None,
                     result_documents=result_documents, result_producers=result_producers,
+                    workflow_planning=workflow_planning,
                 )
             except PlanValidationError as exc:
                 if by_name and exc.rule == 'selected_documents_missing' and not coverage_told:

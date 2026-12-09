@@ -13,7 +13,7 @@ renders nothing on its page and is listed instead on the maintainers' media
 status page, `/contributing/media-status/`, with where it goes and what it
 should show.
 
-**Implemented in version:** 1.0.134
+**Implemented in version:** 1.0.140
 
 **Builds on:** [DOCUMENTATION_SITE_REDESIGN.md](DOCUMENTATION_SITE_REDESIGN.md)
 (0.250.230), which introduced the search index, the media include, the app
