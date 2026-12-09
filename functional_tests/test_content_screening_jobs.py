@@ -1,13 +1,19 @@
 # test_content_screening_jobs.py
 """
 Behavioral tests for durable content screening jobs and crash recovery.
-Version: 0.261.230
+Version: 1.0.151
+Runs with Content Screening active (withheld from 1.0) from: 1.0.151
 Implemented in: 0.261.106
 Generated metadata applies without a child scan implemented in: 0.261.230
 
 Uses fake Cosmos/Blob clients, real service/detector/CAS methods, a controlled
 clock, and external processor doubles. No live Azure resources are read.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import json
 import sys

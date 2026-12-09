@@ -27,6 +27,12 @@ catches errors keeps the latter scope around the entire source/model decision.
 ``public_document_payload(document)`` serializes already-authorized, current
 metadata. Held documents retain only identification and safe status fields.
 Neither a search projection nor a serialized payload is an authorization token.
+
+Two layers live here. Document authorization (``_authorize_document`` and the
+scope check) always runs. The screening checks (holds, release proofs, active
+units, screening generations) run only while ``screening_active()`` in
+``content_screening.contracts`` is True; while it is False a stored screening
+marker is ignored and no screening container or storage is read.
 """
 
 from collections.abc import Mapping
@@ -48,6 +54,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from requests.exceptions import ConnectionError as RequestsConnectionError, Timeout as RequestsTimeout
 from werkzeug.exceptions import HTTPException
 
+from content_screening import contracts as screening_contracts
 from content_screening.contracts import (
     SCREENING_FIELD,
     DocumentHeldError,
@@ -114,6 +121,18 @@ GENERATED_ARTIFACT_REQUEST_FIELDS = frozenset({
     "generated_artifact_requested_by_display_name", "generated_artifact_requested_at",
 })
 _SOURCE_AUTHORITY_SCOPE = ContextVar("content_screening_source_authority_scope", default=None)
+
+
+def _screened(document):
+    """True only for a screening-enrolled record while screening is active.
+
+    Every screening branch below keys on this, never on the stored marker alone,
+    so a marker left from before the release cleanup is inert.
+    """
+    return (
+        screening_contracts.screening_active()
+        and isinstance(document, Mapping) and SCREENING_FIELD in document
+    )
 
 
 @contextmanager
@@ -193,6 +212,8 @@ def _malformed_source_authority(reason):
 def _require_available_metadata(document):
     if not isinstance(document, Mapping):
         _malformed_source_authority("document_record_invalid")
+    if not screening_contracts.screening_active():
+        return
     invalid_available_marker = False
     if SCREENING_FIELD in document:
         marker = document.get(SCREENING_FIELD)
@@ -321,7 +342,7 @@ def _read_authorized_document(
         if not isinstance(document, Mapping) or str(document.get("id")) != str(document_id):
             _malformed_source_authority("document_record_invalid")
         _authorize_document(document, user_id, group_id, public_workspace_id, metadata_only=metadata_only)
-        if not metadata_only and SCREENING_FIELD in document:
+        if not metadata_only and _screened(document):
             _require_release_proof(document, config.cosmos_content_screening_container)
         if not metadata_only:
             assert_document_in_source_scope(document, user_id)
@@ -401,8 +422,17 @@ def document_provenance(document):
         "scope_type": scope,
         "scope_id": document.get("public_workspace_id") or document.get("group_id") or document.get("user_id"),
         "source_revision": str(document.get("version") or 1),
-        "generation": hash_payload(marker) if SCREENING_FIELD in document else None,
+        "generation": hash_payload(marker) if _screened(document) else None,
     }
+
+
+def _same_provenance(expected, current):
+    """Compare persisted provenance; a screening generation counts only while screening is active."""
+    expected = dict(expected)
+    if not screening_contracts.screening_active():
+        expected.pop("generation", None)
+        current = {key: value for key, value in current.items() if key != "generation"}
+    return expected == current
 
 
 def _revision_conflict(reason):
@@ -427,15 +457,15 @@ def _check_source_revision(source, document, *, cached=False):
     provenance = source.get(PROVENANCE_FIELD)
     if isinstance(provenance, Mapping):
         current = document_provenance(document)
-        if dict(provenance) != current:
+        if not _same_provenance(provenance, current):
             raise _revision_conflict(_provenance_conflict_reason(provenance, current))
         # Provenance already pins the source revision. A carrier's own
         # ``version`` key (for example a descriptor schema version) is not one.
         return
-    if SCREENING_FIELD in source:
+    if _screened(source):
         if document_provenance(source) != document_provenance(document):
             raise _revision_conflict("screened_record_changed")
-    elif cached and SCREENING_FIELD in document:
+    elif cached and _screened(document):
         # Pre-enrollment caches have no generation and cannot prove that their
         # snippets survived a remediation performed without a version bump.
         raise _revision_conflict("cached_evidence_unproven")
@@ -512,6 +542,8 @@ def assert_document_available(
 
 
 def _load_active_units(document, units_reader=None):
+    if not _screened(document):
+        raise DocumentHeldError()
     marker = document.get(SCREENING_FIELD) or {}
     reference = marker.get("canonical_ref")
     if not reference:
@@ -602,7 +634,7 @@ def filter_available_results(results, user_id=None, *, cached=False, metadata_re
                 continue
             _check_source_revision(result, document, cached=cached)
             checked = dict(result)
-            if SCREENING_FIELD in document:
+            if _screened(document):
                 if "chunk_text" in result:
                     if key not in active_units:
                         try:
@@ -679,7 +711,7 @@ def assert_document_chunks_available(
         purpose="chunks", metadata_reader=metadata_reader,
     )
     chunks = list(chunks or [])
-    units = _load_active_units(document, units_reader) if SCREENING_FIELD in document else None
+    units = _load_active_units(document, units_reader) if _screened(document) else None
     checked = []
     for chunk in chunks:
         _check_source_revision(chunk, document)
@@ -687,7 +719,7 @@ def assert_document_chunks_available(
             chunk = _checked_chunk_result(chunk, document, units)
         checked.append({**chunk, PROVENANCE_FIELD: document_provenance(document)})
     if (
-        SCREENING_FIELD in document and expected_chunk_count is not None
+        _screened(document) and expected_chunk_count is not None
         and len(checked) != int(expected_chunk_count)
     ):
         raise DocumentHeldError()
@@ -786,11 +818,15 @@ def assert_evidence_available(evidence, user_id=None, *, metadata_reader=None, c
             continue
         seen.add(key)
         document = assert_document_available(source, user_id=user_id, purpose="evidence", metadata_reader=metadata_reader)
-        if cached and SCREENING_FIELD in document and not isinstance(source.get(PROVENANCE_FIELD), Mapping):
+        if cached and _screened(document) and not isinstance(source.get(PROVENANCE_FIELD), Mapping):
             proofs = proven_sources.get(str(document.get("id")), [])
             current = document_provenance(document)
             reason = "cached_evidence_unproven" if not proofs else next(
-                (_provenance_conflict_reason(proof, current) for proof in proofs if dict(proof) != current), None,
+                (
+                    _provenance_conflict_reason(proof, current)
+                    for proof in proofs if not _same_provenance(proof, current)
+                ),
+                None,
             )
             if reason:
                 error = _revision_conflict(reason)
@@ -869,7 +905,7 @@ def refresh_workspace_attachment(message, user_id=None):
         return message
     user_id = _current_user_id(user_id)
     document = assert_document_available(document_id, user_id, purpose="history")
-    if SCREENING_FIELD not in document:
+    if not _screened(document):
         return message
     helpers = import_module("functions_documents")
     chunks = helpers.get_ordered_document_chunks(
@@ -1003,7 +1039,7 @@ def assert_current_request_sources_available(user_id=None):
 
 
 def _recheck_request_sources(flask, sources, user_id):
-    if not _content_screening_enabled(flask):
+    if not screening_contracts.screening_active() or not _content_screening_enabled(flask):
         return
     for (actor_id, _scope, _scope_id, _document_id), source in list(sources.items()):
         assert_document_available(source, user_id=user_id or actor_id, purpose="model")
@@ -1154,7 +1190,7 @@ def _with_origin_kind(payload, document):
 
 def _with_current_excel_metadata(payload, document):
     metadata = payload.get("accessibility_metadata")
-    marker = document.get(SCREENING_FIELD)
+    marker = document.get(SCREENING_FIELD) if _screened(document) else None
     if (
         not isinstance(metadata, Mapping) or metadata.get("format") not in {"xlsx", "xlsm", "xls"}
         or not isinstance(marker, Mapping)
@@ -1172,7 +1208,7 @@ def _with_current_excel_metadata(payload, document):
 def public_document_payload(document):
     if not isinstance(document, Mapping):
         return {}
-    if SCREENING_FIELD not in document:
+    if not _screened(document):
         payload = _with_origin_kind({
             key: deepcopy(value) for key, value in document.items()
             if is_public_document_field(key)
@@ -1327,7 +1363,7 @@ def reject_screening_fields(payload):
 
 
 def _active_blob_reference(document):
-    if SCREENING_FIELD in document:
+    if _screened(document):
         marker = document.get(SCREENING_FIELD) or {}
         active_blob = marker.get("active_blob")
         if not isinstance(active_blob, Mapping):
@@ -1378,7 +1414,7 @@ def _download_available_blob(container, path, document):
     )
     marker = document.get(SCREENING_FIELD) or {}
     active_blob = marker.get("active_blob") or {}
-    if SCREENING_FIELD in document:
+    if _screened(document):
         match_conditions = import_module("azure.core").MatchConditions
         return client.download_blob(
             etag=active_blob["etag"], match_condition=match_conditions.IfNotModified,
@@ -1407,7 +1443,7 @@ def read_available_document_bytes(
         failure = DocumentHeldError()
         _remember_screening_failure(failure)
         raise failure from error
-    if SCREENING_FIELD in document:
+    if _screened(document):
         expected_hash = document[SCREENING_FIELD]["active_blob"]["content_hash"]
         if not isinstance(content, bytes) or hashlib.sha256(content).hexdigest() != expected_hash:
             error = ScreeningConflictError()
@@ -1523,7 +1559,7 @@ def _blob_location_owner(rows, blob_name, scope_field):
     for row in rows:
         if not isinstance(row, Mapping) or not row.get("id"):
             continue
-        marker = row.get(SCREENING_FIELD)
+        marker = row.get(SCREENING_FIELD) if _screened(row) else None
         active_blob = marker.get("active_blob") if isinstance(marker, Mapping) else None
         active_path = active_blob.get("path") if isinstance(active_blob, Mapping) else None
         if blob_name in (row.get("blob_path"), active_path):
@@ -1567,7 +1603,7 @@ def assert_blob_available(
         return None
     try:
         _require_available_metadata(document)
-        if SCREENING_FIELD in document:
+        if _screened(document):
             if _active_blob_reference(document) != (container_name, blob_name):
                 raise DocumentHeldError()
     except (DocumentHeldError, ScreeningConflictError) as error:
@@ -1596,6 +1632,6 @@ def resolve_available_blob_location(container_name, blob_name, user_id=None):
     if document is None:
         return container_name, blob_name
     document = assert_document_available(document, user_id=user_id, purpose="native")
-    if SCREENING_FIELD in document:
+    if _screened(document):
         return _active_blob_reference(document)
     return container_name, blob_name

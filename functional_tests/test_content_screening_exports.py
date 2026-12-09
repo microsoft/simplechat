@@ -1,12 +1,18 @@
 # test_content_screening_exports.py
 """
 Functional tests for reviewed-content derivatives.
-Version: 0.261.106
+Version: 1.0.151
+Runs with Content Screening active (withheld from 1.0) from: 1.0.151
 Implemented in: 0.261.106
 
 Ensures clean text/CSV outputs use only the candidate's canonical units and
 do not reintroduce removed data or spreadsheet formulas from the original.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import csv
 import io

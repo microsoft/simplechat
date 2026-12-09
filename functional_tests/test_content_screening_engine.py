@@ -1,13 +1,19 @@
 # test_content_screening_engine.py
 """
 Functional tests for fail-closed content-screening orchestration.
-Version: 0.261.114
+Version: 1.0.151
+Runs with Content Screening active (withheld from 1.0) from: 1.0.151
 Implemented in: 0.261.106
 Enabled-empty policy coverage implemented in: 0.261.114
 
 Verify independent mandatory checks, injected model adapters, exact required unit
 coverage, grounded Unicode evidence, and rejection of silent clean verdicts (#1476).
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import json
 import sys

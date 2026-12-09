@@ -1,12 +1,18 @@
 # test_content_screening_persistence_lifecycle.py
 """
 Behavioral tests for screening migration, restore, and scheduler integration.
-Version: 0.261.517
+Version: 1.0.151
+Runs with Content Screening active (withheld from 1.0) from: 1.0.151
 Implemented in: 0.261.106
 
 Uses the existing Data Management test loader and private in-memory blob/Cosmos
 clients. No deployment, application startup, or live resource access is needed.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy
@@ -227,6 +233,7 @@ def test_scheduler_runs_under_a_lease_and_logs_only_safe_metadata(enabled, faile
         "acquire_distributed_task_lock": lambda name, **kwargs: calls.append(("acquire", name)) or {"id": "lock"},
         "release_distributed_task_lock": lambda lock: calls.append(("release", lock["id"])),
         "check_due_scan_jobs_once": drain,
+        "screening_active": lambda: True,
         "log_event": lambda message, **kwargs: logs.append((message, kwargs)),
         "nullcontext": nullcontext, "logging": logging, "time": types.SimpleNamespace(sleep=sleep),
         # The loop drains under the model catalog's request pin; this file's recorded Cosmos

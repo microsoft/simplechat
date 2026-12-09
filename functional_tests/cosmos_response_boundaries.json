@@ -25,7 +25,7 @@
     "functional_tests/test_analyze_live_write_fences.py::test_stop_between_guard_read_and_payload_batch_is_conditional::point-seam-1": "eca9a3d25c3efdfc044e702cb5bdadb8d01f21ff51f060e4f83d76ec7c8db238",
     "functional_tests/test_analyze_live_write_fences.py::test_user_turn_retry_association_is_conditional_and_actor_bound::point-seam-1": "65a265d658851ff14f6a4ec48ee5afb4e343c4c233304c782e8de396107c2234",
     "functional_tests/test_app_settings_embedding_write_guard.py::test_guard_covers_cas_and_shared_publication::point-seam-1": "35efd968dac1374a92b820c977f571811555f724a6daf8fc36f928be6302a8db",
-    "functional_tests/test_content_screening_settings_api.py::ScreeningApiTests.setUp::point-seam-1": "10685cf41511d151d2631c86484a14db8b0fb99f15535eb0aa884aa4d8d0e02b",
+    "functional_tests/test_content_screening_settings_api.py::ScreeningApiTests.setUp::point-seam-1": "8e130eca232d45a8ebfe7d8a684c55543e7dd97556516c83e02f0d09f12fee7b",
     "functional_tests/test_control_center_group_writers.py::after_first_read::point-seam-1": "bbd4db92437dfe64b7d4554ee5e171dbe69271036427b44d1af6ca0032b29d4b",
     "functional_tests/test_document_analysis_work_recovery.py::test_lost_unit_completion_acknowledgement_resumes_the_committed_payload::point-seam-1": "95200f2a066f0aeb1dc0031f5adbb989e719e01fab3eaf538d69e89ede188327",
     "functional_tests/test_document_transform_sources.py::artifact_source::point-seam-1": "2ba56ec290b576c73babefd0bf5e3e5ba80783d8e52b86e5ad1c6960182008c9",
@@ -1154,7 +1154,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "30d6c8687ccfa555b47e656a8c240f0e5518b1c222389a109ef93f379361097e"
+        "imports_sha256": "e6be2834b99c455cae94199e729dc154f7d3fd7ded97b3c3898826202378cef5"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -1171,7 +1171,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "591beb432249aedadfb914c9d37a6d76e57c4dbebbe6dfce69787af020bd61c1"
+        "imports_sha256": "fb4aae4c3344158212dc466be05456a4eb10cf2b21bbe562d66bcb75d54d126b"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -1186,7 +1186,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "95d05fbf0210a799499166ec938f97fbfe23ccfcc3c73c677e87c8347cdcd9e4"
+        "imports_sha256": "dc0368c5dd3543298c020c0473626537eaa26b1bdc9a46e45c53c5cad27a91dd"
       },
       "classification": "fault-injection",
       "contract": "setUp replaces the settings container point read with a Mock that returns a deep copy of the fixture app settings; tests swap in a private RuntimeError and a reader that blocks past the screening deadline. Real model screening reads only item and partition app_settings at runtime when settings are not injected and never uses the cached settings reader; a read failure holds content as model_configuration_unavailable without printing or returning the private error text, and a slow read holds it as model_timeout before any model request.",
@@ -1204,7 +1204,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "52228234e84d23a77c019f61b6263d59b7b367fc06a20163d206bf6c4ad6ab68"
+        "imports_sha256": "a3a4cc0aeeeb6a3aee3da417d9684dde962fb38db26500736af8f5844f7bf517"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -1222,7 +1222,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "a3954f2a795d5d814a3a00c772435ceabcd7063134754049b37d90a7afe33348"
+        "imports_sha256": "4f5e51d9d149abdc448056e142e7f1b399ae02e1c59be8b2287b93481698f1c9"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -1237,7 +1237,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "d28fe93de515665c0a1ada76b7d0edd60e1c3e97681d439b88ad9dab8298983c"
+        "imports_sha256": "e34e847fcf0dcc725db48294d97deb5b1b37898a23f6560a2a7668f5bf82c05e"
       },
       "classification": "explicit-compatibility",
       "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
@@ -1253,7 +1253,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "8f0947601931ac3e8a20dd7b62d5fbcb029a86ed24240f98e06a15757f1820a5"
+        "imports_sha256": "865fdb69b920399b64601e96f5b6c10a32e9d4657caef9b72eaff07bf4eb3117"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -7598,6 +7598,57 @@
       "tests": [
         "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status"
       ]
+    },
+    "functional_tests/test_content_screening_withheld_does_nothing.py::FakeDocuments": {
+      "boundary": {
+        "sha256": "aaa72dc638d2373ddf30f92152ef23beb57f4749f7ce85a67aa375ba11e0c8d6",
+        "methods": [
+          "delete_item",
+          "read_item",
+          "replace_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "fbf743a80b69069d94821c51b276f6a7b7c514fb6b2e3fd6f7628d8baa5c05e0"
+      },
+      "classification": "fault-injection",
+      "contract": "Document container double for the release cleanup: point reads and conditional replaces return installed-SDK CosmosDict responses, replaces enforce the ETag and raise a conflict once on request, query rows are plain JSON paged by max_item_count, and any delete fails the test.",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "functional_tests/test_content_screening_withheld_does_nothing.py::FakeScreeningContainer": {
+      "boundary": {
+        "sha256": "5d344bb26c99ca5bb2f1eb5ee79aebfee2981098ec9f99a76423ce58895ce364",
+        "methods": [
+          "delete_item",
+          "read_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "fbf743a80b69069d94821c51b276f6a7b7c514fb6b2e3fd6f7628d8baa5c05e0"
+      },
+      "classification": "fault-injection",
+      "contract": "Screening container double: point reads return installed-SDK CosmosDict responses, query rows are plain JSON paged by max_item_count, deletes record what was removed.",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "functional_tests/test_content_screening_withheld_does_nothing.py::FakeApprovals": {
+      "boundary": {
+        "sha256": "9f2b676258b192aecfd225b9b74cc9bc3f6e4fd95c6403320c121df22551b146",
+        "methods": [
+          "delete_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "fbf743a80b69069d94821c51b276f6a7b7c514fb6b2e3fd6f7628d8baa5c05e0"
+      },
+      "classification": "fault-injection",
+      "contract": "Approvals container double: queries filter plain JSON rows by request type, deletes check the group partition key.",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
     }
   },
   "legacy_double_baseline": {
@@ -7627,11 +7678,11 @@
     "functional_tests/test_collaboration_message_notifications.py::FakeNotificationContainer": "cb0ce3d5f6533b303e0b9c200dfc0d1628ebdc373a2e3d72a75f8ff7168f54c9",
     "functional_tests/test_collaboration_stream_image_completion_fix.py::FakeConversationContainer": "bdf3ba0e532b24b592f1d327ca1809ae06104bb97d4a64eea1a9500aa0a05b48",
     "functional_tests/test_collaboration_stream_image_completion_fix.py::FakeItemContainer": "fd9f4f549704c05bd8bbbd42a3931c6924941329a7b27bb873d20a06a6775368",
-    "functional_tests/test_content_screening_access.py::FakeContainer": "49e1afde282ab0c06ce6d11e3a4880f5724dbaea45b8681add3e676d254abfa6",
-    "functional_tests/test_content_screening_activity.py::ActivityContainer": "50d33e640c11200df87f5f8edb9ba5d42eb7b50bf68b3bdb8e703a224d29f3ba",
-    "functional_tests/test_content_screening_persistence.py::FakeCosmos": "6e43c5d8b3da6130e4048987bd732b537b755fdc8a1a7b29f2fbbff86c089296",
-    "functional_tests/test_content_screening_persistence_lifecycle.py::TransferCosmos": "cbdf2376f92be34e5e580eeced5130fbdb9331b7cfca64d5daea493e022fe55f",
-    "functional_tests/test_content_screening_upload_only_intake.py::ScanStore": "98682bdf89b0c86d333c5d3bdf505031855403af903fae3fb305a001e714f5a6",
+    "functional_tests/test_content_screening_access.py::FakeContainer": "d4fcf68d924ab49f22b2bc506680dd820de3aff52000ec6ed0c7ed26374198a5",
+    "functional_tests/test_content_screening_activity.py::ActivityContainer": "658609d0cf8c4cb279ce2941e3972035aea15392a9f9f049a64ef701f4260fe9",
+    "functional_tests/test_content_screening_persistence.py::FakeCosmos": "c86b08b26eb5d2dc1bdb975ce942aecaae00e4989e8786b74747e74addcda5bb",
+    "functional_tests/test_content_screening_persistence_lifecycle.py::TransferCosmos": "c16e6f6345a29f948ab74f3403d7a020ffb7c8d3b22ae1a8c6e3c5a8f222ae28",
+    "functional_tests/test_content_screening_upload_only_intake.py::ScanStore": "ac8b9c8301237b5bc13560f528f6250b79f0bb8a607dddea2d1dc489939ba71e",
     "functional_tests/test_conversation_fork.py::FakeConversationContainer": "bb7e27324c0642206aa1054c6fcd99c9c78a2ef5e7d4f3fed17dcaadb9e6903d",
     "functional_tests/test_conversation_fork.py::FakeMessageContainer": "6018eed98d71fd668640dd4feacb08b9eb73d8125cd5a95d122536c9283db94f",
     "functional_tests/test_conversations_read_ownership_authorization.py::FakeConversationContainer": "ba650b736d7b2292a2c85090c8651981ae00dc5c0c34ec43ea2040953a007988",
@@ -8209,7 +8260,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9064e8c380e041970620c4015a001d2f45bb8e13307acb8d4210d09b1b1ac04b"
+        "module_sha256": "c242d72b26f1c6209c019d68c4006bcb9cc1703764475346dd5909955afd21a7"
       },
       "classification": "sdk-compatible",
       "contract": "Review 0.261.431 after combining catalog snapshots and support-export scheduler wiring: lock takeover storage AST is unchanged, field-reads the SDK mapping and builds a plain replacement with its original ETag; create/replace responses remain unused. Real-owner regressions were rerun for expired takeover and refusal of a live lease.",
@@ -8235,7 +8286,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9064e8c380e041970620c4015a001d2f45bb8e13307acb8d4210d09b1b1ac04b"
+        "module_sha256": "c242d72b26f1c6209c019d68c4006bcb9cc1703764475346dd5909955afd21a7"
       },
       "classification": "sdk-compatible",
       "contract": "Review 0.261.431 after combining catalog snapshots and support-export scheduler wiring: lock release storage AST is unchanged, compares current holder fields from the SDK mapping and conditionally deletes with its ETag. Real-owner regressions were rerun for holder isolation, partition routing and If-Match.",
@@ -8246,7 +8297,7 @@
     },
     "application/single_app/content_screening/access.py::_read_authorized_document": {
       "boundary": {
-        "sha256": "ad1d9b935d06171a9a01972799177fc7e9475b44bdfc7c3651b0d55c1424d40a",
+        "sha256": "88e3b30b0655d81d258508cce07181198762e0f7c4b7b996a0dd59ff5869dc17",
         "points": [
           {
             "method": "read_item",
@@ -8256,10 +8307,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "ee7e602998ea0395e6f5030951fea8bb11df54a31aeea015830e3604e7682a1e"
+        "module_sha256": "f75bfd7db5f7de23664f894f1ff8d6ae138babc0e5eeb1dbe723b36b0d33eeab"
       },
       "classification": "sdk-compatible",
-      "contract": "_read_authorized_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Review 0.261.395: SDK-shaped current document/release-proof reads and plain blob/native query locators are executed through the real owners; canonical source scope is enforced before document consumption. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Re-reviewed for 1.0.38: the module change stops guard_stream from re-checking sources per streamed item and makes the request-source fence skip its per-source re-reads while content screening is off (new _content_screening_enabled and _recheck_request_sources helpers). This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "_read_authorized_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Review 0.261.395: SDK-shaped current document/release-proof reads and plain blob/native query locators are executed through the real owners; canonical source scope is enforced before document consumption. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Re-reviewed for 1.0.38: the module change stops guard_stream from re-checking sources per streamed item and makes the request-source fence skip its per-source re-reads while content screening is off (new _content_screening_enabled and _recheck_request_sources helpers). This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed for 1.0.151: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
       "tests": [
         "functional_tests/test_v2_document_source_runtime.py::test_real_source_owners_keep_sdk_points_release_proofs_and_plain_query_rows"
       ],
@@ -8277,7 +8328,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "ee7e602998ea0395e6f5030951fea8bb11df54a31aeea015830e3604e7682a1e"
+        "module_sha256": "f75bfd7db5f7de23664f894f1ff8d6ae138babc0e5eeb1dbe723b36b0d33eeab"
       },
       "classification": "sdk-compatible",
       "contract": "_require_release_proof: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Review 0.261.395: SDK-shaped current document/release-proof reads and plain blob/native query locators are executed through the real owners; canonical source scope is enforced before document consumption. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Re-reviewed for 1.0.38: the module change stops guard_stream from re-checking sources per streamed item and makes the request-source fence skip its per-source re-reads while content screening is off (new _content_screening_enabled and _recheck_request_sources helpers). This owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -8309,7 +8360,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "ee7e602998ea0395e6f5030951fea8bb11df54a31aeea015830e3604e7682a1e"
+        "module_sha256": "f75bfd7db5f7de23664f894f1ff8d6ae138babc0e5eeb1dbe723b36b0d33eeab"
       },
       "classification": "sdk-compatible",
       "contract": "_resolve_blob_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Review 0.261.395: SDK-shaped current document/release-proof reads and plain blob/native query locators are executed through the real owners; canonical source scope is enforced before document consumption. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Re-reviewed for 1.0.38: the module change stops guard_stream from re-checking sources per streamed item and makes the request-source fence skip its per-source re-reads while content screening is off (new _content_screening_enabled and _recheck_request_sources helpers). This owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -8330,7 +8381,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "ee7e602998ea0395e6f5030951fea8bb11df54a31aeea015830e3604e7682a1e"
+        "module_sha256": "f75bfd7db5f7de23664f894f1ff8d6ae138babc0e5eeb1dbe723b36b0d33eeab"
       },
       "classification": "sdk-compatible",
       "contract": "_resolve_native_evidence: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Review 0.261.395: SDK-shaped current document/release-proof reads and plain blob/native query locators are executed through the real owners; canonical source scope is enforced before document consumption. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Re-reviewed for 1.0.38: the module change stops guard_stream from re-checking sources per streamed item and makes the request-source fence skip its per-source re-reads while content screening is off (new _content_screening_enabled and _recheck_request_sources helpers). This owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -8372,7 +8423,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "c18109a0973592ee0de15ba51cf0fcabd515fecd0c2d2bf4e5bfbbb355ede278"
+        "module_sha256": "b987a5700aebc35fe3cb744a6b9d604993242628093426cd941e41fe1681e1cc"
       },
       "classification": "sdk-compatible",
       "contract": "ScreeningRepository.count: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -8393,7 +8444,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c18109a0973592ee0de15ba51cf0fcabd515fecd0c2d2bf4e5bfbbb355ede278"
+        "module_sha256": "b987a5700aebc35fe3cb744a6b9d604993242628093426cd941e41fe1681e1cc"
       },
       "classification": "sdk-compatible",
       "contract": "ScreeningRepository.create: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -8414,7 +8465,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c18109a0973592ee0de15ba51cf0fcabd515fecd0c2d2bf4e5bfbbb355ede278"
+        "module_sha256": "b987a5700aebc35fe3cb744a6b9d604993242628093426cd941e41fe1681e1cc"
       },
       "classification": "sdk-compatible",
       "contract": "ScreeningRepository.get: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -8435,7 +8486,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c18109a0973592ee0de15ba51cf0fcabd515fecd0c2d2bf4e5bfbbb355ede278"
+        "module_sha256": "b987a5700aebc35fe3cb744a6b9d604993242628093426cd941e41fe1681e1cc"
       },
       "classification": "sdk-compatible",
       "contract": "ScreeningRepository.read_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -8456,7 +8507,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c18109a0973592ee0de15ba51cf0fcabd515fecd0c2d2bf4e5bfbbb355ede278"
+        "module_sha256": "b987a5700aebc35fe3cb744a6b9d604993242628093426cd941e41fe1681e1cc"
       },
       "classification": "sdk-compatible",
       "contract": "ScreeningRepository.replace: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -8477,7 +8528,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c18109a0973592ee0de15ba51cf0fcabd515fecd0c2d2bf4e5bfbbb355ede278"
+        "module_sha256": "b987a5700aebc35fe3cb744a6b9d604993242628093426cd941e41fe1681e1cc"
       },
       "classification": "sdk-compatible",
       "contract": "ScreeningRepository.update_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -8498,7 +8549,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "c18109a0973592ee0de15ba51cf0fcabd515fecd0c2d2bf4e5bfbbb355ede278"
+        "module_sha256": "b987a5700aebc35fe3cb744a6b9d604993242628093426cd941e41fe1681e1cc"
       },
       "classification": "sdk-compatible",
       "contract": "_read_page: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -10017,7 +10068,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "cbd2173353205e618b1cd0169d3a7321f9b9ee72cacdf2bc0985e0c88d66649b"
+        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
       },
       "classification": "sdk-compatible",
       "contract": "_authorize_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -10038,7 +10089,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "cbd2173353205e618b1cd0169d3a7321f9b9ee72cacdf2bc0985e0c88d66649b"
+        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
       },
       "classification": "sdk-compatible",
       "contract": "_decide_artifact_publication_with_content: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -10059,7 +10110,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "cbd2173353205e618b1cd0169d3a7321f9b9ee72cacdf2bc0985e0c88d66649b"
+        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
       },
       "classification": "sdk-compatible",
       "contract": "_destination_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -10080,7 +10131,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "cbd2173353205e618b1cd0169d3a7321f9b9ee72cacdf2bc0985e0c88d66649b"
+        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
       },
       "classification": "sdk-compatible",
       "contract": "_notification_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -10106,7 +10157,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "cbd2173353205e618b1cd0169d3a7321f9b9ee72cacdf2bc0985e0c88d66649b"
+        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
       },
       "classification": "sdk-compatible",
       "contract": "_receipt_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -10127,7 +10178,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "cbd2173353205e618b1cd0169d3a7321f9b9ee72cacdf2bc0985e0c88d66649b"
+        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
       },
       "classification": "response-unused",
       "contract": "_replace_publication_destination: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -10146,7 +10197,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "cbd2173353205e618b1cd0169d3a7321f9b9ee72cacdf2bc0985e0c88d66649b"
+        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
       },
       "classification": "sdk-compatible",
       "contract": "authorize_publication_status_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -10167,7 +10218,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "cbd2173353205e618b1cd0169d3a7321f9b9ee72cacdf2bc0985e0c88d66649b"
+        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
       },
       "classification": "sdk-compatible",
       "contract": "enroll_legacy_artifact_publication: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -10188,7 +10239,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "cbd2173353205e618b1cd0169d3a7321f9b9ee72cacdf2bc0985e0c88d66649b"
+        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
       },
       "classification": "sdk-compatible",
       "contract": "read_artifact_publication_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -10214,7 +10265,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d1a482cdeeba15ff9fc408c8fffd8095bfaec64c51d4362b48e6dbe3d21eeb75"
+        "module_sha256": "c1818bb7a2cc31eeda231801e9873882d6026ae8826c06f0069cbebbb54b8474"
       },
       "classification": "sdk-compatible",
       "contract": "_processing_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -12903,7 +12954,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_acquire_backup_source_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -12927,7 +12978,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_acquire_migration_destination_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -12936,7 +12987,7 @@
     },
     "application/single_app/functions_data_management.py::_can_skip_unused_screening_container": {
       "boundary": {
-        "sha256": "e96117fdb98d7178acd9d3fcf1cfb908892d39a622f4215a7890e466893760ac",
+        "sha256": "9aa5a045d1a96161fb743a8250e64749b82840363104c6bd60d0d9a5c988e140",
         "points": [],
         "queries": [
           {
@@ -12946,10 +12997,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
-      "contract": "_can_skip_unused_screening_container: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
+      "contract": "_can_skip_unused_screening_container: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed for 1.0.151: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -12967,7 +13018,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_count_documents_for_scope: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -12988,7 +13039,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_count_migration_scope_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13015,7 +13066,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_delete_backup_latest_item_states: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13040,7 +13091,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_delete_data_management_job_items: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13059,7 +13110,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_delete_data_management_job_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13078,7 +13129,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_delete_target_cosmos_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13112,7 +13163,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_execute_restore_cosmos_resources: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13131,7 +13182,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_get_backup_retention_candidates: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13152,7 +13203,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_get_completed_migration_baseline_candidates: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13173,7 +13224,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_get_latest_successful_full_backup_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13194,7 +13245,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_get_target_cosmos_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13215,7 +13266,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_backup_cosmos_source_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13236,7 +13287,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_backup_manifest_entries: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13257,7 +13308,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_cosmos_container_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13278,7 +13329,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_mirror_deletion_candidates: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13310,7 +13361,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_selected_cosmos_records: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13331,7 +13382,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_selected_screening_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13363,7 +13414,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_target_cosmos_records: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13384,7 +13435,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_log_data_management_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13403,7 +13454,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_preflight_target_cosmos_migration_access: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13424,7 +13475,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_query_data_management_history_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
@@ -13445,7 +13496,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_query_migration_catalog_count: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13466,7 +13517,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_query_migration_catalog_page: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13487,7 +13538,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_read_backup_latest_item_state: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13508,7 +13559,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_read_data_management_migration_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13529,7 +13580,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_read_data_management_restore_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13550,7 +13601,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_read_job: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13571,7 +13622,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_record_backup_latest_item_state: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13592,7 +13643,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_record_backup_retention_cleanup_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13613,7 +13664,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_release_backup_source_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13632,7 +13683,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_release_migration_destination_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13651,7 +13702,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_renew_backup_source_lock: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13672,7 +13723,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_renew_migration_destination_lock: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13693,7 +13744,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_replace_job: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13719,7 +13770,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_save_data_management_job: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13730,7 +13781,7 @@
     },
     "application/single_app/functions_data_management.py::_source_blob_reference_exists_in_plan": {
       "boundary": {
-        "sha256": "53244c5892e56b7962b081f37c627c4a3058fb93a06cf1d7a959a1c81d45720d",
+        "sha256": "06c73d508a3715d50c9a57c66465edebdc5981e914cb9af79c7a5d982999d0c4",
         "points": [],
         "queries": [
           {
@@ -13740,10 +13791,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
-      "contract": "_source_blob_reference_exists_in_plan: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
+      "contract": "_source_blob_reference_exists_in_plan: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed for 1.0.151: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -13761,7 +13812,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_source_cosmos_document_exists: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13780,7 +13831,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_source_cosmos_identity_exists: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13799,7 +13850,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_sync_backup_latest_item_state_from_manifest: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13820,7 +13871,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_target_cosmos_container_has_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13841,7 +13892,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_validate_mirror_deletion_candidate: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13872,7 +13923,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_verify_target_cosmos_container_access: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13891,7 +13942,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_write_backup_manifest_batch: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13917,7 +13968,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "_write_cosmos_migration_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13936,7 +13987,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_write_migration_manifest_batch: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13957,7 +14008,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "_write_mirror_deletion_candidate_batch: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13978,7 +14029,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "check_due_data_management_jobs_once: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13997,7 +14048,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "consume_data_management_migration_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14016,7 +14067,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "consume_data_management_restore_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14035,7 +14086,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "create_data_management_job_item: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14056,7 +14107,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "create_data_management_migration_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14077,7 +14128,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "create_data_management_restore_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14098,7 +14149,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "execute_backup_job: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14117,7 +14168,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "generate_data_management_encryption_key: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14138,7 +14189,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "get_data_management_cosmos_editor_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14159,7 +14210,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "get_data_management_job_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14185,7 +14236,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "get_data_management_settings: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14206,7 +14257,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "get_recoverable_data_management_jobs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14227,7 +14278,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "iter_data_management_migration_manifest_entries: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14248,7 +14299,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "log_data_management_cosmos_editor_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14267,7 +14318,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "query_data_management_cosmos_editor_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14288,7 +14339,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "queue_data_management_job: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14314,7 +14365,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "release_data_management_migration_review_reservation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14340,7 +14391,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "release_data_management_restore_review_reservation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14361,7 +14412,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "reserve_data_management_migration_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14380,7 +14431,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "response-unused",
       "contract": "reserve_data_management_restore_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14399,7 +14450,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "resolve_data_management_migration_manifest_item: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14425,7 +14476,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "save_data_management_cosmos_editor_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14446,7 +14497,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "6d1e741436dcaf874cb91b7fa0819b163a21005f0288de0f01503071d360bccd"
+        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
       },
       "classification": "sdk-compatible",
       "contract": "update_data_management_settings: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -15208,7 +15259,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "response-unused",
       "contract": "_complete_document_search_sync_pass: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15227,7 +15278,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "response-unused",
       "contract": "_delete_document_search_sync_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15246,7 +15297,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "_get_document_family_items_from_document: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15274,7 +15325,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "_process_document_upload_background_impl: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Bookkeeping review: final and partial counts use version/scoped Search keys plus acknowledged mutations; Cosmos activity-log points remain mapping consumers. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
@@ -15299,7 +15350,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "_query_current_xsd_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15322,7 +15373,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "_read_document_for_search_sync: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15345,7 +15396,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "_read_document_search_sync_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15368,7 +15419,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "_rebase_document_after_fenced_acl_projection: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15391,7 +15442,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "_replace_document_search_sync_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15404,7 +15455,7 @@
     },
     "application/single_app/functions_documents.py::_upsert_document_and_sync_access_index": {
       "boundary": {
-        "sha256": "e215959ab9fa10e469442e417ccd240be0dd7eb7ab385e821884b5b4e76fb9bc",
+        "sha256": "a52dbe6ab2b5fc092f750bc21b6cac1bbb5d03c9dbd9f852a66631db0a25cbe7",
         "points": [
           {
             "method": "read_item",
@@ -15429,10 +15480,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
-      "contract": "_upsert_document_and_sync_access_index: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "_upsert_document_and_sync_access_index: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed for 1.0.151: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_content_screening_upload_only_intake.py::test_model_generated_metadata_applies_without_a_hold",
@@ -15452,7 +15503,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "_workspace_file_name_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15475,7 +15526,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "create_document: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15488,7 +15539,7 @@
     },
     "application/single_app/functions_documents.py::delete_document": {
       "boundary": {
-        "sha256": "e951293cdfee47a6801b4a31b9c6eb74edbf834e93ee1ea0917f43e49f2b4147",
+        "sha256": "fb7f108135e25e3092c7f92d2eca5663ab5eb948ea4109cc877f1727d6b9d1df",
         "points": [
           {
             "method": "read_item",
@@ -15523,10 +15574,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
-      "contract": "Excel revision cleanup consumes installed-SDK CosmosDict point documents as mappings, checks owner/scope and ETag before native-artifact deletion, and preserves conditional document deletion. The real deletion owner is exercised for personal/group/public SDK responses and stale ETag failure; no strict top-level dict/JSON consumer was added. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Excel revision cleanup consumes installed-SDK CosmosDict point documents as mappings, checks owner/scope and ETag before native-artifact deletion, and preserves conditional document deletion. The real deletion owner is exercised for personal/group/public SDK responses and stale ETag failure; no strict top-level dict/JSON consumer was added. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed for 1.0.151: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_excel_document_delete_sdk_contract.py::test_real_delete_owner_handles_sdk_points_and_scope_bound_native_cleanup",
@@ -15550,7 +15601,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "delete_document_revision: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15573,7 +15624,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "delete_from_blob_storage: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15606,7 +15657,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "detect_doc_type: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
@@ -15619,7 +15670,7 @@
     },
     "application/single_app/functions_documents.py::extract_document_metadata": {
       "boundary": {
-        "sha256": "c900efacc2370b4f9ebe0623e054df7deed27869c919799bd50e34e30057f54d",
+        "sha256": "3a87b77d7a80148595b15bbe450ed5234738caa29c65728ad561c80084c135e6",
         "points": [],
         "queries": [
           {
@@ -15629,10 +15680,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
-      "contract": "extract_document_metadata: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "extract_document_metadata: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed for 1.0.151: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_content_screening_upload_only_intake.py::test_model_generated_metadata_applies_without_a_hold",
@@ -15652,7 +15703,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_chat_upload_workspace_documents_for_collaboration: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15680,7 +15731,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_chat_upload_workspace_documents_for_conversation: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15703,7 +15754,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_document_metadata: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15726,7 +15777,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_document_metadata_for_citations: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15749,7 +15800,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_document_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15772,7 +15823,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_document_version: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
@@ -15795,7 +15846,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_document_versions: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15818,7 +15869,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_documents_shared_with_group: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15841,7 +15892,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_documents_shared_with_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15864,7 +15915,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_latest_version: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15887,7 +15938,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_shared_groups_for_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15910,7 +15961,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_shared_users_for_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15933,7 +15984,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "get_workspace_tags: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
@@ -15956,7 +16007,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "is_document_shared_with_group: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15979,7 +16030,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "is_document_shared_with_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16002,7 +16053,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "process_due_document_search_metadata_syncs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16015,7 +16066,7 @@
     },
     "application/single_app/functions_documents.py::propagate_tags_to_blob_metadata": {
       "boundary": {
-        "sha256": "a252c7057e5a7d9b6e2021936fb51fb17337e4313562d9473b262867794cf3c0",
+        "sha256": "12d63aca08ffd9dc77cd6efe124635e66a933c49b3a3aa1bd1c88b812e69f8ed",
         "points": [
           {
             "method": "read_item",
@@ -16025,10 +16076,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
-      "contract": "propagate_tags_to_blob_metadata: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "propagate_tags_to_blob_metadata: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed for 1.0.151: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_content_screening_upload_only_intake.py::test_model_generated_metadata_applies_without_a_hold",
@@ -16048,7 +16099,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "response-unused",
       "contract": "queue_group_workspace_upload_from_temp_file: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16067,7 +16118,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "response-unused",
       "contract": "queue_personal_workspace_upload_from_temp_file: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16086,7 +16137,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "request_document_search_metadata_sync: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16109,7 +16160,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "share_document_with_group: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16132,7 +16183,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "share_document_with_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16160,7 +16211,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "sync_chat_upload_workspace_attachment_status: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16183,7 +16234,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "unshare_document_from_group: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16206,7 +16257,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "unshare_document_from_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16229,7 +16280,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "Workspace-scoped query rows are plain dictionaries. Status predicates only interpret strings; filenames cannot force success/failure or rewrite screening copy. Strict update returns the SDK saved mapping to mapping-compatible callers; read/write ETags, operation guards, access projection and screening holds are preserved. Runtime evidence exercises personal/group/public status writes with installed-SDK point responses and plain query rows. Bookkeeping review: only an exact legacy metadata warning is retired after a successful outcome; that transition uses the existing ETag-conditional storage helper. SDK mappings, query rows, scope and concurrent-state checks remain intact. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16255,7 +16306,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "upgrade_legacy_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16278,7 +16329,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "5415bcb0be7e4e066a60d142e5a9cb5c5f073cce3c10c32899b1840928e31b2f"
       },
       "classification": "sdk-compatible",
       "contract": "upload_to_blob: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -17619,7 +17670,7 @@
     },
     "application/single_app/functions_group_document_access.py::group_document_cleanup_allowed": {
       "boundary": {
-        "sha256": "19e8816ff30cbd57ea90ebf207916a6a07ebfeb4279e1bfa362857181a445743",
+        "sha256": "8a2a614cfc64221698dd85c21abeacecc4add453c0dbe092d0ee7a55e3d24c3e",
         "points": [
           {
             "method": "read_item",
@@ -17629,10 +17680,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "01063006a57ae3950f3263ed00928470b3abf5b821506df27b8d091043b54c4b"
+        "module_sha256": "e61d2968c56e398e05586586086724f3430561e6561cbcad8eb416b60c7003f3"
       },
       "classification": "sdk-compatible",
-      "contract": "group_document_cleanup_allowed: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "group_document_cleanup_allowed: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed for 1.0.151: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -17650,7 +17701,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "01063006a57ae3950f3263ed00928470b3abf5b821506df27b8d091043b54c4b"
+        "module_sha256": "e61d2968c56e398e05586586086724f3430561e6561cbcad8eb416b60c7003f3"
       },
       "classification": "sdk-compatible",
       "contract": "group_document_family_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -17671,7 +17722,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "01063006a57ae3950f3263ed00928470b3abf5b821506df27b8d091043b54c4b"
+        "module_sha256": "e61d2968c56e398e05586586086724f3430561e6561cbcad8eb416b60c7003f3"
       },
       "classification": "sdk-compatible",
       "contract": "read_group_document_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -23497,7 +23548,7 @@
     },
     "application/single_app/functions_public_document_access.py::public_document_cleanup_allowed": {
       "boundary": {
-        "sha256": "d54c84a3e7b03bd312355685e436db98c6fc7746437f32ec578e46da8e90813b",
+        "sha256": "0761246b2f4519101f886e93ef463ef181152c306bac0885beb4f1a899f25b35",
         "points": [
           {
             "method": "read_item",
@@ -23507,10 +23558,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fa73a3ff6e35be847c43d5e414c9a4a5a6b876f203954122af3ae0c6a33ce07b"
+        "module_sha256": "7fd89ec2d1f1c1fe337fd38a28d8e0ac9893abbc4e248f0baacc2ce4163c8636"
       },
       "classification": "sdk-compatible",
-      "contract": "public_document_cleanup_allowed: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "public_document_cleanup_allowed: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed for 1.0.151: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -23528,7 +23579,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "fa73a3ff6e35be847c43d5e414c9a4a5a6b876f203954122af3ae0c6a33ce07b"
+        "module_sha256": "7fd89ec2d1f1c1fe337fd38a28d8e0ac9893abbc4e248f0baacc2ce4163c8636"
       },
       "classification": "sdk-compatible",
       "contract": "public_document_family_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -23549,7 +23600,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "fa73a3ff6e35be847c43d5e414c9a4a5a6b876f203954122af3ae0c6a33ce07b"
+        "module_sha256": "7fd89ec2d1f1c1fe337fd38a28d8e0ac9893abbc4e248f0baacc2ce4163c8636"
       },
       "classification": "sdk-compatible",
       "contract": "read_public_document_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -30166,7 +30217,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4fd917927cadbfb141d5268b9116f3350687681e46bf5a2c6d49a6c0b02d2e7d"
+        "module_sha256": "534c67ec7449188f9670d13c02518abf7a95d19416c0cf7829536041e7cded7c"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_content_screening.content_screening_update_configuration: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -35383,17 +35434,127 @@
         "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status",
         "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
       ]
+    },
+    "application/single_app/content_screening/release_cleanup.py::_pages": {
+      "boundary": {
+        "sha256": "ed843bc6080d58771245ebc14e8f61f7ac13f732242b869c3a818d49e8843a82",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "700df31dc4582cb64040c6f1c0f0e9937d3635f8178ed96f4258aa47e87c4163"
+      },
+      "classification": "response-unused",
+      "contract": "Pages a cross-partition query with by_page; each page is materialized as a list of plain JSON query rows and handed to the caller. No point response is consumed here. Added in 1.0.151 for the one-time Content Screening release cleanup.",
+      "evidence_scope": "source-review",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "application/single_app/content_screening/release_cleanup.py::_read_scan": {
+      "boundary": {
+        "sha256": "47342fad3272473d85cbbf1b2ca66be3322ceb397ed05bb601e9d3828a2ea7bb",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "screening_container",
+            "response": "returned"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "700df31dc4582cb64040c6f1c0f0e9937d3635f8178ed96f4258aa47e87c4163"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Point-reads a scan record and returns the installed-SDK CosmosDict as a mapping; callers read fields with .get only. A not-found read returns None. Added in 1.0.151 for the one-time Content Screening release cleanup. The test doubles return installed-SDK CosmosDict point responses.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "application/single_app/content_screening/release_cleanup.py::_release_document": {
+      "boundary": {
+        "sha256": "5835680d392c77eda1c0d5193310ec5d84e120493e1b740a1e5df68776d1f639",
+        "points": [
+          {
+            "method": "replace_item",
+            "receiver": "container",
+            "response": "consumed"
+          },
+          {
+            "method": "read_item",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "700df31dc4582cb64040c6f1c0f0e9937d3635f8178ed96f4258aa47e87c4163"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Builds the released record from the document mapping (items(), .get) and writes it with a conditional replace (IfNotModified on the record's ETag). On a 409/412 it re-reads the CosmosDict point document and retries; the replace response is not consumed as a strict dict. Added in 1.0.151 for the one-time Content Screening release cleanup. The test doubles return installed-SDK CosmosDict point responses.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "application/single_app/content_screening/release_cleanup.py::empty_screening_container": {
+      "boundary": {
+        "sha256": "a4d02b4305a689347e0956d8c1504cfe78b6341faf99039f641a20f58e0c57d3",
+        "points": [
+          {
+            "method": "delete_item",
+            "receiver": "screening_container",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "700df31dc4582cb64040c6f1c0f0e9937d3635f8178ed96f4258aa47e87c4163"
+      },
+      "classification": "response-unused",
+      "contract": "Pages the screening container's records (plain query rows) and deletes each by id and partition key; delete responses are not consumed. Added in 1.0.151 for the one-time Content Screening release cleanup.",
+      "evidence_scope": "source-review",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "application/single_app/content_screening/release_cleanup.py::remove_review_approvals": {
+      "boundary": {
+        "sha256": "135b4827e044ec200db10df2ecb3bb30b661ae40327944973665aee883424d92",
+        "points": [
+          {
+            "method": "delete_item",
+            "receiver": "container",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "700df31dc4582cb64040c6f1c0f0e9937d3635f8178ed96f4258aa47e87c4163"
+      },
+      "classification": "response-unused",
+      "contract": "Pages content review approval rows (plain query rows) and deletes each by id and group partition key; delete responses are not consumed. Added in 1.0.151 for the one-time Content Screening release cleanup.",
+      "evidence_scope": "source-review",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
     }
   },
   "schema_version": 1,
   "source_review_baseline": {
-    "application/single_app/content_screening/repository.py::ScreeningRepository.count": "c7618b8a8001e74d1a9993be4ccb88d44d2accace184d13703bca73d9a284a96",
-    "application/single_app/content_screening/repository.py::ScreeningRepository.create": "44951648de6d005e0e729ac179e240dd3b0443c02a949af147e44fc502596783",
-    "application/single_app/content_screening/repository.py::ScreeningRepository.get": "a004a1206c78da432cf2645df25146f7d1f120786f0f56494caec38472cef0b8",
-    "application/single_app/content_screening/repository.py::ScreeningRepository.read_document": "519efcc10e1e1b7c77602a26f9541b66af67cfd0a3c1a48e93614e4aee1245bf",
-    "application/single_app/content_screening/repository.py::ScreeningRepository.replace": "c573bc829ab09aec635667fed1d36f82fc0e3f9877420575061cd429b09707fd",
-    "application/single_app/content_screening/repository.py::ScreeningRepository.update_document": "1d952006fe70177b47a8461efe01e3f51ccb0097898eb44927ca69247d81b52b",
-    "application/single_app/content_screening/repository.py::_read_page": "fb3ed3b2186fa1ea0b0a3e6150dd2d4c4601869e69cb52adc807c24390037b4e",
+    "application/single_app/content_screening/repository.py::ScreeningRepository.count": "c01525b8ae061654d45813da26d40b45a7dcba76198c13995c18f0ba7e8fcfdc",
+    "application/single_app/content_screening/repository.py::ScreeningRepository.create": "64ff66f3bfe2ab95c07f8c3b79104e664cb72a7e3e8b983e18ac59b664511ef3",
+    "application/single_app/content_screening/repository.py::ScreeningRepository.get": "2e45c346e55f4df29b52717b8d7ad09988774efa50cf19fd93f4ca419e2c8282",
+    "application/single_app/content_screening/repository.py::ScreeningRepository.read_document": "789f2673857ed60a467f7a44e9dbf6bf35083f39475f2a10709eb1fd256c3556",
+    "application/single_app/content_screening/repository.py::ScreeningRepository.replace": "dc780238cc7fa0e771183d07d05fb3122483b45c86b7d7d5e51002e693f9c1a4",
+    "application/single_app/content_screening/repository.py::ScreeningRepository.update_document": "6e6abb0a089459900a2edf4a3616dfbfd47ceefe2189083d546cfbfde939d171",
+    "application/single_app/content_screening/repository.py::_read_page": "e46ef337a0549cbef2fc2e51a0ca00f755eb053635a788c0a41df0d9e9bdb746",
     "application/single_app/conversation_memory_runtime.py::resolve_m365_memory": "c46a93c135fe6f55da1a1e883834708544439a83d6a566a22cf08639df9ee0cb",
     "application/single_app/conversation_memory_runtime.py::resolve_memory_context": "bd5d1887e75be3047ff78cb0d7aa431cf38f53bbb16eb94a2ffa791ba2ec2d2f",
     "application/single_app/functions_action_catalog.py::_stored_actions": "083a6062a42762cb0a1cad94038bebd82b26122cb03807ef073b3666de93d03d",
@@ -35412,15 +35573,15 @@
     "application/single_app/functions_approvals.py::mark_approval_executed": "3c2c32d5a44a81052fad877146c713b518cb227421a640e7ca1573c3a1bf03ca",
     "application/single_app/functions_approvals.py::resolve_content_screening_approval": "153ed7b68dd8a138bf2f3658602fedf0fa46b4a5ddad78626fa6fa19a151b614",
     "application/single_app/functions_approvals.py::withdraw_approval_request": "e845dff3da353c97afef3091f4b6977703bda47966e33097e8d6ed71592a033c",
-    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "43ac0f1e6af3796dc37c6dcef1d2fb588f94d93ac23315635bd6ddb2733cd08a",
-    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "7cd4a5a43540b1373b59175f232e2483bcee95bddf9ada140516d8ca10934b90",
-    "application/single_app/functions_artifact_publication.py::_destination_document": "2952174da5c83f17cf77058b53622ddffc463a3df8abce3a495b6151dc365097",
-    "application/single_app/functions_artifact_publication.py::_notification_exists": "cc04ff997921643e6530280f847980ff92bd16a76f5bc5f07ec0632b2ca711f3",
-    "application/single_app/functions_artifact_publication.py::_receipt_change": "56a9693f65d564f785022c39c81eb72622d90b6985ab53e8ad4d3d004f6c7f78",
-    "application/single_app/functions_artifact_publication.py::authorize_publication_status_read": "38721b80fa6ff735230e1ed4b3774c4d169c6a3fa5139bba4562af026c2e4a7b",
-    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "dd975ad787e7c3968304fa63a8010eb23bee72a5765ffc41db1ea768bd1f0dcc",
-    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "22104c95006040beed1d80911d5cd7a4ac7fe30e76f4e7d2215f5008a0101b6f",
-    "application/single_app/functions_artifact_publication_readiness.py::_processing_change": "9bda63a43d0f6bbe001b73af26c10f6486c142fe65494c233bdc91533a55561d",
+    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "60e345c383a175d312ee98a73a2aa8d1163c9f6e9e663d53710cb7c4839c8e29",
+    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "1d04d5ec96df9d401e13f86bf0ee813105427bc2edf1594911c70c90e07aa9c8",
+    "application/single_app/functions_artifact_publication.py::_destination_document": "df8d0a3c4a0312b75840f65ca8d8af6c73208c6c842f31cbf9de2ec881d7ea34",
+    "application/single_app/functions_artifact_publication.py::_notification_exists": "27084f425a15c9850fce8211e83d51d8bbf5e9f67c9c98bd72df4950d1885f1e",
+    "application/single_app/functions_artifact_publication.py::_receipt_change": "f917845a63420e5af49862e69e44d4ce33d3d75c11d6c21981154a0cb511b808",
+    "application/single_app/functions_artifact_publication.py::authorize_publication_status_read": "902d5e8c74dbf429dbfd031d27d4e28dbdb23e6b6afb9f2609e6df7541c63bc4",
+    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "1bb7e10c4595f5a2ef055d06f27b5463c9173109029c0d487949deeefd8455df",
+    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "3d97982a8efdcbf3df40e2dd7a3349f5e3d285d39e4ec126e929311316f71fd8",
+    "application/single_app/functions_artifact_publication_readiness.py::_processing_change": "519644f7980453ad394ca43fdb6db17c06ec1590a8eea7d7f9c0eacda332e4e3",
     "application/single_app/functions_chat_content_review.py::_clear_conversation_projection": "4c2f8853079302274b1733e7231ebefe8fce8f51f496119a3a590a9d3bdb1f00",
     "application/single_app/functions_chat_content_review.py::count_unchecked_chat_content": "6908b36a9488d7bc42a4248da8faece0f1430e468b2e69fe447863ee65035f48",
     "application/single_app/functions_chat_content_review.py::persist_chat_reply": "7814a2e97664ffc14dba906d5ac47f9e469df9486562fa2f27cbd4c012bf3b28",
@@ -35438,57 +35599,57 @@
     "application/single_app/functions_conversation_metadata.py::get_user_info_by_id": "ea23cfffe8bf58c0d748f44f28da02373fad58742e4a44e0ffe4f1226bd01636",
     "application/single_app/functions_conversation_unread.py::mark_conversation_unread_guarded": "54460724dbc0d56d2b77baf55db436d2443cdec8b7e4a19268ed7000f244ce06",
     "application/single_app/functions_cosmos_stale_cleanup.py::_query_stale_cache_cleanup_candidates": "527c1da102010649ea00d3cb93fd2e337144e3e3c4a7b091707180ff27087b87",
-    "application/single_app/functions_data_management.py::_can_skip_unused_screening_container": "ea219351ceab66ab9660c2c5e7698252453cd0f49af18f593cd2fafbfe2f9b69",
-    "application/single_app/functions_data_management.py::_count_documents_for_scope": "772c64253f761a20cf5d5e0045f67a386a1d07840c652fe9366e03b3d91fef4e",
-    "application/single_app/functions_data_management.py::_count_migration_scope_documents": "41ef7e8a3e947d73a769cce2b14ae632163780ea55bfb3b5032bb9c4e797d8c5",
-    "application/single_app/functions_data_management.py::_get_backup_retention_candidates": "9d925f37a860d2adff0fe2f2fe2f74283427ac265ea44796419d383cee68385d",
-    "application/single_app/functions_data_management.py::_get_completed_migration_baseline_candidates": "1d1423fdf3c4aed9d9a5948b871241726ad8b8c99214c088a0055e1c41a2143e",
-    "application/single_app/functions_data_management.py::_get_latest_successful_full_backup_id": "c8c1d855588d5be67c2ca3a170180a5dc0524e43c2e8d7303c7732477613bc7c",
-    "application/single_app/functions_data_management.py::_get_target_cosmos_document": "20f5bf31e56d4978547704352e34c349e4731f2b9cd86203a8eac8999bedba98",
-    "application/single_app/functions_data_management.py::_iter_backup_cosmos_source_items": "103f4ad0f894ebbeea7395ce94c99fa8adfa0da9a8479d631dd432e380c24b59",
-    "application/single_app/functions_data_management.py::_iter_backup_manifest_entries": "9b864dce53c955c4f889505bf099efee1010cc26de59f5e974814c4003683fde",
-    "application/single_app/functions_data_management.py::_iter_cosmos_container_items": "6fbf9dc2d1e6dabff0c69dbb542cc42f95f4008f22269ef997f65af4a5364927",
-    "application/single_app/functions_data_management.py::_iter_mirror_deletion_candidates": "900fb10bf07c0c968906becafe08ae261c6a5fbc84dbb743ec1b820d6c4cfa79",
-    "application/single_app/functions_data_management.py::_iter_selected_cosmos_records": "18a53d066d91b263eeb1e08e2b9197a11d7250d8514127681d0a5b0bb2c2d23e",
-    "application/single_app/functions_data_management.py::_iter_selected_screening_records": "b7cf68f360a3e46c08a1cba512e7f1dfb09a418fb533066e32b3047f50c947d5",
-    "application/single_app/functions_data_management.py::_iter_target_cosmos_records": "ffa23b2868522dc006d3bf54cd979dbc0c613d308fedf18edeb2dd4aefa3dc99",
-    "application/single_app/functions_data_management.py::_preflight_target_cosmos_migration_access": "6876dd6d1408872d3bfd4d7d0169a8462aeaeb09f6e1da82d5b634cb98e5c7d4",
-    "application/single_app/functions_data_management.py::_query_data_management_history_items": "95d4c56784edad9d4b450ac5659d16a392e706b08fe675fb0671de1406ff3669",
-    "application/single_app/functions_data_management.py::_query_migration_catalog_count": "96d64c4412e4895d8fd9b03b888f2314d14377018b7442d4c4c03ff7c53ba57b",
-    "application/single_app/functions_data_management.py::_query_migration_catalog_page": "6643853f94f6fa2d75d37c8e4ef715631d6a6681b74daef525d57f6e203cb4df",
-    "application/single_app/functions_data_management.py::_read_backup_latest_item_state": "1ecef63f560369f23f45372730cca6d7a5c64386dbe4ce163f4cdd395911735b",
-    "application/single_app/functions_data_management.py::_read_data_management_migration_review_authorization": "e2ce6fcc9ec2a8704089671377011000160e8d6e914a841901c84045b930f75f",
-    "application/single_app/functions_data_management.py::_read_data_management_restore_review_authorization": "78383be569d26bc6eafba73659988edd30d07dc599a582b0a18c8648ba47b056",
-    "application/single_app/functions_data_management.py::_read_job": "0042cb256fdfcf37623430378b928b29137631ecaa31231d5f5ba19cc859d12a",
-    "application/single_app/functions_data_management.py::_record_backup_latest_item_state": "f92f0f6070d2457c116663661df9149841da5765981a48ab4a482720a40bcc65",
-    "application/single_app/functions_data_management.py::_record_backup_retention_cleanup_run": "bec28ab803c2eac353959926ba38ad83d6fc6b6c43b1ba4d45d40326b8183abc",
-    "application/single_app/functions_data_management.py::_renew_backup_source_lock": "2a10a74d7ca3fadd07af265bc423722d9f7f0729c261c91e8ca8cb388f0c074c",
-    "application/single_app/functions_data_management.py::_renew_migration_destination_lock": "62e24c09a59c28e752df7ecaf9d063634007897b9e374242c2c945b278c2962f",
-    "application/single_app/functions_data_management.py::_replace_job": "aa451b21ee232a1f469aba02b5eaba90b0a4c4a3d4f75596422d6c2114c3a4a1",
-    "application/single_app/functions_data_management.py::_save_data_management_job": "08c6d437a186123f2f8ee6e68eb0942267517602071e48a9d91c2c74878dd532",
-    "application/single_app/functions_data_management.py::_source_blob_reference_exists_in_plan": "3365a6761cb66f830ff8e90b1c9c65ae8fa4ccc3d60d51693ef46393383c9ce9",
-    "application/single_app/functions_data_management.py::_sync_backup_latest_item_state_from_manifest": "b4a36721b7a887ac47f7627703783cc1008501d307fb3c09aba9168f622ead5c",
-    "application/single_app/functions_data_management.py::_target_cosmos_container_has_records": "362ead170978f8cc1ca49274ea2308b1b2fe1be58b7f3e96001d9fda992ccb57",
-    "application/single_app/functions_data_management.py::_validate_mirror_deletion_candidate": "2a73c6f317c88ce01c2cfa4e97cdf611d085296489a729d6efb19cbd5732291f",
-    "application/single_app/functions_data_management.py::_write_backup_manifest_batch": "4d57ac10534f987e05265b8b89f20be8884fef3d8e228f1b250cf946a837ae89",
-    "application/single_app/functions_data_management.py::_write_migration_manifest_batch": "f2b88fb68016479b0db303bc4dbfe307c8146b2a94ff54060ae7290947c4f72e",
-    "application/single_app/functions_data_management.py::_write_mirror_deletion_candidate_batch": "232e59902732d5c693f1a8743683f1a8fbd0d0399a3afef72480261d2e2bae47",
-    "application/single_app/functions_data_management.py::create_data_management_job_item": "8db9264cb60d1fd24758b983d3dc1c98712c40a640d007afc86bb7191691f158",
-    "application/single_app/functions_data_management.py::create_data_management_migration_review_authorization": "7e957ef7f7663969cd9e8fbb322bff1acfee6d3e0f655860b85aa611015d6920",
-    "application/single_app/functions_data_management.py::create_data_management_restore_review_authorization": "9f0a98bac3c2d5de0395c106bac5b58918c2e8c25eff3695aa4eb00851803e57",
-    "application/single_app/functions_data_management.py::generate_data_management_encryption_key": "b08466120b46c8b999fb59921e380daa0e4d6034bc32f073dfd066caa1dcb6b2",
-    "application/single_app/functions_data_management.py::get_data_management_cosmos_editor_document": "869a8e22ea6accc1aebccae290c7d1f30cc5698ca214b24d90affba32a737ca2",
-    "application/single_app/functions_data_management.py::get_data_management_job_items": "f8065f90c31154f0645ed2b657ae86920ee82b342bb87bd2bedae4eee8522ae4",
-    "application/single_app/functions_data_management.py::get_data_management_settings": "cca4d036845c5273e074780cd938b0fc390a98cc13eff90d6623f5f10d5b2f6c",
-    "application/single_app/functions_data_management.py::get_recoverable_data_management_jobs": "94272c75444e1570af1c97899a0ae303fde0e3037a203a4b73144f90d067e40c",
-    "application/single_app/functions_data_management.py::iter_data_management_migration_manifest_entries": "2a9d694d8b9238d2a3758c743d8f9b20314e5385373cfdeea2d292743f1e29f8",
-    "application/single_app/functions_data_management.py::query_data_management_cosmos_editor_documents": "28b54ec4c059e027bec07a5762efa8c5a166699a2d16e1a623a42ea90c9c604c",
-    "application/single_app/functions_data_management.py::queue_data_management_job": "0b6da8475a8401fad6c0f76c582839b00b980cea1ae018b0ec3b3477c71081fb",
-    "application/single_app/functions_data_management.py::release_data_management_migration_review_reservation": "95753f41ebee3c3364889275aca50e93afb65344a807850faeff1c856c58f9ac",
-    "application/single_app/functions_data_management.py::release_data_management_restore_review_reservation": "bbc858043a578d79acf4af479980e178f21d7d6d6786d11fa51ee49598b0300f",
-    "application/single_app/functions_data_management.py::resolve_data_management_migration_manifest_item": "cae2b97619df736c837e9d0aeba881c3da7ffe1ba28ccece55dcb1b37d5a3252",
-    "application/single_app/functions_data_management.py::save_data_management_cosmos_editor_document": "57cfba4d2d51b54d9fcb38e8e6187ea76943d057a07e0842b08ee812c23813b4",
-    "application/single_app/functions_data_management.py::update_data_management_settings": "673bb95f408adb1ce5ff0ee0695e2e90341c77a21d3afe3a32b26464e5ee6e2d",
+    "application/single_app/functions_data_management.py::_can_skip_unused_screening_container": "7b16daacea967b2928299d247395eee0a7ef74bc46fe1d446a1545863ea08bdb",
+    "application/single_app/functions_data_management.py::_count_documents_for_scope": "cc7a42e53b05524dd60131f4c9960a11d65f0dbe0857c5361578dc130c25cb87",
+    "application/single_app/functions_data_management.py::_count_migration_scope_documents": "3a3cab637e498c19b2b9871bd73c5d2ff1658240ce5cb9d6928339ef74079a63",
+    "application/single_app/functions_data_management.py::_get_backup_retention_candidates": "577434861f08cf185923adf06a8827a8d540a31b659e5b7d1931fb4751cd3268",
+    "application/single_app/functions_data_management.py::_get_completed_migration_baseline_candidates": "a4cfcb17d411de12f40143e9b3144aa5b87b90d52689173074e89668d43ab2ca",
+    "application/single_app/functions_data_management.py::_get_latest_successful_full_backup_id": "a01874e1a627844b71ed1a7a3744aeb64e930b65011dce2325e56ef752df8649",
+    "application/single_app/functions_data_management.py::_get_target_cosmos_document": "d63488faf706d6fa4adc9691c30dbedf0602901fc940d139e719e61c951a9c9a",
+    "application/single_app/functions_data_management.py::_iter_backup_cosmos_source_items": "2dcb1ce79dfb1736ee28987d055cc45665091b4f2a33c4d2e6ae8d8dd02374de",
+    "application/single_app/functions_data_management.py::_iter_backup_manifest_entries": "bcbf40f2fc4ec81517d6563b7e327b2c645d85781ffba740d9b22de6e939bcf7",
+    "application/single_app/functions_data_management.py::_iter_cosmos_container_items": "6630248e5591aa7f0228a9fcf99c5959d944fd34b4bacf5620ab26fc2e637f35",
+    "application/single_app/functions_data_management.py::_iter_mirror_deletion_candidates": "3d1ad784db8cca2dc7e3bcbcf84d6afe35d47f69144daf1c1d3002019dbd7f34",
+    "application/single_app/functions_data_management.py::_iter_selected_cosmos_records": "0e6a99190849c03c0430b7157e1188cfc56940757c6877eb41f105ff6409b38e",
+    "application/single_app/functions_data_management.py::_iter_selected_screening_records": "c884dffa31f3bb2032d5bf8b9ce385edc2560af0c3cb04d346988a7c5e9b8b20",
+    "application/single_app/functions_data_management.py::_iter_target_cosmos_records": "aa4393223ad32d261d80070549c8b537fce162343cb8b6511c3e7da15533c27d",
+    "application/single_app/functions_data_management.py::_preflight_target_cosmos_migration_access": "9dd09873f262b26744b5a1e028e86c85a68f5fd07ca142920be4df577b4d54bb",
+    "application/single_app/functions_data_management.py::_query_data_management_history_items": "9d0a85177514a3269400ddd4cde1539c8d63ee7001fd326a255ef281f802047f",
+    "application/single_app/functions_data_management.py::_query_migration_catalog_count": "a2f1b743f84ef520b0f355abb373f06285534b673e2991a22dbb65b7837604e2",
+    "application/single_app/functions_data_management.py::_query_migration_catalog_page": "0ae90217826831f23987f9ac67b7addfa58e8ca0b7d43d253a034e201ac15fe9",
+    "application/single_app/functions_data_management.py::_read_backup_latest_item_state": "d5fabe5f812962740fbef25990881034924db95f062f54603bdec240a743332f",
+    "application/single_app/functions_data_management.py::_read_data_management_migration_review_authorization": "adf80eaa5c1b5e4d7cb3b081bcdc4c9b244a7243f97ef9a2cd4974e2cc520aea",
+    "application/single_app/functions_data_management.py::_read_data_management_restore_review_authorization": "9ac3fe803242099495060a98a74f5b304d5ef3acdca2c4b2b418bada20e9c2c0",
+    "application/single_app/functions_data_management.py::_read_job": "efd722c69c6b5b9a32fddbed8c8094209906bcbe4aed780365b9d3b082e1e7ac",
+    "application/single_app/functions_data_management.py::_record_backup_latest_item_state": "482ae25a9ba7eb503ce92230ea8deff73aed44b20a03156a9c2e1e58ca382f1b",
+    "application/single_app/functions_data_management.py::_record_backup_retention_cleanup_run": "30f38e8c99ccad7cb73dfdc78c6978a060e48cab9d01b3014b12e98f7063a228",
+    "application/single_app/functions_data_management.py::_renew_backup_source_lock": "12dfb63a9ff966669a5a2156bf932f081932aeff961f45ecc70570eb60a09385",
+    "application/single_app/functions_data_management.py::_renew_migration_destination_lock": "81bf9365d351ffc01faba9f130cd6a85e93e77a7f10788d1ae12f8c1a50ea99d",
+    "application/single_app/functions_data_management.py::_replace_job": "590017e10812e164d6ee1c26f18c5d3f250d164b7d03852935147050505090cf",
+    "application/single_app/functions_data_management.py::_save_data_management_job": "3f586ac62c55a007765fdd4df55adf90b53e014a890ee82d83020791531c80c2",
+    "application/single_app/functions_data_management.py::_source_blob_reference_exists_in_plan": "346c587331761ba33e58a84dbe5fd353ed709d5565163cfa51db13506dfdebbd",
+    "application/single_app/functions_data_management.py::_sync_backup_latest_item_state_from_manifest": "bd28ba76540e79b74a820114c180a15d96bb937373cfce615f9ff14e428046ca",
+    "application/single_app/functions_data_management.py::_target_cosmos_container_has_records": "885c1736596209c0daa0b3795e0b5e3da4c55c605fab5cafd35ad2c3a6fde94c",
+    "application/single_app/functions_data_management.py::_validate_mirror_deletion_candidate": "941279243f68a8950b5f30589e159bf6ed9eb2832d768940ce50e45ec67f0b59",
+    "application/single_app/functions_data_management.py::_write_backup_manifest_batch": "ff4c3064014b32180a84b947480b05df6643ed5b760ed975a532ab15b031dde6",
+    "application/single_app/functions_data_management.py::_write_migration_manifest_batch": "5565c984d3bb411086ba751ec16809c9d173823a51475bba14cfcc574a582731",
+    "application/single_app/functions_data_management.py::_write_mirror_deletion_candidate_batch": "ef22fc51e05b1b74dfe5cdb6721b41e17d0c819a8f5193bb6e188139568298c1",
+    "application/single_app/functions_data_management.py::create_data_management_job_item": "e0be6b2bcf237b2cb25c4947a025daf778769b4f747520941dcd23c0d2c2c5de",
+    "application/single_app/functions_data_management.py::create_data_management_migration_review_authorization": "6d2e0a821a8612a659c85cf165fb755e5ed3ad4dfaa506c4adc97b07800190fe",
+    "application/single_app/functions_data_management.py::create_data_management_restore_review_authorization": "db01c231bcf8a6f3f0b4e02c967ce323226ba07479abd0aefb3a440023abafe0",
+    "application/single_app/functions_data_management.py::generate_data_management_encryption_key": "c545da35303758a420cea9614626e5543835649386d5e15e463e5f2042021f7c",
+    "application/single_app/functions_data_management.py::get_data_management_cosmos_editor_document": "38afe15aff0ac42ae5ed42939ded9d2aaad638c5f1f610d677de7b85cb8da349",
+    "application/single_app/functions_data_management.py::get_data_management_job_items": "2055db4626b901a874ffd125715e26422cf361c8c94f9a56d9b44de708453416",
+    "application/single_app/functions_data_management.py::get_data_management_settings": "807b687134834517b295285843e7c58178745f3adaf36787c2c6a80378e40a16",
+    "application/single_app/functions_data_management.py::get_recoverable_data_management_jobs": "b2d4260889251d51c56e77b658aa762a5872ddb49345828ed449d63723d09294",
+    "application/single_app/functions_data_management.py::iter_data_management_migration_manifest_entries": "7a0eb2c5f545be7c114aabd26c90a1bd5a39171d8f845a88fc33615217a14688",
+    "application/single_app/functions_data_management.py::query_data_management_cosmos_editor_documents": "616be737c16c247f32cb105289985f9f33dbcfe1a0777128b868f4ca016c67c3",
+    "application/single_app/functions_data_management.py::queue_data_management_job": "7e3d0ec6a5b4c57eea284f538d0a1b654bb9030038f71a28f6dc8be7e8f2b6f2",
+    "application/single_app/functions_data_management.py::release_data_management_migration_review_reservation": "a8feec289be328af32e90ec146c83bda64cb7d0f39364fae1bd54cd77861a40b",
+    "application/single_app/functions_data_management.py::release_data_management_restore_review_reservation": "26b61bb970fa9d3c1e7048aa24272b5e38b8519ed4a647b34f7c200ec9422f68",
+    "application/single_app/functions_data_management.py::resolve_data_management_migration_manifest_item": "cc65a7d3976da599ed4877fd5d1ffa2f1454fc4eae33f2771011067c56e8d997",
+    "application/single_app/functions_data_management.py::save_data_management_cosmos_editor_document": "4660dd64f267f66f59f368f9de602148f72c5f3aab69c3519dff8d39c9da7cc8",
+    "application/single_app/functions_data_management.py::update_data_management_settings": "3c233e9cf68df53ffba234acc28b0ceaa0b1fb290f7d679b559ec3b7d50e126f",
     "application/single_app/functions_data_management_search_write_fence.py::_create_or_read_gate": "ffb90b09341ccbf0e8d77e41f95af5cfcde74453d0ce59dd2a0f0404631a152b",
     "application/single_app/functions_data_management_search_write_fence.py::_read_gate": "fc002ccbcc7d8d55ebf8239165585470136c964b2f80bc8aca9281ec7b2e0c7d",
     "application/single_app/functions_data_management_search_write_fence.py::_read_target_migration_coordinator": "e2065d4aa4740f90bd3ea0650b11272d691d29245e2356171eb51b12d4973a50",
@@ -35518,9 +35679,9 @@
     "application/single_app/functions_group_actions.py::get_group_actions": "c304b320953d799d00c9252aac9f83171f8dd1e275dea131fc041cae4e48d39f",
     "application/single_app/functions_group_actions.py::save_group_action": "51125639ecbcc77796cddca58d99d97b709d2d9b6a0e5ee6392799e68770882c",
     "application/single_app/functions_group_directory.py::list_group_directory": "b0d06eeb2149eeb35988ab12fea36542801e22b1d017a9aeb201d53f6c64362d",
-    "application/single_app/functions_group_document_access.py::group_document_cleanup_allowed": "afc6589792bcb233ec956baa27137d22faed9af0c68e4ae3e062f5dda6387dab",
-    "application/single_app/functions_group_document_access.py::group_document_family_records": "5a85c37b870396df5d01d2721c1f4db8f68bd9ffc5a7cc87f8e6f16ff449ae45",
-    "application/single_app/functions_group_document_access.py::read_group_document_record": "e09bb1bcdd2179cb16cbc9eb1c7c3cab7c5dc4944ceb09e6560dca6aeb1f6f86",
+    "application/single_app/functions_group_document_access.py::group_document_cleanup_allowed": "69fbd83ac1c596972530eee67d329a3bffa8a4b9e03c8fa9ee93c22f7bc3a7ef",
+    "application/single_app/functions_group_document_access.py::group_document_family_records": "a1502797300a66a17e03e0ce1bb5f6ae28611634649886b4e34513544b81a711",
+    "application/single_app/functions_group_document_access.py::read_group_document_record": "0d6667f65f32ac3bfc45d27c9eefbb3211741a2b3777cc0713f9e303addfd61c",
     "application/single_app/functions_group_document_collaboration.py::_replace": "5928aeb0938d248fc8968416fb3b0cfa658f184204f716b72702c912c1bf6c9e",
     "application/single_app/functions_group_document_management.py::_current_owned_documents": "dcf4f5479b53d8d899adda7e9de741161af9c7e31f54a7cc8b8a71c004fd75bf",
     "application/single_app/functions_group_document_management.py::_patch_tag_definitions": "d07ec717cc5f88ea9b9253c2f6c304af8f361bbfde925eedcd2b223cbb9ba851",
@@ -35562,9 +35723,9 @@
     "application/single_app/functions_prompts.py::_read_prompt_from_container": "0da4805dd65c93d8a494f40cf8627747bcd8f44345636c3b46c75396fa3954ca",
     "application/single_app/functions_prompts.py::create_prompt_doc": "cca1769ccc0ab0a2ee49101d2a799eb9db495de8c904c81ae91df0a42c373d56",
     "application/single_app/functions_prompts.py::update_prompt_doc": "1c649ac2138430acabd55e7b0528ecc9509148b3ced7032f26fe1fb6a913f758",
-    "application/single_app/functions_public_document_access.py::public_document_cleanup_allowed": "2494f0127e8d5bd6b557ed0e034d676de927ba5ace9cfcbf89dce4e63d030da8",
-    "application/single_app/functions_public_document_access.py::public_document_family_records": "465dfe387c7a3fc5ed65f099ee51f56d745bae6b757acc52b13da93a3f60bd85",
-    "application/single_app/functions_public_document_access.py::read_public_document_record": "e1354a92b8ac16342903d523ae347a7cfb447805dc6fb0b55c68bde731252cc9",
+    "application/single_app/functions_public_document_access.py::public_document_cleanup_allowed": "cf4ed4822e238a955b6daa638716876c47278cdee9d216cc0f37316f5df92be1",
+    "application/single_app/functions_public_document_access.py::public_document_family_records": "50d55b3555eb13488c5105d07d36702a4233fa30e20411f74d055bcc5ff03991",
+    "application/single_app/functions_public_document_access.py::read_public_document_record": "e1780bf62e858f644df1becea6ff14d40fb33838b2968f4989853aacd5fc8eb1",
     "application/single_app/functions_public_document_collaboration.py::_replace": "e582fc72368fc706d90fd0b022142370bbfc268d60a84573077b9ef4a1e8703c",
     "application/single_app/functions_public_document_management.py::_current_owned_documents": "0ca80e7e8f38e66b3069a4d642ccfada6900cc221623f06c72f0ae2727b8a8b4",
     "application/single_app/functions_public_document_management.py::_patch_tag_definitions": "a579e47d9e5185eddf692f2f093d84f9705f0973f1a01c73b72d81c900f00ddf",
@@ -35607,7 +35768,7 @@
     "application/single_app/functions_workflow_result_followup.py::_latest_thread_id": "230e0a4f0f18101155c5d5108211f1ed4b46cc9428eb657ed6e7954299895660",
     "application/single_app/functions_workflow_result_reader.py::_point_read": "8e5fef329d00bf47ee25d58a8c494ca44ee2f936042e986548a0ee9110b6f19c",
     "application/single_app/functions_workflow_result_reader.py::_task_rows": "36048a3df4909105e3a76e8f18a865be3397c50a7e5271178a5e5acb07a885a3",
-    "application/single_app/route_backend_content_screening.py::register_route_backend_content_screening.content_screening_update_configuration": "5e28a46d1592f13669c6eee30e048d1892f8677980b123d419b42414d4243a05",
+    "application/single_app/route_backend_content_screening.py::register_route_backend_content_screening.content_screening_update_configuration": "81a8a5f600582595b31feadaac20cb52073b7a37b1aaa66af9d645c2c18809b1",
     "application/single_app/route_backend_feedback.py::_apply_feedback_review_update": "273fc3b2a0624808677be6f1103785dcd2394425215e616c57e1ab9f9ff5515a",
     "application/single_app/route_backend_feedback.py::_archive_feedback": "b8c42b133f3eed4de8efca54aff5dc507fe5c898c4361ca2a73793e182724ed5",
     "application/single_app/route_backend_feedback.py::_authorize_feedback_conversation": "822c6c4b686e29febec574f304e20f7e2aadce6519ec99cb3c25802333c06f7b",

@@ -1,13 +1,19 @@
 # test_content_screening_policy.py
 """
 Functional tests for mandatory content-screening policy composition.
-Version: 0.261.114
+Version: 1.0.151
+Runs with Content Screening active (withheld from 1.0) from: 1.0.151
 Implemented in: 0.261.106
 Enabled-empty policies implemented in: 0.261.114
 
 Validate explicit opt-in, strict configuration bounds, approved model selection,
 stable policy fingerprints, and non-sensitive baseline summaries for issue #1476.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import json
 import sys

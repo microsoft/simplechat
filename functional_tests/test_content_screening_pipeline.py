@@ -1,7 +1,8 @@
 # test_content_screening_pipeline.py
 """
 Functional integration tests for workspace admission and reviewed publication.
-Version: 0.261.505
+Version: 1.0.151
+Runs with Content Screening active (withheld from 1.0) from: 1.0.151
 Implemented in: 0.261.106
 The exec namespace carries ONENOTE_EXTENSIONS, which the upload path reads from 0.261.189: 0.261.189
 Enabled-empty upload admission implemented in: 0.261.114
@@ -12,6 +13,11 @@ Native template intake namespace updated in: 0.261.321
 Runs the real durable job, scanner, repository, private storage, TXT extraction,
 and publication services against fake Azure boundaries. No live data is used.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy
@@ -276,6 +282,7 @@ def pipeline(monkeypatch):
         "begin_publication_processing": begin_publication_processing,
         "finish_publication_processing": finish_publication_processing,
         "SCREENING_FIELD": SCREENING_FIELD, "DocumentHeldError": DocumentHeldError,
+        "screening_active": lambda: True,
         "is_publication": is_publication, "subject_from_document": service.subject_from_document,
         "cosmos_user_documents_container": containers["personal"],
         "cosmos_group_documents_container": containers["group"],

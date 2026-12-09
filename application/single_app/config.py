@@ -36,6 +36,7 @@ import glob
 import jwt
 import pandas
 from blob_container_readiness import APPLICATION_BLOB_CONTAINERS
+from content_screening.contracts import screening_active
 from functions_latest_features_nav import is_development_env_enabled
 from functions_appinsights import log_event
 from functions_cosmos_container_provisioning import (
@@ -108,7 +109,7 @@ EXECUTOR_TYPE = 'thread'
 EXECUTOR_MAX_WORKERS = 30
 CHAT_STREAM_EXECUTOR_MAX_WORKERS = max(8, int(os.getenv('SIMPLECHAT_CHAT_STREAM_WORKERS', '32') or '32'))
 SESSION_TYPE = 'filesystem'
-VERSION = "1.0.142"
+VERSION = "1.0.151"
 IS_DEVELOPMENT = is_development_env_enabled()
 
 # Opt-out for deployments where App Service Easy Auth is active but the platform
@@ -915,9 +916,14 @@ cosmos_document_access_index_container = cosmos_database.create_container_if_not
 )
 
 cosmos_content_screening_container_name = "content_screening"
-cosmos_content_screening_container = cosmos_database.create_container_if_not_exists(
-    id=cosmos_content_screening_container_name,
-    partition_key=PartitionKey(path="/partition_key")
+# Content Screening is withheld from 1.0: its container is neither created nor
+# opened. The one-time release cleanup reaches an existing one by name.
+cosmos_content_screening_container = (
+    cosmos_database.create_container_if_not_exists(
+        id=cosmos_content_screening_container_name,
+        partition_key=PartitionKey(path="/partition_key")
+    )
+    if screening_active() else None
 )
 
 cosmos_key_vault_secret_reminders_container_name = "key_vault_secret_reminders"

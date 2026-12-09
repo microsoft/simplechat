@@ -1,12 +1,18 @@
 # test_content_screening_contracts.py
 """
 Functional tests for revision-bound content screening contracts.
-Version: 0.261.106
+Version: 1.0.151
+Runs with Content Screening active (withheld from 1.0) from: 1.0.151
 Implemented in: 0.261.106
 
 These tests validate canonical source identity, evidence offsets, and fail-closed
 availability without bootstrapping Flask or contacting Azure services.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import sys
 import unittest

@@ -61,7 +61,7 @@ From **0.261.287**, **Approval requests** in the V2 sidebar opens a full-page vi
 | **Microsoft 365** | Source-sharing, extended file analysis, and workflow Run as approvals. |
 | **Support data** | Administrator requests to release your whole personal-conversation snapshots. Only the actual owner can decide. From **0.261.428**. |
 | **Safety remediation** | Warn, suspend and block requests raised from safety violation reviews. Shown to the **Admin**, **ControlCenterAdmin** and **SafetyViolationAdmin** roles. From **0.261.298**. |
-| **Content screening** | Screened documents waiting for review. Shown only while content screening is turned on. |
+| **Content screening** | Screened documents waiting for review. Withheld from 1.0: upgrading removed these requests, and none are created. |
 | **Outgoing actions** | Emails and other Microsoft 365 actions waiting for you to send or cancel. |
 | **Waiting requests** | Saved chat requests paused for an approval or a sign-in, with **Resume** or connect-and-resume. |
 | **Agent templates** | Templates submitted for the shared gallery. Shown to admins only. |
@@ -131,6 +131,8 @@ When an approved suspension or block takes effect, the user sees an **Access res
 From **0.261.298**, denying a suspension or block request, or letting it expire after three days without a decision, unlocks the violation it was raised from, which then shows the outcome. The safety reviewer can choose another action or request it again from the violation.
 
 ## Review screened document content
+
+> **Withheld from 1.0:** Content Screening is not part of the 1.0 release. Upgrading to 1.0 released every held document and removed its review requests, and content review is not available. This section describes the capability for when it returns.
 
 Content-screening requests use a dedicated evidence and remediation workflow rather than the generic **Approve & Execute** action. The whole document stays unavailable until its complete scan and required review are resolved.
 

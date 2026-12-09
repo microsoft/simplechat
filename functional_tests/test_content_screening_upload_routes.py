@@ -1,12 +1,18 @@
 # test_content_screening_upload_routes.py
 """
 Behavioral tests for private upload staging before ordinary executor submission.
-Version: 0.261.106
+Version: 1.0.151
+Runs with Content Screening active (withheld from 1.0) from: 1.0.151
 Implemented in: 0.261.106
 
 Executes the real create/update/prepare/submit blocks and their error handlers.
 All storage, filesystem, executor, and telemetry operations are injected fakes.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 from copy import deepcopy

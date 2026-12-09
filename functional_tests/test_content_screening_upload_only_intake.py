@@ -1,7 +1,8 @@
 # test_content_screening_upload_only_intake.py
 """
 Functional tests for upload-only content screening intake.
-Version: 0.261.347
+Version: 1.0.151
+Runs with Content Screening active (withheld from 1.0) from: 1.0.151
 Implemented in: 0.261.230
 Model-generated metadata reaches the search chunks through the background search sync: 0.261.268
 
@@ -16,6 +17,11 @@ Runs the real create_document, update_document, metadata extraction, upload disp
 generated-upload, scan-job, publication and document-guard code against in-memory
 stores. No Azure resources, models or application startup are used.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 from copy import deepcopy
