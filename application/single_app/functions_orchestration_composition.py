@@ -1,7 +1,7 @@
 # functions_orchestration_composition.py
 """Explicit content preparation from named authorized result readers.
 
-Version: 1.0.132
+Version: 1.0.145
 Qualified preparation-only calculation answers added in: 0.261.446
 Proposed workflows reach the answer and its check as what their cards show in: 1.0.10
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
@@ -9,6 +9,7 @@ Charts drawn upstream reach the model as their placement tokens in: 0.261.293
 Every claim-check finding returns to the answer step, with its reply as {"candidate": text}, in: 1.0.51
 An answer stating a gap is held only when gathering could fill it, and the claim check is given
 the turn's own context and the server's citation markers, in: 1.0.132
+The planner decides about a gap another gather could fill, while the answer waits, in: 1.0.145
 No retrieval, file-format inference, upload, publication, or implicit sibling inputs.
 
 Answer-writing steps receive saved memory, the resolved conversation references, the
@@ -31,6 +32,7 @@ import hashlib
 import json
 import logging
 import re
+import time
 from copy import deepcopy
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -47,6 +49,10 @@ from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE, normalize_in
 from functions_claim_check import TURN_PIECE
 from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
 from functions_document_citations import build_inline_citation_marker
+from functions_gap_loop import (
+    GAP_DECISION_UNAVAILABLE, GAP_GATHER, GAP_NO_NEW_EVIDENCE, GAP_OUTCOMES, gap_closure, gap_decision,
+    information_gaps, returned_new_evidence,
+)
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_mixed_source_orchestration import MixedSourceCancellationError
 from functions_orchestration_context import (
@@ -744,8 +750,10 @@ def _difference_count(report):
 # ``setting_off``, ``not_followed``, ``not_first_attempt``, ``no_rounds``, ``acting_step`` or
 # ``no_gather_step``), in place of the single ``attempt_not_admitted`` of 1.0.83. From 1.0.132 an
 # admitted attempt delivers it too when what would fill its gaps is not another gather
-# (``gap_not_held_reason``: ``nothing_new_to_gather``, ``person_only`` or
-# ``deliverable_made_by_its_step``).
+# (``gap_not_held_reason``: ``person_only`` or ``deliverable_made_by_its_step``). From 1.0.145 a
+# gap another gather could fill is the planner's decision, and an answer delivered on it names
+# the decision's outcome (functions_gap_loop.GAP_OUTCOMES); ``step_after_answer`` joins the
+# conditions of ``gather_again_decision``.
 GAP_NOT_HELD_NOT_THE_TURNS_ANSWER = 'not_the_turns_answer'
 GAP_NOT_HELD_RETAINED = 'retained_final_answer'
 # The gather-again decision on an answer that states a gap, as its report records it beside the
@@ -776,7 +784,8 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
     were analyses, and the record could not say so.
 
     From 1.0.132 the log names what would fill the gaps (``gap_kinds``), and an admitted attempt
-    gives the reason ``gap_not_held_reason`` found.
+    gives the reason ``gap_not_held_reason`` found. From 1.0.145 an admitted attempt with a gap
+    another gather could fill gives the planner's decision (``_gap_step``).
     """
     reason = reason or (
         GAP_NOT_HELD_NOT_THE_TURNS_ANSWER
@@ -806,6 +815,147 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
         },
     )
     return reason
+
+
+def _ask_about_gap(step, context, gaps, gathered, gap_round):
+    """The planner's decision about the gaps an answer states (from 1.0.145; functions_gap_loop).
+
+    Asked through the attempt's ``gap_decider``, which the server that follows the attempt
+    attaches. The time it takes is not the answer step's own: the step's budget waits for it
+    (``step_budget_paused``), and the run's deadline does not. A decider that is missing, raises
+    or answers out of vocabulary gives ``decision_unavailable``.
+    """
+    decider = getattr(context, 'gap_decider', None)
+    if not callable(decider):
+        return gap_decision(GAP_DECISION_UNAVAILABLE)
+    request = {
+        'step_id': step['step_id'], 'gaps': deepcopy(gaps), 'gathered': deepcopy(gathered),
+        'round': int(gap_round.get('round') or 0) + 1 if isinstance(gap_round, dict) else 1,
+        'earlier': deepcopy(gap_round) if isinstance(gap_round, dict) else None,
+    }
+    started = time.monotonic()
+    try:
+        decision = decider(request)
+    except Exception as error:
+        log_event(
+            '[ORCHESTRATION_EXECUTOR] The planner could not be asked about a gap the answer states.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(
+                    run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                    turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+                ),
+                'stage': 'gap_loop', 'error_type': type(error).__name__,
+            },
+        )
+        decision = None
+    finally:
+        paused = getattr(context, 'step_budget_paused', None)
+        if isinstance(paused, list) and paused and isinstance(paused[0], (int, float)):
+            paused[0] += time.monotonic() - started
+    if not isinstance(decision, dict) or decision.get('outcome') not in GAP_OUTCOMES:
+        return gap_decision(GAP_DECISION_UNAVAILABLE)
+    return decision
+
+
+def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps):
+    """The gap loop at the answer step (from 1.0.145; functions_gap_loop). The held result, or None.
+
+    An attempt that runs a round of the loop first records, on the report, whether the gaps
+    that round set out to fill closed (``gap_closure``). Then, for an answer that states a gap:
+
+    - not admitted to hold it (``gather_again_decision``), or a gap no gather fills
+      (``person_only``, ``deliverable_made_by_its_step``): delivered now, as before;
+    - a later round whose gather returned nothing no earlier gather of the turn returned:
+      delivered now (``no_new_evidence``);
+    - otherwise the planner decides (``_ask_about_gap``). Its plan that gathers again, accepted
+      and saved on the run by the decider, holds the answer for the next attempt; any other
+      outcome delivers it now and is the reason its record names.
+
+    Before 1.0.145 the server decided instead: it held the answer while a selected document or
+    a web capability was left unused, and the planner was asked only after the attempt ended.
+    """
+    final = step['step_id'] == getattr(context, 'completeness_final_step', None)
+    gap_round = getattr(context, 'gap_round', None) if final else None
+    trace = workflow_log_context(
+        run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+        turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+    )
+    if isinstance(gap_round, dict):
+        closure = gap_closure(gap_round, state.get('requirements'))
+        report['gap_closure'] = {'round': gap_round.get('round'), 'gaps': closure}
+        log_event(
+            '[ORCHESTRATION_EXECUTOR] A round of the gap loop was checked.',
+            extra={
+                **trace, 'stage': 'gap_loop', 'gap_round': gap_round.get('round'),
+                **{
+                    f'gap_{outcome}_count': sum(1 for item in closure if item['outcome'] == outcome)
+                    for outcome in ('closed', 'open', 'not_checked')
+                },
+                'stated_gap_requirement_count': len(stated_gaps or ()),
+            },
+        )
+    if not stated_gaps:
+        return None
+    reason = gap_not_held_reason(stated_gaps) if answer_is_held(context, step) else None
+    if not answer_is_held(context, step) or reason is not None:
+        _gap_not_held(
+            step, context, state, report, stated_gaps, delivered_with_gaps=delivered_with_gaps, reason=reason,
+        )
+        return None
+    gaps = information_gaps(stated_gaps)
+    gathered = getattr(context, 'gather_evidence', None)
+    gathered = gathered if isinstance(gathered, dict) else {}
+    if isinstance(gap_round, dict) and not returned_new_evidence(gap_round, gathered):
+        decision = gap_decision(GAP_NO_NEW_EVIDENCE)
+    else:
+        decision = _ask_about_gap(step, context, gaps, gathered, gap_round)
+    # The decision, as the run keeps it with the step: codes and counts.
+    report['gap_decision'] = {
+        'outcome': decision['outcome'],
+        'round': int(gap_round.get('round') or 0) + 1 if isinstance(gap_round, dict) else 1,
+        **{name: decision[name] for name in ('reason', 'code', 'rule') if isinstance(decision.get(name), str)},
+        **({'gather_step_count': len(decision['gather_step_ids'])}
+           if isinstance(decision.get('gather_step_ids'), list) else {}),
+        **({'needs_approval': True} if decision.get('needs_approval') is True else {}),
+    }
+    if decision['outcome'] != GAP_GATHER:
+        _gap_not_held(
+            step, context, state, report, stated_gaps, delivered_with_gaps=delivered_with_gaps,
+            reason=decision['outcome'],
+        )
+        return None
+    # The planner's plan that gathers again is saved on the run, and the next attempt runs it.
+    # The answer is kept with its check, so an attempt that does not run that plan delivers it
+    # from the saved check without another model call (0.261.555).
+    failure = build_failure(ANSWER_STATES_GAP_CODE)
+    report['gather_again'] = GATHER_AGAIN_HELD
+    ledger_of(context).append(
+        'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
+        capability_id=step['capability_id'], code=ANSWER_STATES_GAP_CODE, count=len(stated_gaps),
+        outcome=GATHER_AGAIN_HELD, round=report['gap_decision']['round'],
+    )
+    log_event(
+        '[ORCHESTRATION_EXECUTOR] Answer held: the planner\'s plan gathers again for the gap it states.',
+        extra={
+            **trace, 'stage': 'gather_again', 'failure_code': failure['code'],
+            'stated_gap_requirement_count': len(stated_gaps), 'information_gap_count': len(gaps),
+            'gap_kinds': _gap_kinds(stated_gaps), 'gap_round': report['gap_decision']['round'],
+            'gather_step_count': report['gap_decision'].get('gather_step_count'),
+            'needs_approval': report['gap_decision'].get('needs_approval', False),
+            'requirement_count': len(report.get('requirements') or ()),
+            'check_status': state.get('status'),
+            'unmet_requirement_count': sum(
+                1 for item in report.get('requirements') or () if item.get('status') != 'satisfied'
+            ),
+            'corrections': state.get('corrections'), 'checks': state.get('checks'),
+        },
+    )
+    result = build_step_result(
+        status=STEP_STATUS_FAILED, failure=failure, summary=failure['message'], error=failure['message'],
+    )
+    result['task_completeness'] = report
+    result['observation'] = {'preparation_status': report.get('preparation_status')}
+    return result
 
 
 def _turn_context_piece(context):
@@ -2209,71 +2359,18 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 result['observation'] = {'preparation_status': completeness_report.get('preparation_status')}
                 return result
             stated_gaps = stated_gap_requirements(completeness_state)
-            # What would fill each gap decides whether an admitted attempt holds the answer
-            # (from 1.0.132): only a gap a source could fill, and only while there is something
-            # this attempt did not read. Any other is delivered now with the gap stated.
-            gap_reason = gap_not_held_reason(
-                stated_gaps, getattr(context, 'gather_again_new', None),
-            ) if stated_gaps and answer_is_held(context, step) else None
-            if stated_gaps and answer_is_held(context, step) and gap_reason is None:
-                # The answer may be delivered as it stands, and its check says it met a
-                # requirement by stating that what was gathered does not hold it (from
-                # 0.261.555). The answer is kept with its check and the attempt ends here, so the
-                # planner can be asked for a plan that gathers more. If none follows, the next
-                # attempt delivers this answer as it stands, from the saved check, without
-                # another model call. From 1.0.83 that includes an answer delivered with what
-                # the check could not confirm or a difference stated: before, the hold came
-                # after that exit and such an answer never gathered again (run 18A: FDA-10).
-                failure = build_failure(ANSWER_STATES_GAP_CODE)
-                # The decision is on the report the run keeps with the step (from 1.0.96), with
-                # what the attempt did not read, which the plan that follows must read (from
-                # 1.0.132; functions_orchestration_plan_successor.PlanRevision.require_gather).
-                completeness_report['gather_again'] = GATHER_AGAIN_HELD
-                completeness_report['gather_again_new'] = deepcopy(context.gather_again_new)
-                ledger_of(context).append(
-                    'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
-                    capability_id=step['capability_id'], code=ANSWER_STATES_GAP_CODE, count=len(stated_gaps),
-                    outcome=GATHER_AGAIN_HELD,
-                )
-                log_event(
-                    '[ORCHESTRATION_EXECUTOR] Answer held: its check says it states a gap in what was gathered.',
-                    extra={
-                        **workflow_log_context(
-                            run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
-                            turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
-                        ),
-                        'stage': 'gather_again', 'failure_code': failure['code'],
-                        'stated_gap_requirement_count': len(stated_gaps),
-                        # What would fill the gaps, and how much there is to read that this
-                        # attempt did not (from 1.0.132). Closed codes and counts.
-                        'gap_kinds': _gap_kinds(stated_gaps),
-                        'unread_source_count': len(context.gather_again_new.get('unread_sources') or ()),
-                        'unused_capability_count': len(
-                            context.gather_again_new.get('unused_capabilities') or (),
-                        ),
-                        'requirement_count': len(completeness_report.get('requirements') or ()),
-                        # Whether the check passed or left what the answer is delivered with
-                        # (from 1.0.83), and how many requirements it left unmet.
-                        'check_status': completeness_state.get('status'),
-                        'unmet_requirement_count': sum(
-                            1 for item in completeness_report.get('requirements') or ()
-                            if item.get('status') != 'satisfied'
-                        ),
-                        'corrections': completeness_state.get('corrections'),
-                        'checks': completeness_state.get('checks'),
-                    },
-                )
-                result = build_step_result(
-                    status=STEP_STATUS_FAILED, failure=failure, summary=failure['message'], error=failure['message'],
-                )
-                result['task_completeness'] = completeness_report
-                result['observation'] = {'preparation_status': completeness_report.get('preparation_status')}
-                return result
-            if stated_gaps:
-                _gap_not_held(
-                    step, context, completeness_state, completeness_report, stated_gaps,
-                    delivered_with_gaps=delivered_with_gaps, reason=gap_reason,
-                )
+            # An answer that states a gap in what was gathered is the gap loop's (from 0.261.555;
+            # from 1.0.145 the planner decides about a gap another gather could fill, while the
+            # answer waits). The answer is held only for the planner's plan that gathers again,
+            # and the attempt ends here. From 1.0.83 that includes an answer delivered with what
+            # the check could not confirm or a difference stated: before, the hold came after
+            # that exit and such an answer never gathered again (run 18A: FDA-10).
+            held = _gap_step(
+                step, context, completeness_state, completeness_report, stated_gaps,
+                delivered_with_gaps=delivered_with_gaps,
+            )
+            if held is not None:
+                return held
             if delivered_with_gaps:
                 completeness_report['delivered_with_gaps'] = True
                 log_event(
