@@ -36,11 +36,25 @@ groups:
       - title: Upgrade the application
         url: /deploy/manual/upgrading-the-application/
 
-  - title: Identity and networking
-    summary: Private endpoints, managed identities, and model endpoint access.
+  - title: Networking
+    summary: Run SimpleChat on private endpoints inside your network, or publish it through Front Door with a web application firewall.
     links:
-      - title: Enterprise networking
+      - title: Choose a network design
+        url: /deploy/networking/
+      - title: Deploy on private endpoints
+        url: /deploy/networking/private-endpoints/
+      - title: DNS for private deployments
+        url: /deploy/networking/dns/
+      - title: Publish through Front Door with a WAF
+        url: /deploy/networking/front-door/
+      - title: Network edge checklist
+        url: /deploy/networking/edge-checklist/
+      - title: Enterprise networking, step by step
         url: /guides/enterprise-networking/
+
+  - title: Identity
+    summary: Managed identities and model endpoint access.
+    links:
       - title: Use managed identity
         url: /guides/use-managed-identity/
       - title: Model endpoint identity

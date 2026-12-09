@@ -1,0 +1,33 @@
+{%- comment -%}
+diagrams/private-network.html: the virtual network a private deployment
+uses, its two subnets, and the private DNS zones linked to it. Styled by
+.dgm-vnet.
+{%- endcomment -%}
+<figure class="dgm dgm-vnet" aria-labelledby="dgm-vnet-caption">
+  <div class="dgm-entry"><i class="bi bi-people" aria-hidden="true"></i><span><strong>People on your network</strong><small>Reach SimpleChat's private endpoint</small></span></div>
+  <section class="dgm-zone">
+    <p class="dgm-zone-title"><i class="bi bi-diagram-3" aria-hidden="true"></i> Virtual network <small>10.0.0.0/21 when the deployment creates it</small></p>
+    <div class="dgm-subnets">
+      <section class="dgm-zone is-sub">
+        <p class="dgm-zone-title">Private endpoint subnet <small>/24</small></p>
+        <ul class="dgm-tiles">
+          <li class="dgm-tile is-hub"><i class="bi bi-window-stack" aria-hidden="true"></i><span><strong>SimpleChat</strong><small>Inbound</small></span></li>
+          <li class="dgm-tile"><i class="bi bi-database" aria-hidden="true"></i><span><strong>Cosmos DB</strong></span></li>
+          <li class="dgm-tile"><i class="bi bi-search" aria-hidden="true"></i><span><strong>AI Search</strong></span></li>
+          <li class="dgm-tile"><i class="bi bi-archive" aria-hidden="true"></i><span><strong>Storage</strong></span></li>
+          <li class="dgm-tile"><i class="bi bi-cpu" aria-hidden="true"></i><span><strong>Models</strong></span></li>
+          <li class="dgm-tile"><i class="bi bi-safe" aria-hidden="true"></i><span><strong>Key Vault</strong></span></li>
+        </ul>
+      </section>
+      <div class="dgm-link" role="presentation"><span>Outbound calls</span></div>
+      <section class="dgm-zone is-sub">
+        <p class="dgm-zone-title">Integration subnet <small>/24, delegated to Microsoft.Web/serverFarms</small></p>
+        <ul class="dgm-tiles">
+          <li class="dgm-tile is-hub"><i class="bi bi-arrow-left-right" aria-hidden="true"></i><span><strong>SimpleChat's outbound traffic</strong><small>To Azure services, and to your systems for actions, agents and File Sync</small></span></li>
+        </ul>
+      </section>
+    </div>
+  </section>
+  <div class="dgm-zone-foot"><i class="bi bi-journal-text" aria-hidden="true"></i><span><strong>Private DNS zones</strong>, one per service and linked to the virtual network, resolve each name to its private endpoint.</span></div>
+  <figcaption id="dgm-vnet-caption">A private deployment. Every service gets a private endpoint, SimpleChat calls them through VNet integration, and public access is turned off.</figcaption>
+</figure>

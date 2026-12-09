@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.143)**
+
+#### New Features
+
+*   **Documentation Adds A Security Section And A Networking Guide**
+    *   A new Security section explains how SimpleChat is secured, layer by layer, and what your organization owns. It covers sign-in and app roles, the roles the deployment gives the managed identity, App Service hardening, where data goes and what leaves your environment, and a troubleshooting table of symptoms security and network controls cause.
+    *   A Networking group in Deploy and operate covers choosing a network design, deploying on private endpoints, DNS for private deployments, publishing through Azure Front Door with a web application firewall, and a checklist for every proxy, gateway and firewall in front of the app.
+    *   Six new FAQ questions cover private endpoints, existing virtual networks, when Front Door is needed, nested groups and the app registration secret.
+    *   (Ref: `docs/security/`, `docs/deploy/networking/`, `docs/_data/nav/security.yml`, `docs/_data/nav_sections.yml`, `docs/_data/faq/security.yml`)
+
+#### User Interface Enhancements
+
+*   **Security And Network Pages Have Diagrams That Fit Phones**
+    *   Twelve diagrams show the network designs, sign-in, app roles and nested groups, the data boundary, the managed identity's roles, the private network, DNS resolution, the Front Door lock-down, the network edge, client certificates, and a troubleshooting decision tree.
+    *   They are drawn in HTML and CSS, so they stack on phones and follow the dark theme. Path diagrams come from one data file, so a new one needs no new markup.
+    *   The top bar fits all eight sections between 1200 and 1400 pixels wide.
+    *   (Ref: `docs/_includes/flow.html`, `docs/_data/diagrams.yml`, `docs/_includes/diagrams/`, `docs/assets/css/main.scss`)
+
 ### **(v1.0.140)**
 
 #### New Features

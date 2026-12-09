@@ -48,6 +48,13 @@
   summary: Run SimpleChat in your Azure subscription and keep it healthy.
   prefixes: [/deploy/, /reference/deploy/, /troubleshooting/]
 
+- id: security
+  title: Security
+  url: /security/
+  icon: bi-shield-lock
+  summary: How SimpleChat protects sign-in, data, and traffic, and what your organization configures.
+  prefixes: [/security/]
+
 - id: reference
   title: Reference
   url: /reference/

@@ -1,0 +1,84 @@
+# Questions about security and private networking.
+# Fields are described in rollout.yml.
+
+- id: run-fully-private
+  q: Can SimpleChat run entirely on private endpoints?
+  a: >-
+    Yes. Choose private networking when you deploy with azd, Bicep or the
+    PowerShell scripts. Every Azure service gets a private endpoint and private
+    DNS, the App Service reaches them through VNet integration, and people reach
+    the app through its own private endpoint. The default deployment uses public
+    endpoints.
+  links:
+    - { title: "Deploy on private endpoints", url: /deploy/networking/private-endpoints/ }
+    - { title: "Choose a network design", url: /deploy/networking/ }
+  pages:
+    - /deploy/networking/
+    - /deploy/networking/private-endpoints/
+    - /security/
+
+- id: existing-vnet
+  q: Can I deploy into a virtual network my network team already manages?
+  a: >-
+    Yes. Give the deployment the virtual network's resource ID and two subnets
+    you created: one delegated to `Microsoft.Web/serverFarms` for App Service
+    VNet integration, and one for private endpoints. The network can be in
+    another resource group or subscription. You can also reuse your own private
+    DNS zones.
+  links:
+    - { title: "Deploy on private endpoints", url: /deploy/networking/private-endpoints/ }
+  pages:
+    - /deploy/networking/private-endpoints/
+
+- id: need-front-door
+  q: Do I need Azure Front Door?
+  a: >-
+    Only when people outside your network need to reach SimpleChat. If everyone
+    is on your network or VPN, people can reach the App Service's private
+    endpoint directly. If policy requires a web application firewall for an
+    internal app, use Application Gateway with a WAF instead.
+  links:
+    - { title: "Choose a network design", url: /deploy/networking/ }
+    - { title: "Publish through Front Door with a WAF", url: /deploy/networking/front-door/ }
+  pages:
+    - /deploy/networking/
+    - /deploy/networking/front-door/
+
+- id: new-service-403
+  q: Why does a model I just added return 403 about virtual network or firewall rules?
+  a: >-
+    In a private deployment, every service SimpleChat calls needs its own
+    private endpoint and DNS record. A model resource added after deployment,
+    such as a new Foundry resource, doesn't have one yet, so its firewall
+    refuses SimpleChat. Add the private endpoint and DNS record, then fetch the
+    models again.
+  links:
+    - { title: "Services you add later", url: "/deploy/networking/private-endpoints/#services-you-add-later" }
+  pages:
+    - /deploy/networking/private-endpoints/
+    - /security/troubleshooting/
+
+- id: nested-groups
+  q: Why can't someone in a nested group sign in?
+  a: >-
+    An app role assigned to a group reaches only that group's direct members,
+    not members of groups nested inside it. Add the people, or the nested
+    group's members, to the assigned group directly.
+  links:
+    - { title: "Identity and access", url: /security/identity-and-access/ }
+  pages:
+    - /security/identity-and-access/
+    - /security/troubleshooting/
+
+- id: secret-with-managed-identity
+  q: If every service uses managed identity, do I still need the app registration's secret?
+  a: >-
+    Yes. Managed identity covers SimpleChat's calls to Azure services. The app
+    registration's secret is how SimpleChat signs people in with Microsoft
+    Entra ID, so it stays required.
+  links:
+    - { title: "Identity and access", url: /security/identity-and-access/ }
+    - { title: "Managed identity and roles", url: /security/managed-identity-and-roles/ }
+  pages:
+    - /security/identity-and-access/
+    - /security/managed-identity-and-roles/

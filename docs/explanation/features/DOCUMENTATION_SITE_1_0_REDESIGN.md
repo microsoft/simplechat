@@ -4,7 +4,7 @@
 
 The documentation site at <https://microsoft.github.io/simplechat/> now has one
 page shell, one navigation model, and one frame for every image, so each page
-looks and works the same way. It adds Scenarios and Community sections, videos
+looks and works the same way. It adds Scenarios, Security and Community sections, videos
 from the SimpleChat YouTube channel, a FAQ that answers each question in the
 same words wherever it appears, and a drawn architecture diagram.
 
@@ -71,7 +71,7 @@ it:
 
 | File | Holds |
 | --- | --- |
-| `_data/nav_sections.yml` | The seven sections in top-bar order: Get started, Use, Scenarios, Administer, Deploy and operate, Reference, Community. Each has a title, landing URL, icon, summary, and URL prefixes |
+| `_data/nav_sections.yml` | The eight sections in top-bar order: Get started, Use, Scenarios, Administer, Deploy and operate, Security, Reference, Community. Each has a title, landing URL, icon, summary, and URL prefixes |
 | `_data/nav/<id>.yml` | One file per section: its groups and links (23 groups, 137 links). Work on one section never edits another section's file |
 | `_includes/nav-lookup.html` | Finds a page's section, group, and link: an exact URL match wins, then the longest `match` prefix, then the longest section prefix. A page can also set `nav_section` |
 
@@ -127,13 +127,34 @@ SVG wire layer, styled by `main.scss` in light and dark themes.
 `/explanation/architecture/` and the home page. On phones it scrolls sideways
 inside its frame.
 
+### Security, networking, and diagrams
+
+The Security section (`docs/security/`) covers identity and app roles, managed
+identity and the roles the deployment assigns, App Service hardening, data flow
+and privacy, and troubleshooting. A Networking group in Deploy and operate
+(`docs/deploy/networking/`) covers choosing a network design, private
+endpoints, DNS, Front Door with a WAF, and a checklist for everything in front
+of the app.
+
+Their diagrams are HTML and CSS, so they reflow on phones and follow the light
+and dark themes:
+
+| File | Draws |
+| --- | --- |
+| `_includes/flow.html` with `_data/diagrams.yml` | Any path a request or a person follows: network designs, sign-in, security layers, DNS resolution, the Front Door lock-down, the network edge, mutual TLS. Steps can be marked as a control (`edge`), allowed (`ok`) or refused (`blocked`); a row with a refused step is drawn as the path to avoid. Add a flow by adding an entry to `diagrams.yml` |
+| `_includes/diagrams/data-boundary.html` | What stays in your Azure environment and what leaves it when an admin turns a capability on |
+| `_includes/diagrams/role-map.html`, `nested-groups.html` | Security groups to app roles, and why nested group members get no role |
+| `_includes/diagrams/identity-fanout.html` | The roles the App Service managed identity holds |
+| `_includes/diagrams/private-network.html` | The virtual network, its two subnets, and private DNS |
+| `_includes/diagrams/troubleshoot-tree.html` | Three questions that place a failure in a layer |
+
 ### File structure
 
 ```
 docs/
   _config.yml                      titles_from_headings.strip_title
   _data/
-    nav_sections.yml               The seven sections
+    nav_sections.yml               The eight sections
     nav/<section>.yml              Each section's groups and links
     videos.yml                     Published videos and the pages that show them
     video_slots.yml                Videos still needed (maintainers only)
@@ -141,15 +162,18 @@ docs/
     scenarios.yml                  Outcomes and the pages that reach them
     faq_topics.yml                 FAQ topics in page order
     faq/<topic>.yml                Questions per topic
+    diagrams.yml                   Flow diagrams for flow.html
   _includes/
     topbar.html, sidenav.html, site-footer.html
     nav-lookup.html                Section, group, and link for a URL
     video-card.html, page-videos.html
     faq-item.html, page-faq.html
     arch-diagram.html, architecture-figure.html
+    flow.html                      A flow diagram from diagrams.yml
+    diagrams/                      Security and network diagrams
   _layouts/
     default.html, page.html, wide.html, home.html, hub.html
-  start/, use/, scenarios/, deploy/, reference/, community/
+  start/, use/, scenarios/, deploy/, security/, reference/, community/
                                    Section landing pages
 scripts/
   build_docs_media_worklist.py     Writes media_worklist.yml
