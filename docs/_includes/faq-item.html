@@ -1,0 +1,38 @@
+{%- comment -%}
+faq-item.html: one question and its answer.
+    {% include faq-item.html item=item heading="h3" %}   (FAQ page: a linkable heading)
+    {% include faq-item.html item=item fold=true %}       (other pages: a fold-out)
+{%- endcomment -%}
+{%- assign item = include.item -%}
+{%- capture faq_answer -%}
+    {{ item.a | markdownify }}
+    {%- if item.image -%}
+    {%- assign faq_image_path = '/images/' | append: item.image -%}
+    {%- assign faq_image = site.static_files | where: 'path', faq_image_path | first -%}
+    {%- if faq_image -%}
+    <figure class="docs-figure docs-media">
+        <button type="button" class="docs-media-zoom" data-docs-media-zoom="true" data-docs-media-src="{{ faq_image_path | relative_url }}" data-docs-media-alt="{{ item.image_alt | escape }}" aria-label="Enlarge image: {{ item.image_alt | escape }}">
+            <img class="docs-media-image" src="{{ faq_image_path | relative_url }}" alt="{{ item.image_alt | escape }}" loading="lazy" decoding="async" />
+        </button>
+    </figure>
+    {%- endif -%}
+    {%- endif -%}
+    {%- if item.links and item.links.size > 0 -%}
+    <p class="docs-faq-links">
+        {%- for link in item.links -%}
+            <a href="{{ link.url | relative_url }}">{{ link.title }}</a>
+        {%- endfor -%}
+    </p>
+    {%- endif -%}
+{%- endcapture -%}
+{%- if include.fold -%}
+<details class="docs-faq-item">
+    <summary>{{ item.q }}</summary>
+    <div class="docs-faq-answer">{{ faq_answer }}</div>
+</details>
+{%- else -%}
+<div class="docs-faq-item docs-faq-item--open">
+    <h3 id="{{ item.id }}">{{ item.q }}</h3>
+    <div class="docs-faq-answer">{{ faq_answer }}</div>
+</div>
+{%- endif -%}

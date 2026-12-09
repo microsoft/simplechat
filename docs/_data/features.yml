@@ -31,7 +31,6 @@ model-routing:
         profiles; it does not discover arbitrary endpoints or approve the plan.
         Endpoint access, model capability, cost, and plan approval remain separate
         decisions.
-      media_id: slide-model-routing
   default_state: "Mixed"
   admin_tab: ai-models
   setting_keys:
@@ -95,7 +94,6 @@ conversation-productivity:
         conversation reference supplies bounded context, not permission to read
         another person's chat. Sending work to another conversation is an
         intentional action, not an automatic consequence of opening it.
-      media_id: slide-conversation-reuse
   default_state: "Mixed"
   admin_tab: appearance
   setting_keys:
@@ -130,7 +128,6 @@ collaborative-conversations:
         into that shared context: private agents, credentials, and source access
         are not transferred to everyone who joins. Shared output and permission
         to open the original source are different things.
-      media_id: slide-collaborative-conversations
   default_state: "Enabled"
   admin_tab: workspaces
   setting_keys:
@@ -155,7 +152,6 @@ grounded-document-search:
         inspect the evidence actually returned. Public workspaces broaden
         visibility to signed-in application users; they are not anonymous
         websites, and a search selection does not grant access to new sources.
-      media_id: slide-workspace-scopes
   default_state: "Mixed"
   admin_tab: knowledge
   setting_keys:
@@ -181,7 +177,6 @@ source-history-summaries:
         continuity, not a verbatim transcript or a fresh check of the underlying
         documents. Return to the recorded messages and evidence when precise
         wording or provenance matters.
-      media_id: slide-conversation-reuse
   default_state: "Disabled"
   admin_tab: knowledge
   setting_keys:
@@ -204,7 +199,6 @@ enhanced-citations:
         format, retained content, and configured storage. A citation helps you
         review support for a claim; it is not proof that every conclusion is
         correct or that all relevant sources were considered.
-      media_id: slide-citations
   default_state: "Disabled"
   admin_tab: chat
   setting_keys:
@@ -229,7 +223,6 @@ chat-memory:
         interface separately. Review and remove retained memories when they no
         longer apply, and do not store secrets in them. Neither a memory nor a
         personal preference overrides organization policy or source permissions.
-      media_id: slide-memory-and-preferences
   default_state: "Enabled"
   admin_tab: chat
   setting_keys:
@@ -254,7 +247,6 @@ web-search:
         be sent to Bing through the configured search service. Review citations
         and dates, and keep sensitive workspace details out of a public-web
         query unless your policy permits them.
-      media_id: slide-external-research
   default_state: "Disabled"
   admin_tab: knowledge
   setting_keys:
@@ -285,7 +277,6 @@ url-access:
         deployment's destination and resource limits. A permitted page remains
         untrusted input, and the ability to fetch it is not an endorsement of
         its instructions or claims.
-      media_id: slide-external-research
   default_state: "Disabled"
   admin_tab: knowledge
   setting_keys:
@@ -310,7 +301,6 @@ deep-research:
         bounded trail. Read the resulting evidence and limitations: blocked,
         unavailable, or unvisited pages cannot support a claim of exhaustive
         research, and optional web tools do not inherit workspace trust.
-      media_id: slide-external-research
   default_state: "Mixed"
   admin_tab: knowledge
   setting_keys:
@@ -336,7 +326,6 @@ personal-workspace:
         the same material. If you deliberately share a conversation or its
         outputs, review what those outputs contain; personal source isolation
         does not make an already-shared answer private again.
-      media_id: slide-personal-workspace
   default_state: "Enabled"
   admin_tab: workspaces
   setting_keys:
@@ -360,14 +349,12 @@ group-workspaces:
         should maintain together, rather than copying personal collections.
         Prompts, agents, actions, and workflows still depend on their own
         availability and management permissions.
-      media_id: slide-group-workspaces
     - heading: "Review shared access without transferring ownership"
       text: >-
         File sharing can require the receiving group to approve an offered
         document before use. Accepting a shared reference is not ownership of
         the original: removal of that reference, deletion of the source, and
         redistribution are different operations with different permissions.
-      media_id: slide-file-sharing
   default_state: "Mixed"
   admin_tab: workspaces
   setting_keys:
@@ -395,7 +382,6 @@ public-workspaces:
         audience and use personal or group scope for material that should stay
         restricted. A public workspace does not bypass sign-in or turn the
         application into an internet publishing service.
-      media_id: slide-public-workspaces
   default_state: "Disabled"
   admin_tab: workspaces
   setting_keys:
@@ -417,7 +403,6 @@ file-sync:
         ingestion; the destination workspace governs who can use the imported
         copy. Check run outcomes and freshness rather than assuming a saved
         schedule proves the latest source changes were processed.
-      media_id: slide-file-sync
   default_state: "Mixed"
   admin_tab: knowledge
   setting_keys:
@@ -474,7 +459,6 @@ retention-policies:
         different needs; none is a substitute for the others. Archiving is not
         legal hold, and a backup configuration is not proof of a tested recovery.
         Review each scope before applying deletion or recovery operations.
-      media_id: slide-data-lifecycle
   default_state: "Disabled"
   admin_tab: backup-recovery
   setting_keys:
@@ -498,8 +482,7 @@ document-extraction:
         The route depends on file type and configured extraction services;
         audio, video, and richer visual extraction have separate prerequisites.
         Check processing results before expecting retrieval to find a file.
-        Chunk sizes are configurable, not a universal value in this illustration.
-      media_id: slide-feed-anything-get-knowledge
+        Chunk sizes are configurable.
   default_state: "Mixed"
   admin_tab: knowledge
   setting_keys:
@@ -524,7 +507,6 @@ document-metadata-and-classification:
         instead of treating them as authoritative records. Labels communicate
         handling expectations; they do not enforce permissions or replace
         workspace access checks and content-screening policy.
-      media_id: slide-document-classification
   default_state: "Disabled"
   admin_tab: knowledge
   setting_keys:
@@ -560,7 +542,6 @@ media-file-ingestion:
         extracted, not an assumption that the model watched every frame or heard
         every detail. Inspect processing outcomes and source previews, especially
         when names, timing, or transcription accuracy matter.
-      media_id: slide-feed-anything-get-knowledge
   default_state: "Disabled"
   admin_tab: knowledge
   setting_keys:
@@ -595,9 +576,7 @@ tabular-analysis:
         must supply its totals and grouped results. Distinguish a computed table
         from the model's explanation and from an actual exported file. Check
         source coverage, worksheet and table/range selection, validation notices, and limitations
-        before relying on the result. The illustrated data is synthetic, not a
-        benchmark or a capacity promise.
-      media_id: slide-tabular-analysis
+        before relying on the result.
     - heading: "Relate separate files without guessing the math"
       text: >-
         Orchestrate can match complete selected CSV and Excel datasets by explicit
@@ -644,7 +623,6 @@ document-compare:
         coverage or validation notices. A fluent overview does not prove that
         every change was found, and a spreadsheet is not interchangeable with
         a narrative document.
-      media_id: slide-analyze-and-compare
   default_state: "Follows Enhanced Citations"
   admin_tab: chat
   setting_keys:
@@ -668,7 +646,6 @@ image-generation:
         When a plan requests images inside a report or presentation, verify
         both the image outcome and the final file; a suggested image is not a
         generated asset or an embedded file.
-      media_id: slide-generated-deliverables
   default_state: "Disabled"
   admin_tab: ai-models
   setting_keys:
@@ -695,7 +672,6 @@ agents:
         metadata, not a promise of several selectable coordination modes.
         A chat plan invoking an agent or a tool is distinct from multi-agent
         coordination and still follows enabled capabilities and permissions.
-      media_id: slide-agents
   default_state: "Mixed"
   admin_tab: agents-actions
   setting_keys:
@@ -758,7 +734,6 @@ workflow-ai-assistant:
         not enable workflow access, save the definition, authorize Run as, or
         start a run. Confirm the chosen sources, required tools, and result
         destination before saving.
-      media_id: slide-workflows
   default_state: "Enabled"
   admin_tab: workflow
   setting_keys:
@@ -783,7 +758,6 @@ agent-action-ai-assistant:
         saving. Ask AI edits the unsaved draft and allows changes to be undone;
         it does not enter credentials, grant source access, or publish an agent
         merely because the proposal looks complete.
-      media_id: slide-agent-builder
   default_state: "Enabled"
   admin_tab: agents-actions
   setting_keys:
@@ -812,7 +786,6 @@ workflow-results-in-chat:
         saved result, or losing workflow/run access can make follow-up
         unavailable. Results delivery, alerts, and asking about a saved run
         remain separate choices.
-      media_id: slide-durable-workflows
   default_state: "Disabled"
   admin_tab: workflow
   setting_keys:
@@ -839,7 +812,6 @@ workflow-alert-sounds:
         not successful completion of the underlying task. Keep visible alerts
         useful when sounds are disabled, and use run history to investigate
         failures rather than treating a notification as the result itself.
-      media_id: slide-durable-workflows
   default_state: "Enabled"
   admin_tab: workflow
   setting_keys:
@@ -861,7 +833,6 @@ core-actions:
         actions are assigned, the identity they use, their destinations, and
         whether they can change data. Enabling agents does not grant every
         connector or authorize unrestricted outbound requests.
-      media_id: slide-approved-actions
     - heading: "Keep Microsoft 365 connection and action consent distinct"
       text: >-
         Microsoft 365 connectors have their own configuration and permissions;
@@ -869,7 +840,6 @@ core-actions:
         account, sharing data with a conversation, approving workflow Run as,
         and sending an outgoing action are separate decisions. The configured
         Teams experience is a personal tab, not a promise of a channel bot.
-      media_id: slide-microsoft-365-and-teams
   default_state: "Mixed"
   admin_tab: agents-actions
   setting_keys:
@@ -917,7 +887,6 @@ mcp-governance:
         intended people before enforcing it. Destination permission is not
         source authorization or consent to change external data; the connected
         identity and the operation's review requirements still apply.
-      media_id: slide-governance
   default_state: "Disabled"
   admin_tab: governance
   setting_keys:
@@ -942,7 +911,6 @@ content-safety:
         enabled, when replies become visible, and what happens if a check
         cannot run. A service being configured does not mean every file and
         every response was inspected.
-      media_id: slide-safety-and-screening
   default_state: "Disabled"
   admin_tab: security
   setting_keys:
@@ -968,7 +936,6 @@ content-screening:
         Reviewers should inspect the matched evidence and the configured
         failure behavior; neither screening nor Content Safety is an
         always-on guarantee for every data path.
-      media_id: slide-safety-and-screening
   default_state: "Disabled"
   admin_tab: security
   setting_keys:
@@ -1034,7 +1001,6 @@ feedback-and-archiving:
         This loop does not automatically retrain a model or change settings.
         Use the response's feedback controls for answer quality; the Support
         email-draft form is a separate route for contacting your support team.
-      media_id: slide-feedback
   default_state: "Mixed"
   admin_tab: help
   setting_keys:
@@ -1120,10 +1086,8 @@ logging-and-diagnostics:
         Application diagnostics can support reliability, usage, and security
         investigations. Application Insights, service diagnostics, and any
         organizational monitoring or SIEM destination need their applicable
-        configuration. The illustration is not a promise that every event is
-        logged or forwarded by default. Review data exposure, retention, cost,
+        configuration. Not every event is logged or forwarded by default. Review data exposure, retention, cost,
         and who can read the resulting logs.
-      media_id: slide-logging
   default_state: "Mixed"
   admin_tab: operations
   setting_keys:
@@ -1146,9 +1110,8 @@ scale-and-cache:
         Shared sessions and cache behavior must be configured before adding
         application instances. Cosmos DB throughput, AI Search capacity, model
         quotas, extraction services, and background work have their own limits.
-        Measure the constrained path and coordinate those resources; the slide
-        does not establish a universal user-count or throughput guarantee.
-      media_id: slide-scale
+        Measure the constrained path and coordinate those resources; there is no
+        universal user-count or throughput guarantee.
   default_state: "Mixed"
   admin_tab: scale
   setting_keys:
@@ -1212,7 +1175,6 @@ chat-orchestration:
         invocation is one possible step, not a new multi-agent runtime. A planned
         file is not delivered until rendering succeeds, and Auto model choice
         is distinct from automatic plan approval.
-      media_id: slide-orchestration
   default_state: "Disabled"
   admin_tab: orchestration
   setting_keys:
@@ -1247,7 +1209,6 @@ saved-prompts:
         including any values filled from knowledge, before sending. Editing the
         attachment changes this message rather than the saved original.
         A prompt supplies instructions; it does not grant source or tool access.
-      media_id: slide-saved-prompts
   guides:
     - title: "Use prompts in chat"
       url: /guides/use-prompts-in-chat/
@@ -1270,7 +1231,6 @@ workflows:
         schedules, and configured File Sync triggers serve different needs.
         Personal and group workflows are separately enabled and are both off by
         default; an authoring assistant being available does not enable execution.
-      media_id: slide-workflows
     - heading: "Make branches, data flow, and human decisions explicit"
       text: >-
         Structured workflows can declare branches, **For each / Collect** work,
@@ -1278,7 +1238,6 @@ workflows:
         tasks to the intended earlier outputs rather than assuming every prior
         answer is their input. Limits and validation still apply: a human approval
         cannot make missing evidence complete or repair invalid task output.
-      media_id: slide-workflow-logic
     - heading: "Recover carefully and distinguish results from notifications"
       text: >-
         Native V2 workflows retain progress for durable execution; older
@@ -1287,7 +1246,6 @@ workflows:
         external actions before retrying. Result conversations, configured
         alerts, and optional private-chat follow-up are separate outcomes;
         discussing a saved result does not refresh its original sources.
-      media_id: slide-durable-workflows
   default_state: "Disabled"
   admin_tab: workflow
   setting_keys:
@@ -1318,7 +1276,6 @@ document-analysis:
         verification or proof of exhaustiveness. **Ask about this analysis**
         discusses retained work without performing another source pass; request
         a new analysis when you need current documents checked again.
-      media_id: slide-analyze-and-compare
   guides:
     - title: "Read and discuss saved Analyze results"
       url: /guides/analyze-results/
@@ -1347,7 +1304,6 @@ generated-deliverables:
         format limitations. Charts, diagrams, and generated images have
         different prerequisites, and publishing a file to a workspace is a
         separate authorized operation.
-      media_id: slide-generated-deliverables
   guides:
     - title: "Create files with orchestration"
       url: /guides/create-files-with-orchestration/
@@ -1373,7 +1329,6 @@ workspace-scope-lock:
         document contents, replace current source authorization, or universally
         constrain web, Microsoft 365, API, and MCP tools; those destinations
         retain their own policies.
-      media_id: slide-workspace-scope-lock
   default_state: "Enforced"
   admin_tab: chat
   setting_keys:
@@ -1401,7 +1356,6 @@ conversation-details:
         A linked file does not prove every answer used it, and generating a
         summary is not a new source review. Available fields depend on what the
         conversation recorded.
-      media_id: slide-conversation-details
   reference:
     - title: "Conversation header and details controls"
       url: /reference/chat-controls/
@@ -1422,7 +1376,6 @@ message-details:
         distinct from successful results. Opening these panels does not rerun
         tools or reconstruct missing history. Processing information is not a
         model's hidden chain of thought or a guarantee of factual completeness.
-      media_id: slide-message-details
   reference:
     - title: "Reply sources and tool outcomes"
       url: /reference/chat-controls/#reply-sources-and-tool-outcomes-v2-interface

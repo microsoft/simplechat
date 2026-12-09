@@ -1,0 +1,79 @@
+# scenarios.yml
+#
+# Outcomes people want from SimpleChat, each pointing at the page that shows
+# how to get there. The Scenarios page lists every entry; entries with
+# `home: true` also show on the home page.
+#
+# A scenario page answers four questions in this order: what you will end up
+# with, what to set up first (and who sets it up), the steps, and prompts to
+# try. Write the goal the way a person would say it.
+#
+# Fields:
+#   id:       a short name
+#   goal:     the outcome, in the reader's words
+#   summary:  one sentence on how SimpleChat gets there
+#   uses:     the capabilities involved, as readers know them
+#   setup:    who has to set it up first: user, admin, or both
+#   url:      the page that walks through it
+#   icon:     a Bootstrap Icons class
+#   home:     true to show it on the home page
+
+- id: first-cited-answer
+  goal: Get answers that cite your own documents
+  summary: Deploy SimpleChat, turn on a workspace, upload a document, and ask a question whose answer cites it.
+  uses: [Workspaces, Document search]
+  setup: admin
+  url: /guides/getting-started/
+  icon: bi-quote
+  home: true
+
+- id: finished-file
+  goal: Turn a request into a finished file
+  summary: Describe the result you need, review the plan Orchestrate proposes, approve it, and download the file it makes.
+  uses: [Orchestrate]
+  setup: both
+  url: /guides/create-files-with-orchestration/
+  icon: bi-diagram-3
+  home: true
+
+- id: repeat-every-week
+  goal: Get the same briefing every week without asking again
+  summary: Save work that repeats as a workflow, give it a schedule, and read each run's result.
+  uses: [Workflows, Orchestrate]
+  setup: both
+  url: /guides/create-a-workflow/
+  icon: bi-calendar-week
+  home: true
+
+- id: policy-answers
+  goal: Answer HR, IT, and service desk questions from your own procedures
+  summary: Put process documents in a public workspace so everyone who signs in gets cited answers from the same source.
+  uses: [Public workspaces, Document search]
+  setup: admin
+  url: /explanation/scenarios/workspaces/
+  icon: bi-journal-text
+  home: true
+
+- id: servicenow-tickets
+  goal: Work with ServiceNow tickets from chat
+  summary: Connect an agent to ServiceNow with actions so it can handle incidents, search knowledge articles, and manage assets.
+  uses: [Agents, Actions]
+  setup: admin
+  url: /guides/servicenow/
+  icon: bi-ticket-detailed
+
+- id: database-questions
+  goal: Ask questions about a database in plain words
+  summary: Sample databases, agent instructions, and demo questions for software licensing, revenue variance, fraud analysis, and more.
+  uses: [Agents, Actions]
+  setup: admin
+  url: /explanation/scenarios/agents/
+  icon: bi-database
+
+- id: choose-for-rollout
+  goal: Decide which capabilities to turn on first
+  summary: What each capability is for, what it depends on, and what to check before you turn it on for more people.
+  uses: [Admin settings]
+  setup: admin
+  url: /explanation/feature_guidance/
+  icon: bi-toggles

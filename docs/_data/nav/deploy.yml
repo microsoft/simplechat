@@ -1,0 +1,67 @@
+# Deploy and operate: running SimpleChat in an Azure subscription.
+groups:
+  - title: Deploy
+    summary: Put SimpleChat in your subscription with the method you prefer.
+    links:
+      - title: Deploy SimpleChat as an administrator
+        url: /guides/admin-deploy-simplechat/
+      - title: Deployment methods
+        url: /reference/deploy/
+      - title: Azure Developer CLI
+        url: /reference/deploy/azd-cli_deploy/
+      - title: Bicep
+        url: /reference/deploy/bicep_deploy/
+      - title: Terraform
+        url: /reference/deploy/terraform_deploy/
+      - title: Azure CLI with PowerShell
+        url: /reference/deploy/azurecli_powershell_deploy/
+      - title: Manual deployment notes
+        url: /reference/deploy/manual_deploy/
+      - title: Special setup scenarios
+        url: /deploy/special-scenarios/
+
+  - title: Manual setup
+    summary: Every step, when you deploy without the scripts.
+    links:
+      - title: Manual setup overview
+        url: /setup_instructions_manual/
+      - title: Provision Azure resources
+        url: /deploy/manual/provision-azure-resources/
+      - title: Application-specific configuration
+        url: /deploy/manual/application-specific-configuration/
+      - title: Install and deploy the application code
+        url: /deploy/manual/installing-and-deploying-application-code/
+      - title: Run the application
+        url: /deploy/manual/running-the-application/
+      - title: Upgrade the application
+        url: /deploy/manual/upgrading-the-application/
+
+  - title: Identity and networking
+    summary: Private endpoints, managed identities, and model endpoint access.
+    links:
+      - title: Enterprise networking
+        url: /guides/enterprise-networking/
+      - title: Use managed identity
+        url: /guides/use-managed-identity/
+      - title: Model endpoint identity
+        url: /guides/model-endpoint-identity-setup/
+      - title: Azure Speech managed identity
+        url: /guides/azure-speech-managed-identity-setup/
+
+  - title: Operate and upgrade
+    summary: Keep it current, sized right, and healthy.
+    links:
+      - title: Update an existing deployment
+        url: /guides/admin-update-simplechat/
+      - title: Upgrade paths
+        url: /guides/upgrade-paths/
+      - title: Scale SimpleChat on Azure
+        url: /guides/scale-simplechat-on-azure/
+      - title: Run SimpleChat in production
+        url: /explanation/running_simplechat_azure_production/
+      - title: Docker customization
+        url: /guides/docker-customization/
+      - title: Troubleshooting
+        url: /troubleshooting/
+      - title: Run SimpleChat locally
+        url: /explanation/running_simplechat_locally/

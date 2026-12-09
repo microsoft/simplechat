@@ -10,20 +10,11 @@ redirect_from:
   - /admin/custom-pages/
 ---
 
-
-# Appearance settings
-
-## What this group controls
-
-Appearance controls the public-facing identity of SimpleChat: branding, landing copy, banners, user notices, terms, custom pages, and external navigation links.
-
 ## Why it matters
 
 These settings shape trust before a user asks a question. A wrong title, stale terms message, or unapproved external link can confuse users or move them outside approved support and compliance paths.
 
 {% include media.html src="admin-settings/general.png" alt="Screenshot of the Appearance group in Admin Settings." title="Appearance settings" %}
-
-{% include media.html type="video" title="Appearance settings walkthrough" poster="video-posters/admin-appearance.png" capture="Recording planned. Walk through each tab in the Appearance group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -57,7 +48,7 @@ The Appearance section belongs to the Branding tab. Use it with the adjacent set
 | --- | --- | --- | --- |
 | Available interfaces | Restricts everyone, including admins, to modern, classic, or both. When both are allowed, the account menu can switch interfaces. | Classic and modern | `ui_mode_policy`; implemented in 0.261.449 |
 | Default interface | Chooses the initial interface for accounts without an explicit preference when both interfaces are allowed. Saved user choices take precedence. | Modern | `ui_default_mode`; a missing modern bundle temporarily falls back to classic with a server warning |
-| Application Title | Provides displayed text that users see in the affected interface. | Simple Chat | `app_title` |
+| Application Title | Provides displayed text that users see in the affected interface. | SimpleChat | `app_title` |
 | Show Logo | Defines behavior for the related admin workflow; verify the affected feature after saving. | Off | `show_logo` |
 | Hide Application Title | Provides displayed text that users see in the affected interface. | Off | `hide_app_title` |
 | Main Page Logo Size | Defines behavior for the related admin workflow; verify the affected feature after saving. | 100 | `landing_page_logo_scale_percent` |

@@ -10,16 +10,9 @@ audience: user
 
 Public workspaces make selected documents and prompts available through a shared workspace surface. This guide selects a public workspace, browses documents, and uses filters, tags, and chat actions where your role permits.
 
-{% include media.html id="slide-public-workspaces" %}
-
 Here, **public** means visible to signed-in SimpleChat users, not an
 anonymous website. The management roster controls who can curate the
 workspace; readers do not need to join that roster to use its published content.
-
-{% include media.html type="video"
-                      title="Use public workspaces walkthrough"
-                      poster="video-posters/guide-use-public-workspaces.png"
-                      capture="Recording planned. Show use public workspaces end to end and explain why this task helps a user." %}
 
 ## Why you would use this
 

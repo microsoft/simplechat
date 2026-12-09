@@ -1,14 +1,8 @@
 ---
 layout: showcase-page
-title: "Running Simple Chat Locally"
+title: "Running SimpleChat locally"
 permalink: /explanation/running_simplechat_locally/
-menubar: docs_menu
-accent: blue
-eyebrow: "Explanation"
 description: "Use the repo-local Python 3.12 environment and the Flask debug loop for everyday development, then move to Linux-compatible runtimes only when Gunicorn validation matters."
-hero_icons: ["bi-laptop", "bi-terminal", "bi-code-square"]
-hero_pills: ["Python 3.12 local venv", "Flask debug loop first", "Gunicorn validation only when needed"]
-hero_links: [{ label: "Explanation index", url: "/explanation/", style: "primary" }, { label: "Azure production runtime", url: "/explanation/running_simplechat_azure_production/", style: "secondary" }]
 order: 140
 category: Explanation
 ---
@@ -43,7 +37,7 @@ Local development is intentionally simpler than Azure production. The goal is fa
 	<p>The repo deliberately separates the everyday developer loop from the production hosting model. That keeps local work straightforward and makes production-specific validation more explicit.</p>
 </div>
 
-This guide explains the recommended local developer workflow for Simple Chat.
+This guide explains the recommended local developer workflow for SimpleChat.
 
 Current documentation version: **0.261.402** (tracked in `application/single_app/config.py`).
 
@@ -172,7 +166,7 @@ $env:FLASK_DEBUG = "1"
 python .\app.py
 ```
 
-This keeps Simple Chat on the Flask development server, enables local HTTPS behavior, and avoids unnecessary production-runtime complexity while you are editing and debugging the application.
+This keeps SimpleChat on the Flask development server, enables local HTTPS behavior, and avoids unnecessary production-runtime complexity while you are editing and debugging the application.
 
 ## Windows Developer Workflow
 

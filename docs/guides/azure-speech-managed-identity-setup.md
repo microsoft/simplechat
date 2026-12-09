@@ -1,26 +1,8 @@
 ---
 layout: showcase-page
-title: "Azure Speech Managed Identity Setup"
+title: "Azure Speech managed identity setup"
 permalink: /guides/azure-speech-managed-identity-setup/
-menubar: docs_menu
-accent: blue
-eyebrow: "How-To Guide"
 description: "Configure Azure Speech for managed identity correctly by using the resource-specific endpoint, the right RBAC roles, and the matching Admin Settings fields."
-hero_icons:
-  - bi-mic
-  - bi-person-badge
-  - bi-globe2
-hero_pills:
-  - Custom subdomain required
-  - Regional endpoint fails with MI
-  - Speech User role first
-hero_links:
-  - label: "Managed identity guide"
-    url: /guides/use-managed-identity/
-    style: primary
-  - label: "Admin configuration"
-    url: /reference/admin_configuration/
-    style: secondary
 section: "Guides"
 redirect_from:
   - /how-to/azure_speech_managed_identity_manul_setup/

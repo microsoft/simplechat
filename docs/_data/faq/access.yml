@@ -1,0 +1,35 @@
+# Questions about sign-in and access.
+- id: cannot-sign-in
+  q: Why are people getting authentication errors or unable to sign in?
+  a: |-
+    Most sign-in failures come from the app registration or user assignment.
+
+    - The redirect URI for `/.auth/login/aad/callback` is set correctly in the Entra app registration.
+    - App Service Authentication is on, points at the right app registration, and requires authentication.
+    - Users or groups are assigned to the enterprise application when assignment is required.
+    - Microsoft Graph permissions such as `User.Read`, `openid`, and `profile` are configured and have admin consent.
+    - The `TENANT_ID` and `CLIENT_ID` app settings match the intended tenant and application.
+  links:
+    - { title: "Deploy SimpleChat as an administrator", url: /guides/admin-deploy-simplechat/ }
+    - { title: "Troubleshooting", url: /troubleshooting/ }
+  pages:
+    - /guides/admin-deploy-simplechat/
+    - /troubleshooting/
+
+- id: fetch-models-cross-tenant
+  q: Why does Fetch Models fail when the sign-in app registration is in a different tenant than Azure OpenAI?
+  a: |-
+    Chat can still work when listing models across tenants is blocked. To work around it:
+
+    1. In Admin Settings, turn on **Use APIM instead of direct to Azure OpenAI endpoint** for the model.
+    2. Enter the Azure OpenAI endpoint URL, API version, and deployment name in the APIM fields.
+    3. Save the settings and fetch models again.
+
+    Model listing then goes through the APIM route, which avoids the cross-tenant listing failure.
+  image: cross_tenant-model_support.png
+  image_alt: The model settings with the APIM option turned on and the Azure OpenAI endpoint entered in the APIM fields.
+  links:
+    - { title: "AI models settings", url: /admin/ai-models/ }
+  pages:
+    - /admin/ai-models/
+    - /guides/configure-ai-connections/

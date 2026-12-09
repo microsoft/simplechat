@@ -2,8 +2,9 @@
 # test_docs_site_quality.py
 """
 Functional test for documentation site quality and URL contracts.
-Version: 0.261.458
+Version: 1.0.134
 Implemented in: 0.250.230
+Updated in: 1.0.134
 
 This test protects the documentation site redesign from regressing:
 
@@ -12,7 +13,9 @@ This test protects the documentation site redesign from regressing:
   - Browser runtime assets must be served locally, never from a CDN.
   - Internal engineering notes must stay excluded from the published site so
     they do not flood search results again.
-  - Every navigation entry must point at a page that exists.
+  - Every navigation entry must point at a page that exists, and every
+    top-bar section must have its own sidebar (docs/_data/nav_sections.yml
+    and docs/_data/nav/).
   - The search index must carry page content, not just titles.
 
 The test works against the docs source tree so it can run without building the
@@ -39,6 +42,8 @@ from check_browser_assets import scan
 DOCS_ROOT = REPO_ROOT / "docs"
 SITE_ROOT = DOCS_ROOT / "_site"
 CONFIG_FILE = DOCS_ROOT / "_config.yml"
+NAV_SECTIONS_FILE = DOCS_ROOT / "_data" / "nav_sections.yml"
+NAV_DIR = DOCS_ROOT / "_data" / "nav"
 SUPPORT_MENU = REPO_ROOT / "application" / "single_app" / "support_menu_config.py"
 
 DOCS_SITE_BASE = "https://microsoft.github.io/simplechat"
@@ -166,19 +171,32 @@ def test_engineering_notes_excluded():
     return True
 
 
+def load_navigation():
+    """Load the top-bar sections and each section's sidebar groups."""
+    sections = yaml.safe_load(io.open(NAV_SECTIONS_FILE, encoding="utf-8")) or []
+    sidebars = {}
+    for path in sorted(NAV_DIR.glob("*.yml")):
+        sidebars[path.stem] = yaml.safe_load(io.open(path, encoding="utf-8")) or {}
+    return sections, sidebars
+
+
 def test_navigation_targets_exist():
     """Every navigation entry must point at a real page."""
     print("Checking navigation links resolve...")
 
-    config = load_config()
-    navigation = config.get("navigation", {})
+    sections, sidebars = load_navigation()
 
-    urls = [link["url"] for link in navigation.get("main_links", []) if "url" in link]
-    for section in navigation.get("sidebar_sections", []):
-        urls += [link["url"] for link in section.get("links", []) if "url" in link]
+    urls = [section["url"] for section in sections if "url" in section]
+    for sidebar in sidebars.values():
+        for group in sidebar.get("groups", []):
+            urls += [link["url"] for link in group.get("links", []) if "url" in link]
 
     internal = sorted({url for url in urls if url.startswith("/")})
     broken = [url for url in internal if not url_exists(url)]
+
+    if not internal:
+        print("  No navigation links found in docs/_data/nav_sections.yml and docs/_data/nav/.")
+        return False
 
     if broken:
         print(f"  {len(broken)} of {len(internal)} navigation links are broken:")
@@ -191,23 +209,33 @@ def test_navigation_targets_exist():
 
 
 def test_navigation_sections_match():
-    """The top bar and sidebar must expose the same sections."""
-    print("Checking top bar and sidebar agree on sections...")
+    """Every top-bar section must have its own sidebar, and every sidebar a section."""
+    print("Checking top bar sections and sidebars agree...")
 
-    config = load_config()
-    navigation = config.get("navigation", {})
+    sections, sidebars = load_navigation()
+    section_ids = [section["id"] for section in sections]
 
-    top = [link["title"] for link in navigation.get("main_links", [])]
-    sidebar = [section["title"] for section in navigation.get("sidebar_sections", [])]
+    problems = []
+    if len(section_ids) != len(set(section_ids)):
+        problems.append("a section id is listed twice in nav_sections.yml")
+    for section in sections:
+        if not section.get("prefixes"):
+            problems.append(f"section {section['id']} has no URL prefixes")
+        groups = sidebars.get(section["id"], {}).get("groups", [])
+        if not any(group.get("links") for group in groups):
+            problems.append(f"section {section['id']} has no sidebar links in docs/_data/nav/")
+    extra = sorted(set(sidebars) - set(section_ids))
+    if extra:
+        problems.append(f"sidebar files without a section: {', '.join(extra)}")
 
-    if len(top) != len(sidebar):
-        print(f"  Top bar has {len(top)} entries {top} but the sidebar has "
-              f"{len(sidebar)} sections {sidebar}.")
-        print("  These two navigations previously disagreed, which is why the site "
-              "was hard to navigate. Keep them aligned.")
+    if problems:
+        print("  " + "; ".join(problems))
+        print("  The top bar and the sidebar previously disagreed, which is why the "
+              "site was hard to navigate. Keep them aligned.")
         return False
 
-    print(f"  Both navigations expose {len(top)} sections: {', '.join(sidebar)}")
+    titles = [section["title"] for section in sections]
+    print(f"  Top bar and sidebars expose the same {len(titles)} sections: {', '.join(titles)}")
     return True
 
 
