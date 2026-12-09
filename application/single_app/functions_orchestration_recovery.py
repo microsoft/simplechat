@@ -1,7 +1,7 @@
 # functions_orchestration_recovery.py
 """Execution leases and explicitly requested, checkpoint-only retry attempts.
 
-Version: 0.261.380
+Version: 1.0.145
 Retry publication is one transactional parent CAS + child create. It never
 replans, invokes an adapter, or changes plan-revision lineage.
 Terminal publication preserves an administrator's reply retraction; its probe
@@ -728,17 +728,20 @@ def revised_plan_needs_approval(record):
     return wider_scope(revision.get('wider')) or None
 
 
-def accepted_plan_revision(plan, *, wider=None):
+def accepted_plan_revision(plan, *, wider=None, gap=None):
     """What is saved on a failed attempt when the planner's revision of its plan is accepted.
 
     ``wider`` is what the plan adds to the approved one. A plan that adds anything is
-    saved for the person's approval.
+    saved for the person's approval. ``gap`` is the round of the gap loop the plan runs, when
+    it was written for the gaps a held answer stated (``functions_gap_loop.gap_round_facts``;
+    from 1.0.145): the attempt that runs the plan carries it as ``gap_round``.
     """
     added = wider_scope(wider)
     return {
         'status': PLAN_REVISION_ACCEPTED, 'written_by': WRITTEN_BY_PLANNER, 'plan': deepcopy(plan),
         'plan_digest': fingerprint(effective_plan(plan)), 'at': _now().isoformat(),
         **({'wider': added} if added else {}),
+        **({'gap': deepcopy(gap)} if isinstance(gap, dict) else {}),
     }
 
 
@@ -2209,6 +2212,23 @@ def prepare_retry(
         },
     })
     child['plan'] = deepcopy(continuation_plan if use_available else record['plan'])
+    # The round of the gap loop this attempt runs (from 1.0.145; functions_gap_loop). The same
+    # plan again runs the round its parent ran. Another plan runs none, unless it is the
+    # planner's plan that gathers again for the gaps a held answer stated: it begins the next.
+    revision = record.get('plan_revision') if isinstance(record.get('plan_revision'), dict) else {}
+    if use_available:
+        child.pop('gap_round', None)
+        if (
+            isinstance(revision.get('gap'), dict)
+            and revision.get('plan_digest') == fingerprint(effective_plan(continuation_plan))
+        ):
+            child['gap_round'] = deepcopy(revision['gap'])
+    if isinstance(child.get('gap_round'), dict):
+        # What each gather step of the parent returned, which a step this attempt reuses keeps.
+        evidence = child['gap_round'].setdefault('evidence', {})
+        for row in record.get('execution_steps') or ():
+            if isinstance(row, dict) and isinstance(row.get('step_id'), str) and isinstance(row.get('gathered'), dict):
+                evidence.setdefault(row['step_id'], deepcopy(row['gathered']))
     if use_available:
         child.update(
             available_information_continuation=True,

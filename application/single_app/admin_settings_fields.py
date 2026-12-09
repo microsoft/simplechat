@@ -4835,11 +4835,12 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Gather Again When The Answer States A Gap",
             "help": (
                 "When the check of an answer reports that the answer could only say that "
-                "something asked for was not in what was gathered, the answer is held and the "
-                "planner is asked once for a plan that gathers more. If it has none, the held "
-                "answer is delivered as it stands. Adds planner calls and time to those turns. "
-                "Has no effect unless Recover From Step Failures and Revise The Plan After A "
-                "Failed Step are on."
+                "something asked for was not in what was gathered, the planner is asked, while "
+                "the answer waits, whether another search or read can find it. If it plans one, "
+                "the answer is held and the next attempt gathers again; if it says none can, the "
+                "answer is delivered at once with the gap stated. Adds a planner decision to "
+                "those turns, and an attempt where it gathers again. Has no effect unless "
+                "Recover From Step Failures and Revise The Plan After A Failed Step are on."
             ),
             "default": True,
             "depends_on": {"key": "enable_chat_orchestration_plan_revision", "equals": True},

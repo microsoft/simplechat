@@ -1862,9 +1862,9 @@ def get_settings(use_cosmos=False, include_source=False):
         # the project owner's decision; no test run had measured it. Needs the reactive loop.
         'enable_chat_orchestration_plan_revision': True,
         # An answer whose check says it could only state that something was not found is
-        # held, and the planner is asked once for a plan that gathers more (from
-        # 0.261.555). On from 1.0.4 by the project owner's decision; no test run had measured
-        # it. Needs the two settings above.
+        # put to the planner, which decides whether another gather can fill it; the answer
+        # is held for its plan that does (from 0.261.555; the planner decides from 1.0.145).
+        # On from 1.0.4 by the project owner's decision. Needs the two settings above.
         'enable_chat_orchestration_gather_again': True,
         # The answer check asks about each claim of the answer in turn (loop proposal,
         # section 6.3), corrections act on its findings (6.4) and the answer step writes from
