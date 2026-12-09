@@ -1,24 +1,29 @@
 #!/usr/bin/env python3
 # test_orchestration_gather_again_new_gather.py
 """
-Functional test for gathering again after a held answer, the recorded decision, and pages of
-the public web in the answer check (run 19).
-Version: 1.0.132
+Functional test for gathering again for a gap a held answer states, the recorded decision, and
+pages of the public web in the answer check (run 19).
+Version: 1.0.145
 Implemented in: 1.0.96
+The planner decides about the gap, and another query is new, in: 1.0.145
 
-This test ensures that a plan which follows an attempt holding an answer that states a gap is
-accepted only when it runs a step of role gather that is not a completed step again, and that a
-plan which only writes the answer again is not accepted (``no_new_gather_step``), so the held
-answer is delivered as it stands; that the planner is told the rule in ``held_answer``; that
-each condition that keeps an attempt from holding its answer has its own code on the step's
-report and in the turn's ledger; and that a claim a page of the public web supports or
-contradicts stands on that page only when the page states it of what the claim names, or
-another piece links the two (OWEB-06).
+This test ensures that a plan the planner gives for a gap an answer states is accepted only
+when it runs a step of role gather that is not a completed step again, whatever its step ID,
+and that a plan which only writes the answer again is a finding the planner is given back
+(``no_new_gather_step``) with the replies it may give instead; that another query of a source
+already read is new; that the route's decision saves an accepted plan with the round it
+begins, and delivers the answer with its own code otherwise (``cannot_be_filled``,
+``no_plan_accepted``, ``turn_call_budget``, ``decision_unavailable``); that each condition that
+keeps an attempt from holding its answer has its own code on the step's report and in the
+turn's ledger; and that a claim a page of the public web supports or contradicts stands on
+that page only when the page states it of what the claim names, or another piece links the
+two (OWEB-06).
 """
 import importlib
 import json
 import os
 import sys
+from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
@@ -68,23 +73,27 @@ def _approved():
     }
 
 
-# What the attempt did not read, as the server recorded it with the held answer (from 1.0.132):
-# the person selected a second document that the plan does not read.
-SOMETHING_NEW = {"unread_sources": ["doc-brief"], "unused_capabilities": []}
+# The gap the answer states, and what each gather step returned, as the answer step gives them.
+GAPS = [{
+    "id": "forecast", "requirement": "Give the Friday forecast for the exercise area.",
+    "reason": "No page names the exercise area.", "gap_kinds": ["information_missing"],
+}]
+GATHERED = {"look": {"sources": 2, "keys": ["a" * 64, "b" * 64]}, "read_plan": {"sources": 1, "keys": ["c" * 64]}}
+GAP = {"step_id": "write", "gaps": GAPS, "gathered": GATHERED}
+REASONS = ["sources_read_in_full", "not_in_reachable_sources", "needs_the_person"]
 
 
-def _record(*, held=True, something_new=SOMETHING_NEW):
-    """A failed first attempt: both reads completed, and the answer held or failed otherwise."""
-    failure = {"code": "answer_states_gap"} if held else {"code": "step_failed"}
-    report = {"gather_again": "held", **({"gather_again_new": something_new} if something_new is not None else {})}
+def _record(*, waiting=True):
+    """The first attempt while its answer step waits for the decision: both reads completed."""
     return {
-        "id": "run-1", "conversation_id": "conversation-1", "turn_id": "turn-1", "status": "failed",
-        "attempt_index": 1, "seeds": {"document_ids": ["doc-plan", "doc-brief"]}, "plan": _approved(),
+        "id": "run-1", "conversation_id": "conversation-1", "turn_id": "turn-1",
+        "status": "running" if waiting else "failed", "attempt_index": 1,
+        "seeds": {"document_ids": ["doc-plan", "doc-brief"]}, "plan": _approved(),
         "execution_steps": [
             {"step_id": "read_plan", "capability_id": "document_search", "status": "completed"},
             {"step_id": "look", "capability_id": "web_search", "status": "completed"},
-            {"step_id": "write", "capability_id": "compose", "status": "failed", "failure": failure,
-             **({"task_completeness": report} if held else {})},
+            {"step_id": "write", "capability_id": "compose", "status": "running"} if waiting else
+            {"step_id": "write", "capability_id": "compose", "status": "failed", "failure": {"code": "step_failed"}},
         ],
     }
 
@@ -109,8 +118,8 @@ NEW_READ = _plan(
     }),
     _write("write_v2", reads=("read_plan", "look", "read_brief")),
 )
-# Another search with a capability the attempt used, of what it already read: a new query is not
-# something new (from 1.0.132). In run 20 such gathers closed 3 of 14 held answers.
+# Another search with a capability the attempt used. From 1.0.132 to 1.0.144 it was refused as
+# reading nothing new (``gather_reads_nothing_new``); a new query is new (from 1.0.145).
 NEW_QUERY = _plan(
     _step("look_v2", "web_search", role="gather", arguments={"query": "Friday forecast for the range north of the depot"}),
     _write("write_v2", reads=("read_plan", "look", "look_v2")),
@@ -124,8 +133,11 @@ def test_each_condition_that_keeps_an_answer_from_being_held_has_its_own_code(mo
     analyze = {"step_id": "read", "capability_id": "document_analyze", "role": "reason", "enabled": True}
     write = {"step_id": "write", "capability_id": "compose", "role": "reason", "enabled": True}
 
-    def decision(settings=ON, steps=(gather, write), attempt=1, followed=True):
-        return progress.gather_again_decision(settings, list(steps), attempt_index=attempt, followed=followed)
+    def decision(settings=ON, steps=(gather, write), attempt=1, followed=True, gap_round=None):
+        return progress.gather_again_decision(
+            settings, list(steps), attempt_index=attempt, followed=followed, final_step_id="write",
+            gap_round=gap_round,
+        )
 
     assert decision() is None
     for name in ON:
@@ -134,166 +146,241 @@ def test_each_condition_that_keeps_an_answer_from_being_held_has_its_own_code(mo
     assert decision(attempt=2) == progress.GATHER_AGAIN_NOT_FIRST_ATTEMPT == "not_first_attempt"
     assert decision({**ON, "chat_orchestration_max_recovery_rounds": 0}) == progress.GATHER_AGAIN_NO_ROUNDS
     assert progress.GATHER_AGAIN_NO_ROUNDS == "no_rounds"
+    # An attempt that runs a round of the gap loop may hold its answer again, within the limit
+    # (from 1.0.145).
+    assert decision(attempt=2, gap_round={"round": 1}) is None
+    assert decision({**ON, "chat_orchestration_max_recovery_rounds": 1}, attempt=2, gap_round={"round": 1}) == "no_rounds"
     acting_id = sorted(progress.external_effect_capability_ids() | progress.approval_floor_capability_ids())[0]
     acting = {"step_id": "act", "capability_id": acting_id, "role": "reason", "enabled": True}
     assert decision(steps=(gather, write, acting)) == progress.GATHER_AGAIN_ACTING_STEP == "acting_step"
     # A plan whose only read is an analysis has nothing it may gather with (most of run 19).
     assert decision(steps=(analyze, write)) == progress.GATHER_AGAIN_NO_GATHER_STEP == "no_gather_step"
     assert decision(steps=({**gather, "enabled": False}, write)) == "no_gather_step"
+    # The planner decides while the answer step waits, so no step may run after it unless it
+    # reads the answer (from 1.0.145).
+    assert decision(steps=(write, gather)) == progress.GATHER_AGAIN_STEP_AFTER_ANSWER == "step_after_answer"
+    assert decision(steps=(gather, write, {**analyze, "depends_on": ["write"]})) is None
     # The conditions are read in order: the first one not met is the one recorded.
     assert decision({**ON, "enable_chat_orchestration_gather_again": False}, steps=(write,), attempt=2) == "setting_off"
     assert decision(steps=(write,), attempt=2) == "not_first_attempt"
     print("Test passed!")
 
 
-def test_a_plan_after_a_held_answer_must_gather_something_new(modules):
-    print("Testing the rule a plan that follows a held answer meets...")
+def test_a_plan_for_a_gap_must_gather_again_and_another_query_does(modules):
+    print("Testing the rule a plan given for a gap meets...")
     successor = importlib.import_module("functions_orchestration_plan_successor")
     schema = importlib.import_module("functions_orchestration_schema")
     record = _record()
-    revision = successor.PlanRevision(record, record["execution_steps"], {"read_plan", "look"})
+    revision = successor.PlanRevision(record, record["execution_steps"], {"read_plan", "look"}, gap=GAP)
     assert revision.held == ["write"] and revision.new_gather is None
-    # The planner is told which answer is held and which plan runs next, before it writes, with
-    # what the attempt did not read (from 1.0.132).
-    assert revision.context()["held_answer"] == {
-        "step_ids": ["write"], **successor.HELD_ANSWER_RULE, "something_new": SOMETHING_NEW,
-    }
+    # The planner is told the gap, what the check found, and the replies it may give.
+    told = revision.context()["gap"]
+    assert told["answer_step_id"] == "write" and told["cannot_be_filled_reasons"] == REASONS
+    assert told["the_answer_met_these_only_by_stating_what_was_not_found"] == [{
+        "id": "forecast", "requirement": GAPS[0]["requirement"], "what_the_check_found": GAPS[0]["reason"],
+        "gap_kinds": ["information_missing"],
+    }]
+    # How many sources each completed gather returned.
+    completed = {step["step_id"]: step for step in revision.context()["completed_steps"]}
+    assert (completed["look"]["sources_returned"], completed["read_plan"]["sources_returned"]) == (2, 1)
 
     for plan in (ANSWER_AGAIN, SAME_READ_AGAIN):
         with pytest.raises(schema.PlanValidationError) as refused:
-            revision.require_gather(plan)
+            revision._require_gather(plan)
         assert (refused.value.code, refused.value.rule) == ("plan_revision_invalid", "no_new_gather_step")
         assert refused.value.feedback == {
-            "rule": "no_new_gather_step", "held_answer_steps": ["write"],
-            "completed_gather_steps": ["look", "read_plan"],
+            "rule": "no_new_gather_step", "completed_gather_steps": ["look", "read_plan"],
+            "cannot_be_filled_reasons": REASONS,
         }
         assert revision.new_gather == []
     # A gather step that is turned off does not run, so it gathers nothing.
     off = _plan(_step("look_v2", "web_search", role="gather", arguments={"query": "range forecast"}, enabled=False),
                 _write("write_v2"))
     with pytest.raises(schema.PlanValidationError):
-        revision.require_gather(off)
+        revision._require_gather(off)
 
-    assert revision.require_gather(NEW_READ) is None
+    assert revision._require_gather(NEW_READ) is None
     assert revision.new_gather == revision.new_gather_steps(NEW_READ) == ["read_brief"]
-    # A completed read the plan does not keep, run again as it was, is the same read.
-    unkept = successor.PlanRevision(record, record["execution_steps"], set())
-    assert unkept.new_gather_steps(ANSWER_AGAIN) == [] and unkept.new_gather_steps(NEW_READ) == ["read_brief"]
-
-    # A new gather step that reads only what the attempt read is not something new (from 1.0.132).
-    with pytest.raises(schema.PlanValidationError) as refused:
-        revision.require_gather(NEW_QUERY)
-    assert (refused.value.code, refused.value.rule) == ("plan_revision_invalid", "gather_reads_nothing_new")
-    assert refused.value.feedback == {
-        "rule": "gather_reads_nothing_new", "held_answer_steps": ["write"], "new_gather_steps": ["look_v2"],
-        "something_new": SOMETHING_NEW,
-    }
-    # A search of the person's whole selection reads the source left unread, and a web capability
-    # the turn may use, when the attempt read none of the web, is something new as well.
+    # Another query of the web the attempt searched is new (from 1.0.145), and so is a search
+    # of the person's whole selection or a deeper read with another capability.
+    assert revision._require_gather(NEW_QUERY) is None and revision.new_gather == ["look_v2"]
     selection = _plan(
         _step("search_all", "document_search", role="gather", arguments={"query": "exercise area"}),
         _write("write_v2", reads=("read_plan", "look", "search_all")),
     )
-    assert revision.require_gather(selection) is None
-    researched = _record(something_new={"unread_sources": [], "unused_capabilities": ["deep_research"]})
-    research = successor.PlanRevision(researched, researched["execution_steps"], {"read_plan", "look"})
     deep = _plan(
         _step("dig", "deep_research", role="gather", arguments={"query": "Friday forecast"}),
         _write("write_v2", reads=("read_plan", "look", "dig")),
     )
-    assert research.require_gather(deep) is None
-    # With no source left unread, a search of the selection reads what was read before.
-    with pytest.raises(schema.PlanValidationError):
-        research.require_gather(selection)
-    # A held answer saved without what its attempt did not read names nothing new: no plan runs.
-    legacy = _record(something_new=None)
-    saved_before = successor.PlanRevision(legacy, legacy["execution_steps"], {"read_plan", "look"})
-    assert saved_before.something_new == {"unread_sources": [], "unused_capabilities": []}
-    with pytest.raises(schema.PlanValidationError) as refused:
-        saved_before.require_gather(NEW_READ)
-    assert refused.value.rule == "gather_reads_nothing_new"
+    assert revision._require_gather(selection) is None and revision._require_gather(deep) is None
+    # A completed read the plan does not keep, run again as it was, is the same read.
+    unkept = successor.PlanRevision(record, record["execution_steps"], set(), gap=GAP)
+    assert unkept.new_gather_steps(ANSWER_AGAIN) == [] and unkept.new_gather_steps(NEW_READ) == ["read_brief"]
 
-    # An attempt that holds no answer is not asked to gather: its plan is checked as before.
-    other = _record(held=False)
+    # A revision with no gap is checked as before: nothing asks it to gather.
+    other = _record(waiting=False)
     plain = successor.PlanRevision(other, other["execution_steps"], {"read_plan", "look"})
-    assert plain.held == [] and "held_answer" not in plain.context()
-    assert plain.require_gather(ANSWER_AGAIN) is None and plain.new_gather is None
+    assert plain.held == [] and "gap" not in plain.context() and plain.new_gather is None
+    # The rule that read the turn's unused web capabilities as something new is gone.
+    assert not hasattr(successor, "HELD_ANSWER_RULE") and not hasattr(successor.PlanRevision, "require_gather")
     print("Test passed!")
 
 
-class _Ledger:
-    def __init__(self):
-        self.entries = []
+def _decide(route, monkeypatch, outcome, *, record=None, budget=None, facts=None):
+    """The route's decision, with the real revision and ledger and the planner's outcome given.
 
-    def append(self, *scope, **facts):
-        self.entries.append((scope, facts))
-
-
-def _revise(route, monkeypatch, record, plan):
-    """The server step with the real revision; its check hands the planner's plan on as written."""
+    ``outcome`` is what the planning call returned, or the exception it raised. The revision's
+    check is the real gather rule; the rest of its check is the planning call's.
+    """
     successor = importlib.import_module("functions_orchestration_plan_successor")
 
-    class Passing(successor.PlanRevision):
+    class Checked(successor.PlanRevision):
         def check(self, document):
+            self._require_gather(document)
             return document
 
-    saved, logged, ledger = [], [], _Ledger()
+    saved, logged, built = [], [], []
     monkeypatch.setattr(route, "revision_basis", lambda saved_record: (
         saved_record["execution_steps"], {"read_plan", "look"},
     ))
-    monkeypatch.setattr(route, "PlanRevision", Passing)
+    monkeypatch.setattr(route, "PlanRevision", Checked)
     monkeypatch.setattr(route, "_step_findings", lambda *args: {})
-    monkeypatch.setattr(route, "build_plan_edit_outcome", lambda *args, **options: {"document": plan})
+
+    def build(record_, request, user_id, settings, **options):
+        built.append(options["successor"])
+        if isinstance(outcome, Exception):
+            raise outcome
+        return deepcopy(outcome)
+
+    monkeypatch.setattr(route, "build_plan_edit_outcome", build)
     for name in (
         "_request_identity", "_conversation_context_for_run", "_authorize_context_conversation",
         "_load_ledger", "_result_alias_facts", "_plan_result_options",
     ):
         monkeypatch.setattr(route, name, lambda *args, **options: {})
     monkeypatch.setattr(route, "update_orchestration_run", lambda run_id, user_id, updates, **options: saved.append(updates))
-    monkeypatch.setattr(route, "get_orchestration_run", lambda *args, **options: dict(record))
-    monkeypatch.setattr(route, "reconcile_for_reading", lambda saved_record, authorize: saved_record)
-    monkeypatch.setattr(route, "recovery_projection", lambda saved_record: {"revised_plan_ready": True})
+
+    def read(*args, **options):
+        if isinstance(record, Exception):
+            raise record
+        return deepcopy(record or _record())
+
+    monkeypatch.setattr(route, "get_orchestration_run", read)
     monkeypatch.setattr(route, "log_event", lambda message, extra=None, **options: logged.append((message, extra)))
-    decision = {"kind": "revise_plan", "recovery": "revise_plan", "round": 1, "round_limit": 2}
-    accepted = route._revise_failed_plan(record, decision, "owner", {}, ledger)
-    [extra] = [extra for message, extra in logged if "asked to revise" in message]
-    return accepted, saved, ledger.entries, extra
+    if budget is not None:
+        monkeypatch.setattr(route, "turn_call_budget", lambda settings: budget)
+    context = SimpleNamespace(run_id="run-1", conversation_id="conversation-1", turn_id="turn-1", attempt_index=1)
+    asked = {"step_id": "write", "gaps": GAPS, "gathered": GATHERED, "round": 1, "earlier": None, **(facts or {})}
+    decision = route._decide_gap("run-1", "conversation-1", "owner", {**ON, "chat_orchestration_max_recovery_rounds": 3}, context, asked)
+    [extra] = [extra for message, extra in logged if "decided about a gap" in message]
+    entries = route.ledger_of(context).entries()
+    assert all("unrecorded" not in entry for entry in entries)
+    return decision, saved, entries, extra, built
 
 
-def test_the_server_does_not_run_a_plan_that_only_writes_the_held_answer_again(modules, monkeypatch):
-    print("Testing the server step after a held answer...")
+def test_the_route_saves_the_planners_plan_for_a_gap_with_the_round_it_begins(modules, monkeypatch):
+    print("Testing the route's decision about a gap...")
     route = modules.route
+    loop = importlib.import_module("functions_gap_loop")
 
-    accepted, saved, entries, extra = _revise(route, monkeypatch, _record(), ANSWER_AGAIN)
-    assert accepted is False and len(saved) == 1
-    refusal = saved[0]["plan_revision"]
-    assert refusal["status"] == "not_accepted"
-    assert (refusal["code"], refusal["rule"]) == ("plan_revision_invalid", "no_new_gather_step")
-    # The turn's record says why, and the log says the attempt held an answer and nothing gathered again.
-    scope, facts = entries[-1]
-    assert scope == ("attempt", "planner", "recovery")
-    assert (facts["outcome"], facts["code"], facts["rule"]) == ("not_accepted", "plan_revision_invalid", "no_new_gather_step")
-    assert (extra["revision_outcome"], extra["validation_rule"]) == ("not_accepted", "no_new_gather_step")
-    assert (extra["held_answer"], extra["new_gather_step_count"]) == (True, 0)
+    decision, saved, entries, extra, [revision] = _decide(route, monkeypatch, {"kind": "plan", "document": NEW_QUERY})
+    assert decision == {"outcome": "gather", "gather_step_ids": ["look_v2"]}
+    # The planner was given the gap, with what each step returned.
+    assert revision.gap == GAP and (revision.round_number, revision.round_limit) == (1, 3)
+    # The plan is saved as the plan the next attempt runs, with the round it begins.
+    [update] = saved
+    assert update["plan_revision"]["status"] == "accepted" and update["plan_revision"]["plan"] == NEW_QUERY
+    assert update["plan_revision"]["gap"] == loop.gap_round_facts(1, ["look_v2"], GAPS, GATHERED)
+    told, recovered = entries
+    assert (told["phase"], told["author"], told["kind"], told["code"]) == ("plan", "planner", "observation", "answer_states_gap")
+    assert (told["count"], told["round"], told["round_limit"]) == (1, 1, 3)
+    assert (recovered["phase"], recovered["author"], recovered["kind"]) == ("answer", "planner", "recovery")
+    assert (recovered["outcome"], recovered["step_id"], recovered["round"]) == ("gather", "write", 1)
+    # The log carries counts and codes only.
+    assert (extra["stage"], extra["gap_outcome"], extra["gather_step_count"]) == ("gap_loop", "gather", 1)
+    assert (extra["information_gap_count"], extra["gathered_step_count"], extra["gathered_source_count"]) == (1, 2, 3)
+    assert extra["needs_approval"] is False and extra["error_type"] is None
+    assert "forecast" not in json.dumps(extra, default=str)
 
-    # A plan that gathers something new is saved as the plan the next attempt runs.
-    accepted, saved, entries, extra = _revise(route, monkeypatch, _record(), NEW_READ)
-    assert accepted is True and saved[0]["plan_revision"]["status"] == "accepted"
-    assert saved[0]["plan_revision"]["plan"] == NEW_READ
-    assert entries[-1][1]["outcome"] == "accepted"
-    assert (extra["held_answer"], extra["new_gather_step_count"]) == (True, 1)
-    # How much there was to read that the attempt did not (from 1.0.132). Counts only.
-    assert (extra["unread_source_count"], extra["unused_capability_count"]) == (1, 0)
+    # A later round keeps what the earlier ones returned.
+    earlier = loop.gap_round_facts(1, ["look_v2"], GAPS, GATHERED)
+    decision, saved, entries, extra, _built = _decide(
+        route, monkeypatch, {"kind": "plan", "document": NEW_READ},
+        facts={"round": 2, "earlier": earlier, "gathered": {"look_v2": {"sources": 1, "keys": ["d" * 64]}}},
+    )
+    gap = saved[0]["plan_revision"]["gap"]
+    assert gap["round"] == 2 and set(gap["evidence"]) == {"look", "read_plan", "look_v2"}
+    assert entries[-1]["round"] == 2
 
-    # A plan whose new gather reads only what was read before is not run (from 1.0.132).
-    accepted, saved, entries, extra = _revise(route, monkeypatch, _record(), NEW_QUERY)
-    assert accepted is False and saved[0]["plan_revision"]["rule"] == "gather_reads_nothing_new"
-    assert (extra["validation_rule"], extra["new_gather_step_count"]) == ("gather_reads_nothing_new", 1)
+    # What a gap that is a claim item covers is saved with the round (from 1.0.145), so the next
+    # attempt's check, which lists its items again, is matched to it by that and not by its id.
+    covered = {"forecast": {"request_parts": ["r1"], "deliverables": ["answer"]}}
+    decision, saved, entries, extra, _built = _decide(
+        route, monkeypatch, {"kind": "plan", "document": NEW_QUERY}, facts={"anchors": covered},
+    )
+    assert saved[0]["plan_revision"]["gap"]["anchors"] == covered
+    print("Test passed!")
 
-    # After an attempt that holds no answer, the same plan is accepted as before 1.0.96.
-    accepted, saved, entries, extra = _revise(route, monkeypatch, _record(held=False), ANSWER_AGAIN)
-    assert accepted is True and saved[0]["plan_revision"]["status"] == "accepted"
-    assert (extra["held_answer"], extra["new_gather_step_count"]) == (False, None)
+
+@pytest.mark.parametrize("case", ["cannot_be_filled", "refused", "planner_failed", "budget", "unavailable"])
+def test_the_route_delivers_the_answer_when_no_plan_gathers_again(modules, monkeypatch, case):
+    print(f"Testing the route's decision when {case}...")
+    route = modules.route
+    planner = importlib.import_module("functions_orchestration_planner")
+    outcome = {
+        "cannot_be_filled": {"kind": "cannot_be_filled", "reason": "needs_the_person"},
+        # The planner's correction allowance was spent on plans that gather nothing new.
+        "refused": {"kind": "plan", "document": ANSWER_AGAIN},
+        "planner_failed": planner.PlannerError("The planner could not be reached.", code="planner_unavailable"),
+        "budget": {"kind": "plan", "document": NEW_QUERY},
+        "unavailable": {"kind": "plan", "document": NEW_QUERY},
+    }[case]
+    decision, saved, entries, extra, built = _decide(
+        route, monkeypatch, outcome, budget=0 if case == "budget" else None,
+        record=RuntimeError("The run could not be read.") if case == "unavailable" else None,
+    )
+    expected = {
+        "cannot_be_filled": {"outcome": "cannot_be_filled", "reason": "needs_the_person"},
+        "refused": {"outcome": "no_plan_accepted", "code": "plan_revision_invalid", "rule": "no_new_gather_step"},
+        "planner_failed": {"outcome": "no_plan_accepted", "code": "planner_unavailable"},
+        "budget": {"outcome": "turn_call_budget"},
+        "unavailable": {"outcome": "decision_unavailable"},
+    }[case]
+    assert decision == expected
+    # Nothing is saved: the answer is delivered now, by this attempt.
+    assert saved == []
+    recovered = entries[-1]
+    assert (recovered["kind"], recovered["outcome"]) == ("recovery", expected["outcome"])
+    assert recovered.get("rule") == expected.get("reason") and recovered.get("code") == expected.get("code")
+    # The planner is not asked when the turn's calls are spent or the run cannot be read.
+    assert (len(built) == 0) is (case in ("budget", "unavailable"))
+    assert extra["gap_outcome"] == expected["outcome"]
+    assert extra["error_type"] == {
+        "refused": "PlanValidationError", "planner_failed": "PlannerError", "unavailable": "RuntimeError",
+    }.get(case)
+    print("Test passed!")
+
+
+def test_an_attempt_the_server_follows_is_given_the_decision(modules, monkeypatch):
+    print("Testing the decision an attempt is given...")
+    route = modules.route
+    calls = []
+    monkeypatch.setattr(route, "_decide_gap", lambda *args: calls.append(args) or {"outcome": "gather"})
+    execution = SimpleNamespace(context=SimpleNamespace())
+    route._follow_attempt(
+        execution, run_id="run-1", conversation_id="conversation-1", user_id="owner", settings=ON, followed=True,
+    )
+    assert execution.context.failure_followed is True
+    assert execution.context.gap_decider({"step_id": "write"}) == {"outcome": "gather"}
+    [(run_id, conversation_id, user_id, settings, context, facts)] = calls
+    assert (run_id, conversation_id, user_id, context, facts) == (
+        "run-1", "conversation-1", "owner", execution.context, {"step_id": "write"},
+    )
+    # An attempt nothing follows holds no answer, so nothing is asked.
+    route._follow_attempt(
+        execution, run_id="run-1", conversation_id="conversation-1", user_id="owner", settings=ON, followed=False,
+    )
+    assert execution.context.failure_followed is False and execution.context.gap_decider is None
     print("Test passed!")
 
 

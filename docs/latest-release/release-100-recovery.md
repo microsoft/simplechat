@@ -8,7 +8,7 @@ generated_from_catalog: true
 
 Current release version for Answers That Recover and Say What Is Missing: **1.0.0**
 
-A failed step no longer ends the turn with nothing. The planner revises the plan, keeps the steps that completed and runs again, and the conversation shows one turn with a line saying another way is being tried. When an answer can only say that something was not in what was gathered, Orchestrate can go back once and gather more. If a revised plan needs more than you approved, it waits under the reply with Run the revised plan. A partly done reply says what is saved, what is missing and what Retry from failed step will run, and a step stopped for Microsoft 365 sign-in offers Connect Microsoft 365. A reply states only what its steps established, with citations, which guards against made-up answers.
+A failed step no longer ends the turn with nothing. The planner revises the plan, keeps the steps that completed and runs again, and the conversation shows one turn with a line saying another way is being tried. When an answer can only say that something was not in what was gathered, the planner decides whether another search or read can find it: Orchestrate goes back and gathers when it can, and otherwise delivers the answer at once with the gap stated. If a revised plan needs more than you approved, it waits under the reply with Run the revised plan. A partly done reply says what is saved, what is missing and what Retry from failed step will run, and a step stopped for Microsoft 365 sign-in offers Connect Microsoft 365. A reply states only what its steps established, with citations, which guards against made-up answers.
 
 ## Why It Matters
 

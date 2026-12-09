@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.145)**
+
+#### Bug Fixes
+
+*   **The Planner Decides Whether Another Gather Can Fill A Gap**
+    *   In run 21, three orchestration answers (OIG-11, FAA-02, TRE-14) stated gaps in the person's own records. The server held each to gather again because the turn could use web search and had not. The planner rightly added no web search, its plan was refused, and a second attempt that ran nothing new delivered the answer the first had prepared, 96 to 275 seconds later.
+    *   W-09's one web search missed five years of deficit totals, and the answer said so. Because the plan had already searched the web, the server found nothing new to gather and delivered it at once.
+    *   The planner now decides, while the answer step waits. It is given the gap and what each step read and returned, and replies with a plan that gathers again or `cannot_be_filled` with a reason (`sources_read_in_full`, `not_in_reachable_sources`, `needs_the_person`). The second answer comes from the first attempt.
+    *   "New" means not a repeat of a completed step: another query, another source or a deeper read is new. A plan that gathers nothing new is a finding the planner is given back, not a final refusal.
+    *   A later round is asked for only after the previous one returned new sources, within the round limit, and each round records whether its gaps closed. Missing deliverables and gaps only the person can fill are unchanged, a widened plan still waits for approval, and the answer step's time budget stops while the planner decides.
+    *   While the planner decides, the answer step's progress line says so, where it showed nothing new for the 30 to 40 seconds the decision took in run 21. A gap the claim check listed as one of its items is found in the next check by the request parts and deliverables it covers, since the next attempt's check numbers its items again and its `i1` can be another item.
+    *   (Ref: `functions_gap_loop.py`, `functions_orchestration_composition.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `ORCHESTRATION_GAP_LOOP_FIX.md`, `ORCHESTRATION_GATHER_AGAIN.md`, `test_orchestration_gap_loop.py`)
+
 ### **(v1.0.142)**
 
 #### New Features
