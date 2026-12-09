@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.133)**
+
+#### Bug Fixes
+
+*   **Choosing a Saved Workflow Gives Its Briefing From the Selected Sources**
+    *   When you choose to use a saved workflow instead of creating a new one, the answer now reads the selected sources that workflow uses, so it gives what the workflow produces from today's data and confirms the workflow is saved. Before, the answer only described the workflow and said it had read none of the selected sources. The same holds for a follow-up about that workflow.
+    *   The workflow catalog keeps, on the server only, the documents each saved workflow reads. A plan whose answer names a saved workflow without reading the selected documents that workflow uses is returned to the planner with a typed finding that lists them.
+    *   Nothing starts, creates, changes or schedules the workflow. Choosing "create new", answers that name no saved workflow, and plans you edit are checked as before.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `ORCHESTRATION_EXISTING_WORKFLOW_SELECTED_SOURCES_FIX.md`, `test_orchestration_existing_workflow_selected_sources.py`)
+
 ### **(v1.0.132)**
 
 #### Bug Fixes
