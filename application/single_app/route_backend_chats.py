@@ -131,6 +131,14 @@ from functions_mixed_source_orchestration import (
     raise_if_mixed_source_cancelled,
     should_run_tabular_evidence,
 )
+from functions_requested_length import (
+    REQUESTED_LENGTH_READ_TIMEOUT_SECONDS,
+    REQUESTED_LENGTH_REVISION_TIMEOUT_SECONDS,
+    RequestedLengthRead,
+    build_requested_length_system_message,
+    fit_reply_to_requested_length,
+    start_requested_length_read,
+)
 from functions_request_intent import (
     ACTION_BACKGROUND_RUN,
     ACTION_FILE_EXPORT,
@@ -403,7 +411,11 @@ from functions_source_review import (
     URL_ACCESS_CONTEXT_CHAT,
 )
 from functions_web_search_coverage import (
+    FOLLOW_UP_READ_CITED_SOURCE,
+    FOLLOW_UP_SEARCH,
     check_web_search_coverage,
+    earlier_cited_web_sources,
+    planned_follow_ups,
     web_search_not_found_message,
     web_search_results_text,
 )
@@ -3921,12 +3933,49 @@ def maybe_create_assistant_file_generated_output(
 OWED_FILE_NOTE_FORMATS = frozenset({'csv', 'json', 'xml', 'docx', 'pdf'})
 
 
+def _generated_output_failed(output):
+    return str(output.get('status') or '').strip().lower() == 'failed'
+
+
+def _generated_output_attached(output):
+    """Whether a generated output is a file the saved reply carries (from 1.0.110).
+
+    An uploaded chat artifact has its artifact message, and a file saved to a workspace its
+    document. A selection, a payload or a queued run is not a file on the message.
+    """
+    return (
+        isinstance(output, dict) and not _generated_output_failed(output)
+        and bool(str(output.get('artifact_message_id') or output.get('document_id') or '').strip())
+    )
+
+
+def _generated_output_pending(output):
+    """A background run queued to deliver the file later; its hand-off says so."""
+    return (
+        isinstance(output, dict) and not _generated_output_failed(output)
+        and not _generated_output_attached(output)
+        and bool(str(output.get('export_run_id') or output.get('run_id') or '').strip())
+    )
+
+
+def complete_attached_file_formats(outputs):
+    """The formats of files attached to the saved reply whose rows are complete."""
+    return sorted({
+        str(output.get('output_format') or '').strip().lower()
+        for output in outputs or []
+        if _generated_output_attached(output) and not output.get('rows_truncated')
+        and str(output.get('output_format') or '').strip()
+    })
+
+
 def resolve_owed_file_outcome(owed_format, outputs, user_message, conversation_id):
     """Whether the file a reply owed was made: the typed outcome its saved reply carries.
 
-    ``file_created`` counts only an output in the owed format that did not fail. A failed
-    export shows its own failure, and a withheld export its own notice, so neither gets the
-    reply's note (from 1.0.90).
+    ``file_created`` counts only a file in the owed format that is attached to the saved
+    reply (from 1.0.110): a selection or payload that did not become a file never counts. A
+    queued background run is ``file_pending``, and its hand-off names it. A failed export
+    shows its own failure, and a withheld export its own notice, so neither gets the reply's
+    note (from 1.0.90).
     """
     owed = str(owed_format or '').strip().lower()
     if owed not in OWED_FILE_NOTE_FORMATS:
@@ -3935,11 +3984,11 @@ def resolve_owed_file_outcome(owed_format, outputs, user_message, conversation_i
         output for output in outputs or []
         if owed and isinstance(output, dict) and has_generated_file_output([output], owed)
     ]
-    failed = [output for output in matching if str(output.get('status') or '').strip().lower() == 'failed']
     return {
         'owed_file_format': owed or None,
-        'file_created': len(matching) > len(failed),
-        'file_failure_reported': bool(failed),
+        'file_created': any(_generated_output_attached(output) for output in matching),
+        'file_pending': any(_generated_output_pending(output) for output in matching),
+        'file_failure_reported': any(_generated_output_failed(output) for output in matching),
         'file_export_withheld': bool(owed) and action_withheld(
             user_message, ACTION_FILE_EXPORT, conversation_id=conversation_id,
         ),
@@ -3956,6 +4005,7 @@ def note_owed_file_not_made(content, outcome):
     text = str(content or '')
     if (
         not outcome.get('owed_file_format') or outcome.get('file_created')
+        or outcome.get('file_pending')
         or outcome.get('file_failure_reported') or outcome.get('file_export_withheld')
         or not text.strip()
     ):
@@ -8872,10 +8922,15 @@ def maybe_append_request_intent_system_message(conversation_history, user_messag
     return insert_system_message_after_existing_system_messages(conversation_history, system_message)
 
 
-def append_request_intent_withheld_notice(content, user_message, conversation_id=None):
-    """Append the visible note for actions the app, rather than the user, held back."""
+def append_request_intent_withheld_notice(content, user_message, conversation_id=None, generated_outputs=None):
+    """Append the visible note for actions the app, rather than the user, held back.
+
+    ``generated_outputs`` are the turn's generated files: a withheld background run whose
+    deliverable is attached to this reply, complete, is not reported as held back (1.0.110).
+    """
     notice = build_request_intent_withheld_notice(
-        current_request_intent(user_message, conversation_id=conversation_id)
+        current_request_intent(user_message, conversation_id=conversation_id),
+        delivered_file_formats=complete_attached_file_formats(generated_outputs),
     )
     normalized_content = str(content or '').rstrip()
     if not notice or not normalized_content or notice in normalized_content:
@@ -8957,6 +9012,64 @@ def resolve_chat_turn_request_intent(
             level=logging.WARNING,
         )
         return None
+
+
+def _bound_chat_completion(gpt_client, timeout_seconds):
+    completions_create = getattr(getattr(getattr(gpt_client, 'chat', None), 'completions', None), 'create', None)
+    if not callable(completions_create):
+        return None
+    return bind_callable_with_timeout(
+        gpt_client, completions_create, timeout_seconds=timeout_seconds, max_retries=0,
+    )
+
+
+def start_chat_turn_requested_length_read(user_message, gpt_client=None, gpt_model=None):
+    """Start reading the reply length the turn asks for (from 1.0.135, functions_requested_length).
+
+    The read runs in the background while the turn searches and builds its context, and is
+    collected just before the reply model is called.
+    """
+    try:
+        create_completion = _bound_chat_completion(gpt_client, REQUESTED_LENGTH_READ_TIMEOUT_SECONDS)
+        return start_requested_length_read(create_completion, gpt_model, user_message)
+    except Exception as exc:
+        log_event(
+            '[REQUESTED_LENGTH] Could not start reading the requested reply length',
+            {'error_type': exc.__class__.__name__},
+            level=logging.WARNING,
+        )
+        return RequestedLengthRead()
+
+
+def maybe_append_requested_length_system_message(conversation_history, requested_length_read):
+    """Tell the reply model the length the user asked for and the range the server accepts."""
+    requested_length = requested_length_read.result() if requested_length_read else None
+    system_message = build_requested_length_system_message(requested_length)
+    if not system_message:
+        return conversation_history
+    return insert_system_message_after_existing_system_messages(conversation_history, system_message)
+
+
+def fit_chat_reply_to_requested_length(reply_text, requested_length_read, user_message, gpt_client, gpt_model):
+    """Count the reply and revise it once when it is outside the requested length.
+
+    Returns ``(text, record, token_usage)``; ``record`` is None for a turn that set no length.
+    """
+    requested_length = requested_length_read.result() if requested_length_read else None
+    if not requested_length:
+        return reply_text, None, None
+    create_completion = _bound_chat_completion(gpt_client, REQUESTED_LENGTH_REVISION_TIMEOUT_SECONDS)
+    if create_completion is not None:
+        create_completion = guard_model_callable(
+            create_completion, [{'role': 'assistant', 'content': reply_text}],
+        )
+    return fit_reply_to_requested_length(
+        reply_text,
+        requested_length,
+        create_completion=create_completion,
+        model=gpt_model,
+        user_message=user_message,
+    )
 
 
 MULTI_FILE_TABULAR_DISTINCT_URL_EXTRACT_PATTERN = (
@@ -19647,6 +19760,7 @@ def register_route_backend_chats(bp):
         )
         destination_lease = None
         conversation_reference_resolution = None
+        requested_length_read = RequestedLengthRead()
         try:
             request_start_time = time.time()
             settings = get_settings()
@@ -20339,6 +20453,11 @@ def register_route_backend_chats(bp):
                 user_message, conversation_id, user_id, settings,
                 gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
             )
+            # An image turn answers with an image, not text, so no reply length is read.
+            if not image_gen_enabled:
+                requested_length_read = start_chat_turn_requested_length_read(
+                    user_message, gpt_client=gpt_client, gpt_model=gpt_model,
+                )
 
             if image_gen_enabled:
                 raw_image_references = chat_image_reference_request.get('raw_references')
@@ -22331,6 +22450,14 @@ def register_route_backend_chats(bp):
                     time_zone=get_m365_display_time_zone(),
                     coverage_client=gpt_client,
                     coverage_model=gpt_model,
+                    earlier_sources=(
+                        [] if deep_research_enabled else _classic_chat_earlier_web_sources(conversation_id)
+                    ),
+                    read_cited_source=None if deep_research_enabled else _classic_chat_cited_source_reader(
+                        settings=settings, user_id=user_id, user_email=current_user_email,
+                        user_roles=current_user_roles, conversation_id=conversation_id,
+                        time_zone=get_m365_display_time_zone(),
+                    ),
                 )
                 deep_research_query_plan = research_search_result.get('query_plan', {})
                 deep_research_web_search_runs = research_search_result.get('web_search_runs', [])
@@ -22345,9 +22472,11 @@ def register_route_backend_chats(bp):
                         )
                     else:
                         thought_tracker.add_thought('web_search', f"Got {len(web_search_citations_list)} web search results")
-                follow_up_query = (research_search_result.get('coverage') or {}).get('follow_up_query')
-                if follow_up_query:
-                    thought_tracker.add_thought('web_search', f"Searched again for '{follow_up_query[:50]}'")
+                for made in (research_search_result.get('coverage') or {}).get('follow_ups') or ():
+                    if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE:
+                        thought_tracker.add_thought('web_search', f"Read the earlier cited page {made['url'][:80]}")
+                    else:
+                        thought_tracker.add_thought('web_search', f"Searched again for '{made['query'][:50]}'")
 
             if source_review_enabled:
                 source_review_thought_label = 'deep_research' if deep_research_enabled else 'url_access'
@@ -23046,6 +23175,10 @@ def register_route_backend_chats(bp):
                     user_message,
                     conversation_id,
                 )
+                conversation_history_for_api = maybe_append_requested_length_system_message(
+                    conversation_history_for_api,
+                    requested_length_read,
+                )
 
                 def build_agent_message_history(context_agent):
                     nonlocal conversation_history_for_api
@@ -23473,6 +23606,10 @@ def register_route_backend_chats(bp):
                 user_message,
                 conversation_id,
             )
+            conversation_history_for_api = maybe_append_requested_length_system_message(
+                conversation_history_for_api,
+                requested_length_read,
+            )
 
             thought_tracker.add_thought('generation', f"Sending to '{gpt_model}'")
             def invoke_gpt_fallback():
@@ -23796,6 +23933,11 @@ def register_route_backend_chats(bp):
                 created_timestamp=assistant_timestamp,
                 user_info=user_info_for_assistant,
             )
+            ai_message, requested_length_record, requested_length_usage = fit_chat_reply_to_requested_length(
+                ai_message, requested_length_read, user_message, gpt_client, gpt_model,
+            )
+            if requested_length_usage:
+                token_usage_data = _merge_chat_token_usage(token_usage_data, requested_length_usage)
             generated_file_output = None
             if not xsd_generation_contract:
                 generated_file_output = maybe_create_generated_file_output(
@@ -23840,7 +23982,10 @@ def register_route_backend_chats(bp):
             if tabular_background_handoff_content:
                 ai_message = tabular_background_handoff_content
             else:
-                ai_message = append_request_intent_withheld_notice(ai_message, user_message, conversation_id)
+                ai_message = append_request_intent_withheld_notice(
+                    ai_message, user_message, conversation_id,
+                    generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
+                )
             generated_analysis_metadata = _build_generated_analysis_metadata(
                 generated_analysis_artifacts=generated_analysis_artifacts_list,
                 generated_tabular_outputs=generated_tabular_outputs_list,
@@ -23922,6 +24067,7 @@ def register_route_backend_chats(bp):
                         'active_thread': True,
                         'thread_attempt': assistant_thread_attempt
                     },
+                    **({'requested_length': requested_length_record} if requested_length_record else {}),
                     'token_usage': token_usage_data  # Store token usage information
                 } # Used by SK and reasoning effort
             })
@@ -24531,6 +24677,7 @@ def register_route_backend_chats(bp):
 
         def generate(publish_background_event=None):
             nonlocal stream_conversation_reference_resolution
+            requested_length_read = RequestedLengthRead()
 
             try:
                 # Import debug_print for use in generator
@@ -25214,6 +25361,9 @@ def register_route_backend_chats(bp):
                 resolve_chat_turn_request_intent(
                     user_message, conversation_id, user_id, settings,
                     gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
+                )
+                requested_length_read = start_chat_turn_requested_length_read(
+                    user_message, gpt_client=gpt_client, gpt_model=gpt_model,
                 )
 
                 # Load or create conversation (simplified)
@@ -26942,6 +27092,14 @@ def register_route_backend_chats(bp):
                         time_zone=get_m365_display_time_zone(),
                         coverage_client=gpt_client,
                         coverage_model=gpt_model,
+                        earlier_sources=(
+                            [] if deep_research_enabled else _classic_chat_earlier_web_sources(conversation_id)
+                        ),
+                        read_cited_source=None if deep_research_enabled else _classic_chat_cited_source_reader(
+                            settings=settings, user_id=user_id, user_email=current_user_email,
+                            user_roles=current_user_roles, conversation_id=conversation_id,
+                            time_zone=get_m365_display_time_zone(),
+                        ),
                     )
                     deep_research_query_plan = research_search_result.get('query_plan', {})
                     deep_research_web_search_runs = research_search_result.get('web_search_runs', [])
@@ -26959,9 +27117,11 @@ def register_route_backend_chats(bp):
                             )
                         else:
                             yield emit_thought('web_search', f"Got {len(web_search_citations_list)} web search results")
-                    follow_up_query = (research_search_result.get('coverage') or {}).get('follow_up_query')
-                    if follow_up_query:
-                        yield emit_thought('web_search', f"Searched again for '{follow_up_query[:50]}'")
+                    for made in (research_search_result.get('coverage') or {}).get('follow_ups') or ():
+                        if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE:
+                            yield emit_thought('web_search', f"Read the earlier cited page {made['url'][:80]}")
+                        else:
+                            yield emit_thought('web_search', f"Searched again for '{made['query'][:50]}'")
 
                 if source_review_enabled:
                     debug_print(
@@ -27502,6 +27662,10 @@ def register_route_backend_chats(bp):
                     conversation_history_for_api,
                     user_message,
                     conversation_id,
+                )
+                conversation_history_for_api = maybe_append_requested_length_system_message(
+                    conversation_history_for_api,
+                    requested_length_read,
                 )
                 conversation_history_for_api, _ = _prepare_conversation_context_for_invocation(
                     conversation_history_for_api,
@@ -28256,8 +28420,9 @@ def register_route_backend_chats(bp):
                                 )
 
                         # A request the provider said to make again later (a limit or an
-                        # outage) waits once, what the provider asked or a minute for a limit,
-                        # and is then made once more (from 1.0.98), as orchestration's model
+                        # outage) waits what the provider asked or a minute for a limit, and
+                        # is made again while the waits fit in the budget every model call
+                        # shares (from 1.0.128; once from 1.0.98), as orchestration's model
                         # calls are. Before, a limit that outlasted the SDK's own short retry
                         # ended the reply with no answer (run 19: WEB-01). The page is told it
                         # is waiting, and the stream's keep-alive holds the connection.
@@ -28417,6 +28582,33 @@ def register_route_backend_chats(bp):
                             },
                         )
 
+                    # A reply outside the requested length is revised once (from 1.0.135). The page
+                    # is given the revised text in place of the streamed one, and the saved message,
+                    # the cited-source subsets and the final event are all built from it below.
+                    requested_length_pending = (
+                        requested_length_read.result() if requested_length_read else None
+                    )
+                    requested_length_record = None
+                    if requested_length_pending:
+                        streamed_content_before_fit = accumulated_content
+                        accumulated_content, requested_length_record, requested_length_usage = (
+                            fit_chat_reply_to_requested_length(
+                                accumulated_content, requested_length_read, user_message, gpt_client, gpt_model,
+                            )
+                        )
+                        if requested_length_usage:
+                            token_usage_data = _merge_chat_token_usage(token_usage_data, requested_length_usage)
+                        if requested_length_record and requested_length_record.get('revised'):
+                            yield emit_thought(
+                                'generation',
+                                "Revised the reply to the requested length "
+                                f"({requested_length_record['original_count']:,} to "
+                                f"{requested_length_record['final_count']:,} {requested_length_record['unit']}; "
+                                f"asked for {requested_length_record['value']:,})",
+                            )
+                        if accumulated_content != streamed_content_before_fit and not suppress_streamed_file_payload:
+                            yield f"data: {json.dumps({'replace_content': True, 'full_content': accumulated_content})}\n\n"
+
                     # Stream complete - save message and send final metadata
                     accumulated_content_before_chart_append = accumulated_content
                     accumulated_content = _append_inline_chart_blocks_to_message(accumulated_content, agent_citations_list)
@@ -28555,6 +28747,7 @@ def register_route_backend_chats(bp):
                     else:
                         accumulated_content = append_request_intent_withheld_notice(
                             accumulated_content, user_message, conversation_id,
+                            generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                         )
                     # A reply that owed a file the server did not make says so (from 1.0.90).
                     # A schema-bound XML reply reports its own failure above.
@@ -28637,6 +28830,7 @@ def register_route_backend_chats(bp):
                                 {'generated_file_outcome': owed_file_outcome}
                                 if owed_file_outcome.get('owed_file_format') else {}
                             ),
+                            **({'requested_length': requested_length_record} if requested_length_record else {}),
                             'thread_info': {
                                 'thread_id': user_thread_id,
                                 'previous_thread_id': user_previous_thread_id,
@@ -31952,6 +32146,68 @@ def _extract_token_usage_from_metadata(metadata: Dict[str, Any]) -> Dict[str, in
     }
 
 
+def _classic_chat_earlier_web_sources(conversation_id):
+    """The web sources the conversation's earlier replies cited, as typed items with ids.
+
+    Read before this turn's search so the coverage check can tell when the user means a source
+    an earlier reply used (from 1.0.131, see functions_web_search_coverage).
+    """
+    query = (
+        'SELECT c.web_search_citations, c.metadata.thread_info.active_thread AS active_thread FROM c '
+        'WHERE c.conversation_id = @conversation_id AND c.role = @role '
+        f'AND {NOT_SOFT_DELETED_COSMOS_FILTER} '
+        'ORDER BY c.timestamp ASC'
+    )
+    try:
+        replies = list(cosmos_messages_container.query_items(
+            query=query,
+            parameters=[
+                {'name': '@conversation_id', 'value': conversation_id},
+                {'name': '@role', 'value': 'assistant'},
+            ],
+            partition_key=conversation_id,
+        ))
+    except Exception as error:
+        log_event(
+            "[WEB_SEARCH] The earlier replies' cited web sources could not be read.",
+            extra={"conversation_id": conversation_id, "error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        return []
+    return earlier_cited_web_sources(replies)
+
+
+def _classic_chat_cited_source_reader(*, settings, user_id, user_email, user_roles, conversation_id, time_zone):
+    """A reader for one earlier cited page through URL Access, or None when URL Access is closed.
+
+    The page is read by ``perform_source_review`` in URL Access mode: the same admin enablement,
+    role, domain and page policy as a URL the user pastes.
+    """
+    if not is_url_access_enabled_for_user(settings, user_roles=user_roles):
+        return None
+
+    def read(url):
+        result = perform_source_review(
+            settings=settings,
+            user_id=user_id,
+            user_email=user_email,
+            user_roles=user_roles,
+            user_message=url,
+            web_search_citations=[],
+            conversation_id=conversation_id,
+            url_access_only=True,
+            url_access_context=URL_ACCESS_CONTEXT_CHAT,
+            include_direct_user_urls=False,
+            additional_seed_urls=[url],
+            time_zone=time_zone,
+        )
+        if not isinstance(result, dict):
+            return {}
+        return {'message': result.get('system_message'), 'citations': result.get('citations') or []}
+
+    return read
+
+
 def build_web_search_query_text(user_message):
     """Return the only chat content allowed to leave the app for external web search."""
     return str(user_message or "").strip()
@@ -31983,14 +32239,18 @@ def perform_research_web_searches(
     time_zone=None,
     coverage_client=None,
     coverage_model=None,
+    earlier_sources=(),
+    read_cited_source=None,
 ):
     """Run one or more current-message-only web searches for normal or Deep Research mode.
 
     ``time_zone`` is the request's IANA zone: every search and plan names the user's own date.
     ``coverage_client`` and ``coverage_model`` are given by classic chat only. With them, a
     normal (not Deep Research) search is followed by a typed check of whether its results
-    answer the question; when they do not, one follow-up search is made, and when that still
-    finds nothing the reply model is told so (from 1.0.101, see functions_web_search_coverage).
+    answer the question; when they do not, each missing item gets its own follow-up (at most
+    two), and what is still missing is told to the reply model (from 1.0.101, see
+    functions_web_search_coverage). ``earlier_sources`` and ``read_cited_source`` give the
+    check the earlier replies' cited web sources and a way to read one (from 1.0.131).
     """
     web_search_runs = []
     query_results = []
@@ -32159,6 +32419,8 @@ def perform_research_web_searches(
             time_zone=time_zone,
             coverage_client=coverage_client,
             coverage_model=coverage_model,
+            earlier_sources=earlier_sources,
+            read_cited_source=read_cited_source,
         )
 
     return {
@@ -32191,67 +32453,112 @@ def _follow_up_web_search_coverage(
     time_zone,
     coverage_client,
     coverage_model,
+    earlier_sources=(),
+    read_cited_source=None,
 ):
-    """Check that classic chat's search results answer the question; search once more if not.
+    """Check that classic chat's search results answer the question; follow up per missing item.
 
-    Returns what was decided, for the message's metadata: the first verdict, the follow-up
-    query if one was made, and the final verdict. None when no search returned results or no
-    verdict could be had. At most two checks and one more search per turn.
+    ``earlier_sources`` are the web sources the conversation's earlier replies cited, as typed
+    items (``earlier_cited_web_sources``). ``read_cited_source`` reads one by its URL through the
+    URL Access path and its policy; it is given only when URL Access is open to this user.
+
+    Returns what was decided, for the message's metadata: the first verdict, the follow-ups made
+    and the final verdict. None when no search returned results or no verdict could be had. At
+    most two checks and two follow-ups (one per missing item) per turn.
     """
     temporal_line = research_temporal_context_line(build_research_temporal_context(time_zone=time_zone))
     result_messages = [message for result in query_results if result.get('success') for message in result.get('messages') or ()]
-    verdict = check_web_search_coverage(
-        coverage_client, coverage_model, question=user_message,
-        results_text=web_search_results_text(result_messages), temporal_line=temporal_line,
-    )
+    earlier_sources = list(earlier_sources or ())
+    sources_by_id = {source['id']: source for source in earlier_sources}
+    can_read = read_cited_source is not None and bool(earlier_sources)
+
+    def check():
+        return check_web_search_coverage(
+            coverage_client, coverage_model, question=user_message,
+            results_text=web_search_results_text(result_messages), temporal_line=temporal_line,
+            earlier_sources=earlier_sources, can_read_cited_sources=can_read,
+        )
+
+    verdict = check()
     if verdict is None:
         return None
-    coverage = {'first': verdict, 'follow_up_query': '', 'final': verdict}
-    if not verdict['answered'] and verdict['follow_up_query']:
-        follow_up_query = verdict['follow_up_query']
-        coverage['follow_up_query'] = follow_up_query
+    coverage = {'first': verdict, 'follow_ups': [], 'final': verdict}
+    for follow_up in planned_follow_ups(verdict):
         raise_if_mixed_source_cancelled(cancel_requested, phase='research_web_search')
         messages_start = len(system_messages_for_augmentation)
-        succeeded = perform_web_search(
-            settings=settings,
-            conversation_id=conversation_id,
-            user_id=user_id,
-            user_message=user_message,
-            user_message_id=user_message_id,
-            chat_type=chat_type,
-            document_scope=document_scope,
-            active_group_id=active_group_id,
-            active_public_workspace_id=active_public_workspace_id,
-            web_search_query_text=follow_up_query,
-            system_messages_for_augmentation=system_messages_for_augmentation,
-            agent_citations_list=agent_citations_list,
-            web_search_citations_list=web_search_citations_list,
-            web_search_runs_list=web_search_runs,
-            search_context_label='follow-up search',
-            result_types=result_types,
-            cancel_requested=cancel_requested,
-            time_zone=time_zone,
-        )
-        if succeeded is not False:
+        if follow_up['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE:
+            source = sources_by_id[follow_up['source_id']]
+            read = read_cited_source(source['url']) or {}
+            read_message = read.get('message')
+            if read_message:
+                system_messages_for_augmentation.append(read_message)
+                known_urls = {
+                    citation.get('url') for citation in web_search_citations_list if isinstance(citation, dict)
+                }
+                for citation in read.get('citations') or ():
+                    if isinstance(citation, dict) and citation.get('url') and citation['url'] not in known_urls:
+                        web_search_citations_list.append(citation)
+                        known_urls.add(citation['url'])
+            succeeded = bool(read_message)
+            coverage['follow_ups'].append({
+                'item': follow_up['item'], 'follow_up': FOLLOW_UP_READ_CITED_SOURCE,
+                'source_id': source['id'], 'url': source['url'], 'succeeded': succeeded,
+            })
+        else:
+            succeeded = perform_web_search(
+                settings=settings,
+                conversation_id=conversation_id,
+                user_id=user_id,
+                user_message=user_message,
+                user_message_id=user_message_id,
+                chat_type=chat_type,
+                document_scope=document_scope,
+                active_group_id=active_group_id,
+                active_public_workspace_id=active_public_workspace_id,
+                web_search_query_text=follow_up['query'],
+                system_messages_for_augmentation=system_messages_for_augmentation,
+                agent_citations_list=agent_citations_list,
+                web_search_citations_list=web_search_citations_list,
+                web_search_runs_list=web_search_runs,
+                search_context_label='follow-up search',
+                result_types=result_types,
+                cancel_requested=cancel_requested,
+                time_zone=time_zone,
+            ) is not False
+            coverage['follow_ups'].append({
+                'item': follow_up['item'], 'follow_up': FOLLOW_UP_SEARCH,
+                'query': follow_up['query'], 'succeeded': succeeded,
+            })
+        if succeeded:
             result_messages.extend(system_messages_for_augmentation[messages_start:])
-            final = check_web_search_coverage(
-                coverage_client, coverage_model, question=user_message,
-                results_text=web_search_results_text(result_messages), temporal_line=temporal_line,
-            )
-            if final is not None:
-                coverage['final'] = final
+    if any(made['succeeded'] for made in coverage['follow_ups']):
+        final = check()
+        if final is not None:
+            coverage['final'] = final
     if not coverage['final']['answered']:
-        searched = [query for query in searched_queries if query] + (
-            [coverage['follow_up_query']] if coverage['follow_up_query'] else []
+        searched = [query for query in searched_queries if query] + [
+            made['query'] for made in coverage['follow_ups'] if made['follow_up'] == FOLLOW_UP_SEARCH
+        ]
+        read_urls = [
+            made['url'] for made in coverage['follow_ups']
+            if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE and made['succeeded']
+        ]
+        system_messages_for_augmentation.append(
+            web_search_not_found_message(coverage['final'], searched, read_urls)
         )
-        system_messages_for_augmentation.append(web_search_not_found_message(coverage['final'], searched))
     log_event(
         "[WEB_SEARCH] Search results checked against the question.",
         extra={
             "conversation_id": conversation_id,
+            "earlier_sources": len(earlier_sources),
             "first_answered": coverage['first']['answered'],
-            "follow_up_search": bool(coverage['follow_up_query']),
+            "first_missing_items": len(coverage['first']['missing_items']),
+            "follow_up_searches": sum(1 for made in coverage['follow_ups'] if made['follow_up'] == FOLLOW_UP_SEARCH),
+            "cited_source_reads": sum(
+                1 for made in coverage['follow_ups'] if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE
+            ),
             "final_answered": coverage['final']['answered'],
+            "final_missing_items": len(coverage['final']['missing_items']),
         },
     )
     return coverage

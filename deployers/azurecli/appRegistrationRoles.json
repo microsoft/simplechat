@@ -89,6 +89,14 @@
   },
   {
     "allowedMemberTypes": [ "User" ],
+    "description": "Allows use of chat orchestration when the orchestration app role requirement is enabled.",
+    "displayName": "Orchestration User",
+    "id": "9bc8f4fa-0b94-4ee2-b21e-809259a865a9",
+    "isEnabled": true,
+    "value": "OrchestrationUser"
+  },
+  {
+    "allowedMemberTypes": [ "User" ],
     "description": "Allows chat file uploads when the chat upload app role requirement is enabled.",
     "displayName": "Chat File Upload User",
     "id": "3f6ec07d-db95-4c0e-ab03-0645b95736e3",

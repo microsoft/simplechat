@@ -798,7 +798,6 @@ def real_http_harness(modules, monkeypatch):
         ("cosmos_messages_container", harness.messages),
         ("cosmos_orchestration_runs_container", harness.runs),
         ("get_settings", lambda: dict(harness.settings)),
-        ("get_user_settings", lambda user_id: {"settings": {}}),
     ):
         monkeypatch.setattr(modules.route, name, value)
     app = Flask(__name__)

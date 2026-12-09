@@ -50,6 +50,8 @@ REQUIRED_ADMIN_ROLE_SNIPPETS = [
     "Required app role value: <code>UrlAccessUser</code>.",
     "Require DeepResearchUser App Role",
     "Required app role value: <code>DeepResearchUser</code>.",
+    "Require OrchestrationUser App Role",
+    "Required app role value: <code>OrchestrationUser</code>.",
 ]
 
 DISALLOWED_ADMIN_COPY_SNIPPETS = [
@@ -81,6 +83,7 @@ REQUIRED_APP_ROLE_VALUES = {
     "ChatFileUploadUser",
     "UrlAccessUser",
     "DeepResearchUser",
+    "OrchestrationUser",
     "PersonalFileSyncUser",
 }
 

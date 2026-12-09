@@ -101,8 +101,10 @@ from functions_orchestration_source_names import (
     SOURCE_COVERAGE_OBSERVATION, ActionNames, BoundaryNames, SourceNames, sources_by_name_enabled,
 )
 from functions_orchestration_source_context import (
-    SOURCE_PLANNING_INSTRUCTIONS, WHICH_ITEM_CORRECTIONS, SourceClarificationError,
-    offer_selected_sources, resolver_source_context, validate_source_clarification,
+    SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT, SOURCE_PLANNING_INSTRUCTIONS,
+    WHICH_ITEM_CORRECTIONS, SourceClarificationError, check_selection_question,
+    is_selection_question, normalize_selection_reference, offer_selected_sources,
+    offer_selection_choices, resolver_source_context, validate_source_clarification,
 )
 from functions_orchestration_visuals import (
     image_requested_by_user,
@@ -1349,11 +1351,13 @@ def _normalize_request_resolution(parsed, valid_ids, *, has_answers=False):
 def resolve_conversation_request(
     user_message, snapshot, settings=None, answered_questions=None, planner_model=None,
     *, seeds=None, memory_context=None, selected_sources=None, previous_source_requests=None,
-    conversation_id=None, turn_id=None, ledger=None,
+    conversation_id=None, turn_id=None, ledger=None, provider_wait_notice=None, provider_wait_cancelled=None,
 ):
     """Resolve context before retrieval, using the captured model binding when supplied.
 
     ``ledger`` is the turn's ledger. Every call and every refused reply is recorded in it.
+    ``provider_wait_notice`` and ``provider_wait_cancelled`` are the page's waiting notice and
+    the person's cancellation while the model service is waited on, as for ``plan_request``.
     """
     message = str(user_message or '').strip()
     history = conversation_reference_messages(snapshot)
@@ -1437,8 +1441,8 @@ def resolve_conversation_request(
     for attempt in range(1, RESOLUTION_MAX_ATTEMPTS + 1):
         exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
         try:
-            # A rate limit or an outage on this call is waited out once, then the call is made
-            # again (from 1.0.89; run 18: FDA-11, OIG-04).
+            # A rate limit or an outage on this call is waited out, and the call made again,
+            # within the wait budget every model call shares (from 1.0.128; once from 1.0.89).
             reply, usage = call_after_provider_wait(
                 lambda: _call_planner(
                     client, deployment, names.outbound(messages),
@@ -1446,6 +1450,7 @@ def resolve_conversation_request(
                     require_complete_response=True,
                 ),
                 stage='request_resolution', extra={'attempt': attempt},
+                notice=provider_wait_notice, cancel_requested=provider_wait_cancelled,
             )
         except (APIError, PlannerError) as exc:
             reason = exc.reason if isinstance(exc, PlannerResponseError) else 'model_request_failed'
@@ -1543,6 +1548,86 @@ def resolve_conversation_request(
         },
     )
     return resolution
+
+
+def resolve_selection_reference(
+    client, deployment, context, *, names, ledger=None, correlation=None,
+):
+    """Ask the resolver what the request does with the selected sources (from 1.0.139).
+
+    Called when the planner proposes a question about which of several selected sources to
+    use, and only then: the answer decides whether the person's selection already answers
+    it. The resolver reads the request, the person's earlier answers and the selected
+    sources' stored identities, never the planner's question. Returns the typed statement
+    from ``normalize_selection_reference``. Raises ``ConversationResolutionError`` when no
+    valid statement is returned.
+    """
+    selected_sources = context.get('selected_sources') or []
+    resolution = context.get('request_resolution') or {}
+    payload = {
+        'original_message': context.get('original_message') or context.get('message') or '',
+        'resolved_message': resolution.get('resolved_message') or context.get('message') or '',
+        'answered_questions': context.get('clarifications') or [],
+        'selected_sources': resolver_source_context(selected_sources),
+    }
+    messages = [
+        {'role': 'system', 'content': SELECTION_REFERENCE_PROMPT},
+        {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False, separators=(',', ':'))},
+    ]
+    exchange = Exchange(ledger, 'resolve', 'resolver', RESOLUTION_MAX_ATTEMPTS)
+    for attempt in range(1, RESOLUTION_MAX_ATTEMPTS + 1):
+        exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
+        try:
+            reply, _usage = call_after_provider_wait(
+                lambda: _call_planner(
+                    client, deployment, names.outbound(messages),
+                    max_tokens=RESOLUTION_MAX_TOKENS, temperature=0,
+                    require_complete_response=True,
+                ),
+                stage='selection_reference', extra={**(correlation or {}), 'attempt': attempt},
+            )
+        except (APIError, PlannerError) as exc:
+            reason = exc.reason if isinstance(exc, PlannerResponseError) else 'model_request_failed'
+            exchange.ledger.append(
+                'resolve', 'resolver', 'ended', outcome='failed', code=reason, attempt=attempt,
+            )
+            raise ConversationResolutionError(reason=reason, attempts=attempt) from exc
+        try:
+            reference = normalize_selection_reference(
+                names.inbound(extract_planner_json(reply)), selected_sources,
+            )
+        except SourceClarificationError as exc:
+            log_event(
+                '[ORCHESTRATION_PLANNER] Rejected a selected-source reference.',
+                level=logging.WARNING, extra={
+                    **(correlation or {}), 'stage': 'selection_reference',
+                    'reason': exc.reason, 'attempt': attempt,
+                },
+            )
+            guidance = (
+                f'Validation reason: {exc.reason}. Return one corrected JSON object for the '
+                'unchanged request, using only the selected document IDs above.'
+            )
+            if not exchange.told(guidance, code=exc.reason):
+                exchange.ledger.append(
+                    'resolve', 'resolver', 'ended', outcome='failed', code=exc.reason, attempt=attempt,
+                )
+                raise ConversationResolutionError(reason=exc.reason, attempts=attempt) from exc
+            messages = [*messages, {'role': 'user', 'content': guidance}]
+            continue
+        exchange.ledger.append(
+            'resolve', 'resolver', 'ended', outcome=reference['scope'], attempt=attempt,
+        )
+        log_event(
+            '[ORCHESTRATION_PLANNER] Resolved what the request does with the selected sources.',
+            extra={
+                **(correlation or {}), 'stage': 'selection_reference', 'outcome': reference['scope'],
+                'attempt': attempt, 'selected_source_count': len(selected_sources),
+                'referenced_source_count': len(reference['document_ids']),
+            },
+        )
+        return reference
+    raise ConversationResolutionError(reason='selection_reference_unresolved')
 
 
 # --------------------------------------------------------------------------------------
@@ -2014,6 +2099,8 @@ def plan_request(
     export_catalog=None,
     ledger=None,
     successor=None,
+    provider_wait_notice=None,
+    provider_wait_cancelled=None,
 ):
     """Produce a validated plan, or a question set, for one request.
 
@@ -2033,6 +2120,13 @@ def plan_request(
 
     ``ledger`` is the turn's ledger. The planner's calls, what it is told about each reply
     the server does not accept, and how planning ended are recorded in it.
+
+    ``provider_wait_notice(seconds)`` and ``provider_wait_cancelled()`` are given to the
+    planner's model call (from 1.0.128). Where the model service says to come back later, the
+    call is made again within the wait budget every model call shares
+    (``call_after_provider_wait``), the notice tells the page it is waiting, and the probe
+    stops the wait when the person cancels. Planning the turn waits inside its own stream,
+    so a limit no longer loses the turn (run 20: FAA-07).
 
     ``successor`` is a ``PlanRevision``: the request is for the plan that follows a failed
     attempt. The planner is given how that attempt ended, the server's part of the reply is
@@ -2158,6 +2252,8 @@ def plan_request(
     # The planner's calls and what it has been told in this request, recorded in the turn's
     # ledger. The exchange applies the correction rule.
     exchange = Exchange(ledger, 'plan', 'planner', PLAN_REPAIR_ATTEMPTS + 1)
+    # What the request does with the selected sources, resolved once when first needed.
+    selection_holder = {}
 
     def _correctable(finding, code=None, rule=None):
         """Enter what the planner would be told in the ledger. Returns whether it is asked again.
@@ -2579,15 +2675,16 @@ def plan_request(
     for attempt in range(1, PLAN_REPAIR_ATTEMPTS + 2):
         exchange.call(reply_budget=reply_tokens)
         try:
-            # A rate limit or an outage on this call is waited out once, then the call is made
-            # again (from 1.0.89; run 18: FDA-11, OIG-04). A second failure ends planning as
-            # before.
+            # A rate limit or an outage on this call is waited out, and the call made again,
+            # within the wait budget every model call shares (from 1.0.128; once from 1.0.89,
+            # run 18: FDA-11, OIG-04). A failure that outlasts the budget ends planning.
             reply, usage = call_after_provider_wait(
                 lambda: _call_planner(
                     client, deployment, names.outbound(messages), max_tokens=reply_tokens,
                     require_complete_response=True,
                 ),
                 stage='model_request', extra={**correlation, 'attempt': attempt, 'revision': revision},
+                notice=provider_wait_notice, cancel_requested=provider_wait_cancelled,
             )
         except (PlannerError, APIError, AzureError) as exc:
             if isinstance(exc, PlannerResponseError) and exc.finish_reason == 'length':
@@ -2676,10 +2773,30 @@ def plan_request(
                     return _failure('invalid_revised_request')
 
         if kind == 'elicitation' and allow_elicitation:
+            selection_reference = None
+            if is_selection_question(parsed.get('clarification_context'), context.get('selected_sources')):
+                # When the person selected several sources, a question about which to use
+                # stands only if the request singles some out without naming them: the
+                # selection is otherwise the answer (from 1.0.139; run 20, TRIB-08 and
+                # ARMY-10). The resolver states that once per request, when first needed.
+                if 'selection' not in selection_holder:
+                    try:
+                        selection_holder['selection'] = resolve_selection_reference(
+                            client, deployment, context, names=names, ledger=exchange.ledger,
+                            correlation=correlation,
+                        )
+                    except ConversationResolutionError as exc:
+                        return _failure(exc.reason, exc, stage='selection_reference', attempt=attempt)
+                selection_reference = selection_holder['selection']
             try:
                 validate_source_clarification(
                     parsed.get('clarification_context'), context.get('selected_sources'),
                 )
+                if selection_reference is not None:
+                    check_selection_question(parsed['clarification_context'], selection_reference)
+                    parsed = offer_selection_choices(
+                        parsed, selection_reference, context['selected_sources'],
+                    )
                 # A "which item" question offers the selected sources it names as choices,
                 # written by the server from their stored titles (from 1.0.100).
                 parsed = offer_selected_sources(parsed, context.get('selected_sources'))
@@ -2700,6 +2817,7 @@ def plan_request(
                             **correlation, 'stage': 'plan_clarification', 'outcome': 'elicitation',
                             'reason': parsed['clarification_context']['reason'], 'attempt': attempt,
                             'selected_source_count': len(context['selected_sources']),
+                            'selection_scope': (selection_reference or {}).get('scope'),
                         },
                     )
             except SourceClarificationError as exc:
@@ -2721,6 +2839,7 @@ def plan_request(
                     'clarification_context for a genuinely missing choice. An available '
                     'source can be read after approval; missing prompt bytes are not missing input.'
                     + WHICH_ITEM_CORRECTIONS.get(exc.reason, '')
+                    + SELECTION_QUESTION_CORRECTIONS.get(exc.reason, '')
                 )
                 if not _correctable(guidance, exc.reason):
                     return _failure(exc.reason, exc, stage='plan_clarification', attempt=attempt)
@@ -3043,6 +3162,7 @@ def plan_request(
                     unused_sources_stand=coverage_told,
                     coverage_names=source_file_names if by_name else None,
                     result_documents=result_documents, result_producers=result_producers,
+                    workflow_planning=workflow_planning,
                 )
             except PlanValidationError as exc:
                 if by_name and exc.rule == 'selected_documents_missing' and not coverage_told:

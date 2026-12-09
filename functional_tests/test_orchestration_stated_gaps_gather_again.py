@@ -2,7 +2,7 @@
 # test_orchestration_stated_gaps_gather_again.py
 """
 Functional test for answers that state a gap in what was gathered, after test run 18A.
-Version: 1.0.96
+Version: 1.0.132
 Implemented in: 1.0.83
 
 This test ensures that:
@@ -153,9 +153,10 @@ def _whole_answer_check(other_status):
     reply = {"requirements": [
         {"id": "figures", "requirement": "Give the 2025 figures.", "status": "satisfied", "met_by": "stated_gap",
          "reason": "The answer says the register does not give them.", "evidence_refs": [],
-         "answer_quote": "The register does not give the 2025 figures.", "aspect": "content"},
+         "answer_quote": "The register does not give the 2025 figures.", "aspect": "content",
+         "gap_kind": "information_missing"},
         {"id": "sites", "requirement": "Name each site's owner.", "status": other_status, "met_by": "not_met",
-         "reason": "Not settled.", "evidence_refs": [], "answer_quote": "", "aspect": "content"},
+         "reason": "Not settled.", "evidence_refs": [], "answer_quote": "", "aspect": "content", "gap_kind": ""},
     ]}
     policy = {
         **completeness.completeness_policy({"enable_chat_orchestration_gather_again": True}, "chat_orchestration"),
@@ -175,6 +176,8 @@ def test_an_answer_delivered_with_what_its_check_left_has_its_stated_gaps():
     stated = [{
         "id": "figures", "requirement": "Give the 2025 figures.",
         "reason": "The answer says the register does not give them.",
+        # What would fill the gap, as the check typed it (from 1.0.132).
+        "gap_kinds": ["information_missing"], "gap_deliverables": [],
     }]
     # Something asked for that is missing: the answer is delivered with that stated, and before
     # it is, it may be held to gather what it says the register does not give.
@@ -400,6 +403,7 @@ def test_a_retained_final_report_that_states_a_gap_says_why_it_is_not_held(harne
                 "status": "satisfied", "met_by": "stated_gap",
                 "reason": "The report says the document gives no date for the last item.",
                 "evidence_refs": ["records"], "answer_quote": "Complete finding 006.", "aspect": "content",
+                "gap_kind": "information_missing",
             }]})
         return narrative_io["reply"]()
 

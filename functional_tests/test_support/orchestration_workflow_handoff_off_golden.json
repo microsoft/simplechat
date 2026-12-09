@@ -57947,64 +57947,84 @@
      },
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -58572,7 +58592,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -58674,7 +58694,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -58917,7 +58937,7 @@
         "validation_code": "workflow_blueprint_invalid",
         "validation_rule": "reference_unknown",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:368 < functions_orchestration_schema.py:validate_dependency_plan:1772 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821"
+        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:368 < functions_orchestration_schema.py:validate_dependency_plan:1772 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940"
        }
       },
       {
@@ -59146,7 +59166,7 @@
         "validation_code": "workflow_run_invalid",
         "validation_rule": "workflow_not_durable",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1652 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821"
+        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1652 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940"
        }
       },
       {
@@ -59730,7 +59750,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -59832,7 +59852,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -60380,7 +60400,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60482,7 +60502,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -60837,64 +60857,84 @@
     "handles": {
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -61271,7 +61311,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -61371,7 +61411,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -61822,64 +61862,84 @@
      },
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -62440,7 +62500,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -62540,7 +62600,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -62991,64 +63051,84 @@
      },
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -63609,7 +63689,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -63709,7 +63789,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -64277,7 +64357,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -64379,7 +64459,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -64955,7 +65035,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65057,7 +65137,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -65516,64 +65596,84 @@
      },
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -66141,7 +66241,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -66243,7 +66343,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -66504,64 +66604,84 @@
     "handles": {
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -66943,7 +67063,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -67045,7 +67165,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -67422,64 +67542,84 @@
     "handles": {
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -67861,7 +68001,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -67963,7 +68103,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,
@@ -68553,7 +68693,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -68655,7 +68795,7 @@
         "refusal_repeated": false,
         "distinct_refusal_count": 1,
         "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3175 < functions_orchestration_planner.py:_normalize:2504 < functions_orchestration_planner.py:plan_request:2821",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2600 < functions_orchestration_planner.py:plan_request:2940",
         "error_type": "PlanValidationError",
         "response_failure": null,
         "response_finish_reason": null,

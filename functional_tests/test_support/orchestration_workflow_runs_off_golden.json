@@ -255,64 +255,84 @@
      },
      "workflows": {
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-filler-workflow-01-13cf37": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000101"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000101",
+       "document_ids": []
       }
      }
     },
