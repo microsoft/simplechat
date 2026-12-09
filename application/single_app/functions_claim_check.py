@@ -79,7 +79,7 @@ from copy import deepcopy
 # table's first column have their column and row, a proposal is not asked of the evidence, and
 # a statement about the run's own work is asked with the results the step reads. 6 from 1.0.96:
 # a verdict that rests on a page of the public web says whether the page states it of what the
-# claim names, or which piece links them. 7 from 1.0.109: the lines after a list item's line
+# claim names, or which piece links them. 7 from 1.0.129: the lines after a list item's line
 # are the rest of that item, so an answer is numbered in other blocks, and only a unit within
 # its block may be labeled a continuation. A record saved under an earlier version is not used.
 CLAIM_CHECK_VERSION = 7
@@ -425,7 +425,7 @@ def _blocks(text):
 
     A line right after a list item's line, with no blank line between, that starts no block of
     its own is the rest of that item, as Markdown renders it: the item's ``more`` lists those
-    lines (from 1.0.109). Before, it began a paragraph of its own, so a formula on the line after
+    lines (from 1.0.129). Before, it began a paragraph of its own, so a formula on the line after
     "calculated from the first and final samples:" was in another block than the words it
     finishes, and the labeler's continuation for it was refused (run 20, OAGT-07).
     """
@@ -961,7 +961,7 @@ def continues(unit, before):
 def labels_response_format(units, item_ids, previous=None):
     """One label for each unit of a call, by its id. A placed chart or image is labeled placed.
 
-    From 1.0.109 a unit that begins its block (``continues`` is false, by ``previous``, which
+    From 1.0.129 a unit that begins its block (``continues`` is false, by ``previous``, which
     maps each unit id to the unit before it in the answer) is given the roles without
     continuation, so the format itself says which units may continue the one before. Before,
     every unit could be labeled a continuation, and one that began a table cell or a paragraph
@@ -1049,7 +1049,7 @@ def reply_problem(problem):
     """What the author of a reply the server could not use is told, by the rule it broke.
 
     A continuation the server refused is told with the units that broke the rule, each with the
-    unit before it and both their blocks (from 1.0.109), so the repair relabels exactly those.
+    unit before it and both their blocks (from 1.0.129), so the repair relabels exactly those.
     """
     rule = problem.get("reply_rule") or problem.get("evidence_rule") if isinstance(problem, dict) else None
     if rule in REPLY_PROBLEMS:
@@ -1132,7 +1132,7 @@ def normalize_labels(reply, units, item_ids, previous):
             before = previous.get(unit["id"])
             if not continues(unit, before):
                 # Every unit that breaks the rule is named, with the unit before it and both
-                # blocks, as typed data the repair is given (from 1.0.109).
+                # blocks, as typed data the repair is given (from 1.0.129).
                 refused.append({
                     "unit": unit["id"], "block": unit["block"],
                     "before": before["id"] if before else "", "before_block": before["block"] if before else 0,

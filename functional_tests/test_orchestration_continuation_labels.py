@@ -2,8 +2,8 @@
 # test_orchestration_continuation_labels.py
 """
 Functional test for the continuation labels of the claim-by-claim answer check.
-Version: 1.0.109
-Implemented in: 1.0.109
+Version: 1.0.129
+Implemented in: 1.0.129
 
 This test ensures that the lines after a list item's line are numbered in that item's block,
 that the labels' response format lets only a unit within its block be a continuation, that a

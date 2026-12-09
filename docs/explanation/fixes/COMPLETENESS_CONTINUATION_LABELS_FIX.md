@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** The completeness check no longer ends on its own `continuation_invalid` refusal
-- **Version:** 1.0.109
+- **Version:** 1.0.129
 - **Issue:** In run 20 of the beta test, the claim-by-claim answer check refused its own labeling reply 21 times under `completeness_report_invalid` / `continuation_invalid`. Each refusal was asked again once (`report_repair_count` 0, then 1). The repair repeated the mistake, so the step ended in `completeness_unavailable`. TRIB-11 lost three runs, and the person saw "I couldn't finish checking the prepared answer. Your progress is saved." TRE-08 t3 lost one run. OAGT-07 t1 recovered inside its run after two step failures.
 - **Root cause:** There were two causes, one on each side.
   - **Server:** the server's block split put a list item's later lines in a paragraph of their own. Markdown renders those lines as the rest of the item. A continuation the labeler correctly gave such a line was refused.
@@ -30,7 +30,7 @@ These three cases account for the 21 records. Over the same 48 hours of telemetr
 
 - `application/single_app/functions_claim_check.py`
 - `application/single_app/functions_task_completeness.py` (one closed diagnostic key)
-- `application/single_app/config.py` (`VERSION = "1.0.109"`)
+- `application/single_app/config.py` (`VERSION = "1.0.129"`)
 - `functional_tests/test_orchestration_continuation_labels.py` (new)
 
 ### Code changes
