@@ -28,7 +28,10 @@ coverage check can ask it the same way.
 - A gather plan is run by the next attempt. A further round is asked for only while the round
   before it returned evidence no earlier gather of the turn returned, and the answer still
   states a gap, within the turn's round limit (``returned_new_evidence``).
-- Each round records whether its gaps closed (``gap_closure``).
+- Each round records whether its gaps closed (``gap_closure``). A gap the claim check listed as
+  one of its items is found again in the next check by what it covers (``gap_anchors``): the
+  claim check numbers its items in the order it lists them, and the next attempt's check lists
+  them again, so an item's id there can name another item.
 
 Design: docs/explanation/features/ORCHESTRATION_GATHER_AGAIN.md.
 """
@@ -77,6 +80,9 @@ _INFORMATION_MISSING = 'information_missing'
 # What identifies one returned source: a web page by its address, a document excerpt by its
 # chunk, and a document by its identity and page where nothing finer is given.
 _CITATION_IDENTITY = ('url', 'citation_id', 'document_id', 'page_number', 'chunk_sequence')
+# What a claim item of the answer check covers, which every check of the turn names alike: the
+# parts of the person's request, which the server numbers, and the plan's deliverables.
+_ANCHOR_FIELDS = ('request_parts', 'deliverables')
 
 
 def step_definition(step):
@@ -142,13 +148,49 @@ def returned_new_evidence(gap_round, gathered):
     )
 
 
-def gap_round_facts(round_number, gather_step_ids, gaps, gathered, *, earlier=None):
+def gap_anchors(requirement_ids, items):
+    """What each requirement covers, by the claim item the check listed for it.
+
+    ``items`` are the answer check's claim items (``claim_items`` on its state): each has an
+    ``id`` (``i1``, ``i2`` in the order the check listed them), the ``request_parts`` of the
+    person's request it covers, numbered by the server from the person's own words, and the
+    plan's ``deliverables`` it names. The ids are listed again by every attempt's check; what
+    an item covers is named alike by every check of the turn. Returns ``{id: {'request_parts',
+    'deliverables'}}`` for each requirement that is a claim item covering something. A
+    requirement that is not one, such as a narrative answer's fixed obligation
+    (``requested_content``), keeps its own id from check to check.
+    """
+    wanted = {value for value in requirement_ids or () if isinstance(value, str)}
+    anchors = {}
+    for item in items or ():
+        if not isinstance(item, dict) or item.get('id') not in wanted:
+            continue
+        cover = {
+            name: sorted({value for value in item.get(name) or () if isinstance(value, str)})
+            for name in _ANCHOR_FIELDS
+        }
+        if any(cover.values()):
+            anchors[item['id']] = cover
+    return anchors
+
+
+def _covers(anchor, cover):
+    """Whether two claim items share a request part or a deliverable."""
+    return any(
+        set(anchor.get(name) or ()) & set(cover.get(name) or ())
+        for name in _ANCHOR_FIELDS
+    )
+
+
+def gap_round_facts(round_number, gather_step_ids, gaps, gathered, *, earlier=None, anchors=None):
     """What is saved with a round's accepted plan, for the attempt that runs it.
 
     ``round``: this round's number, from 1. ``gather_step_ids``: the steps of the plan that
     gather again. ``gap_ids``: the requirements whose gaps the round sets out to fill.
-    ``evidence``: what each gather step of the turn returned until now, by step ID, so a step
-    the next attempt reuses keeps its count. ``seen``: the digests of every source returned.
+    ``anchors``: what each of those that is a claim item covers (``gap_anchors``), by which the
+    next check's items are matched to it. ``evidence``: what each gather step of the turn
+    returned until now, by step ID, so a step the next attempt reuses keeps its count.
+    ``seen``: the digests of every source returned.
     """
     evidence = {}
     for source in ((earlier or {}).get('evidence') or {}, gathered or {}):
@@ -158,22 +200,33 @@ def gap_round_facts(round_number, gather_step_ids, gaps, gathered, *, earlier=No
                     'sources': facts.get('sources') if type(facts.get('sources')) is int else 0,
                     'keys': sorted({key for key in facts.get('keys') or () if isinstance(key, str)}),
                 }
+    gap_ids = sorted({gap['id'] for gap in gaps or () if isinstance(gap, dict) and isinstance(gap.get('id'), str)})
+    anchors = anchors if isinstance(anchors, dict) else {}
     return {
         'round': int(round_number),
         'gather_step_ids': sorted({value for value in gather_step_ids or () if isinstance(value, str)}),
-        'gap_ids': sorted({gap['id'] for gap in gaps or () if isinstance(gap, dict) and isinstance(gap.get('id'), str)}),
+        'gap_ids': gap_ids,
+        'anchors': {
+            gap_id: {
+                name: sorted({value for value in anchors[gap_id].get(name) or () if isinstance(value, str)})
+                for name in _ANCHOR_FIELDS
+            }
+            for gap_id in gap_ids if isinstance(anchors.get(gap_id), dict)
+        },
         'evidence': evidence,
         'seen': sorted({key for facts in evidence.values() for key in facts['keys']}),
     }
 
 
-def gap_closure(gap_round, requirements):
+def gap_closure(gap_round, requirements, items=()):
     """Whether each gap a round set out to fill closed, by the next check's requirements.
 
-    ``closed``: the check has the requirement and it was met by the answer itself. ``open``: it
-    was met again only by stating the gap. ``not_checked``: the check has no requirement with
-    that id (a check of another kind lists its own), unless it states no information gap at
-    all, which closes every one. Returns ``[{'id', 'outcome'}]`` in the round's order.
+    A gap that was a claim item (``anchors``) is the next check's requirements whose claim items
+    (``items``) cover one of its request parts or deliverables; any other gap is the requirement
+    with its id. ``open``: one of them was met again only by stating the gap. ``closed``: each
+    was met by the answer itself. ``not_checked``: the check has none of them, or one it left
+    unmet, unless it states no information gap at all and met every requirement, which closes
+    every gap. Returns ``[{'id', 'outcome'}]`` in the round's order.
     """
     if not isinstance(gap_round, dict):
         return []
@@ -183,13 +236,21 @@ def gap_closure(gap_round, requirements):
         if item.get('met_by') == _MET_BY_STATED_GAP
         and _INFORMATION_MISSING in (item.get('gap_kinds') or (_INFORMATION_MISSING,))
     ]
+    anchors = gap_round.get('anchors') if isinstance(gap_round.get('anchors'), dict) else {}
+    covers = gap_anchors(rows, items)
     closure = []
     for gap_id in gap_round.get('gap_ids') or ():
-        row = rows.get(gap_id)
-        if row is not None and row.get('status') == 'satisfied' and row.get('met_by') == _MET_BY_ANSWER:
-            outcome = GAP_CLOSED
-        elif row is not None and row.get('met_by') == _MET_BY_STATED_GAP:
+        anchor = anchors.get(gap_id)
+        if isinstance(anchor, dict):
+            matched = [rows[item_id] for item_id, cover in covers.items() if _covers(anchor, cover)]
+        else:
+            matched = [rows[gap_id]] if gap_id in rows else []
+        if any(row.get('met_by') == _MET_BY_STATED_GAP for row in matched):
             outcome = GAP_OPEN
+        elif matched and all(
+            row.get('status') == 'satisfied' and row.get('met_by') == _MET_BY_ANSWER for row in matched
+        ):
+            outcome = GAP_CLOSED
         elif not stated and rows and all(item.get('status') == 'satisfied' for item in rows.values()):
             outcome = GAP_CLOSED
         else:

@@ -2765,8 +2765,9 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
     Anything else delivers the answer now with what stopped the question: ``no_plan_accepted``
     when the planner gave no plan the server accepts, ``turn_call_budget`` when the turn's
     model calls are spent, ``decision_unavailable`` when the planner could not be asked. Never
-    raises. ``facts`` are the answer step's: ``step_id``, ``gaps``, ``gathered``, ``round`` and
-    ``earlier``, the round this attempt runs.
+    raises. ``facts`` are the answer step's: ``step_id``, ``gaps``, ``gathered``, ``round``,
+    ``earlier``, the round this attempt runs, and ``anchors``, what each gap that is a claim item
+    covers, which the round saves (``functions_gap_loop.gap_anchors``).
 
     Before 1.0.145 the planner was asked only after the attempt ended, only when the server had
     found a selected document or a web capability the attempt had not used, and its plan was
@@ -2819,6 +2820,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                     run_id, user_id, {'plan_revision': accepted_plan_revision(
                         plan, wider=successor.wider, gap=gap_round_facts(
                             round_number, successor.new_gather, gaps, gathered, earlier=facts.get('earlier'),
+                            anchors=facts.get('anchors'),
                         ),
                     )},
                     conversation_id=conversation_id,

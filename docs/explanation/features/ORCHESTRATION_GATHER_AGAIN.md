@@ -154,7 +154,17 @@ later attempt that reuses the step still has it.
 
 **Whether a gap closed.** The answer check of a round's attempt records, for each gap the round
 set out to fill, `closed` (met by the answer itself), `open` (met again only by stating it) or
-`not_checked` (the check lists no requirement with that id).
+`not_checked` (the check lists no requirement for it, or left it unmet).
+
+The next check finds a gap by what it covers, not by its id, when the gap was one of the
+claim check's items. The claim check numbers its items `i1`, `i2` in the order it lists them,
+and the next attempt's check lists them again, so its `i1` can be another item. What an item
+covers is named alike by every check of the turn: the parts of the person's request, which the
+server numbers from their own words (`r1`, `r2`), and the plan's deliverables. The round saves
+them for each such gap (`anchors`), and the gap is matched to every item of the next check that
+covers one of them: `open` if any of those states the gap again, `closed` if each is met by the
+answer. A narrative answer's fixed obligations (`requested_content`) keep their ids from check
+to check and are matched by them.
 
 **The step's time.** The answer step's own time budget stops while the planner decides; the
 run's deadline does not.
@@ -174,6 +184,10 @@ The page treats the held attempt as it treats any attempt the server goes on fro
 stays in progress and ends with one message. The progress line is the existing one for a
 further attempt.
 
+While the planner decides, the answer step's progress line reads "Answer prepared; checking
+whether another search can find what it could not." In run 21 the decision's context and calls
+took 30 to 40 seconds, and before this line the step showed nothing new for that time.
+
 ### Records
 
 - The turn's record gets an observation on the answer step (`answer_states_gap`, with the
@@ -188,7 +202,8 @@ further attempt.
   - `[ORCHESTRATION_RUNS] The planner decided about a gap the answer states.` with counts and
     codes only: the outcome, the round, the number of gaps, of gather steps that returned
     something and of their sources, and the time it took;
-  - an accepted plan is saved on the attempt with `gap`, the round it begins;
+  - an accepted plan is saved on the attempt with `gap`, the round it begins, including what
+    each gap that is a claim item covers (`anchors`: request part and deliverable ids);
   - a round's attempt records `gap_closure` on its report, and logs
     `[ORCHESTRATION_EXECUTOR] A round of the gap loop was checked.` with the counts.
 - Before 1.0.145 a revision that gathered nothing new was saved on the attempt as not

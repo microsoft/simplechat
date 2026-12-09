@@ -117,7 +117,7 @@ def _answer_step(case):
     return next(step for step in case["plan"]["steps"] if step["step_id"] == _final(case))
 
 
-def _hold_point(case, decider, **updates):
+def _hold_point(case, decider, emit=None, **updates):
     composition = importlib.import_module("functions_orchestration_composition")
     completeness = importlib.import_module("functions_task_completeness")
     context = _context(case, decider, **updates)
@@ -128,7 +128,7 @@ def _hold_point(case, decider, **updates):
     report.pop("gather_again_skipped", None)
     held = composition._gap_step(
         _answer_step(case), context, state, report, completeness.stated_gap_requirements(state),
-        delivered_with_gaps=False,
+        delivered_with_gaps=False, emit=emit,
     )
     return held, report, context
 
@@ -196,7 +196,7 @@ def test_what_a_gather_returned_is_counted_by_the_identity_of_each_source(module
     first = {"find": loop.gathered_evidence(pages[:1])}
     round_one = loop.gap_round_facts(1, ["find_again"], [{"id": "i1"}, {"no": "id"}], first)
     assert round_one == {
-        "round": 1, "gather_step_ids": ["find_again"], "gap_ids": ["i1"],
+        "round": 1, "gather_step_ids": ["find_again"], "gap_ids": ["i1"], "anchors": {},
         "evidence": first, "seen": first["find"]["keys"],
     }
     # The round's gather returned a page the turn had not: new evidence. The same page is not.
@@ -238,6 +238,72 @@ def test_each_gap_a_round_set_out_to_fill_is_recorded_closed_open_or_not_checked
     print("Test passed!")
 
 
+def test_a_claim_item_gap_is_found_again_by_what_it_covers_in_the_next_check(modules):
+    print("Testing OIG-11's gap against a check that lists its items again...")
+    loop = importlib.import_module("functions_gap_loop")
+    claims = importlib.import_module("functions_claim_check")
+    completeness = importlib.import_module("functions_task_completeness")
+    case = CASES["oig11"]
+    # The parts of the person's request, numbered by the server from their own words as every
+    # check of the turn numbers them, and the plan's deliverable.
+    units, _marked = claims.number_answer(case["user_message"], prefix="r")
+    parts = [unit["id"] for unit in units]
+    assert parts
+    deliverable = case["plan"]["deliverables"][0]["id"]
+    # Run 21's check listed the request as one claim item, i1, and met it only by stating the gap.
+    first = _check_state(case)
+    [gap] = loop.information_gaps(completeness.stated_gap_requirements(first))
+    assert gap["id"] == "i1"
+    items = [{"id": "i1", "what": gap["requirement"], "request_parts": parts, "deliverables": [deliverable]}]
+    anchors = loop.gap_anchors(["i1", "claims_hold"], items)
+    assert anchors == {"i1": {"request_parts": parts, "deliverables": [deliverable]}}
+    gap_round = loop.gap_round_facts(1, ["read_comments_again"], [gap], {}, anchors=anchors)
+    assert gap_round["anchors"] == anchors
+
+    def row(item_id, met_by):
+        return {"id": item_id, "requirement": "-", "status": "satisfied", "met_by": met_by,
+                **({"gap_kinds": ["information_missing"]} if met_by == "stated_gap" else {})}
+
+    # The next attempt's check lists the request again, as two items in an order of its own: its
+    # i1, the statements the file supports, met by the answer; its i2, the statements still
+    # challenged, met again only by stating the gap. Matched by id, the gap reads closed.
+    listed = [
+        {"id": "i1", "what": "Statements the file supports", "request_parts": parts, "deliverables": [deliverable]},
+        {"id": "i2", "what": "Statements still challenged in the comments", "request_parts": parts,
+         "deliverables": [deliverable]},
+    ]
+    again = [row("i1", "answer"), row("i2", "stated_gap"), row("claims_hold", "answer")]
+    assert loop.gap_closure({**gap_round, "anchors": {}}, again, listed) == [{"id": "i1", "outcome": "closed"}]
+    # Matched by what it covers, it is open: one of the items covering it states the gap again.
+    assert loop.gap_closure(gap_round, again, listed) == [{"id": "i1", "outcome": "open"}]
+    # Closed only when every item covering it is met by the answer itself.
+    met = [row("i1", "answer"), row("i2", "answer"), row("claims_hold", "answer")]
+    assert loop.gap_closure(gap_round, met, listed) == [{"id": "i1", "outcome": "closed"}]
+    # A check whose items cover none of what the gap covered does not say, while it states a gap.
+    elsewhere = [{"id": "i1", "what": "Another part", "request_parts": [], "deliverables": ["other"]}]
+    assert loop.gap_closure(gap_round, [row("i1", "stated_gap")], elsewhere) == [
+        {"id": "i1", "outcome": "not_checked"},
+    ]
+    # A narrative answer's fixed obligation is no claim item: it keeps its id, and is matched by it.
+    narrative = loop.gap_round_facts(1, ["find_more"], [{"id": "requested_content"}], {}, anchors=loop.gap_anchors(
+        ["requested_content"], listed,
+    ))
+    assert narrative["anchors"] == {}
+    assert loop.gap_closure(narrative, [row("requested_content", "answer")], listed) == [
+        {"id": "requested_content", "outcome": "closed"},
+    ]
+    # The answer step gives the planner's decider what the gap covers, which the round saves.
+    composition = importlib.import_module("functions_orchestration_composition")
+    decider = _Decider({"outcome": "cannot_be_filled", "reason": "sources_read_in_full"})
+    state = {**first, "claim_items": items}
+    composition._gap_step(
+        _answer_step(case), _context(case, decider), state, {}, completeness.stated_gap_requirements(state),
+        delivered_with_gaps=False,
+    )
+    assert decider.asked[0]["anchors"] == anchors
+    print("Test passed!")
+
+
 # ------------------------------------------------------------------------------------------
 # Run 21: three answers held for gaps in the person's own records
 # ------------------------------------------------------------------------------------------
@@ -275,7 +341,18 @@ def test_a_gap_the_planner_says_no_gather_can_fill_is_delivered_by_the_first_att
         ON, case["plan"]["steps"], attempt_index=1, followed=True, final_step_id=_final(case),
     ) is None
     decider = _Decider({"outcome": "cannot_be_filled", "reason": "sources_read_in_full"})
-    held, report, context = _hold_point(case, decider)
+    # What the person sees on the answer step, and how many times the planner had been asked
+    # when it was sent.
+    events = []
+    held, report, context = _hold_point(case, decider, emit=lambda event: events.append((len(decider.asked), event)))
+    composition = importlib.import_module("functions_orchestration_composition")
+    # The answer step says why it waits, before the planner is asked: in run 21 the decision's
+    # context and calls took 30 to 40 seconds, with nothing new on the step.
+    [(asked_before, event)] = events
+    assert asked_before == 0
+    assert (event["step_id"], event["phase"], event["summary"]) == (
+        _final(case), "running", composition.GAP_DECISION_SUMMARY,
+    )
     # Delivered now, with the gap stated: nothing is held, and nothing follows the attempt.
     assert held is None
     assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", "cannot_be_filled")
@@ -454,6 +531,7 @@ def test_the_next_attempt_runs_the_round_and_asks_again_only_after_new_sources(m
     composition = importlib.import_module("functions_orchestration_composition")
     completeness = importlib.import_module("functions_task_completeness")
     state = _check_state(case)
+    events = []
 
     def at_answer(evidence):
         context = SimpleNamespace(
@@ -465,11 +543,13 @@ def test_the_next_attempt_runs_the_round_and_asks_again_only_after_new_sources(m
         report = {}
         held = composition._gap_step(
             answer, context, state, report, completeness.stated_gap_requirements(state), delivered_with_gaps=False,
+            emit=events.append,
         )
         return held, report
 
     held, report = at_answer(same)
-    assert held is None and decider.asked == []
+    # Not asked, so the step says nothing about a decision.
+    assert held is None and decider.asked == [] and events == []
     assert (report["gather_again_skipped"], report["gap_decision"]["outcome"]) == ("no_new_evidence", "no_new_evidence")
     assert report["gap_decision"]["round"] == 2
     # The gap is recorded as still open: the check met it again only by stating it.
@@ -478,6 +558,7 @@ def test_the_next_attempt_runs_the_round_and_asks_again_only_after_new_sources(m
     new = {**gathered, "find_deficit_totals": loop.gathered_evidence([{"url": "https://source.test/totals"}])}
     held, report = at_answer(new)
     [asked] = decider.asked
+    assert [event["summary"] for event in events] == [composition.GAP_DECISION_SUMMARY]
     assert (asked["round"], asked["earlier"]["round"]) == (2, 1)
     assert report["gap_decision"] == {"outcome": "cannot_be_filled", "round": 2, "reason": "not_in_reachable_sources"}
 

@@ -444,7 +444,7 @@ def test_a_plan_that_gathers_again_holds_the_answer_for_the_round_it_begins(harn
     assert revision["status"] == "accepted"
     assert [step["step_id"] for step in revision["plan"]["steps"]] == ["facts", "look", "prepare_v2"]
     assert revision["gap"] == {
-        "round": 1, "gather_step_ids": ["look"], "gap_ids": ["figure"], "evidence": {}, "seen": [],
+        "round": 1, "gather_step_ids": ["look"], "gap_ids": ["figure"], "anchors": {}, "evidence": {}, "seen": [],
     }
     assert len(decide.asked) == 1 and len(harness.model_calls) == 5
     [finding] = [entry for entry in ledger.entries(kind="finding") if entry.get("author") == "planner"]
