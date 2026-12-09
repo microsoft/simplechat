@@ -1556,7 +1556,12 @@ def register_route_frontend_chats(bp):
                     extracted_content = render_geojson_text(load_geojson_file(temp_file_path), filename)
                 except (GeoJsonValidationError, OSError, UnicodeDecodeError) as e:
                     log_route_exception('upload_file', e)
-                    return jsonify({'error': f'{filename} is not valid GeoJSON: {e}'}), 400
+                    return jsonify({
+                        'error': (
+                            f'{filename} is not valid GeoJSON. It must be a FeatureCollection, Feature or geometry '
+                            'with WGS 84 longitude/latitude coordinates and closed polygon rings.'
+                        )
+                    }), 400
             elif file_ext_nodot == 'json':
                 with open(temp_file_path, 'r', encoding='utf-8') as f:
                     parsed_json = json.load(f)

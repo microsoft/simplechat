@@ -34373,7 +34373,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6355edb2ed282cd1c8ebfeb27aa1629c7bc5ca1b8cb82ba05e5b4d92d8a63f9"
+        "module_sha256": "10ffd2c291c647edf87ef7e47c611ef6f25f59a7809f5fe2f8a465fe96c6f434"
       },
       "classification": "response-unused",
       "contract": "Constructs and returns its own plain conversation dictionary; the SDK upsert response is discarded. Real-owner new/missing upload context tests verify persisted SDK responses retain ETags without changing the returned domain document. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -34394,7 +34394,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6355edb2ed282cd1c8ebfeb27aa1629c7bc5ca1b8cb82ba05e5b4d92d8a63f9"
+        "module_sha256": "10ffd2c291c647edf87ef7e47c611ef6f25f59a7809f5fe2f8a465fe96c6f434"
       },
       "classification": "sdk-compatible",
       "contract": "Point conversation responses use mapping field access for backing detection, collaboration identity, and personal ownership; the returned upload context retains the mapping and ETag. Upload consumers read/mutate fields and upsert the mapping, without an exact-dictionary sink. Real-owner runtime checks cover SDK personal reads, cross-user denial, and new/missing context creation. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -34405,7 +34405,7 @@
     },
     "application/single_app/route_frontend_chats.py::register_route_frontend_chats.upload_file": {
       "boundary": {
-        "sha256": "adf8fe802bb88c9874757ab236b81279ae958e0e3ce5441cfe2fe4a686954759",
+        "sha256": "201c5018bc2928ae626454f270ee138cd5485645e6d634d77162ffdd8e27a6eb",
         "points": [
           {
             "method": "upsert_item",
@@ -34466,10 +34466,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "d6355edb2ed282cd1c8ebfeb27aa1629c7bc5ca1b8cb82ba05e5b4d92d8a63f9"
+        "module_sha256": "10ffd2c291c647edf87ef7e47c611ef6f25f59a7809f5fe2f8a465fe96c6f434"
       },
       "classification": "response-unused",
-      "contract": "All six message/conversation upsert responses are discarded; upload responses project constructed message/workspace fields and conversation title/id, not the SDK write response. Query rows supply thread ids and counts separately. The unchanged body reads/mutates the SDK-compatible upload context mapping. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.66: the documents readiness gate decides whether a chat upload is copied into a workspace; its Cosmos reads and writes and their response handling are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.144: the inline extraction adds a .geojson branch that validates the file and renders its summary and feature text; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "All six message/conversation upsert responses are discarded; upload responses project constructed message/workspace fields and conversation title/id, not the SDK write response. Query rows supply thread ids and counts separately. The unchanged body reads/mutates the SDK-compatible upload context mapping. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.66: the documents readiness gate decides whether a chat upload is copied into a workspace; its Cosmos reads and writes and their response handling are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.144: the inline extraction adds a .geojson branch that validates the file and renders its summary and feature text, returning a fixed 400 message for an invalid file; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },

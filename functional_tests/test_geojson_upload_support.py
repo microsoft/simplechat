@@ -12,18 +12,13 @@ Citations is on, and reach process_geojson from the shared upload dispatch.
 """
 
 import ast
-import contextlib
 import copy
-import io
 import json
 import logging
-import os
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
 
 TEST_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = TEST_ROOT.parent
