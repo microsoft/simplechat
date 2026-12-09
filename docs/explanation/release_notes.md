@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.142)**
+
+#### New Features
+
+*   **Chat Orchestration Can Require An App Role**
+    *   Admins can now turn orchestration on for the deployment and still choose who uses it. **Require OrchestrationUser App Role**, under Chat Orchestration in Admin Settings, narrows it to holders of the `OrchestrationUser` app role.
+    *   Users without the role keep the ordinary chat composer: Orchestrate mode and its preference are hidden, and the server refuses their requests to plan, run, retry, continue, edit or regenerate an orchestrated turn. Conversations they already orchestrated stay readable.
+    *   The role is in `deployers/azurecli/appRegistrationRoles.json` (deployer 1.0.45). In an existing deployment, add it to the app registration and assign it before turning the requirement on.
+    *   (Ref: `functions_settings.py`, `route_backend_orchestration.py`, `route_backend_v2.py`, `admin_app_roles.py`, `admin_settings_fields.py`, `chat-orchestration.html`, `ORCHESTRATION_APP_ROLE.md`, `test_orchestration_app_role.py`)
+
 ### **(v1.0.139)**
 
 #### Bug Fixes
