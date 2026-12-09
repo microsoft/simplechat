@@ -336,7 +336,7 @@ def test_runs_only_reads_just_the_workflows(wf):
     assert digest["name"] == "Weekly digest" and digest["description"] == "Summarizes my week."
     assert digest["enabled"] is False and digest["durable"] is True
     assert isinstance(digest["trigger_summary"], str) and digest["trigger_summary"] not in ("", "Manual")
-    assert context["handles"]["workflows"][digest["handle"]] == {"id": DIGEST_ID}
+    assert context["handles"]["workflows"][digest["handle"]] == {"id": DIGEST_ID, "document_ids": []}
     # Proposals are off, so they stay unavailable for the same reason as before runs existed.
     assert proposal_ready is False and proposal_projection is None
     assert proposal_reason == "workflow_proposals_disabled"
