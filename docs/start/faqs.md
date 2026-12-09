@@ -14,6 +14,10 @@ one lists, under "Questions about this", so add or change a question there.
 {%- endcomment -%}
 
 <div class="docs-faq">
+<p>Deciding whether SimpleChat fits a job? Start with
+<a href="#what-simplechat-can-do">What SimpleChat can do for you</a>, or browse
+the <a href="{{ '/scenarios/' | relative_url }}">scenarios</a>.</p>
+
 <p>Each answer also appears at the end of the guides it relates to. If your
 question isn't here, check <a href="{{ '/troubleshooting/' | relative_url }}">troubleshooting</a>
 or ask on <a href="https://github.com/microsoft/simplechat/issues">GitHub</a>.</p>

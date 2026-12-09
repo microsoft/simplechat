@@ -43,3 +43,88 @@
     - /guides/microsoft-365-conversation-data/
     - /guides/review-and-edit-orchestration-plans/
     - /guides/review-approval-requests/
+
+- id: what-works-after-deployment
+  q: What can people do as soon as SimpleChat is deployed?
+  a: >-
+    Once an admin connects a chat model, people can chat. With an embeddings
+    model and Azure AI Search connected too, they can upload documents to their
+    personal workspace and to group workspaces, both on by default, and get
+    answers that cite them. Public workspaces, agents and actions, Orchestrate,
+    workflows, web search, URL Access, Deep Research, image generation, File
+    Sync, Enhanced Citations, Content Safety, and Content Screening are all off
+    until an admin turns them on.
+  links:
+    - { title: "First configuration", url: /guides/admin-first-configuration/ }
+    - { title: "Ask questions about your own documents", url: /scenarios/answers-from-your-documents/ }
+    - { title: "All scenarios", url: /scenarios/ }
+  pages:
+    - /scenarios/
+    - /scenarios/answers-from-your-documents/
+    - /guides/admin-first-configuration/
+
+- id: who-sets-up-what
+  q: Which parts does an admin set up, and which can people do themselves?
+  a: >-
+    An admin connects the models and services and turns capabilities on, and
+    can limit each one to people with a given app role. Within what is turned
+    on, people do the rest themselves: upload documents, create groups and
+    agents when allowed, save workflows, and choose per message whether to use
+    the web or Orchestrate. Each scenario says who sets up what before its
+    steps.
+  links:
+    - { title: "All scenarios", url: /scenarios/ }
+    - { title: "Roll out a capability to a pilot group", url: /scenarios/pilot-a-capability/ }
+  pages:
+    - /scenarios/
+    - /scenarios/pilot-a-capability/
+    - /guides/admin-enable-a-capability/
+
+- id: turn-on-for-some-people
+  q: Can we turn a capability on for only some people first?
+  a: >-
+    Yes. Several capabilities can require an app role, such as personal
+    workflows, Deep Research, URL Access, and creating groups or public
+    workspaces; group workflows can be limited to assigned groups; and Feature
+    Governance decides who may use agents, actions, and model endpoints. Assign
+    the role in Microsoft Entra ID before you require it, or nobody keeps
+    access.
+  links:
+    - { title: "Roll out a capability to a pilot group", url: /scenarios/pilot-a-capability/ }
+    - { title: "Enable a capability safely", url: /guides/admin-enable-a-capability/ }
+    - { title: "Governance settings", url: /admin/governance/ }
+  pages:
+    - /scenarios/pilot-a-capability/
+    - /guides/admin-enable-a-capability/
+    - /admin/governance/
+
+- id: build-agents-without-admin
+  q: Can people build their own agents, or does an admin have to?
+  a: >-
+    Either, depending on settings. An admin first turns on **Enable Agents**.
+    With **Allow User Agents** on, people build personal agents; with **Allow
+    Group Agents** on, a group's owners and admins build agents for the group,
+    or only its owner when the admin requires that.
+    Actions follow their own switches, **Allow Personal Actions** and **Allow
+    Group Actions**. Admins can also provide global agents and actions for
+    people to use.
+  links:
+    - { title: "Build an assistant for one job", url: /scenarios/assistant-for-one-job/ }
+    - { title: "Agents and actions settings", url: /admin/agents-actions/ }
+  pages:
+    - /scenarios/assistant-for-one-job/
+    - /scenarios/database-questions/
+    - /admin/agents-actions/
+
+- id: public-workspace-is-not-internet
+  q: Does a public workspace put our documents on the internet?
+  a: >-
+    No. A public workspace is readable by everyone who can sign in to your
+    SimpleChat, not by anonymous visitors. Its owner, Admins, and
+    DocumentManagers decide what goes in it.
+  links:
+    - { title: "Answer HR, IT, and service desk questions", url: /scenarios/policy-answers/ }
+    - { title: "Use public workspaces", url: /guides/use-public-workspaces/ }
+  pages:
+    - /scenarios/policy-answers/
+    - /explanation/scenarios/workspaces/

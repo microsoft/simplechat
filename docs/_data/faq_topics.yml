@@ -42,3 +42,10 @@
   anchor: model-configuration
   title: Models and endpoints
   intro: When the app loads but its AI capabilities don't behave as expected.
+
+- id: goals
+  anchor: what-simplechat-can-do
+  title: What SimpleChat can do for you
+  intro: >-
+    Questions people ask when they are deciding whether SimpleChat fits a job.
+    Each answer points to a scenario that walks through it.

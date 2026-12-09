@@ -555,3 +555,27 @@
   source: docs/reference/chat-controls.md
   file: reference/chat-controls-workflow-posted-result.png
   shows: Capture a workflow result posted into the chat that started it, showing its Results from label and the Follow up and Open run buttons. Redact the conversation title, workflow name and result content.
+- page: /scenarios/answers-from-your-documents/
+  source: docs/scenarios/answers-from-your-documents.md
+  file: scenarios/answers-citation.png
+  shows: Ask about a sample contract in My workspace in the Modern interface, then open one citation so its passage shows beside the answer. Use sample data.
+- page: /scenarios/content-checks/
+  source: docs/scenarios/content-checks.md
+  file: scenarios/content-checks-review-center.png
+  shows: Open Review center > Safety at a wide window size on a test deployment with a few sample findings. Redact user names.
+- page: /scenarios/email-calendar-files/
+  source: docs/scenarios/email-calendar-files.md
+  file: scenarios/email-review-card.png
+  shows: Ask an agent with a manual-review Microsoft 365 Email action to draft a reply, and capture the card before sending. Use a test mailbox and made-up names.
+- page: /scenarios/finished-file/
+  source: docs/scenarios/finished-file.md
+  file: scenarios/finished-file-plan.png
+  shows: With Orchestrate on, ask for an Excel table and a Word summary from three selected sample contracts, and capture the plan before running it.
+- page: /scenarios/policy-answers/
+  source: docs/scenarios/policy-answers.md
+  file: scenarios/policy-answers-chat-with-all-public.png
+  shows: Open Public Workspaces in the Modern interface with three sample workspaces named HR, IT, and Service desk, at a wide window size.
+- page: /scenarios/weekly-briefing/
+  source: docs/scenarios/weekly-briefing.md
+  file: scenarios/weekly-briefing-proposal.png
+  shows: In a private chat, ask for a Monday-morning email summary every week and capture the Proposed workflow card. Use a test mailbox.

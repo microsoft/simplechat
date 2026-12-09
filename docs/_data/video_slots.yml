@@ -250,3 +250,65 @@
   page: /guides/use-tags-on-conversations/
   topic: Tag the documents behind a conversation
   show: Tag the documents and document sets behind a conversation to keep related work together.
+
+# Scenario walk-throughs: one short video per goal, from setup to first result.
+
+- id: scenario-answers-from-your-documents
+  page: /scenarios/answers-from-your-documents/
+  topic: Ask questions about your own documents
+  show: Upload two documents to My workspace, choose them in chat, ask a question, and open a citation to check the passage.
+
+- id: scenario-team-library
+  page: /scenarios/team-library/
+  topic: Give your team one shared library
+  show: Create a group, add a DocumentManager and a User, upload and tag documents, then ask about them as the User.
+
+- id: scenario-policy-answers
+  page: /scenarios/policy-answers/
+  topic: Answer HR, IT, and service desk questions for everyone
+  show: Create an HR public workspace with the sample documents, then as another user choose Chat with all public and ask about a new starter's first day.
+
+- id: scenario-numbers-from-spreadsheets
+  page: /scenarios/numbers-from-spreadsheets/
+  topic: Get numbers out of spreadsheets
+  show: Select an orders file and a price list, ask with Orchestrate on to match them by product code, and download the matched rows as Excel.
+
+- id: scenario-research-a-topic
+  page: /scenarios/research-a-topic/
+  topic: Research a topic with the web and your documents
+  show: Select a policy document, turn on Web, ask how a recent public change affects it, and open a web citation and a document citation.
+
+- id: scenario-assistant-for-one-job
+  page: /scenarios/assistant-for-one-job/
+  topic: Build an assistant for one job
+  show: Create an agent with instructions, narrow its knowledge to one tag, attach an action, and test it with a question it should answer and one it should refuse.
+
+- id: scenario-database-questions
+  page: /scenarios/database-questions/
+  topic: Ask questions about a database in plain words
+  show: Load the software asset sample database, create a read-only SQL Database action and an agent with the sample instructions, and ask two demo questions.
+
+- id: scenario-email-calendar-files
+  page: /scenarios/email-calendar-files/
+  topic: Work with your email, calendar, and files from chat
+  show: Connect Microsoft 365 from chat with a test mailbox, ask what needs a reply, ask for a draft reply, and review the card before choosing Send.
+
+- id: scenario-finished-file
+  page: /scenarios/finished-file/
+  topic: Turn a request into a finished file
+  show: Ask for an Excel table and a Word summary from selected contracts, check You asked for, edit the plan, run it, and download both files.
+
+- id: scenario-weekly-briefing
+  page: /scenarios/weekly-briefing/
+  topic: Get the same briefing every week without asking
+  show: Ask chat for a Monday summary every week, review the Proposed workflow card, choose Create & start, then read a run's result and ask about it in chat.
+
+- id: scenario-pilot-a-capability
+  page: /scenarios/pilot-a-capability/
+  topic: Roll out a new capability to a pilot group first
+  show: Assign an app role to a pilot group, require it in Admin Settings, turn on the capability, and compare a pilot user with a user outside the pilot.
+
+- id: scenario-content-checks
+  page: /scenarios/content-checks/
+  topic: Keep content checked and review what's flagged
+  show: Add a starter screening rule pack, send a test message with made-up personal details, and act on the finding in the Review center.
