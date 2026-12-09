@@ -1,0 +1,89 @@
+# Questions about agents and actions.
+#
+# Fields:
+#   id:     anchor for the question on the FAQ page
+#   q:      the question, as a person would ask it
+#   a:      the answer, in Markdown; put links in `links`, not in the text
+#   links:  optional list of {title, url} for where to go next
+#   image:  optional path under docs/images/, with image_alt
+#   pages:  URLs of pages that show this question under "Questions about this"
+
+- id: agent-or-action
+  q: What's the difference between an agent and an action?
+  a: >-
+    An agent is an assistant with its own instructions, model, and knowledge.
+    An action is a tool an agent can call, such as a database query, a
+    mailbox, or an API. An agent uses only the actions attached to it, so the
+    same action can serve several agents, each for its own job.
+  links:
+    - { title: "Create an agent with actions", url: /guides/create-an-agent-with-actions/ }
+    - { title: "Actions catalog", url: /reference/actions/ }
+  pages:
+    - /reference/actions/
+    - /guides/create-an-action/
+    - /guides/create-an-agent-with-actions/
+    - /guides/create-your-first-agent/
+
+- id: which-action-for-my-data
+  q: Which action should I use for my data?
+  a: >-
+    Start from where the data lives. Spreadsheets in a workspace need Tabular
+    Processing, relational databases SQL Database, analytics warehouses
+    Databricks or Snowflake, Microsoft 365 mail, calendars, and files the
+    Microsoft 365 actions, and a service with an API OpenAPI or MCP. The
+    actions catalog groups every action by what it's for and says when to
+    choose something else.
+  links:
+    - { title: "Actions catalog", url: /reference/actions/ }
+  pages:
+    - /reference/actions/
+    - /guides/create-an-action/
+    - /admin/agents-actions/
+
+- id: action-type-missing
+  q: Why can't I find an action type when I create an action?
+  a: >-
+    Some types aren't offered for new actions, such as Queue Storage and the
+    combined Microsoft Graph action, because they're kept only so existing
+    records keep working. Others depend on settings: workspace actions need
+    **Allow Personal Actions** or **Allow Group Actions**, Governance can
+    restrict which types a scope may use, and the Microsoft 365 types appear
+    only for the sources turned on under Enterprise Connections.
+  links:
+    - { title: "Agents and actions settings", url: /admin/agents-actions/ }
+    - { title: "Governance settings", url: /admin/governance/ }
+  pages:
+    - /reference/actions/
+    - /guides/create-an-action/
+    - /admin/agents-actions/
+
+- id: whose-access-does-an-action-use
+  q: Whose access does an action use when an agent calls it?
+  a: >-
+    It depends on the action. Document Search, the Microsoft 365 actions,
+    Control Center, and the SimpleChat action act as the person asking, so
+    they reach only what that person can. Database, storage, and API actions
+    use the credentials or identity set up on the action, and some let each
+    person connect their own credentials instead. Each action page says which
+    under "What an admin sets up".
+  links:
+    - { title: "Use your own credentials with a shared action", url: /guides/personal-action-credentials/ }
+    - { title: "Actions catalog", url: /reference/actions/ }
+  pages:
+    - /reference/actions/
+    - /guides/personal-action-credentials/
+    - /admin/agents-actions/
+
+- id: stop-agents-reaching-the-web
+  q: How do I stop agents from fetching web pages?
+  a: >-
+    Turn off **Enable HTTP Action** under **Built-in Actions** in Agents and
+    actions settings. It's the only built-in action that reaches outside the
+    deployment. Configured actions still reach the endpoints set up for them,
+    so review those separately.
+  links:
+    - { title: "Built-in actions", url: /admin/agents-actions/#core-plugin-toggles }
+    - { title: "Smart HTTP", url: /reference/actions/smart-http/ }
+  pages:
+    - /admin/agents-actions/
+    - /reference/actions/smart-http/

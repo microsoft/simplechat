@@ -1,0 +1,93 @@
+{%- comment -%}
+workflow-run-diagram.html: one workflow run, from what starts it to where its
+results go. Drawn like arch-diagram.html (HTML nodes over an SVG wire layer,
+styled by the .arch rules in assets/css/main.scss) in a 1000 by 540 frame.
+main.js scales it to fit; the page lists the same steps as text.
+{%- endcomment -%}
+<figure class="docs-diagram">
+    <div class="docs-diagram-scroll" data-docs-diagram-fit="true">
+        <div class="arch" data-diagram="workflow-run" style="height:540px">
+            <svg class="arch-wires" viewBox="0 0 1000 540" width="1000" height="540" aria-hidden="true" focusable="false">
+                <defs>
+                    <marker id="wf-arrow" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+                    </marker>
+                </defs>
+                <rect class="zone" x="1" y="100" width="998" height="290" rx="18"/>
+                <rect class="zone zone-out" x="1" y="414" width="998" height="124" rx="18"/>
+                <path class="wire" d="M131 64 V84 M377 64 V84 M623 64 V84 M869 64 V84 M131 84 H869"/>
+                <path class="wire" d="M146 84 V147" marker-end="url(#wf-arrow)"/>
+                <path class="wire" d="M276 205 H367" marker-end="url(#wf-arrow)"/>
+                <path class="wire" d="M630 205 H721" marker-end="url(#wf-arrow)"/>
+                <path class="wire wire-opt" d="M500 263 V295" marker-start="url(#wf-arrow)" marker-end="url(#wf-arrow)"/>
+                <path class="wire" d="M854 263 V411" marker-end="url(#wf-arrow)"/>
+            </svg>
+
+            <span class="zone-label" style="left:18px;top:108px">SimpleChat runs it in the background</span>
+            <span class="zone-label" style="left:18px;top:422px">Where the results go: the choices the workflow's author made</span>
+
+            <div class="node is-req" style="left:16px;top:0;width:230px;height:64px">
+                <i class="bi bi-play-circle" aria-hidden="true"></i>
+                <div class="node-text"><b>You choose Run</b><span>Beside the workflow's name</span></div>
+            </div>
+            <div class="node is-opt" style="left:262px;top:0;width:230px;height:64px">
+                <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                <div class="node-text"><b>A schedule</b><span>An interval or a calendar time</span></div>
+            </div>
+            <div class="node is-opt" style="left:508px;top:0;width:230px;height:64px">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                <div class="node-text"><b>File Sync changes</b><span>New or changed files</span></div>
+            </div>
+            <div class="node is-opt" style="left:754px;top:0;width:230px;height:64px">
+                <i class="bi bi-chat-text" aria-hidden="true"></i>
+                <div class="node-text"><b>A chat plan</b><span>Run, hand off, or repeat a plan</span></div>
+            </div>
+
+            <div class="node is-req" style="left:16px;top:150px;width:260px;height:110px">
+                <i class="bi bi-inboxes" aria-hidden="true"></i>
+                <div class="node-text"><b>The run is queued</b><span>Its definition is frozen, and its progress is saved as it goes</span></div>
+            </div>
+            <div class="node is-req" style="left:370px;top:150px;width:260px;height:110px">
+                <i class="bi bi-list-check" aria-hidden="true"></i>
+                <div class="node-text"><b>Tasks run in order</b><span>Each uses a model or an agent, its sources, and its chat tools</span></div>
+            </div>
+            <div class="node is-req" style="left:724px;top:150px;width:260px;height:110px">
+                <i class="bi bi-archive" aria-hidden="true"></i>
+                <div class="node-text"><b>Results are saved</b><span>Checked against each task's instructions, kept in run history</span></div>
+            </div>
+            <div class="node is-opt" style="left:370px;top:298px;width:260px;height:76px">
+                <i class="bi bi-person-check" aria-hidden="true"></i>
+                <div class="node-text"><b>Waits for a person</b><span>Task approval, Run as sign-in, a recovery check</span></div>
+            </div>
+
+            <div class="node is-opt" style="left:16px;top:452px;width:230px;height:72px">
+                <i class="bi bi-chat-square-text" aria-hidden="true"></i>
+                <div class="node-text"><b>A results conversation</b><span>Private or shared</span></div>
+            </div>
+            <div class="node is-opt" style="left:262px;top:452px;width:230px;height:72px">
+                <i class="bi bi-bell" aria-hidden="true"></i>
+                <div class="node-text"><b>Alerts</b><span>Bell, pop-up, or sound</span></div>
+            </div>
+            <div class="node is-opt" style="left:508px;top:452px;width:230px;height:72px">
+                <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                <div class="node-text"><b>Saved documents</b><span>Published to a workspace</span></div>
+            </div>
+            <div class="node is-opt" style="left:754px;top:452px;width:230px;height:72px">
+                <i class="bi bi-question-circle" aria-hidden="true"></i>
+                <div class="node-text"><b>Ask in chat</b><span>About this run's saved result</span></div>
+            </div>
+
+            <span class="step" style="left:16px;top:0" title="What starts a run">1</span>
+            <span class="step" style="left:16px;top:150px" title="The run is queued">2</span>
+            <span class="step" style="left:370px;top:150px" title="Tasks run in order">3</span>
+            <span class="step" style="left:370px;top:298px" title="Waits for a person">4</span>
+            <span class="step" style="left:724px;top:150px" title="Results are saved">5</span>
+            <span class="step" style="left:16px;top:452px" title="Where the results go">6</span>
+        </div>
+    </div>
+    <figcaption class="docs-legend">
+        <span><i class="docs-sw" aria-hidden="true"></i>Every run</span>
+        <span><i class="docs-sw docs-sw--opt" aria-hidden="true"></i>Only when the workflow is set up for it</span>
+        <span><i class="docs-sw-step" aria-hidden="true">1</i>Steps, described below the diagram</span>
+    </figcaption>
+</figure>

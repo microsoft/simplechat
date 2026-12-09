@@ -11,11 +11,6 @@ version: "0.261.333"
 
 An action is a governed tool definition that lets an agent call an API, database, built-in utility, file source, MCP server, or an explicitly selected agent. This guide creates an action in a workspace and leaves it ready to attach to an agent.
 
-{% include media.html type="video"
-                      title="Create an action walkthrough"
-                      poster="video-posters/guide-create-an-action.png"
-                      capture="Recording planned. Show create an action end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use an action when a model needs to do more than write an answer, such as query a read-only system or call an approved service. It replaces manual lookups and pasted context, but it is the wrong choice for unrestricted network access, unapproved tools, or secrets that should not be stored in SimpleChat.
@@ -26,9 +21,9 @@ Use an action when a model needs to do more than write an answer, such as query 
 - Workspace actions require `per_user_semantic_kernel` when actions are personal or group scoped.
 - Have the OpenAPI file, endpoint, credential, reusable identity, or MCP server details required by the action type.
 
-## Personal actions in V2
+## Personal actions in the Modern interface
 
-In V2, **My Workspace > Actions > New action** opens the native type chooser and
+In the Modern interface, **My Workspace > Actions > New action** opens the native type chooser and
 full-page editor. Ordinary connectors and Call agent use this same workflow.
 See [Build agents and actions in My Workspace]({{ '/guides/workspace-agents-and-actions/' | relative_url }})
 for the native experience, implemented in **0.261.096** in
@@ -103,7 +98,7 @@ The action appears in the Actions list or card view. When you create or edit an 
 
 ## Media an action returns
 
-When an agent's reply links to an audio or video file, such as a recording or a camera clip an action returned, the V2 chat plays it in place: audio as a compact player with play, pause, stop, seek, volume, and speed, and video as a card with the browser's own controls. Images in a reply appear as captioned cards that open full size. Only one recording or clip plays at a time.
+When an agent's reply links to an audio or video file, such as a recording or a camera clip an action returned, the Modern interface chat plays it in place: audio as a compact player with play, pause, stop, seek, volume, and speed, and video as a card with the browser's own controls. Images in a reply appear as captioned cards that open full size. Only one recording or clip plays at a time.
 
 The browser only plays media from hosts the page's Content-Security-Policy allows. Media served by SimpleChat itself always plays. For media an action serves from its own host, an administrator adds that host to the `CSP_MEDIA_SRC_ORIGINS` app setting as a comma-separated list of `https://` origins, for example `https://media.contoso.com` or `https://*.contoso-env.westus3.azurecontainerapps.io`. Entries that are not bare `https://` origins are ignored. Until a host is allowed, its links show a short notice with a link that opens the file in a new tab.
 

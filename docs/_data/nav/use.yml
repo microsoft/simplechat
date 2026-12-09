@@ -1,0 +1,135 @@
+# Use: tasks people do in SimpleChat, grouped by what they are trying to get done.
+groups:
+  - title: Chat
+    summary: Ask questions and get answers grounded in your sources.
+    links:
+      - title: Use prompts in chat
+        url: /guides/use-prompts-in-chat/
+      - title: Use web search
+        url: /guides/use-web-search/
+      - title: Review pasted URLs
+        url: /guides/review-pasted-urls/
+      - title: Use deep research
+        url: /guides/use-deep-research/
+      - title: Generate images
+        url: /guides/generate-images/
+      - title: Recheck chat content
+        url: /guides/recheck-chat-content/
+      - title: Fork a conversation
+        url: /guides/fork-a-conversation/
+      - title: Collaborate in a conversation
+        url: /guides/collaborate-in-a-conversation/
+      - title: Reference and send between conversations
+        url: /guides/reference-and-send-conversations/
+      - title: Tag conversations
+        url: /guides/use-tags-on-conversations/
+      - title: Export a conversation
+        url: /guides/export-a-conversation/
+
+  - title: Documents and workspaces
+    summary: Add documents, organize them, and choose what chat searches.
+    links:
+      - title: Upload and manage documents
+        url: /guides/upload-and-manage-documents/
+      - title: Add documents
+        url: /guides/add-documents/
+      - title: Upload documents in chat
+        url: /guides/upload-documents-in-chat/
+      - title: Create and manage tags
+        url: /guides/create-and-manage-tags/
+      - title: Use tags in chat
+        url: /guides/use-tags-in-chat/
+      - title: Classify documents
+        url: /guides/classify-documents/
+      - title: Use public workspaces
+        url: /guides/use-public-workspaces/
+      - title: Manage group workspaces
+        url: /guides/manage-group-workspaces/
+      - title: Lock workspace scope in chat
+        url: /guides/lock-workspace-scope/
+      - title: Create workspace chat links
+        url: /guides/create-workspace-chat-links/
+      - title: Create a file sync
+        url: /guides/create-a-file-sync/
+
+  - title: Files and data
+    summary: Work across spreadsheets and files, and reuse what chat produces.
+    links:
+      - title: Inspect Excel workbooks
+        url: /guides/inspect-excel-workbooks/
+      - title: Calculate across files
+        url: /guides/calculate-across-files/
+      - title: Merge files in chat
+        url: /guides/merge-files/
+      - title: Read saved Analyze results
+        url: /guides/analyze-results/
+      - title: Reuse a generated file
+        url: /guides/reuse-generated-files/
+
+  - title: Agents and actions
+    summary: Build assistants for one job and give them the tools they need.
+    links:
+      - title: Create your first agent
+        url: /guides/create-your-first-agent/
+      - title: Create an agent
+        url: /guides/create-an-agent/
+      - title: Design agents that work
+        url: /guides/create-agents/
+      - title: Find the right action
+        url: /reference/actions/
+      - title: Create an action
+        url: /guides/create-an-action/
+      - title: Create an agent with actions
+        url: /guides/create-an-agent-with-actions/
+      - title: Build agents and actions in My Workspace
+        url: /guides/workspace-agents-and-actions/
+      - title: Call another agent
+        url: /guides/call-another-agent/
+      - title: Answer an agent's follow-up questions
+        url: /guides/answer-agent-questions/
+      - title: Use your own credentials with a shared action
+        url: /guides/personal-action-credentials/
+      - title: Connect your own models
+        url: /guides/personal-model-endpoints/
+
+  - title: Orchestrate
+    summary: Describe the result you want, approve the plan, and let it run.
+    links:
+      - title: How Orchestrate works
+        url: /guides/how-orchestrate-works/
+      - title: Review and edit orchestration plans
+        url: /guides/review-and-edit-orchestration-plans/
+      - title: Create files with orchestration
+        url: /guides/create-files-with-orchestration/
+      - title: Review approval requests
+        url: /guides/review-approval-requests/
+      - title: Microsoft 365 data and approvals
+        url: /guides/microsoft-365-conversation-data/
+
+  - title: Workflows
+    summary: Save work once and run it again on a schedule or on demand.
+    links:
+      - title: How workflows work
+        url: /guides/how-workflows-work/
+      - title: Create a workflow
+        url: /guides/create-a-workflow/
+      - title: Trigger a workflow
+        url: /guides/trigger-a-workflow/
+      - title: View workflow activity
+        url: /guides/view-workflow-activity/
+      - title: Ask about workflow results
+        url: /guides/ask-about-workflow-results/
+
+  - title: Your account
+    summary: Preferences, notifications, and SimpleChat on your phone.
+    links:
+      - title: Update profile preferences
+        url: /guides/update-profile-preferences/
+      - title: Manage notifications
+        url: /guides/manage-notifications/
+      - title: Use SimpleChat on your phone
+        url: /guides/v2-mobile/
+      - title: Browse latest features
+        url: /guides/browse-latest-features/
+      - title: Send feedback
+        url: /guides/send-feedback/

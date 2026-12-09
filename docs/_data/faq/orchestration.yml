@@ -1,0 +1,95 @@
+# Questions about Orchestrate.
+#
+# Fields:
+#   id:     anchor for the question on the FAQ page
+#   q:      the question, as a person would ask it
+#   a:      the answer, in Markdown; put links in `links`, not in the text
+#   links:  optional list of {title, url} for where to go next
+#   image:  optional path under docs/images/, with image_alt
+#   pages:  URLs of pages that show this question under "Questions about this"
+
+- id: plan-reads-only-what-you-can
+  q: Can an orchestration plan read documents or data I can't open myself?
+  a: >-
+    No. Every step uses your own access: the documents you can read, the
+    agents and actions you can use, and the web features your admins turned on
+    for you. Access is checked again when each step runs, so something you
+    lose access to after the plan is written isn't read.
+  links:
+    - { title: "How Orchestrate works", url: /guides/how-orchestrate-works/ }
+  pages:
+    - /guides/how-orchestrate-works/
+    - /admin/orchestration/
+
+- id: why-is-my-plan-waiting
+  q: Why does my plan wait for me instead of running?
+  a: >-
+    The approval mode decides. **Review before running** is the default, so a
+    plan waits for **Run**. Your admins can choose a countdown or automatic
+    runs, and may let you pick your own mode. A plan that starts a saved
+    workflow, hands work off to a workflow, or sends a task to another
+    conversation always waits, whatever the mode.
+  links:
+    - { title: "How Orchestrate works", url: /guides/how-orchestrate-works/#approve-change-or-stop-a-plan }
+    - { title: "Plan approval settings", url: /admin/orchestration/#chat-orchestration-approval-section }
+  pages:
+    - /guides/how-orchestrate-works/
+    - /guides/review-and-edit-orchestration-plans/
+    - /admin/orchestration/
+
+- id: answer-says-it-could-not-find
+  q: Why does an orchestrated answer say it couldn't find something I asked for?
+  a: >-
+    Before you see an answer, it's checked against your request and the
+    evidence the plan gathered. When the evidence doesn't contain something
+    you asked for, the answer says so instead of guessing, and the planner may
+    first try once to gather more. A claim no evidence supports is delivered
+    with a note that names it. That isn't a failed turn: it tells you where
+    the gathered sources stop.
+  links:
+    - { title: "How the answer is checked", url: /guides/how-orchestrate-works/#how-the-answer-is-checked }
+    - { title: "Answer checks and recovery", url: /admin/orchestration/#answer-checks-and-recovery }
+  pages:
+    - /guides/how-orchestrate-works/
+    - /admin/orchestration/
+
+- id: which-model-writes-the-plan
+  q: Which model writes an orchestration plan?
+  a: >-
+    The planner model your admins choose under **Planner Model**. By default
+    it's the model that writes the answer. Planning is a short, structured
+    task, so a smaller, faster model usually plans well for less cost.
+  links:
+    - { title: "Planner model", url: /admin/orchestration/#chat-orchestration-planner-model-section }
+  pages:
+    - /admin/orchestration/
+    - /guides/how-orchestrate-works/
+
+- id: keep-orchestration-costs-down
+  q: How do admins keep orchestration costs down?
+  a: >-
+    Choose a smaller planner model, narrow the **Capabilities** list, and keep
+    the limits on steps, step time, and run time. Analysing documents,
+    comparing them, deep research, asking an agent, and generating images cost
+    the most, and a plan may hold at most one agent step and one deep
+    research step.
+  links:
+    - { title: "Orchestration settings", url: /admin/orchestration/ }
+  pages:
+    - /admin/orchestration/
+
+- id: plans-never-use-my-actions
+  q: Why don't orchestration plans use my actions?
+  a: >-
+    A plan uses an action directly only when an admin turns on **Enable Action
+    Access** and the **Use an action** capability is allowed. The person
+    asking must also be able to use the action already. Call agent actions
+    aren't offered to plans; a plan asks an agent with an **Ask an agent**
+    step instead.
+  links:
+    - { title: "Capabilities", url: /admin/orchestration/#chat-orchestration-capabilities-section }
+    - { title: "Actions catalog", url: /reference/actions/ }
+  pages:
+    - /admin/orchestration/
+    - /reference/actions/
+    - /guides/how-orchestrate-works/

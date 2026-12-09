@@ -1,0 +1,100 @@
+{%- comment -%}
+orchestrate-turn-diagram.html: one Orchestrate turn, from the request to the
+checked answer. Drawn like arch-diagram.html (HTML nodes over an SVG wire
+layer, styled by the .arch rules in assets/css/main.scss) in a 1000 by 500
+frame. main.js scales it to fit; the page lists the same steps as text.
+{%- endcomment -%}
+<figure class="docs-diagram">
+    <div class="docs-diagram-scroll" data-docs-diagram-fit="true">
+        <div class="arch" data-diagram="orchestrate-turn" style="height:500px">
+            <svg class="arch-wires" viewBox="0 0 1000 500" width="1000" height="500" aria-hidden="true" focusable="false">
+                <defs>
+                    <marker id="orch-arrow" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+                    </marker>
+                </defs>
+                <rect class="zone" x="1" y="96" width="998" height="230" rx="18"/>
+                <rect class="zone zone-out" x="1" y="356" width="998" height="142" rx="18"/>
+                <path class="wire" d="M76 72 V147" marker-end="url(#orch-arrow)"/>
+                <path class="wire" d="M172 147 V36 H197" marker-end="url(#orch-arrow)"/>
+                <path class="wire" d="M299 72 V147" marker-end="url(#orch-arrow)"/>
+                <path class="wire" d="M384 205 H409" marker-end="url(#orch-arrow)"/>
+                <path class="wire" d="M582 205 H607" marker-end="url(#orch-arrow)"/>
+                <path class="wire" d="M780 205 H805" marker-end="url(#orch-arrow)"/>
+                <path class="wire" d="M896 147 V75" marker-end="url(#orch-arrow)"/>
+                <path class="wire wire-opt" d="M695 263 V298 H497 V266" marker-end="url(#orch-arrow)"/>
+                <path class="wire" d="M299 263 V353" marker-start="url(#orch-arrow)" marker-end="url(#orch-arrow)"/>
+            </svg>
+
+            <span class="zone-label" style="left:18px;top:104px">SimpleChat runs the approved plan</span>
+            <span class="zone-label" style="left:18px;top:366px">Sources a plan may read: only what you can already use</span>
+            <span class="wire-label" style="left:520px;top:302px">Correct and check again</span>
+            <span class="wire-label" style="left:416px;top:52px">Run, Edit, or Cancel</span>
+
+            <div class="node is-req" style="left:16px;top:0;width:140px;height:72px">
+                <i class="bi bi-chat-text" aria-hidden="true"></i>
+                <div class="node-text"><b>You ask</b><span>Orchestrate on</span></div>
+            </div>
+            <div class="node is-req" style="left:200px;top:0;width:200px;height:72px">
+                <i class="bi bi-person-check" aria-hidden="true"></i>
+                <div class="node-text"><b>You review</b><span>Or a countdown, or it runs</span></div>
+            </div>
+            <div class="node is-req" style="left:808px;top:0;width:176px;height:72px">
+                <i class="bi bi-chat-square-quote" aria-hidden="true"></i>
+                <div class="node-text"><b>You read it</b><span>Answer, sources, files</span></div>
+            </div>
+
+            <div class="node is-req" style="left:16px;top:150px;width:170px;height:110px">
+                <i class="bi bi-diagram-3" aria-hidden="true"></i>
+                <div class="node-text"><b>Plan</b><span>The planner model writes the steps</span></div>
+            </div>
+            <div class="node is-req" style="left:214px;top:150px;width:170px;height:110px">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <div class="node-text"><b>Gather</b><span>Search, read, ask agents and actions</span></div>
+            </div>
+            <div class="node is-req" style="left:412px;top:150px;width:170px;height:110px">
+                <i class="bi bi-lightbulb" aria-hidden="true"></i>
+                <div class="node-text"><b>Reason</b><span>Analyze, calculate, prepare content</span></div>
+            </div>
+            <div class="node is-req" style="left:610px;top:150px;width:170px;height:110px">
+                <i class="bi bi-check2-square" aria-hidden="true"></i>
+                <div class="node-text"><b>Check</b><span>Against your request and the evidence</span></div>
+            </div>
+            <div class="node is-req" style="left:808px;top:150px;width:176px;height:110px">
+                <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
+                <div class="node-text"><b>Render</b><span>Files and images you asked for</span></div>
+            </div>
+
+            <div class="node is-opt" style="left:16px;top:400px;width:230px;height:84px">
+                <i class="bi bi-files" aria-hidden="true"></i>
+                <div class="node-text"><b>Documents</b><span>Workspaces, spreadsheets, chat uploads</span></div>
+            </div>
+            <div class="node is-opt" style="left:262px;top:400px;width:230px;height:84px">
+                <i class="bi bi-globe" aria-hidden="true"></i>
+                <div class="node-text"><b>The web</b><span>Web search, linked pages, deep research</span></div>
+            </div>
+            <div class="node is-opt" style="left:508px;top:400px;width:230px;height:84px">
+                <i class="bi bi-plug" aria-hidden="true"></i>
+                <div class="node-text"><b>Agents and actions</b><span>Including Microsoft 365</span></div>
+            </div>
+            <div class="node is-opt" style="left:754px;top:400px;width:230px;height:84px">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                <div class="node-text"><b>Your workflows and chats</b><span>Saved runs, private conversations</span></div>
+            </div>
+
+            <span class="step" style="left:16px;top:0" title="You ask">1</span>
+            <span class="step" style="left:16px;top:150px" title="Plan">2</span>
+            <span class="step" style="left:200px;top:0" title="You review">3</span>
+            <span class="step" style="left:214px;top:150px" title="Gather">4</span>
+            <span class="step" style="left:412px;top:150px" title="Reason">5</span>
+            <span class="step" style="left:610px;top:150px" title="Check">6</span>
+            <span class="step" style="left:808px;top:150px" title="Render">7</span>
+            <span class="step" style="left:808px;top:0" title="You read it">8</span>
+        </div>
+    </div>
+    <figcaption class="docs-legend">
+        <span><i class="docs-sw" aria-hidden="true"></i>Every orchestrated turn</span>
+        <span><i class="docs-sw docs-sw--opt" aria-hidden="true"></i>Read only when the plan needs it and your admins allow it</span>
+        <span><i class="docs-sw-step" aria-hidden="true">1</i>Steps, described below the diagram</span>
+    </figcaption>
+</figure>

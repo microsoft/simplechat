@@ -2,15 +2,12 @@
 
 layout: page
 
-title: "Installing and Deploying the Application Code"
-
+title: "Installing and deploying the application code"
 description: "Manual setup reference for installing and deploying the application code."
 
 section: "Deploy & Operate"
 
 permalink: /deploy/manual/installing-and-deploying-application-code/
-
-menubar: docs_menu
 
 ---
 
@@ -20,7 +17,6 @@ menubar: docs_menu
 
 
 
-## Installing and Deploying the Application Code
 
 
 

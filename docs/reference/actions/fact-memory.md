@@ -10,13 +10,27 @@ audience: user
 
 {% include media.html src="reference/actions-fact-memory-configuration.png" alt="Fact Memory action setup or assignment UI." title="Fact Memory action" capture="Capture the Fact Memory action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Stores, updates, deletes, and retrieves persistent facts for agent context.
 
-## Why and when to use it
+## When to use it
 
-Use it for durable preferences or background facts. Do not store secrets or regulated data as memory facts.
+- **Choose it when** an agent should remember a preference or background fact across conversations, such as a person's region or report format.
+- **Choose something else when** the information is a secret, a password, or regulated personal data: don't store it as a memory.
+
+## Example request
+
+> Remember that my team reports in euros, and use that in every summary you write for me.
+
+## What an admin sets up
+
+- **Fact Memory** under Admin Settings > Chat > Chat Experience, on by default. People can review their memories in their profile.
+
+## Where it's used
+
+- **Ordinary chat** uses saved memories on its own, with or without agents.
+- **Agents** you attach it to can save, change, and read memories as one of their tools.
 
 ## Before you start
 
@@ -35,9 +49,7 @@ Current requests override saved preferences. Scope and membership are rechecked
 before answering, and memory provenance remains available in citations.
 
 Shared conversations, including their hidden backing records, do not receive
-this automatic memory context. See the
-[orchestration memory boundaries](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/fixes/ORCHESTRATION_CAPABILITY_CONTEXT_FIX.md#read-only-saved-memory)
-for scope selection and missing-embedding behavior.
+this automatic memory context.
 
 ## Configuration overview
 

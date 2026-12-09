@@ -10,11 +10,6 @@ audience: admin
 
 This guide gives administrators a day-to-day operating loop for SimpleChat after deployment and first configuration: watch telemetry, scale proven bottlenecks, review feedback and safety events, manage retention and backups, and know where to look when something breaks.
 
-{% include media.html type="video"
-                      title="Operate SimpleChat day to day walkthrough"
-                      poster="video-posters/guide-admin-operate-simplechat.png"
-                      capture="Recording planned. Walk the full journey end to end and explain the decisions an admin makes along the way." %}
-
 ## Why it matters
 
 SimpleChat depends on several Azure services that fail or saturate differently. App Service pressure, Cosmos RU exhaustion, Azure AI Search latency, model quota, extraction failures, and governance blocks need different responses. A steady operating rhythm keeps admins from guessing during incidents.

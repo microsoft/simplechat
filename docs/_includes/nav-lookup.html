@@ -1,0 +1,58 @@
+{%- comment -%}
+nav-lookup.html: finds where a page sits in the navigation.
+
+Pass url= to look up another page; it defaults to the current page.
+Sets nav_section (an entry of _data/nav_sections.yml), nav_group (a group of
+_data/nav/<section>.yml), and nav_link (the link that matched).
+
+A link whose url equals the page's URL wins. Otherwise the link with the
+longest `match` prefix wins, then the section with the longest prefix in
+nav_sections.yml. A page can name its section with `nav_section: <id>`.
+{%- endcomment -%}
+{%- assign nav_url = include.url | default: page.url -%}
+{%- assign nav_section = nil -%}
+{%- assign nav_group = nil -%}
+{%- assign nav_link = nil -%}
+{%- assign nav_best = 0 -%}
+
+{%- for nav_s in site.data.nav_sections -%}
+    {%- assign nav_file = site.data.nav[nav_s.id] -%}
+    {%- for nav_g in nav_file.groups -%}
+        {%- for nav_l in nav_g.links -%}
+            {%- if nav_l.url == nav_url -%}
+                {%- assign nav_section = nav_s -%}
+                {%- assign nav_group = nav_g -%}
+                {%- assign nav_link = nav_l -%}
+                {%- assign nav_best = 100000 -%}
+            {%- elsif nav_l.match and nav_best < 100000 -%}
+                {%- assign nav_len = nav_l.match | size -%}
+                {%- assign nav_head = nav_url | slice: 0, nav_len -%}
+                {%- if nav_head == nav_l.match and nav_len > nav_best -%}
+                    {%- assign nav_section = nav_s -%}
+                    {%- assign nav_group = nav_g -%}
+                    {%- assign nav_link = nav_l -%}
+                    {%- assign nav_best = nav_len -%}
+                {%- endif -%}
+            {%- endif -%}
+        {%- endfor -%}
+    {%- endfor -%}
+{%- endfor -%}
+
+{%- if nav_section == nil -%}
+    {%- assign nav_forced = nil -%}
+    {%- unless include.url -%}{%- assign nav_forced = page.nav_section -%}{%- endunless -%}
+    {%- for nav_s in site.data.nav_sections -%}
+        {%- if nav_forced -%}
+            {%- if nav_s.id == nav_forced -%}{%- assign nav_section = nav_s -%}{%- endif -%}
+        {%- else -%}
+            {%- for nav_prefix in nav_s.prefixes -%}
+                {%- assign nav_len = nav_prefix | size -%}
+                {%- assign nav_head = nav_url | slice: 0, nav_len -%}
+                {%- if nav_head == nav_prefix and nav_len > nav_best -%}
+                    {%- assign nav_section = nav_s -%}
+                    {%- assign nav_best = nav_len -%}
+                {%- endif -%}
+            {%- endfor -%}
+        {%- endif -%}
+    {%- endfor -%}
+{%- endif -%}

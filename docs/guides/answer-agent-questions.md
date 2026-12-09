@@ -17,7 +17,7 @@ separate chat turns.
 Fixed/Implemented in version: **0.261.411**
 (`application/single_app/config.py`).
 
-This experience is for V2 chat and local agents. Foundry-backed agents and the
+This experience is for the Modern interface chat and local agents. Foundry-backed agents and the
 classic interface keep their existing follow-up behavior.
 
 ## Choose, customize, and review

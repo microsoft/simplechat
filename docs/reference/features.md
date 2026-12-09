@@ -1,16 +1,13 @@
 ---
 layout: page
-title: "Features Reference"
+title: "Features reference"
 permalink: /reference/features/
-menubar: docs_menu
-description: "Connect Simple Chat capabilities to their service dependencies, access boundaries, readiness checks, and operational guides."
-version: "0.261.398"
+description: "Connect SimpleChat capabilities to their service dependencies, access boundaries, readiness checks, and operational guides."
 ---
 
 Use the [feature catalog]({{ '/features/' | relative_url }}) to explore what a
 capability does. Use this operator map to connect that capability to the services,
-permissions, and verification work behind it. The illustrations reflect
-capability snapshot **0.261.398**, not a guarantee that every deployment enables
+permissions, and verification work behind it. Not every deployment turns on
 every capability.
 
 ## Conversation surface
@@ -67,18 +64,15 @@ source snapshot or a universal boundary on these external tools.
 
 ## Use the narrative page and the reference page differently
 
-The [catalog]({{ '/features/' | relative_url }}) carries capability explanations
-and full-slide illustrations. [Feature guidance]({{ '/explanation/feature_guidance/' | relative_url }})
+The [catalog]({{ '/features/' | relative_url }}) carries capability explanations. [Feature guidance]({{ '/explanation/feature_guidance/' | relative_url }})
 helps choose a rollout sequence. This reference connects them to dependencies;
 the [guides]({{ '/guides/' | relative_url }}) teach the actual tasks.
 
 ## Feature map by operating area
 
-{% include media.html id="slide-azure-services" %}
-
-The full slide is a logical service map, not a mandatory bill of materials.
-Additional processing, storage, protection, gateways, and caching apply only to
-the capabilities and operating patterns that use them.
+This isn't a list of services every deployment needs. Additional processing,
+storage, protection, gateways, and caching apply only to the capabilities and
+operating patterns that use them.
 
 | Area | Capability and dependency story | Configuration and task guidance |
 | --- | --- | --- |
@@ -88,7 +82,7 @@ the capabilities and operating patterns that use them.
 | Content checks and review | Content Safety needs its service connection; screening uses applicable saved rules and optionally a scanner model. Workspace screening also needs Enhanced Citations storage. | [Security]({{ '/admin/security/' | relative_url }}), [Review screened documents]({{ '/guides/review-screened-documents/' | relative_url }}) |
 | Agents, actions, and orchestration | Enabled capabilities, suitable models, approved destinations, and connection credentials constrain the tools a plan can use. | [Agents and Actions]({{ '/admin/agents-actions/' | relative_url }}), [Orchestration]({{ '/admin/orchestration/' | relative_url }}), [Create an agent with actions]({{ '/guides/create-an-agent-with-actions/' | relative_url }}) |
 | Repeatable workflow automation | Saved definitions, source permissions, runner connections, and applicable schedules or approvals determine what a run can do. Stored results describe that run, not fresh source verification. | [Workflow settings]({{ '/admin/workflow/' | relative_url }}), [Create a workflow]({{ '/guides/create-a-workflow/' | relative_url }}) |
-| Operations and scale | Shared sessions and coordination precede web scale-out; Cosmos DB, Search, and AI quota need separate sizing. Logging and Azure routing determine observability. | [Scale]({{ '/admin/scale/' | relative_url }}), [Operations]({{ '/admin/operations/' | relative_url }}), [Scale Simple Chat]({{ '/guides/scale-simplechat-on-azure/' | relative_url }}) |
+| Operations and scale | Shared sessions and coordination precede web scale-out; Cosmos DB, Search, and AI quota need separate sizing. Logging and Azure routing determine observability. | [Scale]({{ '/admin/scale/' | relative_url }}), [Operations]({{ '/admin/operations/' | relative_url }}), [Scale SimpleChat]({{ '/guides/scale-simplechat-on-azure/' | relative_url }}) |
 
 For the actual application/data boundaries and optional outbound paths, read
 [Architecture]({{ '/explanation/architecture/' | relative_url }}). The

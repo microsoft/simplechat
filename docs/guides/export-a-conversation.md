@@ -10,11 +10,6 @@ audience: user
 
 The export wizard downloads selected conversations in a structured or readable format. This guide chooses conversations, format, packaging, optional AI-generated intro summary, and download.
 
-{% include media.html type="video"
-                      title="Export a conversation walkthrough"
-                      poster="video-posters/guide-export-a-conversation.png"
-                      capture="Recording planned. Show export a conversation end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Export conversations when you need an audit copy, handoff, or transcript for documentation. JSON is best for structured analysis, Markdown is easiest to edit, and PDF is best for print-ready sharing. Do not export content your organization does not allow you to remove from the app.

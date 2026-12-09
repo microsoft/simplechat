@@ -17,8 +17,6 @@ use them.
 Direct chat uses the person asking. A workflow instead uses its explicitly
 authorized Run as account for both manual and scheduled execution.
 
-{% include media.html id="slide-microsoft-365-and-teams" %}
-
 The [Teams app]({{ '/guides/microsoft-teams-app/' | relative_url }}) is a
 configured personal tab into SimpleChat, not a channel bot. Opening it does
 not connect every Microsoft 365 source or approve sharing and outgoing actions.
@@ -92,7 +90,7 @@ fresh source sign-in.
 Implemented in version: **0.261.238** (`application/single_app/config.py`).
 Agent steps and shared conversations: **0.261.270**.
 
-With **Orchestrate** on in V2 chat, a plan can include a **Use an action** step
+With **Orchestrate** on in the Modern interface chat, a plan can include a **Use an action** step
 that runs one of your Calendar, Email, OneDrive, or SharePoint Online actions.
 The step reads as you, the person who sent the request, and uses only that one
 action. An **Ask an agent** step whose agent uses Microsoft 365 actions reads
@@ -136,7 +134,7 @@ time, timezone, location, and Teams status. Only the data owner sees private
 recipient/body details and can select **Send**, **Send now**, or **Cancel**.
 Other authorized participants receive a read-only summary.
 
-Since **0.261.325** (`application/single_app/config.py`), the V2 card shows the
+Since **0.261.325** (`application/single_app/config.py`), the Modern interface card shows the
 first five rendered body lines immediately. **Show More** expands a long body;
 shortened content is fetched through the authorized detail API before sending.
 For a manual-review action, the owner can choose **Edit** to change email

@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "Running the Tests"
+title: "Running the tests"
 description: "How to set up, run and extend SimpleChat's functional, JavaScript and UI test suites, including in a fork."
 section: "Contributing"
 permalink: /contributing/testing/

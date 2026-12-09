@@ -11,13 +11,28 @@ version: "0.261.444"
 
 {% include media.html src="reference/actions-document-search-configuration.png" alt="The Document Search configuration pane noting that the action uses internal search and the current user's access, with default scope, result limit, windowing, and summary settings." title="Document Search action configuration" capture="Capture the Document Search action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Searches accessible SimpleChat documents, retrieves chunks, and summarizes documents using current user access.
 
-## Why and when to use it
+## When to use it
 
-Use it when an agent should reason over workspace documents as a tool. Use the normal grounded-search panel for one-off user searches.
+- **Choose it when** an agent should search workspace documents as one of its own tools, alongside its other actions.
+- **Choose something else when** a person is asking a one-off question of their documents: ordinary chat search, or Orchestrate, already does that.
+
+## Example request
+
+> Find what our travel policy says about booking rental cars, and quote the section.
+
+## What an admin sets up
+
+- Agents turned on (**Enable Agents**). No credentials: it reads with the access of the person asking.
+- The personal, group, or public workspaces the agent should search are turned on, and their documents have finished processing.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
 
 ## Before you start
 
@@ -41,9 +56,9 @@ Set the default result limit with the slider or number input. The UI slider cove
 
 The window unit controls how much source material goes into each summarization pass. Use **Automatic** when SimpleChat should choose the amount, **Fixed size** when a predictable number of pages or chunks is needed, or **Percent of document** when long documents should be sampled proportionally. Only the selected sizing value is stored; unused values are cleared to avoid conflicting instructions.
 
-Focus instructions tell the summarizer what to prioritize, such as contract dates, safety incidents, or implementation steps. Window summary and final summary target lengths are stored as page targets from the V2 sliders. Legacy free-text values, such as word counts, are preserved as custom values and can be reset to page-based targets.
+Focus instructions tell the summarizer what to prioritize, such as contract dates, safety incidents, or implementation steps. Window summary and final summary target lengths are stored as page targets from the Modern interface sliders. Legacy free-text values, such as word counts, are preserved as custom values and can be reset to page-based targets.
 
-The V2 editor no longer offers ad hoc custom fields. Use **Advanced → JSON** only to review preserved legacy values.
+The Modern interface editor no longer offers ad hoc custom fields. Use **Advanced → JSON** only to review preserved legacy values.
 
 ## Reading accessibility and formatting metadata
 
@@ -73,7 +88,6 @@ From **0.261.399**, workspace Excel files also expose native workbook properties
 - The workspace report does not grant access to chat uploads. Retained authorized active Excel, PDF and PPTX sources can be inspected without re-uploading. Missing source bytes may require explicit re-upload/reprocessing; access holds and sanitized active representations are never bypassed.
 - The issues list is heuristic. It is not a formal WCAG, Section 508, or PDF/UA conformance check. To apply your own rules, write them into the agent's instructions and have it compare them with the returned values.
 
-See [Document accessibility, structure, and comment extraction](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/DOCUMENT_ACCESSIBILITY_AND_STRUCTURE_EXTRACTION.md) for what is extracted for each file type.
 
 ### Format-compatible native requests
 

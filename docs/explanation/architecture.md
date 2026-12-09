@@ -1,68 +1,108 @@
 ---
-layout: showcase-page
 title: "Architecture"
+description: "The Azure services SimpleChat runs on, which ones are optional, and how a question becomes an answer that cites your documents."
 permalink: /explanation/architecture/
-menubar: docs_menu
-accent: slate
-eyebrow: "Explanation"
-description: "Understand the major platform layers in Simple Chat and how data, AI services, identity, and operations interact."
-version: "0.261.398"
-hero_icons: ["bi-diagram-3", "bi-hdd-network", "bi-cpu"]
-hero_pills: ["Application, data, and AI layers", "Security and scale concerns", "Azure-native service composition"]
-hero_links: [{ label: "Explanation index", url: "/explanation/", style: "primary" }, { label: "Design principles", url: "/explanation/design_principles/", style: "secondary" }]
-order: 110
-category: Explanation
+lead_figure: architecture-figure.html
 ---
 
-Simple Chat coordinates identity, conversations, workspace knowledge, and
-configured AI services. Use this page to locate responsibilities and data paths;
-use the linked operational guides to configure and test them.
+SimpleChat is one web app in your Azure subscription. It signs people in with
+Microsoft Entra ID, keeps conversations and settings in Cosmos DB, finds
+passages in your documents with Azure AI Search, and sends questions to the
+model endpoints your admins connect. When an admin allows it, agents, actions,
+and workflows can also reach Microsoft 365, other APIs, MCP servers, and the web.
 
-The full-slide illustrations describe capability snapshot **0.261.398**. They
-are logical architecture views, not proof of a particular network topology,
-service entitlement, compliance certification, or data-residency arrangement.
+## How a question becomes a cited answer
 
-## System Overview
+A question that uses workspace documents moves through eight steps. The numbers
+match the diagram.
 
-The application runs the request flow. Cosmos DB holds application records,
-Azure AI Search holds the workspace retrieval indexes, and configured model and
-processing services perform the AI operations a capability needs.
+<ol class="docs-flow">
+    <li><b>Submit the question</b><span>A signed-in person sends a message with the workspaces and documents they chose.</span></li>
+    <li><b>Retrieve workspace evidence</b><span>The app searches the selected workspaces in Azure AI Search and keeps only the excerpts the person is allowed to read.</span></li>
+    <li><b>Assemble the model context</b><span>The message, the excerpts, and recent conversation history from Cosmos DB are combined within the model's context limit.</span></li>
+    <li><b>Apply configured content checks</b><span>If an admin set up Content Safety or content screening, the request is checked at the checkpoints they chose.</span></li>
+    <li><b>Provider monitoring and retention</b><span>The model service's own monitoring and retention terms apply. They depend on the service, the cloud, and your agreement.</span></li>
+    <li><b>Execute the model request</b><span>The app sends the assembled context to the configured chat model.</span></li>
+    <li><b>Return the model response</b><span>The answer comes back. Reply checks, if they're on, run before or after the text is shown, as configured.</span></li>
+    <li><b>Present the answer with citations</b><span>The answer appears with links to the excerpts it used, and the turn is saved to Cosmos DB.</span></li>
+</ol>
 
-### Core Principles
+The [grounded request walkthrough]({{ '/reference/application-workflows/#grounded-chat-request-walkthrough' | relative_url }})
+covers each step in detail, including the difference between a provider's
+data-use terms and the app's own conversation storage.
 
-- **Identity is not authorization.** Sign-in identifies the user; application
-  roles, governance policies, workspace membership, and source access determine
-  what that user may do.
-- **Capabilities have dependencies.** A model connection does not automatically
-  configure extraction, citations, media processing, or external tools.
-- **Scaling requires shared state and coordination.** Adding web instances does
-  not add Search capacity or model quota.
+## What each service does
 
-## High-Level Architecture
+| Service | What it does | Needed for | Configure it in |
+| --- | --- | --- | --- |
+| Microsoft Entra ID | Signs people in. App roles decide who can administer and who can use restricted features. | <span class="docs-need docs-need--req">Required</span> | [Security settings]({{ '/admin/security/#access-roles' | relative_url }}) |
+| Azure App Service | Runs the SimpleChat web app: the interface and its API. | <span class="docs-need docs-need--req">Required</span> | [Deploy and operate]({{ '/deploy/' | relative_url }}) |
+| Azure Cosmos DB | Conversations, document records and their processing status, users, groups, and settings. | <span class="docs-need docs-need--req">Required</span> | [Scale settings]({{ '/admin/scale/#cosmos' | relative_url }}) |
+| Model endpoints | Chat, embeddings, and image generation, through Azure OpenAI or other connections. | <span class="docs-need docs-need--req">A chat model</span> | [AI models settings]({{ '/admin/ai-models/' | relative_url }}) |
+| Azure AI Search | Indexes for personal, group, and public workspaces. | <span class="docs-need docs-need--opt">Workspaces</span> | [Knowledge settings]({{ '/admin/knowledge/#search-index' | relative_url }}) |
+| Document Intelligence | Extracts text from PDFs and images. | <span class="docs-need docs-need--opt">Workspaces</span> | [Knowledge settings]({{ '/admin/knowledge/#extraction' | relative_url }}) |
+| Azure Storage | Keeps source files for enhanced citations, and the files SimpleChat generates. | <span class="docs-need docs-need--opt">Enhanced citations</span> | [Chat settings]({{ '/admin/chat/#enhanced-citations-section' | relative_url }}) |
+| Speech and Video Indexer | Transcripts from audio and video files. | <span class="docs-need docs-need--opt">Audio and video</span> | [Knowledge settings]({{ '/admin/knowledge/#audio-video' | relative_url }}) |
+| Content Safety | Runs the content checks an admin configures. | <span class="docs-need docs-need--opt">Optional</span> | [Security settings]({{ '/admin/security/#content-safety' | relative_url }}) |
+| Redis cache | Shares sessions across more than one app instance. | <span class="docs-need docs-need--opt">Scale-out</span> | [Scale settings]({{ '/admin/scale/#redis-caching' | relative_url }}) |
+| Key Vault | Holds the secrets the app manages. | <span class="docs-need docs-need--opt">Optional</span> | [Security settings]({{ '/admin/security/#secrets' | relative_url }}) |
+| Application Insights and Log Analytics | Application logs, traces, and metrics. | <span class="docs-need docs-need--opt">Optional</span> | [Operations settings]({{ '/admin/operations/#logging' | relative_url }}) |
+| Container registry | Holds the app's container image. | <span class="docs-need docs-need--req">Container deployments</span> | [Deploy and operate]({{ '/deploy/' | relative_url }}) |
+| Azure Front Door | An optional edge and web application firewall in front of the app. | <span class="docs-need docs-need--opt">Optional</span> | [Security settings]({{ '/admin/security/#network' | relative_url }}) |
 
-{% include media.html id="slide-azure-services" %}
+The Bicep deployment, which the Azure Developer CLI also uses, creates App
+Service, Cosmos DB, Azure OpenAI (unless you point it at an existing endpoint),
+AI Search, Document Intelligence, Storage, Key Vault, Application Insights, Log
+Analytics, and a container registry. It creates Content Safety, Redis, Speech,
+and Video Indexer only when you choose them. Front Door is something you add.
+[Choose a deployment path]({{ '/start/deployment-options/' | relative_url }})
+compares the ways to deploy.
 
-The slide groups the Azure services that can participate in a deployment.
-App Service, identity, application records, and configured models form the chat
-foundation. Grounded workspace search adds Search, embeddings, and a suitable
-extraction path. Storage, Content Safety, media services, APIM, and Redis enter
-the design according to the enabled capabilities and operating requirements.
-Not every pictured service is mandatory for every use case.
+## How a document becomes searchable
 
-## Core Components
+Uploading a file starts a pipeline. The document is ready for chat only after
+it's indexed.
 
-### Application Tier
+<div class="docs-pipeline">
+    <div class="docs-pipe"><i class="bi bi-upload" aria-hidden="true"></i><b>Upload</b><span>A person adds a file to a workspace.</span></div>
+    <div class="docs-pipe"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><b>Extract</b><span>Document Intelligence or a format parser reads the text.</span></div>
+    <div class="docs-pipe"><i class="bi bi-scissors" aria-hidden="true"></i><b>Chunk</b><span>The app splits the text into passages.</span></div>
+    <div class="docs-pipe"><i class="bi bi-cpu" aria-hidden="true"></i><b>Embed</b><span>The embeddings model turns each passage into a vector.</span></div>
+    <div class="docs-pipe"><i class="bi bi-search" aria-hidden="true"></i><b>Index</b><span>Azure AI Search stores the passages for retrieval.</span></div>
+</div>
+
+Cosmos DB tracks the document's record and its processing status at each step,
+and Storage keeps the original file when enhanced citations are on. Where an
+admin set up document screening, it can hold a file before chat uses it.
+Accepting an upload and indexing it are separate milestones, so check that a
+file is ready before you expect answers to find it. See
+[Upload and manage documents]({{ '/guides/upload-and-manage-documents/' | relative_url }})
+and the [ingestion walkthrough]({{ '/reference/application-workflows/#add-your-data-workflow' | relative_url }}).
+
+## Boundaries to keep in mind
+
+- **Signing in isn't permission.** Sign-in identifies a person; app roles,
+  governance policies, workspace membership, and source access decide what
+  they can see and do.
+- **Each capability has its own dependencies.** Connecting a model doesn't set
+  up extraction, citations, media processing, or external tools.
+- **More app instances don't add search or model capacity.** Scale App
+  Service, Cosmos DB throughput, Search replicas, and model quota separately.
+
+## Components in more detail
+
+### Application tier
 
 The Python/Flask backend handles conversation and document APIs, configuration,
 authentication and authorization, and calls to configured services. The classic
 web interface and React V2 expose those capabilities through their respective
-controls. The diagram does not imply separately deployed chat, document, and
-admin microservices.
+controls. Chat, documents, and admin aren't separately deployed services: one
+app handles them all.
 
 For supported deployment choices, start with
 [Choose a deployment path]({{ '/start/deployment-options/' | relative_url }}).
 
-### Data Layer
+### Data layer
 
 | Component | Responsibility | Important boundary |
 | --- | --- | --- |
@@ -75,7 +115,7 @@ Workspace permissions and authorized sharing remain the access controls.
 See [Workspaces settings]({{ '/admin/workspaces/' | relative_url }}) and
 [Knowledge settings]({{ '/admin/knowledge/' | relative_url }}).
 
-### AI Services Layer
+### AI services
 
 Chat, embeddings, and image generation use configured connections and compatible
 models, with separate task defaults. Available models depend on the provider,
@@ -92,9 +132,7 @@ Use [AI Models settings]({{ '/admin/ai-models/' | relative_url }}) for
 connections and [Knowledge settings]({{ '/admin/knowledge/' | relative_url }})
 for extraction, search, and media dependencies.
 
-## Data Flow and Processing
-
-{% include media.html id="slide-data-paths" %}
+## Data flow and processing
 
 Keep the core data stores distinct from services that receive content during
 processing. A request can send relevant text to a configured model, an extraction
@@ -111,41 +149,16 @@ permitted content, network reachability, and retained results:
 - **Microsoft 365, APIs, and MCP:** the connection's credentials, tool permissions,
   and applicable approvals determine what it can read or change.
 
-Neither the application region nor the boundary in the slide establishes that
-every optional destination is in the same tenant, cloud, or geography.
+Neither the application's region nor your subscription boundary means every
+optional destination is in the same tenant, cloud, or geography.
 
-### Document Ingestion Workflow
+## Security architecture
 
-An authorized upload is routed by format, extracted, split into retrieval units,
-embedded, and indexed. Cosmos DB tracks its parent record and processing state;
-configured storage retains the files or derivatives used by citations and other
-features. Applicable document screening can hold content before knowledge use.
-
-Processing and indexing are separate operations. Verify that a file is ready
-and retrievable rather than treating upload acceptance as successful ingestion.
-See [Upload and manage documents]({{ '/guides/upload-and-manage-documents/' | relative_url }})
-and the [ingestion walkthrough]({{ '/reference/application-workflows/#add-your-data-workflow' | relative_url }}).
-
-### Chat Processing Workflow
-
-For grounded chat, the application retrieves relevant authorized excerpts and
-combines them with the current request and applicable history for the selected
-model. Configured input and output checks can affect that path. The response is
-presented with the source information available for inspection.
-
-Follow the [eight-stage request walkthrough]({{ '/reference/application-workflows/#grounded-chat-request-walkthrough' | relative_url }})
-for the complete illustrated flow, including the distinction between provider
-data-use terms and application conversation storage.
-
-## Security Architecture
-
-{% include media.html id="slide-application-boundaries" %}
-
-The application boundary brings identity, knowledge, and configured AI services
+The application brings identity, knowledge, and configured AI services
 together. It does not replace source permissions or the review of external
 connections.
 
-### Authentication & Authorization
+### Authentication & authorization
 
 Microsoft Entra ID supplies application sign-in. App roles govern application
 access and can narrow specific capabilities or administrative reports when
@@ -164,7 +177,7 @@ See [Security settings]({{ '/admin/security/' | relative_url }}) and
 [Governance settings]({{ '/admin/governance/' | relative_url }}) for the
 independent access and capability controls.
 
-### Network Security
+### Network security
 
 Private endpoints, App Service VNet integration, private DNS, and routing can
 provide a configured private path to supported services. They are not a default
@@ -175,9 +188,7 @@ separately. Validate name resolution and actual service calls before disabling
 public paths. The [enterprise networking guide]({{ '/guides/enterprise-networking/' | relative_url }})
 retains the detailed cloud-specific diagrams, subnet tables, and procedures.
 
-### Encryption and Secrets
-
-{% include media.html id="slide-encryption" %}
+### Encryption and secrets
 
 Azure data-service encryption at rest and TLS-protected transport address
 different parts of the data path. Verify the actual service and key
@@ -190,7 +201,7 @@ where supported and [Key Vault settings]({{ '/admin/security/#keyvault-section' 
 for supported application-managed secrets. These choices do not certify the
 whole deployment or remove the need to review access to stored outputs.
 
-### Configured Content Checks
+### Configured content checks
 
 Azure model filtering, application Content Safety, and Content Screening are
 distinct controls. Administrators select checkpoints, rules, reply-display
@@ -201,19 +212,17 @@ Use [Security settings]({{ '/admin/security/#content-safety-section' | relative_
 and the [content-check walkthrough]({{ '/reference/application-workflows/#content-safety-workflow' | relative_url }})
 to understand the configured coverage, document holds, and review paths.
 
-### Optional Azure Platform Protection
+### Optional Azure platform protection
 
-{% include media.html id="slide-azure-platform-protection" %}
-
-Defender for Cloud illustrates an **optional Azure platform control**, not a
-Simple Chat feature that automatically activates with deployment. Operators
+Defender for Cloud is an **optional Azure platform control**, not a
+SimpleChat feature that turns on with deployment. Operators
 must choose applicable plans, verify supported resource coverage, and route
 findings to an accountable response process. Its presence in this reference is
 not proof that protection is enabled or that the environment has no risks.
 
-## Scalability Architecture
+## Scalability architecture
 
-### Horizontal Scaling Design
+### Horizontal scaling
 
 Configure shared Redis session storage before running multiple App Service
 instances, then verify authentication and background-work coordination under
@@ -225,7 +234,7 @@ service quotas are separate bottlenecks. The
 [scaling guide]({{ '/guides/scale-simplechat-on-azure/' | relative_url }}) explains
 how to identify and expand the constrained component.
 
-### Performance Optimization
+### Performance
 
 Measure request latency, indexing backlog, throttling, and resource utilization
 before changing sizes. Workspace search-result caching uses the Cosmos DB
@@ -236,9 +245,9 @@ Use [Scale settings]({{ '/admin/scale/' | relative_url }}) for the application's
 coordination and caching controls rather than assuming a fixed capacity or
 autoscale threshold from this overview.
 
-## Integration Architecture
+## Integration architecture
 
-### External Service Integration
+### External services
 
 Agents and actions can call approved tools, while saved workflows make supported
 tasks repeatable. Model connections, File Sync sources, Microsoft 365 actions,
@@ -249,7 +258,7 @@ Review [Governance settings]({{ '/admin/governance/' | relative_url }}) before
 publishing integrations, then use the [agent and action guides]({{ '/guides/#agents-and-actions' | relative_url }})
 or [workflow guides]({{ '/guides/#automation' | relative_url }}).
 
-### Monitoring and Observability
+### Monitoring and observability
 
 Configured application logging, Application Insights, and Azure Monitor help
 operators correlate failures, latency, usage, and capacity. Diagnostic content,
@@ -257,14 +266,14 @@ retention, alerts, and SIEM routing are configuration decisions, not automatic
 guarantees of complete auditing.
 
 Use [Operations settings]({{ '/admin/operations/' | relative_url }}) and
-[Operate Simple Chat day to day]({{ '/guides/admin-operate-simplechat/' | relative_url }}).
+[Operate SimpleChat day to day]({{ '/guides/admin-operate-simplechat/' | relative_url }}).
 
-## Deployment Architectures
+## Deployment architectures
 
 Choose a supported [deployment path]({{ '/start/deployment-options/' | relative_url }})
 and verify its actual resource, region, identity, and network configuration.
 Service availability and optional endpoint locations can differ from the
-application's hosting region. The diagrams do not promise an automatically
+application's hosting region. SimpleChat doesn't set up an automatically
 replicated multi-region deployment or failover process.
 
 Treat retention, archiving, backup, restore, and migration as separate lifecycle
@@ -272,15 +281,15 @@ decisions. Archiving is not legal hold, and a backup is not a tested recovery.
 Use [Backup and Recovery]({{ '/admin/backup-recovery/' | relative_url }}) to plan
 and rehearse recovery, including dependencies and access after restore.
 
-## Design Patterns and Best Practices
+## Design patterns and best practices
 
-### Data Consistency Patterns
+### Data consistency
 
 An accepted upload, completed extraction, usable search index, and delivered
 answer are different milestones. Follow processing status and source coverage
 instead of interpreting an intermediate success as a completed operation.
 
-### Source and Result Lifecycles
+### Source and result lifecycles
 
 Saved analyses and workflow results describe a past run. Reading or discussing
 them does not re-fetch the original sources. In particular,
@@ -289,7 +298,7 @@ access from their conversation and can remain readable after an original source
 changes or is removed. Review retained outputs as well as live sources when
 planning sharing and lifecycle policy.
 
-## Technology Choices and Rationale
+## Technology choices
 
 Flask coordinates the application APIs and service calls; Cosmos DB retains
 application records; AI Search supplies hybrid retrieval; configured model

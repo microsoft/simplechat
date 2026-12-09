@@ -1,0 +1,45 @@
+# Questions about rolling out capabilities.
+#
+# Fields:
+#   id:     anchor for the question on the FAQ page
+#   q:      the question, as a person would ask it
+#   a:      the answer, in Markdown; put links in `links`, not in the text
+#   links:  optional list of {title, url} for where to go next
+#   image:  optional path under docs/images/, with image_alt
+#   pages:  URLs of pages that show this question under "Questions about this"
+
+- id: capabilities-off-by-default
+  q: Are Orchestrate, agents, and workflows on when SimpleChat is first deployed?
+  a: >-
+    No. Orchestrate, actions, and workflows are off by default, so each
+    organization's admins manage their own rollout. An admin turns on
+    orchestration with **Enable Chat Orchestration** under **Admin Settings >
+    Orchestration**, agents and actions with **Enable Agents** under **Agents
+    and actions**, and workflows under **Workflow**.
+  links:
+    - { title: "Enable a capability safely", url: /guides/admin-enable-a-capability/ }
+    - { title: "Orchestration settings", url: /admin/orchestration/ }
+    - { title: "Agents and actions settings", url: /admin/agents-actions/ }
+    - { title: "Workflow settings", url: /admin/workflow/ }
+  pages:
+    - /start/about/
+    - /guides/admin-enable-a-capability/
+    - /guides/admin-first-configuration/
+    - /admin/orchestration/
+    - /admin/agents-actions/
+    - /admin/workflow/
+
+- id: approving-a-plan-does-not-send
+  q: Does approving a plan send email or invitations on its own?
+  a: >-
+    No. Approving a plan doesn't send a draft that is set for manual review.
+    The action's own delivery setting, manual, delayed, or automatic, still
+    applies. In manual mode, the person whose data it is sends the exact
+    prepared email or invitation themselves.
+  links:
+    - { title: "Microsoft 365 data and approvals", url: /guides/microsoft-365-conversation-data/ }
+    - { title: "Review and edit orchestration plans", url: /guides/review-and-edit-orchestration-plans/ }
+  pages:
+    - /guides/microsoft-365-conversation-data/
+    - /guides/review-and-edit-orchestration-plans/
+    - /guides/review-approval-requests/

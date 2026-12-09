@@ -11,7 +11,7 @@ version: "0.261.448"
 
 The **Workflow activity** page shows one workflow run as a timeline of what it did, in order: the run itself, each tool it called, and any Microsoft 365 email or invitation it saved for you to review. While the run is going the page keeps itself current, and from it you can cancel the run or send or cancel a saved email.
 
-This guide describes the page in the V2 interface. The classic interface has the same page at `/workflow-activity`, and every link to it opens the V2 page when you use V2.
+This guide describes the page in the Modern interface. The classic interface has the same page at `/workflow-activity`, and every link to it opens the Modern interface page when you use the Modern interface.
 
 ## Why you would use this
 

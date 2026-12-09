@@ -11,17 +11,10 @@ version: "0.261.411"
 
 An agent is a specialized assistant that keeps the same role, instructions, knowledge choices, and optional tools every time someone uses it. This guide creates a local workspace agent that can be selected from chat.
 
-{% include media.html id="slide-agents" %}
-
 Since **0.261.368**, a long saved local-agent name does not need to be shortened
 to meet a model's 64-character message-author limit. SimpleChat uses a stable
 request-only alias where needed; saved names, visible labels, and agent
 permissions stay unchanged.
-
-{% include media.html type="video"
-                      title="Create an agent walkthrough"
-                      poster="video-posters/guide-create-an-agent.png"
-                      capture="Recording planned. Show create an agent end to end and explain why this task helps a user." %}
 
 ## Why you would use this
 
@@ -33,22 +26,20 @@ Create an agent when a task benefits from consistent behavior, such as policy re
 - At least one GPT model endpoint must be configured; see [AI Models]({{ '/admin/ai-models/' | relative_url }}).
 - Upload and process workspace documents first if the agent should use assigned knowledge.
 
-## Personal agents in V2
+## Personal agents in the Modern interface
 
 Since **0.261.411**, interactive local agents can collect necessary facts through
 a reviewed [follow-up question flow]({{ '/guides/answer-agent-questions/' | relative_url }}).
 They can pause during work and continue retained tool history after the answer.
 This does not add the tool to Foundry-backed agents or unattended workflows.
 
-In V2, **My Workspace > Agents > New agent** opens a full-page editor. Use its
+In the Modern interface, **My Workspace > Agents > New agent** opens a full-page editor. Use its
 sections to configure the model, approved actions, knowledge, and instructions
 without following a modal wizard. See [Build agents and actions in My Workspace]({{ '/guides/workspace-agents-and-actions/' | relative_url }})
 for the native workflow, implemented in **0.261.096** in
 `application/single_app/config.py`.
 
 ### Build the agent with Ask AI
-
-{% include media.html id="slide-agent-builder" %}
 
 Select **Ask AI** in the editor's header to open the assistant beside the form,
 then describe the agent in your own words, for example "a helpdesk agent that

@@ -11,13 +11,6 @@ version: "0.261.382"
 
 A workflow saves repeatable work with a selected model or agent, using an ordered task list or explicitly structured branches and loops. This guide creates a workflow with runner, trigger, tasks, reliability choices, and review.
 
-{% include media.html id="slide-workflows" %}
-
-{% include media.html type="video"
-                      title="Create a workflow walkthrough"
-                      poster="video-posters/guide-create-a-workflow.png"
-                      capture="Recording planned. Show create a workflow end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use workflows for repeatable work where sequence matters: weekly document checks, multi-stage summaries, or group processes that should run the same way each time. It replaces copying a checklist into chat; it is not ideal for exploratory conversations that need a human decision after every answer.
@@ -40,11 +33,11 @@ See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
 - Admins may require `require_member_of_workflow_user` before users can create workflows.
 - If tasks use documents, upload them or configure File Sync first.
 
-## Create or edit in V2
+## Create or edit in the Modern interface
 
 Starting in **0.261.108**, open `/v2/workspace/workflows` for personal workflows,
 or select a group under `/v2/groups`. Choose **Create workflow** or edit an
-existing workflow in the native V2 editor. Ordered drafts still use List;
+existing workflow in the Modern interface editor. Ordered drafts still use List;
 explicitly structured drafts also offer Flow authoring as described below.
 
 From **0.261.271**, Workflows lists each workflow on one line: its name, how it
@@ -57,9 +50,9 @@ sit beside its name. To find one in a long list, search, or narrow the list by
 last run failed, was cancelled or completed with task errors, or by **Trigger**.
 
 {% include media.html src="guides/create-a-workflow-workbench.png"
-                      alt="The V2 Workflows section with a list of workflows on the left, each showing its status and trigger, one selected, and its detail on the right showing Run, Edit and Delete beside its name and the Overview tab listing when it last ran, its runner, trigger, File Sync, execution, references, tasks and alerts."
+                      alt="The Modern interface Workflows section with a list of workflows on the left, each showing its status and trigger, one selected, and its detail on the right showing Run, Edit and Delete beside its name and the Overview tab listing when it last ran, its runner, trigger, File Sync, execution, references, tasks and alerts."
                       title="Choosing a workflow"
-                      capture="Open V2 My workspace > Workflows at a wide window size with four or five sample workflows, one of them failed, and select a manual workflow so its Overview shows. Use sample data." %}
+                      capture="In the Modern interface, open My workspace > Workflows at a wide window size with four or five sample workflows, one of them failed, and select a manual workflow so its Overview shows. Use sample data." %}
 
 **Create workflow** and **Edit** open the editor as a page of its own. The
 workflow is laid out in sections: **Basics**, **Trigger and schedule**, **File
@@ -94,7 +87,7 @@ validate returned data; they do not prove factual correctness or undo an
 agent's earlier tool actions.
 
 Legacy single-prompt instructions and existing settings are retained when
-opened in V2. Advanced definitions cannot be saved through the classic editor
+opened in the Modern interface. Advanced definitions cannot be saved through the classic editor
 because it cannot represent their data-flow fields. A stale edit retains its
 draft instead of overwriting another editor's changes.
 
@@ -103,7 +96,7 @@ From version **0.261.149**, a refused save names the rule that failed, such as
 the same rules before you save. If someone deletes the workflow while you have
 it open, saving is refused with "This workflow was deleted after it was opened,
 so your changes were not saved." The draft stays open so you can copy anything
-you need; saving in V2 never brings a deleted workflow back.
+you need; saving in the Modern interface never brings a deleted workflow back.
 
 See [Workflows]({{ '/features/workflows/' | relative_url }})
 for an overview of reusable tasks, declared inputs, and retained results.
@@ -167,7 +160,7 @@ from a selected saved run.
 
 ## Create a workflow from chat
 
-Starting in **0.261.207**, the V2 chat can propose a personal workflow when you
+Starting in **0.261.207**, the Modern interface chat can propose a personal workflow when you
 ask for work that repeats, such as "Every Monday at 8, read my email and tell me
 what I should focus on this week." Chat answers for the current period once, as
 a preview, and a **Proposed workflow** card follows the answer. Nothing is
@@ -294,7 +287,7 @@ The saved steps can't be changed. In the workflow editor, the **Saved chat
 plan** section lists them read-only; you can still change the name,
 description, schedule, alerts and whether the workflow is on. To change the
 steps, ask again in chat and save the new plan. The Classic workflow page sends
-you to V2 to edit it.
+you to the Modern interface to edit it.
 
 The workflow starts with one alert rule, **Run failed**. When a run fails or
 finishes with task errors, it sends a high-severity notification to your bell,
@@ -325,7 +318,7 @@ the workflow's alerts.
 
 From version **0.261.193**, a scheduled workflow can run at a local time rather
 than at a fixed interval, for example every Monday at 08:00 in New York. This
-works in personal and group workflows, and you set it in the V2 editor:
+works in personal and group workflows, and you set it in the Modern interface editor:
 
 1. Set **Trigger** to **Schedule**. A group workflow that watches File Sync can
    use **Monitor File Sync changes** instead.
@@ -370,10 +363,10 @@ including to a calendar schedule, is a material change that needs renewed
 approval.
 
 The classic editor can't edit calendar schedules. Opening one there shows
-"This workflow uses a calendar schedule. Open V2 to edit it without losing its
+"This workflow uses a calendar schedule. Open the Modern interface to edit it without losing its
 configuration. Run and Cancel remain available here."
 
-From version **0.261.202**, the V2 editor also opens a workflow read-only when
+From version **0.261.202**, the Modern interface editor also opens a workflow read-only when
 it can't show the workflow's schedule exactly, such as a kind of schedule or a
 **Repeats** frequency saved by a newer version of SimpleChat, or an interval
 unit or value it doesn't recognize. The editor says so, and the schedule stays
@@ -390,7 +383,7 @@ for deployment-wide scheduling limits.
 
 ## Run a workflow when File Sync finds changes
 
-From version **0.261.141**, the V2 editor for group workflows can author File
+From version **0.261.141**, the Modern interface editor for group workflows can author File
 Sync, and from version **0.261.207** so can the editor for personal workflows.
 Owners, Admins, and other workflow managers of a group, and anyone editing
 their own personal workflow, see these choices when there are File Sync
@@ -510,7 +503,7 @@ retried, because the same merge would fail the same way.
 ## Set up alerts
 
 From version **0.261.144**, personal and group workflows are given alerts in the
-V2 editor, under **Alerts** after the tasks. The alert settings are:
+Modern interface editor, under **Alerts** after the tasks. The alert settings are:
 
 - **When to alert:** **Never notify me**, **On every run** (choose a **Pop-up
   alert priority**), or **Only when a condition is met**.
@@ -544,7 +537,7 @@ won't save until you choose another task or remove the rule. A problem with the
 alert settings is shown with the rule's number.
 
 Members who can't manage the workflow see a read-only summary. A workflow saved
-in V2 can no longer be opened by the classic editor.
+in the Modern interface can no longer be opened by the classic editor.
 
 ### Make an alert hard to miss
 
@@ -586,7 +579,7 @@ The classic workflow editor has the same options.
 
 ## Choose the Microsoft 365 Run as account
 
-Native V2 **Run as** authoring is implemented in version **0.261.122**. Use
+The Modern interface **Run as** authoring is implemented in version **0.261.122**. Use
 **Microsoft 365 Run as** in the editor when a workflow needs someone's Microsoft
 365 account for manual or scheduled actions. Personal workflows offer your
 account; group workflows load eligible choices for the selected group.
@@ -602,7 +595,7 @@ them. A change to the conversation audience never asks again. See
 
 Save the workflow to persist your choice. To explicitly remove it, choose **No
 Microsoft 365 account selected** and save. If the list cannot load or a saved
-account is absent from it, V2 retains the current selection rather than silently
+account is absent from it, the Modern interface retains the current selection rather than silently
 clearing it or choosing someone else. Retry the account list or review the
 unavailable selection before running; unrelated edits can still be saved without
 changing that account, subject to the usual workflow permissions and validation.
@@ -616,13 +609,11 @@ People who can't manage the workflow see only whether an account is selected
 
 ## Choose branches and optional work
 
-{% include media.html id="slide-workflow-logic" %}
-
-Use the illustration to reason about paths and named results, then configure
-the actual bindings and limits in List or Flow. A human checkpoint approves
+Work out the paths and the named results each one needs first, then configure
+the bindings and limits in List or Flow. A human checkpoint approves
 specific work; it does not repair missing evidence or grant new source access.
 
-In **0.261.116**, **Enable structured control flow** explicitly converts a V2
+In **0.261.116**, **Enable structured control flow** explicitly converts a Modern interface
 draft to definition version 3. Existing workflows stay ordered unless you
 choose this conversion; nothing is persisted until **Save workflow**.
 
@@ -737,7 +728,7 @@ that explicit conversion.
 
 ## Review your changes
 
-Starting in **0.261.203**, the V2 editor tracks what changed since you opened
+Starting in **0.261.203**, the Modern interface editor tracks what changed since you opened
 the workflow. You can check a long editing session before you save, and take
 back one change without undoing everything you did after it. This works for
 personal and group workflows, in every format.
@@ -760,9 +751,9 @@ are framed in blue and labeled **AI assist** instead. From **0.261.213**,
 - Moving tasks around is one **Task order** change, not a change to every task.
 
 {% include media.html src="guides/create-a-workflow-review-changes.png"
-                      alt="The V2 workflow editor with a renamed workflow and an edited task instruction each framed and labeled Edited, and the Changes panel beside the editor listing the unsaved changes with Jump and Revert buttons."
+                      alt="The Modern interface workflow editor with a renamed workflow and an edited task instruction each framed and labeled Edited, and the Changes panel beside the editor listing the unsaved changes with Jump and Revert buttons."
                       title="Reviewing unsaved workflow changes"
-                      capture="Open a saved workflow in the V2 editor at a wide window size, rename it, edit one task's instructions, remove another task, then choose Changes. Use sample data." %}
+                      capture="Open a saved workflow in the Modern interface editor at a wide window size, rename it, edit one task's instructions, remove another task, then choose Changes. Use sample data." %}
 
 ### Use the Changes panel
 
@@ -897,7 +888,7 @@ selection and document processing. Frozen chat-plan replay remains unchanged.
 
 ## Ask AI to create or change a workflow
 
-Starting in **0.261.213**, the V2 editor's **Ask AI** tab changes a personal
+Starting in **0.261.213**, the Modern interface editor's **Ask AI** tab changes a personal
 workflow from a plain-language request, such as "run this at 7 AM on weekdays
 and only alert me when something is urgent". Use it when you know what you want
 the workflow to do but not which fields hold it, or to make the same kind of
@@ -952,7 +943,7 @@ available workflow scope and you can edit that workflow.
 
 ### Ask for a change
 
-1. Open a personal or authorized group workflow in the V2 editor, or choose **Edit** on a workflow
+1. Open a personal or authorized group workflow in the Modern interface editor, or choose **Edit** on a workflow
    proposal in chat.
 2. Choose **Ask AI** at the top of the editor page, or in the footer when the
    editor opens from a chat proposal. To ask about one task, choose
@@ -968,9 +959,9 @@ browser's time zone is one the schedule editor offers, Ask AI sends it, so
 "7 AM" means 7 AM where you are.
 
 {% include media.html src="guides/create-a-workflow-ask-ai.png"
-                      alt="The V2 workflow editor with the Ask AI tab open beside it, showing a request to run the workflow at 7 AM on weekdays, the assistant's reply, and a card listing the schedule changes with Jump to and Undo this change, while the changed schedule fields are framed in blue and labeled AI assist."
+                      alt="The Modern interface workflow editor with the Ask AI tab open beside it, showing a request to run the workflow at 7 AM on weekdays, the assistant's reply, and a card listing the schedule changes with Jump to and Undo this change, while the changed schedule fields are framed in blue and labeled AI assist."
                       title="Asking AI to change a workflow"
-                      capture="Open a saved personal workflow in the V2 editor at a wide window size, choose Ask AI, and send 'Run this at 7 AM on weekdays'. Capture the answered turn with its card and the highlighted schedule fields. Use sample data." %}
+                      capture="Open a saved personal workflow in the Modern interface editor at a wide window size, choose Ask AI, and send 'Run this at 7 AM on weekdays'. Capture the answered turn with its card and the highlighted schedule fields. Use sample data." %}
 
 ### Point it at a document
 
@@ -1122,12 +1113,10 @@ for retained state, frozen limits, and manual continuation.
 
 ## Durable execution and task approval
 
-Starting in **0.261.111**, new V2 workflows enable **Durable execution**.
+Starting in **0.261.111**, new Modern interface workflows enable **Durable execution**.
 Existing workflows keep their previous setting until you opt in. The run saves
 its definition, completed task results, and decisions so closing the browser or
 restarting a worker does not discard progress.
-
-{% include media.html id="slide-durable-workflows" %}
 
 Saved progress, result delivery, and alerts are separate choices. Configure
 the destinations and alerts you need, and inspect the saved run before
@@ -1158,7 +1147,7 @@ for approval, recovery, and cancellation limits.
 
 4. In **General**, enter a name, description, and default runner.
 5. In **Trigger**, choose manual execution or a scheduled interval. Calendar
-   schedules, such as weekdays at 08:00, are set in the V2 editor.
+   schedules, such as weekdays at 08:00, are set in the Modern interface editor.
 6. In **Tasks**, write the first task instructions and add more tasks with **Add Task**.
 7. For each task, decide whether it inherits the runner or uses a specific **Direct Model** or **Agent**.
 8. Optionally set a document action such as **Search**, **Analyze**, or **Compare**.
@@ -1193,7 +1182,7 @@ for the controls introduced in **0.261.029**.
 
 ## Verify it worked
 
-The workflow appears in the Workflows table with **Name**, **Runner**, **Trigger**, **Last Run**, and **Actions** columns. In V2, it appears in the Workflows list, selected, and its **Overview** shows the runner, trigger and tasks you saved.
+The workflow appears in the Workflows table with **Name**, **Runner**, **Trigger**, **Last Run**, and **Actions** columns. In the Modern interface, it appears in the Workflows list, selected, and its **Overview** shows the runner, trigger and tasks you saved.
 
 ## How task results are passed
 
@@ -1211,7 +1200,7 @@ coverage, accepted findings, and validation.
 
 ## Publish an existing analysis artifact
 
-In the V2 editor, enable **Publish a workflow file** on a later task and
+In the Modern interface editor, enable **Publish a workflow file** on a later task and
 choose **Existing Analyze file** as its **Publication source**. Servers without
 the new source options retain **Publish an existing analysis artifact**.
 Choose an **Existing artifact format** and **Destination scope**. A group or
@@ -1297,7 +1286,7 @@ for destination holds.
 ## Find documents a workflow saved
 
 Starting in **0.261.194**, a document that a workflow publishes to a workspace
-records which workflow and run created it. In the V2 workspace, its document
+records which workflow and run created it. In the Modern interface workspace, its document
 details show **Created by *workflow name* · run *date and time*** under
 **Origin**. Select it to open this Workflows section with that run expanded in
 the history. If the run isn't among the 10 most recent runs, the history says
@@ -1343,8 +1332,8 @@ The Results section can create a separate conversation without an agent; use
 | Save is blocked after moving or removing a block | A retained reference is now missing or out of scope | Use the affected-selector diagnostics to repair each consumer explicitly. |
 | Save is refused with "This schedule runs more often than the administrator allows." | The new or changed interval is shorter than the administrator's minimum | Choose the interval the message names or longer, or use a calendar schedule. |
 | A calendar schedule's time zone isn't accepted | The name isn't an exact IANA time zone that the server offers; names are case-sensitive | Choose a zone from the **Time zone** list, such as `America/New_York`. |
-| The classic editor won't open a workflow | It uses a calendar schedule, advanced data flow, or a **Merge files** task, which the classic editor can't represent | Edit it in V2. Run and Cancel still work in the classic workspace. |
-| The V2 editor has no **Ask AI** tab | The assistant is turned off, the workflow scope is unavailable, or the editor can't change the workflow, for example because it's running or you can only view it | Ask an admin to check **Enable AI Workflow Assistant** and scope access, or open a workflow you can edit. |
+| The classic editor won't open a workflow | It uses a calendar schedule, advanced data flow, or a **Merge files** task, which the classic editor can't represent | Edit it in the Modern interface. Run and Cancel still work in the classic workspace. |
+| The Modern interface editor has no **Ask AI** tab | The assistant is turned off, the workflow scope is unavailable, or the editor can't change the workflow, for example because it's running or you can only view it | Ask an admin to check **Enable AI Workflow Assistant** and scope access, or open a workflow you can edit. |
 | Ask AI says the saved workflow changed | Someone saved the workflow after you opened it | Choose **Reload workflow**. Reloading discards your unsaved changes, so copy anything you need first. |
 
 ## Related

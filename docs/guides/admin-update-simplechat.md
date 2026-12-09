@@ -10,11 +10,6 @@ audience: admin
 
 This guide helps administrators update an existing SimpleChat environment by identifying the current version and runtime model, taking backups, choosing the matching upgrade path, validating the release, and preparing a rollback route.
 
-{% include media.html type="video"
-                      title="Update an existing SimpleChat deployment walkthrough"
-                      poster="video-posters/guide-admin-update-simplechat.png"
-                      capture="Recording planned. Walk the full journey end to end and explain the decisions an admin makes along the way." %}
-
 ## Why it matters
 
 The correct upgrade path depends on how the current site is deployed. Native Python App Service upgrades need startup-command validation. Container-based deployments normally use `azd deploy` for code-only updates and reserve provisioning commands for infrastructure changes. A release plan that ignores that split can make rollback harder than the change itself.

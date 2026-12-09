@@ -1,7 +1,7 @@
 ---
 layout: page
-title: "Use the V2 Control Center"
-description: "Review usage trends and manage users, groups, public workspaces and activity in the V2 Control Center."
+title: "Use the Control Center"
+description: "Review usage trends and manage users, groups, public workspaces, and activity in the Control Center."
 section: "Guides"
 audience: admin
 ---

@@ -11,7 +11,7 @@ version: "0.261.129"
 
 {% include media.html src="reference/actions-msgraph-configuration.png" alt="The Microsoft Graph configuration pane noting the action uses the signed-in user's delegated permissions, above capability toggles for reading profile, mailbox timezone, calendar events, and mail, and for creating calendar invites and sending mail with their delivery mode selectors." title="Microsoft Graph action configuration" capture="Capture Default Microsoft Graph Capabilities and mail/calendar delivery settings. Redact user identifiers." %}
 
-## What this action does
+## What it does
 
 The combined Microsoft Graph action is **legacy-only** from version
 **0.261.029**. Existing records remain editable and runnable, but new combined
@@ -23,9 +23,24 @@ Existing Email, Calendar, and OneDrive operations also follow the new
 
 Microsoft Graph uses the signed-in user's delegated permissions and the standard Graph endpoint. Its capabilities include profile, timezone, calendar events, calendar invites, mail read/update/send, directory search, user lookup, OneDrive listing, and security alerts available to the user.
 
-## Why and when to use it
+## When to use it
+
+- **Choose it when** you maintain an existing combined Microsoft Graph action.
+- **Choose something else when** you're setting up something new: use the separate Calendar, Email, OneDrive, or SharePoint Online action.
 
 Use Microsoft Graph when an agent should help with Microsoft 365 work in the user's own context: drafting mail, checking calendar context, finding people, or listing OneDrive items. Do not use it for app-wide mailbox automation unless delegated-user behavior is intended and consented. Keep mail/calendar sending modes conservative when users must review drafts before delivery.
+
+## Example request
+
+> What's on my calendar tomorrow?
+
+## What an admin sets up
+
+- Nothing new: existing records stay editable and runnable, and new combined actions can't be created.
+
+## Where it's used
+
+- **Agents** that already have it attached, in chat and in workflows that run those agents.
 
 ## Before you start
 

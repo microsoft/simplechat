@@ -8,19 +8,37 @@ audience: admin
 
 <!-- action-slug: control-center -->
 
-{% include media.html src="reference/actions-control-center-configuration.png" alt="The Control Center action configuration, noting that it needs no connection settings and runs as the signed-in Control Center viewer." title="Control Center action configuration" capture="Capture the Control Center action in the V2 admin action editor with the type selected. Redact user identifiers." %}
+{% include media.html src="reference/actions-control-center-configuration.png" alt="The Control Center action configuration, noting that it needs no connection settings and runs as the signed-in Control Center viewer." title="Control Center action configuration" capture="Capture the Control Center action in the Modern interface admin action editor with the type selected. Redact user identifiers." %}
 
-## What this action does
+## What it does
 
 Answers questions about how SimpleChat is being used, from the same data as the Control Center dashboard. It reports sign-ins and daily, weekly and monthly active users; conversations created; document uploads by workspace type and processing failures; and token usage by day, model, usage type, user, group or public workspace. It can rank the most active users, groups and public workspaces, show sign-ins by weekday and hour, and look up a person, group or public workspace by name so a question can be narrowed to one of them.
 
 Each answer comes back as rows that orchestration can chart, with the date range it covers and a definition of every figure. Because the action and the dashboard share one aggregation, a figure in chat matches the dashboard for the same dates.
 
-## Why and when to use it
+## When to use it
+
+- **Choose it when** admins want to ask about sign-ins, active users, uploads, or token use instead of reading charts.
+- **Choose something else when** the person can't view the Control Center dashboard: the action is never offered to them.
 
 Use it to ask the dashboard questions in plain language, such as "how did sign-ins this month compare with last month?", "which groups used the most tokens last week?" or "chart Jane's token use by model for September". The Control Center's **Chat with this dashboard** button opens an orchestrated chat that uses this action, with a prompt describing the dates and token filters on screen.
 
 It is read-only. It cannot change users, groups, workspaces or settings, and it does not accept query text: every function runs fixed, parameterized reads with bounded results.
+
+## Example request
+
+> Which groups used the most tokens last week, and how does that compare with the week before?
+
+## What an admin sets up
+
+- Created once as a global action in the Modern interface's admin action editor. No connection to configure: it runs as the person asking.
+- To use it from chat: **Enable Chat Orchestration** and **Enable Action Access**.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
+- The Control Center's **Chat with this dashboard** button, which opens an orchestrated chat that uses it. Scheduled workflow runs can't use it, because no one is signed in.
 
 ## Who can use it
 
@@ -57,7 +75,7 @@ Dates are UTC. A range is either explicit start and end dates or a number of day
 
 ## Related
 
-- [Use the V2 Control Center]({{ '/guides/v2-control-center/' | relative_url }})
+- [Use the Control Center]({{ '/guides/v2-control-center/' | relative_url }})
 - [Actions reference index]({{ '/reference/actions/' | relative_url }})
 - [Agents administration]({{ '/admin/agents-actions/' | relative_url }})
 - [Orchestration]({{ '/admin/orchestration/' | relative_url }})

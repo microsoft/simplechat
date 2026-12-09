@@ -47,19 +47,19 @@ citations when the target supplies them.
 In the **classic interface**, use the normal action wizard and the agent's
 **Actions** step in the personal workspace, group workspace, or admin area.
 
-In **V2 My Workspace**, choose Call agent through the ordinary **New action**
+In **My Workspace** in the Modern interface, choose Call agent through the ordinary **New action**
 flow, then attach it in the agent editor's **Actions** section. It shares the
 same list and picker as other action types. Full-page personal authoring was
 implemented in **0.261.096**, recorded in `application/single_app/config.py`;
 see the [workspace guide]({{ '/guides/workspace-agents-and-actions/' | relative_url }}).
 
 The Groups page still provides focused delegation management without switching
-the active workspace. For global agents, V2 Admin Settings now works like My
+the active workspace. For global agents, Modern interface Admin Settings now works like My
 Workspace: create the Call agent action under **Global Actions** with **New
 action**, then attach it in the global agent's editor. The focused **Global agent
 delegation** card was removed in **0.261.271**.
 
-Owned Call agent actions can also be deleted in V2 after confirmation. Deleting
+Owned Call agent actions can also be deleted in the Modern interface after confirmation. Deleting
 an action stops future calls through that action; it does not rewrite agents or
 roll back work the target already performed.
 
