@@ -18,7 +18,7 @@ import { useOrchestrationStore } from '../stores/orchestrationStore';
 
 // The /upload route supports these formats, not the workspace-only audio/video processors.
 export const CHAT_UPLOAD_ACCEPT = [
-    'txt', 'doc', 'docm', 'html', 'md', 'json', 'xml', 'yaml', 'yml', 'log',
+    'txt', 'doc', 'docm', 'html', 'md', 'json', 'geojson', 'xml', 'yaml', 'yml', 'log',
     'pdf', 'docx', 'dotx', 'pptx', 'potx', 'ppt', 'csv', 'xlsx', 'xls', 'xlsm', 'msg',
     'jpg', 'jpeg', 'png', 'bmp', 'tiff', 'tif', 'heif', 'heic',
 ].map((extension) => `.${extension}`).join(',');
@@ -38,6 +38,7 @@ const CHAT_TRANSFER_MIME_EXTENSIONS = new Map([
     ['text/plain', 'txt'],
     ['text/markdown', 'md'],
     ['application/json', 'json'],
+    ['application/geo+json', 'geojson'],
     ['text/csv', 'csv'],
     ['application/xml', 'xml'],
     ['text/xml', 'xml'],

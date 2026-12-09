@@ -490,9 +490,9 @@ def _extract_and_inspect(scan, actor_id, source_path, processor, *, repository, 
         _set_document_state(repository, scan, "pending_scan", status="Extracting private content for screening")
         if Path(source_path).suffix.lower() in TABLE_EXTENSIONS:
             capture_table_source(capture, source_path)
-        elif Path(source_path).suffix.lower() in {".txt", ".md", ".log", ".xml", ".yaml", ".yml", ".json"}:
+        elif Path(source_path).suffix.lower() in {".txt", ".md", ".log", ".xml", ".yaml", ".yml", ".json", ".geojson"}:
             text = Path(source_path).read_text(encoding="utf-8-sig")
-            if Path(source_path).suffix.lower() == ".json":
+            if Path(source_path).suffix.lower() in {".json", ".geojson"}:
                 text = json.dumps(json.loads(text), ensure_ascii=False, indent=2)
             capture.add_text(text)
             capture.preloaded_text = True

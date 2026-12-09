@@ -15208,7 +15208,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "response-unused",
       "contract": "_complete_document_search_sync_pass: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15227,7 +15227,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "response-unused",
       "contract": "_delete_document_search_sync_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15246,7 +15246,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "_get_document_family_items_from_document: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15259,7 +15259,7 @@
     },
     "application/single_app/functions_documents.py::_process_document_upload_background_impl": {
       "boundary": {
-        "sha256": "b5544dcbfb6efe378f162eb79d08cbe0fab6c271ddb5720a2b6e3cdf0273e4b4",
+        "sha256": "e27785d66c54ac289b075042f98404d648c3aa2935cbdfe9029fadce59df3a07",
         "points": [
           {
             "method": "read_item",
@@ -15274,10 +15274,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
-      "contract": "_process_document_upload_background_impl: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Bookkeeping review: final and partial counts use version/scoped Search keys plus acknowledged mutations; Cosmos activity-log points remain mapping consumers. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "_process_document_upload_background_impl: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Bookkeeping review: final and partial counts use version/scoped Search keys plus acknowledged mutations; Cosmos activity-log points remain mapping consumers. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.144: only a .geojson dispatch branch was added, calling process_geojson with the same processor arguments as the other formats; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_content_screening_upload_only_intake.py::test_model_generated_metadata_applies_without_a_hold",
@@ -15299,7 +15299,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "_query_current_xsd_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15322,7 +15322,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "_read_document_for_search_sync: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15345,7 +15345,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "_read_document_search_sync_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15368,7 +15368,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "_rebase_document_after_fenced_acl_projection: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15391,7 +15391,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "_replace_document_search_sync_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15429,7 +15429,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "_upsert_document_and_sync_access_index: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15452,7 +15452,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "_workspace_file_name_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15475,7 +15475,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "create_document: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15523,7 +15523,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "Excel revision cleanup consumes installed-SDK CosmosDict point documents as mappings, checks owner/scope and ETag before native-artifact deletion, and preserves conditional document deletion. The real deletion owner is exercised for personal/group/public SDK responses and stale ETag failure; no strict top-level dict/JSON consumer was added. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15550,7 +15550,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "delete_document_revision: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15573,7 +15573,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "delete_from_blob_storage: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15606,7 +15606,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "detect_doc_type: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
@@ -15629,7 +15629,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "extract_document_metadata: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
@@ -15652,7 +15652,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_chat_upload_workspace_documents_for_collaboration: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15680,7 +15680,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_chat_upload_workspace_documents_for_conversation: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15703,7 +15703,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_document_metadata: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15726,7 +15726,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_document_metadata_for_citations: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15749,7 +15749,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_document_record: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15772,7 +15772,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_document_version: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
@@ -15795,7 +15795,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_document_versions: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15818,7 +15818,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_documents_shared_with_group: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15841,7 +15841,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_documents_shared_with_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15864,7 +15864,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_latest_version: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15887,7 +15887,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_shared_groups_for_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15910,7 +15910,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_shared_users_for_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15933,7 +15933,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "get_workspace_tags: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
@@ -15956,7 +15956,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "is_document_shared_with_group: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -15979,7 +15979,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "is_document_shared_with_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16002,7 +16002,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "process_due_document_search_metadata_syncs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16025,7 +16025,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "propagate_tags_to_blob_metadata: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16048,7 +16048,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "response-unused",
       "contract": "queue_group_workspace_upload_from_temp_file: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16067,7 +16067,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "response-unused",
       "contract": "queue_personal_workspace_upload_from_temp_file: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16086,7 +16086,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "request_document_search_metadata_sync: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16109,7 +16109,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "share_document_with_group: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16132,7 +16132,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "share_document_with_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16160,7 +16160,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "sync_chat_upload_workspace_attachment_status: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16183,7 +16183,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "unshare_document_from_group: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16206,7 +16206,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "unshare_document_from_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16229,7 +16229,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "Workspace-scoped query rows are plain dictionaries. Status predicates only interpret strings; filenames cannot force success/failure or rewrite screening copy. Strict update returns the SDK saved mapping to mapping-compatible callers; read/write ETags, operation guards, access projection and screening holds are preserved. Runtime evidence exercises personal/group/public status writes with installed-SDK point responses and plain query rows. Bookkeeping review: only an exact legacy metadata warning is retired after a successful outcome; that transition uses the existing ETag-conditional storage helper. SDK mappings, query rows, scope and concurrent-state checks remain intact. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16255,7 +16255,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "upgrade_legacy_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -16278,7 +16278,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e1cba1afccef98b8ffe00361c8b5f90b81d80b6d9fd8986081059ee73c996736"
+        "module_sha256": "d9c4b21f0aff51604f1e334dd5576fa1d2b4423193d93eb9590a64ede6564ebc"
       },
       "classification": "sdk-compatible",
       "contract": "upload_to_blob: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Workspace outcome review: existing mapping/query consumers and conditional write contracts are retained; representative module runtime behavior is covered with installed-SDK point responses, including ETags and scope propagation. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Speech 0.261.450 review: only get_speech_synthesis_config changed; owner AST, imports and consumers are unchanged. Existing representative owner-runtime SDK regressions were rerun successfully; no exhaustive storage coverage is claimed. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -34373,7 +34373,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4fe905e8539514bacc29503801725356457479b045d87608584339cb7d8373a9"
+        "module_sha256": "d6355edb2ed282cd1c8ebfeb27aa1629c7bc5ca1b8cb82ba05e5b4d92d8a63f9"
       },
       "classification": "response-unused",
       "contract": "Constructs and returns its own plain conversation dictionary; the SDK upsert response is discarded. Real-owner new/missing upload context tests verify persisted SDK responses retain ETags without changing the returned domain document. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -34394,7 +34394,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4fe905e8539514bacc29503801725356457479b045d87608584339cb7d8373a9"
+        "module_sha256": "d6355edb2ed282cd1c8ebfeb27aa1629c7bc5ca1b8cb82ba05e5b4d92d8a63f9"
       },
       "classification": "sdk-compatible",
       "contract": "Point conversation responses use mapping field access for backing detection, collaboration identity, and personal ownership; the returned upload context retains the mapping and ETag. Upload consumers read/mutate fields and upsert the mapping, without an exact-dictionary sink. Real-owner runtime checks cover SDK personal reads, cross-user denial, and new/missing context creation. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -34405,7 +34405,7 @@
     },
     "application/single_app/route_frontend_chats.py::register_route_frontend_chats.upload_file": {
       "boundary": {
-        "sha256": "898d136f8c48ee9d3247b044a8748b988f4939ea954b8529656a0d0b77700568",
+        "sha256": "adf8fe802bb88c9874757ab236b81279ae958e0e3ce5441cfe2fe4a686954759",
         "points": [
           {
             "method": "upsert_item",
@@ -34466,10 +34466,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4fe905e8539514bacc29503801725356457479b045d87608584339cb7d8373a9"
+        "module_sha256": "d6355edb2ed282cd1c8ebfeb27aa1629c7bc5ca1b8cb82ba05e5b4d92d8a63f9"
       },
       "classification": "response-unused",
-      "contract": "All six message/conversation upsert responses are discarded; upload responses project constructed message/workspace fields and conversation title/id, not the SDK write response. Query rows supply thread ids and counts separately. The unchanged body reads/mutates the SDK-compatible upload context mapping. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.66: the documents readiness gate decides whether a chat upload is copied into a workspace; its Cosmos reads and writes and their response handling are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "All six message/conversation upsert responses are discarded; upload responses project constructed message/workspace fields and conversation title/id, not the SDK write response. Query rows supply thread ids and counts separately. The unchanged body reads/mutates the SDK-compatible upload context mapping. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.66: the documents readiness gate decides whether a chat upload is copied into a workspace; its Cosmos reads and writes and their response handling are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.144: the inline extraction adds a .geojson branch that validates the file and renders its summary and feature text; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },

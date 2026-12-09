@@ -1,0 +1,138 @@
+# GeoJSON Upload Support
+
+Implemented in version: **1.0.144**
+
+## Overview
+
+Personal, group and public workspace uploads and chat uploads now accept GeoJSON
+(`.geojson`, `application/geo+json`). Until now, the app rejected these files at upload.
+
+A GeoJSON file is checked against RFC 7946 and then indexed as text the model can use. That
+text holds a file summary and one record per feature. Each record carries the feature's id,
+properties, geometry type, bounding box, vertex count and exact coordinates. With Enhanced
+Citations on, the original file is stored unchanged next to the index, like other workspace
+files.
+
+The indexed coordinates are `[longitude, latitude]` arrays. Both map paths take that form: the
+Azure Maps action's `create_map_visualization` (`locations_json`, `paths_json`, `areas_json`)
+and the shared map server's `add_to_map`. So a chat or orchestration turn can retrieve the
+shapes from an uploaded file and draw them on a map with no new map tool.
+
+**Dependencies:** none new. Validation and extraction use the Python standard library.
+
+## Technical specifications
+
+### Architecture
+
+```mermaid
+flowchart LR
+    U[".geojson upload<br/>(workspace or chat)"] --> A["allowed_file()<br/>GEOSPATIAL_EXTENSIONS"]
+    A --> D["process_document_upload_background<br/>dispatch: .geojson"]
+    D --> V["load_geojson_file()<br/>RFC 7946 validation"]
+    V -- invalid --> E["Document status: Error<br/>names the failing member"]
+    V -- valid --> B["upload_to_blob()<br/>(Enhanced Citations on)"]
+    V -- valid --> C["build_geojson_chunks()<br/>summary + feature records"]
+    C --> S["save_chunks()<br/>Azure AI Search"]
+    S --> R["Chat / orchestration retrieval"]
+    R --> M["Azure Maps action<br/>or shared map server"]
+```
+
+### Validation
+
+`functions_geojson.validate_geojson()` accepts a `FeatureCollection`, a `Feature` or any
+geometry type (`Point`, `MultiPoint`, `LineString`, `MultiLineString`, `Polygon`,
+`MultiPolygon` or `GeometryCollection`). It checks:
+
+- every feature has `type: "Feature"` and a `geometry` member, which may be `null`;
+- `properties` is an object or `null`, and `id` is a string or a number;
+- coordinate arrays are nested to the depth their geometry type needs;
+- each position is two or more finite numbers, with longitude in -180..180 and latitude in
+  -90..90 (RFC 7946 coordinates are WGS 84);
+- a `LineString` has at least 2 positions;
+- each polygon ring has at least 4 positions and is closed.
+
+A file that fails these checks fails processing. The document status names the failing member,
+for example `features[3].geometry.coordinates[0] is a polygon ring whose first and last positions differ`.
+That covers files in a projected coordinate system, which go past the longitude range.
+Validation is structural. It does not test rings for self-intersection or winding order.
+
+### Indexed text
+
+`build_geojson_chunks(data, file_name, max_chunk_chars)` returns:
+
+1. **A summary chunk.** It holds the root type, the feature count, counts by geometry type,
+   the total vertices and the coordinate reference. It also holds the overall bounding box
+   `[west, south, east, north]`, the `bbox` member if the file declares one, the property keys
+   in use and any extra members on the collection, such as a labelling or provenance member.
+2. **Feature chunks.** Feature records are packed in file order into chunks no longer than
+   the JSON chunk size. Each chunk starts with `GeoJSON file <name>, features <a>-<b> of <n>:`,
+   so it reads correctly when retrieved alone. A record looks like this:
+
+   ```text
+   Feature 1 of 7
+   id: FOOTPRINT-A
+   geometry: Polygon
+   bbox [west, south, east, north]: [-121.055,41.98,-121.025,42.0]
+   vertices: 5
+   properties: {"kind":"assumed_footprint"}
+   coordinates: [[[-121.055,41.98],[-121.025,41.98],[-121.025,42.0],[-121.055,42.0],[-121.055,41.98]]]
+   ```
+
+   A feature whose record cannot fit in one chunk with its coordinates is indexed without
+   them. The record keeps the id, properties, bounding box and vertex count, and says the
+   stored file holds the full geometry. Coordinates are never rounded or simplified.
+
+Chunks use the **JSON** chunk size setting (`chunk_size_json`, 4000 characters by default).
+
+### Upload paths
+
+| Path | Change |
+|------|--------|
+| `config.py` | `GEOSPATIAL_EXTENSIONS = {'geojson'}` is part of `get_allowed_extensions()`. Upload dialogs show a "Maps and geospatial data" category. `.geojson` is registered as `application/geo+json`. |
+| `functions_documents.py` | `process_geojson()` and its dispatch branch serve personal, group and public workspace uploads, including chat uploads copied to a workspace and file sync. |
+| `route_frontend_chats.py` | `.geojson` is in `CHAT_WORKSPACE_UPLOAD_EXTENSIONS`. A chat attachment with no workspace copy is validated and rendered as the same summary and feature text. |
+| `functions_mixed_source_orchestration.py` | `.geojson` counts as a narrative source for orchestration source selection. |
+| `content_screening/service.py` | When content screening is on, it reads `.geojson` as JSON text, the same way it reads `.json`. |
+| `templates/chats.html`, `application/v2_ui/src/lib/chatUploads.ts` | The chat file pickers accept `.geojson`. Pasted or dropped `application/geo+json` files are named `.geojson`. |
+| Workspace icons (`workspace-documents.js`, `group_workspaces.html`, `public_workspace.js`, `documentPresentation.tsx`) | GeoJSON documents show a map-pin icon. |
+
+### File structure
+
+- `application/single_app/functions_geojson.py`: validation, summary and chunk building
+- `functional_tests/test_geojson_upload_support.py`: the functional tests
+
+## Usage
+
+1. Upload a `.geojson` file to a personal, group or public workspace, or attach it in chat.
+2. Ask about it, for example: "Which objectives fall inside the flood review area?" or "Put
+   the candidate tracks and footprints from the coverage file on a map."
+3. Retrieval returns the summary and the feature records. With an Azure Maps action or the
+   shared map server enabled, the model passes the retrieved coordinates to the map.
+
+No settings need to be enabled. Keeping the raw file needs Enhanced Citations, as with other
+file types.
+
+## Testing and validation
+
+`functional_tests/test_geojson_upload_support.py` covers:
+
+- every root type, and the error message for each invalid shape, out-of-range coordinate and
+  open ring;
+- the summary values, exact coordinates in the feature records, packing within the chunk
+  limit, and an oversize geometry indexed without its coordinates;
+- the allow-list, the upload category, the MIME registration, the chat allow-list and both
+  chat file pickers;
+- `process_geojson` saving chunks with the workspace scope, storing the raw file only with
+  Enhanced Citations, and failing an invalid file before storage and indexing;
+- the dispatch branch.
+
+### Limitations and follow-ups
+
+- **The map draws from retrieved text.** The model copies coordinates from the indexed records
+  into the map call. A map input that reads features straight from a stored GeoJSON document
+  would handle files larger than a chunk, with no copying. That is a follow-up.
+- **No spatial calculation tool.** Questions such as "which points fall inside this polygon"
+  are answered by the model from the coordinates. There is no tool that computes them yet.
+- An area on the map takes one ring. For a polygon with holes, or a `MultiPolygon`, the model
+  passes each outer ring as its own area.
+- The Microsoft 365 file extraction path does not handle `.geojson` yet.
