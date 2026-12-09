@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for shared chat history context fix.
-Version: 0.261.526
+Version: 1.0.149
 Implemented in: 0.240.053
 
 This test ensures streaming and non-streaming chat paths share the same
@@ -34,6 +34,7 @@ FIX_DOC = os.path.join(
     "CHAT_STREAM_HISTORY_CONTEXT_FIX.md",
 )
 TARGET_FUNCTIONS = {
+    "create_auxiliary_completion",
     "_sanitize_saved_analysis_history",
     "_format_history_message_ref",
     "_history_summary_usage",
@@ -77,6 +78,13 @@ def load_history_helpers():
         if isinstance(node, ast.FunctionDef) and node.name in TARGET_FUNCTIONS
     ]
     assert {node.name for node in selected_nodes} == TARGET_FUNCTIONS
+    # The summary call's helper reads its reasoning allowance from a module constant.
+    selected_nodes = [
+        node for node in parsed.body
+        if isinstance(node, ast.Assign) and any(
+            getattr(target, "id", None) == "AUXILIARY_REASONING_TOKEN_ALLOWANCE" for target in node.targets
+        )
+    ] + selected_nodes
 
     module = ast.Module(body=selected_nodes, type_ignores=[])
     masking = load_history_dependency("functions_message_masking")

@@ -587,11 +587,6 @@
           <div id="microsoft-decision-config-section" class="d-none">
               <div class="alert alert-info mb-3">
                 <strong>Microsoft Decision-1 action:</strong> Makes bounded binary, choice, and score judgments for an agent. It returns typed decisions and probabilities, not written explanations.
-          </div>
-
-          <div id="yamcs-config-section" class="d-none">
-              <div class="alert alert-info mb-3">
-                <strong>Yamcs action:</strong> Connect to a Yamcs mission control server for read-only telemetry, mission database, and archive retrieval.
               </div>
               <div class="alert alert-warning mb-3">
                 <i class="bi bi-person-check me-2"></i>Low-confidence results are marked for review. Do not use this action as the sole decision-maker for consequential decisions about people.
@@ -678,6 +673,11 @@
                 </div>
               </div>
             </div>
+
+          <div id="yamcs-config-section" class="d-none">
+              <div class="alert alert-info mb-3">
+                <strong>Yamcs action:</strong> Connect to a Yamcs mission control server for read-only telemetry, mission database, and archive retrieval.
+              </div>
             <div class="alert alert-warning mb-3">
               <i class="bi bi-shield-check me-2"></i><strong>Read-only by design.</strong>
               This action can never issue commands, set parameter values, run scripts, or change data link state.
