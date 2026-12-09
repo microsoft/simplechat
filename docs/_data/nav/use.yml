@@ -75,6 +75,8 @@ groups:
         url: /guides/create-an-agent/
       - title: Design agents that work
         url: /guides/create-agents/
+      - title: Find the right action
+        url: /reference/actions/
       - title: Create an action
         url: /guides/create-an-action/
       - title: Create an agent with actions
@@ -93,6 +95,8 @@ groups:
   - title: Orchestrate
     summary: Describe the result you want, approve the plan, and let it run.
     links:
+      - title: How Orchestrate works
+        url: /guides/how-orchestrate-works/
       - title: Review and edit orchestration plans
         url: /guides/review-and-edit-orchestration-plans/
       - title: Create files with orchestration
@@ -105,6 +109,8 @@ groups:
   - title: Workflows
     summary: Save work once and run it again on a schedule or on demand.
     links:
+      - title: How workflows work
+        url: /guides/how-workflows-work/
       - title: Create a workflow
         url: /guides/create-a-workflow/
       - title: Trigger a workflow

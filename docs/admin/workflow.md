@@ -13,6 +13,29 @@ Who may build and run workflows — the ordered instruction sequences an agent o
 model executes against a workspace — separately for personal and group
 workspaces, and the ceilings that bound a single run.
 
+Orchestrate, actions, and workflows are off by default, so each organization's
+admins manage their own rollout. These settings are under **Admin Settings >
+Workflow > Workflow**. Workflows that start from chat also need the workflow
+switches in [Orchestration settings]({{ '/admin/orchestration/' | relative_url }}#chat-orchestration-capabilities-section).
+
+## How a workflow run works {#how-a-run-works}
+
+{% include workflow-run-diagram.html %}
+
+Each step of a run has settings that shape it:
+
+| Step | What happens | What you control |
+| --- | --- | --- |
+| 1. Something starts the run | A person chooses **Run**, an interval or calendar schedule comes due, File Sync finds changed files, or a chat plan starts, hands off, or repeats work. | **Enable Personal Workflows**, **Enable Group Workflows**, **Workflow Minimum Schedule Interval (seconds)**, and the workflow switches in Orchestration settings |
+| 2. The run is queued | The workflow's definition is frozen for the run, and its progress is saved as it goes, so a restart doesn't lose finished work. The background scheduler picks it up. | Nothing to set: durability is part of each workflow |
+| 3. Tasks run in order | Each task gives its instructions to a model or an agent, with its documents, references, earlier tasks' results, and chat tools, under the access of the person it runs for. | **Workflow Task Limit**, **Workflow Agent Action Limit**, **Workflow Loop Item Limit**, **Workflow Repeat Iteration Limit** |
+| 4. It waits for a person | Task approval, a Microsoft 365 Run as approval, or a recovery check pauses the run without holding a worker. A schedule doesn't start a second run while one waits. | Who may act follows the workflow's own permissions |
+| 5. Results are saved | Each task's answer is checked against its instructions and the evidence before later tasks use it. | **Check workflow answer completeness**, **Maximum answer corrections per task** |
+| 6. Results go where the author chose | A results conversation, alerts, saved documents, or run history only. People can ask chat about a personal run's saved result. | **Use Workflow Results In Chat**, **Enable Workflow Alert Sounds** |
+
+The person's side of the same run is in
+[How workflows work]({{ '/guides/how-workflows-work/' | relative_url }}).
+
 ## Why it matters
 
 A workflow run makes agent calls without a person watching each step, so the
@@ -43,8 +66,7 @@ alone does not prove that the requested facts were included.
 
 Each correction is checked again. After the allowance is exhausted, incomplete
 required output is not eligible for dependent tasks. Disabling the feature restores
-previous behavior. See [model-assisted completeness](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/MODEL_ASSISTED_COMPLETENESS.md)
-for failure categories, evidence limits and durable recovery.
+previous behavior.
 
 ## Workflow {#workflow}
 
@@ -82,8 +104,8 @@ visible to its members. Turning one on does not turn on the other.
 | --- | --- | --- | --- |
 | Enable Personal Workflows | Lets users build workflows in their personal workspace and run them manually or on a schedule, either at a fixed interval or at a local time on a calendar schedule. | Off | `allow_user_workflows` |
 | Require WorkflowUser App Role | Restricts personal workflows to holders of the `WorkflowUser` Enterprise App role. Covers opening, creating, editing, running and inspecting them, so assign the role before turning this on or every user loses access at once. | Off | `require_member_of_workflow_user` |
-| Enable AI Workflow Assistant | Lets people who can edit personal or authorized group workflows use the V2 editor's **Ask AI** tab: describe a change, including required chat tools and results delivery, then review it before saving. It also enables task-level **Draft with AI**. Authoring never saves, runs or shares anything and only uses authorized sources. Group parity was implemented in **0.261.343**. | On | `enable_workflow_ai_assistant`; each scope follows its existing workflow-access policy; group availability is independent of Enable Personal Workflows |
-| Use Workflow Results In Chat | Lets people ask chat about the stored result of one of their own finished personal workflow runs, from **Ask in chat** in the run history or **Ask about this** on a workflow alert. The answer uses only that run's saved output: the workflow isn't re-run and nothing else is searched. It works only in the person's private chats, and V2 stops showing an answer once the run is deleted or its stored result changes. Losing access to a document the run's tasks read doesn't hide it, because a saved result takes its access from its workflow and run. Since **0.261.217**, with Chat Orchestration on, it also lets a plan read such a result when the person names the workflow in a request, through the **Read workflow results** capability in [Orchestration settings]({{ '/admin/orchestration/' | relative_url }}#chat-orchestration-capabilities-section). | Off | `enable_chat_workflow_results`; personal workflows only; has no effect while Enable Personal Workflows is off, and follows Require WorkflowUser App Role |
+| Enable AI Workflow Assistant | Lets people who can edit personal or authorized group workflows use the Modern interface editor's **Ask AI** tab: describe a change, including required chat tools and results delivery, then review it before saving. It also enables task-level **Draft with AI**. Authoring never saves, runs or shares anything and only uses authorized sources. Group parity was implemented in **0.261.343**. | On | `enable_workflow_ai_assistant`; each scope follows its existing workflow-access policy; group availability is independent of Enable Personal Workflows |
+| Use Workflow Results In Chat | Lets people ask chat about the stored result of one of their own finished personal workflow runs, from **Ask in chat** in the run history or **Ask about this** on a workflow alert. The answer uses only that run's saved output: the workflow isn't re-run and nothing else is searched. It works only in the person's private chats, and the Modern interface stops showing an answer once the run is deleted or its stored result changes. Losing access to a document the run's tasks read doesn't hide it, because a saved result takes its access from its workflow and run. Since **0.261.217**, with Chat Orchestration on, it also lets a plan read such a result when the person names the workflow in a request, through the **Read workflow results** capability in [Orchestration settings]({{ '/admin/orchestration/' | relative_url }}#chat-orchestration-capabilities-section). | Off | `enable_chat_workflow_results`; personal workflows only; has no effect while Enable Personal Workflows is off, and follows Require WorkflowUser App Role |
 | Enable Workflow Alert Sounds | Allows workflow alert rules to use the bundled one-shot and repeating sounds that help draw attention to urgent pop-ups. Admins may silence them app-wide for open offices, shared screens or accessibility policies while alerts still appear and must still be acknowledged. Individuals still have their own per-device **Play alert sounds** switch for the browser they use. | On | `enable_workflow_alert_sounds`; affects sound only, not popup delivery or acknowledgment |
 | Enable Group Workflows | Lets permitted members create, manage and run workflows from group workspaces. Owners and Admins may author them unless Workspaces restricts group agent, action and workflow management to Owners. | Off | `allow_group_workflows` |
 | Require Group Assignment to Use Workflow | Narrows group workflows to an explicit allow list instead of every group. Groups outside the list lose the capability. | Off | `require_group_assignment_for_group_workflows` |
@@ -110,8 +132,8 @@ Version **0.261.193** adds calendar schedules. Besides repeating at a fixed
 interval, a personal or group workflow can run daily, on weekdays, on chosen
 days of the week, or on a day of the month, at a local time in an IANA time
 zone such as `America/New_York`. Runs keep their local time through daylight
-saving changes. Authors set calendar schedules in the V2 workflow editor; the
-classic editor sends those workflows to V2. There's nothing to turn on, and
+saving changes. Authors set calendar schedules in the Modern interface workflow editor; the
+classic editor sends those workflows to the Modern interface. There's nothing to turn on, and
 existing interval workflows, with their Microsoft 365 Run as approvals, don't
 change.
 
@@ -124,14 +146,12 @@ interval of at least 5 minutes." A workflow already saved on a shorter interval
 can still be saved with it, including when it's turned off and on, until someone
 changes its schedule. The scheduler doesn't read the minimum.
 
-The time zones offered come from the server's time zone database. See
-[Workflow calendar schedules](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_CALENDAR_SCHEDULES.md)
-for the daylight saving rules and the stored format.
+The time zones offered come from the server's time zone database.
 
 ### AI workflow assistant {#workflow-ai-assistant}
 
 Version **0.261.208** adds the server side of the AI workflow assistant, and
-version **0.261.213** adds the V2 workflow editor's **Ask AI** tab. A person
+version **0.261.213** adds the Modern interface workflow editor's **Ask AI** tab. A person
 editing a personal workflow can ask for a change in plain language, such as "run
 this at 7 AM on weekdays and only alert me when something is urgent", and the
 editor applies the proposed edit as highlighted changes they can revert one by
@@ -139,7 +159,7 @@ one or take back as a whole.
 
 The assistant is on by default wherever personal workflows are on, and it
 follows the same `WorkflowUser` role rule. Turning it off also hides each task's
-**Draft with AI** button in the V2 editor and, from version **0.261.215**, the
+**Draft with AI** button in the Modern interface editor and, from version **0.261.215**, the
 **Task Brief** box and **Draft Workflow Instructions** button in the classic
 workspace's personal workflow editor. The server refuses personal draft requests
 too, so calling the API directly doesn't get around the setting. Group workflows
@@ -166,15 +186,13 @@ workflow settings. Things to know before relying on it:
   the browser page. The server doesn't store it, and reloading the page starts
   it over.
 
-See [AI workflow assistant](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_AI_ASSISTANT.md)
-for the request contract, the changes it can propose, and its security model.
 
 ## Durable runs
 
 In **0.261.111**, durability is a workflow-definition property, not another global
-capability toggle. All new and already-durable native V2 workflows are durable
+capability toggle. All new and already-durable Modern interface workflows are durable
 without a toggle to turn durability off; existing legacy non-durable definitions
-do not change automatically, and the V2 editor shows the **Durable execution**
+do not change automatically, and the Modern interface editor shows the **Durable execution**
 option in **Execution** only on those legacy workflows so they can be upgraded.
 The existing background scheduler must run for queued work to progress. Each
 application process uses at most two durable workers, with renewable Cosmos
@@ -197,7 +215,7 @@ same way. A workflow without durable execution is never started from chat. See
 
 ### Structured control-flow budgets
 
-Version **0.261.116** adds an explicit definition-version-3 option in the V2
+Version **0.261.116** adds an explicit definition-version-3 option in the Modern interface
 List editor. It uses the existing personal/group permissions and requires
 durable execution; it does not introduce another global capability toggle.
 Existing ordered definitions retain their previous behavior.
@@ -212,8 +230,6 @@ before starting a replacement.
 
 Conditions and joins are deterministic engine operations. Model input limits
 still come from the selected catalog/deployment, not the admission limit.
-See [Structured workflow control flow](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_STRUCTURED_CONTROL_FLOW.md)
-for the supported If/else, Run when, and forward-routing scope.
 
 ### Serial loop inputs
 
@@ -232,12 +248,10 @@ Loop tasks and explicit saved-record reporting require locally metered runners.
 Per-task context limits still come from the model catalog and deployment. There
 is no cumulative run-token/spend cap in this slice.
 
-See [Serial For each and exact Collect](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_FOR_EACH_COLLECT.md)
-for retained-data behavior, partial coverage, and inspection.
 
 ### Repeat batches and manual continuation
 
-Version **0.261.120** adds **Repeat until** to the durable V2 List editor.
+Version **0.261.120** adds **Repeat until** to the durable Modern interface List editor.
 Its separate setting limits automatic rounds, not selected document counts.
 The value 25 is the administrator default, never an implicit authored block
 maximum. A saved workflow above a newly lowered ceiling stays unchanged, but
@@ -259,7 +273,6 @@ The run retains bounded exhaustion and continuation counters/audit records.
 Control Center personal-user monitoring, group monitoring, and a dedicated
 **Workflow Monitoring** section are an approved future follow-up, **not
 implemented here**. This setting adds no monitoring role or cross-run access.
-See [Repeat until](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_REPEAT_UNTIL.md).
 
 ## Common tasks
 
@@ -276,7 +289,6 @@ be skipped with continue-on-error; neither Resume nor a changed administrator
 limit resets the active run's admitted bounds. Destination approval and content
 screening retain their existing permissions.
 
-See [Workflow publication completion](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_PUBLICATION_COMPLETION.md).
 
 ### Administration examples
 
@@ -307,11 +319,11 @@ See [Workflow publication completion](https://github.com/microsoft/simplechat/bl
 | A saved Repeat workflow cannot start a new run | Its explicit block maximum exceeds the current Repeat ceiling. | Deliberately reduce the authored maximum or adjust Workflow Repeat Iteration Limit; the app does not silently clamp it. |
 | Repeat pauses with its condition unmet | The automatic batch ended, or a separate global budget blocked progress. | Inspect the gate and remaining budgets. Only a Repeat-limit gate can receive an explicit same-sized manual continuation; global budget exhaustion cannot be reset. |
 | Authors can't save a workflow that repeats every few seconds or minutes | The new or changed interval is shorter than Workflow Minimum Schedule Interval (seconds). | Expected when the minimum is raised. Lower the minimum, or have the author choose a longer interval or a calendar schedule. |
-| A calendar-scheduled workflow stopped running | Its saved time zone is no longer in the server's time zone database, so it has no next run. The server logs `[Workflows] Calendar schedule could not compute a next run.` with the workflow ID. | Have the author open it in the V2 editor, choose a listed time zone, and save. |
+| A calendar-scheduled workflow stopped running | Its saved time zone is no longer in the server's time zone database, so it has no next run. The server logs `[Workflows] Calendar schedule could not compute a next run.` with the workflow ID. | Have the author open it in the Modern interface editor, choose a listed time zone, and save. |
 | The AI workflow assistant refuses every request from a user | Enable AI Workflow Assistant or Enable Personal Workflows is off, or Require WorkflowUser App Role is on and the user doesn't hold the role. | Check both settings, then the `WorkflowUser` role assignment. |
 | The AI workflow assistant says it has had too many requests | Each person may have one request running and send 20 requests every 10 minutes. The limit is fixed. | Wait for the current request to finish, or for the time the response gives. |
 | The AI workflow assistant is temporarily unavailable for everyone | The model deployment is throttled or unreachable, or the settings container that holds the rate-limit count can't be reached. The assistant won't run without its limit. | Check the GPT deployment's health and throttling, and Cosmos DB availability. Each request logs `[WorkflowAssist] Assist request finished` with its `status` and error `code`, and no content. |
-| Users don't see **Ask in chat** or **Ask about this** in V2 | Use Workflow Results In Chat or Enable Personal Workflows is off, or Require WorkflowUser App Role is on and the user doesn't hold the role. Both buttons also need a completed run of a personal workflow, and **Ask in chat** isn't offered on structured runs. | Check both settings, then the `WorkflowUser` role assignment. |
+| Users don't see **Ask in chat** or **Ask about this** in the Modern interface | Use Workflow Results In Chat or Enable Personal Workflows is off, or Require WorkflowUser App Role is on and the user doesn't hold the role. Both buttons also need a completed run of a personal workflow, and **Ask in chat** isn't offered on structured runs. | Check both settings, then the `WorkflowUser` role assignment. |
 | A chat answer reads "This answer is unavailable because access to the workflow result it used could not be confirmed." | The run was deleted, its result changed, the chat was shared or converted to a collaboration, or storage couldn't be read during the check. Losing access to a document the run's tasks read isn't a cause: saved workflow results take their access from the workflow and run. | Expected. An answer is shown only while its result still checks out for the chat's owner in a private chat; after a storage failure it shows again once a check succeeds. The original chat's stored messages are unchanged. The collaboration's copies are stored with these answers withheld, and the chat's saved summary is cleared on both chats. Classic chat's message list doesn't run this check, so the owner still sees the answer there. Each withheld answer logs `[WorkflowResults] A chat answer's workflow result was withheld on read.` with a `check` of `conversation` or `result`, a `code` or `error_type`, and no content. |
 | Results of a workflow started from chat never appear in the chat | Use Workflow Results In Chat was off when the chat started the run, the requester no longer passes the personal workflow gate, the chat was deleted or shared, the workflow was deleted, the runtime expired, or delivery closed after repeated storage/notification failures. | Check **Use Workflow Results In Chat**, **Enable Personal Workflows**, the `WorkflowUser` role, the chat's privacy, and the run in workflow history. Deleted workflows and missing runtime records close silently; other undeliverable runs create one workflow notification with a run link. |
 

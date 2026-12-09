@@ -21,9 +21,9 @@ Use an action when a model needs to do more than write an answer, such as query 
 - Workspace actions require `per_user_semantic_kernel` when actions are personal or group scoped.
 - Have the OpenAPI file, endpoint, credential, reusable identity, or MCP server details required by the action type.
 
-## Personal actions in V2
+## Personal actions in the Modern interface
 
-In V2, **My Workspace > Actions > New action** opens the native type chooser and
+In the Modern interface, **My Workspace > Actions > New action** opens the native type chooser and
 full-page editor. Ordinary connectors and Call agent use this same workflow.
 See [Build agents and actions in My Workspace]({{ '/guides/workspace-agents-and-actions/' | relative_url }})
 for the native experience, implemented in **0.261.096** in
@@ -98,7 +98,7 @@ The action appears in the Actions list or card view. When you create or edit an 
 
 ## Media an action returns
 
-When an agent's reply links to an audio or video file, such as a recording or a camera clip an action returned, the V2 chat plays it in place: audio as a compact player with play, pause, stop, seek, volume, and speed, and video as a card with the browser's own controls. Images in a reply appear as captioned cards that open full size. Only one recording or clip plays at a time.
+When an agent's reply links to an audio or video file, such as a recording or a camera clip an action returned, the Modern interface chat plays it in place: audio as a compact player with play, pause, stop, seek, volume, and speed, and video as a card with the browser's own controls. Images in a reply appear as captioned cards that open full size. Only one recording or clip plays at a time.
 
 The browser only plays media from hosts the page's Content-Security-Policy allows. Media served by SimpleChat itself always plays. For media an action serves from its own host, an administrator adds that host to the `CSP_MEDIA_SRC_ORIGINS` app setting as a comma-separated list of `https://` origins, for example `https://media.contoso.com` or `https://*.contoso-env.westus3.azurecontainerapps.io`. Entries that are not bare `https://` origins are ignored. Until a host is allowed, its links show a short notice with a link that opens the file in a new tab.
 

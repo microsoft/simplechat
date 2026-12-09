@@ -10,13 +10,28 @@ audience: user
 
 {% include media.html src="reference/actions-cosmos-query-configuration.png" alt="The Cosmos configuration pane showing account endpoint, database, container and partition key path fields, with Managed Identity selected as the authentication method." title="Cosmos Query action configuration" capture="Capture the Cosmos Query action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Runs read-only Azure Cosmos DB for NoSQL queries and validates Cosmos SQL-style queries.
 
-## Why and when to use it
+## When to use it
 
-Use it for governed lookup over one Cosmos container. Use SQL Query for relational databases.
+- **Choose it when** reference data or records live in a Cosmos DB container and an agent should look them up.
+- **Choose something else when** the data is in a relational database: use SQL Database.
+
+## Example request
+
+> Look up the shipping status for order 48213.
+
+## What an admin sets up
+
+- The Cosmos DB endpoint, database, container, and partition key path.
+- The app's managed identity with data read access, or an account key.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
 
 ## Before you start
 

@@ -41,6 +41,39 @@
     Ask for an outcome, read the proposed plan, change a step, approve it, and
     follow each step's status while it runs.
 
+- id: orchestrate-how-a-turn-works
+  page: /guides/how-orchestrate-works/
+  topic: How an Orchestrate turn works, from request to checked answer
+  show: >-
+    Turn on Orchestrate, ask for a comparison of two sample contracts as a Word
+    file, read the plan's Gather, Reason, and Render steps, run it, follow the
+    progress card, then open the plan details to show which checks ran and
+    download the file.
+
+- id: orchestrate-admin-settings
+  page: /admin/orchestration/
+  topic: Set up Orchestrate for your organization
+  show: >-
+    In Admin Settings > Orchestration, turn on Enable Chat Orchestration,
+    choose the default approval mode, narrow the Capabilities list, set the
+    limits, and pick a planner model, then show a test plan from a pilot user.
+
+- id: choose-an-action
+  page: /reference/actions/
+  topic: Find the right action for your data
+  show: >-
+    Walk through the actions catalog by purpose, open one action page, and
+    show its example request, what an admin sets up, and where it's used, then
+    attach that action to an agent.
+
+- id: workflow-how-a-run-works
+  page: /guides/how-workflows-work/
+  topic: How a workflow run works
+  show: >-
+    Start a saved workflow with Run, watch its tasks run in order, approve a
+    task that waits for approval, then open the results conversation and use
+    Ask in chat on the run.
+
 - id: create-workflow
   page: /guides/create-a-workflow/
   topic: Create and schedule a workflow

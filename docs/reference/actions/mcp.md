@@ -10,15 +10,32 @@ audience: user
 
 {% include media.html src="reference/actions-mcp-configuration.png" alt="The MCP Server configuration pane showing the preconfigured server template selector, server preset, transport and endpoint fields, the authentication method, and a custom headers JSON box noting header values are treated as secrets." title="MCP action configuration" capture="Capture MCP Server, Authentication, Tool Exposure, Timeouts and Retries, Discover Tools, and Test Connection. Redact secrets." %}
 
-## What this action does
+## What it does
 
 MCP connects SimpleChat to a remote Model Context Protocol server and exposes selected server tools to agents. Supported transports are streamable HTTP, server-sent events (SSE), and WebSocket. The action can discover tool metadata and call configured tools by name.
 
 As of **0.261.029**, stdio and local process command, argument, and environment configuration are removed for every role and scope, including Admin and global actions.
 
-## Why and when to use it
+## When to use it
+
+- **Choose it when** a provider already runs an MCP server and agents should use its tools.
+- **Choose something else when** a single REST API has a stable OpenAPI specification: OpenAPI is simpler.
 
 Use MCP when a provider already exposes an MCP server and agents should use those tools through a standard protocol. Do not use MCP for a single REST API with a stable OpenAPI spec; OpenAPI is simpler. Do not expose every discovered tool by default if the server has broad or sensitive capabilities.
+
+## Example request
+
+> Use the ticketing tools to open a ticket for the printer on floor 3 and tell me its number.
+
+## What an admin sets up
+
+- A remote server reachable over streamable HTTP, server-sent events, or WebSocket, and allowed by destination policy.
+- Its sign-in, such as a bearer token, API key, or the app's managed identity, and which of its tools to allow.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
 
 ## Before you start
 
@@ -41,11 +58,11 @@ Use MCP when a provider already exposes an MCP server and agents should use thos
 8. Set **Request Timeout**, **Connect Timeout**, **SSE Read Timeout**, **Retry Count**, and **Retry Backoff**.
 9. Use **Validate and test** in **Authentication**.
 
-The V2 editor no longer offers ad hoc custom fields. Use **Advanced → JSON** only to review preserved legacy values.
+The Modern interface editor no longer offers ad hoc custom fields. Use **Advanced → JSON** only to review preserved legacy values.
 
 ### Testing and discovery without saving
 
-As of **0.261.349**, new no-auth V2 drafts can test a connection or discover tools
+As of **0.261.349**, new no-auth Modern interface drafts can test a connection or discover tools
 without first being saved. Switching a saved action to no authentication does not
 restore inactive stored auth values. Custom headers are independent: remove a
 header explicitly if it should no longer be sent.

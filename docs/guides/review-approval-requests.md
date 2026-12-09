@@ -44,9 +44,9 @@ Approvals create a checkpoint before sensitive actions execute. Use this page wh
 
 8. For templates, use **Agent Template Approvals** and its status filters.
 
-## In the V2 interface
+## In the Modern interface
 
-From **0.261.287**, **Approval requests** in the V2 sidebar opens a full-page view laid out like V2 Admin Settings. A left rail groups the queues so you review one kind of request at a time, the center lists the requests in that queue, and the right pane shows the selected request with its decision controls.
+From **0.261.287**, **Approval requests** in the Modern interface sidebar opens a full-page view laid out like Modern interface Admin Settings. A left rail groups the queues so you review one kind of request at a time, the center lists the requests in that queue, and the right pane shows the selected request with its decision controls.
 
 | Category | What it holds |
 | --- | --- |
@@ -74,7 +74,7 @@ Safety reviewers can follow the suspensions and blocks they requested, and appro
 ## Support conversation data requests
 
 Implemented in **0.261.428**, support-data requests use a separate owner-only
-queue, not the generic administrative **Approve & Execute** action. In V2,
+queue, not the generic administrative **Approve & Execute** action. In the Modern interface,
 open **Support data**; on the classic page, use **Support data requests**.
 Personal notifications open the specific request.
 

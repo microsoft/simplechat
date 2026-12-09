@@ -10,13 +10,30 @@ audience: user
 
 {% include media.html src="reference/actions-sql-query-configuration.png" alt="SQL Query action configuration UI." title="SQL Query configuration" capture="Capture the SQL Database Configuration panel with Query Plugin selected. Redact connection strings and credentials." %}
 
-## What this action does
+## What it does
 
 SQL Database executes SQL against configured SQL Server, Azure SQL, PostgreSQL, MySQL, or SQLite databases. It can validate a query, run row-returning queries, run scalar queries, and answer database questions with supplied SQL. **Max Rows** and **Timeout (seconds)** limit result size and execution time.
 
-## Why and when to use it
+## When to use it
+
+- **Choose it when** an answer depends on exact relational data: joins, filters, counts, or the current value of a row.
+- **Choose something else when** the data is in Snowflake or Databricks, which have their own actions, or in a spreadsheet.
 
 Use SQL Database when the answer depends on exact relational data: joins, filters, counts, current rows, or scalar values. Schema discovery is included automatically for agents that need table context before writing SQL. Do not use it for Snowflake or Databricks warehouses; those have dedicated actions. Do not use it for spreadsheets; use Tabular Processing. Keep **Read Only Mode** set to **Yes (Recommended)** unless writes have been separately reviewed.
+
+## Example request
+
+> How many open support tickets does each customer tier have right now?
+
+## What an admin sets up
+
+- A database the app can reach over the network, and an account with read access. Keep **Read Only Mode** on.
+- Sign-in with a username and password, the app's managed identity, a service principal, or a connection string.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
 
 ## Before you start
 
@@ -45,7 +62,7 @@ schema-discovery companion.
 For a reusable identity, `credentials.auth_type` must be `managed_identity`.
 Leave `credentials.managed_identity_client_id` blank for the host's
 system-assigned identity, or configure the attached user-assigned identity's
-**application/client ID** through the existing identity API. The V2 identity
+**application/client ID** through the existing identity API. The Modern interface identity
 editor preserves an existing API-configured client ID but does not expose a new
 field for it.
 
@@ -99,7 +116,7 @@ Since **0.261.351**, connection testing and SQL action runtime share safe error 
 Administrators can find `[SQL_CONNECTION]` warnings with validated SQLSTATE and native error numbers when the provider supplies them. See [SQL connection logging]({{ '/reference/logging-tags/' | relative_url }}#sql-connection-diagnostics). A successful login using an operator's own account does not verify the App Service identity, its network path, or its selected authentication mode.
 
 Since **0.261.356**, the connection-check failure includes a **diagnostic
-reference**, shown in V2 beneath the safe error. Give that reference to an
+reference**, shown in the Modern interface beneath the safe error. Give that reference to an
 administrator rather than copying a connection string or credential into a
 support message. The matching server event distinguishes identity/configuration
 resolution, driver loading, connection, and the test query. It also records
@@ -107,11 +124,11 @@ safe driver/authentication categories and environment-presence booleans, not
 provider messages or secrets. These diagnostics do not change authentication,
 permissions, or the existing bounded missing-driver fallback.
 
-## V2 naming and schema discovery
+## Modern interface naming and schema discovery
 
-The V2 action picker labels this action **SQL Database** so owners can distinguish it from warehouse-specific actions. The stored type remains `sql_query` for compatibility. Schema discovery is included automatically for agents that need table context, so the separate `sql_schema` creation card is hidden while existing `sql_schema` actions remain editable.
+The Modern interface action picker labels this action **SQL Database** so owners can distinguish it from warehouse-specific actions. The stored type remains `sql_query` for compatibility. Schema discovery is included automatically for agents that need table context, so the separate `sql_schema` creation card is hidden while existing `sql_schema` actions remain editable.
 
-Connection testing appears in **Authentication**, after credentials. The V2 editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
+Connection testing appears in **Authentication**, after credentials. The Modern interface editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
 
 ## Related
 

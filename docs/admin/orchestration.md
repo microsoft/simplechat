@@ -10,21 +10,46 @@ version: "0.261.418"
 
 ## What this group controls
 
-Ordinarily a user assembles their own request before asking it. They decide whether to
-search documents and which ones, whether to search the web, whether to read URLs, which
-saved prompt to apply, which agent to use and which model should answer. Each of those is
-a separate control in the chat composer, and getting a good answer depends on the user
-having chosen correctly before they had seen any results.
+Ordinarily a person assembles their own request before asking it: whether to
+search documents and which ones, whether to search the web or read a link,
+which agent to use, and which model should answer. Orchestration replaces those
+choices with a plan. The person asks, SimpleChat works out what the request
+needs, shows the plan, runs it once it's approved, and checks the answer before
+delivering it.
 
-Orchestration replaces that with a plan. The user asks their question, SimpleChat works
-out what the question needs, shows the plan it intends to follow, and runs it. Only the
-capabilities this deployment already permits can appear in a plan, so turning orchestration
-on does not give anyone access to anything they could not already reach by hand.
+Only capabilities this deployment already permits can appear in a plan, so
+turning orchestration on doesn't give anyone access to anything they couldn't
+already reach by hand. Orchestrate, actions, and workflows are off by default,
+so each organization's admins manage their own rollout.
 
-This group is available in the V2 interface. The classic interface is unaffected by every
-setting on this page.
+Orchestration is part of the Modern interface. These settings are under **Admin
+Settings > Orchestration > Chat Orchestration**, in five sections: **Chat
+Orchestration**, **Plan Approval**, **Capabilities**, **Limits**, and **Planner
+Model**. The classic interface is unaffected by every setting on this page.
 
-{% include media.html src="admin/orchestration-overview.png" alt="Screenshot placeholder for the Orchestration group in Admin Settings." title="Orchestration settings" capture="Capture the Orchestration group in Admin Settings showing the Chat Orchestration tab." %}
+{% include media.html src="admin/orchestration-overview.png" alt="The Chat Orchestration tab in Admin Settings, with the Enable Chat Orchestration switch and the recovery and answer-check settings below it." title="Orchestration settings" capture="Capture Admin Settings > Orchestration > Chat Orchestration in the Modern interface, showing Enable Chat Orchestration and the recovery and answer-check switches." %}
+
+## How an orchestrated turn works {#how-a-turn-works}
+
+{% include orchestrate-turn-diagram.html %}
+
+Each step of a turn has settings that shape it:
+
+| Step | What happens | What you control here |
+| --- | --- | --- |
+| 1. The person asks | Orchestrate is on in the composer. Anything the person chose under **Manual controls** narrows the plan. | **Enable Chat Orchestration**, **Keep the manual composer controls available** |
+| 2. Plan | The planner model reads the request, the selected sources, and summaries of earlier runs in the conversation, and writes steps from the capabilities this person may use. It can ask a question first. | **Planner model**, **Capabilities**, **Maximum steps in a plan**, **Earlier runs shown to the planner**, **Refer to sources by short names** |
+| 3. Review | The plan waits, counts down, or runs. Plans that start, hand off to, or send work to a workflow or another conversation always wait. | **Default approval mode**, **Countdown before running**, **Let users change their own approval mode** |
+| 4. Gather | Steps read documents, spreadsheets, the web, agents, actions, saved workflow results, and the person's own conversations, under that person's access. | **Capabilities**, **Enable Action Access**, the workflow switches, **Allow conversation context in web searches** |
+| 5. Reason | Steps analyse, compare, calculate with code, merge, generate images, and prepare content. | **Capabilities**, **Check Word and PDF content when it is written** |
+| 6. Check | The prepared answer is checked against the request and the gathered evidence, and corrected where the evidence allows. | **Check answer completeness**, **Maximum answer corrections per composition**, **Check answers claim by claim**, **Gather again when the answer states a gap** |
+| 7. Render | Requested files are made from the checked content. | The **Render prepared file** capability |
+| 8. The person reads it | The answer, its sources, the plan's record, and each file. | **Keep a record of each turn**, **Show attempts as one turn** |
+
+Throughout the run, **Step timeout**, **Run timeout**, and the recovery settings
+bound how long it takes and how it recovers from a failed step. The person's
+side of the same turn is in
+[How Orchestrate works]({{ '/guides/how-orchestrate-works/' | relative_url }}).
 
 ## Why it matters
 
@@ -38,77 +63,45 @@ with review and relax later.
 
 The second is **cost**. Planning is an extra model call on messages that need one, and a
 plan that analyses several documents costs considerably more than one that searches them.
-The limits below are what stop a vaguely worded request turning into an open-ended amount
-of work, and they are enforced regardless of what a plan asks for.
+The answer check adds model calls too. The limits below are what stop a vaguely worded
+request turning into an open-ended amount of work, and they are enforced regardless of
+what a plan asks for.
 
-**Action access** is a separate, default-off opt-in added in version **0.261.096**. It lets
-a plan use an existing action without loading a configured agent. Its focused function
-loop can still make model calls, and the action retains its existing behavior and
-governance; this is not a read-only mode.
+The third is **action access**. It's a separate setting, off by default, that lets a plan
+use an existing action without loading a configured agent. The action keeps its own
+behavior and governance: this isn't a read-only mode. Microsoft 365 steps that gather
+information only read, and steps that send email or invitations use only the writes the
+action is configured for, with its own delivery setting. Approving a plan doesn't replace
+the review of an outgoing message.
 
-Since **0.261.321**, action and agent steps can declare explicit operation intent and
-consume complete named results from research or content preparation. This uses the
-existing action-access and integration policies, not a new admin toggle. M365 gather
-steps remain read-only; operation steps use only configured writes. Manual, delayed,
-and automatic delivery behavior is unchanged, and plan approval does not replace
-outgoing-message review. See the [action access contract](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/CHAT_ORCHESTRATION_ACTIONS.md).
+## Answer checks and recovery {#answer-checks-and-recovery}
 
-## Answer completeness
+These settings are at the top of the **Chat Orchestration** section. They decide
+how a run recovers when a step fails and how the answer is checked before it's
+delivered. All are on by default.
 
-Implemented in version **0.261.382**. Prepared content and the designated final
-composition are assessed against their scoped instructions before publication or
-file rendering. This catches requested information that a schema does not require.
-
-Since **0.261.399**, ordinary chat answers and narrative documents use the
-information that can be supported and explain what cannot be determined. Missing
-facts or unresolved source disagreement do not by themselves make the answer a
-failed request. Retained evidence can still have limited coverage; a successfully
-prepared answer is not a claim that the source data is exhaustive. Exact datasets,
-required calculations, and complete-only transformations keep their stricter rules.
-
-| Setting | What it does | Default | Notes |
+| Setting | What it does | Default | Setting key |
 | --- | --- | --- | --- |
-| Check Answer Completeness | Assess requested content and attempt grounded corrections using authorized inputs. | On | `enable_chat_orchestration_completeness_check`; model-assisted, not a deterministic guarantee. |
-| Maximum Answer Corrections | Bound the shared format, visual and completeness repair allowance per composition. | 2 | `chat_orchestration_completeness_max_corrections`; 0-5, zero means check-only. |
+| Recover from step failures | When a step fails for a reason the server has a defined recovery for, applies it and runs the step again, inside the approved plan. A run that still fails gets one more attempt without asking, when that attempt keeps the approved plan, repeats no external action, and doesn't repeat the same failure. | On | `enable_chat_orchestration_reactive_loop` |
+| Maximum step recoveries per run | How many recoveries one run may apply before a failed step fails the run. Zero applies none. | 2 (0-5) | `chat_orchestration_max_recovery_rounds` |
+| Show attempts as one turn | When another attempt follows a failed one, the conversation keeps showing one turn in progress and ends with one message. Needs **Recover from step failures**. | On | `enable_chat_orchestration_one_turn` |
+| Revise the plan after a failed step | When running the same plan again wouldn't help, the planner writes the plan that follows from how each step ended. Completed steps are kept and not run again, and the revised plan may use only the sources and capabilities of the plan it follows. Needs **Recover from step failures**. | On | `enable_chat_orchestration_plan_revision` |
+| Gather again when the answer states a gap | When the answer check reports that something asked for wasn't in what was gathered, the answer is held and the planner is asked once for a plan that gathers more. If it has none, the held answer is delivered as it stands. Needs the two settings above. | On | `enable_chat_orchestration_gather_again` |
+| Check answers claim by claim | Lists what the request asks for and each claim the answer makes, and asks the gathered evidence about each claim, in as many model calls as the evidence needs. A requested item no claim provides sends the answer step back for it. A claim no evidence supports is delivered with a note naming it, and a claim a source states differently is delivered with the difference stated. Off: the answer is written and checked in one call each. | On | `enable_chat_orchestration_claim_check` |
+| Refer to sources by short names | The planner sees a short name for each document instead of its ID, and the server puts the IDs back. A plan that leaves a selected source unread isn't refused: the planner is told once, and the plan and the answer say which sources weren't used. | On | `enable_chat_orchestration_sources_by_name` |
+| Keep a record of each turn | Keeps a record with each conversation of what was done to answer each message: the model calls, each attempt, and how each step ended. It holds codes and counts, not the content of messages, files, or answers, and the person whose conversation it is can read it. | On | `enable_chat_orchestration_turn_ledger` |
+| Check answer completeness | Checks requested content before delivery and corrects omissions from the evidence available. Model-assisted checking adds model calls, can be uncertain, and never replays tools. | On | `enable_chat_orchestration_completeness_check` |
+| Maximum answer corrections per composition | Shared by format, visual, and completeness corrections. Every correction is checked again. Zero checks without correcting. | 2 (0-5) | `chat_orchestration_completeness_max_corrections` |
+| Check Word and PDF content when it is written | Lays out content prepared for a Word or PDF file with that file's own rules before it's kept, and sends a broken rule back to its author for the same bounded correction a slide deck gets. Adds the time of one render per file. Off: the rules apply only when the file is rendered. | On | `enable_chat_orchestration_file_content_check` |
 
-Every answer correction is checked again and uses the same bounded allowance.
-Since **0.261.416**, one malformed assessment may be checked
-again without changing the answer or consuming an answer correction. This protocol
-repair is reserved durably and cannot loop or replay connector work.
-Requirement descriptions need not be reproduced verbatim: the application keeps
-the canonical scope and matches assessment identifiers. Corrections receive the
-actual validation findings, and an unchanged replacement stops rather than
-blindly consuming the remaining allowance.
+A successfully checked answer isn't a claim that the sources are exhaustive. An
+answer can say what the gathered sources don't contain, and that isn't a failed
+turn. Exact datasets, required calculations, and transformations that must be
+complete keep stricter rules.
 
-In V2 plan details, **Semantic review: Auto / On / Off** controls optional review
-for content preparation. Auto attempts review; On requires a completed review
-when this admin setting permits it. Off does not disable required output/schema
-validation, access, provenance, or safety checks.
-
-Fixed/Implemented in version: **0.261.418**
-(`application/single_app/config.py`).
-For an explicitly classified, single-step prose transformation or draft based
-only on supplied in-chat text, Auto can recover from a broken checker by retaining
-the prepared answer after required checks pass. This does not bypass a completed
-review's actual content findings. Gathered inputs, analysis, calculations,
-effectful tools, structured datasets, unproven task intent, and explicit On keep
-strict review. Source changes or masking, lost access, cancellation, refusals and
-content filtering never become optional checker outages.
-
-The complete original message is labeled as supplied source content for review
-and correction; asking for an unknown fact does not establish that fact. Known
-review obligations use an application-owned keyed schema instead of asking the
-model to reproduce their identifiers in prose. Providers that reject strict
-schemas use bounded JSON-mode/prompt compatibility, with the same local guards.
-
-Plan details identify the actual completed checks and their source basis, or
-record that optional review was skipped after an error. Eligible recovery adds
-no skipped-review warning to the chat and does not claim the content was reviewed.
-Preparation and checking remain separate from delivery and source coverage.
-Disabling the administrative completeness setting restores the previous single
-format/visual correction.
-This adds model calls but never authorizes connector replay. See
-[model-assisted completeness](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/MODEL_ASSISTED_COMPLETENESS.md).
+In plan details, **Semantic review: Auto / On / Off** lets a person choose the
+optional review of a content-preparation step. **Off** skips only that review:
+required output formats, source access, and safety checks still run.
 
 ## Before you change anything
 
@@ -128,7 +121,7 @@ This adds model calls but never authorizes connector replay. See
 
 ### Chat Orchestration {#chat-orchestration-section}
 
-Adds an orchestration mode to the V2 chat composer. While it is on, capability
+Adds an orchestration mode to the Modern interface chat composer. While it is on, capability
 toggles and the model, agent, and reasoning pickers collapse behind a **Manual
 controls** disclosure. The orchestration model picker offers **Auto - choose per
 step**, which selects connected models using catalog suitability, administrator
@@ -147,7 +140,7 @@ uses Auto (or the default model when Auto cannot be used) regardless of a saved 
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
-| Enable Chat Orchestration | Makes orchestration mode available in the V2 chat composer. New plans use Gather / Reason / Render whenever this is on. | Off | `enable_chat_orchestration` |
+| Enable Chat Orchestration | Makes orchestration mode available in the Modern interface chat composer. New plans use Gather / Reason / Render whenever this is on. | Off | `enable_chat_orchestration` |
 
 ### Single Gather / Reason / Render contract
 
@@ -209,9 +202,7 @@ Work that continues in the background, such as a run recovered after a restart, 
 no signed-in session. Its steps can't use web search, linked pages, deep research,
 agents or actions, and they ask the user to send the request again. Document-backed
 and source-free results are unaffected. Group, workspace, agent and action
-governance, and content-screening checks still apply independently. See
-[Retained external source access](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/ORCHESTRATION_EXTERNAL_SOURCE_ACCESS.md)
-for the server callback boundary.
+governance, and content-screening checks still apply independently.
 
 ### Plan Approval {#chat-orchestration-approval-section}
 
@@ -425,7 +416,7 @@ not claim that research verified the requested details.
 | Propose Workflows From Chat | Lets a plan turn a request for recurring or automated work, such as "email me a summary of my week every Monday", into a personal workflow proposal. The proposal appears as a card in the conversation, and no workflow exists until the user approves it there. Proposals are offered only in the user's own private conversations, and only to users who may already create personal workflows. | Off | `enable_chat_orchestration_workflows`; requires Chat Orchestration and personal workflows (`allow_user_workflows`), and the **Propose workflows** capability when the Capabilities list is narrowed. Since **0.261.207** |
 | Run Workflows From Chat | Lets a plan start one of the user's saved personal workflows when the user asks for it, such as "run my weekly digest now". A plan that starts a workflow always waits for the user to run it, even when the approval mode would run it automatically or after a countdown, and approving it starts each named workflow once. Runs are offered only in the user's own private conversations, only to users who may already create personal workflows, and only for workflows with durable execution on. It is independent of Propose Workflows From Chat, so either can be on without the other. | Off | `enable_chat_orchestration_workflow_runs`; requires Chat Orchestration and personal workflows (`allow_user_workflows`), and the **Run workflows** capability when the Capabilities list is narrowed. Since **0.261.212** |
 | Wait For Quick Workflows In Chat | Lets a plan wait for a quick saved workflow it started and use the result in the same answer, such as "run my sales digest, then compare its totals with the Q3 report in my workspace". Without it, a plan can start a workflow but can't build on its result, which arrives later as a separate chat post. The server alone decides whether a plan waits, and never for long: only for a quick workflow, only when the steps that write the answer use the result, and only when nothing else in the plan needs the user's sign-in. If the run is still going when the wait ends, the answer says so and the result is posted to the chat when the run finishes, so each result reaches the chat once. Turn it on when people run short digests or lookups from chat and want to compare or combine them with other content in the same answer. | Off | `enable_chat_orchestration_workflow_run_wait`; requires Chat Orchestration, personal workflows (`allow_user_workflows`), Run Workflows From Chat and **Use Workflow Results In Chat**. No plan waits while **Require WorkflowUser App Role** is on. Capped by **Wait for a workflow from chat** under Limits. Since **0.261.309** |
-| Hand Off Large Work From Chat | Lets a plan hand a request that is too big for one chat plan, such as reviewing hundreds of documents, to a one-time durable workflow. The workflow reviews each document with Analyze and writes one report. The user approves the plan, then approves a hand-off card that names the documents, or says how many matching documents at most, the workflow will review. Accepting the card creates the workflow turned off, so it never runs on a schedule, and starts it once; when the run finishes, its report is posted back into the conversation. Hand-offs are offered only in the user's own private conversations. It is off by default because a hand-off starts background work that keeps running with the user's access after the chat turn ends. | Off | `enable_chat_orchestration_workflow_handoff`; requires Chat Orchestration, personal workflows (`allow_user_workflows`), Propose Workflows From Chat, Run Workflows From Chat and **Use Workflow Results In Chat**, and the **Hand off large work** capability when the Capabilities list is narrowed. Since **0.261.250**; since **0.261.295**, users accept, edit or decline a hand-off on the V2 hand-off card under the answer. |
+| Hand Off Large Work From Chat | Lets a plan hand a request that is too big for one chat plan, such as reviewing hundreds of documents, to a one-time durable workflow. The workflow reviews each document with Analyze and writes one report. The user approves the plan, then approves a hand-off card that names the documents, or says how many matching documents at most, the workflow will review. Accepting the card creates the workflow turned off, so it never runs on a schedule, and starts it once; when the run finishes, its report is posted back into the conversation. Hand-offs are offered only in the user's own private conversations. It is off by default because a hand-off starts background work that keeps running with the user's access after the chat turn ends. | Off | `enable_chat_orchestration_workflow_handoff`; requires Chat Orchestration, personal workflows (`allow_user_workflows`), Propose Workflows From Chat, Run Workflows From Chat and **Use Workflow Results In Chat**, and the **Hand off large work** capability when the Capabilities list is narrowed. Since **0.261.250**; since **0.261.295**, users accept, edit or decline a hand-off on the Modern interface hand-off card under the answer. |
 | Repeat Chat Plans On A Schedule | Lets a user save a completed plan from their own private conversation as a personal workflow that repeats the same steps, such as every Monday. A **Repeat on a schedule** button under the answer opens a card that lists every saved step and the schedule, and nothing is saved until the user chooses **Save workflow**. The steps are frozen: each run repeats them exactly, as the user who saved them, in the workflow's own conversation, and checks this setting, the user's access and each step's capability again first. Only steps that search, analyze, compare or merge documents, inspect tabular files, write the answer or generate an image from a prompt can be repeated; web search, deep research, URL fetch, actions, agents, files to download and workflow steps can't. It is off by default because a saved plan keeps running with the user's access. Turning it off doesn't delete anything; those workflows stop at their next run with a fixed reason, which each creator sees through the workflow's default **Run failed** bell alert. | Off | `enable_workflow_plan_replay`; requires Chat Orchestration and personal workflows (`allow_user_workflows`). The schedule must meet **Minimum schedule interval for workflows created from chat** every time it is saved, including later edits, and the workflow counts toward **Workflows created from chat per user** under Limits. See [Repeat a chat plan on a schedule]({{ '/guides/create-a-workflow/' | relative_url }}#repeat-a-chat-plan-on-a-schedule). Since **0.261.308** |
 | Capabilities | Restricts which capabilities a plan may use. An empty selection means every capability the other settings already permit. | All | `chat_orchestration_enabled_capabilities` |
 
@@ -511,19 +502,11 @@ agent is always offered to the planner, even when the user turned agents off in 
 classic interface's settings. Local agents run as plan steps, including agents that use
 Microsoft 365 actions.
 
-Since **0.261.289**, a chosen agent's step also runs while that setting is off. The
-setting is the agents button on the classic chat page (`/chats`). V2 has no control for
-it, and before **0.261.378** it was saved as off for a user whose settings were saved
-before they turned agents on, so many V2 users had it off. Since **0.261.378**, V2
-orchestration plans and runs **Ask an agent** steps from the user's accessible agent
-catalog regardless of that classic button state, including when the user names an agent
-in the prompt or combines **Ask an agent** with **Use an action** without picking a
-single agent in **Manual controls**.
-
-Before **0.261.291**, every Ask an agent step was refused just before the agent ran, with
-"This step's agent or action isn't available to you right now". The step's access check
-accepted only a plain dictionary, and Cosmos DB returns a stored agent as an SDK subclass
-of one. Chat without Orchestrate was unaffected.
+A chosen agent's step runs whatever the agents button on the classic chat page
+(`/chats`) is set to. Orchestration plans and runs **Ask an agent** steps from the
+person's accessible agent catalog, including when they name an agent in the prompt or
+combine **Ask an agent** with **Use an action** without picking a single agent in
+**Manual controls**.
 
 The opt-in adds no second action allowlist or approval system. Existing scope,
 ownership, group membership, enablement and governance rules still determine which actions
@@ -571,7 +554,7 @@ limits:
   never as an action owner, the app, or a workflow Run as account. Their delegated sign-in
   is checked before the step's model or any Microsoft Graph call. When it is missing or
   expired, the step stops with "Microsoft 365 needs you to sign in or grant access", and
-  the V2 run details offer **Connect Microsoft 365** for the sources the step needs.
+  the Modern interface run details offer **Connect Microsoft 365** for the sources the step needs.
 - **Only the selected action.** The request selects only the step's saved action, read
   again from storage on each call. Its own capabilities and current governance apply.
 - **Read only.** Send mail, calendar invitations and mark-as-read are removed from a plan
@@ -584,7 +567,7 @@ limits:
   as approvals, and approvals to share earlier answers' Microsoft 365 history, still ask.
   Earlier versions stopped the step before it read anything.
 - **Approvals are decided in the conversation.** A step that needs an approval, such as
-  deeper file analysis, stops. Since **0.261.304**, the stopped message in the V2 chat
+  deeper file analysis, stops. Since **0.261.304**, the stopped message in the Modern interface chat
   shows the approval itself: why the step stopped (for example, about 18,000 tokens of
   file content, more than a quick read covers) and **Allow this time**, **Always allow
   for SharePoint** (or OneDrive) or **Quick read only**. Choosing one saves the decision
@@ -751,14 +734,14 @@ picker offers: the chat models your AI Connections publish, or the classic
 model (default)** leaves all four settings blank. Choosing a connection model saves its
 endpoint, model ID, and provider and leaves the deployment blank, so the runtime reads
 the request model from the connection. Choosing a classic deployment saves only its
-name. The V2 page lists saved connections, so save a new connection there before choosing
+name. The Modern interface page lists saved connections, so save a new connection there before choosing
 it; the classic page lists connections as they are edited on the page and saves them
 together with the planner choice.
 
 A saved planner model that no longer appears in the list, for example after its
 connection was removed, is shown as not in the current model list and kept until you
 choose another. It is never replaced automatically; planning fails with a model
-availability error instead. A V2 save that could never resolve is refused, such as a
+availability error instead. A Modern interface save that could never resolve is refused, such as a
 model ID without its endpoint, or a classic deployment with a provider other than
 Azure OpenAI.
 
@@ -892,7 +875,7 @@ actions that send or change data.
 
 Also from **0.261.304**, the confirmation closes as soon as the retry starts instead of
 staying open until the whole retry finishes. The retry's answer then replaces the stopped
-attempt in the V2 thread. The stopped attempt stays saved for the record, but it is hidden,
+attempt in the Modern interface thread. The stopped attempt stays saved for the record, but it is hidden,
 it is left out of the history the model reads on later turns, out of conversation exports
 and out of the Documents drawer, and a successful retry shows no attempt notice.
 **Message details** on the retried answer offers **View previous attempt** and **Review
@@ -908,7 +891,7 @@ deletion and archive-and-remove; existing archived messages are unaffected.
 
 1. **Introduce orchestration to a pilot group.** Enable Chat Orchestration, leave the
    default approval mode on review, and leave the manual controls available. Outcome to
-   verify: pilot users see an orchestration control in the V2 composer, and a plan appears
+   verify: pilot users see an orchestration control in the Modern interface composer, and a plan appears
    for review before any work runs.
 
 2. **Reduce planning cost.** Choose a smaller model in the **Planner model** dropdown. Outcome
@@ -949,7 +932,7 @@ names the check that failed in `sc_reason`. It shares `sc_run_id_hash` and
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| No orchestration control appears in chat | The setting is off, or the user is in the classic interface. | Confirm Enable Chat Orchestration is on, and that the user is on a V2 chat page. |
+| No orchestration control appears in chat | The setting is off, or the user is in the classic interface. | Confirm Enable Chat Orchestration is on, and that the user is on a Modern interface chat page. |
 | A saved run says it was created by an earlier orchestration version | The run predates the current plan architecture and is refused rather than interpreted. | Start a new request in the same conversation. Earlier-version runs are omitted from the run list and cannot be rerun. |
 | Plans never mention documents | No workspace capability is enabled, or nothing in the user's documents matched the question. | Confirm at least one workspace type is enabled, and that the user has documents that have finished processing. |
 | Picking a document ends with a planning error before any steps run | The proposed plan omitted a selected source or used incompatible internal Analyze options. Before 0.261.413 these errors could stop without correction. | Upgrade to 0.261.413 or later. A repeated failure logs `selected_requirements_missing` or `analysis_options_invalid` with a specific rule and proposal attempt. Debug diagnostics show whether the binding was absent in the model proposal or changed during normalization; the message is not an instruction to change an Analyze setting. |
@@ -959,36 +942,21 @@ names the check that failed in `sc_reason`. It shares `sc_run_id_hash` and
 | A question is asked that was already answered | The earlier answer may be outside retained message history and the activity ledger. | Check the history window and ledger limits; the ledger alone does not contain the full earlier answer. |
 | A pending plan reports changed conversation context | A referenced message or its visibility changed after planning. | Create a new plan using the current conversation. |
 | A web or research step says it continued in the background, where the user's sign-in is not available | The run continued without the user's browser session, for example after a restart, so their app roles couldn't be confirmed. | Ask the user to send the request again from the chat. The new run uses their signed-in session. |
-| Before 0.261.303, a run waiting on a long tabular analysis replied "The request could not be completed. Saved step inputs changed." while the plan panel still showed the step **Waiting for results** and the answer **In progress**, with no **Retry from failed step** | A saved run's binding hashed the whole settings document, including storage metadata and runtime state that background tasks save. Any settings save, such as the Cosmos DB throughput autoscale recording a scale action, made the run's continuation see changed inputs. `[ORCHESTRATION_RUNS] Headless execution did not complete.` logs `sc_execution_code=recovery_changed` a few seconds after `[ASC] App settings updated and published successfully.` | Upgrade to 0.261.303 or later. Background saves no longer affect saved runs, and a run that ended while a step was waiting shows **Not finished** and offers **Retry from failed step**. Runs saved before the upgrade can't be retried; ask again. See the [runs failing while their work was still running fix](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/fixes/ORCHESTRATION_SETTINGS_WRITE_RECOVERY_FIX.md). |
-| Before 0.261.303, a file built from web search, deep research, agent or action results always said "This file could not be created." and offered no retry | Publishing the file rechecked its sources through a new service built without the user's sign-in. `[ORCHESTRATION_EXTERNAL_SOURCES] A step's source was refused.` logs `sc_authority_reason=external_identity_session_unavailable`, then `[ORCHESTRATION_EXECUTOR] A file render attempt finished.` logs `sc_output_code=output_access_denied`. | Upgrade to 0.261.303 or later. See the [files from external results fix](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/fixes/ORCHESTRATION_FILE_SIGN_IN_PUBLICATION_FIX.md). |
 | A file says its results can only be checked with the user's sign-in | The file was prepared in the background, for example after the run waited for a long computation, where the user's sign-in isn't available to check web, deep research, agent or action results. | Ask the user to select **Retry from failed step** in the chat. The retry runs with their sign-in and reuses the completed steps. |
-| Every web search, linked-page or deep research step says a required retained result is unavailable or changed | Before 0.261.209, orchestration checked each user's roles through Microsoft Graph, which needs `Directory.Read.All`, and refused research whenever query or linked-page planning was on. | Upgrade to 0.261.209 or later; no Graph permission or settings change is needed. If a step still fails, check `sc_authority_reason` on its failure event in [orchestration failure diagnostics]({{ '/reference/logging-tags/#orchestration-failure-diagnostics' | relative_url }}). |
-| Every step completed, but the run is partially completed with "A required retained result is unavailable or changed" | Before 0.261.237, settings read from Cosmos DB instead of the shared Redis copy came back as an SDK type that the access recheck refused. That happens while any settings save is in progress, for example the Cosmos throughput autoscale saving its status, and on every read when Redis is off. The failure event logs `sc_authority_reason=result_external_context_unavailable`. | Upgrade to 0.261.237 or later. No setting change is needed. See the [settings document type fix](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/fixes/ORCHESTRATION_SETTINGS_DOCUMENT_TYPE_FIX.md). |
 | Plans never propose deep research or reading a link | The user does not hold the required app role, or the capability is disabled in its own settings group. | Confirm the user holds `DeepResearchUser` or `UrlAccessUser` where your deployment requires them, and that the capability is enabled outside this page. |
-| Plans never propose an agent | Semantic Kernel is off, **Ask an agent** is excluded in Capabilities, or the user has no agent they can reach. Before 0.261.378, the classic `/chats` agents toolbar button (`enable_agents` in `user_settings`) also hid unpicked agents in V2 orchestration. | Confirm Semantic Kernel is enabled, **Ask an agent** is included in Capabilities, and at least one personal, group or global agent is enabled and accessible to the user. |
+| Plans never propose an agent | Semantic Kernel is off, **Ask an agent** is excluded in Capabilities, or the user has no agent they can reach. Before 0.261.378, the classic `/chats` agents toolbar button (`enable_agents` in `user_settings`) also hid unpicked agents in the Modern interface orchestration. | Confirm Semantic Kernel is enabled, **Ask an agent** is included in Capabilities, and at least one personal, group or global agent is enabled and accessible to the user. |
 | The planner model shows "not in the current model list" | Its connection or model was removed or disabled, or connections were switched on or off since it was chosen. | Choose a listed model, or **Use the answer model (default)**. Until then planning keeps trying the saved model and fails rather than switching. |
 | Plans never propose Use an action | Action Access is off, Semantic Kernel is off, the capability is excluded, or no eligible action is available to this user. | Check the opt-in and capability selection, then the existing action scope and governance. Call agent actions are not eligible for direct use. |
 | An action step fails after plan approval | The action or its access changed, or its model/tool connection could not run. | Check current action access and configuration. Review the visible step failure; the run does not silently switch to an agent or another action. |
-| Before 0.261.238, a Microsoft 365 action step showed completed, but the answer said it couldn't read mail, calendar or files | The plan step had no Microsoft 365 request, so every call was refused with `m365_context_required` before reaching Microsoft Graph. `[MS_GRAPH_PLUGIN]` failure events show it as `sc_error_code_length` 21. | Upgrade to 0.261.238 or later. See [Microsoft 365 actions in plans](#microsoft-365-actions-in-plans). |
 | A Microsoft 365 step says Microsoft 365 needs the user to sign in or grant access | The user hasn't connected that source for chat, or their sign-in expired or Microsoft Graph rejected it. | The user selects **Connect Microsoft 365** in the run details, or connects in Profile, then **Retry from failed step**. `[ORCHESTRATION_M365] A Microsoft 365 step stopped.` logs the reason as `sc_authority_reason`. |
 | A Microsoft 365 step says plans can only read Microsoft 365 data | The action enables only send, invitation or mark-as-read functions, which plans never run. | Enable a read function on the action, or use it from chat without a plan. |
-| Before 0.261.270, a Microsoft 365 step said plans can't use Microsoft 365 in a shared conversation | Earlier versions refused Microsoft 365 steps in shared conversations. | Upgrade to 0.261.270 or later. The user's own request now counts as consent to share what the step reads. See [Microsoft 365 actions in plans](#microsoft-365-actions-in-plans). |
-| Before 0.261.270, every action or agent step failed with "A required retained result is unavailable or changed", while the same request worked with Orchestrate off | The step's configuration check refused it. For Microsoft 365 actions, the check couldn't see the action's Microsoft 365 selection. Local agents were refused outright. Failure events log `sc_authority_reason=external_configuration_unavailable` for `action_invoke` or `agent_invoke`. | Upgrade to 0.261.270 or later. Agent and action steps now trust the signed-in session, as manual chat does. See [Retained external-source authorization](#retained-external-source-authorization). |
-| Before 0.261.289, an Ask an agent step for an agent the user picked, or tagged with @, failed with "This step's agent or action isn't available to you right now, so it didn't run" | The user's own agents setting was off. Planning offered the picked agent, but the step's access check didn't count the pick as permission. Failure events log `sc_authority_reason=result_external_capability_unavailable` for `agent_invoke`. It isn't specific to shared conversations: a request without a picked agent can still work because its plan uses an action instead. | Upgrade to 0.261.291 or later. 0.261.289 fixed this check, but the step still failed at a later one until 0.261.291, so turning agents on doesn't help before then; see the next row. See the [selected agent with agents turned off fix](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/fixes/ORCHESTRATION_SELECTED_AGENT_DISABLED_PREFERENCE_FIX.md). |
-| Before 0.261.291, every Ask an agent step failed with "This step's agent or action isn't available to you right now", while the same agent answered with Orchestrate off | Cosmos DB returns a stored agent as an SDK subclass of a dictionary, and the step's access check accepted only a plain dictionary, so it refused every agent. Failure events log `sc_authority_reason=result_external_source_unavailable` for `agent_invoke`. | Upgrade to 0.261.291 or later. No setting or data change is needed. Before upgrading, turn Orchestrate off to use the agent. See the [agent document type fix](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/fixes/ORCHESTRATION_AGENT_DOCUMENT_TYPE_FIX.md). |
-| Before 0.261.293, a request such as "Plot BatteryVoltage1 over the last 15 minutes" replied only "The requested content is prepared. No downloadable files were created.", showed no chart, and the plan panel listed the chart as delivered | The plan had a single Gather step that used an action and no Reason step to write the answer. The planner was told an action could deliver a chart on its own, so validation accepted the plan, and the chart the action drew was never shown. The step summary still says it created a chart. | Upgrade to 0.261.293 or later, then ask again. Planning now requires a Reason step that reads what was gathered, and a chart an action draws is always shown. See [Charts, diagrams, and images in answers](#charts-diagrams-and-images-in-answers). |
 | A chart the user asked for is listed as not delivered: "The chart could not be created from the retrieved data." | The action retrieved the data, but its chart step couldn't draw a chart from the rows it returned. | The answer still uses the retrieved data. Select **Retry from failed step** and confirm to run the action again, or ask for a different chart. |
-| Before 0.261.270, an @mention of a person in a shared conversation was sent to the model when Orchestrate was on | Orchestrate planned every message without applying the shared conversation's send rule. | Upgrade to 0.261.270 or later. See [Shared conversations](#shared-conversations). |
-| A participant sees "Only the person who started this shared conversation can use Orchestrate here" | A request reached the planner from someone other than the person who started the shared conversation. The V2 composer normally answers their requests the classic way instead. | Turn off Orchestrate for that request, or ask the person who started the conversation to ask it. |
-| The person who started a shared conversation sees "Orchestrate can't be used in this shared conversation because an earlier version kept another participant's private copy of it" | Before 0.261.270, Orchestrate saved a private copy for whoever used it first, under the shared conversation's ID. Only one record can have that ID. | Turn off Orchestrate to ask the assistant. To restore Orchestrate, remove that participant's record from the conversations container: its ID is the shared conversation's ID. The `[ORCHESTRATION]` warning logs `sc_reason=shared_conversation_stale_copy`. |
+| A participant sees "Only the person who started this shared conversation can use Orchestrate here" | A request reached the planner from someone other than the person who started the shared conversation. The Modern interface composer normally answers their requests the classic way instead. | Turn off Orchestrate for that request, or ask the person who started the conversation to ask it. |
 | A plan proposed reading a link but found nothing | The link was not available in the eligible user-authored context. | Paste the URL into the current request. Assistant-generated links and omitted historical text do not authorize page reads. |
 | Earlier runs are missing after switching devices | The conversation list has loaded but its run history has not been fetched yet, or the fetch failed. | The orchestration panel shows its own loading and retry states. If retrying keeps failing, check that the user can reach `/api/v2/orchestration/runs` and is the owner of the conversation. |
 | A restored plan will not run | It was already approved on the other device. | This is expected. The conversation reloads to show the answer that run produced. |
 | A step reports a timeout or failure | Execution hit a recorded time limit or an operation failed. | Read the conversation/Run explanation. Address the reported dependency or limit, then use Retry from failed step when recovery is available. |
 | A connection was interrupted | The browser cannot yet confirm the server's execution state. | Check the existing run. Do not resend the request while that attempt may still be active. |
-| Execution returns 503, run detail repeatedly returns 404, and every step remains pending | In affected versions, Cosmos SDK response objects were rejected as invalid dictionaries at execution and status-read boundaries. | Upgrade to 0.261.140 or later, then inspect the existing attempt. Do not reset its deadline or assume that resubmitting is safe. |
-| The plan could not account for everything requested | The proposal and its correction failed deliverables validation. Earlier guidance could lead the model to put file-only fields on an answer. | Upgrade to 0.261.140 for explicit kind-specific guidance. For a remaining rejection, inspect `sc_validation_rule` and `sc_attempt`; preserve selected sources and requested outputs rather than disabling validation. |
-| A PDF/CSV comparison tries to analyze the CSV as a narrative document | Earlier planning relied on display labels rather than current source-kind metadata. | Version 0.261.140 supplies authorized file types and rejects incompatible steps before execution. Native tabular work still requires its existing capability; inspect `source_kind_invalid` or `source_binding_required` if a correction cannot produce a valid plan. |
 | Plans never start a saved workflow | Run Workflows From Chat or personal workflows are off, the **Run workflows** capability is excluded, the user lacks the `WorkflowUser` role your deployment requires, the conversation is shared, the workflow does not have durable execution on, or the request did not ask to run a workflow now. | Check the setting and the capability selection, then the user's role. Ask from the user's own conversation, name the workflow and ask to run it now, and turn on **Durable execution** for the workflow in its editor. |
 | A workflow step says the user's sign-in is not available | The plan's remaining work continued in the background after the user's browser request ended, so the user's signed-in session was not available to start a new workflow run. A run the plan had already started is still linked. | Ask the user to select **Retry from failed step** in the chat. The retry uses their signed-in session and never starts a workflow the plan already started. |
 | A workflow step says saved workflows were temporarily unavailable | Workflow storage could not be read or written when the step ran, so the workflow may not have started. It is not retried automatically. | Once storage is reachable, the user can select **Retry from failed step**. A run the plan already started is linked rather than started again. |

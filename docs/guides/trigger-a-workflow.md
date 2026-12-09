@@ -32,9 +32,9 @@ A workflow only helps when it runs at the right moment and leaves evidence you c
                       title="Trigger a workflow step 3"
                       capture="Capture the trigger a workflow task at this step in SimpleChat with realistic sample data and redact secrets." %}
 
-4. Use the workflow row **Actions** to start a manual run, or edit the workflow to adjust **Trigger**. In V2, select the workflow and choose **Run** beside its name; its **Runs** tab opens on the new run.
-5. For scheduled operation, choose the **Schedule** trigger (**Interval Schedule** in the classic editor) and leave the workflow enabled. It can repeat at a fixed interval or, in the V2 editor, at a local time on a calendar schedule; see [Run on a calendar schedule]({{ '/guides/create-a-workflow/' | relative_url }}#run-on-a-calendar-schedule).
-6. After a run starts, open **Open workflow activity view** from the chat header when available. In V2, choose the **Open workflow activity** icon in the chat header, **Activity** in the workflow's header, or **Open activity** beside a run in its **Runs** tab; each opens the run's timeline in a new tab. See [View workflow activity]({{ '/guides/view-workflow-activity/' | relative_url }}).
+4. Use the workflow row **Actions** to start a manual run, or edit the workflow to adjust **Trigger**. In the Modern interface, select the workflow and choose **Run** beside its name; its **Runs** tab opens on the new run.
+5. For scheduled operation, choose the **Schedule** trigger (**Interval Schedule** in the classic editor) and leave the workflow enabled. It can repeat at a fixed interval or, in the Modern interface editor, at a local time on a calendar schedule; see [Run on a calendar schedule]({{ '/guides/create-a-workflow/' | relative_url }}#run-on-a-calendar-schedule).
+6. After a run starts, open **Open workflow activity view** from the chat header when available. In the Modern interface, choose the **Open workflow activity** icon in the chat header, **Activity** in the workflow's header, or **Open activity** beside a run in its **Runs** tab; each opens the run's timeline in a new tab. See [View workflow activity]({{ '/guides/view-workflow-activity/' | relative_url }}).
 
 {% include media.html src="guides/trigger-a-workflow-step-6.png"
                       alt="Screenshot showing trigger a workflow step 6."
@@ -57,7 +57,7 @@ Before you ask:
 
 - Your administrator must turn on **Run Workflows From Chat**, and you need access to
   personal workflows.
-- The workflow must have **Durable execution** on. Check it in the V2 workflow editor.
+- The workflow must have **Durable execution** on. Check it in the Modern interface workflow editor.
 - Ask from a conversation that's private to you. A shared conversation can't start
   workflows.
 
@@ -69,7 +69,7 @@ Before you ask:
 3. Select **Approve**. The plan starts each workflow once.
 4. Read the answer. It says which workflows started, and which didn't and why.
 5. Under the answer, each started workflow shows its run's status: the step it's on,
-   the time elapsed, and anything it needs from you. V2 keeps checking while the run
+   the time elapsed, and anything it needs from you. The Modern interface keeps checking while the run
    is in flight, even while you're on another page. Select **Check now** to check
    straight away, or **Open run** to follow it in the workflow's run history.
 
@@ -200,7 +200,7 @@ for every control on the card.
 ## Continue a durable run
 
 With durable execution enabled in **0.261.111**, **Run** queues background work
-rather than keeping a browser request open. Open its V2 run history, the
+rather than keeping a browser request open. Open its Modern interface run history, the
 workflow's **Runs** tab, to inspect progress and run memory. Closing the page
 does not cancel the run.
 
@@ -217,7 +217,7 @@ Correct the request or the model's verified configuration, then explicitly
 start a separate run. The failed run remains available for comparison. Normal
 task retry settings do not repeat these policy refusals.
 
-The V2 workbench refreshes active workflow status so its row, header, and run
+The Modern interface workbench refreshes active workflow status so its row, header, and run
 history stay aligned without reloading the page. A failed status read is shown
 as an error; it is not evidence that execution has finished.
 
@@ -227,12 +227,12 @@ saved inputs changed. Cancelling fences further checkpoint writes but cannot
 undo an email, upload, or other completed external action.
 
 Classic workflows remain synchronous unless opted in. Classic can run and cancel
-durable definitions, but V2 provides their approval, checkpoint-resume, and
-memory controls. See [Durable workflow execution](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_DURABLE_EXECUTION.md).
+durable definitions, but the Modern interface provides their approval, checkpoint-resume, and
+memory controls.
 
 ### Microsoft 365 authorization waits
 
-V2 compatibility in **0.261.122** preserves `awaiting_approval`,
+Modern interface compatibility in **0.261.122** preserves `awaiting_approval`,
 `awaiting_sharing_approval`, `awaiting_analysis_approval`,
 `awaiting_run_as_approval`, and `awaiting_sign_in` as active waits, not failed
 runs. A `m365_authorization` pause explains which approval or connection step
@@ -259,12 +259,11 @@ load separately and remain subject to current source permissions.
 
 Required final outputs and selected-path work determine completion. A budget
 or deadline limit cannot be cleared by a normal Resume, and changing source
-data cannot silently choose a different branch. See
-[Structured workflow control flow](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_STRUCTURED_CONTROL_FLOW.md).
+data cannot silently choose a different branch.
 
 ## Inspect a run's frozen Flow
 
-In **0.261.121**, expand a version-3 run in V2 history and choose **Show Flow
+In **0.261.121**, expand a version-3 run in the Modern interface history and choose **Show Flow
 for this run**. **Run's frozen definition** is the exact configuration admitted
 for that run, even if someone later edited the saved workflow or reused a node
 name. Missing snapshots report an error instead of showing today's definition.
@@ -318,7 +317,6 @@ a workspace query or adopt a newly changed administrator ceiling. An
 over-limit selection must be narrowed for a new run; a paused unsafe large-input
 task retains its data rather than receiving a truncated substitute.
 
-See [Serial For each and exact Collect](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_FOR_EACH_COLLECT.md).
 
 ## Continue a Repeat batch
 
@@ -349,7 +347,6 @@ gate rather than treating it as a Repeat-limit pause.
 A true condition completes Repeat, including on the last allowed round.
 Only then are its declared final exports eligible for downstream tasks.
 Earlier saved state and accepted partial limitations remain retained.
-See [Repeat until](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_REPEAT_UNTIL.md).
 
 ## Inspect a saved-output publication
 
@@ -399,21 +396,20 @@ original content cannot silently satisfy the policy; cancel and start a new
 authorized request where appropriate. The elapsed deadline still includes
 these waits.
 
-See [Workflow publication completion](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/WORKFLOW_PUBLICATION_COMPLETION.md).
 
 ### Other run problems
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | A scheduled workflow does not run | It is disabled or still configured for manual trigger | Edit the trigger and confirm the workflow is enabled. |
-| A calendar-scheduled workflow stopped running | Its saved time zone is no longer in the server's time zone database, so no next run can be worked out | Open it in the V2 editor, choose a time zone from the list, and save. |
+| A calendar-scheduled workflow stopped running | Its saved time zone is no longer in the server's time zone database, so no next run can be worked out | Open it in the Modern interface editor, choose a time zone from the list, and save. |
 | A run fails immediately | A runner, action, document, or File Sync source is unavailable | Open run details, fix the dependency, and run again. |
 | Delete failed and Cancel no longer works | Deletion already fenced the run, but result cleanup did not finish | On version **0.261.305** or later, retry **Delete** to finish cleanup. If it still fails, ask an administrator to inspect the workflow-delete logs. |
 | Chat never plans to run your workflow | **Run Workflows From Chat** is off, the conversation is shared, or the request didn't ask to run the workflow now | Ask from your own conversation, name the workflow and ask to run it now, or ask your administrator about the setting. |
-| The answer says only workflows with durable execution can be started from chat | The workflow runs synchronously | Turn on **Durable execution** in the V2 editor and save, or select **Run** in Workflows. |
+| The answer says only workflows with durable execution can be started from chat | The workflow runs synchronously | Turn on **Durable execution** in the Modern interface editor and save, or select **Run** in Workflows. |
 | The answer says the workflow is waiting for a Microsoft 365 approval or sign-in | An earlier run is waiting on Microsoft 365 | Finish that approval or sign-in, then ask again. |
 | A started workflow's link says it's unavailable | The workflow was deleted, or the run is no longer in its run history | Open the workflow in Workflows to start a new run. |
-| A started workflow shows **Status unavailable** | V2 couldn't read the run's status with certainty, for example because the run stopped while nothing was checking it | Select **Check now**, or **Open run** to see the run in Workflows. |
+| A started workflow shows **Status unavailable** | The Modern interface couldn't read the run's status with certainty, for example because the run stopped while nothing was checking it | Select **Check now**, or **Open run** to see the run in Workflows. |
 | A failed run started from chat doesn't offer **Retry** | The workflow changed or was deleted after the run started, another run of it is in progress, the run reached its time limit, it didn't run because nothing changed, or starting workflows from chat was turned off | Read the reason on the card, then start a new run from Workflows if you still need one. |
 | Chat never offers to hand work off | **Hand Off Large Work From Chat** or a setting it needs is off, the conversation is shared, or you don't have the workflow role your deployment requires | Ask from your own conversation, or ask your administrator about the settings and your role. |
 | A hand-off card shows **Can't be used** and says the request covers more documents than one hand-off can review | You named more documents, or asked for a broader search, than one hand-off can review | Ask again with a narrower request. |

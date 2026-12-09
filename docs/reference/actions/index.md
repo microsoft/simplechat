@@ -1,80 +1,145 @@
 ---
 layout: page
-title: "Actions reference"
-description: "Reference for SimpleChat action types and when to use each one."
+title: "Actions catalog"
+description: "Every action SimpleChat offers, grouped by what people use it for, with what each does and when to choose it."
 section: "Reference"
 audience: user
 ---
 
-## What actions are
+Actions are the tools an agent can call: a database query, a mailbox, an API, a
+chart. An agent uses only the actions attached to it, and each action runs with
+the access its setup allows, often the access of the person asking. Orchestrate,
+actions, and workflows are off by default, so each organization's admins manage
+their own rollout.
 
-Actions are approved tools that agents can call. They may query data, search documents, call APIs, render charts, or work with Microsoft 365 depending on how admins and workspace owners configure them.
+Every action page has the same parts: what it does, when to use it and when to
+choose something else, an example request, what an admin sets up, and where
+it's used.
+
+There are three kinds of actions:
+
+- **Configured actions** are created from an action type, at global scope by
+  admins or in personal and group workspaces where admins allow it, then
+  attached to agents. See [Create an action]({{ '/guides/create-an-action/' | relative_url }}).
+- **Built-in actions** load for every local agent unless an admin turns them
+  off under [Built-in Actions]({{ '/admin/agents-actions/' | relative_url }}#core-plugin-toggles).
+- **Always-available tools** come with the runtime and have no setting.
+
+Types marked **Not offered for new actions** keep existing records working but
+can't be chosen for a new action.
+
+
+## Answer from documents and files {#documents}
+
+Ground answers in the documents, spreadsheets, and memories people already keep in SimpleChat.
+
+| Action | What it does | Choose it when |
+| --- | --- | --- |
+| [Document Search](./document-search/) | Searches the documents a person can read, retrieves passages, and summarizes documents. | An agent should search workspace documents as one of its own tools, alongside its other actions. |
+| [Tabular Processing](./tabular-processing/)<br>*Built in* | Computes over CSV and Excel files with code: lookups, filters, counts, group-bys, and joins between sheets. | A question needs exact numbers from a spreadsheet, such as a count, a total, or the rows that match a rule. |
+| [Embedding Model](./embedding-model/)<br>*Not offered for new actions* | Turns text into a vector with the deployment's default embedding model. | A specialist agent needs vectors for similarity work outside ordinary document search. |
+
+## Query business data {#data}
+
+Ask exact questions of databases, warehouses, and analytics tools instead of pasting data into chat.
+
+| Action | What it does | Choose it when |
+| --- | --- | --- |
+| [SQL Database](./sql-query/) | Runs SQL against SQL Server, Azure SQL, PostgreSQL, MySQL, or SQLite, with row and time limits. | An answer depends on exact relational data: joins, filters, counts, or the current value of a row. |
+| [SQL Schema](./sql-schema/)<br>*Not offered for new actions* | Lists a database's tables, columns, and relationships so an agent can write correct SQL. | An agent must learn a database's structure before it writes queries. |
+| [Cosmos Query](./cosmos-query/) | Runs read-only queries against one Azure Cosmos DB for NoSQL container. | Reference data or records live in a Cosmos DB container and an agent should look them up. |
+| [Databricks](./databricks/) | Runs read-only SQL and browses catalogs, schemas, and tables through a Databricks SQL warehouse. | Governed analytics data lives in Azure Databricks and people should query it through an agent. |
+| [Databricks Table](./databricks-table/)<br>*Not offered for new actions* | Keeps older Databricks table actions working. | You maintain an existing Databricks table action. |
+| [Snowflake](./snowflake/) | Runs read-only SQL and browses databases, schemas, and tables in one Snowflake account. | Analytics data lives in Snowflake and people need governed access to it through an agent. |
+| [Tableau](./tableau/) | Searches Tableau and lists its projects, workbooks, views, and data sources. | People need to find a Tableau workbook or understand what's published without leaving chat. |
+
+## Watch operations and usage {#operations}
+
+Read telemetry, logs, and SimpleChat's own usage numbers.
+
+| Action | What it does | Choose it when |
+| --- | --- | --- |
+| [Log Analytics](./log-analytics/) | Reads a Log Analytics workspace's tables and runs read-only KQL queries. | You want to investigate operational telemetry, errors, or performance in plain language. |
+| [Yamcs](./yamcs/) | Reads telemetry, the mission database, archives, events, packets, alarms, and links from a Yamcs server. | Mission-control staff want to ask about spacecraft or ground-system telemetry in plain language. |
+| [Control Center](./control-center/) | Answers questions about SimpleChat usage from the Control Center dashboard's data. | Admins want to ask about sign-ins, active users, uploads, or token use instead of reading charts. |
+
+## Work in Microsoft 365 {#m365}
+
+Read mail, calendars, and files, and prepare messages and invitations, as the person asking.
+
+| Action | What it does | Choose it when |
+| --- | --- | --- |
+| [Microsoft 365 Calendar](./m365-calendar/) | Reads the person's calendar and prepares meeting invitations, as the person asking. | People want to find meetings, check their schedule, or prepare an invitation in chat. |
+| [Microsoft 365 Email](./m365-email/) | Reads and searches the person's mail, marks messages read, and prepares or sends messages. | People want to find a message, summarize a thread, or draft a reply in chat. |
+| [Microsoft 365 OneDrive](./m365-onedrive/) | Searches the person's OneDrive and reads file content as evidence, without copying it into a workspace. | A file people keep in OneDrive should ground an answer, and syncing it into a workspace isn't wanted. |
+| [Microsoft 365 SharePoint Online](./m365-sharepoint/) | Searches SharePoint document libraries the person can read and uses file content as evidence. | Answers should come from team documents kept in SharePoint Online, read with each person's own access. |
+| [Microsoft Graph (legacy)](./msgraph/)<br>*Not offered for new actions* | Keeps existing combined Microsoft Graph actions working. | You maintain an existing combined Microsoft Graph action. |
+
+## Connect other services and APIs {#integration}
+
+Reach a service through its API, an MCP server, a web page, a code repository, or Azure Storage.
+
+| Action | What it does | Choose it when |
+| --- | --- | --- |
+| [OpenAPI](./openapi/) | Turns an OpenAPI specification into operations an agent can call. | A service has a maintained OpenAPI specification and agents should call several of its operations. |
+| [MCP](./mcp/) | Connects to a remote Model Context Protocol server and offers its tools to agents. | A provider already runs an MCP server and agents should use its tools. |
+| [Smart HTTP](./smart-http/)<br>*Built in* | Fetches web pages, JSON, and PDFs, extracting text and sizing large content to fit. | A person gives a URL and the agent needs that page's or PDF's content. |
+| [Bitbucket](./bitbucket/) | Reads repository files and branch changes from Bitbucket Data Center or Cloud for code review. | Developers want an agent to review a branch's changes or explain code in an allowed repository. |
+| [Blob Storage](./blob-storage/) | Lists, reads, and uploads files in one Azure Blob Storage container, optionally under a prefix. | An agent should work with files in one controlled container path. |
+| [Queue Storage](./queue-storage/)<br>*Not offered for new actions* | Sends a message to an Azure Queue Storage queue. | You maintain an existing action that hands work to another system through a queue. |
+| [RocksDB](./rocksdb/) | Reads keys, and optionally writes them, through a RocksDB HTTP service, with prefix and range scans. | An agent needs low-level key-value lookups behind an approved service. |
+| [Microsoft Decision-1](./microsoft-decision/) | Returns a yes or no, a choice from set options, or a score, each with a probability. | A workflow needs a consistent classification, routing, or scoring step with a confidence signal. |
+
+## Show results visually {#visual}
+
+Turn numbers and places into a chart or a map in the answer.
+
+| Action | What it does | Choose it when |
+| --- | --- | --- |
+| [Chart](./chart/) | Draws line, bar, pie, doughnut, scatter, area, bubble, radar, and stacked charts in the answer. | A visual answer is easier to read than prose, such as a trend over time. |
+| [Azure Maps OpenLayers](./azure-maps-openlayers/) | Draws a map in chat from places, routes, and areas an agent knows about. | An answer is about locations: sites, a route, or a service area. |
+
+## Automate SimpleChat and other agents {#simplechat}
+
+Create conversations, groups, and workflows, or hand a task to a specialist agent.
+
+| Action | What it does | Choose it when |
+| --- | --- | --- |
+| [SimpleChat](./simplechat/) | Creates groups, conversations, personal workflows, workflow alerts, messages, and Word, PowerPoint, or Markdown documents. | An agent should set things up in SimpleChat for the person, such as a group conversation or a weekly workflow. |
+| [Call agent](./agent/) | Lets one agent hand a task to a specialist agent and use its result. | A task needs a specialist with its own instructions, model, knowledge, or tools. |
+
+## Built-in helpers {#builtin}
+
+Small tools agents get from the runtime: time, arithmetic, text, pauses, memory, and questions back to the person.
+
+| Action | What it does | Choose it when |
+| --- | --- | --- |
+| [Time](./time/)<br>*Built in* | Gives agents today's date, the current time and time zone, and the date a number of days ago. | An answer depends on today's date, such as "what's due this week". |
+| [Math](./math/)<br>*Built in* | Adds, subtracts, multiplies, divides, raises to powers, takes square roots, and finds remainders. | An answer needs exact arithmetic instead of the model's estimate. |
+| [Text](./text/)<br>*Built in* | Trims and changes the case of text exactly. | An agent's workflow needs a deterministic text change. |
+| [Wait](./wait/)<br>*Built in* | Pauses for a set number of seconds. | A workflow or tool chain must space out calls on purpose, such as between polls of a slow service. |
+| [Fact Memory](./fact-memory/)<br>*Built in* | Saves, updates, removes, and reads facts and instructions an agent should remember for a person or group. | An agent should remember a preference or background fact across conversations, such as a person's region or report format. |
+| [User input](./user-input/)<br>*Always available* | Lets a local agent stop and ask the person for a missing fact, then continue. | An agent can't finish without something only the person knows, such as a budget or a date. |
+| [Built-in agent tools](./built-in-agent-tools/)<br>*Always available* | Let an agent decline a request outside its purpose, and name the result a requested file is made from. | Always on for local agents; you don't attach them. |
 
 ## Common action setup steps
 
 1. Select an action type from **Select Type**.
-2. Fill **Display Name**, review generated **Name**, and add a useful **Description**.
-3. Complete action-specific **Configuration** fields described on each action page.
+2. Fill **Display Name**, review generated **Name**, and add a useful **Description**. Orchestrate chooses actions by their description, so say what the action is for.
+3. Complete the action-specific **Configuration** fields described on each action page.
 4. In **Advanced**, optionally add **Metadata (JSON)**, **Additional Fields (JSON)**, or Key Vault expiration reminder metadata when secret tracking is enabled.
 5. Review **Action Summary**, use the connection check in **Authentication** where provided, then save the action.
 
-If an action type does not appear, check Agents settings, workspace action permissions, and Governance policy.
+If an action type doesn't appear, check Agents and actions settings, workspace action permissions, and Governance policy.
 
-## Data and analytics
+## Not in this catalog
 
-| Action | What it does | Typical use | Depth |
-| --- | --- | --- | --- |
-| [Control Center](./control-center/) | Answers read-only questions about SimpleChat usage from the Control Center dashboard's data: sign-ins, active users, conversations, uploads and token use. | Use it, or the dashboard's **Chat with this dashboard** button, to ask usage questions in chat. Only Control Center dashboard viewers can use it. | overview |
-| [Cosmos Query](./cosmos-query/) | Runs read-only Azure Cosmos DB for NoSQL queries and validates Cosmos SQL-style queries. | Use it for governed lookup over one Cosmos container. Use SQL Query for relational databases. | overview |
-| [Databricks Table](./databricks-table/) | Compatibility wrapper for legacy `databricks_table` manifests. | Use only to keep older manifests working. For new work, use Databricks. | overview |
-| [Document Search](./document-search/) | Searches accessible SimpleChat documents, retrieves chunks, and summarizes documents using current user access. | Use it when an agent should reason over workspace documents as a tool. Use the normal grounded-search panel for one-off user searches. | overview |
-| [Log Analytics](./log-analytics/) | Discovers Azure Log Analytics table schemas and runs read-only KQL queries against one workspace. | Use it for operational telemetry and App Insights-style investigation. Use SQL/Snowflake/Databricks for business data. | overview |
-| [SQL Database](./sql-query/) | Executes SQL queries and scalar queries against configured SQL Server, Azure SQL, PostgreSQL, MySQL, or SQLite databases. | Exact relational data questions with joins, filters, counts, or current rows. | full guide |
-| [SQL Schema](./sql-schema/) | Discovers tables, table schemas, and relationships for configured SQL databases. | Schema discovery before an agent writes SQL. | full guide |
-| [Databricks]({{ '/reference/actions/databricks/' | relative_url }}) | Runs read-only SQL and discovers catalogs, schemas, tables, and table details through Databricks SQL Statement Execution. | Governed analytics queries in Azure Commercial Databricks. | full guide |
-| [Snowflake](./snowflake/) | Runs read-only Snowflake SQL and discovers databases, schemas, tables, and table details. | Governed analytics queries in Snowflake. | full guide |
-| [Tableau](./tableau/) | Discovers Tableau projects, workbooks, views, datasources, and workbook details. | Finding Tableau assets and metadata. | full guide |
-| [Tabular Processing](./tabular-processing/) | Analyzes CSV and Excel files from workspaces and chat uploads with deterministic tabular operations. | Exact spreadsheet and CSV questions. | full guide |
+The app also contains a test action type, `ui_test`, that is hidden from every
+action editor and isn't meant for use.
 
-## Microsoft 365 and identity
+## Related
 
-| Action | What it does | Typical use | Depth |
-| --- | --- | --- | --- |
-| [Microsoft 365 Calendar](./m365-calendar/) | Reads calendar context and prepares invitations under delegated user permissions. | Meeting planning without unrelated mailbox or file tools. | full guide |
-| [Microsoft 365 Email](./m365-email/) | Reads mail, changes read state, and prepares or sends messages with configured delivery controls. | Mailbox questions and reviewed correspondence. | full guide |
-| [Microsoft 365 OneDrive](./m365-onedrive/) | Retrieves file evidence without a workspace sync. | Questions grounded in accessible OneDrive files. | full guide |
-| [Microsoft 365 SharePoint Online](./m365-sharepoint/) | Retrieves document-library evidence using delegated source access. | SharePoint-grounded conversation RAG and staged analysis. | full guide |
-| [Microsoft Graph (legacy)](./msgraph/) | Keeps existing combined Graph actions working; new combined actions cannot be created. | Maintaining existing assignments while adopting source-specific actions. | full guide |
-
-## Protocols and integration
-
-| Action | What it does | Typical use | Depth |
-| --- | --- | --- | --- |
-| [Bitbucket](./bitbucket/) | Reads allowlisted Data Center/Cloud source and merge-base branch changes using private OAuth connections or token identities. | Conversational read-only code review without posting comments or changing repositories. | full guide |
-| [Azure Maps OpenLayers](./azure-maps-openlayers/) | Creates inline OpenLayers map payloads and proxies Azure Maps raster tiles through SimpleChat. | Use it when an agent needs to turn known locations, areas, or paths into a map inside chat. Do not use it for general GIS editing or broad geocoding. | overview |
-| [Yamcs](./yamcs/) | Retrieves read-only Yamcs telemetry, mission database, archive, event, packet, alarm, and link information. | Use it for mission-control visibility. Do not use it for commanding; the plugin source intentionally does not support commands or writes. | overview |
-| [Microsoft Decision-1](./microsoft-decision/) | Returns bounded binary, choice, and score decisions with probabilities. | Agent-directed classification, routing, and scoring with confidence-based human review. | overview |
-| [MCP](./mcp/) | Connects to a Model Context Protocol server and exposes selected server tools to agents. | Standard tool-server integrations. | full guide |
-| [OpenAPI](./openapi/) | Turns an uploaded OpenAPI specification into callable API operations. | Documented REST API integrations. | full guide |
-| [Smart HTTP](./smart-http/) | Fetches web and PDF content with content-size management, text extraction, and PDF processing. | Reading URLs, web pages, and PDFs. | full guide |
-
-## Storage and messaging
-
-| Action | What it does | Typical use | Depth |
-| --- | --- | --- | --- |
-| [Blob Storage](./blob-storage/) | Lists, reads, and uploads supported files in one configured Azure Blob container, optionally narrowed to a prefix. | Use it when an agent should work with a controlled container path without broad storage access. Use Workspace upload/search for normal SimpleChat documents. | overview |
-| [Queue Storage](./queue-storage/) | Sends messages to an Azure Queue Storage queue. | Use it when an agent should enqueue work for another system. Do not use it for long-form storage. | overview |
-| [RocksDB](./rocksdb/) | Reads and optionally writes keys through a RocksDB HTTP/JSON service with prefix/range scans. | Use it for low-level key-value lookup behind an approved service. Keep read-only unless writes are reviewed. | overview |
-
-## Utilities
-
-| Action | What it does | Typical use | Depth |
-| --- | --- | --- | --- |
-| [Chart](./chart/) | Builds validated inline chart payloads for line, bar, pie, scatter, area, bubble, radar, and stacked chart variants. | Use it when a visual answer is easier to understand than prose. Pair it with a data action for computed values. | overview |
-| [Embedding Model](./embedding-model/) | Creates embeddings for supplied text through a configured embedding endpoint. | Use it for workflows that need vector representations, not for conversational answers. | overview |
-| [Fact Memory](./fact-memory/) | Stores, updates, deletes, and retrieves persistent facts for agent context. | Use it for durable preferences or background facts. Do not store secrets or regulated data as memory facts. | overview |
-| [Math](./math/) | Performs deterministic calculations such as multiply, divide, power, square root, and modulus. | Use it when an agent should calculate instead of approximating arithmetic. Use Tabular or SQL for dataset aggregations. | overview |
-| [SimpleChat](./simplechat/) | Lets agents create groups, conversations, workflows, alerts, messages, and generated documents using SimpleChat APIs. | Use it for in-app automation. Do not enable capabilities beyond what the agent should do for users. | overview |
-| [Text](./text/) | Provides Semantic Kernel text functions with invocation logging. | Use it for simple text transformations inside agent workflows; plain prompting is enough for many cases. | overview |
-| [Time](./time/) | Provides time-related functions with invocation logging. | Use it when an agent needs current time or time calculations as a tool. | overview |
-| [Wait](./wait/) | Provides wait/sleep behavior with invocation logging. | Use it only in workflows or tool chains that intentionally pause between operations. | overview |
+- [Create an action]({{ '/guides/create-an-action/' | relative_url }})
+- [Create an agent with actions]({{ '/guides/create-an-agent-with-actions/' | relative_url }})
+- [How Orchestrate works]({{ '/guides/how-orchestrate-works/' | relative_url }})
+- [Agents and actions settings]({{ '/admin/agents-actions/' | relative_url }})

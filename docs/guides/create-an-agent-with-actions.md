@@ -25,9 +25,9 @@ Binding an action to an agent turns a broad tool into a safer task assistant. Us
 - Create and test the action first.
 - Decide which capabilities the agent may use before attaching the action.
 
-## Personal agents in V2
+## Personal agents in the Modern interface
 
-In the V2 agent editor, the **Actions** section uses one picker for ordinary
+In the Modern interface agent editor, the **Actions** section uses one picker for ordinary
 connectors and Call agent actions. Review the selected action's capabilities in
 context. **New action** opens the normal action editor and returns to the
 retained agent draft after the action is saved; the attachment takes effect only
@@ -78,7 +78,7 @@ See [Personal action credentials]({{ '/guides/personal-action-credentials/' | re
 
 ## Troubleshooting
 
-Since **0.261.347** (`application/single_app/config.py`), classic and V2 chat
+Since **0.261.347** (`application/single_app/config.py`), classic and Modern interface chat
 identify assigned actions that cannot load before starting a local-agent
 response. **Recheck** after fixing the action, keep the message unsent with
 **Cancel / choose another agent**, or explicitly **Continue without these
