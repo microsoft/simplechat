@@ -1,7 +1,7 @@
 # Orchestration Gap Kinds Fix
 
-Version: 1.0.122
-Fixed in: 1.0.122
+Version: 1.0.132
+Fixed in: 1.0.132
 
 ## Issue
 
@@ -56,7 +56,7 @@ on the first attempt, and each was followed by a second attempt that gathered ag
 - `application/single_app/functions_orchestration_runs.py`
 - `application/single_app/functions_orchestration_plan_revisions.py`
 - `application/single_app/functions_orchestration_plan_editing.py`
-- `application/single_app/config.py` (version 1.0.122)
+- `application/single_app/config.py` (version 1.0.132)
 - `functional_tests/test_orchestration_gap_kinds.py` (new)
 - Updated tests:
   - `test_orchestration_gather_again.py`
@@ -101,7 +101,7 @@ with the three kinds or an empty string. A stated gap without a kind is refused
 (`report_rule: gap_kind_invalid`).
 
 `stated_gap_requirements` returns `gap_kinds` and `gap_deliverables` with each stated gap. A gap
-saved before 1.0.122 has no kinds and is read as `information_missing`. Under the claim check a
+saved before 1.0.132 has no kinds and is read as `information_missing`. Under the claim check a
 requirement with a `person_only` gap also has `person_only_shown`: one line for each such item,
 the requested item and the answer's own words that say what is missing (`SHOWN_PERSON_ONLY`).
 The public check report shows all three.
@@ -180,7 +180,7 @@ one new gather step must read something new. A step does when it meets one of th
 
 Otherwise the plan is refused (`gather_reads_nothing_new`), and its feedback lists the held
 steps, the new gather steps and what was new. The held answer is then delivered as it stands
-from its saved check, as for any refused revision. A held answer saved before 1.0.122 has no
+from its saved check, as for any refused revision. A held answer saved before 1.0.132 has no
 `gather_again_new`, so nothing is new and any plan is refused.
 
 A step that uses an unused web capability is outside the approved plan. Such a plan waits for
@@ -229,7 +229,8 @@ The piece is not a source the answer was written from. An answer written only fr
 message keeps the rule that delivers it when its check cannot finish: `turn_context` is allowed
 beside the person's message, saved memory and history (`check_and_correct`).
 
-`CLAIM_CHECK_VERSION` is 7, so a check saved under an earlier version is not reused.
+`CLAIM_CHECK_VERSION` is 8 (7 was the 1.0.129 numbering change), so a check saved under an earlier
+version is not reused.
 
 ## Run 20's held turns under this change
 
@@ -240,7 +241,7 @@ web. Times are from the saved runs: the first attempt from creation to completio
 from the first attempt's creation to the last attempt's completion. The held time saved is the
 turn's time less its first attempt's: what the hold added in run 20.
 
-| Turn | Gap the answer stated (paraphrased) | Kind | Selected documents read | Web | Something new | Under 1.0.122 | First attempt | Turn in run 20 | Held time saved |
+| Turn | Gap the answer stated (paraphrased) | Kind | Selected documents read | Web | Something new | Under 1.0.132 | First attempt | Turn in run 20 | Held time saved |
 |------|-------------------------------------|------|-------------------------|-----|---------------|---------------|---------------|----------------|-----------------|
 | FDA-04 t1 | A verification reference is missing from the records | `information_missing` | 11 of 11 | No | The web | Held. The planner adds a web read, which waits for approval, or delivers as it stands | 550 s | 1,005 s | — |
 | OAGT-05 t1 | The report query's response is not in what was read | `information_missing` | none selected | Yes (deep research) | Nothing | Delivered at once | 538 s | 651 s | 113 s |
@@ -301,7 +302,7 @@ turn's time less its first attempt's: what the hold added in run 20.
 
 - the three kinds from items, deliverables and labels;
 - the labels call's `person_only` field and its strict reading;
-- a stated gap saved before 1.0.122 read as information;
+- a stated gap saved before 1.0.132 read as information;
 - the decision for each kind, with and without something new;
 - `gather_again_new`: unread selected documents, and the web when a plan read none of it;
 - W-09's chart, redrawn by the answer step once the answer is delivered and not while it is held;

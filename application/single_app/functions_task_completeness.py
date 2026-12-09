@@ -31,6 +31,7 @@ from functions_claim_check import (
     json_candidate,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
+from functions_orchestration_model_failures import call_after_provider_wait
 
 
 REPORT_VERSION = 2
@@ -181,7 +182,7 @@ _DIAGNOSTIC_RULES = frozenset({
     # answer, and a correction's reply that was not the object it is asked for.
     LIMIT_UNITS, "items_required", "labels_incomplete", "label_invalid", "continuation_invalid",
     "candidate_object_required",
-    # From 1.0.122: a stated gap without what would fill it, and the labels call's person_only.
+    # From 1.0.132: a stated gap without what would fill it, and the labels call's person_only.
     "gap_kind_invalid", "person_only_invalid",
 })
 _OPTIONAL_CHECKER_ERRORS = _REPAIRABLE_REPORT_CODES | {"completeness_checker_unavailable"}
@@ -381,7 +382,7 @@ def assessment_response_format(previous=(), *, evidence=None, stated_gaps=False)
     }
     if stated_gaps:
         judgment["properties"]["met_by"] = {"type": "string", "enum": list(MET_BY_VALUES)}
-        # What would fill a gap the answer states (from 1.0.122): empty for any other met_by.
+        # What would fill a gap the answer states (from 1.0.132): empty for any other met_by.
         judgment["properties"]["gap_kind"] = {"type": "string", "enum": ["", *GAP_KINDS]}
         judgment["required"].extend(("met_by", "gap_kind"))
     if previous:
@@ -631,7 +632,7 @@ def normalize_assessment(payload, *, candidate, evidence, previous=(), stated_ga
                 # Satisfied and not met at once: the report contradicts itself.
                 raise CompletenessError("completeness_report_invalid")
             # A gap the answer states has what would fill it, as the check made claim by claim
-            # gives it (``gap_kinds``; from 1.0.122). Any other judgment has none.
+            # gives it (``gap_kinds``; from 1.0.132). Any other judgment has none.
             kind = item.pop("gap_kind")
             if item["met_by"] == MET_BY_STATED_GAP:
                 if type(kind) is not str or kind not in GAP_KINDS:
@@ -698,7 +699,7 @@ UNMET_NOTE_HEADING = "A final check of this answer could not confirm all of it:"
 # What the reply says before the differences the claim check found (from 1.0.83): where the
 # answer and what it was written from say different things, each in their own words.
 DIFFERENCES_NOTE_HEADING = "A final check found where this answer differs from what it was written from:"
-# What the reply says before what only the person can give (from 1.0.122). An answer whose gap
+# What the reply says before what only the person can give (from 1.0.132). An answer whose gap
 # only the person can fill is delivered at once, and no form follows a run: this note is the ask,
 # and the person gives it in their next message.
 PERSON_ONLY_NOTE_HEADING = "Only you can give what this answer is missing. You can add it in your next message:"
@@ -727,10 +728,10 @@ def stated_gap_requirements(state):
     before, only a check that passed had any, so in run 18A an answer that stated a gap and had
     one unsupported claim was delivered without gathering again (FDA-10).
 
-    From 1.0.122 each entry has ``gap_kinds``, what would fill the gaps it states
+    From 1.0.132 each entry has ``gap_kinds``, what would fill the gaps it states
     (``deliverable_missing``, ``information_missing`` or ``person_only``), and
     ``gap_deliverables``, the ids of the deliverables missing among them. A requirement a check
-    saved before 1.0.122 has no kinds, and is read as ``information_missing``, which is what
+    saved before 1.0.132 has no kinds, and is read as ``information_missing``, which is what
     every stated gap was taken to be then.
     """
     if not isinstance(state, dict) or not (
@@ -864,7 +865,7 @@ def unmet_requirements_note(reports):
 def person_only_note(reports):
     """What the reply asks the person for: each gap the answer states that only they can fill, or ''.
 
-    From 1.0.122 an answer whose gap only the person can fill is delivered on the attempt that
+    From 1.0.132 an answer whose gap only the person can fill is delivered on the attempt that
     found it, with nothing gathered and no other attempt (run 20: OWEB-06, where only the person
     knew where the exercise takes place). No form follows a run, so this note is the ask, and the
     person gives what it names in their next message. Which gaps it names is the check's typed
@@ -984,7 +985,7 @@ def public_completeness_report(state):
                 for key in (
                     "id", "requirement", "status", "reason", "met_by", "aspect", "shown", "differences",
                     # What would fill each gap an answer states, and what the reply's note asks
-                    # the person for a gap only they can fill (from 1.0.122).
+                    # the person for a gap only they can fill (from 1.0.132).
                     "gap_kinds", "gap_deliverables", "person_only_shown",
                 )
                 if key in item
@@ -1008,9 +1009,14 @@ def check_and_correct(
     candidate, *, instruction, contract, evidence, policy, invoke, validate,
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
     evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
-    delivered=(), run_record=None, results=(), public_results=(), citation_markers=(),
+    delivered=(), run_record=None, results=(), public_results=(), cancel_requested=None, citation_markers=(),
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
+
+    Each model call of the check and its corrections waits for the model service under the
+    policy every model call shares (``call_after_provider_wait``; from 1.0.128, before which a
+    limit on one call ended the check as unavailable: run 20, TRE-08). ``cancel_requested()``
+    stops such a wait when the person cancels.
 
     ``invoke(messages, stage, response_format=...)`` must be authorized, budgeted,
     deadline-bounded and tool-free. Corrections do not receive a review response format.
@@ -1031,7 +1037,7 @@ def check_and_correct(
     what the claim names (from 1.0.96). ``citation_markers`` are the citation markers the server
     wrote into the answer's inputs, each exactly as written: where the answer carries one it is
     taken out of the parts the claim check labels and checks, and it is not a structure a
-    correction may leave empty (from 1.0.122).
+    correction may leave empty (from 1.0.132).
 
     Under the claim check a contradiction that remains after the corrections is delivered with
     the answer, stated in the note (``answer_deliverable_with_gaps``; from 1.0.83).
@@ -1135,6 +1141,9 @@ def check_and_correct(
                 for key in (
                     "evidence_ref_count", "evidence_refs_list",
                     "requirement_index", "requirement_count", "answer_quote_chars", "candidate_chars",
+                    # From 1.0.109: how many units a labeling reply called a continuation that
+                    # begins its own block. A count only; the units go to the repair.
+                    "continuation_unit_count",
                 ):
                     if type(error.details.get(key)) in (int, bool):
                         diagnostic[key] = error.details[key]
@@ -1156,7 +1165,10 @@ def check_and_correct(
         # log (section 6.6). A call refused before it was sent, because its input did not
         # fit the model, is not a call.
         try:
-            reply = invoke(messages, stage, **options)
+            reply = call_after_provider_wait(
+                lambda: invoke(messages, stage, **options), stage=stage,
+                cancel_requested=cancel_requested,
+            )
         except Exception as error:
             if not budget_refused(error):
                 count_call(stage)
@@ -1194,7 +1206,7 @@ def check_and_correct(
             or state.get("deterministic_status") != "passed"
             or not narrative or type(evidence.get("user_provided_content")) is not str
             or not evidence["user_provided_content"].strip()
-            # The turn's own context is not a source the answer was written from (from 1.0.122).
+            # The turn's own context is not a source the answer was written from (from 1.0.132).
             or set(evidence) - {"user_provided_content", "saved_memory", "conversation_history", TURN_PIECE}
             or len(contract.get("outputs") or []) != 1
             or contract["outputs"][0].get("kind") not in ("text-v1", "markdown-v1")

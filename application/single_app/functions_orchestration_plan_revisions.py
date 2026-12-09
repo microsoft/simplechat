@@ -80,7 +80,7 @@ _IMMUTABLE_FIELDS = (
 # the same request, in the same time zone, from the same server-built workflow context.
 _OPTIONAL_TURN_FIELDS = (
     'time_zone', 'workflow_planning', 'regeneration_of_run_id', 'requires_fresh_review',
-    # The person's display name, which the answer check is given (from 1.0.122).
+    # The person's display name, which the answer check is given (from 1.0.132).
     'user_display_name',
 )
 _PLAN_FIELDS = (

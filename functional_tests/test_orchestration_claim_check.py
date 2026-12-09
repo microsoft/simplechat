@@ -2,7 +2,7 @@
 # test_orchestration_claim_check.py
 """
 Functional test for the check of an answer claim by claim.
-Version: 1.0.122
+Version: 1.0.132
 Implemented in: 1.0.4; corrections from findings and the setting on by default in 1.0.8;
 server-numbered parts, items from the person's request, findings counted once, support by
 knowledge basis, every finding back to the answer step and emptied structures in 1.0.51;
@@ -164,7 +164,7 @@ def test_the_server_numbers_the_parts_of_the_answer():
         "- (Source: recalls.csv, Page: 2) [#doc_2]\n"
     )
     # The citation markers the server wrote into the answer's inputs, exactly as written (from
-    # 1.0.122): they are taken out of the parts, found where the answer copied them, never by a
+    # 1.0.132): they are taken out of the parts, found where the answer copied them, never by a
     # pattern over its text.
     markers = ("(Source: recalls.csv, Page: 1) [#doc_1]", "(Source: recalls.csv, Page: 2) [#doc_2]")
     units, marked = claims.number_answer(answer, markers=markers)
@@ -538,7 +538,7 @@ def test_a_correction_that_empties_a_structure_is_found():
         "## Notes\n\n- (Source: recalls.csv, Page: 1) [#doc_1]\n"
     )
     # A cell or list item that holds only a citation marker the server wrote holds nothing: the
-    # check is given the markers exactly as written (from 1.0.122).
+    # check is given the markers exactly as written (from 1.0.132).
     marker = "(Source: recalls.csv, Page: 1) [#doc_1]"
     found = claims.emptied_structures(before, after, markers=(marker,))
     assert [(item["structure"], item.get("name"), item["count"]) for item in found] == [

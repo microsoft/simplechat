@@ -2,8 +2,8 @@
 # test_orchestration_gap_kinds.py
 """
 Functional test for what would fill a gap an answer states, and for what the answer check checks.
-Version: 1.0.122
-Implemented in: 1.0.122
+Version: 1.0.132
+Implemented in: 1.0.132
 
 This test ensures that:
 
@@ -213,7 +213,7 @@ def test_a_gap_is_typed_from_the_items_the_deliverables_and_the_labels():
 
 
 def test_a_stated_gap_saved_before_its_kinds_is_read_as_information():
-    print("Testing a stated gap a check saved before 1.0.122...")
+    print("Testing a stated gap a check saved before 1.0.132...")
     state = {"status": "complete", "requirements": [{
         "id": "requested_content", "requirement": "Answer what was asked.", "status": "satisfied",
         "met_by": "stated_gap", "reason": "The answer says the figure is not in the register.",
@@ -286,7 +286,7 @@ def test_what_would_fill_a_gap_decides_whether_the_answer_is_held():
     assert decide([_gap("information_missing")], unused) is None
     assert decide([_gap("information_missing", "person_only")], unread) is None
     assert decide([_gap("deliverable_missing"), _gap("information_missing")], NOTHING_NEW) == "nothing_new_to_gather"
-    # A stated gap without kinds, as a check saved it before 1.0.122, is information.
+    # A stated gap without kinds, as a check saved it before 1.0.132, is information.
     assert decide([{"id": "requested_content"}], unread) is None
 
     # What the attempt did not read: the selected documents its plan does not read, and the web

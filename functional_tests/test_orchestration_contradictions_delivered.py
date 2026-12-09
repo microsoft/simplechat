@@ -2,7 +2,7 @@
 # test_orchestration_contradictions_delivered.py
 """
 Functional test for answers delivered with the differences their final check found.
-Version: 1.0.122
+Version: 1.0.132
 Implemented in: 1.0.83
 
 This test ensures, with cases built from the answers of test run 18, that:
@@ -293,7 +293,7 @@ def test_a_statement_about_the_file_the_run_makes_is_checked_against_the_step_th
     asked = _payloads(harness, "claim_verdicts")
     [work] = [payload for payload in asked if any(claim["kind"] == claims.WORK for claim in payload["claims"])]
     # The statement about the run's work is asked with the run's record and the result the answer
-    # step reads, by the name of its input, and the turn's own context (from 1.0.122).
+    # step reads, by the name of its input, and the turn's own context (from 1.0.132).
     assert sorted(work["evidence"]) == sorted(["notes", claims.RUN_RECORD_PIECE, claims.TURN_PIECE])
     assert [claim["text"] for claim in work["claims"]] == [SAVED_AS]
     record = work["evidence"][claims.RUN_RECORD_PIECE]

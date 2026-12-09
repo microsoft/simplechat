@@ -2,7 +2,7 @@
 # test_orchestration_gather_again.py
 """
 Functional test for a turn that goes back to gather when its answer states a gap.
-Version: 1.0.122
+Version: 1.0.132
 Implemented in: 0.261.555
 
 This test ensures that the answer check says how each satisfied requirement was met only
@@ -51,7 +51,7 @@ def _judgment(status="satisfied", met_by=None, quote="Three sites are listed.", 
              "evidence_refs": [], "answer_quote": quote if status == "satisfied" else "", "aspect": "content"}
     if met_by is not None:
         value["met_by"] = met_by
-        # What would fill a stated gap (from 1.0.122); empty for any other met_by.
+        # What would fill a stated gap (from 1.0.132); empty for any other met_by.
         value["gap_kind"] = gap_kind if gap_kind is not None else (
             "information_missing" if met_by == "stated_gap" else ""
         )
@@ -99,7 +99,7 @@ def test_the_check_says_how_a_requirement_was_met_only_while_the_setting_is_on()
     schema = sent[0]["response_format"]["json_schema"]["schema"]["properties"]["requirements"]["items"]
     assert schema["properties"]["met_by"]["enum"] == ["answer", "stated_gap", "not_met"]
     assert "met_by" in schema["required"]
-    # What would fill a stated gap is the check's own typed field (from 1.0.122).
+    # What would fill a stated gap is the check's own typed field (from 1.0.132).
     assert schema["properties"]["gap_kind"]["enum"] == [
         "", "deliverable_missing", "information_missing", "person_only",
     ]
@@ -278,7 +278,7 @@ def _plan(harness):
 def _admit_as_if_the_plan_gathered(monkeypatch, *, unused=("deep_research",)):
     """The fixture's plan has no step that gathers; every other condition is the real one.
 
-    From 1.0.122 an answer that states a gap a source could fill is held only while there is
+    From 1.0.132 an answer that states a gap a source could fill is held only while there is
     something the plan did not read. The fixture's plan reads no page of the web, and the turn
     may use the web capabilities ``unused``; with none there is nothing new to gather.
     """

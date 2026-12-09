@@ -3,7 +3,7 @@
 """
 Functional test for gathering again after a held answer, the recorded decision, and pages of
 the public web in the answer check (run 19).
-Version: 1.0.122
+Version: 1.0.132
 Implemented in: 1.0.96
 
 This test ensures that a plan which follows an attempt holding an answer that states a gap is
@@ -68,7 +68,7 @@ def _approved():
     }
 
 
-# What the attempt did not read, as the server recorded it with the held answer (from 1.0.122):
+# What the attempt did not read, as the server recorded it with the held answer (from 1.0.132):
 # the person selected a second document that the plan does not read.
 SOMETHING_NEW = {"unread_sources": ["doc-brief"], "unused_capabilities": []}
 
@@ -110,7 +110,7 @@ NEW_READ = _plan(
     _write("write_v2", reads=("read_plan", "look", "read_brief")),
 )
 # Another search with a capability the attempt used, of what it already read: a new query is not
-# something new (from 1.0.122). In run 20 such gathers closed 3 of 14 held answers.
+# something new (from 1.0.132). In run 20 such gathers closed 3 of 14 held answers.
 NEW_QUERY = _plan(
     _step("look_v2", "web_search", role="gather", arguments={"query": "Friday forecast for the range north of the depot"}),
     _write("write_v2", reads=("read_plan", "look", "look_v2")),
@@ -154,7 +154,7 @@ def test_a_plan_after_a_held_answer_must_gather_something_new(modules):
     revision = successor.PlanRevision(record, record["execution_steps"], {"read_plan", "look"})
     assert revision.held == ["write"] and revision.new_gather is None
     # The planner is told which answer is held and which plan runs next, before it writes, with
-    # what the attempt did not read (from 1.0.122).
+    # what the attempt did not read (from 1.0.132).
     assert revision.context()["held_answer"] == {
         "step_ids": ["write"], **successor.HELD_ANSWER_RULE, "something_new": SOMETHING_NEW,
     }
@@ -180,7 +180,7 @@ def test_a_plan_after_a_held_answer_must_gather_something_new(modules):
     unkept = successor.PlanRevision(record, record["execution_steps"], set())
     assert unkept.new_gather_steps(ANSWER_AGAIN) == [] and unkept.new_gather_steps(NEW_READ) == ["read_brief"]
 
-    # A new gather step that reads only what the attempt read is not something new (from 1.0.122).
+    # A new gather step that reads only what the attempt read is not something new (from 1.0.132).
     with pytest.raises(schema.PlanValidationError) as refused:
         revision.require_gather(NEW_QUERY)
     assert (refused.value.code, refused.value.rule) == ("plan_revision_invalid", "gather_reads_nothing_new")
@@ -282,10 +282,10 @@ def test_the_server_does_not_run_a_plan_that_only_writes_the_held_answer_again(m
     assert saved[0]["plan_revision"]["plan"] == NEW_READ
     assert entries[-1][1]["outcome"] == "accepted"
     assert (extra["held_answer"], extra["new_gather_step_count"]) == (True, 1)
-    # How much there was to read that the attempt did not (from 1.0.122). Counts only.
+    # How much there was to read that the attempt did not (from 1.0.132). Counts only.
     assert (extra["unread_source_count"], extra["unused_capability_count"]) == (1, 0)
 
-    # A plan whose new gather reads only what was read before is not run (from 1.0.122).
+    # A plan whose new gather reads only what was read before is not run (from 1.0.132).
     accepted, saved, entries, extra = _revise(route, monkeypatch, _record(), NEW_QUERY)
     assert accepted is False and saved[0]["plan_revision"]["rule"] == "gather_reads_nothing_new"
     assert (extra["validation_rule"], extra["new_gather_step_count"]) == ("gather_reads_nothing_new", 1)

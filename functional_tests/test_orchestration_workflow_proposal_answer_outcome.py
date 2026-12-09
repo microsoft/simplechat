@@ -2,7 +2,7 @@
 # test_orchestration_workflow_proposal_answer_outcome.py
 """
 Functional test for an answer that reports a workflow proposal: it says what the card shows.
-Version: 1.0.122
+Version: 1.0.132
 Implemented in: 1.0.10
 
 This test ensures that the answer written in a turn that proposes a workflow is told what the

@@ -58,7 +58,7 @@ what the answer says and what the piece says, as information (``difference_line`
 2026-12-07, from 1.0.83). Before, one such claim withheld the answer and started another
 attempt, which checked the same answer again.
 
-From 1.0.122 three things change, all read from typed facts:
+From 1.0.132 three things change, all read from typed facts:
 
 - The server's own citation markers are taken out of the parts before they are labeled. The
   markers are the exact strings the server built for the step's inputs (``markers``), found where
@@ -99,10 +99,12 @@ from copy import deepcopy
 # table's first column have their column and row, a proposal is not asked of the evidence, and
 # a statement about the run's own work is asked with the results the step reads. 6 from 1.0.96:
 # a verdict that rests on a page of the public web says whether the page states it of what the
-# claim names, or which piece links them. 7 from 1.0.122: the server's citation markers are not in
-# the parts, the labels say which absence parts name what only the person can supply, and the
+# claim names, or which piece links them. 7 from 1.0.129: the lines after a list item's line
+# are the rest of that item, so an answer is numbered in other blocks, and only a unit within
+# its block may be labeled a continuation. 8 from 1.0.132: the server's citation markers are not
+# in the parts, the labels say which absence parts name what only the person can supply, and the
 # turn's context is a piece. A record saved under an earlier version is not used.
-CLAIM_CHECK_VERSION = 7
+CLAIM_CHECK_VERSION = 8
 # How a satisfied requirement was met. The answer check reads these from here.
 MET_BY_ANSWER = "answer"
 MET_BY_STATED_GAP = "stated_gap"
@@ -110,7 +112,7 @@ MET_BY_NOT_MET = "not_met"
 # The reason a requirement met by a stated gap gives, for each item: the answer's statements of
 # what was not found, in their places (from 1.0.83). It is what the planner is given to gather.
 STATED_GAP_REASON = 'For "{what}", the answer says the sources do not hold: {said}.'
-# What would fill a gap the answer states (from 1.0.122), the kinds a stated gap has. The server
+# What would fill a gap the answer states (from 1.0.132), the kinds a stated gap has. The server
 # reads them to decide what follows; they are never read from the answer's wording.
 # deliverable_missing: what is missing is a chart, diagram, image or file of the plan, which the
 # step that makes it makes, not another search. information_missing: a source could hold it.
@@ -196,13 +198,13 @@ SHOWN_DIFFERENCE_WORK = "The answer says {said}; this run's record shows {source
 # What a difference says when the piece's own words were not given.
 SHOWN_OTHERWISE = "otherwise"
 SHOWN_FENCED = "a chart, diagram or code block in the answer"
-# What the reply's note says of a gap only the person can fill (from 1.0.122): the requested item,
+# What the reply's note says of a gap only the person can fill (from 1.0.132): the requested item,
 # and the answer's own words that say what is missing. No form follows a run, so the note is how
 # the person is asked; they give it in their next message.
 SHOWN_PERSON_ONLY = 'For "{what}": {said}'
 # The name of the piece a statement about the run's own work is checked against (from 1.0.56).
 RUN_RECORD_PIECE = "run_record"
-# The name of the piece that holds the turn's own context (from 1.0.122): the person this answer
+# The name of the piece that holds the turn's own context (from 1.0.132): the person this answer
 # is written for and their local date, time and time zone when they asked. It is given with the
 # evidence and with the run's record, so a statement about the person or the turn is asked with it
 # whatever its label.
@@ -315,7 +317,11 @@ REPLY_PROBLEMS = {
     "person_only_invalid": "The reply needs person_only, a list of ids of parts of this request labeled absence.",
     "continuation_invalid": (
         "A part is a continuation only of the part just before it in the same paragraph, list item, "
-        "heading or table cell, and a chart or image the server places has no continuation."
+        "heading or table cell, and a chart or image the server places has no continuation. units "
+        "lists each part labeled continuation that begins its own block: unit is its id, before the "
+        "id of the part just before it, or an empty string, block and before_block their blocks, and "
+        "before_placed whether the part before is a chart or image the server places. Give each of "
+        "them a role of its own."
     ),
     "verdicts_incomplete": "The reply gives a verdict for each claim listed, by its id, and for no other.",
     "verdict_invalid": "Each verdict needs a verdict the response format allows, a piece and a wording.",
@@ -349,7 +355,7 @@ _TOKEN_RE = re.compile(
 # An HTML tag, which states nothing. The server's own citation markers are not found by a
 # pattern: they are the exact strings the server built for the step's inputs
 # (functions_document_citations.build_inline_citation_marker), given to the check as ``markers``
-# (from 1.0.122; before, a pattern over the answer found them).
+# (from 1.0.132; before, a pattern over the answer found them).
 _TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9-]{0,30}(?:\s[^<>\n]{0,300})?/?>")
 _FENCE_RE = re.compile(r"[ \t]{0,3}(`{3,}|~{3,})(.*)")
 _HEADING_RE = re.compile(r"[ \t]{0,3}(#{1,6})(?:[ \t]+|$)")
@@ -463,8 +469,15 @@ def _blocks(text):
     of its rows), a list item, and a line of a paragraph (its text, without quote markers).
     The lines of one paragraph share its ``paragraph`` number. A blank line and a thematic
     break are no block.
+
+    A line right after a list item's line, with no blank line between, that starts no block of
+    its own is the rest of that item, as Markdown renders it: the item's ``more`` lists those
+    lines (from 1.0.129). Before, it began a paragraph of its own, so a formula on the line after
+    "calculated from the first and final samples:" was in another block than the words it
+    finishes, and the labeler's continuation for it was refused (run 20, OAGT-07).
     """
     lines, blocks, index, paragraph, in_paragraph = _lines(text), [], 0, 0, False
+    open_item = None
     while index < len(lines):
         offset, line = lines[index]
         fence = _FENCE_RE.fullmatch(line)
@@ -475,10 +488,10 @@ def _blocks(text):
             start = lines[index + 1][0] if index + 1 < len(lines) else len(text)
             end = lines[close][0] - 1 if close < len(lines) else len(text)
             blocks.append({"type": "fence", "info": fence.group(2).strip()[:40], "start": start, "end": max(start, end)})
-            index, in_paragraph = close + 1, False
+            index, in_paragraph, open_item = close + 1, False, None
             continue
         if not line.strip() or _BREAK_RE.fullmatch(line):
-            index, in_paragraph = index + 1, False
+            index, in_paragraph, open_item = index + 1, False, None
             continue
         heading = _HEADING_RE.match(line)
         if heading:
@@ -488,7 +501,7 @@ def _blocks(text):
                 "type": "heading", "level": len(heading.group(1)),
                 "start": offset + heading.end(), "end": offset + heading.end() + len(body),
             })
-            index, in_paragraph = index + 1, False
+            index, in_paragraph, open_item = index + 1, False, None
             continue
         if "|" in line and index + 1 < len(lines) and _is_delimiter(lines[index + 1][1]):
             rows, row = [], index + 2
@@ -496,14 +509,21 @@ def _blocks(text):
                 rows.append(_row_cells(*lines[row]))
                 row += 1
             blocks.append({"type": "table", "header": _row_cells(offset, line), "rows": rows})
-            index, in_paragraph = row, False
+            index, in_paragraph, open_item = row, False, None
             continue
         item = _ITEM_RE.match(line)
         if item:
-            blocks.append({"type": "item", "start": offset + item.end(), "end": offset + len(line.rstrip())})
+            open_item = {"type": "item", "start": offset + item.end(), "end": offset + len(line.rstrip()), "more": []}
+            blocks.append(open_item)
             index, in_paragraph = index + 1, False
             continue
         quote = _QUOTE_RE.match(line)
+        if open_item is not None and not quote:
+            # The rest of the list item on the line before, as Markdown renders it.
+            start = offset + len(line) - len(line.lstrip())
+            open_item["more"].append((start, offset + len(line.rstrip())))
+            index += 1
+            continue
         if not in_paragraph:
             paragraph += 1
         blocks.append({
@@ -522,7 +542,7 @@ def _content(text, start, end, mask):
 def _sentences(text, start, end, mask, cited=None):
     """The sentences of text[start:end] that hold a letter or a digit, as (start, end).
 
-    ``cited`` marks the server's own citation markers (from 1.0.122): a sentence never ends
+    ``cited`` marks the server's own citation markers (from 1.0.132): a sentence never ends
     inside one, and a sentence never starts or ends with one. A marker that closes one sentence
     and stands before the next is in neither.
     """
@@ -557,7 +577,7 @@ def _found(text, written, mask):
 
 def _masks(text, server_owned=(), markers=()):
     """What states nothing (``structure``), what the server wrote (``owned``) and the server's own
-    citation markers (``cited``; from 1.0.122), each a mask over ``text``.
+    citation markers (``cited``; from 1.0.132), each a mask over ``text``.
 
     ``server_owned`` and ``markers`` are exact strings the server wrote or built; each is found
     where it stands, never guessed at by a pattern.
@@ -648,7 +668,8 @@ def _spans(text, server_owned=(), markers=()):
             pieces(item["start"], item["end"], None, paragraphs[item["paragraph"]])
         else:
             block += 1
-            pieces(item["start"], item["end"], None, block)
+            for start, end in ((item["start"], item["end"]), *item.get("more", ())):
+                pieces(start, end, None, block)
     spans.sort(key=lambda span: span[0])
     return spans, block
 
@@ -885,7 +906,7 @@ def number_answer(
     are numbered and marked (from 1.0.56). ``records`` gives each value of a records output its
     column and row (``answer_records``; from 1.0.83). ``markers`` are the citation markers the
     server built for the answer's inputs: no unit starts or ends with one, and neither a unit's
-    text nor ``marked`` holds them (from 1.0.122).
+    text nor ``marked`` holds them (from 1.0.132).
     """
     units, marked, base = [], [], 0
     for path, text, kind, cell in _segments(
@@ -933,7 +954,7 @@ def _markdown_empties(text, markers=()):
             return any(holds(*cell) for cell in block["header"]) or any(
                 holds(*cell) for row in block["rows"] for cell in row
             )
-        return holds(block["start"], block["end"])
+        return any(holds(start, end) for start, end in ((block["start"], block["end"]), *block.get("more", ())))
 
     loose = set()
     for index, block in enumerate(blocks):
@@ -953,7 +974,9 @@ def _markdown_empties(text, markers=()):
                 section.append(later)
             if not any(block_holds(later) for later in section if later["type"] != "heading"):
                 counts[("section", _quote(text[block["start"]:block["end"]], 120))] += 1
-        elif kind == "item" and not holds(block["start"], block["end"]):
+        elif kind == "item" and not any(
+            holds(start, end) for start, end in ((block["start"], block["end"]), *block["more"])
+        ):
             counts[("list_item", "")] += 1
         elif kind == "line" and block["pipes"] and block["paragraph"] not in loose:
             # Rows of a table without its header and separator rows are a paragraph.
@@ -991,7 +1014,7 @@ def emptied_structures(before, after, *, json_text=False, content=None, markers=
 
     A structure counts when the corrected answer has more of it without content than the answer
     it corrected. A structure removed with what it held is not one. ``markers`` are the server's
-    own citation markers, which are not content (from 1.0.122).
+    own citation markers, which are not content (from 1.0.132).
     """
     was = empty_structures(before, json_text=json_text, content=content, markers=markers)
     found = []
@@ -1025,8 +1048,25 @@ def items_response_format(deliverable_ids, delivered_ids=()):
     })
 
 
-def labels_response_format(units, item_ids):
-    """One label for each unit of a call, by its id. A placed chart or image is labeled placed."""
+def continues(unit, before):
+    """Whether ``unit`` may be the rest of ``before``, the unit just before it in the answer.
+
+    Only a unit of the same block whose unit before is no placed chart or image may be: a
+    unit that begins its paragraph, list item, heading or table cell begins a part of its own.
+    """
+    return before is not None and before["block"] == unit["block"] and not before.get("placed") and not unit.get("placed")
+
+
+def labels_response_format(units, item_ids, previous=None):
+    """One label for each unit of a call, by its id. A placed chart or image is labeled placed.
+
+    From 1.0.129 a unit that begins its block (``continues`` is false, by ``previous``, which
+    maps each unit id to the unit before it in the answer) is given the roles without
+    continuation, so the format itself says which units may continue the one before. Before,
+    every unit could be labeled a continuation, and one that began a table cell or a paragraph
+    was refused only after the reply (run 20, TRIB-11).
+    """
+    previous = previous or {}
     addresses = {"type": "array", "items": {"type": "string", **({"enum": list(item_ids)} if item_ids else {})}}
 
     def label(roles):
@@ -1038,7 +1078,7 @@ def labels_response_format(units, item_ids):
             },
         }
 
-    # The parts that may be labeled absence and name what only the person can supply (from 1.0.122).
+    # The parts that may be labeled absence and name what only the person can supply (from 1.0.132).
     stated = [unit["id"] for unit in units if not unit.get("placed")]
     return _strict("answer_part_labels", {
         "type": "object", "additionalProperties": False, "required": ["labels", "person_only"],
@@ -1046,13 +1086,18 @@ def labels_response_format(units, item_ids):
             "labels": {
                 "type": "object", "additionalProperties": False, "required": [unit["id"] for unit in units],
                 "properties": {
-                    unit["id"]: {"$ref": "#/$defs/placed" if unit.get("placed") else "#/$defs/label"} for unit in units
+                    unit["id"]: {"$ref": "#/$defs/" + (
+                        "placed" if unit.get("placed") else "label" if continues(unit, previous.get(unit["id"])) else "opening"
+                    )} for unit in units
                 },
             },
             "person_only": {"type": "array", "items": {"type": "string", **({"enum": stated} if stated else {})},
                             **({} if stated else {"maxItems": 0})},
         },
-        "$defs": {"label": label(UNIT_ROLES), "placed": label((PLACED,))},
+        "$defs": {
+            "label": label(UNIT_ROLES), "placed": label((PLACED,)),
+            "opening": label(tuple(role for role in UNIT_ROLES if role != CONTINUATION)),
+        },
     })
 
 
@@ -1106,10 +1151,17 @@ def _object(reply, code):
 
 
 def reply_problem(problem):
-    """What the author of a reply the server could not use is told, by the rule it broke."""
+    """What the author of a reply the server could not use is told, by the rule it broke.
+
+    A continuation the server refused is told with the units that broke the rule, each with the
+    unit before it and both their blocks (from 1.0.129), so the repair relabels exactly those.
+    """
     rule = problem.get("reply_rule") or problem.get("evidence_rule") if isinstance(problem, dict) else None
     if rule in REPLY_PROBLEMS:
-        return {"rule": rule, "explanation": REPLY_PROBLEMS[rule]}
+        told = {"rule": rule, "explanation": REPLY_PROBLEMS[rule]}
+        if rule == "continuation_invalid" and isinstance(problem.get("units"), list):
+            told["units"] = deepcopy(problem["units"][:MAX_LABEL_UNITS])
+        return told
     return {"rule": "reply_invalid", "explanation": "The reply did not follow the response format."}
 
 
@@ -1173,7 +1225,7 @@ def normalize_labels(reply, units, item_ids, previous):
             "reply_rule": "labels_incomplete", "label_count": len(units),
         })
     known = set(item_ids)
-    result = {}
+    result, refused = {}, []
     for unit in units:
         raw = labels[unit["id"]]
         role = raw.get("role") if isinstance(raw, dict) else None
@@ -1183,18 +1235,28 @@ def normalize_labels(reply, units, item_ids, previous):
             raise ClaimCheckError("completeness_report_invalid", details={"reply_rule": "label_invalid"})
         if role == CONTINUATION:
             before = previous.get(unit["id"])
-            if before is None or before["block"] != unit["block"] or before.get("placed"):
-                raise ClaimCheckError("completeness_report_invalid", details={"reply_rule": "continuation_invalid"})
+            if not continues(unit, before):
+                # Every unit that breaks the rule is named, with the unit before it and both
+                # blocks, as typed data the repair is given (from 1.0.129).
+                refused.append({
+                    "unit": unit["id"], "block": unit["block"],
+                    "before": before["id"] if before else "", "before_block": before["block"] if before else 0,
+                    "before_placed": bool(before and before.get("placed")),
+                })
         result[unit["id"]] = {
             "role": role,
             "addresses": sorted({value for value in addresses if isinstance(value, str) and value in known}),
             "rests_on": [value for value in dict.fromkeys(rests_on) if isinstance(value, str)],
         }
+    if refused:
+        raise ClaimCheckError("completeness_report_invalid", details={
+            "reply_rule": "continuation_invalid", "continuation_unit_count": len(refused), "units": refused,
+        })
     return result
 
 
 def normalize_person_only(reply, units, labels):
-    """The parts of a labeling call's units that state a gap only the person can fill (from 1.0.122).
+    """The parts of a labeling call's units that state a gap only the person can fill (from 1.0.132).
 
     ``labels`` are the call's own labels (``normalize_labels``). Only a part labeled absence, or
     the rest of one, is kept: what another part names is not a gap the answer states. A claim of
@@ -1543,7 +1605,7 @@ def _stated_gap_reason(stated, limit=6):
 
 
 def gap_of(item, absent, deliverables=None):
-    """What would fill a gap the answer states for ``item``: ``(kind, deliverable_ids)`` (from 1.0.122).
+    """What would fill a gap the answer states for ``item``: ``(kind, deliverable_ids)`` (from 1.0.132).
 
     ``absent`` are the absence claims that state it, and ``deliverables`` maps the ids of this
     answer's deliverables to their kinds. An item that comes only from deliverables that are not
@@ -1571,7 +1633,7 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
 
     A requirement met by a stated gap has ``gap_kinds``, what would fill each gap it states, and
     ``gap_deliverables``, the ids of the deliverables missing among them (``gap_of``; from
-    1.0.122). One with a gap only the person can fill has ``person_only_shown``, a line for each
+    1.0.132). One with a gap only the person can fill has ``person_only_shown``, a line for each
     such item (``SHOWN_PERSON_ONLY``). ``deliverables`` maps this answer's deliverable ids to their
     kinds.
     """
@@ -1596,7 +1658,7 @@ def requirements_from_claims(claims, outcomes, items, addressed, *, obligations,
                 requirement["gap_deliverables"] = sorted({
                     value for _item, _absent, _kind, named in gaps for value in named
                 })
-                # What only the person can give, as the reply's note asks for it (from 1.0.122):
+                # What only the person can give, as the reply's note asks for it (from 1.0.132):
                 # the requested item and the answer's own words that say it is missing.
                 person = [
                     SHOWN_PERSON_ONLY.format(
@@ -1998,7 +2060,7 @@ def assess_claims(
     it only when the page states it of what the claim names, or another piece links the two:
     a forecast for one town is not the forecast for a site the person's documents name.
 
-    From 1.0.122: ``markers`` are the citation markers the server built for the answer's inputs,
+    From 1.0.132: ``markers`` are the citation markers the server built for the answer's inputs,
     which no part holds (``number_answer``). The piece ``TURN_PIECE`` of ``evidence``, the turn's
     own context, is asked with every claim, a statement about the run's own work too. The labels
     call names the absence parts that state what only the person can supply, and a requirement
@@ -2103,9 +2165,9 @@ def assess_claims(
                     "items": [{"id": item["id"], "what": item["what"]} for item in listed_items],
                     "answer": marked, "label": [unit["id"] for unit in group],
                     **({"places": places} if places else {}),
-                }, "completeness_claim_labels", labels_response_format(group, item_ids))
+                }, "completeness_claim_labels", labels_response_format(group, item_ids, previous))
                 record["labels"][key] = normalize_labels(reply, group, item_ids, previous)
-                # The absence parts that state what only the person can supply (from 1.0.122).
+                # The absence parts that state what only the person can supply (from 1.0.132).
                 record["person_only"][key] = normalize_person_only(reply, group, record["labels"][key])
                 remember()
             labels.update(record["labels"][key])
@@ -2132,7 +2194,7 @@ def assess_claims(
     # file list was empty while a run's files were still to be made). Every other claim is asked
     # with the evidence, which does not hold the run's record.
     # The turn's own context is asked with every claim, a statement about the run's work too: a
-    # line such as "prepared for <the person>" may be labeled either way (from 1.0.122).
+    # line such as "prepared for <the person>" may be labeled either way (from 1.0.132).
     turn = {TURN_PIECE: evidence[TURN_PIECE]} if isinstance(evidence, dict) and TURN_PIECE in evidence else {}
     for judged_by, judged in (
         (evidence, [claim for claim in asked if claim["kind"] != WORK]),
@@ -2196,7 +2258,7 @@ def assess_claims(
         "delivered_count": len(outputs),
         "delivered_item_count": sum(1 for item in listed_items if item.get("delivered")),
         # The server's citation markers found in the answer, which no part holds, and the absence
-        # claims that state what only the person can supply (from 1.0.122).
+        # claims that state what only the person can supply (from 1.0.132).
         "marker_count": sum(1 for value in markers if value in (candidate if isinstance(candidate, str) else "")),
         "person_only_claim_count": sum(1 for claim in claims if claim.get("person_only")),
         **{f"{kind}_claim_count": sum(1 for claim in claims if claim["kind"] == kind) for kind in CLAIM_KINDS},

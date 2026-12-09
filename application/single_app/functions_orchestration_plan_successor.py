@@ -1,7 +1,7 @@
 # functions_orchestration_plan_successor.py
 """The plan that follows a failed attempt, and the one check every such plan passes.
 
-Version: 1.0.122
+Version: 1.0.132
 Implemented in: 0.261.552
 
 A failed attempt has one kind of successor: a plan, and the completed steps it keeps. The
@@ -36,7 +36,7 @@ gathered, and the held answer is delivered as it stands. In run 19, 11 of 13 rev
 held answer kept every gather step and only wrote the answer again, and 10 of those 13 answers
 stated the same gap again, three to 24 minutes later.
 
-From 1.0.122 that step must read something the attempt did not: a document the person
+From 1.0.132 that step must read something the attempt did not: a document the person
 selected that the attempt's plan did not read, or the web when the plan read none of it and
 the turn may (``something_new``, which the server recorded with the held answer). An answer is held only when
 there is such a thing. A plan whose new gather steps read only what was read before is not run
@@ -80,7 +80,7 @@ def _steps(plan):
 
 # What the planner is told about an attempt that holds an answer stating a gap in what was
 # gathered (from 1.0.96), beside the held step's failure and finding: which plan runs next. From
-# 1.0.122 the step must read something the attempt did not, which ``something_new`` names.
+# 1.0.132 the step must read something the attempt did not, which ``something_new`` names.
 HELD_ANSWER_RULE = {
     'a_plan_runs_next_only_with': 'a_step_of_role_gather_that_runs_now_and_is_not_a_completed_step_again',
     'that_step_reads': 'a_source_in_something_new_unread_sources_or_uses_a_capability_in_something_new_unused_capabilities',
@@ -89,7 +89,7 @@ HELD_ANSWER_RULE = {
 
 
 def _something_new(rows):
-    """What the held answers' attempt did not read, as the server recorded it with each (1.0.122).
+    """What the held answers' attempt did not read, as the server recorded it with each (1.0.132).
 
     The selected documents its plan did not read, and the web capabilities of the turn when it
     read none of the web (``gather_again_new`` on the held step's answer check). A held answer saved without them
@@ -358,7 +358,7 @@ class PlanRevision:
         )
         # The steps of the last plan given to ``require_gather`` that gather again.
         self.new_gather = None
-        # What the attempt did not read, which a step that gathers again must read (from 1.0.122).
+        # What the attempt did not read, which a step that gathers again must read (from 1.0.132).
         self.something_new = _something_new(self.rows.get(step_id) for step_id in self.held)
 
     # What the planner reads ---------------------------------------------------------
@@ -481,7 +481,7 @@ class PlanRevision:
                     if step.get('step_id') in self.completed and step.get('role') == ROLE_GATHER
                 ),
             )
-        # From 1.0.122 a step that gathers again reads something the attempt did not.
+        # From 1.0.132 a step that gathers again reads something the attempt did not.
         by_id = {step.get('step_id'): step for step in _steps(plan)}
         if not any(self.reads_something_new(by_id[step_id]) for step_id in self.new_gather):
             raise _refused(
@@ -494,7 +494,7 @@ class PlanRevision:
             )
 
     def reads_something_new(self, step):
-        """Whether a step that gathers again reads what the attempt did not (from 1.0.122).
+        """Whether a step that gathers again reads what the attempt did not (from 1.0.132).
 
         It uses a capability in ``unused_capabilities``, names a source in ``unread_sources``, or
         is a search of the person's selection, which holds those sources.

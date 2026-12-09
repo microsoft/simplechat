@@ -1083,7 +1083,7 @@ class HarnessExecution:
             # 1.0.6; before, only while a workflow proposal or results feature was on).
             **workflow_run_options(workflow_planning, self.record.get("time_zone")),
             # The person and when this attempt began, which the answer check is given as the
-            # turn's own context (from 1.0.122).
+            # turn's own context (from 1.0.132).
             user_display_name=self.record.get("user_display_name"),
             attempt_created_at=self.record.get("created_at"),
         )
@@ -1967,7 +1967,7 @@ class HarnessExecution:
             if final_draft:
                 content.append(final_draft)
             # Deterministic, model-free: what only the person can give, which the answer says it
-            # is missing (from 1.0.122). No form follows a run, so this note is how they are asked.
+            # is missing (from 1.0.132). No form follows a run, so this note is how they are asked.
             asked = person_only_note(reports) if prepared else ""
             if asked:
                 content.append(asked)

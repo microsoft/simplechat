@@ -2,7 +2,7 @@
 # test_orchestration_stated_gaps_gather_again.py
 """
 Functional test for answers that state a gap in what was gathered, after test run 18A.
-Version: 1.0.122
+Version: 1.0.132
 Implemented in: 1.0.83
 
 This test ensures that:
@@ -176,7 +176,7 @@ def test_an_answer_delivered_with_what_its_check_left_has_its_stated_gaps():
     stated = [{
         "id": "figures", "requirement": "Give the 2025 figures.",
         "reason": "The answer says the register does not give them.",
-        # What would fill the gap, as the check typed it (from 1.0.122).
+        # What would fill the gap, as the check typed it (from 1.0.132).
         "gap_kinds": ["information_missing"], "gap_deliverables": [],
     }]
     # Something asked for that is missing: the answer is delivered with that stated, and before

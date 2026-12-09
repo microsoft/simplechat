@@ -1,9 +1,10 @@
 # test_staging_ui_cicd_workflow.py
 """Functional tests for authenticated validation of an existing staging deployment.
 
-Version: 0.261.485
+Version: 1.0.126
 Implemented in: 0.241.014; validation-only workflow in 0.261.399; isolated validation in 0.261.400; pinned onboarding in 0.261.401
 Cosmos contract job bound updated in: 0.261.485
+Modern interface smoke test in: 1.0.116 (Node); 1.0.126 (Python)
 
 The workflow must not provision or deploy resources. The standalone, explicitly
 invoked deployment bootstrap remains separate and retains its existing contract.
@@ -151,15 +152,21 @@ def test_staging_smoke_test_configuration():
     assert_fragments(source, [
         "SIMPLECHAT_UI_BASE_URL", "SIMPLECHAT_UI_STORAGE_STATE",
         "SIMPLECHAT_UI_ADMIN_STORAGE_STATE", "SIMPLECHAT_UI_ACCESS_TOKEN",
-        "/ci-auth/session", "@pytest.mark.ui", 'page.goto(f"{BASE_URL}/chats"',
-        "#new-conversation-btn", "#user-input", "#send-btn",
-        ".ai-message .message-text", "context.request.delete", "context.tracing.start",
-        "complete_staging_terms_onboarding", "SIMPLECHAT_UI_TERMS_SHA256",
-        "#new-conversation-btn:visible, #sidebar-new-chat-btn:visible",
+        "/ci-auth/session", "@pytest.mark.ui", 'CHAT_PATH = "/v2/chat"', 'page.goto(f"{BASE_URL}{CHAT_PATH}"',
+        'get_by_role("textbox", name="Message", exact=True)',
+        'get_by_role("button", name="Send message", exact=True)',
+        'get_by_title("Start a new chat", exact=True)',
+        "[aria-label=\"Conversation messages\"]",
+        "messages.get_by_text(EXPECTED_RESPONSE, exact=True)",
+        "context.request.delete", "context.tracing.start",
+        "complete_staging_terms_onboarding", "is_staging_terms_path", "SIMPLECHAT_UI_TERMS_SHA256",
         "EXPECTED_RESPONSE",
-        "arg=EXPECTED_RESPONSE",
-        "text.includes(expectedResponseText)",
     ], "authenticated smoke test")
+    for classic_selector in ("#user-input", "#send-btn", ".ai-message .message-text"):
+        assert classic_selector not in source, (
+            f"The staging smoke test drives the Modern interface, the default since 1.0; "
+            f"{classic_selector} exists only in the classic interface."
+        )
     tree = ast.parse(source)
     authorization = [
         node.value for node in ast.walk(tree) if isinstance(node, ast.Assign)
@@ -198,14 +205,22 @@ def test_playwright_workspaces_runner_configuration():
     assert_fragments(smoke_test, [
         "SIMPLECHAT_UI_BASE_URL", "SIMPLECHAT_UI_STORAGE_STATE",
         "SIMPLECHAT_UI_ADMIN_STORAGE_STATE", "SIMPLECHAT_UI_ACCESS_TOKEN",
-        "/ci-auth/session", "page.goto(`${baseUrl}/chats`",
-        "#new-conversation-btn", "#user-input", "#send-btn",
-        ".ai-message .message-text", "page.context().request.delete",
-        "completeStagingTermsOnboarding", "SIMPLECHAT_UI_TERMS_SHA256",
-        "#new-conversation-btn:visible, #sidebar-new-chat-btn:visible",
+        "/ci-auth/session", "const chatPath = '/v2/chat';", "page.goto(`${baseUrl}${chatPath}`",
+        "getByRole('textbox', { name: 'Message', exact: true })",
+        "getByRole('button', { name: 'Send message', exact: true })",
+        "getByTitle('Start a new chat', { exact: true })",
+        "[aria-label=\"Conversation messages\"]",
+        "searchParams.get('conversationId')",
+        "messages.getByText(expectedResponse, { exact: true })",
+        "page.context().request.delete",
+        "completeStagingTermsOnboarding", "isStagingTermsPath", "SIMPLECHAT_UI_TERMS_SHA256",
         "expectedResponse",
-        "text.includes(expectedResponseText)",
     ], "Playwright smoke test")
+    for classic_selector in ("#user-input", "#send-btn", ".ai-message .message-text"):
+        assert classic_selector not in smoke_test, (
+            f"The staging smoke test drives the Modern interface, the default since 1.0; "
+            f"{classic_selector} exists only in the classic interface."
+        )
 
 
 def test_local_authentication_template_matches_application_setting_names():

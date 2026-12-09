@@ -1,7 +1,7 @@
 # test_task_completeness_presentation_findings.py
 """
 Functional test for answer-check findings about layout alone.
-Version: 1.0.122
+Version: 1.0.132
 Implemented in: 1.0.6
 
 This test ensures that a finding about how an answer is laid out (a separator, punctuation,

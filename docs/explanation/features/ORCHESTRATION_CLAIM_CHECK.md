@@ -1,6 +1,6 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.122
+Version: 1.0.132
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
@@ -11,7 +11,7 @@ written for the reader as providing items); 1.0.83 (a contradiction is delivered
 difference stated, a proposal is not asked of the evidence, a statement about the run's own work
 is asked with the results the step reads, a cell is named by its column and row, and an item
 stated as not found in part is met by a stated gap); 1.0.96 (a page of the public web stands for
-a claim only when it states it of what the claim names, or a piece links the two); 1.0.122 (the
+a claim only when it states it of what the claim names, or a piece links the two); 1.0.132 (the
 server's own citation markers are found as the exact strings it built, each stated gap has a
 kind, and the turn's context is a piece of evidence)
 
@@ -69,7 +69,7 @@ History:
   person's documents named, and nothing linked the two. A verdict that rests on a page of the
   public web now says whether the page states it of what the claim names, or which piece links
   them.
-- 1.0.122 acted on test run 20
+- 1.0.132 acted on test run 20
   ([ORCHESTRATION_GAP_KINDS_FIX.md](../fixes/ORCHESTRATION_GAP_KINDS_FIX.md)). A citation
   marker that closed one sentence began the next part and was checked as a claim. The line saying
   who an answer was prepared for was checked against the sources. Now:
@@ -113,7 +113,7 @@ questions about them. Nothing is copied by a model.
   A cell of the key column, and every cell of rows that have no key column, is named by its
   row's number.
 - The server's own citation markers and HTML tags are not parts. Text the server wrote into the
-  answer, such as a native audit table, holds no part. From 1.0.122 a marker is found as the
+  answer, such as a native audit table, holds no part. From 1.0.132 a marker is found as the
   exact string the server built for the answer step's inputs (`markers`, from each input's
   `document_citations`), never by a pattern. A part never starts or ends with a marker, and
   neither a part's text nor the marked answer holds one. Before, a pattern found them, and a
@@ -137,7 +137,7 @@ reply that leaves one out does not match the format. A conclusion or a proposal 
 claims that hold the parts it names; a part that is no claim's is left out and counted
 (`rests_on_dropped_count`).
 
-From 1.0.122 the labels reply also has `person_only`. It lists the parts labeled absence whose
+From 1.0.132 the labels reply also has `person_only`. It lists the parts labeled absence whose
 missing information only the person can supply, such as their own location, plans or
 preferences, and is empty when there are none. Only a part labeled absence, or the rest of one,
 is kept. A reply without the list is asked again (`reply_rule: person_only_invalid`).
@@ -165,7 +165,7 @@ result an earlier turn made) and the file a render step makes, whether or not it
 files the run has made so far. Every other claim is asked with the evidence, which does not hold
 the run's record.
 
-From 1.0.122 every claim is also asked with the turn's context, the piece `turn_context`. It
+From 1.0.132 every claim is also asked with the turn's context, the piece `turn_context`. It
 holds:
 
 - the person's display name;
@@ -349,7 +349,8 @@ evidence, which removed what it could not confirm and left empty tables, charts 
   unchanged (from 1.0.83).
 - A check record saved under an earlier version of the check is neither resumed nor carried,
   and items listed by an earlier version are listed again from the request. That is version 5 or
-  lower before 1.0.96, and version 6 or lower from 1.0.122 (`CLAIM_CHECK_VERSION` 7).
+  lower before 1.0.96, version 6 or lower from 1.0.129, and version 7 or lower from 1.0.132
+  (`CLAIM_CHECK_VERSION` 8).
 
 ### The answer step in as many calls as its inputs need
 
@@ -438,7 +439,7 @@ a harness detail record: it reaches telemetry only while
 | `emptied_structure_count`, `emptied_returned` | Structures a correction left without content, and whether they went back to its author (1.0.51) |
 | `<kind>_finding_count` | Claim by claim: the last check's findings by kind |
 | `unit_count`, `item_count`, `claim_count`, `<kind>_claim_count`, `part_count`, `placed_count`, `continuation_count`, `label_call_count`, `carried_claim_count`, `asked_claim_count`, `rests_on_dropped_count`, `item_unreferenced_count`, `divided_piece_count` | Claim by claim: the last check's parts, labels and what it asked (1.0.51) |
-| `marker_count`, `person_only_claim_count` | Claim by claim: the server's citation markers left out of the parts, and absence claims that name what only the person can supply (1.0.122) |
+| `marker_count`, `person_only_claim_count` | Claim by claim: the server's citation markers left out of the parts, and absence claims that name what only the person can supply (1.0.132) |
 | `answer_write_count`, `gather_round_count`, `gather_call_count`, `gather_asked_again_count`, `divided_input_count`, `gathered_statement_count`, `candidate_reply_asked_again_count` | Writing the answer: writings (the first and each writing again), gathering rounds and calls, replies asked again, inputs divided, the statements of the last round, and replies that were not `{"candidate": text}` |
 
 Added to records that are always sent:
@@ -518,7 +519,7 @@ the correction and the answer step that existed before.
   public web that states a claim of something else with nothing linking it, a linked page, a page
   of the same subject, a contradiction from an unlinked page, evidence with no page of the web,
   the strict reading of the new fields, and which inputs are pages of the web, by producer.
-- `functional_tests/test_orchestration_gap_kinds.py` (1.0.122):
+- `functional_tests/test_orchestration_gap_kinds.py` (1.0.132):
   - the kind of each stated gap from items, deliverables and the labels' `person_only`;
   - the line the reply's note shows for a gap only the person can fill;
   - the server's citation markers left out of the parts, and kept as text without them;

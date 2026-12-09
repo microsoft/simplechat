@@ -3,7 +3,7 @@
 """
 Functional test for the answer redesign: corrections from the check's findings, every part of
 the answer labeled, and the answer step in as many calls as its inputs need.
-Version: 1.0.122
+Version: 1.0.132
 Implemented in: 1.0.8; every finding back to the answer step and the parts numbered by the
 server in 1.0.51; a contradicted claim delivered with the difference stated in 1.0.83
 
