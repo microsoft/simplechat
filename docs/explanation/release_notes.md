@@ -8,7 +8,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 *   **Native Group Membership Foundation**
     *   Routed the native group membership API's stored member, role, pending-request, and ownership mutations through the central workspace membership module.
-    *   Preserved the existing API responses, authorization, and audit behavior while completing the Phase 1 membership refactor.
+    *   Preserved the existing API responses, authorization, and audit behavior as part of the Phase 1 membership refactor.
     *   (Ref: `functions_workspace_membership.py`, `functions_group_membership.py`, `test_workspace_membership_module.py`; Refs #2156)
 
 ### **(v1.0.149)**

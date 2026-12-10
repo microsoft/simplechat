@@ -4,7 +4,7 @@
 """
 Functional test for the workspace membership module.
 Version: 1.0.150
-Implemented in: 1.0.150
+Implemented in: 1.0.148
 
 This test ensures that the membership module preserves the current group
 membership reads, writes and Cosmos query text before behavior changes are made.
