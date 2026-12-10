@@ -94,6 +94,7 @@ Group workspace membership is maintained by hand and stored on one Cosmos DB doc
 | Allowed group types | Security groups and Microsoft 365 groups; no distribution lists or hidden-membership groups | Agreed |
 | Attachment limit | 5 per workspace, synced groups and frozen lists together | Revision 4 |
 | Membership cache | 60 seconds; cleared on the handling server after an edit | Revision 4 |
+| Today's member list routes | Keep checking stored roles; members through Entra groups, frozen lists, or kept records use the member source APIs | December 10 |
 
 ## Architecture overview
 
@@ -803,7 +804,9 @@ Routes use `login_required`, `user_required`, and `enabled_required("enable_grou
 
 ### Member source APIs
 
-Any workspace member can call these, as with today's member list. They use `login_required`, `user_required`, and `enabled_required("enable_group_workspaces")`.
+Any workspace member can call these, including people who are members only through an attached group, a frozen list, or a kept record. They use `login_required`, `user_required`, and `enabled_required("enable_group_workspaces")`.
+
+Today's member list routes, `GET /api/groups/<group_id>/membership/members` and the classic `GET /api/groups/<group_id>/members`, keep checking stored roles (decided December 10). They refuse people who are members only through an attached group, a frozen list, or a kept record; those people use these APIs, and the Modern UI's member list uses them for everyone.
 
 | Method | Path | Purpose |
 |---|---|---|

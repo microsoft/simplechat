@@ -449,13 +449,15 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   4. A frozen source lists everyone in the frozen list except excluded people.
   5. Counts follow the spec's Member source APIs section.
   6. Add `workspace_member_total(group)`, following Member cap and counts. Later WPs use it for the cap.
+  7. Leave today's member list routes checking stored roles, as the spec's Member source APIs section decides: `list_group_members` (`GET /api/groups/<group_id>/membership/members`) and the classic `GET /api/groups/<group_id>/members`.
 - **Tests:**
   - paging and search;
   - a short page still returns a continuation token;
   - the own source includes kept members;
   - pending and declined people never appear;
   - the member total;
-  - non-members are refused.
+  - non-members are refused;
+  - a person who is a member only through an attached group can call both source APIs, and today's two member list routes refuse them.
 
 ### WP 3.4: Features that list every member
 
@@ -828,6 +830,8 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - `application/v2_ui/src/components/membership/ImportMembersDialog.tsx`, which reports rows skipped as previously removed;
   - `application/v2_ui/src/components/membership/AddMemberDialog.tsx`, which asks for a note on `previously_removed`;
   - UI tests.
+- **Steps:** the members view reads the member source APIs for every caller, because today's member list routes refuse people who are members only through an attached group, a frozen list, or a kept record.
+- **Tests:** a member through an attached group sees the members view, with each source and its people.
 
 ### WP 9.5: Approvals page items
 
@@ -1000,4 +1004,4 @@ Stacked WP branches can share two merge bases with the feature branch, and GitHu
 |---|---|---|---|---|
 | 1.1 | #2158 | 1.0.148 | December 9 | Re-reviewed the 10 Cosmos owners in `functions_group.py`. The first CI selection run found 38 test files that run `functions_group.py` functions in their own namespace and failed with `NameError`; the loader fix and the Phase 1 harness rule came from this. Final selection: 1,311 of 1,321 files passed. Nine of the other ten also fail at the base commit, and the tenth timed out under load and passed alone. |
 | 1.2 | #2169 | 1.0.149 | December 9 | `list_group_directory` moved from the source-review baseline to owner-runtime evidence. The directory's query returns only the caller's stored entries, so it can't see synced access; WP 3.2 now covers its `all` and `discover` views as well as `mine`. CI selection with WP 1.1's last commit as the base: 445 of 446 files passed, and the one that timed out under load passed alone. |
-| 1.3 | #2171 | 1.0.150 | December 10 | Added `stored_membership_view`, because `stored_member_entries` adds a missing owner and the native API's view doesn't, and `is_member_entry`. The native membership API checks callers and targets by stored role, as it already did in effect, because it reads a projected copy; WP 7.2 makes remove and leave work for synced-only members, and WP 3.3 should confirm that synced members read members through the member source APIs rather than `list_group_members`. CI selection with WP 1.2's last commit as the base: 444 of 447 files passed, and the other three passed alone (one collection race, two load timeouts). Merged locally because of the two-merge-base conflict described above. |
+| 1.3 | #2171 | 1.0.150 | December 10 | Added `stored_membership_view`, because `stored_member_entries` adds a missing owner and the native API's view doesn't, and `is_member_entry`. The native membership API checks callers and targets by stored role, as it already did in effect, because it reads a projected copy; WP 7.2 makes remove and leave work for synced-only members, and today's member list routes stay stored-only (decided December 10; see WP 3.3). CI selection with WP 1.2's last commit as the base: 444 of 447 files passed, and the other three passed alone (one collection race, two load timeouts). Merged locally because of the two-merge-base conflict described above. |
