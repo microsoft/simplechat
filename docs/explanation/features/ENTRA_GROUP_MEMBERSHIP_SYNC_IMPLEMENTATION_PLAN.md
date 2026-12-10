@@ -258,7 +258,8 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - the group update and logo routes;
   - the join request routes, `remove_member`, and `update_member_role`;
   - the member list route and `transfer_ownership`;
-  - the file count, activity, and stats routes.
+  - the file count, activity, and stats routes;
+  - `discover_groups`. It and the stats route count members with `stored_member_count`, the one approved deviation: a stored null `users` counts as 0, where `len(g.get("users", []))` raises.
 - **Cosmos re-review:** 2 owners, the activity and stats routes (`api_group_activity` and `api_group_stats`). Both are in the closed source-review baseline, so each needs owner-runtime evidence.
 - **Validation:** the WP 1.3 suites, plus `python -m pytest functional_tests/test_group_settings_apis.py functional_tests/test_group_settings_legacy_writers.py`
 
@@ -271,15 +272,15 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   1. In `functions_control_center_groups.py`, route `group_members`, `group_row`, and `load_group_inventory` through module helpers. Its query text is built by the module, byte for byte.
   2. In `route_backend_control_center.py`, route only these group-document functions through module helpers:
      - `enhance_group_with_activity`;
-     - in `api_v2_control_center_user_detail`, the group query only (identical text, built by the module);
+     - in `api_v2_control_center_user_detail`, the group query (identical text, built by the module) and the loop that computes each group's role from its rows;
      - `api_get_group_members_admin` and `api_admin_transfer_group_ownership`;
-     - the group add-member route's inner `apply_member`, which reads `cosmos_groups_container`;
-     - the group branches of the take ownership and transfer ownership executors: the `apply_take` and `apply_transfer` passed to `update_group_document_with_etag_guard`.
+     - `api_admin_add_group_member`'s inner `apply_member`, which reads `cosmos_groups_container`;
+     - the group ownership executors' inner functions: `_execute_take_ownership`'s `apply_take` and `_execute_transfer_ownership`'s `apply_transfer`, passed to `update_group_document_with_etag_guard`.
   3. Leave these public workspace functions in `route_backend_control_center.py` unchanged:
      - `enhance_public_workspace_with_activity`, `api_get_public_workspace_members`, and `api_update_public_workspace_ownership`;
      - the public workspace query and reads in `api_v2_control_center_user_detail`;
-     - the public add-member route's `apply_member`;
-     - the public branches of both ownership executors, including their `_resolve_user` helpers.
+     - `api_admin_add_workspace_member` and `api_admin_add_workspace_member_single`, with their `apply_member`;
+     - `_execute_take_workspace_ownership` and `_execute_transfer_workspace_ownership`, with their inner functions.
 - **Cosmos re-review:** 59 owners (58 in `route_backend_control_center.py`). Most only need the module-fingerprint sentence. `load_group_inventory` is in the closed source-review baseline, so it needs owner-runtime evidence.
 - **Validation:** `python -m pytest functional_tests/test_v2_control_center_groups.py functional_tests/test_control_center_group_writers.py functional_tests/test_v2_control_center_cosmos_query_compatibility.py`
 
@@ -305,10 +306,11 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
      - subscripts and `.get(...)` calls whose key is `"users"`, `"admins"`, `"documentManagers"`, or `"pendingUsers"`;
      - string constants that contain `c.users`, `c.admins`, `c.documentManagers`, or `c.pendingUsers` (Cosmos SQL).
   3. Keep an explicit allowlist of `(file, function)` pairs that aren't about group workspace documents, each with a one-line reason:
-     - the public workspace modules and functions named in the Phase 1 rules;
+     - the public workspace modules and functions named in the Phase 1 rules and WP 1.5;
      - `support_export_sources.py` container names;
      - `functions_control_center_dashboard.py` summary keys;
      - `functions_data_management.py` migration plan keys.
+     - An allowlisted pair hides every hit in that function. `api_v2_control_center_user_detail` reads both kinds of document, so allowlist it only after confirming that WP 1.5b left no group reads in it, and say so in its reason.
   4. Fail with the file, function, and line of any other hit. Also fail when an allowlisted pair no longer exists, so the allowlist can't go stale.
 - **Validation:** the new test passes. In the PR, describe the check that adding a direct read in a scratch file makes it fail; don't commit that file.
 - **Exit (Phase 1):** a security review confirms there are no direct reads outside the module, and behavior is unchanged.
@@ -1005,3 +1007,4 @@ Stacked WP branches can share two merge bases with the feature branch, and GitHu
 | 1.1 | #2158 | 1.0.148 | December 9 | Re-reviewed the 10 Cosmos owners in `functions_group.py`. The first CI selection run found 38 test files that run `functions_group.py` functions in their own namespace and failed with `NameError`; the loader fix and the Phase 1 harness rule came from this. Final selection: 1,311 of 1,321 files passed. Nine of the other ten also fail at the base commit, and the tenth timed out under load and passed alone. |
 | 1.2 | #2169 | 1.0.149 | December 9 | `list_group_directory` moved from the source-review baseline to owner-runtime evidence. The directory's query returns only the caller's stored entries, so it can't see synced access; WP 3.2 now covers its `all` and `discover` views as well as `mine`. CI selection with WP 1.1's last commit as the base: 445 of 446 files passed, and the one that timed out under load passed alone. |
 | 1.3 | #2171 | 1.0.150 | December 10 | Added `stored_membership_view`, because `stored_member_entries` adds a missing owner and the native API's view doesn't, and `is_member_entry`. The native membership API checks callers and targets by stored role, as it already did in effect, because it reads a projected copy; WP 7.2 makes remove and leave work for synced-only members, and today's member list routes stay stored-only (decided December 10; see WP 3.3). CI selection with WP 1.2's last commit as the base: 444 of 447 files passed, and the other three passed alone (one collection race, two load timeouts). Merged locally because of the two-merge-base conflict described above. |
+| 1.5a | #2173 | 1.0.152 | December 10 | Started from the feature branch, in parallel with WP 1.4, which keeps 1.0.151. Added `control_center_group_members`, because the Control Center inventory keeps the last entry's fields for a duplicate member and fills a missing owner's email and name with empty strings, and `control_center_group_inventory_query`. `load_group_inventory` moved to owner-runtime evidence, using fakes that provide only `query_items`. CI selection: 440 of 441 files passed, and the load timeout passed alone. |
