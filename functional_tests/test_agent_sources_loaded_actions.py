@@ -1,20 +1,26 @@
 # test_agent_sources_loaded_actions.py
 """
 Functional test for the agent's own sources as the loader registers them.
-Version: 1.0.127
+Version: 1.0.160
 Implemented in: 1.0.127
+The agent's own document search runs through the loaded action: 1.0.160
 
 Run 20, AGT-01 and AGT-06: an agent with a global Document Search action and a global Yamcs
 read-only action asked the person for a handbook its Document Search could read. The check that
-returns ``knowledge_not_consulted`` (1.0.90) never fired: it found the agent's actions through
+returned ``knowledge_not_consulted`` (1.0.90) never fired: it found the agent's actions through
 ``function.method.__self__.manifest``, and every action the loader registers has its ``method``
-replaced by usage-binding and invocation-logging wrappers that have no ``__self__``. So
-``describe_read_sources`` listed no read action and ``describe_agent_scope`` no attached action,
-for personal, group and global actions alike.
+replaced by usage-binding and invocation-logging wrappers that have no ``__self__``. So the
+agent's read sources and its scope listed no attached action, for personal, group and global
+actions alike. From 1.0.127 both read the manifest the action was registered with.
+
+From 1.0.160 the finding is replaced by the server running the agent's own Document Search for
+the request (``functions_agent_source_search``). It finds the action the same way, through the
+registered manifest.
 
 This test loads the actions through the real ``LoggedPluginLoader`` (the same function wrapping
-and ``register_action_plugin`` the agent's kernel gets) and checks that the agent's read sources,
-its scope, and both the question and the reply paths see them.
+and ``register_action_plugin`` the agent's kernel gets) and checks that the agent's scope lists
+them, that the search finds the Document Search among them, and that the server's call goes
+through the loader's wrappers to the action and its result opens the agent's thread.
 """
 
 import asyncio
@@ -37,13 +43,13 @@ from test_guided_user_input import input_runtime, question_spec  # noqa: E402,F4
 
 with stubbed_app_imports():
     from functions_action_manifest import bind_action_origin
-    from functions_agent_turn_scope import describe_agent_scope, describe_read_sources, unconsulted_sources
+    import functions_agent_source_search as source_search
+    from functions_agent_turn_scope import describe_agent_scope
     from functions_orchestration_turn_ledger import TurnLedger, ledger_scope
     import semantic_kernel_plugins.logged_plugin_loader as logged_plugin_loader
     from semantic_kernel_plugins.base_plugin import BasePlugin
-    import semantic_kernel_plugins.user_input_plugin as user_input_plugin
 
-IMPLEMENTED_VERSION = "1.0.127"
+IMPLEMENTED_VERSION = "1.0.160"
 ORIGINS = [("global", "global"), ("personal", "actor"), ("group", "exercise-team")]
 
 
@@ -91,32 +97,21 @@ def _load(kernel, monkeypatch, origin=("global", "global")):
     assert results == {"document_search": True, "yamcs_exercise_readonly": True}
 
 
-READ_ACTIONS = [
-    {"plugin_name": "document_search", "name": "document_search", "searches_documents": True},
-    {"plugin_name": "yamcs_exercise_readonly", "name": "yamcs_exercise_readonly", "searches_documents": False},
-]
-
-
 @pytest.mark.parametrize("origin", ORIGINS, ids=[origin[0] for origin in ORIGINS])
-def test_loaded_actions_are_the_agents_read_sources_and_scope(origin, monkeypatch):
+def test_loaded_actions_are_the_agents_scope_and_its_document_search(origin, monkeypatch):
     """Every origin takes one path: the manifest the action was registered with."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
     kernel = Kernel()
     _load(kernel, monkeypatch, origin)
-    # The wrappers that made the check blind are still in place.
+    # The wrappers that made the 1.0.90 check blind are still in place.
     function = kernel.plugins["document_search"].functions["search_documents"]
     assert not hasattr(function.method, "__self__")
-    agent = SimpleNamespace(kernel=kernel, assigned_knowledge_scope=None, description="Reviews exercises.")
+    agent = SimpleNamespace(
+        kernel=kernel, assigned_knowledge_scope=None, description="Reviews exercises.", function_choice_behavior=None,
+    )
 
-    sources = describe_read_sources(agent)
-    assert sources == {"assigned_knowledge": None, "read_actions": READ_ACTIONS}
-    finding = unconsulted_sources(sources, ())
-    assert finding["actions_not_called"] == READ_ACTIONS
-    # Reading telemetry does not consult the documents; searching them does.
-    assert unconsulted_sources(sources, [("yamcs_exercise_readonly", "list_parameters")])["actions_not_called"] == [
-        READ_ACTIONS[0],
-    ]
-    assert unconsulted_sources(sources, [("document_search", "search_documents")]) is None
+    # The agent's Document Search, among its actions: the telemetry action is not one.
+    assert source_search.source_search_plugins(agent) == ["document_search"]
 
     scope = describe_agent_scope(agent)
     assert [(action["name"], action["type"], action["callable"]) for action in scope["actions"]] == [
@@ -125,63 +120,52 @@ def test_loaded_actions_are_the_agents_read_sources_and_scope(origin, monkeypatc
     assert "search_documents" in scope["actions"][0]["functions"]
     # The application's own plugins are not the agent's configuration.
     kernel.add_plugin(DocumentSearchPlugin(), plugin_name="Time")
-    assert describe_read_sources(agent)["read_actions"] == READ_ACTIONS
+    assert source_search.source_search_plugins(agent) == ["document_search"]
     assert len(describe_agent_scope(agent)["actions"]) == 2
 
 
-def _call(name, arguments, call_id):
-    return ChatMessageContent(role="assistant", items=[
-        FunctionCallContent(id=call_id, name=name, arguments=json.dumps(arguments)),
-    ])
-
-
-def _finding_codes(ledger):
-    return [entry.get("code") for entry in ledger.entries(kind="finding")]
-
-
-def _returned(request, call_id):
-    tag = f'<function_result id="{call_id}" name="UserInput-request_user_input">'
-    return json.loads(request.split(tag)[1].split("</function_result>")[0])
-
-
-def test_a_question_before_searching_is_returned_with_knowledge_not_consulted(input_runtime, monkeypatch):
-    """AGT-06: the agent opened a form asking for the handbook its Document Search could read."""
+def test_the_servers_search_runs_through_the_loaded_action(input_runtime, monkeypatch):
+    """AGT-01 and AGT-06: the search is made through the loader's wrappers, before the model is called."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
     env = input_runtime
-    monkeypatch.setattr(user_input_plugin, "log_event", lambda *args, **kwargs: None)
+    monkeypatch.setattr(source_search, "log_event", lambda *args, **kwargs: None)
     _load(env.kernel, monkeypatch)
-    question = {"specification": json.dumps(question_spec())}
-    env.runtime.replies = [
-        _call("UserInput-request_user_input", question, "question-1"),
-        _call("UserInput-request_user_input", question, "question-2"),
-    ]
-    ledger = TurnLedger()
-    with ledger_scope(ledger), pytest.raises(env.stop):
-        asyncio.run(env.invoke())
-    finding = _returned(env.runtime.requests[1], "question-1")["finding"]
-    assert finding["error_code"] == "knowledge_not_consulted"
-    assert finding["actions_not_called"] == READ_ACTIONS
-    assert _finding_codes(ledger) == ["knowledge_not_consulted"]
-
-
-def test_a_reply_before_searching_is_returned_with_knowledge_not_consulted(input_runtime, monkeypatch):
-    """AGT-01: the agent replied in text asking for the handbook its Document Search could read."""
-    assert_app_version_at_least(IMPLEMENTED_VERSION)
-    env = input_runtime
-    monkeypatch.setattr(user_input_plugin, "log_event", lambda *args, **kwargs: None)
-    _load(env.kernel, monkeypatch)
-    env.runtime.replies = [
-        ChatMessageContent(role="assistant", content="Please share the handbook."),
-        _call("document_search-search_documents", {"query": "first check"}, "search-1"),
-        ChatMessageContent(role="assistant", content="Check the timestamp first."),
-    ]
+    request = "Prepare the brief."
+    env.descriptor["turn_request"] = request
+    env.descriptor["knowledge_result_count"] = 0
+    env.runtime.replies = [ChatMessageContent(role="assistant", content="Check the timestamp first.")]
     ledger = TurnLedger()
     with ledger_scope(ledger):
         result = asyncio.run(env.invoke())
     assert str(result) == "Check the timestamp first."
-    assert '"error_code": "knowledge_not_consulted"' in env.runtime.requests[1]
-    assert DocumentSearchPlugin.searched == ["first check"]
-    assert _finding_codes(ledger) == ["knowledge_not_consulted"]
+    # One search, for the request, before the one model call; its result is in that call's thread.
+    assert DocumentSearchPlugin.searched == [request] and len(env.runtime.requests) == 1
+    first = env.runtime.requests[0]
+    assert 'name="document_search-search_documents">{"query": "Prepare the brief."}' in first
+    assert "handbook.md" in first and "Check the timestamp first." in first
+    # Nothing was returned to the agent: there is no finding to record.
+    assert ledger.entries(kind="finding") == []
+
+
+def test_a_question_and_a_reply_are_not_returned_for_what_the_agent_read(input_runtime, monkeypatch):
+    """Without a request from the turn nothing is searched, and nothing is held either."""
+    env = input_runtime
+    _load(env.kernel, monkeypatch)
+    env.runtime.replies = [ChatMessageContent(role="assistant", content="Please share the handbook.")]
+    ledger = TurnLedger()
+    with ledger_scope(ledger):
+        result = asyncio.run(env.invoke())
+    assert str(result) == "Please share the handbook." and len(env.runtime.requests) == 1
+    assert DocumentSearchPlugin.searched == [] and ledger.entries(kind="finding") == []
+    env.runtime.replies = [ChatMessageContent(role="assistant", items=[
+        FunctionCallContent(
+            id="question-1", name="UserInput-request_user_input",
+            arguments=json.dumps({"specification": json.dumps(question_spec())}),
+        ),
+    ])]
+    with ledger_scope(ledger), pytest.raises(env.stop):
+        asyncio.run(env.invoke())
+    assert ledger.entries(kind="finding") == []
 
 
 if __name__ == "__main__":

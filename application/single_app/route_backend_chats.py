@@ -16,7 +16,7 @@ from content_screening.contracts import DocumentHeldError, ScreeningConflictErro
 from functions_document_status import is_document_processing_complete, is_document_processing_failure
 from agent_execution_context import AgentExecutionCancelled, DelegationBudget
 from action_credential_contracts import ActionCredentialsRequired
-from agent_delegation_runtime import AgentExecution, conversation_usage_workspace, delegation_citations, delegation_usage, legacy_group_chat_usage, prepare_agent_execution
+from agent_delegation_runtime import AgentExecution, conversation_usage_workspace, delegation_citations, delegation_usage, legacy_group_chat_usage, prepare_agent_execution, reply_end_facts
 from runtime_usage import exception_outcome
 from semantic_kernel import Kernel
 from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, UserInputRequired, find_agent_interaction
@@ -23251,6 +23251,11 @@ def register_route_backend_chats(bp):
                         user_id=user_id, settings=settings, conversation_id=conversation_id,
                         budget=delegation_budget, prevent_replay=True,
                         usage_workspace=conversation_usage_workspace(conversation_item),
+                        # The agent's own document search is run for the turn's request when the
+                        # chat's search gave the agent no documents (from 1.0.160).
+                        knowledge_result_count=len(search_results or []),
+                        turn_request=user_message,
+                        turn_citations=agent_citations_list,
                     )
                     agent_deployment_name = getattr(selected_agent, 'deployment_name', None) or gpt_model
                     thought_tracker.add_thought('agent_tool_call', f"Sending to agent '{getattr(selected_agent, 'display_name', getattr(selected_agent, 'name', 'unknown'))}'")
@@ -27957,6 +27962,11 @@ def register_route_backend_chats(bp):
                             ),
                             owed_file_format=requested_streamed_file_format or None,
                             knowledge_result_count=len(search_results or []),
+                            # The turn's request, for the agent's own document search when the
+                            # chat's search gave it no documents, and what the turn gathered
+                            # before the agent ran, kept with a question it asks (from 1.0.160).
+                            turn_request=user_message,
+                            turn_citations=agent_citations_list,
                         )
                         # Stream from agent using invoke_stream
                         yield emit_thought('agent_tool_call', f"Sending to agent '{agent_display_name_used or agent_name_used}'")
@@ -28174,13 +28184,18 @@ def register_route_backend_chats(bp):
                             # An agent that ends without writing anything is not saved as an empty,
                             # completed answer (from 0.261.549; one did in a test run, after a
                             # successful tool call). The reply says so. The agent is not invoked
-                            # again here: that would run its tools a second time.
+                            # again here: that would run its tools a second time. The record says
+                            # how the model's last response ended (from 1.0.160).
                             log_event(
                                 "[STREAMING] Agent stream returned no assistant content.",
                                 extra={
                                     "conversation_id": conversation_id,
                                     "agent_name": agent_name_used,
                                     "retried": agent_retry_plan is not None,
+                                    **reply_end_facts(
+                                        usage=getattr(selected_agent, 'last_usage', None) or {},
+                                        reason=getattr(selected_agent, 'last_finish_reason', None),
+                                    ),
                                 },
                                 level=logging.WARNING,
                             )
