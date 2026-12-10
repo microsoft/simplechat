@@ -43,7 +43,7 @@ Web Search lets chat ground a single message in current public results. Existing
 
 Only the user's current chat message is sent to the agent. Conversation history, workspace documents, attached file contents, and system prompts are never included in the outbound query. Decide your rollout policy on that basis, and use the notice settings below if you want users reminded of it in the composer.
 
-When the search provider is busy or failing, chat waits it out by the same rule it uses for every outside service (from 1.0.153): the wait the provider asks for, or a minute for a request limit, for up to three minutes across a turn's searches. The user sees a progress note before each wait and can stop it. If the search still fails, the reply says why, for example "The web search service is busy right now. Try again in a minute." The provider's own error text is never shown or passed to the model.
+When the search provider is busy or failing, chat waits it out by the same rule it uses for every outside service (from 1.0.162): the wait the provider asks for, or a minute for a request limit, for up to three minutes across a turn's searches. The user sees a progress note before each wait and can stop it. If the search still fails, the reply says why, for example "The web search service is busy right now. Try again in a minute." The provider's own error text is never shown or passed to the model.
 
 For Foundry, an agent ID is required. For Web IQ, configure an API key or an app-only Entra service principal bound to the Web IQ portal AppID. The AppID is distinct from the Entra client ID and is used only with Entra authentication. The service endpoint is fixed at `https://api.microsoft.ai/v3`. Billing-resource deployment alone does not finish portal onboarding.
 

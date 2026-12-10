@@ -1,9 +1,9 @@
 # functions_orchestration_model_failures.py
 """A model request that met a provider condition that passes, as a typed failure.
 
-Version: 1.0.153
+Version: 1.0.162
 Implemented in: 1.0.89; the streamed wait in 1.0.98; the wait budget in 1.0.128; the one
-provider-condition policy in 1.0.153
+provider-condition policy in 1.0.162
 
 A rate limit (HTTP 429), a provider outage (5xx), a timeout or a lost connection on a model
 call is not a judgment of the request: the same request may succeed a minute later. Before
@@ -11,7 +11,7 @@ call is not a judgment of the request: the same request may succeed a minute lat
 that made the call was left ``running``, so its recovery read "result commit unconfirmed" and
 nothing followed (run 18: FDA-11). The planner's own call ended planning the same way.
 
-From 1.0.153 the condition, the wait and the cause a call reports are decided in one place
+From 1.0.162 the condition, the wait and the cause a call reports are decided in one place
 for every outside call, ``functions_provider_conditions``: a model request, a Foundry agent
 invocation, a web search and an agent's own model request share its rule. This module is
 what a model request adds to it:
@@ -35,7 +35,7 @@ what a model request adds to it:
   streams to the page, such as classic chat's answer (from 1.0.98; run 19 WEB-01): it
   yields a notice before each wait and stops the wait when the person cancels.
 - ``call_after_provider_wait_async`` is the same loop for an agent's own model request,
-  which runs on an event loop (from 1.0.153): before, an agent whose model request met a
+  which runs on an event loop (from 1.0.162): before, an agent whose model request met a
   limit ended its reply at once.
 
 The SDK's own retry (``model_call_max_retries``, default 1) already waits the provider's
@@ -207,7 +207,7 @@ def call_after_provider_wait_with_notice(
 async def call_after_provider_wait_async(
     call, *, stage, extra=None, notice=None, cancel_requested=None, budget=None, sleep=None,
 ):
-    """``call_after_provider_wait`` for a model request made on an event loop (from 1.0.153).
+    """``call_after_provider_wait`` for a model request made on an event loop (from 1.0.162).
 
     An agent's own model request: ``call`` is awaited, and the wait is awaited in slices so
     the loop keeps running. The same typing and the same budget as every model call.

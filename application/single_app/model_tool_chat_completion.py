@@ -3,7 +3,7 @@
 
 An agent's own model request that meets a provider condition (a request limit or an
 outage) waits and is made again by the one provider-condition policy every model call
-shares (``functions_provider_conditions``, from 1.0.153). The wait is around the request
+shares (``functions_provider_conditions``, from 1.0.162). The wait is around the request
 alone, before any of its output exists, so the agent's tools are never run a second time.
 Before, such a request failed at once and the agent's reply ended with it.
 """

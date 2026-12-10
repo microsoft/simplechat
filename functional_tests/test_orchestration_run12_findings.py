@@ -621,7 +621,7 @@ def test_a_finding_with_nothing_to_act_on_is_counted_and_logged(monkeypatch):
 
 def test_a_directly_made_web_search_that_fails_is_made_again():
     chats = _read("application", "single_app", "route_backend_chats.py")
-    # From 1.0.153 the wait is the one provider-condition policy's, not a fixed 3 and 10
+    # From 1.0.162 the wait is the one provider-condition policy's, not a fixed 3 and 10
     # seconds (run 21: four searches spent those 13 seconds inside a three-minute limit).
     assert "WEB_SEARCH_RETRY_WAIT_SECONDS" not in chats
     search = chats[chats.index("def perform_web_search("):]

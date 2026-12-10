@@ -30,7 +30,7 @@ class WebIQError(ValueError):
     """Stable, client-safe retrieval failure.
 
     ``provider_condition_facts`` states the failure for the provider-condition policy (from
-    1.0.153): the typed facts of a failure that is the provider's own (its HTTP status, the
+    1.0.162): the typed facts of a failure that is the provider's own (its HTTP status, the
     wait it asked for, a timeout, a lost connection), or None for any other code, which a
     wait cannot change (a configuration, a query, a budget).
     """
@@ -373,7 +373,7 @@ def search_web_iq(settings, query, result_types=None, cancel_requested=None,
                 # A 429, a 503 or any other failure is raised with its typed facts, the wait
                 # the provider asked for among them. Whether and how long to wait is the
                 # provider-condition policy's to decide, for this search as for every
-                # outside call (from 1.0.153; before, a 429 or 503 that asked for at most
+                # outside call (from 1.0.162; before, a 429 or 503 that asked for at most
                 # two seconds was made again here once, and a longer wait was dropped).
                 try:
                     awaiting = True

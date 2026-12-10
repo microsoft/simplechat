@@ -1,13 +1,13 @@
 # functions_provider_conditions.py
 """One policy for a provider condition met on any outside call.
 
-Version: 1.0.153
-Implemented in: 1.0.153
+Version: 1.0.162
+Implemented in: 1.0.162
 
 An outside call is a request this application makes to a service it does not run: a model
 request, a Foundry agent invocation, a web search, an agent's own model request. Such a call
 can meet a condition of the provider that says nothing about the request: a request limit, a
-busy or failing service, a timeout, a lost connection. Before 1.0.153 each path read and
+busy or failing service, a timeout, a lost connection. Before 1.0.162 each path read and
 waited out that condition its own way. Run 21 showed the cost: four classic chat web searches
 met the search provider's limit, could not read it (a direct search kept no thread, so the
 failed run and its code were never read), tried again after a fixed 3 and 10 seconds against a

@@ -223,7 +223,7 @@ def test_http_failures_are_safe_and_not_empty_success(status):
     assert failed.value.provider_status == status
     assert "provider-private" not in str(failed.value)
     assert client.post.call_count == 1
-    # The failure states its typed facts for the one provider-condition policy (1.0.153):
+    # The failure states its typed facts for the one provider-condition policy (1.0.162):
     # the status and the wait the provider asked for, never its text.
     assert failed.value.retry_after_seconds == 120
     assert failed.value.provider_condition_facts == {
@@ -232,7 +232,7 @@ def test_http_failures_are_safe_and_not_empty_success(status):
 
 
 def test_a_limit_is_raised_with_its_wait_cancellation_and_malformed_response():
-    """Version 1.0.153: Web IQ no longer makes a limited search again itself.
+    """Version 1.0.162: Web IQ no longer makes a limited search again itself.
 
     Before, a 429 or 503 that asked for at most two seconds was made again here once, and a
     longer wait was dropped. The wait is the provider-condition policy's: the failure is
@@ -332,7 +332,7 @@ PRIVATE = "PRIVATE provider text"
 @pytest.mark.parametrize("answers,phases,code", [
     # Every request answered with a refusal: none ran.
     ([response({}, 400)], ["definition", "not_started"], "provider_http_error"),
-    # A limit is one answered refusal (from 1.0.153 the search is not made again here).
+    # A limit is one answered refusal (from 1.0.162 the search is not made again here).
     ([response({}, 429, {"Retry-After": "0"})], ["definition", "not_started"], "provider_http_error"),
     # A request never answered may still run: the invocation stays open.
     ([requests.Timeout(PRIVATE)], ["definition"], "provider_timeout"),

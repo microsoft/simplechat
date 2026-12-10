@@ -4,11 +4,12 @@ title: "Calculate across selected files"
 description: "Match and calculate complete CSV or Excel records without confusing data with document layout."
 section: "Guides"
 audience: user
-version: "0.261.437"
+version: "1.0.161"
 ---
 
 Implemented in version: **0.261.437**, tracked in
-`application/single_app/config.py`.
+`application/single_app/config.py`. Follow-up figures and missing rules updated in
+version **1.0.161**.
 
 ## Select the related data and name the relationship
 
@@ -55,6 +56,13 @@ accessibility compliance.
 For an explicitly related follow-up, such as “use the same files to explain the
 unmatched items,” the server rechecks the intended file references. A new explicit
 selection takes precedence. Suggested files are not an exhaustive workspace list.
+
+## Follow-up questions keep earlier figures
+
+When a later question calculates over the same files, it keeps the figures an earlier
+answer reported. A baseline total stays the same unless you ask for a different one. If a
+calculation needs a business rule the files do not define, such as a materiality threshold,
+the answer says which rule is missing and still calculates everything else.
 
 ## Check the result before relying on it
 

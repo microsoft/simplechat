@@ -486,7 +486,7 @@ def _failure_site(error):
 def _failed_result(summary, error, replan_hint=None):
     # A failed provider run says why in its own record, as a code the error carries beside
     # its sentence: a request limit or a refused request is typed by the one
-    # provider-condition policy (from 1.0.153). Any other error is typed as before.
+    # provider-condition policy (from 1.0.162). Any other error is typed as before.
     failure = (
         (provider_run_condition_of(error) or failure_from_exception(error))
         if isinstance(error, Exception) else build_failure()
@@ -1683,7 +1683,7 @@ def _web_search_failure(run):
     """An application-owned failure for a web search run, from its structured facts only.
 
     Typed by the one provider-condition policy (``provider_condition_of_run``, from
-    1.0.153), as a search classic chat makes directly is: an HTTP status, a timeout, a lost
+    1.0.162), as a search classic chat makes directly is: an HTTP status, a timeout, a lost
     connection, then the provider's own code for why its run ended (from 1.0.2). A limit
     passes and the step waits for it, by the wait the provider asked for when it named one;
     a refused request is the same request the next time, so the plan is revised. Any other

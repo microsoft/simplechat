@@ -109,7 +109,7 @@ class ChatReasoningRuntimeTests(unittest.TestCase):
                 'call_after_provider_wait_with_notice', 'PROVIDER_WAIT_CANCELLED', 'provider_wait_failure',
             )
         })
-        # The answer made without streaming waits by the same policy (1.0.153), under the
+        # The answer made without streaming waits by the same policy (1.0.162), under the
         # name the route imports the model call's loop by, and records each wait as a thought.
         provider_conditions = importlib.import_module('functions_provider_conditions')
         self.namespace.update(
@@ -270,7 +270,7 @@ class ChatReasoningRuntimeTests(unittest.TestCase):
                     if isinstance(error, RateLimitError):
                         # Classic chat waits out a limit and makes the same request again
                         # (1.0.98), while the waits fit in the budget: three waits of a minute
-                        # (1.0.128). The answer made without streaming does the same (1.0.153).
+                        # (1.0.128). The answer made without streaming does the same (1.0.162).
                         self.assertEqual(self.create.call_count, 4)
                         self.assertEqual(waits, [60, 60, 60])
                         first, *others = [call.kwargs for call in self.create.call_args_list]

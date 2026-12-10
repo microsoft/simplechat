@@ -2,7 +2,7 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.48
+Version: 1.0.145
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
 instance refusal retired in 1.0.48
 
@@ -185,7 +185,8 @@ def test_a_plan_over_its_budget_is_told_the_counts(runtime):
     assert first != second, "a plan that came back smaller is a new finding, so planning goes on"
     schema = _read("application", "single_app", "functions_orchestration_schema.py")
     assert schema.count("'steps_in_the_plan': len(raw_steps)") == 1
-    assert schema.count("'documents_the_step_names'") == 2
+    # From 1.0.158 a step over its document limit is told the names too.
+    assert schema.count("'documents_the_step_names'") == 3
 
 
 def test_an_expression_that_names_an_undefined_field_says_which(runtime):
@@ -456,7 +457,10 @@ def test_a_revised_plan_is_told_what_its_earlier_results_are(runtime):
     editing = _read("application", "single_app", "functions_orchestration_plan_editing.py")
     assert "planner_context['retained_result_details'] = facts.get('details') or {}" in editing
     route = _read("application", "single_app", "route_backend_orchestration.py")
-    assert route.count("result_alias_facts=_result_alias_facts(conversation_id, user_id),") == 2
+    # The plan revision after a failed attempt (_revise_failed_plan), the person's revision of a
+    # plan (orchestration_revise_plan) and, from 1.0.145, the planner's decision about a gap an
+    # answer states (_decide_gap).
+    assert route.count("result_alias_facts=_result_alias_facts(conversation_id, user_id),") == 3
 
 
 def test_an_input_whose_producer_is_not_found_says_what_it_named():

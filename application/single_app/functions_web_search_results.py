@@ -6,9 +6,9 @@ read what it returned: they replace Foundry's citation placeholders with links t
 sources they annotate, and they describe a provider failure by its type and HTTP status
 without keeping any provider text. Both ordinary chat and orchestration use them.
 
-Version: 1.0.153
+Version: 1.0.162
 Run status, incomplete reason, run read state and cause types in a failure's facts: 1.0.89
-The typed cause of a search that gave up, for the reply model and for the reply's note: 1.0.153
+The typed cause of a search that gave up, for the reply model and for the reply's note: 1.0.162
 """
 
 import asyncio
@@ -141,7 +141,7 @@ def web_search_unavailable_message(cause, *, attempts=1, waited_seconds=0):
     """The fact given to the reply model when a web search gave up, with its typed cause.
 
     ``cause`` is the provider-condition policy's (``provider_cause``): its code and this
-    application's sentence for it. No provider text is passed on (from 1.0.153; before, the
+    application's sentence for it. No provider text is passed on (from 1.0.162; before, the
     error's own text was, with a request to say the search "encountered an error").
     """
     fact = {

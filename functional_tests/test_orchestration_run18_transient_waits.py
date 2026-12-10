@@ -207,7 +207,7 @@ def test_the_planner_waits_out_a_rate_limit_once_and_calls_again(harness, monkey
     outage = Mock(side_effect=[_rate_limit(status=503), (json.dumps(plan), usage)])
     monkeypatch.setattr(planner, "_call_planner", outage)
     plan_request()
-    # An outage that named no wait waits two seconds first (the one policy, 1.0.153; 1.5 before).
+    # An outage that named no wait waits two seconds first (the one policy, 1.0.162; 1.5 before).
     assert outage.call_count == 2 and waits == [20, 60, 60, 60, 2]
 
 

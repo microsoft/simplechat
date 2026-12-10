@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** One provider-condition policy for every outside call
-- **Version:** 1.0.153
+- **Version:** 1.0.162
 - **Issue:** In beta run 21 (2026-12-09, 14:38–14:41 UTC) the web search provider was over its request limit for about three minutes. Four classic chat web searches (W-02, W-03, W-08 t2, W-10) met it, and each failed:
   - Each search logged `AgentInvokeException` with no provider status, no provider code and `provider_run_read: unknown`.
   - Each tried again after a fixed 3 seconds and then 10 seconds (`WEB_SEARCH_RETRY_WAIT_SECONDS`), so all three tries fell inside the limit.
@@ -101,7 +101,7 @@
 
 - New: `functional_tests/test_run21_provider_condition_policy.py`, 15 tests. It runs the real web search adapter, the shared Foundry wrapper and the pinned Semantic Kernel SDK against fake Azure operations and a virtual clock.
 - Updated for the one policy: `test_web_iq_provider.py`, `test_orchestration_run12_findings.py`, `test_orchestration_single_contract_parity.py`, `test_orchestration_deep_research.py`, `test_foundry_orchestration_polling_budget.py`, `test_chat_reasoning_runtime.py`, `test_web_search_failure_handling.py`, plus the wait patches in the run 18 and run 20 wait tests, `test_orchestration_conversation_context.py` and `test_task_completeness_runtime.py`.
-- The Cosmos boundary inventory digests for `route_backend_chats.py` and `foundry_agent_runtime.py` were refreshed. `chat_api`, `chat_stream_api` and `generate` changed bodies but not their SDK operations, and got a 1.0.153 review sentence.
+- The Cosmos boundary inventory digests for `route_backend_chats.py` and `foundry_agent_runtime.py` were refreshed. `chat_api`, `chat_stream_api` and `generate` changed bodies but not their SDK operations, and got a 1.0.162 review sentence. After Development (1.0.161) was merged in, these three owners also carry a merge review: the 1.0.159 and 1.0.160 changes in the same bodies add no Cosmos call either.
 
 ### Impact
 
@@ -115,7 +115,7 @@
 
 The failure shape comes from the run's telemetry: the `[WEB_SEARCH] A web search failed and is being made again.` and `A web search did not return results.` records with their `sc_` fields, 14:38:31 to 14:41:13 UTC. The replay makes the provider fail every run as it did then (`status: failed`, `last_error.code: rate_limit_exceeded`, about 6 s per attempt). The same replay ran on unchanged Development (1.0.142) and on this change.
 
-| | Before (Development 1.0.142) | After (1.0.153) |
+| | Before (Development 1.0.142) | After (1.0.162) |
 |---|---|---|
 | Error | `AgentInvokeException` | `AgentInvokeException` |
 | `provider_run_error` attached | no | `{code: rate_limit_exceeded, status: failed}` |

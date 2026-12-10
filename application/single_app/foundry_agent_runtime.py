@@ -105,7 +105,7 @@ class FoundryAgentInvocationError(RuntimeError):
     """Raised when the Foundry agent invocation cannot be completed.
 
     ``status_code`` and ``retry_after_seconds`` are the HTTP status and the wait the service
-    asked for, when the failure was its HTTP answer (from 1.0.153): the provider-condition
+    asked for, when the failure was its HTTP answer (from 1.0.162): the provider-condition
     policy reads them as values, never from the message.
     """
 
@@ -811,7 +811,7 @@ async def _execute_foundry_agent(
             "metadata": {k: str(v) for k, v in metadata.items() if v is not None},
         }
         # Every invocation keeps its own thread from before the first provider response
-        # (from 1.0.153; before, only one under delegation, capture or execution control).
+        # (from 1.0.162; before, only one under delegation, capture or execution control).
         # A run that fails is then read by this thread's id for the provider's own code, and
         # the thread is deleted whether the invoke yields, fails or is cancelled. A web
         # search made directly by classic chat kept no thread, so its failed run could not

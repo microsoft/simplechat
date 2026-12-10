@@ -2,8 +2,8 @@
 # test_web_search_failure_handling.py
 """
 Functional test for Web Search Failure Graceful Handling.
-Version: 1.0.153
-Implemented in: 0.236.014; the typed cause in 1.0.153
+Version: 1.0.162
+Implemented in: 0.236.014; the typed cause in 1.0.162
 
 This test ensures that when web search fails, the system properly injects
 a system message telling the model the search returned nothing and why, so it does
@@ -71,7 +71,7 @@ def test_failure_message_injection_patterns():
             content = f.read()
         
         # Check for key patterns that indicate proper failure handling
-        # From 1.0.153 the reply model is given a typed fact with this application's sentence
+        # From 1.0.162 the reply model is given a typed fact with this application's sentence
         # for the cause (web_search_unavailable_message), and the server appends that cause
         # to the reply (note_web_search_unavailable); the provider's text is no longer passed
         # on with a request to say the search "encountered an error".

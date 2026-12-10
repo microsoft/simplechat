@@ -16,7 +16,7 @@ from content_screening.contracts import DocumentHeldError, ScreeningConflictErro
 from functions_document_status import is_document_processing_complete, is_document_processing_failure
 from agent_execution_context import AgentExecutionCancelled, DelegationBudget
 from action_credential_contracts import ActionCredentialsRequired
-from agent_delegation_runtime import AgentExecution, conversation_usage_workspace, delegation_citations, delegation_usage, legacy_group_chat_usage, prepare_agent_execution
+from agent_delegation_runtime import AgentExecution, conversation_usage_workspace, delegation_citations, delegation_usage, legacy_group_chat_usage, prepare_agent_execution, reply_end_facts
 from runtime_usage import exception_outcome
 from semantic_kernel import Kernel
 from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, UserInputRequired, find_agent_interaction
@@ -68,7 +68,11 @@ from model_endpoint_clients import (
     resolve_model_stream_read_timeout_seconds,
     resolve_stream_disconnect_grace_seconds,
 )
-from functions_model_capabilities import ModelTokenBudgetError
+from functions_model_capabilities import (
+    ModelTokenBudgetError,
+    is_reasoning_model,
+    lowest_reasoning_effort,
+)
 from functions_model_persona import (
     bound_model_persona,
     bound_model_persona_metadata,
@@ -5055,37 +5059,25 @@ def persist_agent_citation_artifacts(
         return _strip_agent_citation_artifact_refs(compact_citations)
 
 
-def _load_user_message_response_context(
-    conversation_id,
-    user_message_id,
+def _user_message_response_context(
+    stored_user_message,
     fallback_thread_id=None,
     fallback_previous_thread_id=None,
 ):
-    """Return user/thread metadata for assistant-style responses."""
+    """Return user/thread metadata for assistant-style responses from a stored user message.
+
+    ``stored_user_message`` is the user message body as Cosmos holds it: the body the
+    request just wrote whole, or the body a read or conditional write returned.
+    """
+    metadata = stored_user_message.get('metadata') or {}
+    thread_info = metadata.get('thread_info') or {}
     response_context = {
-        'user_info': None,
-        'thread_id': fallback_thread_id,
+        'user_info': metadata.get('user_info'),
+        'thread_id': thread_info.get('thread_id') or fallback_thread_id,
         'previous_thread_id': fallback_previous_thread_id,
     }
-
-    try:
-        user_message_doc = cosmos_messages_container.read_item(
-            item=user_message_id,
-            partition_key=conversation_id,
-        )
-        metadata = user_message_doc.get('metadata') or {}
-        thread_info = metadata.get('thread_info') or {}
-
-        response_context['user_info'] = metadata.get('user_info')
-        response_context['thread_id'] = thread_info.get('thread_id') or fallback_thread_id
-
-        if 'previous_thread_id' in thread_info:
-            response_context['previous_thread_id'] = thread_info.get('previous_thread_id')
-    except Exception as exc:
-        debug_print(
-            f"[THREADING] Could not load response context for user message {user_message_id}: {exc}"
-        )
-
+    if 'previous_thread_id' in thread_info:
+        response_context['previous_thread_id'] = thread_info.get('previous_thread_id')
     return response_context
 
 
@@ -5097,10 +5089,18 @@ def _initialize_assistant_response_tracking(
     retry_thread_attempt,
     is_retry,
     user_id,
+    *,
+    stored_user_message,
     assistant_message_id=None,
     settings=None,
 ):
-    """Create assistant response tracking state for both new and retry/edit flows."""
+    """Create assistant response tracking state for both new and retry/edit flows.
+
+    Every caller has just written or read the user message, so the response context
+    comes from that body instead of a second Cosmos read of the same item.
+    """
+    if not isinstance(stored_user_message, dict) or stored_user_message.get('id') != user_message_id:
+        raise ValueError('stored_user_message must be the stored body of user_message_id')
     assistant_message_id = assistant_message_id or f"{conversation_id}_assistant_{int(time.time())}_{random.randint(1000,9999)}"
     thought_tracker = ThoughtTracker(
         conversation_id=conversation_id,
@@ -5110,9 +5110,8 @@ def _initialize_assistant_response_tracking(
         settings=settings,
     )
     assistant_thread_attempt = retry_thread_attempt if is_retry and retry_thread_attempt is not None else 1
-    response_message_context = _load_user_message_response_context(
-        conversation_id=conversation_id,
-        user_message_id=user_message_id,
+    response_message_context = _user_message_response_context(
+        stored_user_message,
         fallback_thread_id=current_user_thread_id,
         fallback_previous_thread_id=previous_thread_id,
     )
@@ -16930,7 +16929,7 @@ def register_route_backend_chats(bp):
         their own words instead of showing a generic failure.
 
         Read from the error's typed facts by the one provider-condition policy (from
-        1.0.153): an HTTP 429 on the error or a cause, or the provider run's own limit
+        1.0.162): an HTTP 429 on the error or a cause, or the provider run's own limit
         code. ``error_message`` is no longer read: before, any failure whose text held
         "rate limit", "throttl" or a bare 429 was reported as throttling.
         """
@@ -17969,6 +17968,7 @@ def register_route_backend_chats(bp):
                 current_user_thread_id=current_thread_id, previous_thread_id=previous_thread_id,
                 retry_thread_attempt=data.get('retry_thread_attempt'),
                 is_retry=bool(retry_id), user_id=user_id, settings=settings,
+                stored_user_message=user_doc,
             )
             previous_attempt = bind_chat_analysis_attempt(
                 user_id, conversation_id, user_message_id, assistant_message_id,
@@ -18487,6 +18487,7 @@ def register_route_backend_chats(bp):
             retry_thread_attempt=None,
             is_retry=False,
             user_id=user_id,
+            stored_user_message=user_message_doc,
             settings=settings,
             **({'assistant_message_id': analysis_message_id} if analysis_message_id else {}),
         )
@@ -21112,6 +21113,7 @@ def register_route_backend_chats(bp):
                 retry_thread_attempt=retry_thread_attempt,
                 is_retry=is_retry,
                 user_id=user_id,
+                stored_user_message=user_message_doc,
                 settings=settings,
             )
             user_info_for_assistant = response_message_context.get('user_info')
@@ -21155,6 +21157,7 @@ def register_route_backend_chats(bp):
                             enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                             gpt_client=gpt_client,
                             gpt_model=gpt_model,
+                            gpt_reasoning_model_name=gpt_reasoning_model_name,
                             user_message_id=user_message_id,
                             fallback_user_message=user_message,
                         )
@@ -21170,6 +21173,7 @@ def register_route_backend_chats(bp):
                                 preflight_history_segments,
                                 settings.get('default_system_prompt', '').strip(),
                             ),
+                            model_name=gpt_reasoning_model_name,
                         )
                     except Exception as assessment_error:
                         debug_print(
@@ -21394,15 +21398,17 @@ def register_route_backend_chats(bp):
                                 try:
                                     # The summary reads only earlier user and assistant text, so
                                     # only this request's input reads guard the model call.
-                                    summary_response_search = guard_model_callable(
-                                        gpt_client.chat.completions.create, (), user_id,
-                                    )(
+                                    summary_response_search = create_auxiliary_completion(
+                                        guard_model_callable(
+                                            gpt_client.chat.completions.create, (), user_id,
+                                        ),
                                         model=gpt_model,
+                                        model_name=gpt_reasoning_model_name,
                                         messages=[
                                             {"role": "system", "content": "Summarize recent conversation context for search query rewriting."},
                                             {"role": "user", "content": summary_prompt_search},
                                         ],
-                                        max_tokens=100 # Keep summary short
+                                        output_tokens=100,
                                     )
                                     summary_for_search = summary_response_search.choices[0].message.content.strip()
                                     if summary_for_search:
@@ -22587,6 +22593,7 @@ def register_route_backend_chats(bp):
                     enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                     gpt_client=gpt_client,
                     gpt_model=gpt_model,
+                    gpt_reasoning_model_name=gpt_reasoning_model_name,
                     user_message_id=user_message_id,
                     fallback_user_message=user_message,
                     include_assistant_citation_context=(
@@ -23246,6 +23253,11 @@ def register_route_backend_chats(bp):
                         user_id=user_id, settings=settings, conversation_id=conversation_id,
                         budget=delegation_budget, prevent_replay=True,
                         usage_workspace=conversation_usage_workspace(conversation_item),
+                        # The agent's own document search is run for the turn's request when the
+                        # chat's search gave the agent no documents (from 1.0.160).
+                        knowledge_result_count=len(search_results or []),
+                        turn_request=user_message,
+                        turn_citations=agent_citations_list,
                     )
                     agent_deployment_name = getattr(selected_agent, 'deployment_name', None) or gpt_model
                     thought_tracker.add_thought('agent_tool_call', f"Sending to agent '{getattr(selected_agent, 'display_name', getattr(selected_agent, 'name', 'unknown'))}'")
@@ -23727,7 +23739,7 @@ def register_route_backend_chats(bp):
                             gpt_client.chat.completions.create, api_params, gpt_reasoning_model_name,
                         )
 
-                # The same wait every model call makes (from 1.0.153; the streamed answer
+                # The same wait every model call makes (from 1.0.162; the streamed answer
                 # from 1.0.98): a limit or an outage waits what the provider asked, or a
                 # minute for a limit, and the call is made again while the waits fit in the
                 # budget. Before, this answer was made once and a limit ended it with
@@ -23781,7 +23793,7 @@ def register_route_backend_chats(bp):
                 if "context length" in str(e).lower():
                     return ("Sorry, the conversation history is too long even after summarization. Please start a new conversation or try a shorter message.", gpt_model, None, None, None)
                 # A provider condition that outlasted the wait is stated by its typed cause
-                # (from 1.0.153): a limit in the administrator's own words, any other in
+                # (from 1.0.162): a limit in the administrator's own words, any other in
                 # this application's sentence for it.
                 provider_failure = provider_wait_failure(e)
                 if is_rate_limit_condition(provider_failure):
@@ -24012,7 +24024,7 @@ def register_route_backend_chats(bp):
                     generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                 )
             # A web search that gave up is stated by its typed cause, written by the server
-            # (from 1.0.153): the person is told why whatever the reply model wrote.
+            # (from 1.0.162): the person is told why whatever the reply model wrote.
             ai_message = note_web_search_unavailable(ai_message, deep_research_web_search_runs)
             generated_analysis_metadata = _build_generated_analysis_metadata(
                 generated_analysis_artifacts=generated_analysis_artifacts_list,
@@ -26015,6 +26027,7 @@ def register_route_backend_chats(bp):
                     retry_thread_attempt=effective_retry_thread_attempt,
                     is_retry=is_retry,
                     user_id=user_id,
+                    stored_user_message=user_message_doc,
                     assistant_message_id=attempt_record.get('assistant_message_id') if attempt_record else None,
                     settings=settings,
                 )
@@ -26128,6 +26141,7 @@ def register_route_backend_chats(bp):
                                 enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                                 gpt_client=gpt_client,
                                 gpt_model=gpt_model,
+                                gpt_reasoning_model_name=gpt_reasoning_model_name,
                                 user_message_id=user_message_id,
                                 fallback_user_message=user_message,
                             )
@@ -26143,6 +26157,7 @@ def register_route_backend_chats(bp):
                                     preflight_history_segments,
                                     settings.get('default_system_prompt', '').strip(),
                                 ),
+                                model_name=gpt_reasoning_model_name,
                             )
                         except Exception as assessment_error:
                             debug_print(
@@ -27307,6 +27322,7 @@ def register_route_backend_chats(bp):
                         enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                         gpt_client=gpt_client,
                         gpt_model=gpt_model,
+                        gpt_reasoning_model_name=gpt_reasoning_model_name,
                         user_message_id=user_message_id,
                         fallback_user_message=user_message,
                         include_assistant_citation_context=(
@@ -27984,6 +28000,11 @@ def register_route_backend_chats(bp):
                             ),
                             owed_file_format=requested_streamed_file_format or None,
                             knowledge_result_count=len(search_results or []),
+                            # The turn's request, for the agent's own document search when the
+                            # chat's search gave it no documents, and what the turn gathered
+                            # before the agent ran, kept with a question it asks (from 1.0.160).
+                            turn_request=user_message,
+                            turn_citations=agent_citations_list,
                         )
                         # Stream from agent using invoke_stream
                         yield emit_thought('agent_tool_call', f"Sending to agent '{agent_display_name_used or agent_name_used}'")
@@ -28201,13 +28222,18 @@ def register_route_backend_chats(bp):
                             # An agent that ends without writing anything is not saved as an empty,
                             # completed answer (from 0.261.549; one did in a test run, after a
                             # successful tool call). The reply says so. The agent is not invoked
-                            # again here: that would run its tools a second time.
+                            # again here: that would run its tools a second time. The record says
+                            # how the model's last response ended (from 1.0.160).
                             log_event(
                                 "[STREAMING] Agent stream returned no assistant content.",
                                 extra={
                                     "conversation_id": conversation_id,
                                     "agent_name": agent_name_used,
                                     "retried": agent_retry_plan is not None,
+                                    **reply_end_facts(
+                                        usage=getattr(selected_agent, 'last_usage', None) or {},
+                                        reason=getattr(selected_agent, 'last_finish_reason', None),
+                                    ),
                                 },
                                 level=logging.WARNING,
                             )
@@ -28788,7 +28814,7 @@ def register_route_backend_chats(bp):
                             generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                         )
                     # A web search that gave up is stated by its typed cause, written by the
-                    # server (from 1.0.153): the person is told why whatever the model wrote.
+                    # server (from 1.0.162): the person is told why whatever the model wrote.
                     accumulated_content = note_web_search_unavailable(
                         accumulated_content, deep_research_web_search_runs,
                     )
@@ -29106,7 +29132,7 @@ def register_route_backend_chats(bp):
                     # letting it look like an unexplained stream failure.
                     stream_rate_limited = is_rate_limit_error(error_msg, e)
                     # An outage of the model provider that outlasted the wait is stated by
-                    # its typed cause too (from 1.0.153); any other failure keeps the
+                    # its typed cause too (from 1.0.162); any other failure keeps the
                     # generic message.
                     stream_model_outage = None if stream_rate_limited else provider_wait_failure(e)
                     stream_failure_message = (
@@ -31376,7 +31402,43 @@ def build_history_only_assessment_messages(history_segments, default_system_prom
     return assessment_messages
 
 
-def assess_history_only_answerability(gpt_client, gpt_model, conversation_history_for_api):
+# Hidden reasoning is spent from max_completion_tokens before any visible text, so a
+# reasoning model gets this much room on top of the short output an auxiliary call needs.
+AUXILIARY_REASONING_TOKEN_ALLOWANCE = 2048
+
+
+def create_auxiliary_completion(
+    create_callable,
+    *,
+    model,
+    model_name,
+    messages,
+    output_tokens,
+    temperature=None,
+):
+    """Make one short model call beside the answer, such as a summary or a check.
+
+    ``model`` is the deployment sent to the endpoint; ``model_name`` is the canonical
+    model name the capability lookup reads. A reasoning model rejects ``max_tokens`` and
+    any non-default ``temperature``, so it gets ``max_completion_tokens`` with room for
+    hidden reasoning and the lowest reasoning effort its policy accepts. Other models get
+    ``max_tokens`` and the requested temperature.
+    """
+    params = {'model': model, 'messages': messages}
+    if not is_reasoning_model(model_name):
+        params['max_tokens'] = output_tokens
+        if temperature is not None:
+            params['temperature'] = temperature
+        return create_callable(**params)
+    params['max_completion_tokens'] = output_tokens + AUXILIARY_REASONING_TOKEN_ALLOWANCE
+    effort = lowest_reasoning_effort(model_name)
+    if effort is not None:
+        params['reasoning_effort'] = effort
+    response, _resolution = create_completion_with_reasoning(create_callable, params, model_name)
+    return response
+
+
+def assess_history_only_answerability(gpt_client, gpt_model, conversation_history_for_api, *, model_name):
     """Return whether the current question can be answered from existing conversation grounding alone."""
     assessment_prompt = (
         "You are evaluating whether the latest user question can be answered using only the "
@@ -31404,12 +31466,12 @@ def assess_history_only_answerability(gpt_client, gpt_model, conversation_histor
         timeout_seconds=AUXILIARY_MODEL_CALL_TIMEOUT_SECONDS,
         max_retries=0,
     )
-    assessment_response = guard_model_callable(
-        bounded_create, conversation_history_for_api,
-    )(
+    assessment_response = create_auxiliary_completion(
+        guard_model_callable(bounded_create, conversation_history_for_api),
         model=gpt_model,
+        model_name=model_name,
         messages=assessment_messages,
-        max_tokens=180,
+        output_tokens=180,
         temperature=0,
     )
     response_text = str(assessment_response.choices[0].message.content or '').strip()
@@ -31686,8 +31748,14 @@ def build_conversation_history_segments(
     user_message_id=None,
     fallback_user_message="",
     include_assistant_citation_context=True,
+    gpt_reasoning_model_name=None,
 ):
-    """Build shared conversation history segments for chat completions."""
+    """Build shared conversation history segments for chat completions.
+
+    ``gpt_reasoning_model_name`` is the canonical model name for the older-history
+    summary's capability lookup; without one, the deployment name stands for it, as it
+    does when the chat route resolves a model record without ``modelName``.
+    """
     target = next((message for message in all_messages if message.get('id') == user_message_id), None)
     retry_history = bool(target and any((target.get('metadata') or {}).get(key) for key in ('response_attempt', 'retried', 'edited')))
     if retry_history:
@@ -31786,31 +31854,14 @@ def build_conversation_history_segments(
                     {"role": "system", "content": "Summarize older conversation context for future chat turns."},
                     {"role": "user", "content": summary_prompt_older},
                 ]
-                model_lower = str(gpt_model or "").strip().lower()
-                is_reasoning_summary_model = any(
-                    model_lower.startswith(prefix) or f"-{prefix}" in model_lower
-                    for prefix in ("gpt-5", "o1", "o3", "o4")
+                summary_response_older = create_auxiliary_completion(
+                    summary_callable,
+                    model=gpt_model,
+                    model_name=gpt_reasoning_model_name or gpt_model,
+                    messages=summary_messages,
+                    output_tokens=150,
+                    temperature=0.3,
                 )
-                if is_reasoning_summary_model:
-                    summary_response_older = summary_callable(
-                        model=gpt_model,
-                        messages=summary_messages,
-                        max_completion_tokens=400,
-                    )
-                else:
-                    try:
-                        summary_response_older = summary_callable(
-                            model=gpt_model,
-                            messages=summary_messages,
-                            max_tokens=150,
-                            temperature=0.3,
-                        )
-                    except Exception:
-                        summary_response_older = summary_callable(
-                            model=gpt_model,
-                            messages=summary_messages,
-                            max_completion_tokens=400,
-                        )
                 summary_of_older = summary_response_older.choices[0].message.content.strip()
                 summary_usage = _history_summary_usage(summary_response_older, gpt_model)
                 debug_print(f"Generated summary: {summary_of_older}")
@@ -32304,7 +32355,7 @@ def perform_research_web_searches(
 
     ``provider_wait`` (a ``TurnProviderWait``) is what the searches classic chat makes
     directly share when a provider condition makes one wait: one budget for the turn, the
-    page's notice and the turn's cancellation (from 1.0.153). Searches inside an
+    page's notice and the turn's cancellation (from 1.0.162). Searches inside an
     orchestration step have none: the step's own retry waits.
     """
     if invocation_capture is None and _execution_control is None and provider_wait is None:
@@ -32660,7 +32711,7 @@ def perform_web_search(
 
     A search that meets a provider condition (a request limit, an outage, a timeout) is
     handled by the one provider-condition policy (``functions_provider_conditions``, from
-    1.0.153). Made directly by classic chat, it waits here by that policy's rule, within
+    1.0.162). Made directly by classic chat, it waits here by that policy's rule, within
     the budget the turn's searches share (``provider_wait``, a ``TurnProviderWait``), and
     when it gives up its run record carries the typed ``cause`` the reply states. Made
     inside an orchestration step it is that step's single captured invocation: the step's
@@ -32856,7 +32907,7 @@ def perform_web_search(
                     "provider_run_read": provider_run_read if isinstance(provider_run_read, str) else None,
                     "cause_types": ">".join(cause_names) or None,
                     # The condition the policy typed, the cause the reply states, and how
-                    # long this search waited before it gave up (from 1.0.153).
+                    # long this search waited before it gave up (from 1.0.162).
                     "failure_code": (gave_up or {}).get('failure_code'),
                     "cause_code": ((gave_up or {}).get('cause') or {}).get('code'),
                     "search_attempts": (gave_up or {}).get('attempts'),
@@ -32987,7 +33038,7 @@ def perform_web_search(
             invocation_kwargs["_execution_control"] = _execution_control
         # A web search reads and changes nothing, so a search that met a provider condition
         # is made again. Whether, and after how long, is the one provider-condition policy's
-        # to say (from 1.0.153): the wait the provider asked for, a minute for a request
+        # to say (from 1.0.162): the wait the provider asked for, a minute for a request
         # limit, a doubling wait for an outage, one short wait for a timeout or a failure
         # the provider did not explain, while the waits fit in the budget the turn's
         # searches share. A request the provider refused is not made again. Before, a
