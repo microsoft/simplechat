@@ -1122,7 +1122,7 @@ def _remember_analysis_history_contexts(messages):
 
 
 # The conversations a hand-over's proof or a planner's decision has confirmed, by conversation
-# and user, while one runs (``_confirming_conversation_reads``; from 1.0.163).
+# and user, while one runs (``_confirming_conversation_reads``; from 1.0.165).
 _CONVERSATION_CONFIRMATIONS = ContextVar('orchestration_conversation_confirmations', default=None)
 
 
@@ -2666,7 +2666,7 @@ def _step_findings(record, steps, turn_ledger, authorize):
 
 
 # The parts of a revision's build before the planner is called, as its log names them
-# (from 1.0.163): run 21's builds took 8 to 20 seconds and its telemetry could not divide them.
+# (from 1.0.165): run 21's builds took 8 to 20 seconds and its telemetry could not divide them.
 _BUILD_PHASES = ('inputs', 'plan_inputs', 'memory', 'sources', 'catalogs', 'planner_context')
 
 
@@ -3190,7 +3190,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
     if not reactive_loop_enabled(settings):
         return False
     # Every check of the hand-over that only reads accepts the conversation's authorization
-    # from the last second (functions_orchestration_confirmation; from 1.0.163).
+    # from the last second (functions_orchestration_confirmation; from 1.0.165).
     authorize = Confirmation(lambda: _authorize_context_conversation(conversation_id, user_id))
     record, recovery = None, None
     entered_at = time.monotonic()

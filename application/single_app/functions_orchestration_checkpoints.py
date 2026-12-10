@@ -630,7 +630,7 @@ class CheckpointStore:
             'turn_id': turn_id, 'schema_version': CHECKPOINT_VERSION,
         }
         self.authorize = authorize
-        # The check before a write (from 1.0.163). An attempt's ``authorize`` may accept a
+        # The check before a write (from 1.0.165). An attempt's ``authorize`` may accept a
         # confirmation of the last second (``ExecutionLease.confirmed``); a write is checked by
         # a read made now (``ExecutionLease.read``). Without one, writes use ``authorize``.
         self.authorize_write = authorize if authorize_write is None else authorize_write

@@ -201,7 +201,7 @@ sign-in, as it does for classic chat.
 Within a running plan, a check of the plan's own progress that only reads (its saved
 step checkpoints, whether it was cancelled) accepts the plan's confirmation of the
 conversation and its run from the last second, and every check before a write reads
-them again (since **1.0.163**). So a deleted conversation, a cancelled plan or another
+them again (since **1.0.165**). So a deleted conversation, a cancelled plan or another
 owner is seen within a second by those checks, and nothing is saved on a
 confirmation. Each read of a saved result still checks the conversation and its run
 at once.

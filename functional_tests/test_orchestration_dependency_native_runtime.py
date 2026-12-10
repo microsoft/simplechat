@@ -1,10 +1,16 @@
 # test_orchestration_dependency_native_runtime.py
 """Native data-only services through the real dependency compiler and executor.
 
-Version: 0.261.127
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Native jobs, readers, retained results and runtime execute with isolated external I/O.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from copy import deepcopy
 from dataclasses import replace

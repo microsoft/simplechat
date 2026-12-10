@@ -1479,7 +1479,7 @@ class ExecutionLease:
 
     def confirmed(self):
         """The run as this attempt last confirmed it, if that was less than
-        ``CONFIRMATION_SECONDS`` ago; otherwise read now (from 1.0.163).
+        ``CONFIRMATION_SECONDS`` ago; otherwise read now (from 1.0.165).
 
         For the checks that only read: whether the attempt may go on reading its run's
         checkpoints and results. In runs 20 and 21 each such check read the conversation and
@@ -2220,7 +2220,7 @@ def prepare_retry(
     # Fence the steps partition first. If the later parent CAS loses, the old
     # attempt remains safely fenced and the winning successor is authoritative.
     # The checks before these writes read the conversation now, also when ``authorize``
-    # accepts a confirmation for the proof above (from 1.0.163).
+    # accepts a confirmation for the proof above (from 1.0.165).
     authorize_now = read_now(authorize)
     checkpoint_store(record, authorize, authorize_write=authorize_now).fence(
         allow_missing=bool(record.get('inherited_checkpoints')),

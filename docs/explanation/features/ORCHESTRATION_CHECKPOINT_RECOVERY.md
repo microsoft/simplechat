@@ -1,11 +1,11 @@
 # Orchestration Checkpoint Recovery
 
-**Version: 1.0.163**
+**Version: 1.0.165**
 
 Implemented in version: **0.261.105**, recorded in
 `application/single_app/config.py`.
 
-A lease's checks that only read accept a confirmation of the last second: **1.0.163** (see
+A lease's checks that only read accept a confirmation of the last second: **1.0.165** (see
 [Checks that only read](#checks-that-only-read)).
 
 Partial-producer recovery implemented in version: **0.261.309**. A manual retry
@@ -923,7 +923,7 @@ is why uncertain agent/action retries require confirmation.
 ### Checks that only read
 
 An attempt checks that its conversation is still the person's and that its run is
-still its own before nearly every read of its checkpoints. Until 1.0.163 each
+still its own before nearly every read of its checkpoints. Until 1.0.165 each
 check read the conversation and the run again. In runs 20 and 21 those reads were
 about two thirds of all the server's Cosmos calls, and a hand-over and the
 planner's context build waited behind them.

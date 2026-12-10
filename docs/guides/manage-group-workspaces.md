@@ -104,7 +104,9 @@ sources remain restricted and cannot be selected for chat. From version
 **0.261.159**, a held document's details explain the hold and offer only the
 cleanup the group allows, such as **Delete** for a document your group owns
 whose scan was rejected or failed; chat, download, tagging, editing and sharing
-wait until a reviewer resolves the hold in Content review. On narrow screens,
+wait until a reviewer resolves the hold in Content review. (Content Screening
+is withheld from 1.0: upgrading released every held document, so no document is
+held in 1.0.) On narrow screens,
 use **Filters** and the details toggle to open the same controls in dialogs.
 
 Select eligible documents and choose **Chat** to start a new conversation with

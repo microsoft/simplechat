@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** A retry's hand-over and its reuse of saved steps waited behind thousands of reads of the same two records
-- **Version:** 1.0.163
+- **Version:** 1.0.165
 - **Issue:** In run 21, three held answers (OIG-11 t1, FAA-02 t1, TRE-14 t5) were delivered by a second attempt. Preparing and starting that attempt took 15.7 to 87.0 seconds, and its reuse of the first attempt's steps took 19.5 to 118.3 seconds, although a reused step does no new work. The planner's context build before a plan revision took 8.1 to 19.7 seconds. From 1.0.145 that build runs while the answer step waits, for every answer that states a gap.
 - **Root cause:** Before nearly every read of its checkpoints and results, an attempt checked that its conversation was still the person's and that its run was still its own. Each check read the conversation and the run again, however recently the same check had read them.
   - `ExecutionLease.read` read both. It was called 400 to 900 times an attempt: by the checkpoint store before each document, by the result store before and after each item, by the cancellation probe, by `before_step`, `begin_step`, `commit` and the proofs of retained work.
@@ -37,7 +37,7 @@
   - `_decide_gap` and `_revise_failed_plan` log how long each part of the planner's context build took: `build_inputs_ms` (identity, conversation history, ledger, result facts), `build_plan_inputs_ms`, `build_memory_ms`, `build_sources_ms`, `build_catalogs_ms` and `build_planner_context_ms`. A part the build did not reach is logged as empty.
 - `application/single_app/functions_orchestration_plan_editing.py`
   - `build_plan_edit_outcome(..., phase_seconds=None)` records the durations of its parts before the planner is called.
-- `application/single_app/config.py`: version 1.0.163.
+- `application/single_app/config.py`: version 1.0.165.
 
 ### The rule
 

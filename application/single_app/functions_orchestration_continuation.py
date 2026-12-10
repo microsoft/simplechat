@@ -349,7 +349,7 @@ class ContinuationExecutionLease(ExecutionLease):
 
     def _require_owned(self, record):
         # The lease's ownership rule, which both a read made now and a confirmation pass
-        # (from 1.0.163): a record this continuation does not own is never kept as a
+        # (from 1.0.165): a record this continuation does not own is never kept as a
         # confirmation, and a kept one is held to the same rule each time it is accepted.
         record = super()._require_owned(record)
         _saved_v2(record)

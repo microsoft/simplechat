@@ -557,7 +557,7 @@ def build_plan_edit_outcome(
 
     ``phase_seconds``, a dict, receives how long each part of the build took before the
     planner is called (``plan_inputs``, ``memory``, ``sources``, ``catalogs``,
-    ``planner_context``), for the caller's log (from 1.0.163). When it holds ``started``,
+    ``planner_context``), for the caller's log (from 1.0.165). When it holds ``started``,
     the monotonic time at which the caller began reading this call's inputs, it also
     receives ``inputs``: the time until this call started.
     """

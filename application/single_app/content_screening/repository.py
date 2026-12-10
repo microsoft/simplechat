@@ -16,6 +16,7 @@ from itertools import islice
 from azure.core import MatchConditions
 from azure.core.exceptions import ResourceNotFoundError
 
+from content_screening import contracts as screening_contracts
 from content_screening.contracts import (
     AVAILABLE_STATES,
     SCREENING_FIELD,
@@ -210,6 +211,9 @@ class ScreeningRepository:
     @property
     def container(self):
         if self._container is None:
+            if not screening_contracts.screening_active():
+                # Withheld: screening's container is neither created nor read.
+                raise screening_contracts.ScreeningUnavailableError()
             configuration = importlib.import_module("config")
             self._container = getattr(configuration, "cosmos_content_screening_container", None)
         if self._container is None:
@@ -456,6 +460,10 @@ def preserve_screening_on_transfer(document, *, operation, previous_document=Non
     result = copy.deepcopy(document)
     if operation not in {"restore", "migration"}:
         raise ScreeningValidationError("The screening transfer operation is invalid.")
+    if not screening_contracts.screening_active():
+        # Withheld: a restored or migrated record never brings back a hold.
+        result.pop(SCREENING_FIELD, None)
+        return result
     if result.get("kind") in {"job", "work_item"} and result.get("partition_key"):
         result.update({
             "status": "incomplete", "lease": None, "dependency_validation_required": True,
