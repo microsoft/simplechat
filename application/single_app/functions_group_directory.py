@@ -74,7 +74,6 @@ from functions_group import (
     GROUP_WRITE_CONFLICT_CODE,
     GROUP_WRITE_CONFLICT_MESSAGE,
     GroupDocumentWriteConflict,
-    get_user_role_in_group,
     update_group_document_with_etag_guard,
 )
 from functions_group_directory_policy import (
@@ -89,6 +88,7 @@ from functions_workspace_branding import (
     get_workspace_logo_metadata,
     normalize_workspace_hero_color,
 )
+import functions_workspace_membership as workspace_membership
 
 
 GROUP_DIRECTORY_VIEWS = ("all", "mine", "discover")
@@ -116,17 +116,8 @@ DIRECTORY_WHOLE_NUMBER = re.compile(r"[1-9][0-9]{0,5}")
 # entries, and the caller's id wherever it appears among the admins and document
 # managers. The owner's id is read only to decide the caller's role and is never
 # returned.
-GROUP_DIRECTORY_QUERY = (
-    "SELECT c.id, c.name, c.description, "
-    "c.owner.id AS ownerId, c.owner.displayName AS ownerDisplayName, "
-    "c.heroColor, c.logoVersion, "
-    "(IS_STRING(c.logoBase64) AND LENGTH(TRIM(c.logoBase64)) > 0) AS logoPresent, "
-    "ARRAY_LENGTH(c.users) AS memberCount, "
-    "ARRAY(SELECT VALUE u FROM u IN c.users WHERE u.userId = @user_id) AS callerUsers, "
-    "ARRAY(SELECT VALUE a FROM a IN c.admins WHERE a = @user_id) AS callerAdmins, "
-    "ARRAY(SELECT VALUE m FROM m IN c.documentManagers WHERE m = @user_id) AS callerDocumentManagers, "
-    "ARRAY(SELECT VALUE p FROM p IN c.pendingUsers WHERE p.userId = @user_id) AS callerPendingUsers "
-    f"FROM c WHERE {GROUP_DIRECTORY_TYPE_FILTER}"
+GROUP_DIRECTORY_QUERY = workspace_membership.group_directory_query(
+    GROUP_DIRECTORY_TYPE_FILTER
 )
 
 GROUP_NOT_FOUND_MESSAGE = "Group not found."
@@ -328,62 +319,32 @@ def _is_directory_group(group):
     return "type" not in group or group.get("type") == "group"
 
 
-def _is_caller_entry(entry, user_id):
-    return isinstance(entry, dict) and entry.get("userId") == user_id
-
-
-def _caller_entries(entries, user_id):
-    if not isinstance(entries, list):
-        return []
-    return [entry for entry in entries if _is_caller_entry(entry, user_id)]
-
-
-def _caller_ids(entries, user_id):
-    if not isinstance(entries, list):
-        return []
-    return [entry for entry in entries if isinstance(entry, str) and entry == user_id]
-
-
 def has_pending_join_request(group, user_id):
     """Whether the group's ``pendingUsers`` holds an entry for ``user_id``."""
-    return bool(_caller_entries((group or {}).get("pendingUsers"), user_id))
+    return workspace_membership.has_stored_pending_request(group or {}, user_id)
 
 
 def _group_record(group, user_id):
     """The row ``GROUP_DIRECTORY_QUERY`` returns for one whole group document."""
-    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
     logo = group.get("logoBase64")
-    users = group.get("users")
     return {
         "id": group.get("id"),
         "name": group.get("name"),
         "description": group.get("description"),
-        "ownerId": owner.get("id"),
-        "ownerDisplayName": owner.get("displayName"),
         "heroColor": group.get("heroColor"),
         "logoVersion": group.get("logoVersion"),
         "logoPresent": isinstance(logo, str) and bool(logo.strip()),
-        "memberCount": len(users) if isinstance(users, list) else None,
-        "callerUsers": _caller_entries(users, user_id),
-        "callerAdmins": _caller_ids(group.get("admins"), user_id),
-        "callerDocumentManagers": _caller_ids(group.get("documentManagers"), user_id),
-        "callerPendingUsers": _caller_entries(group.get("pendingUsers"), user_id),
+        **workspace_membership.group_directory_membership(group, user_id),
     }
 
 
 def _caller_membership(record, user_id):
     """Return ``(membership, role)`` from a record, using the classic predicates."""
-    caller_view = {
-        "owner": {"id": record.get("ownerId")},
-        "admins": _caller_ids(record.get("callerAdmins"), user_id),
-        "documentManagers": _caller_ids(record.get("callerDocumentManagers"), user_id),
-        "users": _caller_entries(record.get("callerUsers"), user_id),
-        "pendingUsers": _caller_entries(record.get("callerPendingUsers"), user_id),
-    }
-    role = get_user_role_in_group(caller_view, user_id)
+    caller_view = workspace_membership.group_directory_caller_view(record, user_id)
+    role = workspace_membership.stored_role(caller_view, user_id)
     if role:
         return MEMBERSHIP_MEMBER, role
-    if has_pending_join_request(caller_view, user_id):
+    if workspace_membership.has_stored_pending_request(caller_view, user_id):
         return MEMBERSHIP_PENDING, None
     return MEMBERSHIP_NONE, None
 
@@ -529,8 +490,7 @@ def request_to_join_group(user_info, group_id):
             raise GroupDirectoryError(GROUP_ALREADY_MEMBER_MESSAGE, 409, error_code="already_member")
         if membership == MEMBERSHIP_PENDING:
             raise GroupDirectoryError(GROUP_REQUEST_PENDING_MESSAGE, 409, error_code="request_pending")
-        pending = group.get("pendingUsers")
-        group["pendingUsers"] = [*(pending if isinstance(pending, list) else []), dict(entry)]
+        workspace_membership.append_pending(group, entry)
         group["modifiedDate"] = _stored_timestamp()
         return group
 
@@ -545,12 +505,9 @@ def cancel_group_join_request(user_id, group_id):
     def apply(group):
         if not _is_directory_group(group):
             raise _group_not_found()
-        pending = group.get("pendingUsers")
-        pending = pending if isinstance(pending, list) else []
-        remaining = [entry for entry in pending if not _is_caller_entry(entry, user_id)]
-        if len(remaining) == len(pending):
+        if not workspace_membership.has_stored_pending_request(group, user_id):
             raise GroupDirectoryError(GROUP_NO_PENDING_REQUEST_MESSAGE, 409, error_code="no_pending_request")
-        group["pendingUsers"] = remaining
+        workspace_membership.remove_pending(group, user_id)
         group["modifiedDate"] = _stored_timestamp()
         return group
 
