@@ -2,12 +2,18 @@
 # test_chat_vision_current_turn.py
 """
 Functional tests for current-turn chat vision.
-Version: 0.261.192
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.192
 
 This test ensures current-turn chat images are collected, resolved, and attached only
 for verified direct vision model paths without persisting or mutating chat history.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import copy
 import re

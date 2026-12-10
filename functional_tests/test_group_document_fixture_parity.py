@@ -1,7 +1,8 @@
 # test_group_document_fixture_parity.py
 """
 Per-route shape parity between the M2 group document UI fixtures and the real routes.
-Version: 0.261.448
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.161
 A tag vocabulary conflict is pinned from the etag pre-check and from a lost patch: 0.261.167
 A bulk tagging batch or metadata save that meets it is refused whole, with no document written: 0.261.168
@@ -48,6 +49,11 @@ now: a coded failure's dialog showed its machine code, the conversation guard ne
 conversation, and a multi-document download was saved as ``documents.zip`` whatever the server
 named it.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import json

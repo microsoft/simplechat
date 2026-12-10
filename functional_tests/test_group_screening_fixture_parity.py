@@ -1,7 +1,8 @@
 # test_group_screening_fixture_parity.py
 """
 Parity between the group content screening routes the V2 browser fixture models and the real routes.
-Version: 0.261.174
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.174
 
 The group Documents section's screening controls call the screening routes, which the management
@@ -20,6 +21,11 @@ The grid covers every group role in every stored status (the screening routes ch
 screening configuration's switches, a baseline with no active checks, and the request validation the
 controls could meet.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import copy
 import importlib

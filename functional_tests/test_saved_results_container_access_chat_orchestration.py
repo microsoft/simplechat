@@ -1,7 +1,8 @@
 # test_saved_results_container_access_chat_orchestration.py
 """
 Functional test for upload-only content screening in chat, Analyze and orchestration.
-Version: 0.261.232
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.232
 
 This test ensures that saved and generated results take their access from their
@@ -15,6 +16,11 @@ lineage and integrity failures are still refused. Refs #1621.
 
 Cosmos, Blob, search and model I/O are doubled. No Azure resources are used.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 from collections import Counter, defaultdict

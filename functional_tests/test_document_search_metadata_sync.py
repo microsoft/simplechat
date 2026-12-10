@@ -2,7 +2,8 @@
 # test_document_search_metadata_sync.py
 """
 Functional test for durable, batched document search metadata sync.
-Version: 0.261.354
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.268
 
 This test ensures that document metadata edits no longer do per-chunk Search work inside the
@@ -13,6 +14,11 @@ workspace and approved share recipients, failures retry with backoff, and access
 are projected safely: personal lists before the save, group revocations before the save through
 the projection fence, and group grants once Cosmos records them.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy
@@ -188,6 +194,7 @@ class Harness:
             "GroupDocumentProjectionConflict": fence.GroupDocumentProjectionConflict,
             "GROUP_DOCUMENT_PROJECTION_WRITER": fence.GROUP_DOCUMENT_PROJECTION_WRITER,
             "SCREENING_FIELD": SCREENING_FIELD,
+            "screening_active": __import__("content_screening.contracts", fromlist=["screening_active"]).screening_active,
             "ScreeningConflictError": ScreeningConflictError,
             "ScreeningValidationError": ScreeningValidationError,
             "document_is_available": document_is_available,

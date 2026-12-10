@@ -418,6 +418,42 @@ def test_cleanup_releases_in_batches_and_deletes_nothing_it_must_keep():
     assert counts["review_approvals_deleted"] == 2 and counts["screening_records_deleted"] == 5
 
 
+def test_sanitized_release_never_exposes_the_original_excel_metadata():
+    """A sanitized release serves a clean copy; the original's metadata stays hidden, then is removed."""
+    original = {"format": "xlsx", "comments": [{"text": "original-private-canary"}],
+                "inventory_storage": {"source_sha256": "a" * 64}}
+    marker = dict(held_marker("scan-clean", "cleared"), sanitized=True,
+                  active_blob={"container": "user-documents", "path": "user-1/doc-xlsx/book.xlsx",
+                               "etag": "etag-clean", "content_hash": "b" * 64})
+    matching = dict(held_marker("scan-match", "cleared"),
+                    active_blob={"container": "user-documents", "path": "user-1/doc-match/book.xlsx",
+                                 "etag": "etag-match", "content_hash": "a" * 64})
+    documents = FakeDocuments([
+        {"id": "doc-xlsx", "user_id": "user-1", "version": 1, "file_name": "book.xlsx",
+         "status": "Processing complete", "accessibility_metadata": deepcopy(original), SCREENING_FIELD: marker},
+        {"id": "doc-match", "user_id": "user-1", "version": 1, "file_name": "match.xlsx",
+         "status": "Processing complete", "accessibility_metadata": deepcopy(original), SCREENING_FIELD: matching},
+    ])
+    with withheld():
+        # Before the cleanup, the record's own marker still hides the stale metadata.
+        payload = access.public_document_payload(documents.documents["doc-xlsx"])
+        assert "accessibility_metadata" not in payload
+        assert payload["native_inspection_status"] == "requires_active_source_inspection"
+        stores = FakeStores(
+            {"personal": documents, "group": FakeDocuments(), "public": FakeDocuments()},
+            FakeScreeningContainer([]), FakeApprovals([]),
+            sources={"doc-xlsx", "doc-match"}, private_sources={}, chunks={"doc-xlsx": 2, "doc-match": 2},
+        )
+        counts = release_cleanup.run_release_cleanup(stores)
+        released = documents.documents["doc-xlsx"]
+        assert "accessibility_metadata" not in released and SCREENING_FIELD not in released
+        assert released["native_inspection_status"] == "requires_active_source_inspection"
+        assert "original-private-canary" not in str(access.public_document_payload(released))
+        # Metadata that describes the served file is kept.
+        assert documents.documents["doc-match"]["accessibility_metadata"] == original
+    assert counts["excel_metadata_cleared"] == 1
+
+
 def test_cleanup_is_idempotent():
     stores = build_cleanup_world()
     with withheld():

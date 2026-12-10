@@ -1,7 +1,8 @@
 # test_orchestration_native_results.py
 """
 Native computation, retained results and authorized export-source integration.
-Version: 0.261.444
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.127
 Replay-location identity failure mapping added in: 0.261.141
 Retained native results limited to container access in: 0.261.232
@@ -13,6 +14,11 @@ execute for real. No Flask route, paid provider or user publication is invoked.
 A running native step still checks the tabular file it reads; its retained
 result is not rechecked against that file afterwards.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from contextlib import contextmanager
 from copy import deepcopy

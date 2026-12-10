@@ -1,7 +1,8 @@
 # test_native_tabular_compute_service.py
 """
 Real native query, transformation, checkpoint and data-only service regressions.
-Version: 0.261.373
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.127
 Replay-location revision identity check added in: 0.261.141
 Re-uploaded source revision replay added in: 0.261.143
@@ -9,6 +10,11 @@ Re-uploaded source revision replay added in: 0.261.143
 Provider, Cosmos, Blob and document metadata I/O are local doubles. The native
 plugin/query/transform/runner/readers and screening rules execute for real.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from contextlib import contextmanager
 from copy import deepcopy

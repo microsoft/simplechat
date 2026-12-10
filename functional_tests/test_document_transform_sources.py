@@ -1,13 +1,19 @@
 # test_document_transform_sources.py
 """
 Functional tests for native Office reference intake and current-authority consumption.
-Version: 0.261.508
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.321
 
 Real guarded packages and screening byte access run against isolated in-memory storage.
 The existing generated-artifact route boundary is executed with scoped storage and
 publication callbacks. No filesystem source locator, SAS, Azure or model call is used.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from contextlib import contextmanager
 from copy import deepcopy

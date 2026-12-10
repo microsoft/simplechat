@@ -1,7 +1,8 @@
 # test_orchestration_harness_execution.py
 """Real-boundary headless V2 preparation, execution and publication regressions.
 
-Version: 0.261.514
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.127
 Final event takes every model field a run hands it; a failed file step logs its cause, in: 0.261.495
 Delivery summary states rows only for files of records, and a readable size, in: 0.261.481
@@ -36,6 +37,11 @@ and store-view rollover, preserving typed control failures from current readers.
 Headless control capture reconstructs only safe codes, without retaining private
 diagnostics or publication state; actual lifecycle and input-budget checks remain.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import builtins
 import csv

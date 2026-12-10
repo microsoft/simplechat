@@ -1,13 +1,19 @@
 # test_workflow_publication_completion.py
 """
 Functional tests for explicit workflow publication completion.
-Version: 0.261.118
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.118
 
 Production normalization, receipt decisions and native lifecycle observations use
 closed fictional storage/processing boundaries. Native Analyze-to-runner coverage
 is in test_workflow_structured_publication.py; no live files are published.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from copy import deepcopy
 import hashlib

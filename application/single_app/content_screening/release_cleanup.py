@@ -252,6 +252,33 @@ def _read_scan(screening_container, scan_id):
         raise
 
 
+def _drop_stale_excel_metadata(released, marker, restored_content=None):
+    """Remove Excel accessibility metadata that does not describe the file being served.
+
+    A sanitized release serves a clean copy while the record keeps the original's
+    metadata, which can hold text the clean copy no longer has. Screening hid it by
+    comparing hashes against the marker; once the marker is gone the record must not
+    carry it.
+    """
+    metadata = released.get("accessibility_metadata")
+    if not isinstance(metadata, dict) or metadata.get("format") not in {"xlsx", "xlsm", "xls"}:
+        return False
+    active = marker.get("active_blob")
+    if restored_content is not None:
+        served_hash = hashlib.sha256(restored_content).hexdigest()
+    elif isinstance(active, dict):
+        served_hash = active.get("content_hash")
+    else:
+        served_hash = released.get("blob_content_hash")
+    inventory = metadata.get("inventory_storage")
+    digest = inventory.get("source_sha256") if isinstance(inventory, dict) else None
+    if digest and served_hash and digest == served_hash:
+        return False
+    released.pop("accessibility_metadata", None)
+    released["native_inspection_status"] = "requires_active_source_inspection"
+    return True
+
+
 def _released_record(document, stores, screening_container):
     """Return the record without screening state, whether its chunks are searchable, and notes.
 
@@ -265,6 +292,7 @@ def _released_record(document, stores, screening_container):
         if key != SCREENING_FIELD and key not in _SYSTEM_FIELDS and key != "_etag"
     }
     notes = []
+    content = None
     if not stores.source_exists(released):
         try:
             scan = _read_scan(screening_container, marker.get("scan_id"))
@@ -281,6 +309,8 @@ def _released_record(document, stores, screening_container):
             notes.append("sources_restored")
         elif "sources_unreadable" not in notes:
             notes.append("sources_missing")
+    if _drop_stale_excel_metadata(released, marker, content):
+        notes.append("excel_metadata_cleared")
     chunk_count = stores.count_chunks(released)
     held = marker.get("state") not in AVAILABLE_STATES
     notes.append("held_released" if held else "cleared_released")
@@ -390,6 +420,7 @@ def run_release_cleanup(stores):
     counts = {
         "documents_released": 0, "held_released": 0, "cleared_released": 0,
         "sources_restored": 0, "sources_missing": 0, "sources_unreadable": 0, "unprocessed": 0,
+        "excel_metadata_cleared": 0,
         "search_reprojected": 0, "search_reprojection_failed": 0,
         "review_approvals_deleted": 0, "artifacts_deleted": 0, "screening_records_deleted": 0,
     }

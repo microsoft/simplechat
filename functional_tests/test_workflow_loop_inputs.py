@@ -1,13 +1,19 @@
 # test_workflow_loop_inputs.py
 """
 Closed production-backed tests for workflow document/query loop inputs.
-Version: 0.261.497
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.117
 
 Runs the real loop adapter, paged Cosmos/Search readers, metadata filtering, and
 content-screening access against closed service doubles. No app startup, Azure
 credentials, network requests, source normalization, or persistent writes occur.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from contextlib import contextmanager
 from copy import deepcopy

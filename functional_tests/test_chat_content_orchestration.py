@@ -1,13 +1,19 @@
 # test_chat_content_orchestration.py
 """
 Functional tests for chat content checks through real orchestration routes.
-Version: 0.261.139
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 
 Reuse the real planning, execution lease, message publication, and Flask/SSE
 fixture with synthetic completions and an injected deterministic scanner.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import copy
 import json

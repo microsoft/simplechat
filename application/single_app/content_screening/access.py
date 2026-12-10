@@ -1189,8 +1189,10 @@ def _with_origin_kind(payload, document):
 
 
 def _with_current_excel_metadata(payload, document):
+    # This rule holds while screening is withheld: it reads only the record, and a
+    # sanitized release's original metadata can describe content its file no longer has.
     metadata = payload.get("accessibility_metadata")
-    marker = document.get(SCREENING_FIELD) if _screened(document) else None
+    marker = document.get(SCREENING_FIELD)
     if (
         not isinstance(metadata, Mapping) or metadata.get("format") not in {"xlsx", "xlsm", "xls"}
         or not isinstance(marker, Mapping)

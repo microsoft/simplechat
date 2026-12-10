@@ -2,7 +2,8 @@
 # test_chat_stream_source_recheck_cost.py
 """
 Functional test for the chat stream source re-check slowdown fix.
-Version: 1.0.38
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 1.0.38
 
 This test ensures that a streamed answer never re-reads its sources per chunk,
@@ -10,6 +11,11 @@ that the request-source fence makes no reads while content screening is off,
 and that with screening on a source held during the stream still keeps the
 answer from being saved. Fake Cosmos containers only; no Azure resources.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import asyncio

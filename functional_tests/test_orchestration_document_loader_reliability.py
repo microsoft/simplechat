@@ -1,7 +1,8 @@
 # test_orchestration_document_loader_reliability.py
 """
 Functional tests for shared document-action loading and safe failure outcomes.
-Version: 0.261.495
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.421
 A reply that calls no function returned once to the action's model, in: 0.261.495
 Source-aware reader admission added in: 0.261.437
@@ -12,6 +13,11 @@ chunk readers, action filters, retention, and final publication run offline.
 The all-format matrix reads already indexed text; it does not claim that every
 format exposes native Office/PDF metadata or that extraction is tested here.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import hashlib
 import importlib

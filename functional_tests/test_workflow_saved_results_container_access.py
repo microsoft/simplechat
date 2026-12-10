@@ -1,7 +1,8 @@
 # test_workflow_saved_results_container_access.py
 """
 Functional test for workflow saved results taking their access from their container.
-Version: 0.261.497
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.231
 
 This test ensures that saved and generated workflow results are never re-checked
@@ -18,6 +19,11 @@ a missing one, and forged lineage or hash mismatches are still refused.
 Real workflow modules run over the existing in-memory result, journal and Cosmos
 fixtures. Only document, group and storage boundaries are doubled.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy
