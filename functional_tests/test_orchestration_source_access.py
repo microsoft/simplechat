@@ -1,8 +1,8 @@
 # test_orchestration_source_access.py
 """
 Strict current-source authority errors for orchestration input reads.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Authority check reason codes added in: 0.261.141
 Revision conflict reason codes added in: 0.261.143

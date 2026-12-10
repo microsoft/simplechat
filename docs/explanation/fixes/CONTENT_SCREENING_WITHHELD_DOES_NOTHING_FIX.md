@@ -1,4 +1,4 @@
-# Content Screening Does Nothing While It Is Withheld (1.0.157)
+# Content Screening Does Nothing While It Is Withheld (1.0.164)
 
 ## Issue
 
@@ -17,7 +17,7 @@ Withholding turned off the switch but not the capability. Almost every screening
 
 While Content Screening is off it does nothing at all: no enforcement, scanning, enrollment, filtering, lookups or checks; every held document is released; the screening queue is emptied; screening's own containers are not created, and existing ones are emptied once by a cleanup that records its completion and is never repeated.
 
-**Version implemented:** 1.0.157 (`application/single_app/config.py`)
+**Version implemented:** 1.0.164 (`application/single_app/config.py`)
 
 ## Technical details
 
@@ -65,6 +65,7 @@ What screening owns:
    - removes the marker with a conditional write (re-read and retried on a conflict);
    - if the file has no copy in its workspace container (a held upload kept only in private storage), copies the original from the scan's `source_ref` to `<scope>/<document>/released/<file>` in the workspace container;
    - for a record that was held, replaces screening's status: "Processing complete" with the indexed chunk count when chunks exist, otherwise "Error: this upload was held by Content Screening, which is not part of this release. Upload the file again to search it.";
+   - removes Excel accessibility metadata that does not describe the file being served (a sanitized release kept the original's metadata, which can hold text the clean copy no longer has) and marks the record `requires_active_source_inspection`;
    - refreshes the document access index and projects the access list and metadata to the chunks again.
 3. Deletes `content_screening_review` approvals and their notifications.
 4. Deletes each scan's private artifacts, then every record in the `content_screening` container (opened by name, never created).
@@ -94,8 +95,11 @@ The release removed past holds for good. Screening returns clean: no document ca
 - **Nothing touches screening while withheld:** screening's container, storage, settings, jobs and clients are tripwires through chat, search, blob reads, upload, deletion, restore, chat checks and startup.
 - **Container creation:** the `config.py` statements create nothing while withheld and create the container when active.
 - **Routes:** the screening API and `/content-review` answer "not available" without reading settings or storage.
+- **Sanitized Excel releases:** the original's accessibility metadata stays hidden before the cleanup (the rule reads only the record, so it holds while withheld) and is removed by it; metadata that matches the served file is kept.
 
-Authorization tests are unchanged. The screening capability tests (`test_content_screening_*.py`) run with the gate on.
+Authorization tests are unchanged. The screening capability tests (`test_content_screening_*.py`) run with the gate on, and so do 35 other test modules that describe holds (chat, documents, orchestration, workflows, M365 review, publication). Four harnesses that execute application functions in their own namespace receive `screening_active`.
+
+The full functional suite was run once locally. Every failure this change caused was fixed. The remaining failures also fail on a clean Development checkout, or need local tools this machine lacks (TypeScript checks with an incomplete `node_modules`, a Redis server).
 
 ### Before and after
 

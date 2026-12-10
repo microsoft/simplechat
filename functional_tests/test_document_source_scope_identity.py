@@ -1,8 +1,8 @@
 # test_document_source_scope_identity.py
 """
 Regression tests for chat-associated workspace source identity.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.347
 
 Real retrieval, source authorization, Analyze and Compare consume SDK-shaped

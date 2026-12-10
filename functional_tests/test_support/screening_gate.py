@@ -13,7 +13,7 @@ and off again afterwards:
 pytest and unittest both run these module hooks. The gate is read at call time
 everywhere, so nothing needs it during import.
 
-Version: 1.0.157
+Version: 1.0.164
 """
 
 from pathlib import Path

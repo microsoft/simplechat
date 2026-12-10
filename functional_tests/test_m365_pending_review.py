@@ -1,8 +1,8 @@
 # test_m365_pending_review.py
 """Functional tests for owner-scoped email/calendar review, assist and draft delivery.
 
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.325
 
 Real services/routes use SDK-default Cosmos storage and entirely mocked Graph/model

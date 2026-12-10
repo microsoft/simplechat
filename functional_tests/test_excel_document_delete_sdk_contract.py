@@ -1,8 +1,8 @@
 # test_excel_document_delete_sdk_contract.py
 """
 Owner-runtime SDK contract for Excel document and private-inventory cleanup.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.408
 
 The actual deletion function consumes installed-SDK CosmosDict point responses.

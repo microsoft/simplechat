@@ -1,8 +1,8 @@
 # test_document_chunk_bookkeeping.py
 """
 Functional regressions for indexed chunk counts and obsolete metadata warnings.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.400
 Acknowledged deletion entry-point coverage added in: 0.261.401
 SDK delete-response deserialization aligned in: 0.261.402

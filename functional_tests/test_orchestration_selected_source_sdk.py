@@ -1,8 +1,8 @@
 # test_orchestration_selected_source_sdk.py
 """Selected-source reads use the real Azure Blob SDK's bounded download contract.
 
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.369
 
 The real bootstrap, screening boundary, parsers and SDK execute offline. Only

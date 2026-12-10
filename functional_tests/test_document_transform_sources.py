@@ -1,8 +1,8 @@
 # test_document_transform_sources.py
 """
 Functional tests for native Office reference intake and current-authority consumption.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.321
 
 Real guarded packages and screening byte access run against isolated in-memory storage.

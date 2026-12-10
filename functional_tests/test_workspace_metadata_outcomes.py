@@ -1,8 +1,8 @@
 # test_workspace_metadata_outcomes.py
 """
 Runtime regressions for shared automatic and manual workspace metadata analysis.
-Version: 1.0.157
-The real extraction gets the Content Screening gate it reads at call time: 1.0.157
+Version: 1.0.164
+The real extraction gets the Content Screening gate it reads at call time: 1.0.164
 Implemented in: 0.261.347
 
 Execute the real extraction, merge, worker, and final-upload functions with only

@@ -2,8 +2,8 @@
 # test_public_document_publication.py
 """
 Functional tests for immutable-target public workspace generated-artifact decisions.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.134
 Decision link opens the V2 public workspace route: 0.261.148
 A pending artifact is visible only to the hosting workspace's managers; a reader's review or cancel

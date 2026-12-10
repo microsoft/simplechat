@@ -1,8 +1,8 @@
 # test_workflow_loop_inputs.py
 """
 Closed production-backed tests for workflow document/query loop inputs.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.117
 
 Runs the real loop adapter, paged Cosmos/Search readers, metadata filtering, and

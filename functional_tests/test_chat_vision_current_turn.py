@@ -2,8 +2,8 @@
 # test_chat_vision_current_turn.py
 """
 Functional tests for current-turn chat vision.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.192
 
 This test ensures current-turn chat images are collected, resolved, and attached only

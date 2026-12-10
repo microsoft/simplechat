@@ -1,8 +1,8 @@
 # test_chat_content_review.py
 """
 Functional tests for private unchecked-chat review and durable reply removal.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 
 Use revision-aware in-memory Cosmos adapters and the real screening evaluator.

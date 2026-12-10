@@ -1,8 +1,8 @@
 # test_publication_native_processing.py
 """
 Native document processing evidence for workflow publication completion.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.118
 
 The real upload dispatcher, chunk writes and screening release run against the

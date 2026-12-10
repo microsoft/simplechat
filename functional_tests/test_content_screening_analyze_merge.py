@@ -1,8 +1,8 @@
 # test_content_screening_analyze_merge.py
 """
 Regression coverage for screening combined with durable React V2 Analyze.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.113
 
 Run the real analysis producer and screening guards against mutable fake Cosmos

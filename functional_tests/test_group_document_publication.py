@@ -1,8 +1,8 @@
 # test_group_document_publication.py
 """
 Functional tests for scoped generated-artifact publication decisions.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.131
 
 Real Flask routes, publication adapters, canonical durable receipt functions and

@@ -1,8 +1,8 @@
 # test_chat_content_checks.py
 """
 Functional regressions for shared chat content checkpoints.
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 
 Exercise master/child switches, real deterministic rules, bounded Azure text

@@ -4,7 +4,7 @@ title: "Document Search"
 description: "Reference for the Document Search SimpleChat action."
 section: "Reference"
 audience: user
-version: "0.261.444"
+version: "1.0.160"
 ---
 
 <!-- action-slug: document-search -->
@@ -18,6 +18,32 @@ Searches accessible SimpleChat documents, retrieves chunks, and summarizes docum
 ## Why and when to use it
 
 Use it when an agent should reason over workspace documents as a tool. Use the normal grounded-search panel for one-off user searches.
+
+## When an agent with this action is asked in chat
+
+Implemented in version: **1.0.160** (`application/single_app/config.py`).
+
+When a chat turn is sent to an agent that has this action, and the chat's own
+search gave the agent no documents, SimpleChat runs this action's
+`search_documents` once for your request before the agent answers. That is the
+case when you selected no documents and the agent has no assigned knowledge
+results for the request.
+
+- The search uses the action's own settings (allowed scopes, default scope and
+  result limit), as if the agent had called it with your request as the query.
+- Its results are the first thing the agent sees, and they are cited with the
+  reply like any call the agent makes.
+- The agent can still call the action again with its own query.
+- A search that fails reaches the agent as the action's result, so the agent can
+  say the documents could not be read.
+
+The search does not run when you selected documents, when the agent's assigned
+knowledge gave results, when the agent continues after you answer its questions,
+for an agent another agent calls, or for an Orchestrate step.
+
+Before 1.0.160 the agent was told that it had not searched yet, and it had to
+search on its own. An agent whose instructions say to search only selected
+documents did not, and asked you for the document instead.
 
 ## Before you start
 

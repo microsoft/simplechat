@@ -1,8 +1,8 @@
 # test_orchestration_harness_chat_checks.py
 """Harness replies use chat content checks; Auto routing never yields unenforced bindings.
 
-Version: 1.0.157
-Runs with Content Screening active (withheld from 1.0) from: 1.0.157
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.131
 
 The initialized headless runner, lease, publication guard, retained results and
