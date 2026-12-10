@@ -127,7 +127,7 @@ those corrections, and your selected approval mode still applies afterward.
 Permissions, unavailable capabilities, provider refusals, and exhausted correction
 attempts remain real failures rather than permission to run an invalid plan.
 
-Since **1.0.148**, every mistake in the planner's own draft goes back to it this
+Since **1.0.158**, every mistake in the planner's own draft goes back to it this
 way, not only a recognized list. When a draft names a file, agent, action or
 capability your request does not offer, the planner is told which and what the
 request does offer; the corrected draft is checked against the same access, so a

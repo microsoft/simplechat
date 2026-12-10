@@ -632,7 +632,7 @@ class V2PlanBackendTests(unittest.TestCase):
                     reply['planner_contract_version'] = 1
                 else:
                     reply['steps'][0]['inputs']['evidence']['binding']['existing_result'] = 'invented'
-                # From 0.261.509 (an alias) and 1.0.148 (any refusal of the planner's own reply,
+                # From 0.261.509 (an alias) and 1.0.158 (any refusal of the planner's own reply,
                 # the contract version included) the planner is told and asked once more. The
                 # same reply again is a refusal it has been given, which ends planning.
                 self.responses.append(deepcopy(reply))

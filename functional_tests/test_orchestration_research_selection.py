@@ -340,7 +340,7 @@ class ResearchSelectionContracts(OfflineTestCase):
                     self.assertEqual(len(client.calls), 2)
                     continue
                 if case_id == "research-allowlist-excluded":
-                    # From 1.0.148 the unoffered step is returned once; the same reply again ends planning.
+                    # From 1.0.158 the unoffered step is returned once; the same reply again ends planning.
                     with self.assertRaises(self.runtime.planner["PlannerError"]):
                         self.plan(case_id, [model_plan(), model_plan()])
                     self.assertEqual(len(self.last_client.calls), 2)
@@ -360,7 +360,7 @@ class ResearchSelectionContracts(OfflineTestCase):
         for case_id in ("research-disabled", "research-role-missing", "research-allowlist-excluded"):
             for hint in (None, "Check whether additional discovery is justified."):
                 with self.subTest(case=case_id, replan_hint=hint):
-                    # From 1.0.148 the gated step is returned once with what the request offers;
+                    # From 1.0.158 the gated step is returned once with what the request offers;
                     # the same reply again ends planning, and no call ever offers the gated step.
                     with self.assertRaises(self.runtime.planner["PlannerError"]):
                         self.plan(case_id, [model_plan("deep_research")] * 2, replan_hint=hint)
@@ -380,7 +380,7 @@ class ResearchSelectionContracts(OfflineTestCase):
         ):
             with self.subTest(roles=roles):
                 if not allowed:
-                    # From 1.0.148 the gated step is returned once; the same reply again ends planning.
+                    # From 1.0.158 the gated step is returned once; the same reply again ends planning.
                     with self.assertRaises(self.runtime.planner["PlannerError"]):
                         self.plan(
                             "original-playlist", [model_plan("deep_research")] * 2,
@@ -405,7 +405,7 @@ class ResearchSelectionContracts(OfflineTestCase):
                 "type": "object", "properties": {"nested": {"type": "object"}},
             },
         }
-        # From 1.0.148 the unoffered deep_research step is returned to the planner with the
+        # From 1.0.158 the unoffered deep_research step is returned to the planner with the
         # capabilities the request offers; naming it again ends planning.
         with self.assertRaises(self.runtime.planner["PlannerError"]):
             self.plan("research-role-missing", [

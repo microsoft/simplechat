@@ -183,7 +183,7 @@ def test_planner_passes_both_action_and_agent_catalogs_to_validation(modules, mo
 
 
 def test_elicitation_retry_keeps_request_gates(modules, monkeypatch):
-    # From 1.0.148 a plan that names a capability the request does not offer goes back to the
+    # From 1.0.158 a plan that names a capability the request does not offer goes back to the
     # planner like any other refusal. The gate holds on every call: the capability is never
     # offered, the corrected plan is checked the same way, and the same plan again ends planning.
     replies = iter([json.dumps({'kind': 'elicitation'}), json.dumps(raw_plan()), json.dumps(raw_plan())])

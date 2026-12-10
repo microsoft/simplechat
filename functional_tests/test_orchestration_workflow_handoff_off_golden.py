@@ -30,7 +30,7 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
-Recaptured in 1.0.148 (every refusal of the planner's own plan goes back to the planner, run 21
+Recaptured in 1.0.158 (every refusal of the planner's own plan goes back to the planner, run 21
 class 2). The document overflow case now gets one correction naming the step's document counts
 (documents_the_step_names 4, documents_the_step_may_name 3) and plans; every other difference is
 a line number in a planner log site.
@@ -820,7 +820,7 @@ def test_the_fixture_covers_the_cases_that_matter():
     ]:
         raise AssertionError(document_overflow["normalize_errors"])
     # Since f2d47fee1 (0.261.445) a plan over the step budget gets one correction, with hand-off
-    # unavailable. From 1.0.148 a plan over the document limit gets one too.
+    # unavailable. From 1.0.158 a plan over the document limit gets one too.
     if document_overflow["call_count"] != 2 or document_overflow["outcome"].get("kind") != "plan":
         raise AssertionError(document_overflow)
     if step_overflow["call_count"] != 2 or step_overflow["outcome"].get("kind") != "plan":

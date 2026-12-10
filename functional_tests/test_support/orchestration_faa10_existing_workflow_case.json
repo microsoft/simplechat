@@ -1,0 +1,660 @@
+{
+  "about": "FAA-10, run 21 (build 1.0.139): the saved workflow and the plans of turns 1 and 3 as the app stored them, read through its read-only APIs. Ids, names and free text are replaced; the structure, the order of the reference inputs and every other value are as saved. WORKFLOW_HANDLE stands for the request-local handle of the saved workflow.",
+  "saved_workflow": {
+    "active_run_id": "",
+    "active_runtime_version": 28,
+    "alert_evaluation": {
+      "on_error": "skip"
+    },
+    "alert_mode": "rules",
+    "alert_priority": "none",
+    "alert_rules": [
+      {
+        "condition": {
+          "statuses": [
+            "failed",
+            "completed_with_task_errors"
+          ],
+          "type": "run_status"
+        },
+        "delivery": "notify_only",
+        "enabled": true,
+        "id": "alert-rule-1",
+        "name": "Run had errors",
+        "order": 1,
+        "scope": {
+          "task_id": "",
+          "type": "final"
+        },
+        "severity": "low"
+      }
+    ],
+    "analyze": {
+      "active_group_ids": [],
+      "active_public_workspace_id": [],
+      "analysis_mode": "combined",
+      "doc_scope": "all",
+      "document_ids": [],
+      "enabled": false,
+      "max_retries_per_window": 1,
+      "recent_window_minutes": 10,
+      "target_mode": "selected",
+      "window_percent": null,
+      "window_size": null,
+      "window_unit": "pages"
+    },
+    "cancellation_requested_at": null,
+    "cancellation_requested_by": "",
+    "chat_capabilities_enabled": false,
+    "conversation_id": "workflow-conversation-1",
+    "created_at": "2026-12-03T20:26:47.809846+00:00",
+    "created_by": "user-1",
+    "definition_revision": "digest-64",
+    "definition_version": 2,
+    "description": "<description>",
+    "document_action": {
+      "active_group_ids": [],
+      "active_public_workspace_id": [],
+      "analysis_mode": "combined",
+      "doc_scope": "all",
+      "document_ids": [],
+      "left_document_id": "",
+      "max_retries_per_window": 1,
+      "recent_window_minutes": 10,
+      "right_document_ids": [],
+      "target_mode": "selected",
+      "type": "none",
+      "window_percent": null,
+      "window_size": null,
+      "window_unit": "pages"
+    },
+    "durable_execution": true,
+    "error_handling": {
+      "retry_count": 0,
+      "strategy": "halt"
+    },
+    "file_sync": {
+      "continue_mode": "always",
+      "enabled": false,
+      "sources": [],
+      "use_changed_documents": true,
+      "wait_mode": "complete"
+    },
+    "id": "workflow-1",
+    "is_enabled": true,
+    "last_run_at": "2026-12-09T14:00:50.556350+00:00",
+    "last_run_error": "<last_run_error>",
+    "last_run_id": "workflow-run-1",
+    "last_run_response_preview": "<last_run_response_preview>",
+    "last_run_started_at": "2026-12-09T14:00:01.515189+00:00",
+    "last_run_status": "incomplete",
+    "last_run_trigger_source": "scheduled",
+    "m365_binding_approval_id": null,
+    "m365_revision": "digest-64",
+    "m365_run_as_user_id": "",
+    "model_binding_summary": {
+      "endpoint_id": "endpoint-1",
+      "label": "Default app model selection",
+      "mode": "default_selection",
+      "model_id": "model-1",
+      "provider": "aoai",
+      "scope": "global",
+      "scope_id": "global",
+      "scope_type": "global",
+      "valid": true
+    },
+    "model_endpoint_id": "",
+    "model_id": "",
+    "model_provider": "aoai",
+    "model_scope_id": "global",
+    "model_scope_type": "global",
+    "modified_at": "2026-12-03T20:26:47.809846+00:00",
+    "modified_by": "user-1",
+    "name": "Daily Briefing",
+    "next_run_at": "2026-12-10T14:00:00+00:00",
+    "origin": {
+      "conversation_id": "conversation-0",
+      "created_at": "2026-12-01T16:58:16+00:00",
+      "edited": false,
+      "orchestration_run_id": "run_0",
+      "proposal_id": "proposal-1",
+      "source": "orchestration"
+    },
+    "public_source_policy": "all_available",
+    "reference_inputs": [
+      {
+        "document_id": "document-5",
+        "id": "reference-1",
+        "name": "doc-selected-source",
+        "scope_id": "user-1",
+        "scope_type": "personal"
+      },
+      {
+        "document_id": "document-4",
+        "id": "reference-2",
+        "name": "doc-selected-source",
+        "scope_id": "user-1",
+        "scope_type": "personal"
+      },
+      {
+        "document_id": "document-6",
+        "id": "reference-3",
+        "name": "doc-selected-source",
+        "scope_id": "user-1",
+        "scope_type": "personal"
+      },
+      {
+        "document_id": "document-1",
+        "id": "reference-4",
+        "name": "doc-selected-source",
+        "scope_id": "user-1",
+        "scope_type": "personal"
+      },
+      {
+        "document_id": "document-7",
+        "id": "reference-5",
+        "name": "doc-selected-source",
+        "scope_id": "user-1",
+        "scope_type": "personal"
+      },
+      {
+        "document_id": "document-8",
+        "id": "reference-6",
+        "name": "doc-selected-source",
+        "scope_id": "user-1",
+        "scope_type": "personal"
+      },
+      {
+        "document_id": "document-2",
+        "id": "reference-7",
+        "name": "doc-selected-source",
+        "scope_id": "user-1",
+        "scope_type": "personal"
+      },
+      {
+        "document_id": "document-3",
+        "id": "reference-8",
+        "name": "doc-selected-source",
+        "scope_id": "user-1",
+        "scope_type": "personal"
+      }
+    ],
+    "run_count": 6,
+    "runner_type": "model",
+    "schedule": {
+      "day_of_month": null,
+      "days_of_week": [],
+      "frequency": "daily",
+      "kind": "calendar",
+      "time_of_day": "09:00",
+      "timezone": "America/New_York"
+    },
+    "selected_agent": {},
+    "status": "idle",
+    "task_prompt": "<task_prompt>",
+    "tasks": [
+      {
+        "document_action": {
+          "active_group_ids": [],
+          "active_public_workspace_id": [],
+          "analysis_mode": "combined",
+          "doc_scope": "all",
+          "document_ids": [],
+          "left_document_id": "",
+          "max_retries_per_window": 1,
+          "recent_window_minutes": 10,
+          "right_document_ids": [],
+          "target_mode": "selected",
+          "type": "none",
+          "window_percent": null,
+          "window_size": null,
+          "window_unit": "pages"
+        },
+        "id": "task-1",
+        "instructions": "<instructions>",
+        "name": "Prepare daily briefing",
+        "order": 1,
+        "reference_ids": [
+          "reference-1",
+          "reference-2",
+          "reference-3",
+          "reference-4",
+          "reference-5",
+          "reference-6",
+          "reference-7",
+          "reference-8"
+        ],
+        "runner": {
+          "type": "inherit"
+        },
+        "type": "instructions"
+      }
+    ],
+    "trigger_type": "interval",
+    "updated_at": "2026-12-09T14:00:51.316427+00:00",
+    "url_access_authorized": false,
+    "url_access_authorized_at": "",
+    "url_access_authorized_by": "",
+    "url_access_enabled": false,
+    "user_id": "user-1"
+  },
+  "selected_documents": [
+    {
+      "document_id": "document-1",
+      "file_name": "selected-source-1.csv"
+    },
+    {
+      "document_id": "document-2",
+      "file_name": "selected-source-2.csv"
+    },
+    {
+      "document_id": "document-3",
+      "file_name": "selected-source-3.md"
+    },
+    {
+      "document_id": "document-4",
+      "file_name": "selected-source-4.md"
+    },
+    {
+      "document_id": "document-5",
+      "file_name": "selected-source-5.csv"
+    },
+    {
+      "document_id": "document-6",
+      "file_name": "selected-source-6.csv"
+    },
+    {
+      "document_id": "document-7",
+      "file_name": "selected-source-7.csv"
+    },
+    {
+      "document_id": "document-8",
+      "file_name": "selected-source-8.csv"
+    }
+  ],
+  "plans": {
+    "t1": {
+      "approval": {
+        "approved_at": "2026-12-09T13:39:46.308545+00:00",
+        "approved_by": "user-1",
+        "edited": false,
+        "mode": "auto",
+        "state": "approved",
+        "timeout_seconds": 10
+      },
+      "assumptions": [
+        "<text>"
+      ],
+      "conversation_id": "conversation-1",
+      "deliverables": [
+        {
+          "description": "<description>",
+          "id": "answer",
+          "kind": "answer",
+          "requested": "explicit",
+          "status": "planned"
+        }
+      ],
+      "final_response": {
+        "existing_result": null,
+        "output_name": "answer",
+        "step_id": "confirm_existing_workflow",
+        "version": "orchestration-input-binding-v1"
+      },
+      "inputs": {
+        "actions": [],
+        "agent": null,
+        "conversation_references": [],
+        "documents": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "model": {
+          "model_deployment": "model-deployment",
+          "model_endpoint_id": "endpoint-1",
+          "model_id": "model-1",
+          "model_provider": "aoai",
+          "model_scope_id": "global",
+          "model_scope_type": "global"
+        },
+        "prompt": null,
+        "required_capabilities": [],
+        "web": false
+      },
+      "intent": {
+        "complexity": "trivial",
+        "confidence": 0.99,
+        "summary": "<summary>"
+      },
+      "kind": "plan",
+      "model_routing": "auto",
+      "outputs": [
+        {
+          "kind": "message"
+        },
+        {
+          "kind": "markdown-v1",
+          "name": "answer",
+          "source_step_id": "confirm_existing_workflow"
+        }
+      ],
+      "plan_id": "plan_1",
+      "planner": {
+        "label": "model-deployment",
+        "source": "selected"
+      },
+      "planner_contract_version": 2,
+      "planner_model": "model-deployment",
+      "reasoning_adjustments": [],
+      "revision": 1,
+      "run_id": "run_1",
+      "source_coverage": {
+        "selected_count": 8,
+        "unused": [
+          {
+            "document_id": "document-1",
+            "file_name": "selected-source-1.csv"
+          },
+          {
+            "document_id": "document-2",
+            "file_name": "selected-source-2.csv"
+          },
+          {
+            "document_id": "document-3",
+            "file_name": "selected-source-3.md"
+          },
+          {
+            "document_id": "document-4",
+            "file_name": "selected-source-4.md"
+          },
+          {
+            "document_id": "document-5",
+            "file_name": "selected-source-5.csv"
+          },
+          {
+            "document_id": "document-6",
+            "file_name": "selected-source-6.csv"
+          },
+          {
+            "document_id": "document-7",
+            "file_name": "selected-source-7.csv"
+          },
+          {
+            "document_id": "document-8",
+            "file_name": "selected-source-8.csv"
+          }
+        ]
+      },
+      "status": "running",
+      "steps": [
+        {
+          "arguments": {
+            "content_intent": "substantive",
+            "instruction": "<instruction>",
+            "knowledge_basis": "sources",
+            "response_policy": "available_information",
+            "workflows": [
+              "WORKFLOW_HANDLE"
+            ]
+          },
+          "capability_id": "compose",
+          "deliverable_context": [
+            {
+              "description": "<description>",
+              "id": "answer",
+              "kind": "answer",
+              "relation": "delivers",
+              "requested": "explicit"
+            }
+          ],
+          "delivers": [
+            "answer"
+          ],
+          "depends_on": [],
+          "enabled": true,
+          "estimated_cost": "low",
+          "inputs": {},
+          "model_binding": {
+            "effective_revision": "digest-20",
+            "group_id": null,
+            "label": "model-deployment",
+            "profile_id": "model-deployment",
+            "profile_revision": "digest-20",
+            "reason": "<reason>",
+            "required_capabilities": [
+              "generatesText",
+              "processesText"
+            ],
+            "selection": {
+              "model_deployment": "model-deployment",
+              "model_endpoint_id": "endpoint-1",
+              "model_id": "model-1",
+              "model_provider": "aoai",
+              "model_scope_id": "global",
+              "model_scope_type": "global"
+            },
+            "task": "general"
+          },
+          "model_task": "general",
+          "optional": false,
+          "outputs": [
+            {
+              "kind": "markdown-v1",
+              "name": "answer"
+            }
+          ],
+          "rationale": "<rationale>",
+          "role": "reason",
+          "status": "pending",
+          "step_id": "confirm_existing_workflow",
+          "title": "<title>"
+        }
+      ],
+      "token_usage": {
+        "completion_tokens": 929,
+        "prompt_tokens": 104876,
+        "total_tokens": 105805
+      },
+      "turn_id": "turn-1",
+      "user_id": "user-1",
+      "validation": {
+        "errors": [],
+        "ok": true,
+        "repairs": [
+          "<text>"
+        ]
+      }
+    },
+    "t3": {
+      "approval": {
+        "approved_at": "2026-12-09T13:59:55.123176+00:00",
+        "approved_by": "user-1",
+        "edited": false,
+        "mode": "auto",
+        "state": "approved",
+        "timeout_seconds": 10
+      },
+      "assumptions": [
+        "<text>",
+        "<text>"
+      ],
+      "conversation_id": "conversation-1",
+      "deliverables": [
+        {
+          "description": "<description>",
+          "id": "answer",
+          "kind": "answer",
+          "requested": "explicit",
+          "status": "planned"
+        }
+      ],
+      "final_response": {
+        "existing_result": null,
+        "output_name": "answer",
+        "step_id": "explain_workflow_update_limit",
+        "version": "orchestration-input-binding-v1"
+      },
+      "inputs": {
+        "actions": [],
+        "agent": null,
+        "conversation_references": [],
+        "documents": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "model": {
+          "model_deployment": "model-deployment",
+          "model_endpoint_id": "endpoint-1",
+          "model_id": "model-1",
+          "model_provider": "aoai",
+          "model_scope_id": "global",
+          "model_scope_type": "global"
+        },
+        "prompt": null,
+        "required_capabilities": [],
+        "web": false
+      },
+      "intent": {
+        "complexity": "trivial",
+        "confidence": 0.98,
+        "summary": "<summary>"
+      },
+      "kind": "plan",
+      "model_routing": "auto",
+      "outputs": [
+        {
+          "kind": "message"
+        },
+        {
+          "kind": "markdown-v1",
+          "name": "answer",
+          "source_step_id": "explain_workflow_update_limit"
+        }
+      ],
+      "plan_id": "plan_3",
+      "planner": {
+        "label": "model-deployment",
+        "source": "default"
+      },
+      "planner_contract_version": 2,
+      "planner_model": "model-deployment",
+      "reasoning_adjustments": [],
+      "revision": 0,
+      "run_id": "run_3",
+      "source_coverage": {
+        "selected_count": 8,
+        "unused": [
+          {
+            "document_id": "document-1",
+            "file_name": "selected-source-1.csv"
+          },
+          {
+            "document_id": "document-2",
+            "file_name": "selected-source-2.csv"
+          },
+          {
+            "document_id": "document-3",
+            "file_name": "selected-source-3.md"
+          },
+          {
+            "document_id": "document-4",
+            "file_name": "selected-source-4.md"
+          },
+          {
+            "document_id": "document-5",
+            "file_name": "selected-source-5.csv"
+          },
+          {
+            "document_id": "document-6",
+            "file_name": "selected-source-6.csv"
+          },
+          {
+            "document_id": "document-7",
+            "file_name": "selected-source-7.csv"
+          },
+          {
+            "document_id": "document-8",
+            "file_name": "selected-source-8.csv"
+          }
+        ]
+      },
+      "status": "running",
+      "steps": [
+        {
+          "arguments": {
+            "content_intent": "substantive",
+            "instruction": "<instruction>",
+            "knowledge_basis": "sources",
+            "response_policy": "available_information",
+            "workflows": [
+              "WORKFLOW_HANDLE"
+            ]
+          },
+          "capability_id": "compose",
+          "deliverable_context": [
+            {
+              "description": "<description>",
+              "id": "answer",
+              "kind": "answer",
+              "relation": "delivers",
+              "requested": "explicit"
+            }
+          ],
+          "delivers": [
+            "answer"
+          ],
+          "depends_on": [],
+          "enabled": true,
+          "estimated_cost": "low",
+          "inputs": {},
+          "model_binding": {
+            "effective_revision": "digest-20",
+            "group_id": null,
+            "label": "model-deployment",
+            "profile_id": "model-deployment",
+            "profile_revision": "digest-20",
+            "reason": "<reason>",
+            "required_capabilities": [
+              "generatesText",
+              "processesText"
+            ],
+            "selection": {
+              "model_deployment": "model-deployment",
+              "model_endpoint_id": "endpoint-1",
+              "model_id": "model-1",
+              "model_provider": "aoai",
+              "model_scope_id": "global",
+              "model_scope_type": "global"
+            },
+            "task": "general"
+          },
+          "model_task": "general",
+          "optional": false,
+          "outputs": [
+            {
+              "kind": "markdown-v1",
+              "name": "answer"
+            }
+          ],
+          "rationale": "<rationale>",
+          "role": "reason",
+          "status": "pending",
+          "step_id": "explain_workflow_update_limit",
+          "title": "<title>"
+        }
+      ],
+      "token_usage": {
+        "completion_tokens": 1234,
+        "prompt_tokens": 124397,
+        "total_tokens": 125631
+      },
+      "turn_id": "turn-3",
+      "user_id": "user-1",
+      "validation": {
+        "errors": [],
+        "ok": true,
+        "repairs": [
+          "<text>"
+        ]
+      }
+    }
+  }
+}

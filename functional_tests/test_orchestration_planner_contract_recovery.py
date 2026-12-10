@@ -420,7 +420,7 @@ def test_local_source_wiring_never_replaces_explicit_or_ambiguous_work(planning,
 
 
 def test_non_document_action_cannot_claim_sources_using_a_forged_catalog_flag(planning):
-    # From 1.0.148 the planner is told the action does not read workspace documents; the
+    # From 1.0.158 the planner is told the action does not read workspace documents; the
     # forged flag is still ignored, so the same plan again ends planning.
     action = {**ACTION, "type": "openapi", "document_binding_supported": True}
     with pytest.raises(planning.harness.planner.PlannerError):

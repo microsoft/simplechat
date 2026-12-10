@@ -1,7 +1,7 @@
 # Every Refusal of the Planner's Own Plan Goes Back to the Planner Fix
 
-Version: 1.0.148
-Fixed in: 1.0.148
+Version: 1.0.158
+Fixed in: 1.0.158
 
 ## Issue
 
@@ -113,7 +113,7 @@ overflow case now gets one correction and plans; every other difference is a log
 The real turn's data was fetched read-only from the beta app, with ids and names replaced by
 placeholders.
 
-| | Before (1.0.142) | After (1.0.148) |
+| | Before (1.0.142) | After (1.0.158) |
 |---|---|---|
 | USFS-03 t3 | One planner call of six; `source_binding_invalid` / `source_binding_required`; "The request could not be planned. Please retry." | The planner is told the action does not read workspace documents; the second call's plan is accepted |
 | An unlisted refusal code | Ends planning at once | Returned to the planner within its allowance |

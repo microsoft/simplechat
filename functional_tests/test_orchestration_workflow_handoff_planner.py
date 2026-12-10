@@ -536,7 +536,7 @@ def test_a_budget_overflow_without_hand_off_fails_as_before(plan_with, key_state
     )
     _require(HANDOFF_CAPABILITY not in step_repair, f"The step repair named workflow_handoff: {step_repair!r}")
     _same(_step_capabilities(_document(steps)), ["compose"], "the repaired plan")
-    # From 1.0.148 a document overflow is returned too, with the documents the step may name.
+    # From 1.0.158 a document overflow is returned too, with the documents the step may name.
     document_repair = _repair(documents)
     _same(_codes(documents), [("source_binding_invalid", "document_limit_exceeded")], "the document overflow errors")
     _same(len(documents["calls"]), 2, "the planner calls for a document overflow")

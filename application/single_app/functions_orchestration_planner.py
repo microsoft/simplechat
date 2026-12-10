@@ -147,7 +147,7 @@ DRAFT_CONTRACT_REPAIR_CODES = frozenset({
     'result_binding_cycle', 'result_duplicate_binding', 'result_duplicate_dependency',
     'result_duplicate_step', 'result_producer_disabled',
 })
-# Every refusal of the planner's own reply goes back to the planner (from 1.0.148). It is told
+# Every refusal of the planner's own reply goes back to the planner (from 1.0.158). It is told
 # what the server refused and answers the same request again, while what it is told is new to
 # it and within PLAN_REPAIR_ATTEMPTS. Until then a refusal went back only when its code was on
 # an allow list, and a refusal the list did not hold ended the turn with no answer. Runs 19,
@@ -1729,7 +1729,7 @@ def plan_repair_message(error, *, handoff_present=False, handoff_offered=True):
     ``handoff_present`` says the rejected plan holds an enabled workflow_handoff step, so an answer
     the plan was told to write is steered away from the handed-off part. ``handoff_offered`` says
     the request offers hand-off: a plan over a budget is told to hand the work off only then (from
-    1.0.148, when a budget refusal goes back to the planner whether or not hand-off is offered).
+    1.0.158, when a budget refusal goes back to the planner whether or not hand-off is offered).
     When the error carries model-only ``feedback``, the names it lists are appended so the planner
     is told what was wrong.
     """
@@ -2311,7 +2311,7 @@ def plan_request(
         It is asked again only for something it has not been told before, and never past
         ``PLAN_REPAIR_ATTEMPTS`` corrections. Every refusal is one the planner can correct
         except those ``UNCORRECTABLE_PLAN_REFUSALS`` names, which the ledger records as not
-        correctable (from 1.0.148).
+        correctable (from 1.0.158).
         """
         return exchange.told(
             finding, code=code, rule=rule, correctable=plan_refusal_correctable(code, rule),
@@ -2972,7 +2972,7 @@ def plan_request(
 
         if kind == 'elicitation':
             # A question where none may be asked is the planner's own reply, and a plan
-            # corrects it. It goes back like any other refusal (from 1.0.148). Until then it
+            # corrects it. It goes back like any other refusal (from 1.0.158). Until then it
             # went back only after an earlier question of this request had been discarded; a
             # request that allows no question ended at the first one.
             guidance = (
@@ -3051,7 +3051,7 @@ def plan_request(
                 # A correction round: the planner sees exactly why the server refused the plan,
                 # such as a promised file no step renders, and answers the same request. It is
                 # asked while what it is told is new to it, PLAN_REPAIR_ATTEMPTS times at most.
-                # Every refusal of its plan comes here (from 1.0.148); the ones no reply can
+                # Every refusal of its plan comes here (from 1.0.158); the ones no reply can
                 # change are UNCORRECTABLE_PLAN_REFUSALS, and are not asked about.
                 messages = _correction_messages(
                     exc, 'plan_normalization', attempt, reply, handoff_present=handoff_present,
@@ -3274,7 +3274,7 @@ def plan_request(
                     # No call is left to ask with: the plan stands, and is checked as one that does.
                     continue
                 # Any refusal of the plan at this stage goes back, not only a selection the plan
-                # left out (from 1.0.148): the calculation rules checked here are the planner's
+                # left out (from 1.0.158): the calculation rules checked here are the planner's
                 # own choices too.
                 if _correctable(_repair_message(exc), exc.code, exc.rule):
                     messages = _correction_messages(exc, 'selected_requirements', attempt, reply)

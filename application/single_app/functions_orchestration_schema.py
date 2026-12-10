@@ -1626,7 +1626,7 @@ def validate_dependency_plan(
             capability = get_capability(raw.get('capability_id'), contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION)
             if capability is None or capability['id'] not in available or capability.get('runtime_unavailable_reason'):
                 # What the step named and what this request offers, which the planner was
-                # shown. From 1.0.148 this refusal goes back to the planner, so it is told which
+                # shown. From 1.0.158 this refusal goes back to the planner, so it is told which
                 # step and which name.
                 raise PlanValidationError(
                     'A required capability is unknown or disabled.', code='capability_unavailable',
@@ -1860,7 +1860,7 @@ def validate_dependency_plan(
                 ), None)
                 # Whether the named action reads workspace documents is the catalog's own
                 # fact (document_binding_supported), so the planner is told it with the
-                # arguments it has to change (from 1.0.148; run 21, USFS-03: a map action given
+                # arguments it has to change (from 1.0.158; run 21, USFS-03: a map action given
                 # a document read purpose and no documents).
                 binds_documents = action is not None and is_document_search_action(action)
                 binding_facts = {
@@ -1925,7 +1925,7 @@ def validate_dependency_plan(
                             )
                         # The same measure as with hand-off offered, so the planner knows how
                         # far over the step is, and a smaller step that is still over is a new
-                        # finding (from 1.0.148, when this refusal goes back to the planner).
+                        # finding (from 1.0.158, when this refusal goes back to the planner).
                         raise _step_contract_error(
                             'The complete source selection exceeds the document limit.', raw,
                             code='source_binding_invalid', rule='document_limit_exceeded', argument_field=name,

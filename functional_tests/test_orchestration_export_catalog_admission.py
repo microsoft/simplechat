@@ -337,7 +337,7 @@ def test_planner_prompt_and_elicitation_repair_keep_the_same_admitted_pairs(life
 def test_planner_rejects_a_model_file_request_outside_its_actual_catalog(lifecycle):
     calls = []
     planner = importlib.import_module('functions_orchestration_planner')
-    # From 1.0.148 the unoffered capability is returned to the planner with what the request
+    # From 1.0.158 the unoffered capability is returned to the planner with what the request
     # offers; naming it again ends planning, and nothing is widened.
     with pytest.raises(planner.PlannerError) as failure:
         _planned(lifecycle, [{'kind': 'plan', **_raw_plan()}, {'kind': 'plan', **_raw_plan()}], [], calls)

@@ -94,7 +94,7 @@ new to this exchange, and never past the exchange's ceiling of calls.
 The planner, request resolution and the calculation program each use an exchange. The
 exchange records every call and every finding in the ledger.
 
-From 1.0.148 the planner's exchange treats every refusal of its own plan as correctable.
+From 1.0.158 the planner's exchange treats every refusal of its own plan as correctable.
 A finding is recorded `not_correctable` only for the closed list
 `UNCORRECTABLE_PLAN_REFUSALS` in `functions_orchestration_planner.py`, each entry with its
 reason: the workflow context could not be loaded, the server's document kind records are

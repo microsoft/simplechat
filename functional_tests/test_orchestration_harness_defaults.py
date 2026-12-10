@@ -101,7 +101,7 @@ def test_a_plan_refused_for_its_answer_outputs_is_returned_to_the_planner(planne
     assert (error.code, error.rule) == ("plan_outputs_invalid", "available_information_outputs_must_be_narrative")
     assert error.feedback["outputs_that_are_not_narrative"] == [{"name": "rows", "kind": "records-v1"}]
     assert error.diagnostics["capability_id"] == "compose"
-    # The planner is asked to correct every refusal but the closed list (from 1.0.148).
+    # The planner is asked to correct every refusal but the closed list (from 1.0.158).
     assert planner.plan_refusal_correctable(error.code, error.rule)
     message = planner.plan_repair_message(error)
     assert "available_information_outputs_must_be_narrative" in message and '"rows"' in message

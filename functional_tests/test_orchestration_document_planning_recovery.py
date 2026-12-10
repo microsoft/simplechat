@@ -438,7 +438,7 @@ def test_new_refusals_still_stop_at_the_ceiling_on_corrections(planning, monkeyp
 
 
 def test_unavailable_capabilities_are_returned_without_widening(planning):
-    # From 1.0.148 a capability the request does not offer is returned to the planner with the
+    # From 1.0.158 a capability the request does not offer is returned to the planner with the
     # capabilities it does offer; the corrected plan is checked against the same set.
     invalid = proposal([LEFT])
     invalid["steps"][0]["capability_id"] = "unavailable_capability"
@@ -600,7 +600,7 @@ def test_required_analysis_fields_are_bounded_without_trimming(planning, count):
 @pytest.mark.parametrize("debug", [False, True])
 def test_debug_diagnostics_do_not_change_invalid_unicode_rejection(planning, debug):
     planning.debug_flags["enable_debug_logging"] = debug
-    # From 1.0.148 the refusal is returned to the planner; the same refusal again ends planning.
+    # From 1.0.158 the refusal is returned to the planner; the same refusal again ends planning.
     raw = proposal(["\ud800"])
     with pytest.raises(planning.harness.planner.PlannerError):
         run_plan(planning, [raw, deepcopy(raw)])
