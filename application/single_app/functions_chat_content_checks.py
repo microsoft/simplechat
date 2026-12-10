@@ -13,7 +13,9 @@ import json
 import logging
 from typing import Literal
 
-from content_screening.contracts import ContentUnit, ScreeningValidationError, hash_payload, text_fingerprint
+from content_screening.contracts import (
+    ContentUnit, ScreeningValidationError, hash_payload, screening_active, text_fingerprint,
+)
 from content_screening.engine import inspect_text_units
 from content_screening.policies import compose_policy, policy_is_active
 from functions_content_safety import (
@@ -94,7 +96,9 @@ def enabled_chat_scanners(settings, checkpoint):
         raise ValueError("Invalid chat checkpoint.")
     return [
         scanner for scanner in SCANNERS
-        if settings.get(f"enable_{scanner}") is True
+        # Withheld Content Screening never checks chat and never reads its policy.
+        if (scanner != "content_screening" or screening_active())
+        and settings.get(f"enable_{scanner}") is True
         and settings.get(
             f"enable_{scanner}_{checkpoint}",
             scanner == "content_safety" and checkpoint == "chat_input",

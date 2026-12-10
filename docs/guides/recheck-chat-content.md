@@ -17,6 +17,8 @@ Use this queue to close gaps caused by service outages, missing scanner configur
 
 ## Choose where checking applies
 
+Content Screening is withheld from 1.0, so in 1.0 only Content Safety checks chat; the Content Screening switches below describe the capability for when it returns.
+
 Under **Admin Settings > Security**, Content Screening provides separate switches for workspace uploads, submitted chat messages, and AI replies. Chat reuses the global PII/regex/literal/optional AI baseline. Content Safety separately selects submitted-message and AI-reply checks.
 
 Both scanners use **Content Screening > Chat check behavior (both scanners)**:

@@ -1,7 +1,8 @@
 # test_orchestration_internal_analysis.py
 """
 Real v2 adapters -> native Analyze/Compare -> saved readers -> generic result store.
-Version: 0.261.398
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 Retained results take container access only in: 0.261.232
@@ -10,6 +11,11 @@ Explicit observation semantics covered in: 0.261.398
 Source/model/Cosmos/Blob I/O is offline. Producers, native work-unit checkpoints,
 saved Analyze contracts, complete readers and the M1 facade/store are real.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from copy import deepcopy
 from dataclasses import replace

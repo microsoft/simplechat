@@ -22,7 +22,7 @@ from config import (
     cosmos_user_documents_container,
 )
 from content_screening.access import public_document_payload
-from content_screening.contracts import SCREENING_FIELD, ScreeningError, generated_screening_exemption
+from content_screening.contracts import SCREENING_FIELD, ScreeningError, generated_screening_exemption, screening_active
 from functions_appinsights import log_event
 from functions_artifact_publication_readiness import (
     PUBLICATION_BINDING, PUBLICATION_SCREENING_HOLD_MESSAGE, inspect_publication_readiness,
@@ -240,7 +240,7 @@ def _publication_destination_admits_approval(document):
     enrolled before generated content was exempt is approved only once its release is
     available; otherwise the requester cancels and requests publication again.
     """
-    if SCREENING_FIELD not in document:
+    if not screening_active() or SCREENING_FIELD not in document:
         return True
     return (public_document_payload(document).get(SCREENING_FIELD) or {}).get("available") is True
 
