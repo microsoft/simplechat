@@ -850,7 +850,7 @@ class HarnessExecution:
         return self.services
 
     def _read_conversation(self):
-        self.lease.read()
+        self.lease.confirmed()
         return self._bootstrap.read_owned_conversation(
             self.record["user_id"], self.record["conversation_id"],
         )

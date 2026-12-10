@@ -1,9 +1,12 @@
 # Orchestration Checkpoint Recovery
 
-**Version: 0.261.415**
+**Version: 1.0.165**
 
 Implemented in version: **0.261.105**, recorded in
 `application/single_app/config.py`.
+
+A lease's checks that only read accept a confirmation of the last second: **1.0.165** (see
+[Checks that only read](#checks-that-only-read)).
 
 Partial-producer recovery implemented in version: **0.261.309**. A manual retry
 revisits malformed Analyze outputs required by complete-only consumers, repairing
@@ -916,6 +919,44 @@ blocking an otherwise valid retry merely because the write response was lost.
 These safeguards do not promise exactly-once execution in an external service.
 Already submitted remote work may continue after a local timeout or Stop, which
 is why uncertain agent/action retries require confirmation.
+
+### Checks that only read
+
+An attempt checks that its conversation is still the person's and that its run is
+still its own before nearly every read of its checkpoints. Until 1.0.165 each
+check read the conversation and the run again. In runs 20 and 21 reads of
+conversations and runs were about two thirds of all the server's Cosmos calls; most
+of them are a retained result's checks, which keep reading now (below).
+
+The lease now has two checks:
+
+| Call | Reads | Used by |
+| --- | --- | --- |
+| `lease.read()` | The run and the conversation, now | Every check that comes before a write: `lease.update`, each attempt at a checkpoint write (the checkpoint store's `authorize_write`), publication. Every check of the result store bound to the attempt |
+| `lease.confirmed()`, `lease.authorized()` | Nothing, when the same lease confirmed both less than `CONFIRMATION_SECONDS` (1 second) ago; otherwise they read now | Checks that only read: `validate_resume`, `before_step`, `previous_terminal_result`, the checkpoint store's read checks, cancellation probes |
+
+A cancellation, a deletion, a lost access or another owner is seen within the
+interval by a check that only reads, and at once by a check before a write. The
+lease's expiry is checked against the clock every time. A failed read is never
+kept. A write the lease makes refreshes its confirmation with the saved record.
+Every write is still fenced by its own conditional write, so nothing is written on
+a confirmation.
+
+A lease that adds its own ownership rule, as `ContinuationExecutionLease` does for
+its claimed continuation, adds it in `_require_owned`. A read made now and a
+confirmation both pass through it, so a lease never keeps a record its own rule
+refuses.
+
+The conversation authorization of a hand-over's proof of retained work, a
+planner's gap decision and its plan revision follow the same rule (`Confirmation`,
+in `functions_orchestration_confirmation.py`), within that one call.
+
+A retained result's checks keep their own rule. Outside one bounded read or single
+check, each check of a result (`OrchestrationResultAccess`, and the result store
+bound to the attempt) reads its producer's run and the conversation now. A bounded
+read shares those reads among its parts and checks them live again before it
+returns. So a revocation is refused by the next check of a result, in any thread or
+copied context, and never accepted from a confirmation.
 
 ## API and file structure
 
