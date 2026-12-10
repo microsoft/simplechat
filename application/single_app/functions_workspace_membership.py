@@ -367,3 +367,115 @@ def control_center_group_inventory_query():
         "SELECT c.id, c.name, c.description, c.owner, c.users, c.admins, "
         "c.documentManagers, c.status, c.createdDate, c.metrics FROM c"
     )
+
+
+def classic_admins_for_details(group):
+    return list(group.get("admins") or [])
+
+
+def classic_document_managers_for_details(group):
+    return list(group.get("documentManagers") or [])
+
+
+def classic_has_stored_role(group, user_id):
+    users = [
+        entry for entry in group.get("users") or []
+        if isinstance(entry, dict) and "userId" in entry
+    ]
+    return bool(stored_role({**group, "users": users}, user_id))
+
+
+def classic_pending_entries(group):
+    return group.get("pendingUsers", [])
+
+
+def classic_append_pending(group, entry):
+    group["pendingUsers"] = [*(group.get("pendingUsers") or []), entry]
+    return group
+
+
+def classic_append_stored_member(group, entry):
+    group["users"].append(entry)
+    return group
+
+
+def classic_clear_stored_elevated_roles(group, user_id):
+    changed = False
+    if user_id in group.get("admins", []):
+        group["admins"].remove(user_id)
+        changed = True
+    if user_id in group.get("documentManagers", []):
+        group["documentManagers"].remove(user_id)
+        changed = True
+    return changed
+
+
+def classic_remove_stored_member(group, user_id):
+    removed_member = None
+    updated_users = []
+    for entry in group["users"]:
+        if entry["userId"] == user_id:
+            removed_member = entry
+            continue
+        updated_users.append(entry)
+    changed = removed_member is not None
+    group["users"] = updated_users
+    changed = classic_clear_stored_elevated_roles(group, user_id) or changed
+    return removed_member, changed
+
+
+def classic_member_details(group, user_id):
+    for entry in group.get("users", []):
+        if entry.get("userId") == user_id:
+            return entry.get("displayName", "Unknown"), entry.get("email", "unknown")
+    return "Unknown", "unknown"
+
+
+def classic_set_stored_role(group, user_id, role):
+    classic_clear_stored_elevated_roles(group, user_id)
+    if role == "Admin":
+        group["admins"].append(user_id)
+    elif role == "DocumentManager":
+        group["documentManagers"].append(user_id)
+    return group
+
+
+def classic_member_rows(group, search="", role_filter=""):
+    results = []
+    for entry in group.get("users") or []:
+        user_id = entry.get("userId") if isinstance(entry, dict) else None
+        if not user_id:
+            continue
+        user_role = (
+            "Owner" if user_id == group["owner"]["id"] else
+            "Admin" if user_id in group.get("admins", []) else
+            "DocumentManager" if user_id in group.get("documentManagers", []) else
+            "User"
+        )
+
+        if role_filter and role_filter != user_role:
+            continue
+
+        display_name = str(entry.get("displayName") or "").lower()
+        email = str(entry.get("email") or "").lower()
+        if search and (search not in display_name and search not in email):
+            continue
+
+        results.append({
+            "userId": user_id,
+            "displayName": entry.get("displayName", ""),
+            "email": entry.get("email", ""),
+            "role": user_role,
+        })
+    return results
+
+
+def classic_find_stored_member(group, user_id):
+    for entry in group["users"]:
+        if entry["userId"] == user_id:
+            return entry
+    return None
+
+
+def classic_has_stored_admin(group, user_id):
+    return user_id in (group.get("admins", []))

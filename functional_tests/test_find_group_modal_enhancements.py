@@ -10,7 +10,7 @@ This test ensures that:
 4. The backend API returns owner and member_count data
 
 Enhancement: Added Owner and Members columns to the Find Group modal
-Version: 0.261.474
+Version: 1.0.153
 Implemented in: 0.229.001
 """
 
@@ -154,7 +154,7 @@ def test_backend_api_enhancement():
         
         # Check for the specific patterns we added
         has_owner = '"owner": g.get("owner", {})' in content
-        has_member_count = '"member_count": len(g.get("users", []))' in content
+        has_member_count = '"member_count": workspace_membership.stored_member_count(g)' in content
         
         if has_owner and has_member_count:
             print("✅ Backend API returns owner and member_count data")
