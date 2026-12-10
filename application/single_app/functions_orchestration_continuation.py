@@ -509,7 +509,7 @@ def bind_orchestration_result_store(record, *, store, lease):
         raise CheckpointError("ownership_lost")
     return store.bind_orchestration_execution(
         current["user_id"], current["conversation_id"], current["id"],
-        guard_token=lease.token, check_execution=lease.read, confirm_execution=lease.confirmed,
+        guard_token=lease.token, check_execution=lease.read,
     )
 
 

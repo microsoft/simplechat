@@ -5,13 +5,13 @@ Functional test for confirmations of an attempt's run and conversation.
 Version: 1.0.163
 Implemented in: 1.0.163
 
-This test ensures that a check that only reads accepts a confirmation of the attempt's run and
-conversation made less than CONFIRMATION_SECONDS ago, and that every other check reads now: a
-check before a write, a check after the interval, a check after a failed read. A cancellation,
-a deletion or an expired lease is still seen, the lease's expiry is checked against the clock
-each time, and a write refreshes what the attempt confirmed. In runs 20 and 21 each such check
-read the conversation and the run again, and those reads were two thirds of every Cosmos call
-a hand-over made.
+This test ensures that a check of an attempt's lease that only reads accepts a confirmation of
+the attempt's run and conversation made less than CONFIRMATION_SECONDS ago, and that every other
+check reads now: a check before a write (each attempt at a checkpoint write included), a check
+after the interval, a check after a failed read. A cancellation, a deletion or an expired lease
+is still seen, the lease's expiry is checked against the clock each time, and a write refreshes
+what the attempt confirmed. A retained result's checks keep their own rule and read now. In runs
+20 and 21 each lease check read the conversation and the run again, hundreds of times a step.
 """
 
 import importlib
@@ -23,6 +23,7 @@ from types import SimpleNamespace
 
 import pytest
 from azure.core import MatchConditions
+from azure.cosmos import exceptions
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
@@ -205,77 +206,62 @@ def test_a_check_before_a_write_reads_now_through_a_confirmation(modules, monkey
     assert confirmation_module.read_now(plain) is plain
 
 
-def test_a_result_store_check_before_a_write_reads_now(modules):
-    store_module = importlib.import_module("functions_workflow_result_store")
-    record = {
-        "id": "run-1", "run_id": "run-1", "user_id": "owner", "conversation_id": "conversation-1",
-        "attempt_index": 1, "planner_contract_version": 2, "status": "running",
-        "plan": {"planner_contract_version": 2, "steps": [{"step_id": "prepare", "enabled": True}]},
-        "execution_lease": {"token": "token-1", "claim_id": None},
-    }
-    reads, confirmations = [], []
-    execution = store_module._OrchestrationResultExecution(
-        "owner", "conversation-1", "run-1", "token-1", 1,
-        lambda: reads.append(1) or record, None, lambda: confirmations.append(1) or record,
+def test_every_attempt_at_a_checkpoint_write_reads_now(leased, monkeypatch):
+    lease, harness, recovery = leased.lease, leased.harness, leased.recovery
+    store = recovery.checkpoint_store(
+        leased.record, lease.confirmed, token=lease.token, claim_id=lease.claim_id,
+        authorize_write=lease.read,
     )
-    identity = {
-        "scope_type": "orchestration", "user_id": "owner", "conversation_id": "conversation-1",
-        "run_id": "run-1", "step_id": "prepare",
-    }
-    assert execution.check(identity) is True
-    assert (len(reads), len(confirmations)) == (0, 1)
-    assert execution.check(identity, writable=True) is True
-    assert (len(reads), len(confirmations)) == (1, 1)
+    store.initialize()
+    original = store.container.execute_item_batch
+    attempts = []
+
+    def conflicted(*args, **kwargs):
+        attempts.append(1)
+        if len(attempts) == 1:
+            # Another writer moved the lifecycle, and the conversation was lost meanwhile:
+            # the lifecycle's etag says nothing of the conversation.
+            _replace(harness.conversations, "conversation-1", "conversation-1", user_id="someone-else")
+            raise exceptions.CosmosHttpResponseError(status_code=412, message="Precondition failed.")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(store.container, "execute_item_batch", conflicted)
+    with pytest.raises(Exception):
+        store.save_step({"step_id": "prepare", "status": "running"})
+    # The retry was checked on a read made now, which refused it: no second batch was sent,
+    # although the attempt had confirmed its conversation within the last second. The refused
+    # read dropped that confirmation, so the next check reads and refuses too.
+    assert attempts == [1]
+    with pytest.raises(Exception):
+        lease.confirmed()
 
 
-def test_a_result_check_reads_its_run_once_an_interval_and_now_before_a_write(modules, monkeypatch):
-    results = importlib.import_module("functions_orchestration_results")
-    confirmation_module = importlib.import_module("functions_orchestration_confirmation")
-    clock = _Clock()
-    monkeypatch.setattr(confirmation_module, "time", SimpleNamespace(monotonic=clock.monotonic))
-    reads = []
-    access = results.OrchestrationResultAccess(
-        user_id="owner", conversation_id="conversation-1",
-        read_conversation=lambda cid: reads.append(("conversation", cid)) or {"id": cid},
-        read_run=lambda rid: reads.append(("run", rid)) or {"id": rid},
-    )
-    for _ in range(20):
-        assert access._authority_document("run", "run-1")["id"] == "run-1"
-        access._authority_document("conversation", "conversation-1")
-    assert reads == [("run", "run-1"), ("conversation", "conversation-1")]
-    access._authority_document("run", "run-1", current=True)
-    assert reads[-1] == ("run", "run-1") and len(reads) == 3
-    clock.value += confirmation_module.CONFIRMATION_SECONDS
-    access._authority_document("run", "run-1")
-    assert len(reads) == 4
-
-
-def test_a_new_result_is_admitted_on_a_read_made_now(modules, monkeypatch):
+def test_a_retained_result_check_reads_now_each_time(modules):
     results = importlib.import_module("functions_orchestration_results")
     contracts = importlib.import_module("functions_orchestration_result_contracts")
-    confirmation_module = importlib.import_module("functions_orchestration_confirmation")
-    clock = _Clock()
-    monkeypatch.setattr(confirmation_module, "time", SimpleNamespace(monotonic=clock.monotonic))
     conversation = {"id": "conversation-1", "user_id": "owner"}
     run = {
         "id": "run-1", "user_id": "owner", "conversation_id": "conversation-1", "attempt_index": 1,
         "status": "running", "plan": {"steps": [{"step_id": "step-1", "capability_id": "compose"}]},
     }
+    reads = []
     access = results.OrchestrationResultAccess(
         user_id="owner", conversation_id="conversation-1",
-        read_conversation=lambda cid: dict(conversation), read_run=lambda rid: dict(run),
+        read_conversation=lambda cid: reads.append("conversation") or dict(conversation),
+        read_run=lambda rid: reads.append("run") or dict(run),
     )
     producer = contracts.ProducerIdentity(
         user_id="owner", conversation_id="conversation-1", run_id="run-1", attempt_index=1,
         step_id="step-1", capability_id="compose", contract_version="v1",
     )
+    # A retained result's checks keep their own rule: outside one bounded read each check
+    # reads the conversation and the producer's run now, and a loss is refused at once.
     access.authorize_producer(producer)
+    access.authorize_producer(producer)
+    assert reads == ["conversation", "run", "conversation", "run"]
     conversation["orchestration_deleted"] = True
-    # A reused result's check only reads: the confirmation of the last second stands.
-    access.authorize_producer(producer)
-    # A step's new result is admitted into the attempt's saved state on a read made now.
     with pytest.raises(results.ResultUnavailableError):
-        access.authorize_producer(producer, current=True)
+        access.authorize_producer(producer)
 
 
 def test_a_continuation_lease_never_keeps_a_record_its_own_rule_refuses(leased):

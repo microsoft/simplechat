@@ -113,7 +113,6 @@ def admitted_result_aliases(record, results):
     if type(values) is not dict or len(values) > MAX_RESULT_ALIASES:
         raise ResultContractError("result_reference_untrusted")
     aliases = {}
-    admitted_producers = set()
     for alias, value in values.items():
         InputBinding(existing_result=alias)
         reference = ResultRef.from_dict(value)
@@ -121,12 +120,6 @@ def admitted_result_aliases(record, results):
             # Discovery never stores one; a stored alias naming a saved workflow result fails closed.
             raise ResultContractError("result_reference_untrusted")
         try:
-            if reference.producer not in admitted_producers:
-                # Admission comes before a plan or a run is saved with these aliases, so its
-                # check reads the conversation and the producer's run now; the open below
-                # accepts that confirmation (from 1.0.163).
-                results.access.authorize_producer(reference.producer, current=True)
-                admitted_producers.add(reference.producer)
             results.open_result(
                 reference, require_current_sources=True, allow_partial=narrative_result_ready(reference),
             ).recheck()

@@ -387,14 +387,11 @@ class _OrchestrationResultExecution:
     attempt_index: int
     read: Callable[[], dict]
     claim_id: str | None
-    # The owner's confirmation of its run (``ExecutionLease.confirmed``; from 1.0.163), for the
-    # checks that only read. A check before a write always reads now.
-    confirm: Callable[[], dict] | None = None
 
     def check(self, identity, *, writable=False):
         if identity.get("scope_type") != "orchestration":
             return False
-        current = self.read() if writable or self.confirm is None else self.confirm()
+        current = self.read()
         if (
             type(current) is not dict
             or any(current.get(key) != value for key, value in (
@@ -463,7 +460,7 @@ class WorkflowResultStore:
             raise ValueError("Workflow result chunks exceed the Cosmos payload bound.")
 
     def for_orchestration_execution(
-        self, user_id, conversation_id, run_id, *, guard_token, check_execution, confirm_execution=None,
+        self, user_id, conversation_id, run_id, *, guard_token, check_execution,
     ):
         """Return an independent V2 execution view; never retag an older caller's store.
 
@@ -474,7 +471,7 @@ class WorkflowResultStore:
         """
         scope = _orchestration_scope(user_id, conversation_id, run_id)
         token = _identifier(guard_token)
-        if not callable(check_execution) or (confirm_execution is not None and not callable(confirm_execution)):
+        if not callable(check_execution):
             raise AnalysisWorkUnitConflictError()
         current = check_execution()
         if (
@@ -487,7 +484,6 @@ class WorkflowResultStore:
             claim_id = _identifier(claim_id)
         execution = _OrchestrationResultExecution(
             user_id, conversation_id, run_id, token, current["attempt_index"], check_execution, claim_id,
-            confirm_execution,
         )
         execution.check(scope)
         scoped = copy(self)
@@ -495,7 +491,7 @@ class WorkflowResultStore:
         return scoped
 
     def bind_orchestration_execution(
-        self, user_id, conversation_id, run_id, *, guard_token, check_execution, confirm_execution=None,
+        self, user_id, conversation_id, run_id, *, guard_token, check_execution,
     ):
         """Bind an actual initial/resumed parent claim and its producer fences.
 
@@ -506,7 +502,7 @@ class WorkflowResultStore:
         """
         scoped = self.for_orchestration_execution(
             user_id, conversation_id, run_id,
-            guard_token=guard_token, check_execution=check_execution, confirm_execution=confirm_execution,
+            guard_token=guard_token, check_execution=check_execution,
         )
         execution = scoped._orchestration_execution
         current = check_execution()

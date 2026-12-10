@@ -36,15 +36,23 @@ class _Stop(Exception):
 
 
 def _size(value):
+    if not isinstance(value, (dict, list)):
+        return 0
     try:
-        if isinstance(value, (dict, list)):
-            return len(json.dumps(value, default=str))
+        return len(json.dumps(value, default=str))
     except (TypeError, ValueError):
-        pass
-    return 0
+        # A value JSON cannot encode is not measured; its call is still counted.
+        return 0
 
 
 def _record_calls(harness, monkeypatch, calls, recording):
+    """Count each Cosmos call the application makes, once, including those that raise.
+
+    The in-memory containers call one another (a replace reads its item first): only the
+    outermost call is a request, so a call made inside another is neither counted nor delayed.
+    A call that raises (a missing item, a failed condition) is a request too: it is counted
+    with no bytes and its exception is raised unchanged.
+    """
     containers = (
         ("runs", harness.runs), ("conversations", harness.conversations), ("messages", harness.messages),
         ("steps", harness.steps), ("results", harness.results.container),
@@ -56,16 +64,23 @@ def _record_calls(harness, monkeypatch, calls, recording):
             original = getattr(container, operation)
 
             def counted(*args, __original=original, __name=f"{name}.{operation}", **kwargs):
-                if not recording["on"]:
+                if not recording["on"] or getattr(_LOCAL, "depth", 0):
                     return __original(*args, **kwargs)
                 time.sleep(ROUND_TRIP_SECONDS)
-                result = __original(*args, **kwargs)
-                if __name.endswith("query_items"):
-                    result = list(result)
-                calls.append({
-                    "call": __name, "phase": getattr(_LOCAL, "phase", None) or recording["phase"],
-                    "bytes": sum(_size(item) for item in result) if isinstance(result, list) else _size(result),
-                })
+                call = {"call": __name, "phase": getattr(_LOCAL, "phase", None) or recording["phase"], "bytes": 0}
+                _LOCAL.depth = 1
+                try:
+                    result = __original(*args, **kwargs)
+                    if __name.endswith("query_items"):
+                        result = list(result)
+                except Exception:
+                    call["failed"] = True
+                    calls.append(call)
+                    raise
+                finally:
+                    _LOCAL.depth = 0
+                call["bytes"] = sum(_size(item) for item in result) if isinstance(result, list) else _size(result)
+                calls.append(call)
                 return result
             monkeypatch.setattr(container, operation, counted)
 

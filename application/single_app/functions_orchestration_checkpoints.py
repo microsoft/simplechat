@@ -707,11 +707,13 @@ class CheckpointStore:
         raise CheckpointError('ownership_lost')
 
     def _write(self, document, *, immutable=True):
-        self._authorized(writable=True)
         document = {**document, **self.identity}
         if len(json_bytes(document)) > MAX_DOCUMENT_BYTES:
             raise CheckpointError('checkpoint_invalid')
         for _ in range(8):
+            # Each attempt at the batch is a write, so each is checked on a read made now: the
+            # lifecycle's etag guards the checkpoint, not the conversation's access.
+            self._authorized(writable=True)
             guard = self._read(LIFECYCLE_ID)
             if (
                 guard.get('deleted') or guard.get('token') != self.token or not self.token
