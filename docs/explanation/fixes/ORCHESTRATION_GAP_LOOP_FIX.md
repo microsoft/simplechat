@@ -64,7 +64,11 @@ so classic chat's web coverage check can use it later the same way.
    gather of the turn returned, and the gap is still open, within the round limit
    (`returned_new_evidence`; otherwise `no_new_evidence`).
 8. Each round records whether its gaps closed: `closed`, `open` or `not_checked`
-   (`gap_closure`, on the answer check's report).
+   (`gap_closure`, on the answer check's report). A gap that was one of the claim check's items
+   is found in the next check by what it covers, the request parts and deliverables the round
+   saved (`anchors`), not by its id: the claim check numbers its items in the order it lists
+   them, and the next attempt's check lists them again.
+9. While the planner decides, the answer step's progress line says so.
 
 Kept as they were: `deliverable_missing` and `person_only` gaps never hold; a widened plan
 waits for approval; no acting step runs again; and a contradiction is delivered in the note.
@@ -72,7 +76,9 @@ waits for approval; no acting step runs again; and a contradiction is delivered 
 ### What the decision costs the step
 
 The answer step's own time budget stops while the planner decides
-(`context.step_budget_paused`); the run's deadline does not. The attempt may hold its answer
+(`context.step_budget_paused`); the run's deadline does not. The step's progress line reads
+"Answer prepared; checking whether another search can find what it could not." for that time
+(`GAP_DECISION_SUMMARY`). The attempt may hold its answer
 only when no step after the answer step runs on its own (`step_after_answer`), because every
 step the attempt completes has to have run before the planner reads it.
 
@@ -80,8 +86,8 @@ step the attempt completes has to have run before the planner reads it.
 
 | File | Change |
 | --- | --- |
-| `functions_gap_loop.py` | New: reply kinds and reasons, outcomes, step definitions, evidence digests, rounds and closure. |
-| `functions_orchestration_composition.py` | `_gap_step` and `_ask_about_gap`: ask at the hold point, record `gap_decision` and `gap_closure`. |
+| `functions_gap_loop.py` | New: reply kinds and reasons, outcomes, step definitions, evidence digests, rounds, what each gap covers (`gap_anchors`) and closure. |
+| `functions_orchestration_composition.py` | `_gap_step` and `_ask_about_gap`: ask at the hold point with the progress line, give the decider what each gap covers, record `gap_decision` and `gap_closure`. |
 | `functions_orchestration_progress.py` | `gather_again_decision` admits a round's attempt and adds `step_after_answer`; `gap_not_held_reason` takes the gaps only; `gather_again_new` and `nothing_new_to_gather` removed. |
 | `functions_orchestration_plan_successor.py` | `PlanRevision(gap=...)`, the gap in what the planner reads, and `no_new_gather_step` inside `check`. `require_gather`, `reads_something_new` and `HELD_ANSWER_RULE` removed. |
 | `functions_orchestration_planner.py` | `GAP_REVISION_INSTRUCTIONS`, the `cannot_be_filled` reply and its reason check. |
@@ -134,12 +140,18 @@ saved runs prove the paths; the next test run through the deployed application m
 ### Tests
 
 - `test_orchestration_gap_loop.py`: evidence digests and rounds, gap closure, and the four cases
-  above, each starting from its saved data.
+  above, each starting from its saved data. OIG-11's gap is matched to a next check that lists
+  its request again as two items in another order: by id it would read `closed`, by what it
+  covers it is `open`. The saved step records do not keep the claim items (the check's state
+  holds them), so the test numbers OIG-11's request with the server's own numbering
+  (`number_answer`). The answer step's progress line is sent before the planner is asked, and
+  not when it is not asked (`no_new_evidence`).
 - `test_orchestration_gather_again.py`: admission, the decision through the real planning call
   and correction (an answer-again plan, then `cannot_be_filled`; a gather plan saved with its
   round and run by the next attempt), the step budget paused while the planner decides.
 - `test_orchestration_gather_again_new_gather.py`: the gather rule (another query is new) and
-  the route's decision for each outcome, with its ledger entries.
+  the route's decision for each outcome, with its ledger entries; the route saves what each gap
+  covers with the round.
 - `test_orchestration_gap_kinds.py`, `test_orchestration_stated_gaps_gather_again.py`,
   `test_orchestration_revise_failed_plan_step.py`: updated to the planner's decision.
 - `test_orchestration_run13_findings.py`, `test_orchestration_wider_plan_approval.py`: their
@@ -155,3 +167,5 @@ saved runs prove the paths; the next test run through the deployed application m
 - A plan that gathers with a capability or a source the approved plan does not use still waits
   for the person.
 - Classic chat's web coverage check does not use the loop yet.
+- With the claim check off, a check that is not a narrative answer's names its requirements
+  itself, and a gap is matched by that id. The claim check is on by default.

@@ -50,8 +50,8 @@ from functions_claim_check import TURN_PIECE
 from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
 from functions_document_citations import build_inline_citation_marker
 from functions_gap_loop import (
-    GAP_DECISION_UNAVAILABLE, GAP_GATHER, GAP_NO_NEW_EVIDENCE, GAP_OUTCOMES, gap_closure, gap_decision,
-    information_gaps, returned_new_evidence,
+    GAP_DECISION_UNAVAILABLE, GAP_GATHER, GAP_NO_NEW_EVIDENCE, GAP_OUTCOMES, gap_anchors, gap_closure,
+    gap_decision, information_gaps, returned_new_evidence,
 )
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_mixed_source_orchestration import MixedSourceCancellationError
@@ -817,13 +817,22 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
     return reason
 
 
-def _ask_about_gap(step, context, gaps, gathered, gap_round):
+# What the person reads on the answer step while the planner decides about a gap its answer
+# states (from 1.0.145). The decision takes the planner's context and one or two of its calls.
+GAP_DECISION_SUMMARY = 'Answer prepared; checking whether another search can find what it could not.'
+
+
+def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, emit=None):
     """The planner's decision about the gaps an answer states (from 1.0.145; functions_gap_loop).
 
     Asked through the attempt's ``gap_decider``, which the server that follows the attempt
     attaches. The time it takes is not the answer step's own: the step's budget waits for it
     (``step_budget_paused``), and the run's deadline does not. A decider that is missing, raises
     or answers out of vocabulary gives ``decision_unavailable``.
+
+    The person is told on the answer step that it waits for this decision (``GAP_DECISION_SUMMARY``),
+    and the decider is given what each gap that is a claim item covers (``gap_anchors``), which
+    the round saves so the next check's items can be matched to it.
     """
     decider = getattr(context, 'gap_decider', None)
     if not callable(decider):
@@ -832,7 +841,13 @@ def _ask_about_gap(step, context, gaps, gathered, gap_round):
         'step_id': step['step_id'], 'gaps': deepcopy(gaps), 'gathered': deepcopy(gathered),
         'round': int(gap_round.get('round') or 0) + 1 if isinstance(gap_round, dict) else 1,
         'earlier': deepcopy(gap_round) if isinstance(gap_round, dict) else None,
+        'anchors': gap_anchors([gap.get('id') for gap in gaps], state.get('claim_items')),
     }
+    if callable(emit):
+        emit({
+            'type': 'step', 'step_id': step['step_id'], 'phase': 'running', 'summary': GAP_DECISION_SUMMARY,
+            'task_completeness': public_completeness_report(state),
+        })
     started = time.monotonic()
     try:
         decision = decider(request)
@@ -857,11 +872,12 @@ def _ask_about_gap(step, context, gaps, gathered, gap_round):
     return decision
 
 
-def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps):
+def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps, emit=None):
     """The gap loop at the answer step (from 1.0.145; functions_gap_loop). The held result, or None.
 
     An attempt that runs a round of the loop first records, on the report, whether the gaps
-    that round set out to fill closed (``gap_closure``). Then, for an answer that states a gap:
+    that round set out to fill closed (``gap_closure``), matching a gap that was a claim item
+    to this check's claim items by what they cover. Then, for an answer that states a gap:
 
     - not admitted to hold it (``gather_again_decision``), or a gap no gather fills
       (``person_only``, ``deliverable_made_by_its_step``): delivered now, as before;
@@ -881,7 +897,7 @@ def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps)
         turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
     )
     if isinstance(gap_round, dict):
-        closure = gap_closure(gap_round, state.get('requirements'))
+        closure = gap_closure(gap_round, state.get('requirements'), state.get('claim_items'))
         report['gap_closure'] = {'round': gap_round.get('round'), 'gaps': closure}
         log_event(
             '[ORCHESTRATION_EXECUTOR] A round of the gap loop was checked.',
@@ -908,7 +924,7 @@ def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps)
     if isinstance(gap_round, dict) and not returned_new_evidence(gap_round, gathered):
         decision = gap_decision(GAP_NO_NEW_EVIDENCE)
     else:
-        decision = _ask_about_gap(step, context, gaps, gathered, gap_round)
+        decision = _ask_about_gap(step, context, gaps, gathered, gap_round, state=state, emit=emit)
     # The decision, as the run keeps it with the step: codes and counts.
     report['gap_decision'] = {
         'outcome': decision['outcome'],
@@ -2367,7 +2383,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             # that exit and such an answer never gathered again (run 18A: FDA-10).
             held = _gap_step(
                 step, context, completeness_state, completeness_report, stated_gaps,
-                delivered_with_gaps=delivered_with_gaps,
+                delivered_with_gaps=delivered_with_gaps, emit=emit,
             )
             if held is not None:
                 return held

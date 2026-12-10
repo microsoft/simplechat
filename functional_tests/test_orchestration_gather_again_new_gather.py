@@ -311,6 +311,14 @@ def test_the_route_saves_the_planners_plan_for_a_gap_with_the_round_it_begins(mo
     gap = saved[0]["plan_revision"]["gap"]
     assert gap["round"] == 2 and set(gap["evidence"]) == {"look", "read_plan", "look_v2"}
     assert entries[-1]["round"] == 2
+
+    # What a gap that is a claim item covers is saved with the round (from 1.0.145), so the next
+    # attempt's check, which lists its items again, is matched to it by that and not by its id.
+    covered = {"forecast": {"request_parts": ["r1"], "deliverables": ["answer"]}}
+    decision, saved, entries, extra, _built = _decide(
+        route, monkeypatch, {"kind": "plan", "document": NEW_QUERY}, facts={"anchors": covered},
+    )
+    assert saved[0]["plan_revision"]["gap"]["anchors"] == covered
     print("Test passed!")
 
 
