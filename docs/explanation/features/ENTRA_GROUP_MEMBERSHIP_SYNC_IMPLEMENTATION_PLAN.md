@@ -56,12 +56,13 @@ Setup
 
 Rules
 - Change only the files the WP lists, using the spec's names, fields, routes, and error codes exactly. If another file must change, or a test fails for a reason outside the WP, stop and tell me why.
+  - Exception: in Phase 1, update existing tests that pin source text or run single functions in their own loaders, as the Phase 1 rules describe, without asking. List each one in your report.
 - Don't change existing behavior unless the WP says to. Never weaken authorization, validation, or error handling, and never return exception text to clients.
 - Only group workspace documents are in scope. Public workspace documents use the same field names (owner, admins, documentManagers, users, pendingUsers); leave public workspace code unchanged.
 - Write the tests the WP lists, following the repo's functional test conventions: the header docstring with Version and Implemented in, and plain assert statements. Reuse functional_tests/test_support/membership_sync_fakes.py once it exists.
 - Never add a Cosmos-shaped test fake: no class, SimpleNamespace, keyword argument, setattr, or patch.object that provides read_item, create_item, replace_item, upsert_item, patch_item, delete_item, execute_item_batch, or read_many. Use functional_tests/test_support/m365.py's CosmosContainer instead.
 - Bump VERSION in application/single_app/config.py to one patch level above the feature branch's version, and add a release-notes entry for that version in docs/explanation/release_notes.md. Use the same version in new test headers.
-- If a step is ambiguous, stop and ask instead of guessing.
+- If a step is ambiguous, or a file outside the WP must change, don't guess. End your turn with the question at the top of your reply, and don't use an ask_user tool: it waits for a person, and oversight answers in this chat.
 
 Finish
 1. Run the WP's validation commands, plus every test file that names a changed application file (rg -l "<file name>\.py" functional_tests). Everything must pass, except failures that also occur at your base commit.
@@ -109,7 +110,10 @@ Every WP must meet all of these:
 2. For each one, take its previous entry from `git show origin/feature/entra-group-membership-sync:functional_tests/cosmos_response_boundaries.json`. Keep the new `boundary`, and compare it with the previous one:
    - **Only `module_sha256` changed:** restore the previous `classification`, `contract`, `evidence_scope` and `tests`, and append " Re-reviewed <version> (Entra sync WP <id>): this owner and its Cosmos calls are unchanged; only the module fingerprint changed."
    - **`sha256` changed, but `points`, `queries` and `batches` didn't:** read the function's diff and confirm each Cosmos response is used exactly as before. Then restore as above and append " Re-reviewed <version> (Entra sync WP <id>): <what changed, in one clause>; its Cosmos calls, queries and the way their responses are consumed are unchanged."
-   - **The previous entry's `evidence_scope` is `sdk-api-and-source-review`:** that closed baseline can't cover a changed owner. Add, or point to, a test that runs the real owner against `test_support.m365.CosmosContainer`. Set `evidence_scope` to `owner-runtime` with that test in `tests`, and delete the owner's key from `source_review_baseline`.
+   - **The previous entry's `evidence_scope` is `sdk-api-and-source-review`:** that closed baseline can't cover a changed owner. Add, or point to, a test that runs the real owner with SDK-shaped responses and checks what it does with them. Set `evidence_scope` to `owner-runtime` with that test in `tests`, and delete the owner's key from `source_review_baseline`.
+     - For point reads and writes, use `test_support.m365.CosmosContainer`, which returns the SDK's `CosmosDict`.
+     - `CosmosContainer.query_items` doesn't evaluate SQL: it returns whole stored rows, whatever the projection or `WHERE` clause. For a query whose projection matters, such as `SELECT VALUE`, use a fake that provides only `query_items` and returns plain rows shaped like the projection. A fake with only `query_items` isn't a Cosmos double; one that provides any point method is.
+     - Don't add imports to a test file that defines Cosmos doubles (see the Phase 1 rules). Put new evidence in a new test file instead.
    - **`points`, `queries` or `batches` changed, or the owner is new:** classify it as the instructions file describes, with owner-runtime evidence. Stop and ask if you're unsure.
    - Edit the JSON with a short script, not by hand, and write it back with `json.dumps(data, indent=2) + "\n"`.
 3. **Test doubles:** don't add Cosmos-shaped fakes; use `test_support.m365.CosmosContainer`, which returns SDK point responses by default. Domain-level fakes, such as a store fake whose functions don't look like Cosmos methods, are fine.
@@ -990,7 +994,10 @@ az rest --method POST --url "<graph>/v1.0/servicePrincipals/<principal object ID
 
 Oversight records each WP when it merges into `feature/entra-group-membership-sync`, with anything a later WP needs to know.
 
+Stacked WP branches can share two merge bases with the feature branch, and GitHub then reports a conflict that `git merge` doesn't have. When that happens and the local merge is clean, oversight merges locally with a merge commit, checks that it differs from the feature branch only by the WP's files, and pushes it; GitHub then marks the pull request merged. To avoid it, start a stacked WP from the previous WP's last commit without merging the feature branch into it.
+
 | WP | Pull request | Version | Merged | Notes |
 |---|---|---|---|---|
 | 1.1 | #2158 | 1.0.148 | December 9 | Re-reviewed the 10 Cosmos owners in `functions_group.py`. The first CI selection run found 38 test files that run `functions_group.py` functions in their own namespace and failed with `NameError`; the loader fix and the Phase 1 harness rule came from this. Final selection: 1,311 of 1,321 files passed. Nine of the other ten also fail at the base commit, and the tenth timed out under load and passed alone. |
 | 1.2 | #2169 | 1.0.149 | December 9 | `list_group_directory` moved from the source-review baseline to owner-runtime evidence. The directory's query returns only the caller's stored entries, so it can't see synced access; WP 3.2 now covers its `all` and `discover` views as well as `mine`. CI selection with WP 1.1's last commit as the base: 445 of 446 files passed, and the one that timed out under load passed alone. |
+| 1.3 | #2171 | 1.0.150 | December 10 | Added `stored_membership_view`, because `stored_member_entries` adds a missing owner and the native API's view doesn't, and `is_member_entry`. The native membership API checks callers and targets by stored role, as it already did in effect, because it reads a projected copy; WP 7.2 makes remove and leave work for synced-only members, and WP 3.3 should confirm that synced members read members through the member source APIs rather than `list_group_members`. CI selection with WP 1.2's last commit as the base: 444 of 447 files passed, and the other three passed alone (one collection race, two load timeouts). Merged locally because of the two-merge-base conflict described above. |
