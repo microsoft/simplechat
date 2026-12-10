@@ -1481,10 +1481,10 @@ class ExecutionLease:
         """The run as this attempt last confirmed it, if that was less than
         ``CONFIRMATION_SECONDS`` ago; otherwise read now (from 1.0.165).
 
-        For the checks that only read: whether the attempt may go on reading its run's
-        checkpoints and results. In runs 20 and 21 each such check read the conversation and
-        the run again, hundreds of times a step, and those reads were two thirds of every Cosmos
-        call a hand-over made. A cancellation, a deletion or another owner is still seen within
+        For the lease's checks that only read: whether the attempt may go on reading its own
+        checkpoints and steps. Each such check read the conversation and the run again,
+        hundreds of times a step. A retained result's checks do not use it: they read now
+        (``lease.read``). A cancellation, a deletion or another owner is still seen within
         the interval, the lease's expiry is checked against the clock each time, and every
         write is still fenced by its own conditional write. The record returned is shared:
         read it, never change it.
