@@ -1,8 +1,8 @@
 # workflow_catalog_query.py
 """What Cosmos returns for the workflows catalog query, for in-memory tests.
 
-Version: 1.0.146
-Implemented in: 1.0.146
+Version: 1.0.156
+Implemented in: 1.0.156
 
 The workflow planning context reads the user's saved workflows with one query that selects
 named columns (``functions_orchestration_workflow_context.WORKFLOW_CATALOG_QUERY``). A test that

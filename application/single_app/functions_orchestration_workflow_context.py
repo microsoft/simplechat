@@ -477,7 +477,7 @@ def _read_sources(user_id, settings, user_info):
     return sources
 
 
-# What the workflows catalog reads of each saved workflow (from 1.0.146): the name a catalog row
+# What the workflows catalog reads of each saved workflow (from 1.0.156): the name a catalog row
 # holds it under, and the Cosmos expression that selects it. The catalog query is written from
 # these, and ``_workflow_catalog_row`` keeps only these names, so the catalog is built from
 # exactly what the query selects, whoever supplies the rows. Before, the documents a workflow
@@ -980,7 +980,7 @@ def _workflow_document_ids(workflow):
 
     Its shared reference inputs and each task's document action name them, and the catalog query
     selects exactly those (``reference_document_ids`` and ``task_document_actions``, from
-    1.0.146). Kept only in the server-side handle record, never in the planner-facing catalog:
+    1.0.156). Kept only in the server-side handle record, never in the planner-facing catalog:
     the plan check reads them to find which of the turn's selected sources a workflow the answer
     names uses (run 20, FAA-10).
     """

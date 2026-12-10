@@ -8,7 +8,7 @@ Native alert authoring implemented in version: **0.261.315**.
 
 Shared schedule policy and save-error visibility implemented in version: **0.261.317**.
 
-Existing workflows' documents read by the catalog query from version: **1.0.146**.
+Existing workflows' documents read by the catalog query from version: **1.0.156**.
 
 Related issue: #1547, part of #1543. Builds on the
 [Workflow draft service](WORKFLOW_DRAFT_SERVICE.md) (#1545) and
@@ -182,13 +182,13 @@ most recent, then documents, then sources, then agents. A failed read of any
 catalog makes the capability unavailable for that turn with
 `workflow_context_unavailable`. The context build is timed, and its log carries
 counts, codes and the duration only. One count, `workflows_reading_documents`, says
-how many catalog workflows read named documents (from 1.0.146).
+how many catalog workflows read named documents (from 1.0.156).
 
 The existing workflows are read with one query, `WORKFLOW_CATALOG_QUERY`, which
 selects only the columns the catalog uses (`WORKFLOW_CATALOG_COLUMNS`). Each
 workflow's documents come from two of those columns: the document ids of its
 shared references and its tasks' document actions. The catalog is built only
-from those columns, so it holds exactly what the query returns. Before 1.0.146 the
+from those columns, so it holds exactly what the query returns. Before 1.0.156 the
 query did not select these fields, so no record named a document and the check
 on answers that name a saved workflow never fired.
 

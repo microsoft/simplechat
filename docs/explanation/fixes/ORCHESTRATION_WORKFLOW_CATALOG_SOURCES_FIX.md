@@ -1,4 +1,4 @@
-# Workflow Catalog Reads the Sources Each Saved Workflow Uses Fix - Version 1.0.146
+# Workflow Catalog Reads the Sources Each Saved Workflow Uses Fix - Version 1.0.156
 
 ## Issue and root cause
 
@@ -41,7 +41,7 @@ Replaying FAA-10's real saved workflow and plans through 1.0.142 gives:
 | First requirement check | `selected_documents_missing` (the coverage observation) |
 | After the observation | accepted, 8 sources unused |
 
-**Fixed in version: 1.0.146**, recorded in `application/single_app/config.py`.
+**Fixed in version: 1.0.156**, recorded in `application/single_app/config.py`.
 
 ## Technical details
 
@@ -73,7 +73,7 @@ plan.
   - Both "planning context built" log lines carry `workflows_reading_documents`, a count of the
     catalog workflows whose records name documents. Run telemetry can show whether the catalog
     knows what its workflows read without logging any id.
-- `application/single_app/config.py`: version 1.0.146.
+- `application/single_app/config.py`: version 1.0.156.
 
 Nothing else changes. The check, its finding, the planner's correction path, the planner prompt
 and the capability schemas are as they were in 1.0.133. The planner-facing catalog entry is
@@ -108,13 +108,13 @@ unchanged, so the planner never sees a workflow's document ids.
   reader uses.
 - `functional_tests/cosmos_response_boundaries.json`: the digests for the four
   `functions_orchestration_workflow_context.py` owners are refreshed, and `_read_workflows` has a
-  1.0.146 review sentence. The checker reports 0 review gaps.
+  1.0.156 review sentence. The checker reports 0 review gaps.
 
 ## Validation
 
 FAA-10's real saved data, before and after:
 
-| | Before (1.0.142) | After (1.0.146) |
+| | Before (1.0.142) | After (1.0.156) |
 |---|---|---|
 | Handle record's `document_ids` | `[]` | the workflow's 8 reference documents |
 | `named_workflow_unread_sources`, t1 and t3 | `[]` | one finding: the compose step, position 0, 8 documents |

@@ -2,9 +2,9 @@
 # test_orchestration_existing_workflow_selected_sources.py
 """
 Functional test for an answer that names a saved workflow reading the sources that workflow uses.
-Version: 1.0.146
+Version: 1.0.156
 Implemented in: 1.0.133
-Saved workflows given as the catalog query returns them from: 1.0.146
+Saved workflows given as the catalog query returns them from: 1.0.156
 
 This test ensures that when the person chooses an existing saved workflow, the plan reads the
 selected sources that workflow uses, so the answer gives what the workflow produces from today's
@@ -70,7 +70,7 @@ ANSWER_DELIVERABLES = [
 def _saved_workflows(user_id):
     """The fixture's workflows, with the weekly one reading the selected document and another.
 
-    Returned as the catalog query returns them (from 1.0.146). Before, this reader returned the
+    Returned as the catalog query returns them (from 1.0.156). Before, this reader returned the
     whole saved workflows, whose ``reference_inputs`` and ``tasks`` the real query did not select,
     so these tests passed while the app's records held no documents (run 21, FAA-10).
     """

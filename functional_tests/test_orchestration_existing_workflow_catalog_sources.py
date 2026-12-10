@@ -2,8 +2,8 @@
 # test_orchestration_existing_workflow_catalog_sources.py
 """
 Functional test for the workflows catalog reading the documents each saved workflow uses.
-Version: 1.0.146
-Implemented in: 1.0.146
+Version: 1.0.156
+Implemented in: 1.0.156
 
 This test ensures that the check added in 1.0.133, that an answer naming a saved workflow reads
 the selected sources that workflow uses (``named_workflow_sources_unread``), fires on the real
@@ -18,7 +18,7 @@ and ``tasks``. The catalog query selected neither, so in the app every record he
 The 1.0.133 tests handed the catalog whole saved workflows through a reader override, which the
 real query never returns.
 
-From 1.0.146 the catalog query selects the ids of each workflow's reference inputs and its
+From 1.0.156 the catalog query selects the ids of each workflow's reference inputs and its
 tasks' document actions, and the catalog is built only from the columns that query selects, so
 rows from any reader are read exactly as the query's rows are.
 
@@ -167,7 +167,7 @@ def _plan_request(monkeypatch, planning, replies, record):
 
 
 def test_version_includes_the_catalog_reading_workflow_documents():
-    assert_app_version_at_least("1.0.146")
+    assert_app_version_at_least("1.0.156")
 
 
 def test_the_catalog_query_selects_every_column_the_catalog_reads(wf, container):
@@ -193,7 +193,7 @@ def test_the_catalog_query_selects_every_column_the_catalog_reads(wf, container)
 def test_the_real_saved_workflow_record_keeps_its_eight_sources(wf, planning):
     handle = _handle(planning)
     assert sorted(WORKFLOW_DOCUMENT_IDS) == sorted(SELECTED_IDS) and len(SELECTED_IDS) == 8
-    # Before 1.0.146 this record's document_ids was [] in the app, for every saved workflow.
+    # Before 1.0.156 this record's document_ids was [] in the app, for every saved workflow.
     assert planning["handles"]["workflows"][handle] == {
         "id": SAVED_WORKFLOW["id"], "document_ids": WORKFLOW_DOCUMENT_IDS,
     }
