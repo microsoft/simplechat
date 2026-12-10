@@ -5,6 +5,8 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
+import functions_workspace_membership as workspace_membership
+
 
 GROUP_STATUSES = ("active", "locked", "upload_disabled", "inactive")
 GROUP_SORTS = ("name", "owner", "members", "documents", "tokens", "last_activity")
@@ -90,36 +92,12 @@ def _group_object(value):
     return value if isinstance(value, dict) else {}
 
 
-def _group_ids(value):
-    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
-
-
 def group_members(group):
     """Project actual membership roles, including an owner omitted from legacy users.
 
     Malformed legacy entries are skipped so one bad document cannot fail the inventory.
     """
-    owner = _group_object(group.get("owner"))
-    raw_users = group.get("users")
-    users = [user for user in raw_users if isinstance(user, dict)] if isinstance(raw_users, list) else []
-    admins = _group_ids(group.get("admins"))
-    managers = _group_ids(group.get("documentManagers"))
-    owner_id = owner.get("id") if isinstance(owner.get("id"), str) else None
-    if owner_id and not any(user.get("userId") == owner_id for user in users):
-        users.append({"userId": owner_id, **{k: owner.get(k, "") for k in ("email", "displayName")}})
-    members = {}
-    for user in users:
-        user_id = user.get("userId")
-        if not isinstance(user_id, str) or not user_id:
-            continue
-        role = ("Owner" if user_id == owner_id else
-                "Admin" if user_id in admins else
-                "DocumentManager" if user_id in managers else "User")
-        members[user_id] = {
-            "id": user_id, "display_name": _group_text(user.get("displayName")),
-            "email": _group_text(user.get("email")), "role": role,
-        }
-    return list(members.values())
+    return workspace_membership.control_center_group_members(group)
 
 
 def group_row(group, documents, tokens, last_activity):
@@ -151,8 +129,7 @@ def load_group_inventory(groups_container, documents_container, activity_contain
     activity queries stream narrow projections and the totals are aggregated here.
     """
     groups = list(groups_container.query_items(
-        query=("SELECT c.id, c.name, c.description, c.owner, c.users, c.admins, "
-               "c.documentManagers, c.status, c.createdDate, c.metrics FROM c"),
+        query=workspace_membership.control_center_group_inventory_query(),
         enable_cross_partition_query=True,
     ))
     documents = Counter(documents_container.query_items(

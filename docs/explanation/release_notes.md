@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.152)**
+
+#### New Features
+
+*   **Control Center Group Inventory Membership Foundation**
+    *   Routed Control Center group member projection and inventory-query construction through the central workspace membership module.
+    *   Preserved member roles, duplicate handling, malformed legacy data behavior, query text, and inventory totals as part of the Phase 1 refactor.
+    *   (Ref: `functions_control_center_groups.py`, `functions_workspace_membership.py`, `test_control_center_group_inventory_owner_runtime.py`; Refs #2156)
+
 ### **(v1.0.150)**
 
 #### New Features

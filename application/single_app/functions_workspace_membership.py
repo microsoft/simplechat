@@ -315,3 +315,55 @@ def remove_pending(group, user_id):
             entry for entry in pending if not _is_member_entry(entry, user_id)
         ]
     return group
+
+
+def _control_center_member_text(value):
+    if value is None:
+        return ""
+    return value if isinstance(value, str) else str(value)
+
+
+def control_center_group_members(group):
+    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
+    users = [
+        entry
+        for entry in _list_field(group, "users")
+        if isinstance(entry, dict)
+    ]
+    admins = _string_ids(group.get("admins"))
+    managers = _string_ids(group.get("documentManagers"))
+    owner_id = owner.get("id") if isinstance(owner.get("id"), str) else None
+    if owner_id and not any(entry.get("userId") == owner_id for entry in users):
+        users.append({
+            "userId": owner_id,
+            **{
+                key: owner.get(key, "")
+                for key in ("email", "displayName")
+            },
+        })
+
+    members = {}
+    for entry in users:
+        user_id = entry.get("userId")
+        if not isinstance(user_id, str) or not user_id:
+            continue
+        role = (
+            "Owner" if user_id == owner_id else
+            "Admin" if user_id in admins else
+            "DocumentManager" if user_id in managers else
+            "User"
+        )
+        members[user_id] = {
+            "id": user_id,
+            "display_name": _control_center_member_text(entry.get("displayName")),
+            "email": _control_center_member_text(entry.get("email")),
+            "role": role,
+        }
+    return list(members.values())
+
+
+def control_center_group_inventory_query():
+    return (
+        "SELECT c.id, c.name, c.description, c.owner, c.users, c.admins, "
+        "c.documentManagers, c.status, c.createdDate, c.metrics FROM c"
+    )
