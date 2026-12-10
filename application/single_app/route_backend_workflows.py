@@ -32,6 +32,7 @@ from functions_file_sync import (
     sanitize_file_sync_source,
 )
 from functions_group import find_group_by_id, require_active_group
+import functions_workspace_membership as workspace_membership
 from functions_workflow_file_sync_sources import collect_personal_workflow_file_sync_sources
 from functions_document_actions import DOCUMENT_ACTION_TYPE_ANALYZE, DOCUMENT_ACTION_TYPE_NONE, build_analyze_config
 from functions_thoughts import get_thoughts_for_message
@@ -1444,12 +1445,7 @@ def register_route_backend_workflows(bp):
                 group = find_group_by_id(group_id)
                 if not group:
                     return jsonify({'error': 'Group not found.'}), 404
-                members = [
-                    group.get('owner') or {},
-                    *(group.get('admins') or []),
-                    *(group.get('documentManagers') or []),
-                    *(group.get('users') or []),
-                ]
+                members = workspace_membership.workflow_member_entries(group)
                 for member in members:
                     member_id = str(member.get('userId') or member.get('id') or '').strip()
                     if member_id:

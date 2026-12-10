@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the group workflow File Sync source list and its explicit group scope.
-Version: 0.261.178
+Version: 1.0.155
 Implemented in: 0.261.141
 
 This test ensures that ``GET /api/group/workflows/file-sync-sources`` resolves its group the
@@ -370,7 +370,11 @@ def test_group_file_sync_disabled_returns_no_sources_for_the_explicit_group(harn
 
 def test_route_body_uses_the_explicit_group_resolver_with_manager_roles():
     """Pin the one-line change: the route resolves through the shared resolver, never the active group directly."""
-    route = _functions(ROUTES_FILE, (ROUTE_FUNCTION,))[0]
+    route = next(
+        node
+        for node in _functions(ROUTES_FILE, (ROUTE_FUNCTION,))
+        if isinstance(node, ast.FunctionDef)
+    )
     calls = [node for node in ast.walk(route) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)]
     called = {node.func.id for node in calls}
 

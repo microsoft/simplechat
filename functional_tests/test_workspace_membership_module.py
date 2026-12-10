@@ -3,7 +3,7 @@
 
 """
 Functional test for the workspace membership module.
-Version: 1.0.154
+Version: 1.0.155
 Implemented in: 1.0.148
 
 This test ensures that the membership module preserves the current group
@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from collaboration_models import normalize_collaboration_user
 from test_support.agent_delegation import APP_ROOT, execute_functions
 from test_support.m365 import CosmosContainer
 
@@ -1670,3 +1671,272 @@ def test_control_center_route_legacy_mutations_preserve_first_match_semantics(me
         "member-1",
     ) is module_duplicate
     assert module_duplicate == duplicate
+
+
+# WP 1.6: remaining readers
+
+
+def _legacy_add_group_member_with_role(group, member, role, target_user_id):
+    group.setdefault("users", []).append(dict(member))
+    if role == "admin":
+        if target_user_id not in group.get("admins", []):
+            group.setdefault("admins", []).append(target_user_id)
+    elif role == "document_manager":
+        if target_user_id not in group.get("documentManagers", []):
+            group.setdefault("documentManagers", []).append(target_user_id)
+    pending_users = group.get("pendingUsers")
+    if isinstance(pending_users, list):
+        group["pendingUsers"] = [
+            entry
+            for entry in pending_users
+            if not (isinstance(entry, dict) and entry.get("userId") == target_user_id)
+        ]
+    return group
+
+
+def _legacy_group_member_summaries(group_doc):
+    if not isinstance(group_doc, dict):
+        return []
+    owner = group_doc.get("owner") if isinstance(group_doc.get("owner"), dict) else {}
+    raw_members = [
+        {"userId": owner.get("id"), "displayName": owner.get("displayName"), "email": owner.get("email")},
+        *(group_doc.get("users") or []),
+    ]
+    members = {}
+    for raw_member in raw_members:
+        summary = normalize_collaboration_user(raw_member)
+        if summary:
+            members.setdefault(summary["user_id"], summary)
+    return list(members.values())
+
+
+def _legacy_generated_file_approver_ids(group_doc):
+    approver_ids = []
+    owner_user_id = str((group_doc.get("owner") or {}).get("id") or "").strip()
+    if owner_user_id:
+        approver_ids.append(owner_user_id)
+    for candidate_id in list(group_doc.get("admins", []) or []) + list(
+        group_doc.get("documentManagers", []) or []
+    ):
+        normalized_candidate_id = str(candidate_id or "").strip()
+        if normalized_candidate_id and normalized_candidate_id not in approver_ids:
+            approver_ids.append(normalized_candidate_id)
+    return approver_ids
+
+
+def _legacy_group_member_lookup(group_doc):
+    member_lookup = {}
+    if not isinstance(group_doc, dict):
+        return member_lookup
+
+    owner = group_doc.get("owner", {}) if isinstance(group_doc.get("owner"), dict) else {}
+    owner_summary = normalize_collaboration_user({
+        "userId": owner.get("id"),
+        "displayName": owner.get("displayName"),
+        "email": owner.get("email"),
+    })
+    if owner_summary:
+        member_lookup[owner_summary["user_id"]] = owner_summary
+
+    for raw_member in list(group_doc.get("users", []) or []):
+        member_summary = normalize_collaboration_user(raw_member)
+        if not member_summary:
+            continue
+        member_lookup[member_summary["user_id"]] = member_summary
+    return member_lookup
+
+
+def _legacy_notification_recipient_ids(group_doc):
+    recipient_ids = set()
+    owner_user_id = str(((group_doc or {}).get("owner") or {}).get("id") or "").strip()
+    if owner_user_id:
+        recipient_ids.add(owner_user_id)
+    for member in list((group_doc or {}).get("users", []) or []):
+        member_user_id = str(member.get("userId") or "").strip()
+        if member_user_id:
+            recipient_ids.add(member_user_id)
+    return sorted(recipient_ids)
+
+
+def _legacy_group_member_names(group):
+    names = {}
+    for entry in group.get("users") or []:
+        if isinstance(entry, dict) and isinstance(entry.get("userId"), str) and entry["userId"]:
+            display_name = entry.get("displayName")
+            names[entry["userId"]] = display_name if isinstance(display_name, str) else ""
+    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
+    if isinstance(owner.get("id"), str) and owner["id"]:
+        display_name = owner.get("displayName")
+        names[owner["id"]] = display_name if isinstance(display_name, str) else names.get(owner["id"], "")
+    return names
+
+
+def _legacy_stored_member_count_if_list(group):
+    users = group.get("users")
+    return len(users) if isinstance(users, list) else 0
+
+
+def _legacy_workflow_member_entries(group):
+    return [
+        group.get("owner") or {},
+        *(group.get("admins") or []),
+        *(group.get("documentManagers") or []),
+        *(group.get("users") or []),
+    ]
+
+
+def _legacy_owner_and_user_entries(group):
+    entries = []
+    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
+    if owner:
+        entries.append(owner)
+    entries.extend(group.get("users", []))
+    return entries
+
+
+def _legacy_owner_and_admin_candidates(group):
+    return [(group.get("owner") or {}).get("id"), *(group.get("admins") or [])]
+
+
+def wp16_read_cases():
+    malformed_user_list = [
+        {"userId": "member-1", "displayName": "First", "email": "first@example.test"},
+        {"userId": "member-1", "displayName": "Last", "email": "last@example.test"},
+        None,
+        "member",
+        {"userId": "", "displayName": "Empty"},
+        {"userId": 8, "displayName": "Number"},
+    ]
+    return [
+        pytest.param(group_document(), id="normal"),
+        pytest.param(
+            {
+                "owner": {"id": "member-1", "displayName": 9, "email": None},
+                "admins": ["admin-1", 0, "admin-1"],
+                "documentManagers": [None, "manager-1"],
+                "users": malformed_user_list,
+                "pendingUsers": None,
+            },
+            id="duplicates-and-malformed-entries",
+        ),
+        pytest.param(
+            {
+                "owner": None,
+                "admins": None,
+                "documentManagers": None,
+                "users": None,
+                "pendingUsers": "not-a-list",
+            },
+            id="stored-nulls",
+        ),
+        pytest.param({}, id="empty-document"),
+    ]
+
+
+def test_wp16_frozen_legacy_contracts():
+    group = group_document()
+    added = _legacy_add_group_member_with_role(
+        copy.deepcopy(group),
+        {"userId": "new-1", "displayName": "New Member"},
+        "admin",
+        "new-1",
+    )
+    assert added["users"][-1] == {"userId": "new-1", "displayName": "New Member"}
+    assert added["admins"] == ["admin-1", "new-1"]
+    assert added["pendingUsers"] == group["pendingUsers"]
+
+    with pytest.raises(AttributeError):
+        _legacy_add_group_member_with_role(
+            {"users": None},
+            {"userId": "new-1"},
+            "user",
+            "new-1",
+        )
+
+    assert _legacy_group_member_summaries(group)[0]["user_id"] == "owner-1"
+    assert _legacy_generated_file_approver_ids(group) == [
+        "owner-1",
+        "admin-1",
+        "manager-1",
+    ]
+    assert _legacy_group_member_lookup(group)["owner-1"]["display_name"] == "Olive Owner"
+    assert _legacy_notification_recipient_ids(group) == [
+        "admin-1",
+        "manager-1",
+        "member-1",
+        "owner-1",
+    ]
+    assert _legacy_group_member_names(group)["owner-1"] == "Olive Owner"
+    assert _legacy_stored_member_count_if_list({"users": {"member-1": {}}}) == 0
+    assert len(_legacy_workflow_member_entries(group)) == 7
+    assert len(_legacy_owner_and_user_entries(group)) == 5
+    assert _legacy_owner_and_admin_candidates(group) == ["owner-1", "admin-1"]
+
+
+def _wp16_result(call):
+    try:
+        return "result", call()
+    except Exception as error:
+        return "exception", type(error)
+
+
+@pytest.mark.parametrize("group", wp16_read_cases())
+def test_wp16_reader_helpers_match_frozen_legacy_contracts(membership, group):
+    parity_pairs = [
+        (_legacy_group_member_summaries, membership.member_summaries),
+        (_legacy_generated_file_approver_ids, membership.ordered_manager_ids),
+        (_legacy_group_member_lookup, membership.group_member_lookup),
+        (_legacy_notification_recipient_ids, membership.notification_recipient_ids),
+        (_legacy_group_member_names, membership.group_member_display_names),
+        (_legacy_stored_member_count_if_list, membership.stored_member_count_if_list),
+        (_legacy_workflow_member_entries, membership.workflow_member_entries),
+        (
+            _legacy_owner_and_user_entries,
+            lambda value: list(membership.owner_and_member_entries(value)),
+        ),
+        (_legacy_owner_and_admin_candidates, membership.owner_and_admin_ids),
+    ]
+
+    for legacy_function, module_function in parity_pairs:
+        legacy_result = _wp16_result(lambda: legacy_function(copy.deepcopy(group)))
+        module_result = _wp16_result(lambda: module_function(copy.deepcopy(group)))
+        assert module_result == legacy_result
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["user", "admin", "document_manager"],
+)
+@pytest.mark.parametrize("group", wp16_read_cases())
+def test_wp16_member_addition_helper_matches_frozen_legacy_contract(
+    membership,
+    group,
+    role,
+):
+    member = {
+        "userId": "new-1",
+        "displayName": "New Member",
+        "email": "new@example.test",
+    }
+
+    legacy_group = copy.deepcopy(group)
+    module_group = copy.deepcopy(group)
+    legacy_result = _wp16_result(
+        lambda: _legacy_add_group_member_with_role(
+            legacy_group,
+            member,
+            role,
+            "new-1",
+        )
+    )
+    module_result = _wp16_result(
+        lambda: membership.add_stored_member_with_role(
+            module_group,
+            member,
+            role,
+            "new-1",
+        )
+    )
+
+    assert module_result == legacy_result
+    assert module_group == legacy_group

@@ -42,6 +42,7 @@ from functions_activity_logging import (
     log_conversation_deletion,
 )
 from functions_appinsights import log_event
+import functions_workspace_membership as workspace_membership
 from functions_chat_content_checks import strip_private_chat_checks
 from functions_citation_tracking import (
     initialize_conversation_used_document_tracking,
@@ -224,26 +225,7 @@ def get_personal_collaboration_role(conversation_doc, participant_user_id, user_
 
 
 def _build_group_member_lookup(group_doc):
-    member_lookup = {}
-    if not isinstance(group_doc, dict):
-        return member_lookup
-
-    owner = group_doc.get('owner', {}) if isinstance(group_doc.get('owner'), dict) else {}
-    owner_summary = normalize_collaboration_user({
-        'userId': owner.get('id'),
-        'displayName': owner.get('displayName'),
-        'email': owner.get('email'),
-    })
-    if owner_summary:
-        member_lookup[owner_summary['user_id']] = owner_summary
-
-    for raw_member in list(group_doc.get('users', []) or []):
-        member_summary = normalize_collaboration_user(raw_member)
-        if not member_summary:
-            continue
-        member_lookup[member_summary['user_id']] = member_summary
-
-    return member_lookup
+    return workspace_membership.group_member_lookup(group_doc)
 
 
 def _resolve_group_member_summary(group_doc, user_id):
@@ -631,15 +613,7 @@ def _get_group_collaboration_notification_recipient_ids(conversation_doc, sender
     if not group_doc:
         return []
 
-    recipient_ids = set()
-    owner_user_id = str((group_doc.get('owner') or {}).get('id') or '').strip()
-    if owner_user_id:
-        recipient_ids.add(owner_user_id)
-
-    for member in list(group_doc.get('users', []) or []):
-        member_user_id = str(member.get('userId') or '').strip()
-        if member_user_id:
-            recipient_ids.add(member_user_id)
+    recipient_ids = set(workspace_membership.notification_recipient_ids(group_doc))
 
     normalized_sender_user_id = str(sender_user_id or '').strip()
     if normalized_sender_user_id:

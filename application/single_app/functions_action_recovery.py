@@ -21,6 +21,7 @@ from action_runtime_contracts import (
 )
 from functions_action_manifest import get_action_origin
 import functions_action_credential_state as state
+import functions_workspace_membership as workspace_membership
 
 
 def _digest(value):
@@ -305,7 +306,7 @@ def report_action_failure(recovery_id, action_key):
         from functions_group_action_policy import group_action_write_roles
         from functions_group import get_user_role_in_group
 
-        candidates = [(group.get("owner") or {}).get("id"), *(group.get("admins") or [])]
+        candidates = workspace_membership.owner_and_admin_ids(group)
         recipients = []
         for candidate in candidates:
             candidate_id = candidate

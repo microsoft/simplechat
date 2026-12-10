@@ -557,3 +557,104 @@ def control_center_route_remove_group_special_roles(group, user_id):
     if user_id in group.get("documentManagers", []):
         group["documentManagers"].remove(user_id)
     return group
+
+
+# WP 1.6: remaining readers
+
+
+def add_stored_member_with_role(group, member, role, user_id):
+    group.setdefault("users", []).append(dict(member))
+    if role == "admin":
+        if user_id not in group.get("admins", []):
+            group.setdefault("admins", []).append(user_id)
+    elif role == "document_manager":
+        if user_id not in group.get("documentManagers", []):
+            group.setdefault("documentManagers", []).append(user_id)
+
+    pending_users = group.get("pendingUsers")
+    if isinstance(pending_users, list):
+        group["pendingUsers"] = [
+            entry
+            for entry in pending_users
+            if not (isinstance(entry, dict) and entry.get("userId") == user_id)
+        ]
+    return group
+
+
+def ordered_manager_ids(group):
+    approver_ids = []
+    owner_user_id = str((group.get("owner") or {}).get("id") or "").strip()
+    if owner_user_id:
+        approver_ids.append(owner_user_id)
+    candidates = list(group.get("admins", []) or []) + list(
+        group.get("documentManagers", []) or []
+    )
+    for candidate_id in candidates:
+        normalized_candidate_id = str(candidate_id or "").strip()
+        if normalized_candidate_id and normalized_candidate_id not in approver_ids:
+            approver_ids.append(normalized_candidate_id)
+    return approver_ids
+
+
+def group_member_lookup(group):
+    member_lookup = {}
+    if not isinstance(group, dict):
+        return member_lookup
+
+    owner = group.get("owner", {}) if isinstance(group.get("owner"), dict) else {}
+    owner_summary = normalize_collaboration_user({
+        "userId": owner.get("id"),
+        "displayName": owner.get("displayName"),
+        "email": owner.get("email"),
+    })
+    if owner_summary:
+        member_lookup[owner_summary["user_id"]] = owner_summary
+
+    for raw_member in list(group.get("users", []) or []):
+        member_summary = normalize_collaboration_user(raw_member)
+        if not member_summary:
+            continue
+        member_lookup[member_summary["user_id"]] = member_summary
+    return member_lookup
+
+
+def group_member_display_names(group):
+    names = {}
+    for entry in group.get("users") or []:
+        if isinstance(entry, dict) and isinstance(entry.get("userId"), str) and entry["userId"]:
+            display_name = entry.get("displayName")
+            names[entry["userId"]] = display_name if isinstance(display_name, str) else ""
+    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
+    if isinstance(owner.get("id"), str) and owner["id"]:
+        display_name = owner.get("displayName")
+        names[owner["id"]] = (
+            display_name
+            if isinstance(display_name, str)
+            else names.get(owner["id"], "")
+        )
+    return names
+
+
+def stored_member_count_if_list(group):
+    users = group.get("users")
+    return len(users) if isinstance(users, list) else 0
+
+
+def workflow_member_entries(group):
+    return [
+        group.get("owner") or {},
+        *(group.get("admins") or []),
+        *(group.get("documentManagers") or []),
+        *(group.get("users") or []),
+    ]
+
+
+def owner_and_member_entries(group):
+    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
+    if owner:
+        yield owner
+    yield from group.get("users", [])
+
+
+def owner_and_admin_ids(group):
+    return [(group.get("owner") or {}).get("id"), *(group.get("admins") or [])]

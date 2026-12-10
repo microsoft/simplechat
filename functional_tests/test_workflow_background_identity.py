@@ -1,7 +1,7 @@
 # test_workflow_background_identity.py
 """
 Functional test for scheduled workflow runs acting with their owner's identity.
-Version: 0.261.218
+Version: 1.0.155
 Implemented in: 0.261.218
 
 A scheduled workflow run has no signed-in session, so the runner gave it one that held
@@ -210,6 +210,7 @@ def operations():
         "_get_directory_user_by_id": refuse_directory,
         "_find_directory_users_by_email": refuse_directory,
         "search_directory_users": refuse_directory,
+        "workspace_membership": __import__("functions_workspace_membership"),
     })
     return SimpleNamespace(namespace=namespace, invited=invited)
 
