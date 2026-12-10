@@ -1,6 +1,6 @@
 # Orchestration Checkpoint Recovery
 
-**Version: 1.0.166**
+**Version: 1.0.168**
 
 Implemented in version: **0.261.105**, recorded in
 `application/single_app/config.py`.
@@ -935,7 +935,7 @@ The lease now has two checks:
 
 | Call | Reads | Used by |
 | --- | --- | --- |
-| `lease.read()` | The run and the conversation, now | Every check that comes before a write: `lease.update`, each attempt at a checkpoint write (the checkpoint store's `authorize_write`), publication. Every check of the result store bound to the attempt |
+| `lease.read()` | The run and the conversation, now | Every check that comes before a write: `lease.update`, each attempt at a checkpoint write (the checkpoint store's `authorize_write`), publication. The result store bound to the attempt: every check before a write, every check outside a bounded read, and the first check of the attempt within one |
 | `lease.confirmed()`, `lease.authorized()` | Nothing, when the same lease confirmed both less than `CONFIRMATION_SECONDS` (1 second) ago; otherwise they read now | Checks that only read: `validate_resume`, `before_step`, `previous_terminal_result`, the checkpoint store's read checks, cancellation probes |
 
 A cancellation, a deletion, a lost access or another owner is seen within the
@@ -961,6 +961,26 @@ read shares those reads among its parts and checks them live again before it
 returns. So a revocation is refused by the next check of a result, in any thread or
 copied context, and never accepted from a confirmation.
 
+From 1.0.168 the result store's checks of the attempt it is bound to are shared the
+same way (`shared_execution_checks` in `functions_workflow_result_store.py`). The
+store checks the attempt before and after each guard and control read of a result,
+several times for one check of a result. Within one single check or read
+operation, in its own thread, the first of those checks that only reads reads the
+run and the conversation now and the others reuse that read:
+
+| Check of the attempt | Reads |
+| --- | --- |
+| Outside a bounded read | Now, every time |
+| Within a single check | Now, once; the others in the same check reuse it |
+| Within a read operation | Now, once; the others reuse it until its final validation. The final validation reads now with no reuse, then checks each attempt the read operation checked once more, now |
+| Before a write (`writable=True`), within a bounded read or not | Now, every time |
+| From another thread, an independent context, or a context copied from a bounded read that has ended | Now |
+
+Each bounded read keeps its own reads: one entered inside another reads the attempt
+now. A bounded read spans no write, wait or provider call, so a claim replaced or a
+run superseded while one is under way is refused before it returns (a read
+operation) or by the next check (a single check).
+
 ### Opening a retained result
 
 An attempt opens the same few retained results about a hundred times: to compose,
@@ -972,7 +992,7 @@ of that result from what it verified, after reading the guard now:
 
 | Record | Can change | Read at a later open by the store that verified it |
 | --- | --- | --- |
-| Analysis guard (the result's lifecycle) | Yes: its token, claim, stop and deletion | Now, at every open. The read checks the bound execution (the run and the conversation) now. Every write path and compare-and-swap loop reads it now, as before. |
+| Analysis guard (the result's lifecycle) | Yes: its token, claim, stop and deletion | Now, at every open. The read checks the bound execution (the run and the conversation): now, or within a bounded read on that bounded read's first read of it (from 1.0.168). Every write path and compare-and-swap loop reads it now, as before. |
 | Commit row and receipt | No: created once, never replaced, removed only after the guard is tombstoned | Not again. A commit or receipt not found is read again each time. |
 | Manifest record of a fenced descriptor | No: the same | Not again. |
 | Descriptor (at most 128 KB) | No: addressed by its SHA-256 | Not again. |
