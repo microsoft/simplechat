@@ -212,7 +212,7 @@ def test_planning_that_met_a_limit_twice_still_plans_and_says_it_is_waiting(harn
     planner = harness.planner
     failures = _failures()
     waits = []
-    monkeypatch.setattr(failures, "_wait", waits.append)
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", waits.append)
     monkeypatch.setattr(planner, "resolve_planner_client", lambda *args, **kwargs: (object(), "planner"))
     usage = SimpleNamespace(prompt_tokens=7, completion_tokens=3, total_tokens=10)
     calls = Mock(side_effect=[_provider_error(429, "5"), _provider_error(429, "6"), (json.dumps(_plan()), usage)])
@@ -227,7 +227,7 @@ def test_planning_stops_when_the_person_cancels_during_the_wait(harness, monkeyp
     planner = harness.planner
     monkeypatch.setattr(planner, "resolve_planner_client", lambda *args, **kwargs: (object(), "planner"))
     failures = _failures()
-    monkeypatch.setattr(failures, "_wait", lambda seconds: pytest.fail("a probed wait sleeps in slices"))
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", lambda seconds: pytest.fail("a probed wait sleeps in slices"))
     calls = Mock(side_effect=[_provider_error(429, "30"), "never"])
     monkeypatch.setattr(planner, "_call_planner", calls)
     planning = importlib.import_module("functions_orchestration_planning")
@@ -296,7 +296,7 @@ def test_the_answer_checks_model_calls_wait_under_the_same_budget(monkeypatch):
     failures = _failures()
     completeness = importlib.import_module("functions_task_completeness")
     waits = []
-    monkeypatch.setattr(failures, "_wait", waits.append)
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", waits.append)
     satisfied = json.dumps({"requirements": [{
         "id": "r1", "requirement": "Include the status.", "status": "satisfied", "reason": "",
         "evidence_refs": ["record"], "answer_quote": "Evaluation", "aspect": "content",

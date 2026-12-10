@@ -1085,12 +1085,122 @@ def _execute_relational(step, context, service, producer, manifest, snapshots, b
     )
 
 
+# Where a finding holds its closer look, and what is kept of one once it has been given: which
+# part it showed, and whether that part had changed. The part as written is about a program
+# its author no longer holds, and the step's saved state has a size limit.
+CLOSER_LOOK = "closer_look"
+_CLOSER_LOOK_KEPT = ("part", "step", "step_index", "given_before", "part_changed_since_last_given")
+# How many other findings of one pass are shown with their part as written. They go back in the
+# same message as the first, which is saved with the step, so they are shown without the
+# operation's contract and only the first few.
+CLOSER_LOOK_OTHERS = 3
+
+
 def _told(finding):
     """What one finding said, without its program or its position in that program."""
-    return {
+    told = {
         key: deepcopy(finding[key]) for key in ("category", "check", "location", "feedback")
         if key in finding
     }
+    look = told["feedback"].get(CLOSER_LOOK) if isinstance(told.get("feedback"), dict) else None
+    if isinstance(look, dict):
+        told["feedback"][CLOSER_LOOK] = {key: look[key] for key in _CLOSER_LOOK_KEPT if key in look}
+    return told
+
+
+def _without_closer_look(told):
+    """A finding as it was told, less the closer look it may have been given with."""
+    feedback = told.get("feedback") if isinstance(told, dict) else None
+    if not isinstance(feedback, dict) or CLOSER_LOOK not in feedback:
+        return told
+    plain = {key: value for key, value in told.items() if key != "feedback"}
+    rest = {key: value for key, value in feedback.items() if key != CLOSER_LOOK}
+    if rest:
+        # A finding with no detail of its own has no feedback but its closer look.
+        plain["feedback"] = rest
+    return plain
+
+
+def _server_words(told):
+    """A finding as it was told, less its closer look and what it repeats of its author's words."""
+    plain = _without_closer_look(told)
+    feedback = plain.get("feedback") if isinstance(plain, dict) else None
+    if not isinstance(feedback, dict) or not any(name in feedback for name in _AUTHOR_WORDS):
+        return plain
+    return {**plain, "feedback": {key: value for key, value in feedback.items() if key not in _AUTHOR_WORDS}}
+
+
+def _given_before(told, finding):
+    """Whether this step's author has been told this finding, with or without a closer look."""
+    plain = _server_words(_told(finding))
+    return any(_server_words(item) == plain for item in told or () if isinstance(item, dict))
+
+
+def _part_changed(look, before, now):
+    """Whether the part a closer look shows differs from the same part of the program before it.
+
+    ``None`` when the program before holds no such part to compare: a step is found by its ID,
+    since its position may have moved.
+    """
+    if not isinstance(before, dict) or not isinstance(now, dict):
+        return None
+    part = look.get("part")
+    if part == "step":
+        mine = next((
+            step for step in now.get("steps") or () if isinstance(step, dict) and step.get("id") == look.get("step")
+        ), None)
+        theirs = next((
+            step for step in before.get("steps") or ()
+            if isinstance(step, dict) and step.get("id") == look.get("step")
+        ), None)
+        return None if mine is None or theirs is None else mine != theirs
+    if part in ("output", "rules_not_defined"):
+        return before.get(part) != now.get(part)
+    return before != now
+
+
+def _closer_look(candidate, place, error=None, *, again=False, before=None):
+    """A closer look at the place a finding names, or None when there is nothing to show.
+
+    A finding its author has been given before, and one that names a rule and holds nothing
+    to act on, go back with more (from 1.0.161): the part of the program the finding is about
+    as its author wrote it, what the schema allows there, and for a row the data refused, how
+    each column the field reads is read. A finding given before (``again``) also says whether
+    that part changed since. ``place`` is the finding whose place is shown: the finding itself,
+    or for a refused statement the finding its author's last program was returned for.
+    ``before`` is the program the author held when it wrote ``candidate``.
+
+    Until then a finding given before ended the step. In run 21 that ended five calculation
+    steps of thirty, one of them after two of its 24 calls (FDA-06), and the one finding that
+    held no detail ended TRE-14's first attempt on its fourth call.
+    """
+    from functions_tabular_relational import relational_closer_look
+
+    try:
+        look = relational_closer_look(
+            candidate, check=place.get("check"), step_index=place.get("step_index"),
+            location=place.get("location"),
+        ) or {}
+    except Exception as exc:
+        # A closer look is more of a finding that already stands. One that cannot be built
+        # leaves the finding as it is, and is recorded.
+        log_event(
+            "[ORCHESTRATION_NATIVE] A finding's closer look could not be built.",
+            level=logging.WARNING,
+            extra={"stage": "tabular_program_lowering", "error_type": type(exc).__name__},
+        )
+        look = {}
+    readings = getattr(error, "closer_look", None)
+    if isinstance(readings, dict):
+        look.update(deepcopy(readings))
+    if not look:
+        return None
+    if again:
+        look["given_before"] = True
+        changed = _part_changed(look, before, candidate)
+        if isinstance(changed, bool):
+            look["part_changed_since_last_given"] = changed
+    return look
 
 
 def _pass_findings(errors, first=None, *, told=()):
@@ -1504,13 +1614,73 @@ def _established_programs(context, store, step, arguments, user_id, prepared_sou
     return found
 
 
+# How long one established program may run to state its figures. It ran inside the step limit
+# when it was accepted; here it is run once more for each later calculation, before that
+# calculation's author is called, so it is given less. One that takes longer states no figure.
+ESTABLISHED_FIGURES_SECONDS = 30
+
+
+def _established_program_figures(program, datasets, limits, cancel_requested, context, step):
+    """The figures an established program publishes on these sources now, or none when it does not run.
+
+    The program was accepted for an earlier question and is restated in this turn's names. It is
+    run here on the same tables the step's own program reads, so the figures are the earlier
+    definition applied to today's data, never a number remembered from an earlier day. They
+    are given to the step's author with the program, and every result of the step is checked
+    against them (from 1.0.161). Nothing else it produces is kept. A program the data now
+    refuses, or one that runs too long, publishes no figure, which is recorded. A run the
+    person stopped stops here too.
+    """
+    from functions_tabular_relational import (
+        TabularRelationalError, calculate_relational_sources, relational_result_figures,
+    )
+    from functions_tabular_transformations import TabularTransformationEvaluationError
+
+    started = time.monotonic()
+    figures, outcome = {}, "evaluated"
+    try:
+        figures = relational_result_figures(calculate_relational_sources(
+            # An established program reads every dataset it declares: _established_programs
+            # admits only one that passes normalization without allow_unread.
+            program, {item["alias"]: datasets[item["alias"]] for item in program["datasets"]},
+            limits=limits, cancel_requested=cancel_requested, max_seconds=ESTABLISHED_FIGURES_SECONDS,
+        ))
+    except (TabularRelationalError, TabularTransformationEvaluationError) as exc:
+        if getattr(exc, "code", None) == "relational_cancelled":
+            raise
+        outcome = getattr(exc, "code", None) or type(exc).__name__
+    except Exception as exc:
+        # An earlier program is something the author is given, never something this step
+        # depends on: one that cannot be run here states no figure, and the step goes on.
+        outcome = type(exc).__name__
+    log_event(
+        "[ORCHESTRATION_NATIVE] Established program evaluated for the figures it publishes.",
+        level=logging.INFO if outcome == "evaluated" else logging.WARNING,
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step["step_id"],
+            ),
+            "stage": "tabular_program_lowering",
+            "evaluation_ms": int((time.monotonic() - started) * 1000),
+            "evaluation_outcome": str(outcome)[:80], "figure_count": len(figures),
+            "program_step_count": len(program.get("steps") or []),
+        },
+    )
+    return figures
+
+
 _ESTABLISHED_INSTRUCTIONS = (
     " established_programs holds programs accepted for earlier questions in this conversation "
     "over these sources or some of them, written with this preparation's dataset names, each "
-    "with the question it answered. A figure this question "
-    "shares with an earlier one must come out the same: where this question needs the same "
-    "population, joins or derived values, use the same steps, and change only what this "
-    "question asks for."
+    "with the question it answered and, in figures, each number field that holds one value in "
+    "every record of its result on these sources now: the figures it published. A figure this "
+    "question shares with an earlier one must come out the same: where this question needs the "
+    "same population, joins or derived values, use the same steps, and change only what this "
+    "question asks for. That is checked: a program that writes a field under the name of one "
+    "of those figures must give it that value, however this question words it. A different "
+    "figure takes another field name."
 )
 
 
@@ -1582,6 +1752,15 @@ def _prepared_program_prompt(
                 " other_rejections lists every other fault the same pass found in the same "
                 "program, each with its step index. Correct all of them in the program you "
                 "return."
+            )
+        if isinstance((correction.get("feedback") or {}).get(CLOSER_LOOK), dict):
+            instructions += (
+                " rejection.feedback.closer_look is a closer look at the place that finding "
+                "names: that part of the rejected program as it was written, what the schema "
+                "allows there, and for a row the data refused how each column its field reads "
+                "is read. Where it says given_before, this finding was given before, and "
+                "part_changed_since_last_given says whether that part differs from the program "
+                "it was last given for."
             )
         if earlier:
             instructions += (
@@ -1810,7 +1989,53 @@ def _declares_rule(rule_fields_gap, name):
     )
 
 
-def _judge_author_statement(program, source_headers, told, *, last_program=None, last_finding=None):
+# Kept with a refused statement made about a program that ran (from 1.0.161): its result is
+# still its author's to keep.
+PROGRAM_RAN = "program_ran"
+
+
+def _program_ran(correction):
+    """Whether the program its author holds ran and its result is still that author's to keep.
+
+    True while the result is under review, and after a statement about it was refused: the
+    refusal changes nothing about the result, which had passed every check and run.
+    """
+    if not isinstance(correction, dict) or not isinstance(correction.get("program"), dict):
+        return False
+    category = correction.get("category")
+    return category == RESULT_REVIEW or (category == STATEMENT_REFUTED and correction.get(PROGRAM_RAN) is True)
+
+
+def _statement_name(said):
+    name = said.get("name") if isinstance(said, dict) else None
+    return " ".join(name.split())[:STATEMENT_NAME_CHARS] if isinstance(name, str) else ""
+
+
+def _rule_a_program_states(reply, program):
+    """The rule a reply states that ``program`` already states fully, or None.
+
+    The reply is the author's statement that no program can be written for want of a rule;
+    ``program`` is the one whose result it was given to read. A rule that program names in
+    ``rules_not_defined``, with every field it names written by the output and free to hold no
+    value, is already everything the statement says. The name is compared as written.
+
+    From 1.0.161. In run 21 a program that stated its rule this way ran four times in one
+    attempt, and each time its author answered the result with the same rule (TRE-14 t1). The
+    statement was refused as one a program can state, which this program did, until the same
+    refusal came back and the step ended with no result.
+    """
+    from functions_tabular_relational import relational_rule_fields_gap
+
+    said = reply.get("cannot_be_written") if isinstance(reply, dict) and set(reply) == {"cannot_be_written"} else None
+    if not isinstance(said, dict) or said.get("missing") != STATEMENT_RULE:
+        return None
+    name = _statement_name(said)
+    return name if name and _declares_rule(relational_rule_fields_gap(program), name) else None
+
+
+def _judge_author_statement(
+    program, source_headers, told, *, last_program=None, last_finding=None, last_program_ran=False,
+):
     """Check what an author's statement names. Returns what stands, or raises the finding.
 
     What stands is the statement with the fact that was checked: an operation the schema does
@@ -1818,7 +2043,8 @@ def _judge_author_statement(program, source_headers, told, *, last_program=None,
     step has reached, or a rule the server cannot refute. Anything else is refuted with what
     the schema or the preparation holds. ``last_program`` is the program its author holds: the
     last one it wrote in this step, or None. ``last_finding`` is the finding that program was
-    returned for, or None.
+    returned for, or None. ``last_program_ran`` says that program ran and its result was
+    given to its author to review.
 
     An operation is named in the author's words, and its name says nothing of what it means.
     From 1.0.46 an operation the schema names is refuted with that operation's contract, and
@@ -1891,20 +2117,31 @@ def _judge_author_statement(program, source_headers, told, *, last_program=None,
         # stand when it is made again: the refusal is returned with what the author's last
         # program lacks to state the rule. A rule the preparation holds as a column is refuted
         # too (TRE-14 stated "source_rule", a column whose values it had not been shown). What
-        # stands is a statement the server cannot refute: another rule, after the author was
-        # given the program part. Each refusal costs a call, so the step's call budget, and the
-        # rule that a finding given before ends the step, bound how often it is made.
+        # stood until 1.0.161 was another rule, after the author was given the program part.
+        # Each refusal costs a call, so the step's call budget, and the rule on a finding given
+        # before, bound how often it is made.
         #
         # From 1.0.95 a rule made again that the last program already states fully is
         # answered with the finding that program was returned for. In run 19 (TRE-14, TRE-10)
         # an author declared the rule, was given an effective_interval_overlap or rule_fields
         # finding, and stated the declared rule five to seventeen times: each refusal told it
         # only that the rule was declarable, which its program already did.
+        #
+        # From 1.0.161 whether a rule statement stands is decided by what its author holds, not
+        # by the name it gives the rule. A program is where a rule the sources do not define is
+        # stated, so an author that holds a program is answered with that program: what it
+        # lacks to state the rule, and the finding it was returned for or that it ran. Only an
+        # author with no program, told once what a program can do, is taken at its word. In
+        # run 21 two statements stood under another name while their authors held programs
+        # with findings to correct (TRE-14 t1 and t3), and one author that never wrote a
+        # program stated one rule ten times because the name was the same.
         made_again = name in _rules_refuted_as_declarable(told)
-        if made_again or holders or not _rule_contract_was_given(told):
+        holds_a_program = isinstance(last_program, dict)
+        if holds_a_program or holders or not _rule_contract_was_given(told):
             schema = relational_spec_schema()["properties"]
             gap = relational_rule_fields_gap(last_program)
-            blocked = made_again and isinstance(last_finding, dict) and _declares_rule(gap, name)
+            states_it = _declares_rule(gap, name)
+            returned_for = isinstance(last_finding, dict)
             raise refuted(
                 "statement_rule_declarable", rule=name,
                 rules_not_defined=_parameter_contract_of(schema["rules_not_defined"]),
@@ -1913,12 +2150,13 @@ def _judge_author_statement(program, source_headers, told, *, last_program=None,
                     "the fields that do without a value, and state the rule in rules_not_defined; the "
                     "answer then states it as a gap."
                 ),
-                statement_stands_when_made_again=False,
+                # What the same statement meets next: it stands only for an author with no program.
+                statement_stands_when_made_again=not holds_a_program and not holders,
                 **({"statement_made_again": True} if made_again else {}),
                 **({"datasets_holding_a_column_of_this_name": holders} if holders else {}),
                 last_program=gap,
                 **({
-                    "last_program_states_this_rule": True,
+                    "last_program_states_this_rule": states_it,
                     "last_program_finding": {
                         key: deepcopy(last_finding[key])
                         for key in ("category", "check", "step_index", "location", "feedback", "also")
@@ -1928,8 +2166,20 @@ def _judge_author_statement(program, source_headers, told, *, last_program=None,
                         "The last program already states this rule in rules_not_defined. It was "
                         "returned for last_program_finding, not for the rule. Return that program "
                         "with last_program_finding corrected."
+                    ) if states_it else (
+                        "The last program was returned for last_program_finding. State this rule in "
+                        "that program's rules_not_defined, correct last_program_finding and return "
+                        "the program."
                     ),
-                } if blocked else {}),
+                } if returned_for else {}),
+                **({
+                    "last_program_ran": True,
+                    "what_keeps_or_changes_its_result": (
+                        'The last program ran and its result was given for review. Return exactly '
+                        '{"result_accepted": true} to keep that result, or return that program with '
+                        "this rule stated in rules_not_defined to state the rule with it."
+                    ),
+                } if last_program_ran and not returned_for else {}),
             )
     else:
         limits = relational_program_limits()
@@ -1987,6 +2237,11 @@ def _prior_attempt_correction(context, store, step):
     if correction.get("category") == STATEMENT_REFUTED and isinstance(correction.get(PROGRAM_FINDING), dict):
         correction = deepcopy(correction[PROGRAM_FINDING])
     correction.pop(PROGRAM_FINDING, None)
+    if correction.pop(PROGRAM_RAN, None) is True and isinstance(correction.get("feedback"), dict):
+        # The result that refused statement was about belonged to the previous attempt. This
+        # attempt holds no result to keep, so the refusal is carried without the offer to keep it.
+        for name in ("last_program_ran", "what_keeps_or_changes_its_result"):
+            correction["feedback"].pop(name, None)
     correction["program"] = deepcopy(prior["program"])
     # What the previous attempt's author had been given, for this attempt's author to hold.
     correction["told_before"] = [
@@ -2015,15 +2270,25 @@ def _prior_attempt_correction(context, store, step):
     return correction
 
 
+# What a finding repeats of its author's own words. They are not something the server found, so
+# they are no part of what makes a finding the same one again (from 1.0.161). In run 21 an
+# author stated one rule ten times and was given one refusal ten times: each counted as new,
+# because it quoted the reason back and the reason was worded differently (TRE-14 t3).
+_AUTHOR_WORDS = ("author_reason",)
+
+
 def _finding_identity(correction):
     """What the author is told by one finding, as the ledger's key. The program is not part of it."""
     from functions_orchestration_correction import finding_identity
 
-    return finding_identity({
+    told = {
         key: correction[key] for key in (
             "category", "check", "step_index", "location", "feedback", "reply_tokens", "also", "review",
         ) if key in correction
-    })
+    }
+    if isinstance(told.get("feedback"), dict) and any(name in told["feedback"] for name in _AUTHOR_WORDS):
+        told["feedback"] = {key: value for key, value in told["feedback"].items() if key not in _AUTHOR_WORDS}
+    return finding_identity(told)
 
 
 def _unread_stands(error, told):
@@ -2126,6 +2391,12 @@ def _log_program_returned(context, step, correction, state, *, given=None, new=N
             # How many findings of this pass went back together, this one included.
             "pass_finding_count": 1 + len(correction.get("also") or ()),
             **({"finding_new": new} if isinstance(new, bool) else {}),
+            # Whether the finding went back with a closer look at the place it names, and
+            # whether that was because its author had been given it before (from 1.0.161).
+            "closer_look_given": isinstance((correction.get("feedback") or {}).get(CLOSER_LOOK), dict),
+            "finding_given_before": ((correction.get("feedback") or {}).get(CLOSER_LOOK) or {}).get(
+                "given_before",
+            ) is True,
             # Named a budget, not tokens: the log layer keeps only the presence of a "token" field.
             **({"reply_budget": correction["reply_tokens"]} if type(correction.get("reply_tokens")) is int else {}),
             **{NATIVE_DIAGNOSTIC_KEYS[key]: value for key, value in place.items() if key != "check"},
@@ -2265,14 +2536,14 @@ def _execute_prepared_relational(
     from functions_orchestration_checkpoints import CheckpointError, CheckpointStore
     from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
     from functions_orchestration_source_names import SourceNames, sources_by_name_enabled
-    from functions_orchestration_turn_ledger import Exchange, ledger_of
+    from functions_orchestration_turn_ledger import Exchange, finding_has_detail, ledger_of
     from functions_orchestration_result_runtime import read_complete_input, resolve_step_inputs
     from functions_tabular_merge import TabularMergeSource, read_tabular_source_records
     from functions_tabular_relational import (
         RELATIONAL_EVALUATION_SECONDS,
         TabularRelationalError, calculate_relational_sources, check_relational_columns,
-        normalize_relational_spec, relational_program_findings, relational_spec_schema,
-        with_operation_version,
+        normalize_relational_spec, relational_established_figure_changes, relational_program_findings,
+        relational_spec_schema, with_operation_version,
     )
     from functions_orchestration_correction import calls_left_in_turn
     from functions_tabular_transformations import TabularTransformationEvaluationError
@@ -2515,22 +2786,73 @@ def _execute_prepared_relational(
             context, store, step, arguments, producer.user_id, prepared_sources,
         )
 
+        # The figures each established program publishes on these sources now, read once for
+        # the step. The author is given them with the program, by name and value, before it
+        # writes anything, and each result of the step is checked against them.
+        established_figures = [
+            _established_program_figures(item["program"], datasets, limits, cancel_requested, context, step)
+            for item in established
+        ]
+        for item, figures in zip(established, established_figures):
+            if figures:
+                item["figures"] = {name: format(value, "f") for name, value in figures.items()}
+
+        def established_figure_changes(program, calculated):
+            """The finding for a figure this result publishes with another value than an established one."""
+            return relational_established_figure_changes(program, calculated, [
+                {"position": position, "question": item.get("question"), "program": item["program"],
+                 "figures": figures}
+                for position, (item, figures) in enumerate(zip(established, established_figures)) if figures
+            ])
+
         def calls_limit():
             """The most calls this step's author may make: its own so far and what the turn has left."""
             return min(
                 LOWERING_MAX_CALLS, state["calls_used"] + calls_left_in_turn(exchange.ledger, settings),
             )
 
-        def given_finding(finding):
-            """Enter a finding in the ledger. Returns whether the author is asked again."""
+        def given_finding(finding, *, candidate=None, error=None, before=None):
+            """Enter a finding in the ledger. Returns whether the author is asked again.
+
+            A finding its author has been given, and one that holds nothing to act on, is
+            entered with a closer look at the place it names in ``candidate``, the program it
+            is about (from 1.0.161). The author is then asked again unless that same closer
+            look has been given too: the part came back as it was, and there is no more to
+            show. ``before`` is the program the author held when it wrote ``candidate``.
+            """
             exchange.calls = state["calls_used"]
             exchange.ceiling = calls_limit()
+            again = _given_before(told, finding)
+            # A refused statement names no place of its own: its place is the finding its
+            # author's last program was returned for.
+            place = (
+                (finding.get("feedback") or {}).get("last_program_finding")
+                if finding.get("category") == STATEMENT_REFUTED else finding
+            )
+            look = None
+            if isinstance(place, dict) and finding.get("category") != "generation_incomplete" and (
+                again or finding_has_detail(finding) is False
+            ):
+                look = _closer_look(candidate, place, error, again=again, before=before)
+            if look:
+                finding["feedback"] = {**(finding.get("feedback") or {}), CLOSER_LOOK: look}
+            others = 0
+            for other in finding.get("also") or ():
+                # Another finding of the same pass that names a rule and nothing else: the
+                # part it is about, as written.
+                if others < CLOSER_LOOK_OTHERS and isinstance(other, dict) and finding_has_detail(other) is False:
+                    shown = _closer_look(candidate, other)
+                    if shown:
+                        shown.pop("contract", None)
+                        other["feedback"] = {CLOSER_LOOK: shown}
+                        others += 1
             told.append(_told(finding))
             told.extend(_told(item) for item in finding.get("also") or ())
             del told[:-4 * (LOWERING_MAX_CALLS + 1)]
             return exchange.finding(
                 finding, identity=_finding_identity(finding),
                 code=finding.get("category"), rule=finding.get("check"),
+                closer_look=True if look else None,
             )
 
         while True:
@@ -2607,29 +2929,36 @@ def _execute_prepared_relational(
                         },
                     )
                     program = names.inbound(json.loads(response))
-                    if (correction or {}).get("category") == RESULT_REVIEW:
+                    if _program_ran(correction):
                         # The author read what its program produced. It keeps the program, or
                         # returns another, which is checked and run as any program is.
                         kept = program == {"result_accepted": True}
-                        if kept:
+                        # A rule the program that ran already states fully, stated again in
+                        # reply to its result, keeps the result too (from 1.0.161): the program
+                        # says everything the statement does.
+                        restated = None if kept else _rule_a_program_states(program, correction["program"])
+                        if kept or restated:
                             program = deepcopy(correction["program"])
-                        exchange.ledger.append(
-                            "step", "program_author", "observation", code=RESULT_REVIEW,
-                            outcome="accepted" if kept else "revised", attempt=state["calls_used"],
-                            **exchange.where,
-                        )
-                        log_event(
-                            "[ORCHESTRATION_NATIVE] Calculation result reviewed by its author.",
-                            extra={
-                                **workflow_log_context(
-                                    run_id=getattr(context, "run_id", None),
-                                    conversation_id=getattr(context, "conversation_id", None),
-                                    step_id=step["step_id"],
-                                ),
-                                "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
-                                "review_outcome": "accepted" if kept else "revised",
-                            },
-                        )
+                        outcome = "accepted" if kept else "rule_already_stated" if restated else "revised"
+                        if outcome != "revised" or correction.get("category") == RESULT_REVIEW:
+                            exchange.ledger.append(
+                                "step", "program_author", "observation", code=RESULT_REVIEW,
+                                outcome=outcome, attempt=state["calls_used"], **exchange.where,
+                            )
+                            log_event(
+                                "[ORCHESTRATION_NATIVE] Calculation result reviewed by its author.",
+                                extra={
+                                    **workflow_log_context(
+                                        run_id=getattr(context, "run_id", None),
+                                        conversation_id=getattr(context, "conversation_id", None),
+                                        step_id=step["step_id"],
+                                    ),
+                                    "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
+                                    "review_outcome": outcome,
+                                    # The reply came after a statement about the result was refused.
+                                    "after_refused_statement": correction.get("category") != RESULT_REVIEW,
+                                },
+                            )
                     statement = _author_statement(program)
                     if statement is not None:
                         said = program["cannot_be_written"]
@@ -2646,6 +2975,8 @@ def _execute_prepared_relational(
                             "statement_kind": said.get("missing") if isinstance(said, dict)
                             and said.get("missing") in STATEMENT_KINDS else "not_named",
                             "after_result_review": (correction or {}).get("category") == RESULT_REVIEW,
+                            # The author holds a program that ran, whose result is still its to keep.
+                            "program_ran": _program_ran(correction),
                             # Whether the author had been given every operation's contract.
                             "after_operation_contracts": _operation_contracts_were_given(told),
                         }
@@ -2654,6 +2985,7 @@ def _execute_prepared_relational(
                                 program, source_headers, told,
                                 last_program=(correction or {}).get("program"),
                                 last_finding=_program_open_finding(correction),
+                                last_program_ran=_program_ran(correction),
                             )
                         except TabularRelationalError as refuted:
                             log_event(
@@ -2761,14 +3093,16 @@ def _execute_prepared_relational(
 
                     if not isinstance(exc, (json.JSONDecodeError, TabularRelationalError, HarnessExecutionError)):
                         raise
-                    if (correction or {}).get("category") == RESULT_REVIEW and (
+                    if _program_ran(correction) and (
                         isinstance(exc, (json.JSONDecodeError, HarnessExecutionError))
                         or (getattr(exc, "detail", None) or {}).get("check") == "json_object"
                     ):
                         # The author could not be asked, or its reply was neither a program nor
                         # the word that keeps one. The result it was shown had passed every
                         # check and run, so it stands, as it does when no call is left to ask
-                        # with. A good result is never lost to the call that reads it.
+                        # with. A good result is never lost to the call that reads it. That
+                        # holds after a statement about the result was refused too (from
+                        # 1.0.161): the refusal changed nothing about the result.
                         program = deepcopy(correction["program"])
                         exchange.ledger.append(
                             "step", "program_author", "observation", code=RESULT_REVIEW,
@@ -2871,7 +3205,9 @@ def _execute_prepared_relational(
                                 also = []
                             if also:
                                 correction["also"] = also
-                            new, again = given_finding(correction)
+                            new, again = given_finding(
+                                correction, candidate=candidate, error=exc, before=(given or {}).get("program"),
+                            )
                             _log_program_returned(
                                 context, step, correction, state, given=given, new=new, calls_limit=calls_limit(),
                             )
@@ -2883,6 +3219,10 @@ def _execute_prepared_relational(
                             correction["program"] = deepcopy(candidate)
                             if statement_refuted and open_finding is not None:
                                 correction[PROGRAM_FINDING] = open_finding
+                            if statement_refuted and _program_ran(given):
+                                # The program ran, and a statement about its result was
+                                # refused: the result is still its author's to keep.
+                                correction[PROGRAM_RAN] = True
                             failed["program"] = deepcopy(candidate)
                             failed["program_sha256"] = hashlib.sha256(canonical_bytes(candidate)).hexdigest()
                         failed.update({
@@ -2924,6 +3264,11 @@ def _execute_prepared_relational(
                         outcome=getattr(raised, "code", None) or type(raised).__name__,
                     )
                     raise
+                # A figure an earlier question published keeps its value under its name
+                # (from 1.0.161). A result that changes one is a finding for its author.
+                changed = established_figure_changes(program, calculated)
+                if changed is not None:
+                    raise changed
             except (TabularRelationalError, TabularTransformationEvaluationError) as exc:
                 given = correction
                 correction = _safe_program_correction(exc)
@@ -2933,7 +3278,9 @@ def _execute_prepared_relational(
                     also = _pass_findings(refused_steps, correction, told=told)
                     if also:
                         correction["also"] = also
-                    new, again = given_finding(correction)
+                    new, again = given_finding(
+                        correction, candidate=program, error=exc, before=(given or {}).get("program"),
+                    )
                     correction["program"] = deepcopy(program)
                     _log_program_returned(
                         context, step, correction, state, given=given, new=new, calls_limit=calls_limit(),

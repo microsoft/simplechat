@@ -2,8 +2,8 @@
 # test_azurelinux_base_image_refresh.py
 """
 Functional test for the scheduled Azure Linux base image refresh.
-Version: 1.0.155
-Implemented in: 1.0.155
+Version: 1.0.170
+Implemented in: 1.0.170
 
 This test ensures that scripts/refresh_azurelinux_base_images.py selects the
 newest Azure Linux 3.0 release that is at least 14 days old, keeps the Python

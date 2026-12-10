@@ -1,6 +1,6 @@
 # Azure Linux Base Image Refresh
 
-Implemented in version: **1.0.155** (`application/single_app/config.py`).
+Implemented in version: **1.0.170** (`application/single_app/config.py`).
 
 ## Overview
 

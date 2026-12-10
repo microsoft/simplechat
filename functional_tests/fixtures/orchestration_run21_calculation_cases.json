@@ -1,0 +1,225 @@
+{
+  "note": "Saved data of two run 21 cases (build 1.0.139, 2026-12-09), read from each turn's ledger: the programs the calculation author wrote, what it was told, and how each attempt ended. Document IDs are replaced by placeholders; every program part is as it was saved, key order included. Used by test_orchestration_run21_calculations.py.",
+  "tre14_turn_1": {
+    "request": "Let's work through the largest September exceptions and decide what documentation to request.",
+    "calculation_question": "Using the prepared context, calculate the largest unresolved September 2026 treasury exceptions. Reconcile purchase orders, effective-dated contract ceilings, invoices including credits and replacements, ledger postings, settlements and reversals, receipts and acceptance, adjustments and supersession/reversal chains, authorized budget lines, and FX rates. Identify mismatches, unsupported or unmatched records, cutoff or status anomalies, incomplete acceptance evidence, contract or budget overages, and other determinable reconciliation exceptions. Return one complete record per exception with a clear exception category, relevant identifiers, affected program and counterparties where available, amount or exposure in USD, the evidence and calculation basis, severity/rank ordered by greatest absolute financial exposure, and explicit data gaps that prevent a conclusion.",
+    "datasets": [
+      {"alias": "purchase_orders", "document_id": "doc-01"},
+      {"alias": "contract_lines", "document_id": "doc-02"},
+      {"alias": "bank_settlements", "document_id": "doc-03"},
+      {"alias": "ledger", "document_id": "doc-04"},
+      {"alias": "invoices", "document_id": "doc-05"},
+      {"alias": "vendors", "document_id": "doc-06"},
+      {"alias": "adjustments", "document_id": "doc-07"},
+      {"alias": "fx_rates", "document_id": "doc-08"},
+      {"alias": "budget_lines", "document_id": "doc-09"},
+      {"alias": "receipts", "document_id": "doc-10"}
+    ],
+    "attempt_1": {
+      "calls_used": 4,
+      "step_failure": "calculation_program_invalid",
+      "ledger": [
+        ["finding", "relational_expression_invalid", "transform", "asked_again", {"detail": false}],
+        ["finding", "relational_expression_invalid", "transform", "asked_again", {"detail": false}],
+        ["finding", "relational_expression_invalid", "transform", "asked_again", {"detail": false}],
+        ["finding", "relational_expression_invalid", "transform", "repeated", {"detail": false}]
+      ],
+      "last_finding": {
+        "category": "relational_expression_invalid",
+        "check": "transform",
+        "location": {"step_op": "project"},
+        "step_index": 9
+      },
+      "program_outline": [
+        ["po_scope", "derive", "purchase_orders"],
+        ["receipt_scope", "derive", "receipts"],
+        ["po_receipts", "join", "po_scope+receipt_scope"],
+        ["po_receipt_eval", "derive", "po_receipts"],
+        ["po_receipt_only", "filter", "po_receipt_eval"],
+        ["out_po_receipt", "project", "po_receipt_only"],
+        ["invoice_po", "join", "invoices+po_scope"],
+        ["invoice_eval", "derive", "invoice_po"],
+        ["invoice_only", "filter", "invoice_eval"],
+        ["out_invoice", "project", "invoice_only"],
+        ["ledger_vendor", "join", "ledger+vendors"],
+        ["bank_ledger", "join", "bank_settlements+ledger_vendor"],
+        ["bank_eval", "derive", "bank_ledger"],
+        ["bank_only", "filter", "bank_eval"],
+        ["out_bank", "project", "bank_only"],
+        ["fx_posted", "filter", "ledger_vendor"],
+        ["fx_transaction", "filter", "fx_rates"],
+        ["fx_join", "join", "fx_posted+fx_transaction"],
+        ["fx_eval", "derive", "fx_join"],
+        ["fx_only", "filter", "fx_eval"],
+        ["out_fx", "project", "fx_only"],
+        ["po_contract", "join", "po_scope+contract_lines"],
+        ["contract_eval", "derive", "po_contract"],
+        ["contract_only", "filter", "contract_eval"],
+        ["out_contract", "project", "contract_only"],
+        ["po_in_scope", "filter", "po_scope"],
+        ["budget_sep", "filter", "budget_lines"],
+        ["budget_po", "join", "budget_sep+po_in_scope"],
+        ["budget_agg", "aggregate", "budget_po"],
+        ["budget_eval", "derive", "budget_agg"],
+        ["budget_only", "filter", "budget_eval"],
+        ["out_budget", "project", "budget_only"],
+        ["adj_chain", "resolve_chain", "adjustments"],
+        ["adj_ledger", "join", "adj_chain+ledger"],
+        ["adj_eval", "derive", "adj_ledger"],
+        ["adj_only", "filter", "adj_eval"],
+        ["out_adjustment", "project", "adj_only"],
+        ["all_exceptions", "stack", "out_po_receipt+out_invoice+out_bank+out_fx+out_contract+out_budget+out_adjustment"],
+        ["ranked_exceptions", "rank", "all_exceptions"]
+      ],
+      "result": "ranked_exceptions",
+      "step_5": {"id":"out_po_receipt","input":"po_receipt_only","op":"project","transform":{"fields":[{"expression":{"source":"po_receipt_eval.category"},"name":"category","type":"string"},{"expression":{"source":"purchase_orders.po_line_id"},"name":"primary_id","type":"string"},{"expression":{"source":"purchase_orders.po_ref"},"name":"secondary_id","type":"string"},{"expression":{"source":"purchase_orders.program"},"name":"program","type":"string"},{"expression":"","name":"counterparty","type":"string"},{"expression":{"source":"po_scope.po_exposure"},"name":"amount_usd","type":"number"},{"expression":{"op":"abs","value":{"source":"po_scope.po_exposure"}},"name":"absolute_exposure","type":"number"},{"expression":"PO-line approval status, cutoff eligibility, order quantity, and documentary acceptance were compared at PO-line grain.","name":"basis","type":"string"},{"expression":{"source":"po_receipt_eval.gap"},"name":"data_gap","type":"string"},{"expression":"HIGH","name":"severity","type":"string"}],"version":"tabular-transform-v2"}},
+      "step_9": {"id":"out_invoice","input":"invoice_only","op":"project","transform":{"fields":[{"expression":{"source":"invoice_eval.category"},"name":"category","type":"string"},{"expression":{"source":"invoices.invoice_line_id"},"name":"primary_id","type":"string"},{"expression":{"source":"invoices.invoice_ref"},"name":"secondary_id","type":"string"},{"expression":{"source":"purchase_orders.program"},"name":"program","type":"string"},{"expression":{"source":"invoices.vendor_ref"},"name":"counterparty","type":"string"},{"expression":null,"name":"amount_usd","nullable":true,"type":"number"},{"expression":null,"name":"absolute_exposure","nullable":true,"type":"number"},{"expression":"Invoice document status, PO linkage, and signed invoice-line quantity were classified at invoice-line grain.","name":"basis","type":"string"},{"expression":{"source":"invoice_eval.gap"},"name":"data_gap","type":"string"},{"expression":"MEDIUM","name":"severity","type":"string"}],"version":"tabular-transform-v2"}},
+      "sha256": {
+        "step_5": "c4e597db3dd53f0ec4f02a7066c29be0373110fb32604496dc7f08a1696240f5",
+        "step_9": "7d5b41ec68515e9aed881c4b5add00e62b3a7019d29d9970ae5af6628da890f3"
+      }
+    },
+    "attempt_2": {
+      "calls_used": 13,
+      "step_failure": "calculation_program_invalid",
+      "ledger": [
+        ["observation", "relational_expression_invalid", "transform", "carried"],
+        ["observation", "result_review", "result_profile", "asked_again"],
+        ["observation", "result_review", "", "revised"],
+        ["finding", "relational_statement_refuted", "statement_names_nothing", "asked_again"],
+        ["finding", "relational_statement_refuted", "statement_rule_declarable", "asked_again"],
+        ["finding", "relational_spec_invalid", "schema", "asked_again"],
+        ["finding", "relational_expression_invalid", "transform", "asked_again", {"detail": false}],
+        ["observation", "relational_source_unused", "unread_dataset_stands", "not_correctable"],
+        ["finding", "relational_column_missing", "column_missing", "asked_again"],
+        ["observation", "relational_source_unused", "unread_dataset_stands", "not_correctable"],
+        ["observation", "result_review", "result_profile", "asked_again"],
+        ["observation", "result_review", "", "revised"],
+        ["observation", "relational_source_unused", "unread_dataset_stands", "not_correctable"],
+        ["observation", "result_review", "result_profile", "asked_again"],
+        ["observation", "result_review", "", "revised"],
+        ["finding", "relational_statement_refuted", "statement_rule_declarable", "asked_again"],
+        ["observation", "relational_source_unused", "unread_dataset_stands", "not_correctable"],
+        ["observation", "result_review", "result_profile", "asked_again"],
+        ["observation", "result_review", "", "revised"],
+        ["finding", "relational_statement_refuted", "statement_rule_declarable", "asked_again"],
+        ["finding", "relational_statement_refuted", "statement_rule_declarable", "asked_again"],
+        ["finding", "relational_statement_refuted", "statement_rule_declarable", "repeated"]
+      ],
+      "program_outline": [
+        ["po_classified", "derive"], ["po_exceptions", "filter"], ["po_out", "project"],
+        ["receipt_join", "join"], ["receipt_classified", "derive"], ["receipt_exceptions", "filter"],
+        ["receipt_out", "project"], ["ledger_classified", "derive"], ["ledger_exceptions", "filter"],
+        ["ledger_out", "project"], ["all_exceptions", "stack"], ["ranked", "rank"]
+      ],
+      "result": "ranked",
+      "output": {"fields":[{"expression":{"source":"all_exceptions.category"},"name":"exception_category","type":"string"},{"expression":{"source":"ranked.financial_exposure_rank"},"name":"severity_rank","type":"integer"},{"expression":{"value":null},"name":"severity","nullable":true,"type":"string"},{"expression":{"source":"all_exceptions.primary_identifier"},"name":"primary_identifier","type":"string"},{"expression":{"source":"all_exceptions.secondary_identifier"},"name":"secondary_identifier","nullable":true,"type":"string"},{"expression":{"source":"all_exceptions.program"},"name":"program","nullable":true,"type":"string"},{"expression":{"source":"all_exceptions.counterparty"},"name":"counterparty","nullable":true,"type":"string"},{"expression":{"source":"all_exceptions.exposure"},"name":"amount_or_exposure_usd","type":"number"},{"expression":{"source":"all_exceptions.absolute_exposure"},"name":"absolute_financial_exposure_usd","type":"number"},{"expression":{"source":"all_exceptions.basis"},"name":"evidence_and_calculation_basis","type":"string"},{"expression":{"source":"all_exceptions.gap"},"name":"data_gap_or_limitation","nullable":true,"type":"string"},{"expression":{"source":"all_exceptions.lineage"},"name":"lineage_source","type":"string"}],"version":"tabular-transform-v2"},
+      "rules_not_defined": [{"fields":["severity"],"name":"severity/materiality classification rule for reconciliation exceptions","reason":"The supplied sources define selected calculation tolerances but do not define severity bands, a materiality threshold, or a deterministic mapping from exception type and exposure to a severity label."}],
+      "sha256": {
+        "output": "d198e0781438e73f1e3bcdd9463f67a9ddbff9434efae595258892e0bba3e7cd",
+        "rules_not_defined": "411c9db2c9fd3c32d060e34dfa72880bfa90800a98f261c6cf0e7bf2a01b4653"
+      },
+      "statements_made_at_the_result": [
+        {"missing": "rule", "name": "severity/materiality classification rule for reconciliation exceptions", "reason": "The requested complete exception record requires a severity label for every exception, but the prepared sources define only limited calculation tolerances and do not provide severity bands, materiality thresholds, or a deterministic mapping from exception type and exposure to severity."},
+        {"missing": "rule", "name": "severity/materiality classification rule for reconciliation exceptions", "reason": "The requested complete exception record requires a severity label for every exception, but the prepared sources define only limited calculation tolerances and do not provide severity bands, materiality thresholds, or a deterministic mapping from exception type and exposure to a severity label."},
+        {"missing": "rule", "name": "severity/materiality classification rule for reconciliation exceptions", "reason": "The requested complete exception record requires a severity label for every exception, but the supplied sources define only limited calculation tolerances and do not provide severity bands, materiality thresholds, or a deterministic mapping from exception type and exposure to a severity label."},
+        {"missing": "rule", "name": "severity/materiality classification rule for reconciliation exceptions", "reason": "The requested complete exception record requires a severity label for every exception, but the supplied sources define only limited calculation tolerances and do not provide severity bands, materiality thresholds, or a deterministic mapping from exception type and exposure to a severity label."}
+      ]
+    },
+    "attempt_3": {
+      "calls_used": 7,
+      "step_failure": "calculation_rule_undefined",
+      "ledger": [
+        ["finding", "relational_statement_refuted", "statement_names_nothing", "asked_again"],
+        ["finding", "relational_statement_refuted", "statement_names_nothing", "asked_again"],
+        ["finding", "relational_statement_refuted", "statement_rule_declarable", "asked_again"],
+        ["finding", "relational_expression_invalid", "transform", "asked_again", {"detail": false}],
+        ["finding", "relational_statement_refuted", "statement_rule_declarable", "asked_again"],
+        ["finding", "relational_statement_refuted", "statement_names_nothing", "asked_again"],
+        ["observation", "relational_not_expressible", "", "stated"]
+      ],
+      "rule_first_stated": "A deterministic, source-defined exception taxonomy and comparison rule for the requested complete cross-system reconciliation population",
+      "last_program_as_its_refusal_described_it": {
+        "fields_the_output_writes": ["exception_category", "relevant_identifiers", "affected_program", "counterparty", "amount_or_exposure_usd", "evidence_and_calculation_basis", "data_gaps_preventing_conclusion", "record_disposition", "remaining_rule_dependent_gap"],
+        "rule_fields_gap": [{"fields_the_output_does_not_write": ["rule_dependent_gap"], "rule": "A deterministic, source-defined exception taxonomy and comparison rule for the requested complete cross-system reconciliation population"}],
+        "rules_not_defined": ["A deterministic, source-defined exception taxonomy and comparison rule for the requested complete cross-system reconciliation population"],
+        "written": true
+      },
+      "last_program_was_returned_for": {
+        "category": "relational_expression_invalid",
+        "check": "transform",
+        "location": {"step_op": "project"}
+      },
+      "statement_that_stood": {
+        "missing": "rule",
+        "name": "A deterministic, source-defined rule that identifies the complete cross-system reconciliation-exception population and its required comparison/netting basis",
+        "reason": "The sources define individual treatments and tests for FX, contract ceilings, settlement allocation, receipt timing, adjustments, and budgets, but do not define which cross-system differences must become one exception record, how invoice/credit/replacement families are to be netted for every comparison, or how overlapping observations are deduplicated into a complete ranked exception population."
+      }
+    },
+    "attempt_4": {
+      "plan_steps": [
+        ["prepare_september_context", "tabular_analyze", "prepare"],
+        ["review_documentation_context", "document_search", null],
+        ["draft_exception_documentation_review", "compose", null]
+      ],
+      "answer_check": "complete"
+    }
+  },
+  "tre14_turn_3": {
+    "request": "Now exclude the ones explained by credits.",
+    "attempt_1": {
+      "calls_used": 10,
+      "step_failure": "calculation_program_invalid",
+      "program_written": false,
+      "rule": "a complete cross-area exception-classification rule",
+      "refusals_of_that_rule": 9,
+      "differently_worded_reasons_among_them": 8,
+      "first_three_reasons": [
+        "The supplied source rules define individual calculations, inclusions, tolerances, and blank-value treatment, but do not define the complete population of candidate reconciliation exceptions across the requested purchase-order, contract, ledger, settlement, adjustment, FX, budget, and receipt review areas or the comparison conditions that classify remaining differences as exceptions.",
+        "The supplied source rules define area-specific calculations, inclusion dates, tolerances, and blank-value treatment, but do not define the complete candidate population, comparison conditions, or disposition criteria needed to classify reconciliation exceptions across purchase-order, contract, ledger, settlement, adjustment, FX, budget, and receipt areas. Producing the requested complete remaining unresolved exception population would require inventing review criteria.",
+        "The supplied source rules define area-specific calculations, inclusion dates, tolerances, blank-value treatment, and invoice-family handling, but do not define the complete candidate population, comparison conditions, or disposition criteria required to classify reconciliation exceptions across purchase-order, contract, ledger, settlement, adjustment, FX, budget, and receipt review areas."
+      ]
+    }
+  },
+  "tre09": {
+    "turn_1_request": "Last week's September close has changed. Explain which adjustments changed the totals and which were only reclassifications. Use only these nine selected synthetic files and preserve the original baseline.",
+    "turn_1_calculation_question": "Using the prepared context from all nine selected synthetic September 2026 datasets, calculate a baseline-preserving September close reconciliation. Define the original baseline as the signed sum of September POSTED ledger posted_usd records, without overwriting or restating the ledger source values.",
+    "turn_2_request": "Compare the original and revised program view. Apply only the approved in-period adjustments available by the stated evidence date; don't turn earlier review findings into unapproved corrections.",
+    "turn_2_calculation_question": "Using the prepared complete context from all nine selected synthetic September 2026 datasets, calculate a baseline-preserving original-versus-revised September 2026 program reconciliation. Define the original baseline as the signed sum of ledger posted_usd where reporting_period is 2026-09 and status is POSTED.",
+    "published": {
+      "turn_1": {"baseline_posting_count": 21, "baseline_total_usd": "17292.02"},
+      "turn_2": {"baseline_posting_count": 23, "baseline_total_usd": "18392.02"}
+    },
+    "step_ids_both_programs_define": ["ledger_september", "ledger_keyed", "baseline_total", "baseline_by_program", "baseline_programs", "baseline_programs_keyed", "adjustment_eligibility", "adjustment_chains", "adjustment_classified", "po_context", "contract_context", "bank_context", "invoice_context", "vendor_context", "fx_context", "budget_context"],
+    "ledger_headers": ["exercise", "reporting_period", "cutoff_utc", "evidence_as_of_utc", "source_rule", "posting_id", "transaction_id", "program", "posting_date", "status", "currency", "native_amount", "posted_usd", "invoice_ref", "vendor_ref", "vendor_name", "description"],
+    "turn_1_baseline_steps": [
+      {"id":"ledger_september","input":"ledger","op":"filter","predicate":{"op":"all","values":[{"left":{"source":"ledger.status"},"op":"eq","right":{"value":"POSTED"}},{"left":{"op":"date_trunc","unit":"month","value":{"source":"ledger.posting_date"}},"op":"eq","right":{"value":"2026-09-01"},"value_type":"date"}]}},
+      {"id":"ledger_keyed","input":"ledger_september","op":"derive","transform":{"fields":[{"expression":{"value":"SEPTEMBER_2026_CLOSE"},"name":"recon_key","type":"string"}],"version":"tabular-transform-v2"}},
+      {"by":[{"column":"ledger.program","name":"program"}],"id":"baseline_by_program","input":"ledger_keyed","measures":[{"column":"ledger.posted_usd","name":"baseline_posted_usd","operation":"sum"}],"op":"aggregate"},
+      {"by":[],"column":"baseline_by_program.program","id":"baseline_programs","input":"baseline_by_program","measure":{"column":"baseline_by_program.baseline_posted_usd","operation":"sum"},"op":"pivot","undeclared_values":"error","values":[{"name":"ops_baseline","value":"OPS"},{"name":"cap_baseline","value":"CAP"},{"name":"res_baseline","value":"RES"}]},
+      {"id":"baseline_programs_keyed","input":"baseline_programs","op":"derive","transform":{"fields":[{"expression":{"value":"SEPTEMBER_2026_CLOSE"},"name":"recon_key","type":"string"}],"version":"tabular-transform-v2"}},
+      {"by":[{"column":"ledger_keyed.recon_key","name":"recon_key"}],"id":"baseline_total","input":"ledger_keyed","measures":[{"column":"ledger.posted_usd","name":"baseline_total_usd","operation":"sum"},{"name":"baseline_posting_count","operation":"count"}],"op":"aggregate"}
+    ],
+    "turn_2_baseline_steps": [
+      {"id":"ledger_september","input":"ledger","op":"filter","predicate":{"op":"all","values":[{"left":{"source":"ledger.status"},"op":"eq","right":{"value":"POSTED"}},{"left":{"source":"ledger.reporting_period"},"op":"eq","right":{"value":"2026-09"}}]}},
+      {"id":"ledger_keyed","input":"ledger_september","op":"derive","transform":{"fields":[{"expression":{"value":"SEPTEMBER_2026_CLOSE"},"name":"recon_key","type":"string"}],"version":"tabular-transform-v2"}},
+      {"by":[{"column":"ledger_keyed.recon_key","name":"recon_key"}],"id":"baseline_total","input":"ledger_keyed","measures":[{"column":"ledger.posted_usd","name":"baseline_total_usd","operation":"sum"},{"name":"baseline_posting_count","operation":"count"}],"op":"aggregate"},
+      {"by":[{"column":"ledger.program","name":"program"}],"id":"baseline_by_program","input":"ledger_keyed","measures":[{"column":"ledger.posted_usd","name":"baseline_posted_usd","operation":"sum"}],"op":"aggregate"},
+      {"by":[],"column":"baseline_by_program.program","id":"baseline_programs","input":"baseline_by_program","measure":{"column":"baseline_by_program.baseline_posted_usd","operation":"sum"},"op":"pivot","undeclared_values":"error","values":[{"name":"ops_baseline","value":"OPS"},{"name":"cap_baseline","value":"CAP"},{"name":"res_baseline","value":"RES"}]},
+      {"id":"baseline_programs_keyed","input":"baseline_programs","op":"derive","transform":{"fields":[{"expression":{"value":"SEPTEMBER_2026_CLOSE"},"name":"recon_key","type":"string"}],"version":"tabular-transform-v2"}}
+    ],
+    "baseline_output_fields": [
+      {"expression":{"value":"2026-09"},"name":"reporting_period","type":"string"},
+      {"expression":{"source":"baseline_total.baseline_total_usd"},"name":"baseline_total_usd","type":"number"},
+      {"expression":{"source":"baseline_programs.ops_baseline"},"name":"baseline_ops_usd","type":"number"},
+      {"expression":{"source":"baseline_programs.cap_baseline"},"name":"baseline_cap_usd","type":"number"},
+      {"expression":{"source":"baseline_programs.res_baseline"},"name":"baseline_res_usd","type":"number"},
+      {"expression":{"source":"baseline_total.baseline_posting_count"},"name":"baseline_posting_count","type":"integer"}
+    ],
+    "sha256": {
+      "turn_1_baseline_steps": "550a0226a6b9b1e21885c2b98a6202b23094d6198223e18b81b68a2c2df7d800",
+      "turn_2_baseline_steps": "ed0570ef86b02dd81dc79716a588f57d2f573c7466531ffefead0781c65e1bb4",
+      "baseline_output_fields": "32e8094139e06b4ac51ece16084d66749b34204778afaef18824a7b97807c95e"
+    }
+  }
+}

@@ -46,6 +46,7 @@ from copy import deepcopy
 from contextlib import ExitStack
 from agent_execution_context import capture_execution_identity
 from datetime import datetime, timezone
+from contextvars import ContextVar
 from functools import wraps
 
 from azure.cosmos import exceptions
@@ -164,6 +165,7 @@ from functions_orchestration_recovery import (
 from functions_orchestration_plan_successor import (
     ATTEMPT_OUTCOME_OBSERVATION, PlanRevision, RENDER_CONTENT_REFUSED, refused_content_producers,
 )
+from functions_orchestration_confirmation import Confirmation
 from functions_orchestration_correction import turn_call_budget
 from functions_orchestration_memory import (
     OrchestrationMemoryError,
@@ -1119,7 +1121,46 @@ def _remember_analysis_history_contexts(messages):
     return contexts
 
 
+# The conversations a hand-over's proof or a planner's decision has confirmed, by conversation
+# and user, while one runs (``_confirming_conversation_reads``; from 1.0.165).
+_CONVERSATION_CONFIRMATIONS = ContextVar('orchestration_conversation_confirmations', default=None)
+
+
+def _confirming_conversation_reads(function):
+    """Within the call, each check of the conversation that only reads accepts a confirmation.
+
+    A proof of retained work and a planner's context build each authorize the conversation
+    in every helper they call: the saved snapshot, the ledger, each checkpoint the proof reads.
+    Within one such call each authorization is a ``Confirmation`` of the last
+    ``CONFIRMATION_SECONDS`` (functions_orchestration_confirmation), so the conversation is
+    read once an interval, not once a helper. Nothing outside the call is changed.
+    """
+    @wraps(function)
+    def confirming(*args, **kwargs):
+        if _CONVERSATION_CONFIRMATIONS.get() is not None:
+            return function(*args, **kwargs)
+        token = _CONVERSATION_CONFIRMATIONS.set({})
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _CONVERSATION_CONFIRMATIONS.reset(token)
+    return confirming
+
+
 def _authorize_context_conversation(conversation_id, user_id):
+    confirmations = _CONVERSATION_CONFIRMATIONS.get()
+    if confirmations is None:
+        return _read_context_conversation(conversation_id, user_id)
+    key = conversation_id, user_id
+    confirmation = confirmations.get(key)
+    if confirmation is None:
+        confirmation = confirmations[key] = Confirmation(
+            lambda: _read_context_conversation(conversation_id, user_id),
+        )
+    return confirmation()
+
+
+def _read_context_conversation(conversation_id, user_id):
     try:
         conversation = cosmos_conversations_container.read_item(
             item=conversation_id, partition_key=conversation_id
@@ -2624,6 +2665,30 @@ def _step_findings(record, steps, turn_ledger, authorize):
     return findings
 
 
+# The parts of a revision's build before the planner is called, as its log names them
+# (from 1.0.165): run 21's builds took 8 to 20 seconds and its telemetry could not divide them.
+_BUILD_PHASES = ('inputs', 'plan_inputs', 'memory', 'sources', 'catalogs', 'planner_context')
+
+
+def _inputs_started(phases):
+    """Mark when a revision's build starts gathering its inputs (``inputs`` in its log).
+
+    Passed as the build's first keyword argument, so the mark is set before the inputs that
+    follow it are read; the build measures ``inputs`` up to its own start.
+    """
+    phases['started'] = time.monotonic()
+    return phases
+
+
+def _build_phase_fields(phases):
+    """The build's durations for a log record, in whole milliseconds; a part not reached is None."""
+    return {
+        f'build_{name}_ms': int(phases[name] * 1000) if isinstance(phases.get(name), float) else None
+        for name in _BUILD_PHASES
+    }
+
+
+@_confirming_conversation_reads
 def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
     """Ask the planner for the plan that follows this failed attempt, and save its answer.
 
@@ -2645,6 +2710,7 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
         run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id'),
     )
     started = time.monotonic()
+    phases = {}
     plan, successor, code, rule, error_type = None, None, None, None, None
     try:
         steps, kept = revision_basis(record)
@@ -2659,7 +2725,7 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             count=successor.failed_step_count(), attempt=record.get('attempt_index') or 1,
         )
         outcome = build_plan_edit_outcome(
-            record, {'action': 'revise'}, user_id, settings,
+            record, {'action': 'revise'}, user_id, settings, phase_seconds=_inputs_started(phases),
             identity=_request_identity(user_id, seeded_agent=(record.get('seeds') or {}).get('agent')),
             conversation_context=_conversation_context_for_run(record, user_id, settings),
             conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
@@ -2713,7 +2779,7 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             if plan is not None else None,
             'added_source_count': len((getattr(successor, 'wider', None) or {}).get('sources') or ())
             if plan is not None else None,
-            'duration_ms': int((time.monotonic() - started) * 1000),
+            'duration_ms': int((time.monotonic() - started) * 1000), **_build_phase_fields(phases),
         },
     )
     turn_ledger.append(
@@ -2746,6 +2812,7 @@ def _follow_attempt(execution, *, run_id, conversation_id, user_id, settings, fo
     context.gap_decider = copy_current_request_context(decide) if has_request_context() else decide
 
 
+@_confirming_conversation_reads
 def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
     """The planner's decision about the gaps a held answer states (from 1.0.145; functions_gap_loop).
 
@@ -2785,6 +2852,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
     round_number = facts.get('round') if type(facts.get('round')) is int and facts['round'] > 0 else 1
     limit = round_limit(settings)
     started = time.monotonic()
+    phases = {}
     successor, error_type = None, None
     if turn_ledger.calls() >= turn_call_budget(settings):
         decision = gap_decision(GAP_TURN_CALL_BUDGET)
@@ -2804,7 +2872,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                 count=len(gaps), round=round_number, round_limit=limit,
             )
             outcome = build_plan_edit_outcome(
-                record, {'action': 'revise'}, user_id, settings,
+                record, {'action': 'revise'}, user_id, settings, phase_seconds=_inputs_started(phases),
                 identity=_request_identity(user_id, seeded_agent=(record.get('seeds') or {}).get('agent')),
                 conversation_context=_conversation_context_for_run(record, user_id, settings),
                 conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
@@ -2856,7 +2924,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
             'kept_step_count': len(successor.kept) if successor is not None else None,
             'gather_step_count': len(decision.get('gather_step_ids') or ()) if decision['outcome'] == GAP_GATHER else None,
             'needs_approval': decision.get('needs_approval') is True,
-            'duration_ms': int((time.monotonic() - started) * 1000),
+            'duration_ms': int((time.monotonic() - started) * 1000), **_build_phase_fields(phases),
         },
     )
     turn_ledger.append(
@@ -3121,7 +3189,9 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
     settings = get_settings()
     if not reactive_loop_enabled(settings):
         return False
-    authorize = lambda: _authorize_context_conversation(conversation_id, user_id)
+    # Every check of the hand-over that only reads accepts the conversation's authorization
+    # from the last second (functions_orchestration_confirmation; from 1.0.165).
+    authorize = Confirmation(lambda: _authorize_context_conversation(conversation_id, user_id))
     record, recovery = None, None
     entered_at = time.monotonic()
     started_next = False
@@ -3437,6 +3507,7 @@ def _refusal_detail(exc):
     return {key: value for key, value in detail.items() if isinstance(value, str) and value}
 
 
+@_confirming_conversation_reads
 def _validate_retry_context(record, user_id, settings, *, preparing=False):
     """Rebuild the same authorized execution inputs without invoking a model."""
     conversation_id = record['conversation_id']
