@@ -876,6 +876,10 @@ python -m pytest -p test_support.cosmos_network_guard -q <evidence test files>
 # Tests CI selects for the change (oversight runs these before approving a WP). Rerun any failing files at
 # the WP's base commit: only failures that pass there count. On a machine without application/v2_ui's
 # node_modules, some browser-contract tests fail at the base too.
+# For a WP stacked on another, pass the previous WP's last commit as --base, so only this WP's changes are
+# selected: after a merge of the feature branch, git can find two merge bases and pick the older one.
+# Don't use --changed: without the old source it treats every name in a changed module as changed. For
+# WP 1.2's five changed files it selected 1,791 test files; --base with WP 1.1's last commit selected 446.
 python scripts/select_tests.py --base origin/feature/entra-group-membership-sync --output selected.txt
 python scripts/run_tests.py functional --files-from selected.txt
 
@@ -989,4 +993,4 @@ Oversight records each WP when it merges into `feature/entra-group-membership-sy
 | WP | Pull request | Version | Merged | Notes |
 |---|---|---|---|---|
 | 1.1 | #2158 | 1.0.148 | December 9 | Re-reviewed the 10 Cosmos owners in `functions_group.py`. The first CI selection run found 38 test files that run `functions_group.py` functions in their own namespace and failed with `NameError`; the loader fix and the Phase 1 harness rule came from this. Final selection: 1,311 of 1,321 files passed. Nine of the other ten also fail at the base commit, and the tenth timed out under load and passed alone. |
-| 1.2 | #2169 | 1.0.149 | In review | `list_group_directory` moved from the source-review baseline to owner-runtime evidence. The directory's query returns only the caller's stored entries, so it can't see synced access; WP 3.2 now covers its `all` and `discover` views as well as `mine`. |
+| 1.2 | #2169 | 1.0.149 | December 9 | `list_group_directory` moved from the source-review baseline to owner-runtime evidence. The directory's query returns only the caller's stored entries, so it can't see synced access; WP 3.2 now covers its `all` and `discover` views as well as `mine`. CI selection with WP 1.1's last commit as the base: 445 of 446 files passed, and the one that timed out under load passed alone. |
