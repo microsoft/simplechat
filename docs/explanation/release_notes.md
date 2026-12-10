@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.167)**
+
+#### Bug Fixes
+
+*   **An Attempt's End Is in the Turn Ledger Before Its Lease Is Released**
+    *   An Orchestrate attempt released its lease, then logged its outcome and settled its question, and only then recorded its end in the turn's ledger. A reader that saw the run finished in that gap read the ledger with the attempt still started: the owner's ledger export, a process waiting for the attempt to end, and a functional test that failed in CI because of it.
+    *   The end is now recorded just before the lease is released, with the run as saved. Nothing about what is recorded changes, and it costs the same one ledger write.
+    *   A new test reads the saved ledger at each release and fails on the old order.
+    *   (Ref: `functions_orchestration_execution.py`, `test_orchestration_turn_ledger_recording.py`, `ORCHESTRATION_TURN_LEDGER.md`, `TURN_LEDGER_ATTEMPT_END_BEFORE_RELEASE_FIX.md`)
+
 ### **(v1.0.166)**
 
 #### Bug Fixes

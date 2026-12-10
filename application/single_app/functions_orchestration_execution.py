@@ -835,6 +835,9 @@ class HarnessExecution:
         self._bootstrap = None
         self._closed = False
         self._released = False
+        # The turn's ledger while this attempt executes, and whether its end is in it yet.
+        self._turn_ledger = None
+        self._attempt_end_recorded = False
         self._required_capabilities = None
         self._capability_context = None
         self._delivery_only = False
@@ -2381,6 +2384,9 @@ class HarnessExecution:
             **self._pending_action_payload(saved_record),
         })
         frames = [build_content_event(answer), serialize_sse(strip_private_chat_checks(payload))]
+        # The attempt's end goes into the turn's ledger before its lease is released, so whoever
+        # sees the run released also sees how it ended there (from 1.0.167).
+        self._record_attempt_ended(result, saved_record)
         finalized = self.lease.close(release=True)
         self._released = True
         self._final_record = finalized
@@ -2545,6 +2551,7 @@ class HarnessExecution:
             # This attempt in the turn's ledger: its start, every step, and how it ended.
             turn_ledger = self._open_turn_ledger()
             self.context.turn_ledger = turn_ledger
+            self._turn_ledger = turn_ledger
             # Which approval it runs under: its own, or for an attempt the server started
             # itself, the one a person gave an earlier attempt (from 1.0.50).
             turn_ledger.append(
@@ -2574,7 +2581,9 @@ class HarnessExecution:
             try:
                 return self._finish(result, error)
             finally:
-                self._record_attempt_ended(turn_ledger, result)
+                # Recorded already if the close released the lease; otherwise the lease is
+                # released after this, by close().
+                self._record_attempt_ended(result)
         finally:
             self.close()
             self._execution_lock.release()
@@ -2587,9 +2596,20 @@ class HarnessExecution:
             self.record.get("conversation_id"), self.record.get("user_id"), self.record.get("turn_id"),
         )
 
-    def _record_attempt_ended(self, turn_ledger, result):
-        """How this attempt ended, as saved: its status and the failure it closed with."""
-        saved = self._final_record if type(self._final_record) is dict else {}
+    def _record_attempt_ended(self, result, saved=None):
+        """How this attempt ended, as saved: its status and the failure it closed with.
+
+        Recorded once, before the attempt's lease is released (from 1.0.167). Until then the
+        close released the lease first, and a reader who saw the run finished could read the
+        turn's ledger without this attempt's end. ``saved`` is the run as the close saved it;
+        otherwise the record ``_finish`` saved.
+        """
+        turn_ledger = self._turn_ledger
+        if turn_ledger is None or self._attempt_end_recorded:
+            return
+        self._attempt_end_recorded = True
+        if type(saved) is not dict:
+            saved = self._final_record if type(self._final_record) is dict else {}
         outcome = saved if saved.get("status") else result if type(result) is dict else {}
         failure = outcome.get("failure") if type(outcome.get("failure")) is dict else {}
         turn_ledger.append(
