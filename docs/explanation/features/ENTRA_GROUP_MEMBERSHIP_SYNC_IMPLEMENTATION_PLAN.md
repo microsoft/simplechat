@@ -57,14 +57,19 @@ Setup
 Rules
 - Change only the files the WP lists, using the spec's names, fields, routes, and error codes exactly. If another file must change, or a test fails for a reason outside the WP, stop and tell me why.
 - Don't change existing behavior unless the WP says to. Never weaken authorization, validation, or error handling, and never return exception text to clients.
+- Only group workspace documents are in scope. Public workspace documents use the same field names (owner, admins, documentManagers, users, pendingUsers); leave public workspace code unchanged.
 - Write the tests the WP lists, following the repo's functional test conventions: the header docstring with Version and Implemented in, and plain assert statements. Reuse functional_tests/test_support/membership_sync_fakes.py once it exists.
-- Bump VERSION in application/single_app/config.py by one patch level, and add a release-notes entry for that version in docs/explanation/release_notes.md.
+- Never add a Cosmos-shaped test fake: no class, SimpleNamespace, keyword argument, setattr, or patch.object that provides read_item, create_item, replace_item, upsert_item, patch_item, delete_item, execute_item_batch, or read_many. Use functional_tests/test_support/m365.py's CosmosContainer instead.
+- Bump VERSION in application/single_app/config.py to one patch level above the feature branch's version, and add a release-notes entry for that version in docs/explanation/release_notes.md. Use the same version in new test headers.
 - If a step is ambiguous, stop and ask instead of guessing.
 
 Finish
 1. Run the WP's validation commands. Everything must pass except baseline failures.
-2. Commit with a message ending in "Refs #2156", push the branch, and open a draft pull request into feature/entra-group-membership-sync, filling in the repo's PR template. Title: "Entra sync WP <id>: <title>".
-3. End your reply with:
+2. Follow "Cosmos response boundary review" in the plan. python scripts/check_cosmos_response_boundaries.py must end with "0 review gaps".
+3. git fetch origin. If origin/feature/entra-group-membership-sync has moved, merge it, and if its VERSION is now at or above yours, renumber: VERSION, the release-notes section, and new test headers move to one patch level above it. Message: "Merge feature/entra-group-membership-sync (<its version>); this change moves to <your version>". Rerun steps 1 and 2.
+4. Commit with a message ending in "Refs #2156", push the branch, and open a draft pull request into feature/entra-group-membership-sync, filling in the repo's PR template. Title: "Entra sync WP <id>: <title>".
+5. Run: gh pr checks <number> --repo microsoft/simplechat --watch. The cosmos-contracts check takes about 40 minutes. If a check fails, read its log with gh run view <run id> --repo microsoft/simplechat --log-failed, fix the cause, push, and watch again. Never amend or force-push.
+6. End your reply with:
 
 OVERSIGHT REPORT
 - Work package:
@@ -74,6 +79,8 @@ OVERSIGHT REPORT
 - Tests added:
 - Baseline failures (before your change):
 - Validation commands and results (after your change):
+- Cosmos owners re-reviewed, and the sentence or evidence each got:
+- PR checks (final result of each):
 - Questions or spec ambiguities:
 ```
 
@@ -88,13 +95,35 @@ Every WP must meet all of these:
 - [ ] New routes are in `functional_tests/route_tests/test_route_blueprint_policy_inventory.py` and have a transport test.
 - [ ] Errors use stable messages and spec error codes, and responses are `no-store`.
 - [ ] Settings sent to non-admin users are sanitized.
-- [ ] `VERSION` is bumped by one patch level, with a release-notes entry. Docs-only changes don't bump it.
+- [ ] `VERSION` is one patch level above the feature branch's version, with a release-notes entry. Docs-only changes don't bump it.
 - [ ] Changes to the docs inventory are regenerated and committed.
+- [ ] `python scripts/check_cosmos_response_boundaries.py` reports 0 review gaps, after the [Cosmos response boundary review](#cosmos-response-boundary-review).
+- [ ] The PR's GitHub checks pass.
 - [ ] The PR description lists each validation command and its result.
+
+### Cosmos response boundary review
+
+`scripts/check_cosmos_response_boundaries.py` runs on every pull request, in the `cosmos-contracts` check. It records every function that calls Cosmos DB (an "owner") in `functional_tests/cosmos_response_boundaries.json`, fingerprinted by its own syntax tree and by the whole module's. **Editing any part of a module puts every owner in that module back under review**, even owners you didn't touch. The rules are in `.github/instructions/cosmos-response-boundaries.instructions.md`; for this plan:
+
+1. Run `python scripts/check_cosmos_response_boundaries.py --refresh`. Changed owners become `review-required`.
+2. For each one, take its previous entry from `git show origin/feature/entra-group-membership-sync:functional_tests/cosmos_response_boundaries.json`. Keep the new `boundary`, and compare it with the previous one:
+   - **Only `module_sha256` changed:** restore the previous `classification`, `contract`, `evidence_scope` and `tests`, and append " Re-reviewed <version> (Entra sync WP <id>): this owner and its Cosmos calls are unchanged; only the module fingerprint changed."
+   - **`sha256` changed, but `points`, `queries` and `batches` didn't:** read the function's diff and confirm each Cosmos response is used exactly as before. Then restore as above and append " Re-reviewed <version> (Entra sync WP <id>): <what changed, in one clause>; its Cosmos calls, queries and the way their responses are consumed are unchanged."
+   - **The previous entry's `evidence_scope` is `sdk-api-and-source-review`:** that closed baseline can't cover a changed owner. Add, or point to, a test that runs the real owner against `test_support.m365.CosmosContainer`. Set `evidence_scope` to `owner-runtime` with that test in `tests`, and delete the owner's key from `source_review_baseline`.
+   - **`points`, `queries` or `batches` changed, or the owner is new:** classify it as the instructions file describes, with owner-runtime evidence. Stop and ask if you're unsure.
+   - Edit the JSON with a short script, not by hand, and write it back with `json.dumps(data, indent=2) + "\n"`.
+3. **Test doubles:** don't add Cosmos-shaped fakes; use `test_support.m365.CosmosContainer`, which returns SDK point responses by default. Domain-level fakes, such as a store fake whose functions don't look like Cosmos methods, are fine.
+4. Run `python scripts/check_cosmos_response_boundaries.py`. It must end with "0 review gaps".
+5. Run the evidence tests of every owner you re-reviewed with the network guard:
+
+   ```powershell
+   $env:PYTHONPATH = "application\single_app;functional_tests"
+   python -m pytest -p test_support.cosmos_network_guard -q <test files>
+   ```
 
 ### Review tiers
 
-- **Standard:** MAI implements, and a maintainer reviews the PR.
+- **Standard:** MAI implements. Oversight reviews the diff, reruns the WP's validation and the tests CI would select (see [Validation commands](#validation-commands)), and checks the PR's checks before a maintainer merges.
 - **Security:** MAI may draft. Before merge, a stronger model or a security-minded maintainer reviews the diff against the spec's access rule and authorization matrix.
 
 ### Size
@@ -143,6 +172,10 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
 - Write the parity tests first, against today's functions, and confirm they pass before refactoring. Then run the same tests against the new helpers.
   - The exception is tests that pin source shape, such as the writer inventory in `functional_tests/test_group_membership_legacy_guard.py`. Update those to name the new helpers, with the same intent.
 - Cosmos SQL text that tests pin, such as `EXPECTED_DIRECTORY_QUERY` in `functional_tests/test_support/group_directory_harness.py`, MUST stay byte-identical. Build it in the module and return the same string.
+- **Group workspace documents only.** Public workspace documents use the same field names. Leave their code unchanged:
+  - `functions_public_workspaces.py`, `functions_public_directory.py`, `functions_public_membership.py`, `functions_control_center_public_workspaces.py`, and `route_backend_public_workspaces.py`;
+  - the public workspace functions in `route_backend_control_center.py` (WP 1.5 lists them).
+- **Cosmos re-review:** each WP below states how many Cosmos owners its modules put back under review, and which need new owner-runtime evidence. Follow [Cosmos response boundary review](#cosmos-response-boundary-review).
 
 ### WP 1.1: Create the membership module
 
@@ -172,10 +205,14 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
      - `remove_pending(group, user_id)`.
   4. Route `functions_group.py` through the module.
      - `get_user_role_in_group` and `is_user_in_group` delegate to `stored_role` and `is_stored_member`.
-     - Route `get_user_groups`, `search_groups`, `_to_group_directory_row`, and `create_group`'s initial arrays through the module.
+     - Route `get_user_groups`, `search_groups`, `_to_group_directory_row`, and `get_group_document_reviewer_ids` through the module.
+     - `create_group` takes its five membership fields from `new_group_membership(owner)`.
+     - `find_groups_by_ids` and `list_groups_for_admin_directory` select `directory_row_fields()`, which returns "c.id, c.name, c.description, c.users".
 - **Tests:**
   - Parity tables for every helper: owner missing from `users`, duplicate entries, malformed entries, and an empty document.
-  - The query builders return exactly the current strings.
+  - The query builders return exactly the current strings, and the two directory queries keep their full text.
+  - `create_group` stores the same five membership fields, through `test_support.m365.CosmosContainer`.
+- **Cosmos re-review:** the 10 owners in `functions_group.py`. None needs new evidence.
 - **Validation:** `python -m pytest functional_tests/test_workspace_membership_module.py functional_tests/test_group_directory_apis.py functional_tests/test_group_membership_apis.py`
 - **Exit:** `functions_group.py` no longer reads the arrays directly.
 
@@ -188,6 +225,7 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   1. Build `GROUP_DIRECTORY_QUERY` through a module function that returns the identical string.
   2. Replace the direct reads in `has_pending_join_request`, `_group_record`, and `_caller_membership`.
   3. Replace the direct writes in `request_to_join_group` and `cancel_group_join_request` with module helpers.
+- **Cosmos re-review:** 1 owner, `list_group_directory`. It's in the closed source-review baseline, so it needs owner-runtime evidence: a test that runs the real `list_group_directory` against `test_support.m365.CosmosContainer`.
 - **Validation:** `python -m pytest functional_tests/test_group_directory_apis.py functional_tests/test_group_directory_fixture_parity.py functional_tests/test_group_directory_policy.py functional_tests/test_group_directory_transport.py`
 
 ### WP 1.3: Native membership API
@@ -198,6 +236,7 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
 - **Steps:**
   1. Make `_group_view`, `_member_entries`, `_pending_entries`, and `_clear_pending` use module accessors.
   2. Make the writers use module mutation helpers and stored roles: `add_group_member`, `change_group_member_role`, `remove_group_member`, `approve_join_request`, `reject_join_request`, and `transfer_group_ownership`.
+- **Cosmos re-review:** none. `functions_group_membership.py` has no Cosmos owners; it writes through `functions_group`. Run the check anyway.
 - **Validation:** `python -m pytest functional_tests/test_group_membership_apis.py functional_tests/test_group_membership_audit_parity.py functional_tests/test_group_membership_fixture_parity.py functional_tests/test_group_membership_legacy_guard.py functional_tests/test_group_membership_legacy_responses.py functional_tests/test_group_membership_policy.py functional_tests/test_group_membership_transport.py`
 
 ### WP 1.4: Classic group routes
@@ -211,19 +250,28 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - the join request routes, `remove_member`, and `update_member_role`;
   - the member list route and `transfer_ownership`;
   - the file count, activity, and stats routes.
+- **Cosmos re-review:** 2 owners, the activity and stats routes (`api_group_activity` and `api_group_stats`). Both are in the closed source-review baseline, so each needs owner-runtime evidence.
 - **Validation:** the WP 1.3 suites, plus `python -m pytest functional_tests/test_group_settings_apis.py functional_tests/test_group_settings_legacy_writers.py`
 
 ### WP 1.5: Control Center
 
-**Security**: no. **Size**: M.
+**Security**: no. **Size**: L. Split into 1.5a (`functions_control_center_groups.py`) and 1.5b (`route_backend_control_center.py`).
 
 - **Files:** `application/single_app/functions_control_center_groups.py`, `application/single_app/route_backend_control_center.py`.
-- **Steps:** replace direct reads and writes with module helpers in:
-  - `group_members`, `group_row`, and `load_group_inventory` (its query text is built by the module);
-  - the group inventory response builder;
-  - the user details group query (identical text, built by the module);
-  - add-member, take ownership, and transfer ownership;
-  - the approval executors `_execute_take_ownership` and `_execute_transfer_ownership`.
+- **Steps:**
+  1. In `functions_control_center_groups.py`, route `group_members`, `group_row`, and `load_group_inventory` through module helpers. Its query text is built by the module, byte for byte.
+  2. In `route_backend_control_center.py`, route only these group-document functions through module helpers:
+     - `enhance_group_with_activity`;
+     - in `api_v2_control_center_user_detail`, the group query only (identical text, built by the module);
+     - `api_get_group_members_admin` and `api_admin_transfer_group_ownership`;
+     - the group add-member route's inner `apply_member`, which reads `cosmos_groups_container`;
+     - the group branches of the take ownership and transfer ownership executors: the `apply_take` and `apply_transfer` passed to `update_group_document_with_etag_guard`.
+  3. Leave these public workspace functions in `route_backend_control_center.py` unchanged:
+     - `enhance_public_workspace_with_activity`, `api_get_public_workspace_members`, and `api_update_public_workspace_ownership`;
+     - the public workspace query and reads in `api_v2_control_center_user_detail`;
+     - the public add-member route's `apply_member`;
+     - the public branches of both ownership executors, including their `_resolve_user` helpers.
+- **Cosmos re-review:** 59 owners (58 in `route_backend_control_center.py`). Most only need the module-fingerprint sentence. `load_group_inventory` is in the closed source-review baseline, so it needs owner-runtime evidence.
 - **Validation:** `python -m pytest functional_tests/test_v2_control_center_groups.py functional_tests/test_control_center_group_writers.py functional_tests/test_v2_control_center_cosmos_query_compatibility.py`
 
 ### WP 1.6: Remaining readers
@@ -234,6 +282,7 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - `functions_simplechat_operations.py`: `add_group_member_for_current_user`, `_group_member_summaries`, `_resolve_generated_file_approver_ids`, and `_get_group_notification_recipient_ids`.
   - `functions_collaboration.py`, `functions_group_insights.py`, `route_backend_workflows.py`, `semantic_kernel_plugins/msgraph_plugin.py`, and `functions_action_recovery.py`.
 - **Steps:** replace each direct read with the matching module helper.
+- **Cosmos re-review:** 58 owners: 18 in `functions_simplechat_operations.py`, 36 in `functions_collaboration.py`, and 2 each in `functions_group_insights.py` and `route_backend_workflows.py`. `read_group_activity` and `read_group_stats_rows` in `functions_group_insights.py` are in the closed source-review baseline, so they need owner-runtime evidence. Split the WP by module if the review is large.
 - **Validation:** the existing suites for each file (search `functional_tests` for the module name), plus the WP 1.3 suites.
 
 ### WP 1.7: Static guard
@@ -242,10 +291,16 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
 
 - **Files:** create `functional_tests/test_workspace_membership_field_access.py`.
 - **Steps:**
-  1. Scan every `application/single_app/**/*.py` file except `functions_workspace_membership.py`.
-  2. Look for `.get("users"`, `["users"]`, and `c.users`, and the same three forms for `admins`, `documentManagers`, and `pendingUsers`. Match single or double quotes and optional spaces.
-  3. Keep an explicit allowlist of uses that aren't about group membership, each with a one-line reason. For example: `support_export_sources.py` container names, `functions_control_center_dashboard.py` summary keys, and `functions_data_management.py` migration plan keys.
-  4. Fail with the file and line of any other hit.
+  1. Parse every `application/single_app/**/*.py` file except `functions_workspace_membership.py` with `ast`.
+  2. Flag, by enclosing function:
+     - subscripts and `.get(...)` calls whose key is `"users"`, `"admins"`, `"documentManagers"`, or `"pendingUsers"`;
+     - string constants that contain `c.users`, `c.admins`, `c.documentManagers`, or `c.pendingUsers` (Cosmos SQL).
+  3. Keep an explicit allowlist of `(file, function)` pairs that aren't about group workspace documents, each with a one-line reason:
+     - the public workspace modules and functions named in the Phase 1 rules;
+     - `support_export_sources.py` container names;
+     - `functions_control_center_dashboard.py` summary keys;
+     - `functions_data_management.py` migration plan keys.
+  4. Fail with the file, function, and line of any other hit. Also fail when an allowlisted pair no longer exists, so the allowlist can't go stale.
 - **Validation:** the new test passes. In the PR, describe the check that adding a direct read in a scratch file makes it fail; don't commit that file.
 - **Exit (Phase 1):** a security review confirms there are no direct reads outside the module, and behavior is unchanged.
 
@@ -309,8 +364,9 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
      - **Runs:** `create_run`, `update_run`, `add_change_chunk`, and `list_runs(synced_group_id, page)`.
      - **Maintenance jobs:** `create_job(kind, fields)`, `list_jobs(limit)`, `update_job(job)` (ETag-guarded), and `delete_job(job_id)`.
   2. Make every query parameterized. Never concatenate user input into query text.
-  3. In `membership_sync_fakes.py`, write an `InMemoryMembershipSyncStore` with the same functions, plus a fake group-document container with etags, for later WPs.
-- **Tests:** store functions against a fake container that records query text and parameters; ID and partition conventions; parameterization; a conflicting own-record write is retried and neither change is lost.
+  3. In `membership_sync_fakes.py`, write an `InMemoryMembershipSyncStore` with the same functions, for later WPs. It's a domain-level fake: its function names are the store's, never Cosmos method names. For the group-document container, later WPs use `test_support.m365.CosmosContainer("id")`; don't write a new Cosmos-shaped container.
+- **Tests:** store functions against `test_support.m365.CosmosContainer` containers, or a subclass that only adds query recording, registered in the boundary inventory as `sdk-default` like `test_support/support_exports.py::Records`. Cover ID and partition conventions, parameterization, and a conflicting own-record write that's retried with neither change lost.
+- **Cosmos review:** every store function is a new owner. Classify each with owner-runtime evidence from these tests.
 
 ## Phase 3: Access rule and member lists
 
@@ -805,6 +861,20 @@ python -m pytest functional_tests/test_group_membership_apis.py functional_tests
 # Store, directory, engine, approvals (new)
 python -m pytest functional_tests/test_membership_sync_store.py functional_tests/test_entra_directory_client.py functional_tests/test_entra_directory_forbidden_calls.py functional_tests/test_membership_sync_engine.py functional_tests/test_membership_sync_approvals.py
 
+# Cosmos response boundaries (every WP that changes application code or test fakes; runs in CI on every PR)
+python scripts/check_cosmos_response_boundaries.py
+$env:PYTHONPATH = "application\single_app;functional_tests"
+python -m pytest -p test_support.cosmos_network_guard -q <evidence test files>
+
+# Tests CI selects for the change (oversight runs these before approving a WP)
+python scripts/select_tests.py --base origin/feature/entra-group-membership-sync --output selected.txt
+python scripts/run_tests.py functional --files-from selected.txt
+
+# Checks that run only on pull requests into Development; run them locally before each phase pull request
+python functional_tests/test_broken_access_control_guardrails_checker.py
+python functional_tests/test_xss_guardrails_checker.py
+python functional_tests/route_tests/test_route_blueprint_policy_inventory.py
+
 # Route policies
 python -m pytest functional_tests/route_tests
 
@@ -844,7 +914,7 @@ terraform -chdir=deployers/terraform validate
 | R6 | A large first sync starves Cosmos DB throughput | Paced writes and Phase 0 measurements |
 | R7 | The approvals extension weakens existing approvals | Rules scoped to the new types, with existing approval tests unchanged |
 | R8 | A smaller model drifts from the spec | Exact names in the spec, strict WP scope, and review tiers |
-| R9 | `VERSION` conflicts between WPs, or with `Development` | One bump per PR. When merging `Development` into the feature branch, take the higher version and bump once ("this change moves to …"). |
+| R9 | `VERSION` conflicts between WPs, or with `Development`, which moves several versions a day | Each WP takes one patch level above the feature branch's version when it merges, renumbering if the branch moved. When merging `Development` into the feature branch, take the higher version and bump once ("this change moves to …"). |
 | R10 | The request flow is used to discover groups | No Graph call when a request is made, identical responses, and a test |
 | R11 | Index repair or workspace cleanup deletes a record that's still needed | Index records are deleted only when the record behind them is confirmed missing, and they never grant access; cleanup steps are idempotent and tested |
 | R12 | The generic approval routes act on the new approval types | `_can_user_approve` and `approve_request` refuse them, with tests on both paths |
@@ -852,6 +922,9 @@ terraform -chdir=deployers/terraform validate
 | R14 | Two admins change the same person's record at once, and one change is lost | ETag-guarded updates with retry through `update_own_record` |
 | R15 | Approvals outlive the membership they were given for | Decisions are tied to an episode, and marks never admit a leaving record |
 | R16 | The feature branch drifts from `Development` | Merge `Development` into it at least weekly and before each phase pull request |
+| R17 | Editing a module puts every Cosmos owner in it back under review, which a smaller model can get wrong or skip | Each WP states its re-review count; the [review procedure](#cosmos-response-boundary-review) handles unchanged owners mechanically; the `cosmos-contracts` check must pass before merge |
+| R18 | Public workspace code, which uses the same field names, is changed by mistake | The Phase 1 rules name the public workspace modules and functions; WP 1.7's allowlist names them with reasons |
+| R19 | A check that runs only on pull requests into `Development` fails for the first time at the phase pull request | Oversight runs those checks locally for each WP |
 
 ## Checkpoints
 
@@ -860,6 +933,7 @@ terraform -chdir=deployers/terraform validate
 - **After Phase 5:** run the engine locally against a recorded 5,000-member fixture, and check run time and idempotency.
 - **After Phase 7:** security review of exclusions and exits.
 - **Before enabling anywhere:** Phase 10.2 and 10.3 are complete.
+- **Every WP:** before approval, oversight reviews the diff, reruns the WP's validation, runs the tests CI would select, and confirms the PR's checks pass.
 - **Every WP that adds a route:** the route policy inventory is updated and a transport test is added.
 - **Every WP that adds a setting:** the docs inventory is regenerated and committed.
 - **Every finished phase:** merge `Development` into the feature branch, then open one pull request from the feature branch into `Development`.
