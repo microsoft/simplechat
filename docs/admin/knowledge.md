@@ -154,6 +154,8 @@ Both settings are edited in the V2 admin settings, in the **Search result cache*
 
 ### Content screening before publication
 
+> **Withheld from 1.0:** Content Screening is not part of the 1.0 release and does nothing in it. Upgrading to 1.0 released every document held for screening and emptied screening's data, and content review is not available. This section describes the capability for when it returns.
+
 When [Content Screening]({{ '/admin/security/#content-screening-section' | relative_url }}) is enabled, extracted pages, text, and native table data are staged privately before they become usable knowledge. The required policy applies to the complete document, not just the first batch of chunks.
 
 Screening requires Enhanced Citations and is configured in Security so the policy framework is not tied to one extraction engine. Text that was hard to see in the original can still be inspected after extraction; detecting font color or hidden layers themselves is separate functionality. See [Screen and review workspace documents]({{ '/guides/review-screened-documents/' | relative_url }}).

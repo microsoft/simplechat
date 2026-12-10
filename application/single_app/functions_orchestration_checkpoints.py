@@ -630,7 +630,7 @@ class CheckpointStore:
             'turn_id': turn_id, 'schema_version': CHECKPOINT_VERSION,
         }
         self.authorize = authorize
-        # The check before a write (from 1.0.163). An attempt's ``authorize`` may accept a
+        # The check before a write (from 1.0.165). An attempt's ``authorize`` may accept a
         # confirmation of the last second (``ExecutionLease.confirmed``); a write is checked by
         # a read made now (``ExecutionLease.read``). Without one, writes use ``authorize``.
         self.authorize_write = authorize if authorize_write is None else authorize_write
@@ -707,11 +707,13 @@ class CheckpointStore:
         raise CheckpointError('ownership_lost')
 
     def _write(self, document, *, immutable=True):
-        self._authorized(writable=True)
         document = {**document, **self.identity}
         if len(json_bytes(document)) > MAX_DOCUMENT_BYTES:
             raise CheckpointError('checkpoint_invalid')
         for _ in range(8):
+            # Each attempt at the batch is a write, so each is checked on a read made now: the
+            # lifecycle's etag guards the checkpoint, not the conversation's access.
+            self._authorized(writable=True)
             guard = self._read(LIFECYCLE_ID)
             if (
                 guard.get('deleted') or guard.get('token') != self.token or not self.token

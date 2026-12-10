@@ -5,11 +5,8 @@
 Implemented in version: **0.261.105**, recorded in
 `application/single_app/config.py`.
 
-Checks that only read accept a confirmation of the last second: **1.0.163** (see
+A lease's checks that only read accept a confirmation of the last second: **1.0.165** (see
 [Checks that only read](#checks-that-only-read)).
-
-Opening a retained result reads its records by what can change: **1.0.165** (see
-[Opening a retained result](#opening-a-retained-result)).
 
 Partial-producer recovery implemented in version: **0.261.309**. A manual retry
 revisits malformed Analyze outputs required by complete-only consumers, repairing
@@ -539,7 +536,7 @@ The scheduler-facing ownership and reconciliation functions are in
 | --- | --- |
 | `claim_run_continuation(run_id, user_id, conversation_id, *, authorize, message_container, mode="execute")` | Returns `None` for live, no-longer-eligible or CAS-losing work; otherwise returns `(fresh_private_record, actual_ExecutionLease)`. The lease is not started by this call. |
 | `ContinuationCheckpoints(record, context, settings, lease)` | Restores exact retained checkpoints, receipts and native/result waits under the current claimed execution. It is the four-argument factory accepted by the headless runner. |
-| `bind_orchestration_result_store(record, *, store, lease)` | Returns the initialized execution-scoped store view bound to the actual token, `lease.read` for checks before a write and `lease.confirmed` for checks that only read (from 1.0.163). Install the returned view, not the original store. `bind_continuation_result_store` remains a compatibility alias. |
+| `bind_orchestration_result_store(record, *, store, lease)` | Returns the initialized execution-scoped store view bound to the actual token and `lease.read`. Install the returned view, not the original store. `bind_continuation_result_store` remains a compatibility alias. |
 | `reconcile_run_checkpoints(record, *, lease)` | Guardedly persists verified manifest-backed step/task/pending state after a lost run-row acknowledgement. It does not execute a producer. |
 | `reconcile_run_outputs(record, *, services, lease)` | Calls checkpoint reconciliation, validates actual file producers and current visibility, updates Render progress and eligible completion checkpoints, and returns the guarded-persisted aggregate run. It performs no rendering, model invocation or native polling. |
 
@@ -926,17 +923,17 @@ is why uncertain agent/action retries require confirmation.
 ### Checks that only read
 
 An attempt checks that its conversation is still the person's and that its run is
-still its own before nearly every read of its checkpoints and results. Until
-1.0.163 each check read the conversation and the run again. In runs 20 and 21
-those reads were about two thirds of all the server's Cosmos calls, and a
-hand-over and the planner's context build waited behind them.
+still its own before nearly every read of its checkpoints. Until 1.0.165 each
+check read the conversation and the run again. In runs 20 and 21 those reads were
+about two thirds of all the server's Cosmos calls, and a hand-over and the
+planner's context build waited behind them.
 
 The lease now has two checks:
 
 | Call | Reads | Used by |
 | --- | --- | --- |
-| `lease.read()` | The run and the conversation, now | Every check that comes before a write: `lease.update`, every checkpoint write (the checkpoint store's `authorize_write`), publication, the result store's writable checks |
-| `lease.confirmed()`, `lease.authorized()` | Nothing, when the same lease confirmed both less than `CONFIRMATION_SECONDS` (1 second) ago; otherwise they read now | Checks that only read: `validate_resume`, `before_step`, `previous_terminal_result`, the checkpoint store's and result store's read checks, cancellation probes |
+| `lease.read()` | The run and the conversation, now | Every check that comes before a write: `lease.update`, each attempt at a checkpoint write (the checkpoint store's `authorize_write`), publication. Every check of the result store bound to the attempt |
+| `lease.confirmed()`, `lease.authorized()` | Nothing, when the same lease confirmed both less than `CONFIRMATION_SECONDS` (1 second) ago; otherwise they read now | Checks that only read: `validate_resume`, `before_step`, `previous_terminal_result`, the checkpoint store's read checks, cancellation probes |
 
 A cancellation, a deletion, a lost access or another owner is seen within the
 interval by a check that only reads, and at once by a check before a write. The
@@ -950,37 +947,16 @@ its claimed continuation, adds it in `_require_owned`. A read made now and a
 confirmation both pass through it, so a lease never keeps a record its own rule
 refuses.
 
-The same rule applies to the two other readers a hand-over repeats: a result's
-producer run and conversation (`OrchestrationResultAccess`: read now when a write
-follows, when a step's new result is admitted into the attempt's saved state, and
-when a plan's stored aliases are admitted),
-and the conversation authorization of a proof of retained work, a planner's gap
-decision and its plan revision (`Confirmation`, in
-`functions_orchestration_confirmation.py`).
+The conversation authorization of a hand-over's proof of retained work, a
+planner's gap decision and its plan revision follow the same rule (`Confirmation`,
+in `functions_orchestration_confirmation.py`), within that one call.
 
-### Opening a retained result
-
-An attempt opens the same few retained results about a hundred times: to compose,
-to check its inputs, for citations, at finalization and in each proof of retained
-work. Each open read the result's records from the result store again: its
-analysis guard, its commit row, its manifest record and its descriptor. After
-1.0.163 those reads were two thirds of what a hand-over still made. From 1.0.165
-the store reads each record by what can change:
-
-| Record | Can change | Read |
-| --- | --- | --- |
-| Analysis guard (the result's lifecycle) | Yes: its token, claim, stop and deletion | A check that only reads, made while a result is opened, accepts the guard as read less than `CONFIRMATION_SECONDS` ago. Every write path and every compare-and-swap loop (claim and rollover, fence, cancel, a fenced result write) reads it now. A guard write drops the store's confirmation, so the same process sees it at once. |
-| Commit row and receipt | No: created once, never replaced | Once a store, then kept. A commit or receipt not found is read again each time. |
-| Manifest record of a fenced result | No: created once, removed only after the guard is tombstoned | Once a store, then kept; each use still verifies it against the reference and checks the guard. |
-| Descriptor the commit addresses (at most 128 KB) | No: addressed by its SHA-256 | Once a store, then kept. |
-| A result's data sections | No | Read each time the result's content is read. |
-
-A store lives for one attempt or one request (`build_orchestration_services`), and
-the execution views bound from it share what it keeps. A deleted result is refused
-by the guard, which every open still checks, so the records a store kept are never
-served once their guard is tombstoned: at once in the process that deleted it,
-within the interval elsewhere. The guard's confirmation follows the
-[same rule](#checks-that-only-read) as the run's and the conversation's.
+A retained result's checks keep their own rule. Outside one bounded read or single
+check, each check of a result (`OrchestrationResultAccess`, and the result store
+bound to the attempt) reads its producer's run and the conversation now. A bounded
+read shares those reads among its parts and checks them live again before it
+returns. So a revocation is refused by the next check of a result, in any thread or
+copied context, and never accepted from a confirmation.
 
 ## API and file structure
 

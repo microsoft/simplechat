@@ -5,8 +5,6 @@ Run by that script with pytest, inside the functional tests of the version measu
 or working tree), so the shipped route, recovery, executor and stores of that version run
 against the tests' in-memory containers. Each container call is counted, its returned bytes
 are measured, and it waits ``BENCH_ROUND_TRIP_MS`` as a Cosmos call over the network would.
-From 1.0.165 a result item call also names the record it touched, a read of a missing item is
-counted, and each Blob call is counted (``blobs.<operation>``) and waits the same round trip.
 Not a test: it records what it measured in ``BENCH_OUT`` (JSON).
 """
 
@@ -38,43 +36,23 @@ class _Stop(Exception):
 
 
 def _size(value):
+    if not isinstance(value, (dict, list)):
+        return 0
     try:
-        if isinstance(value, (dict, list)):
-            return len(json.dumps(value, default=str))
+        return len(json.dumps(value, default=str))
     except (TypeError, ValueError):
-        pass
-    return 0
-
-
-def _result_record(name, args, kwargs, result):
-    """Which stored record of a retained result a result item call touched (from 1.0.165).
-
-    The analysis guard is the result's lifecycle (``lifecycle``); a commit row and a receipt
-    are its ``final`` controls, told apart by their key; a manifest and its chunks are the
-    stored sections. A query or a write is named by its operation.
-    """
-    if not name.startswith("results.") or not name.endswith("read_item"):
-        return None
-    item = kwargs.get("item", args[0] if args else "")
-    item = item if isinstance(item, str) else ""
-    if item.startswith("analysis-work:"):
-        kind = item.split(":")[3] if item.count(":") >= 4 else "control"
-        if kind == "lifecycle":
-            return "guard"
-        if kind == "final":
-            key = result.get("key") if isinstance(result, dict) else None
-            if isinstance(key, str) and key.startswith("orchestration-result-receipt"):
-                return "receipt"
-            return "commit row" if isinstance(key, str) else "final (missing)"
-        return f"control ({kind})"
-    if item.endswith(":manifest"):
-        return "manifest"
-    if ":chunk:" in item:
-        return "chunk"
-    return "other"
+        # A value JSON cannot encode is not measured; its call is still counted.
+        return 0
 
 
 def _record_calls(harness, monkeypatch, calls, recording):
+    """Count each Cosmos call the application makes, once, including those that raise.
+
+    The in-memory containers call one another (a replace reads its item first): only the
+    outermost call is a request, so a call made inside another is neither counted nor delayed.
+    A call that raises (a missing item, a failed condition) is a request too: it is counted
+    with no bytes and its exception is raised unchanged.
+    """
     containers = (
         ("runs", harness.runs), ("conversations", harness.conversations), ("messages", harness.messages),
         ("steps", harness.steps), ("results", harness.results.container),
@@ -86,62 +64,25 @@ def _record_calls(harness, monkeypatch, calls, recording):
             original = getattr(container, operation)
 
             def counted(*args, __original=original, __name=f"{name}.{operation}", **kwargs):
-                if not recording["on"]:
+                if not recording["on"] or getattr(_LOCAL, "depth", 0):
                     return __original(*args, **kwargs)
                 time.sleep(ROUND_TRIP_SECONDS)
+                call = {"call": __name, "phase": getattr(_LOCAL, "phase", None) or recording["phase"], "bytes": 0}
+                _LOCAL.depth = 1
                 try:
                     result = __original(*args, **kwargs)
+                    if __name.endswith("query_items"):
+                        result = list(result)
                 except Exception:
-                    # A read of a missing item is a call made all the same (a guard not yet
-                    # written, a receipt not yet committed); it is counted from 1.0.165.
-                    calls.append({
-                        "call": __name, "phase": getattr(_LOCAL, "phase", None) or recording["phase"],
-                        "bytes": 0, "record": _result_record(__name, args, kwargs, None), "missing": True,
-                    })
+                    call["failed"] = True
+                    calls.append(call)
                     raise
-                if __name.endswith("query_items"):
-                    result = list(result)
-                calls.append({
-                    "call": __name, "phase": getattr(_LOCAL, "phase", None) or recording["phase"],
-                    "bytes": sum(_size(item) for item in result) if isinstance(result, list) else _size(result),
-                    "record": _result_record(__name, args, kwargs, result),
-                })
+                finally:
+                    _LOCAL.depth = 0
+                call["bytes"] = sum(_size(item) for item in result) if isinstance(result, list) else _size(result)
+                calls.append(call)
                 return result
             monkeypatch.setattr(container, operation, counted)
-    _record_blob_calls(harness, monkeypatch, calls, recording)
-
-
-class _CountedBlob:
-    """One blob client whose calls are counted as ``blobs.<operation>`` (from 1.0.165)."""
-
-    def __init__(self, blob, calls, recording):
-        self._blob, self._calls, self._recording = blob, calls, recording
-
-    def __getattr__(self, name):
-        value = getattr(self._blob, name)
-        if not callable(value) or name.startswith("_"):
-            return value
-
-        def counted(*args, **kwargs):
-            if not self._recording["on"]:
-                return value(*args, **kwargs)
-            time.sleep(ROUND_TRIP_SECONDS)
-            self._calls.append({
-                "call": f"blobs.{name}", "phase": getattr(_LOCAL, "phase", None) or self._recording["phase"],
-                "bytes": 0,
-            })
-            return value(*args, **kwargs)
-        return counted
-
-
-def _record_blob_calls(harness, monkeypatch, calls, recording):
-    """Retained results' bytes are in Blob storage, as in a deployment: each call to a blob is
-    counted and waits the same round trip. Not part of the Cosmos totals."""
-    get_blob_client = harness.blobs.get_blob_client
-
-    def counted_client(*args, **kwargs):
-        return _CountedBlob(get_blob_client(*args, **kwargs), calls, recording)
-    monkeypatch.setattr(harness.blobs, "get_blob_client", counted_client)
 
 
 def _phase(name, function):
@@ -294,7 +235,7 @@ def test_context_build(real_http_harness, monkeypatch):
 
     def record_log(message, *args, extra=None, **kwargs):
         if isinstance(extra, dict) and extra.get("stage") == "gap_loop":
-            # The build's parts, as the decision logs them from 1.0.163 (absent before).
+            # The build's parts, as the decision logs them from 1.0.165 (absent before).
             logged.update({key: value for key, value in extra.items() if key.startswith("build_")})
         return log_event(message, *args, extra=extra, **kwargs)
     monkeypatch.setattr(route, "log_event", record_log)

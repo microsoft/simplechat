@@ -1,5 +1,5 @@
 # functions_orchestration_confirmation.py
-"""How long a read confirms a record for the checks that only read (from 1.0.163).
+"""How long a read confirms a record for the checks that only read (from 1.0.165).
 
 An Orchestrate attempt checks, before nearly every read of its checkpoints and results, that
 its conversation is still the person's and that its run is still its own. Each check was a
@@ -13,11 +13,6 @@ ago, by the same reader. A cancellation, a deletion, a lost access or another ow
 within that interval. A check before a write still reads now, and every write is still fenced
 by its own conditional write, so nothing is written on a confirmation. A failed read is never
 kept: the next check reads again.
-
-From 1.0.165 a retained result's analysis guard follows the same rule
-(``WorkflowResultStore._analysis_guard``): the checks made while an attempt opens a result
-accept its confirmation, and every write path reads it now. A write to the guard in the same
-process drops its confirmation (``forget``), so that process sees its own write at once.
 """
 
 import threading
@@ -58,11 +53,6 @@ class Confirmation:
         with self._lock:
             self._confirmed = (read_at, record)
         return record
-
-    def forget(self):
-        """Drop what was confirmed, after a write to the record: the next check reads now."""
-        with self._lock:
-            self._confirmed = None
 
 
 def read_now(read):

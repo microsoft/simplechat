@@ -1022,7 +1022,6 @@ class HarnessExecution:
             self.services.results.store = self.services.results.store.bind_orchestration_execution(
                 user_id, conversation_id, self.record["id"],
                 guard_token=self.lease.token, check_execution=self.lease.read,
-                confirm_execution=self.lease.confirmed,
             )
         except Exception as exc:
             self._raise_delivery_infrastructure_failure(exc, storage_required=True)

@@ -6,18 +6,6 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 #### Bug Fixes
 
-*   **Opening a Retained Result No Longer Rereads Records That Cannot Change**
-    *   After 1.0.163, a hand-over whose next attempt reuses three steps still made 952 result item calls, two thirds of its Cosmos calls. An attempt opens the same few retained results about a hundred times, and every open read the result's analysis guard, its commit row and its manifest record again, and downloaded its descriptor.
-    *   Only the analysis guard can change while a result is open. A check that only reads, made while a result is opened, now accepts the guard as read in the last second. Every write path and every compare-and-swap loop (claim and rollover, fence, cancel, a fenced result write, a parent link) still reads it now, and a guard write drops the confirmation so the same server sees it at once.
-    *   The commit row, a receipt, a fenced manifest record and the descriptor they address are created once and removed only after the guard is tombstoned. One store (one attempt or one request) reads each once and keeps it. Every open still checks the guard first, so a deleted result is refused at once on the server that deleted it and within a second elsewhere. A revoked conversation or a changed producer run is still refused, and a commit not yet written is read again each time.
-    *   Benchmarked before and after with a simulated 6 ms round trip: with three reused steps, result item calls fall from 952 to 80, Cosmos calls from 1,449 to 559 and Blob calls from 337 to 45, and the attempt takes 2.6 seconds instead of 8.9. With no reused step, result item calls fall from 120 to 34.
-    *   The benchmark now counts result item calls by record, reads of a missing item and Blob calls, and gives result item calls a second for 1 to 1,000 users.
-    *   (Ref: `functions_workflow_result_store.py`, `functions_orchestration_confirmation.py`, `functions_orchestration_results.py`, `ORCHESTRATION_RESULT_OPEN_READS_FIX.md`, `ORCHESTRATION_CHECKPOINT_RECOVERY.md`, `test_orchestration_result_open_reads.py`, `benchmark_orchestration_handover.py`)
-
-### **(v1.0.163)**
-
-#### Bug Fixes
-
 *   **Retries No Longer Wait Behind Repeated Ownership Reads**
     *   In run 21, preparing and starting the attempt that follows a failed one took 15.7 to 87.0 seconds, and reusing the first attempt's steps took 19.5 to 118.3 seconds, although a reused step does no new work. The planner's context build before a plan revision took 8.1 to 19.7 seconds.
     *   Before nearly every read of its checkpoints and results, an attempt checked that its conversation was still the person's and its run still its own, and each check read both records again: 400 to 900 times an attempt. In runs 20 and 21 those reads were about two thirds of all the server's Cosmos calls, about 520 a second on one instance during a hand-over.
@@ -26,6 +14,25 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Benchmarked before and after with a simulated 6 ms Cosmos round trip: a hand-over whose next attempt reuses three steps makes 1,417 Cosmos calls instead of 5,138 and an estimated 5,486 RU instead of 50,423, and its attempt takes 7.1 seconds instead of 29.0. The held answer delivered from its saved check makes 639 calls instead of 1,300.
     *   The gap decision's and plan revision's logs now record how long each part of the planner's context build takes, so the next test run can measure where those seconds go.
     *   (Ref: `functions_orchestration_confirmation.py`, `functions_orchestration_recovery.py`, `functions_orchestration_checkpoints.py`, `functions_orchestration_results.py`, `functions_workflow_result_store.py`, `route_backend_orchestration.py`, `functions_orchestration_plan_editing.py`, `ORCHESTRATION_RETRY_HANDOVER_CONFIRMATIONS_FIX.md`, `ORCHESTRATION_CHECKPOINT_RECOVERY.md`, `test_orchestration_handover_confirmations.py`, `benchmark_orchestration_handover.py`)
+
+### **(v1.0.164)**
+
+#### Breaking Changes
+
+*   **Upgrading Releases Every Document Held By Content Screening And Empties Its Data**
+    *   Content Screening is withheld from 1.0, and it now does nothing at all. Upgrading to this version runs a one-time cleanup that releases every document held for screening, whatever its state (pending, in review, rejected or being deleted), and empties screening's data: its review requests and their notifications, its scan records and its private scan files.
+    *   Documents, their files and their search chunks are kept. A held upload whose only copy was in screening's private storage gets its file back in its workspace; a held document that was never indexed says so and can be uploaded again. Share grants and metadata a hold kept off the search chunks are applied again. A spreadsheet that screening sanitized keeps serving its clean copy, and the original's accessibility metadata, which could describe content the clean copy no longer has, is removed.
+    *   The cleanup is permanent. When Content Screening returns after 1.0 it starts clean, with no past holds or reviews.
+    *   (Ref: `content_screening/release_cleanup.py`, `CONTENT_SCREENING_WITHHELD_DOES_NOTHING_FIX.md`)
+
+#### Bug Fixes
+
+*   **A Document Held Before 1.0 No Longer Fails A Chat Turn**
+    *   In the beta, a classic chat turn with a document held from before the release in scope failed with "This document is unavailable until content screening and review are complete." Withholding screening had turned its switch off but left its checks running.
+    *   One gate, `screening_active()`, now decides every screening path. While screening is withheld, no hold is enforced on reads, search results, evidence checks or model calls; uploads are not enrolled; the scan scheduler does not run; screening's Cosmos container is not created or read; and backup, restore and migration leave it out. Document authorization (ownership, groups, public workspaces, shares) is unchanged.
+    *   The cleanup runs once at startup under a deployment-wide lock, in batches, and records `screening_release_cleanup_completed_at` in the app settings. After that nothing reads screening's storage.
+    *   Content review (`/content-review` and `/api/content-screening/*`) answers "not available in this release".
+    *   (Ref: `content_screening/contracts.py`, `content_screening/access.py`, `content_screening/service.py`, `content_screening/repository.py`, `config.py`, `background_tasks.py`, `functions_documents.py`, `functions_data_management.py`, `route_backend_content_screening.py`, `route_frontend_content_screening.py`, `test_content_screening_withheld_does_nothing.py`)
 
 ### **(v1.0.162)**
 
