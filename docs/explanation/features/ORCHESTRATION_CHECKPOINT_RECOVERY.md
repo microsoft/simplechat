@@ -1,11 +1,11 @@
 # Orchestration Checkpoint Recovery
 
-**Version: 1.0.154**
+**Version: 1.0.163**
 
 Implemented in version: **0.261.105**, recorded in
 `application/single_app/config.py`.
 
-Checks that only read accept a confirmation of the last second: **1.0.154** (see
+Checks that only read accept a confirmation of the last second: **1.0.163** (see
 [Checks that only read](#checks-that-only-read)).
 
 Partial-producer recovery implemented in version: **0.261.309**. A manual retry
@@ -536,7 +536,7 @@ The scheduler-facing ownership and reconciliation functions are in
 | --- | --- |
 | `claim_run_continuation(run_id, user_id, conversation_id, *, authorize, message_container, mode="execute")` | Returns `None` for live, no-longer-eligible or CAS-losing work; otherwise returns `(fresh_private_record, actual_ExecutionLease)`. The lease is not started by this call. |
 | `ContinuationCheckpoints(record, context, settings, lease)` | Restores exact retained checkpoints, receipts and native/result waits under the current claimed execution. It is the four-argument factory accepted by the headless runner. |
-| `bind_orchestration_result_store(record, *, store, lease)` | Returns the initialized execution-scoped store view bound to the actual token, `lease.read` for checks before a write and `lease.confirmed` for checks that only read (from 1.0.154). Install the returned view, not the original store. `bind_continuation_result_store` remains a compatibility alias. |
+| `bind_orchestration_result_store(record, *, store, lease)` | Returns the initialized execution-scoped store view bound to the actual token, `lease.read` for checks before a write and `lease.confirmed` for checks that only read (from 1.0.163). Install the returned view, not the original store. `bind_continuation_result_store` remains a compatibility alias. |
 | `reconcile_run_checkpoints(record, *, lease)` | Guardedly persists verified manifest-backed step/task/pending state after a lost run-row acknowledgement. It does not execute a producer. |
 | `reconcile_run_outputs(record, *, services, lease)` | Calls checkpoint reconciliation, validates actual file producers and current visibility, updates Render progress and eligible completion checkpoints, and returns the guarded-persisted aggregate run. It performs no rendering, model invocation or native polling. |
 
@@ -924,7 +924,7 @@ is why uncertain agent/action retries require confirmation.
 
 An attempt checks that its conversation is still the person's and that its run is
 still its own before nearly every read of its checkpoints and results. Until
-1.0.154 each check read the conversation and the run again. In runs 20 and 21
+1.0.163 each check read the conversation and the run again. In runs 20 and 21
 those reads were about two thirds of all the server's Cosmos calls, and a
 hand-over and the planner's context build waited behind them.
 

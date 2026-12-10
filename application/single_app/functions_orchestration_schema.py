@@ -1625,7 +1625,16 @@ def validate_dependency_plan(
                 ) from exc
             capability = get_capability(raw.get('capability_id'), contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION)
             if capability is None or capability['id'] not in available or capability.get('runtime_unavailable_reason'):
-                raise PlanValidationError('A required capability is unknown or disabled.', code='capability_unavailable')
+                # What the step named and what this request offers, which the planner was
+                # shown. From 1.0.158 this refusal goes back to the planner, so it is told which
+                # step and which name.
+                raise PlanValidationError(
+                    'A required capability is unknown or disabled.', code='capability_unavailable',
+                    feedback={
+                        'step': raw.get('step_id'), 'capability_the_step_names': raw.get('capability_id'),
+                        'capabilities_this_request_offers': sorted(available),
+                    },
+                )
             capability_id = capability['id']
             if 'role' in raw and raw['role'] != capability['role']:
                 raise _step_contract_error('Capability purpose is server-owned.', raw,
@@ -1818,29 +1827,77 @@ def validate_dependency_plan(
             for name, rule in capability['inputs']['properties'].items():
                 if name not in arguments and 'default' in rule:
                     arguments[name] = deepcopy(rule['default'])
+            # The agent or action a step names is the planner's own choice from the request's
+            # catalog. The name it wrote and the names it was offered go back only to it.
             if 'agent_name' in arguments and arguments['agent_name'] not in (agent_names or ()):
-                raise PlanValidationError('The selected agent is unavailable.',
-                                          code='capability_unavailable', rule='agent_unavailable')
+                raise PlanValidationError(
+                    'The selected agent is unavailable.',
+                    code='capability_unavailable', rule='agent_unavailable',
+                    feedback={
+                        'step': raw.get('step_id'), 'agent_the_step_names': arguments['agent_name'],
+                        'agents_this_request_offers': [
+                            name for name in agent_names or () if isinstance(name, str)
+                        ][:PLAN_FEEDBACK_MAX_STEPS],
+                    },
+                )
             if 'action_ref' in arguments and arguments['action_ref'] not in (action_refs or ()):
-                raise PlanValidationError('The selected action is unavailable.',
-                                          code='capability_unavailable', rule='action_unavailable')
-            if capability_id == CAPABILITY_ACTION_INVOKE and 'document_ids' in arguments:
+                raise PlanValidationError(
+                    'The selected action is unavailable.',
+                    code='capability_unavailable', rule='action_unavailable',
+                    feedback={
+                        'step': raw.get('step_id'), 'action_ref_the_step_names': arguments['action_ref'],
+                        'action_refs_this_request_offers': [
+                            ref for ref in action_refs or () if isinstance(ref, str)
+                        ][:PLAN_FEEDBACK_MAX_STEPS],
+                    },
+                )
+            if capability_id == CAPABILITY_ACTION_INVOKE and (
+                'document_ids' in arguments or 'document_read_mode' in arguments
+            ):
                 action = next((
                     item for item in actions or ()
                     if isinstance(item, dict) and item.get('action_ref') == arguments['action_ref']
                 ), None)
-                if action is None or not is_document_search_action(action):
+                # Whether the named action reads workspace documents is the catalog's own
+                # fact (document_binding_supported), so the planner is told it with the
+                # arguments it has to change (from 1.0.158; run 21, USFS-03: a map action given
+                # a document read purpose and no documents).
+                binds_documents = action is not None and is_document_search_action(action)
+                binding_facts = {
+                    'step': raw.get('step_id'),
+                    'action_reads_workspace_documents': binds_documents,
+                    'document_arguments_the_step_has': sorted(
+                        name for name in ('document_ids', 'document_read_mode') if name in arguments
+                    ),
+                }
+                if 'document_ids' in arguments and not binds_documents:
                     raise _step_contract_error(
                         'The selected action cannot bind workspace documents.', raw,
                         code='source_binding_invalid', rule='action_document_reader_required',
+                        feedback={
+                            **binding_facts,
+                            'correction': (
+                                'This action does not read workspace documents. Remove document_ids and '
+                                'document_read_mode from the step, and read the documents with a '
+                                'capability or action that does.'
+                            ),
+                        },
                     )
-            if capability_id == CAPABILITY_ACTION_INVOKE and (
-                'document_read_mode' in arguments and 'document_ids' not in arguments
-            ):
-                raise _step_contract_error(
-                    'A document read purpose requires an exact document source binding.', raw,
-                    code='source_binding_invalid', rule='source_binding_required',
-                )
+                if 'document_ids' not in arguments:
+                    raise _step_contract_error(
+                        'A document read purpose requires an exact document source binding.', raw,
+                        code='source_binding_invalid', rule='source_binding_required',
+                        feedback={
+                            **binding_facts,
+                            'correction': (
+                                'document_read_mode applies only with document_ids. Add the exact '
+                                'document IDs the step reads.'
+                                if binds_documents else
+                                'This action does not read workspace documents, so document_read_mode '
+                                'does not apply to it. Remove document_read_mode from the step.'
+                            ),
+                        },
+                    )
             limit = get_capability_document_limit(capability, settings=settings)
             for name in ('document_ids', 'right_document_ids'):
                 if name in arguments:
@@ -1866,9 +1923,17 @@ def validate_dependency_plan(
                                     'documents_the_step_may_name': limit,
                                 },
                             )
+                        # The same measure as with hand-off offered, so the planner knows how
+                        # far over the step is, and a smaller step that is still over is a new
+                        # finding (from 1.0.158, when this refusal goes back to the planner).
                         raise _step_contract_error(
                             'The complete source selection exceeds the document limit.', raw,
                             code='source_binding_invalid', rule='document_limit_exceeded', argument_field=name,
+                            feedback={
+                                'step': raw.get('step_id'), 'argument': name,
+                                'documents_the_step_names': len(arguments[name]),
+                                'documents_the_step_may_name': limit,
+                            },
                         )
                     if authorized_document_ids is not None and set(arguments[name]) - set(authorized_document_ids):
                         # The IDs go back only to the planner that wrote them, so it can name

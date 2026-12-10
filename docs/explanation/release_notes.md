@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.154)**
+### **(v1.0.163)**
 
 #### Bug Fixes
 
@@ -11,9 +11,107 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Before nearly every read of its checkpoints and results, an attempt checked that its conversation was still the person's and its run still its own, and each check read both records again: 400 to 900 times an attempt. In runs 20 and 21 those reads were about two thirds of all the server's Cosmos calls, about 520 a second on one instance during a hand-over.
     *   A check that only reads now accepts a confirmation the same reader made in the last second. A check before a write still reads now, and every write keeps its own conditional write. A cancellation, a deletion, lost access or another owner is seen within a second, the attempt's lease expiry is checked against the clock every time, and a failed read is never kept.
     *   The same rule covers a retained result's producer run and conversation, the checkpoint store (its writes read now), and the conversation checks of a proof of retained work, a gap decision and a plan revision.
-    *   Benchmarked before and after with a simulated 6 ms Cosmos round trip: a hand-over whose next attempt reuses three steps makes 1,417 Cosmos calls instead of 5,138 and an estimated 5,481 RU instead of 50,410, and its attempt takes 7.8 seconds instead of 31.0. The held answer delivered from its saved check makes 639 calls instead of 1,300.
+    *   Benchmarked before and after with a simulated 6 ms Cosmos round trip: a hand-over whose next attempt reuses three steps makes 1,417 Cosmos calls instead of 5,138 and an estimated 5,486 RU instead of 50,423, and its attempt takes 7.1 seconds instead of 29.0. The held answer delivered from its saved check makes 639 calls instead of 1,300.
     *   The gap decision's and plan revision's logs now record how long each part of the planner's context build takes, so the next test run can measure where those seconds go.
     *   (Ref: `functions_orchestration_confirmation.py`, `functions_orchestration_recovery.py`, `functions_orchestration_checkpoints.py`, `functions_orchestration_results.py`, `functions_workflow_result_store.py`, `route_backend_orchestration.py`, `functions_orchestration_plan_editing.py`, `ORCHESTRATION_RETRY_HANDOVER_CONFIRMATIONS_FIX.md`, `ORCHESTRATION_CHECKPOINT_RECOVERY.md`, `test_orchestration_handover_confirmations.py`, `benchmark_orchestration_handover.py`)
+
+### **(v1.0.162)**
+
+#### Bug Fixes
+
+*   **A Busy Web Search Or Model Service Is Waited Out By One Rule, And The Reply Says Why**
+    *   In run 21 the web search provider was over its request limit for about three minutes. Four classic chat web searches could not tell. They tried again after a fixed 3 and 10 seconds, all inside the limit, and the reply said only that the search "encountered an error". Orchestrated searches in the same minutes read the limit and waited a minute.
+    *   A web search classic chat makes now keeps its own Foundry thread, so the provider's code for the failed run is read, as an orchestrated search's is. Every Foundry invocation now deletes the thread it made.
+    *   One module now decides, for every outside call, whether to wait and how long, from typed facts only: the HTTP status, the provider run's code and the wait the provider asked for. It waits the provider's Retry-After, or a minute for a request limit, or a doubling wait for an outage, for up to three minutes. A timeout gets one short retry, and a refused request none. It covers classic and orchestrated web search (Foundry and Web IQ), model calls including a classic answer made without streaming, and an agent's own model requests.
+    *   A turn's web searches share one three-minute budget. The page says before each wait that the service asked to wait, and Stop ends the wait.
+    *   When a search gives up, the reply model gets the typed cause, never the provider's text, and the server appends it to the reply. For example: "Web search returned no results for this reply. The web search service is busy right now. Try again in a minute."
+    *   A chat stream that ended on a limit is recognized from the error's typed facts, not from words in its text. A model outage that outlasted the wait gets its own message instead of the generic one.
+    *   (Ref: `functions_provider_conditions.py`, `functions_orchestration_model_failures.py`, `foundry_agent_runtime.py`, `route_backend_chats.py`, `functions_web_search_results.py`, `functions_web_iq.py`, `model_tool_chat_completion.py`, `PROVIDER_CONDITION_POLICY_FIX.md`, `test_run21_provider_condition_policy.py`)
+
+### **(v1.0.161)**
+
+#### Bug Fixes
+
+*   **A Calculation Gets a Closer Look, Keeps Its Results, and Keeps Figures an Earlier Answer Published**
+    *   In run 21, a calculation that was told the same thing twice stopped, even when the message named only a rule and a step number. TRE-14's first attempt ended after 4 of its 24 calls on a field written to hold no value. That field now holds no value. A finding given before, or one with nothing to act on, goes back once more with a closer look at the place it names: that part of the program as written, what is allowed there, whether it changed since, and for a refused row how each column it reads is read. The step ends only when the same closer look comes back.
+    *   A rule the program that ran already states, stated again in reply to its result, keeps the result. In TRE-14 a program that stated its missing rule ran four times, and the step still ended with nothing. A rule statement stands only for an author that has no program, on its second statement. An author that holds a program is answered with that program's finding or with how to keep its result, whatever name it gives the rule.
+    *   A later calculation keeps the figures an earlier one published over the same files. The author is given each earlier program with the figures it publishes on today's data. A result that writes one of those fields with another value is returned with both values and the step that differs. In TRE-09 the second turn redefined "the original baseline" (23 postings and $18,392.02, where the first turn had 21 and $17,292.02). That program is now returned, and the one that keeps the first turn's filter is accepted.
+    *   A message no longer counts as new because the author worded its own reason differently. One refusal had been given ten times in TRE-14 turn 3.
+    *   (Ref: `functions_tabular_relational.py`, `functions_orchestration_native_results.py`, `functions_orchestration_turn_ledger.py`, `RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md`, `test_orchestration_run21_calculations.py`, `test_orchestration_relational_results.py`)
+
+### **(v1.0.160)**
+
+#### Bug Fixes
+
+*   **An Agent Reads Its Own Documents For The Request Before It Answers**
+    *   In run 21, an agent whose Document Search action could read the exercise handbook asked the person for the handbook instead (AGT-01, AGT-06). From 1.0.90 such an agent was given the typed finding `knowledge_not_consulted`, asking it to search first. Its instructions say to search only when documents are selected, and no agent searched after the finding.
+    *   SimpleChat now runs the agent's own Document Search for the request before the agent's first model call, when the chat's search gave the agent no documents. The call goes through the agent's kernel with the request as its query and the action's stored settings, is cited with the reply, and opens the agent's thread with its result. The agent can still search again with its own query.
+    *   The finding is removed. A question opens when the agent asks it, and a reply is delivered when it is written.
+    *   The search does not run when the person selected documents or the agent's assigned knowledge gave results, after a form, for a delegated agent or an orchestration step, or for an agent without a Document Search action.
+    *   (Ref: `functions_agent_source_search.py`, `functions_action_credential_continuation.py`, `route_backend_chats.py`, `AGENT_OWN_DOCUMENT_SEARCH_AND_KEPT_REPLIES_FIX.md`, `test_run21_agent_sources.py`)
+
+*   **A Reply Returned To Its Agent Is Delivered When The Agent Ends Without Writing**
+    *   In run 21 (AGT-02), an agent read telemetry four times and replied. The reply was held for the finding, the agent then ended with no text, and the person was told the agent had written nothing.
+    *   A reply that goes back to its agent with a finding is now kept. If the agent's next end has no text, the kept reply is the turn's reply, streamed or not, and across a form. The refused-call round records this as `earlier_reply_delivered`.
+    *   (Ref: `functions_action_credential_continuation.py`, `functions_agent_refusal_round.py`, `AGENT_OWN_DOCUMENT_SEARCH_AND_KEPT_REPLIES_FIX.md`, `test_run21_agent_sources.py`)
+
+*   **An Agent's Question Keeps The Results The Chat Computed For The Turn**
+    *   In run 21 (NASA-02 turn 3), the chat's tabular analysis filtered the selected register before the agent ran, and the agent then asked a form. The question kept only the agent's own calls, so after the answer the filtered rows could not be named as the requested CSV's rows, and the saved reply cited nothing.
+    *   The turn's earlier results (its tabular results and context reads) are now kept on the turn and with the agent's question. The continuation cites them, and `GeneratedFile.use_action_result` can name them as the file's rows. The file is still made only from rows the reply names.
+    *   The record of an agent reply with no text now carries the model's finish reason, its generated size and, after a form, what the continuation held.
+    *   (Ref: `agent_execution_context.py`, `agent_delegation_runtime.py`, `functions_action_credential_runtime.py`, `generated_file_plugin.py`, `route_backend_user_input.py`, `AGENT_OWN_DOCUMENT_SEARCH_AND_KEPT_REPLIES_FIX.md`, `test_run21_agent_sources.py`)
+
+### **(v1.0.159)**
+
+#### Bug Fixes
+
+*   **Yamcs Action Settings Appear In The Action Dialog**
+    *   Choosing Yamcs in the Add/Edit Action dialog showed no settings: the Yamcs section had opened inside the Microsoft Decision-1 section, which stays hidden unless Decision-1 is chosen. The two sections are now siblings, and Decision-1's warnings no longer sit in the Yamcs block.
+    *   A new test reads the dialog's section map and the template's div tree, and fails if any action type's section opens inside another's.
+    *   (Ref: `_plugin_modal.html`, `test_plugin_modal_config_sections_structure.py`, `YAMCS_ACTION_DIALOG_SECTION_FIX.md`)
+
+*   **Chat Replies Start With One Cosmos Read Fewer**
+    *   Reply tracking read the user message back from Cosmos right after the request had saved or loaded it. Every caller now passes the stored body it holds: new turns, retries and edits; streaming and non-streaming; document actions, saved analyses and workflow-result follow-ups.
+    *   The context comes from that body, so each path keeps the values the read returned, including retries whose request carries a different thread ID.
+    *   (Ref: `route_backend_chats.py`, `functions_workflow_result_followup.py`, `test_chat_response_tracking_stored_user_message.py`, `CHAT_REPLY_TRACKING_USER_MESSAGE_READ_FIX.md`)
+
+*   **History Check And Conversation Summaries Work On Reasoning Models**
+    *   The history-only check sent `max_tokens` and `temperature=0`, which reasoning models reject, so follow-ups answerable from earlier turns always searched again. The search-query summary had the same problem, and the older-history summary detected reasoning models by deployment name.
+    *   All three calls now go through one helper. It asks the model capability lookup, not the deployment name. A reasoning model gets `max_completion_tokens` with room for hidden reasoning and the lowest reasoning effort it accepts. Other models are unchanged.
+    *   (Ref: `route_backend_chats.py`, `functions_model_capabilities.py`, `test_chat_auxiliary_model_calls_reasoning.py`, `CHAT_AUXILIARY_CALLS_REASONING_MODELS_FIX.md`)
+### **(v1.0.158)**
+
+#### Bug Fixes
+
+*   **Every Refusal Of The Planner's Own Plan Goes Back To The Planner**
+    *   In run 21, USFS-03's third turn ended with no answer after one planner call of six. The plan invoked the person's map action correctly but added `document_read_mode`, which applies only to a step that reads workspace documents. That refusal was not on the planner's list of correctable codes, so the planner was never told.
+    *   Every refusal of the planner's own plan, at clarification, normalization and the selected-requirements check, now goes back to the planner within its existing allowance. The same refusal twice still ends planning.
+    *   Only a closed, named list of refusals a correction cannot change ends planning at once: the server could not load the workflow context, its own document kind records are missing, the plan contract version, and a referenced source set the route restores. Each has its reason in code and is recorded `not_correctable` in the turn ledger.
+    *   A document, agent, action or capability the request does not offer is returned with the names it does offer. The corrected plan is checked against the same authorized sets, so a correction never widens access.
+    *   USFS-03 turn 3 now plans on the second call.
+    *   (Ref: `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `test_orchestration_run21_plan_refusals_returned.py`, `ORCHESTRATION_PLAN_REFUSALS_RETURNED_FIX.md`)
+
+### **(v1.0.156)**
+
+#### Bug Fixes
+
+*   **Choosing A Saved Workflow Now Reads The Sources It Uses In The App**
+    *   The 1.0.133 fix checks that an answer naming a saved workflow reads the selected sources that workflow uses. In run 21 (FAA-10) it never fired: the person chose their saved daily briefing, the plan was one answer step with no documents, and the answer again said it had read none of the 8 selected sources.
+    *   The workflows catalog read each workflow's documents from fields its Cosmos query did not select, so in the app every workflow's server-side record named no documents. The tests had passed because they gave the catalog whole saved workflows.
+    *   The catalog query now selects each workflow's reference document ids and its tasks' document actions, and the catalog is built only from the columns that query selects. FAA-10's real saved workflow now names its 8 sources, and turn 1's and turn 3's real plans go back to the planner with `named_workflow_sources_unread` instead of being accepted with every source unread.
+    *   The planning context log now counts the workflows that read named documents (`workflows_reading_documents`). Nothing starts, creates or changes a saved workflow.
+    *   (Ref: `functions_orchestration_workflow_context.py`, `ORCHESTRATION_WORKFLOW_CATALOG_SOURCES_FIX.md`, `test_orchestration_existing_workflow_catalog_sources.py`, `workflow_catalog_query.py`)
+
+### **(v1.0.147)**
+
+#### Bug Fixes
+
+*   **The Answer Check Judges What The Turn Delivers**
+    *   In run 21, two orchestration turns told the person something might be missing although the next step of the same turn made it. In ARMY-08 the answer step was asked for the "DOCX export" itself, and the reply said part of the request may not be covered while the next step made the `.docx`. In FAA-10 "Word briefing made" was shown as a difference because the run's record said the step making it had not run yet.
+    *   The files a plan's later render steps make are now among the outputs the answer is delivered with, each tied to the step that makes it. An item one of them provides is that step's, not the answer step's. The run's record lists those steps as running before delivery, and a statement about their work waits for them.
+    *   Once the steps have run, the server settles each check against the files the run produced and builds the reply's note from the result. A file its step did not make is still stated: as a missing part in the person's words, or as a difference with the run's record.
+    *   An answer held to gather again keeps its check as made, and contradictions are still delivered in the note.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_DELIVERED_CHECK_FIX.md`, `test_orchestration_delivered_check.py`)
 
 ### **(v1.0.145)**
 

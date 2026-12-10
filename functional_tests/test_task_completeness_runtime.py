@@ -400,7 +400,7 @@ def test_real_context_only_check_waits_out_a_limit_before_delivering_retained_dr
     # the budget skips the check, and the retained draft is delivered as before.
     waits = []
     monkeypatch.setattr(
-        "functions_orchestration_model_failures._wait_unless_cancelled",
+        "functions_provider_conditions._wait_unless_cancelled",
         lambda seconds, cancel_requested, **_: waits.append(seconds) or True,
     )
     create_context_draft(harness, [PREPARED_DRAFT, rate_limited(), rate_limited(), rate_limited(), rate_limited()])
@@ -417,7 +417,7 @@ def test_real_context_only_check_waits_out_a_limit_before_delivering_retained_dr
 def test_real_context_only_check_runs_after_a_limit_clears(harness, monkeypatch):
     waits = []
     monkeypatch.setattr(
-        "functions_orchestration_model_failures._wait_unless_cancelled",
+        "functions_provider_conditions._wait_unless_cancelled",
         lambda seconds, cancel_requested, **_: waits.append(seconds) or True,
     )
     create_context_draft(harness, [PREPARED_DRAFT, rate_limited(), draft_assessment()])

@@ -387,7 +387,7 @@ class _OrchestrationResultExecution:
     attempt_index: int
     read: Callable[[], dict]
     claim_id: str | None
-    # The owner's confirmation of its run (``ExecutionLease.confirmed``; from 1.0.154), for the
+    # The owner's confirmation of its run (``ExecutionLease.confirmed``; from 1.0.163), for the
     # checks that only read. A check before a write always reads now.
     confirm: Callable[[], dict] | None = None
 

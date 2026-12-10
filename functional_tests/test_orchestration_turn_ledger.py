@@ -2,8 +2,9 @@
 # test_orchestration_turn_ledger.py
 """
 Functional test for the turn ledger's record, its store and the exchange.
-Version: 0.261.501
+Version: 1.0.161
 Implemented in: 0.261.501
+The summary counts findings given with a closer look (closer_look_count) from: 1.0.161
 
 This test ensures that the turn ledger records one turn's entries in order under one saved
 record, that an entry can hold only server codes, counts, identifiers and digests, that an
@@ -300,7 +301,7 @@ def test_the_summary_is_counts_and_the_owner_reads_the_saved_record(logged):
     assert ledger.summary() == {
         "entry_count": 15, "call_count": 4, "planner_call_count": 2, "program_author_call_count": 2,
         "step_request_count": 5, "finding_count": 3, "observation_count": 0, "new_finding_count": 2,
-        "repeated_finding_count": 1, "asked_again_count": 2, "ceiling_count": 0,
+        "repeated_finding_count": 1, "asked_again_count": 2, "ceiling_count": 0, "closer_look_count": 0,
         # From 0.261.549: these three findings name a rule and hold nothing to act on, and the
         # failed step's author was asked again, so no failed step went without a correction.
         "finding_without_detail_count": 3, "failed_step_without_correction_count": 0, "attempt_count": 1,

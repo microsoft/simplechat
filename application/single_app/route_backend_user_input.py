@@ -70,7 +70,7 @@ def _chat_continue(item, user_id):
     from functions_orchestration_events import serialize_sse
     from route_backend_chats import _persist_screened_assistant, finalize_resumed_agent_reply
     from semantic_kernel.contents import ChatHistory
-    from agent_delegation_runtime import _observed_usage, delegation_citations, delegation_usage
+    from agent_delegation_runtime import _observed_usage, delegation_citations, delegation_usage, reply_end_facts
     from functions_user_input import services
 
     accepted_answers = {
@@ -169,7 +169,9 @@ def _chat_continue(item, user_id):
                 # An agent that ends without writing anything is not saved as an empty,
                 # completed answer: the reply names the file made, or says that none could
                 # be (AGENT_EMPTY_REPLY_NOTE when none was asked for). The agent is not
-                # invoked again: that would run its tools a second time.
+                # invoked again: that would run its tools a second time. The record says how
+                # the model's last response ended and what the continuation held (from
+                # 1.0.160; in run 21 NASA-02 turn 3 neither was recorded).
                 log_event(
                     "[PLUGINS] Agent answer continuation returned no assistant content.",
                     extra={
@@ -177,6 +179,10 @@ def _chat_continue(item, user_id):
                         "turn_request_present": bool(turn_request),
                         "owed_file_format": outcome_record["owed_file_format"],
                         "file_created": outcome_record["file_created"],
+                        "citation_count": len(citations),
+                        "retained_citation_count": len(item.get("retained_agent_citations", [])),
+                        "thread_message_count": len(history.messages),
+                        **reply_end_facts(result),
                     },
                     level=logging.WARNING,
                 )

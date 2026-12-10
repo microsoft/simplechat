@@ -58592,7 +58592,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -58604,8 +58604,15 @@
       "system_prompt": "prompt_1",
       "planner_payload": "payload_1"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -58615,9 +58622,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -58679,27 +58783,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -58937,7 +59033,7 @@
         "validation_code": "workflow_blueprint_invalid",
         "validation_rule": "reference_unknown",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:368 < functions_orchestration_schema.py:validate_dependency_plan:1772 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989"
+        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:368 < functions_orchestration_schema.py:validate_dependency_plan:1781 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031"
        }
       },
       {
@@ -59166,7 +59262,7 @@
         "validation_code": "workflow_run_invalid",
         "validation_rule": "workflow_not_durable",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1652 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989"
+        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1661 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031"
        }
       },
       {
@@ -59750,7 +59846,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -59762,8 +59858,15 @@
       "system_prompt": "prompt_2",
       "planner_payload": "payload_2"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -59773,9 +59876,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -59837,27 +60037,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -60400,7 +60592,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60412,8 +60604,15 @@
       "system_prompt": "prompt_3",
       "planner_payload": "payload_3"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -60423,9 +60622,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -60487,27 +60783,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -61311,7 +61599,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -61323,8 +61611,15 @@
       "system_prompt": "prompt_4",
       "planner_payload": "payload_4"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -61334,9 +61629,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -61396,27 +61788,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -62500,7 +62884,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -62512,8 +62896,15 @@
       "system_prompt": "prompt_5",
       "planner_payload": "payload_5"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -62523,9 +62914,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -62585,27 +63073,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -63689,7 +64169,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -63701,8 +64181,15 @@
       "system_prompt": "prompt_6",
       "planner_payload": "payload_6"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -63712,9 +64199,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -63774,27 +64358,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -64357,7 +64933,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -64369,8 +64945,15 @@
       "system_prompt": "prompt_3",
       "planner_payload": "payload_7"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -64380,9 +64963,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -64444,27 +65124,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -65035,7 +65707,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65047,8 +65719,15 @@
       "system_prompt": "prompt_3",
       "planner_payload": "payload_8"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -65058,9 +65737,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -65122,27 +65898,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -66241,7 +67009,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -66253,8 +67021,15 @@
       "system_prompt": "prompt_7",
       "planner_payload": "payload_9"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -66264,9 +67039,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -66328,27 +67200,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -67063,7 +67927,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -67075,8 +67939,15 @@
       "system_prompt": "prompt_4",
       "planner_payload": "payload_10"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -67086,9 +67957,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -67150,27 +68118,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -68001,7 +68961,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -68013,8 +68973,15 @@
       "system_prompt": "prompt_4",
       "planner_payload": "payload_11"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -68024,9 +68991,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -68088,27 +69152,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -68693,7 +69749,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1566 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -68705,8 +69761,15 @@
       "system_prompt": "prompt_3",
       "planner_payload": "payload_12"
      },
-     "call_count": 1,
-     "repair_messages": [],
+     "call_count": 2,
+     "repair_messages": [
+      [
+       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
+       "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+      ]
+     ],
      "normalize_errors": [
       {
        "type": "PlanValidationError",
@@ -68716,9 +69779,106 @@
       }
      ],
      "outcome": {
-      "planner_error": {
-       "reason": "invalid_plan_or_missing_requirement",
-       "message": "The request could not be planned. Please retry."
+      "kind": "plan",
+      "document": {
+       "kind": "plan",
+       "intent": {
+        "summary": "Suggest this week's priorities",
+        "complexity": "simple",
+        "confidence": null
+       },
+       "steps": [
+        {
+         "step_id": "answer",
+         "capability_id": "compose",
+         "title": "Prepare content",
+         "rationale": "",
+         "arguments": {
+          "instruction": "List what to focus on this week.",
+          "knowledge_basis": "general_knowledge",
+          "response_policy": "available_information"
+         },
+         "depends_on": [],
+         "inputs": {},
+         "outputs": [
+          {
+           "name": "answer",
+           "kind": "markdown-v1"
+          }
+         ],
+         "optional": false,
+         "enabled": true,
+         "estimated_cost": "low",
+         "role": "reason",
+         "status": "pending"
+        }
+       ],
+       "final_response": {
+        "version": "orchestration-input-binding-v1",
+        "step_id": "answer",
+        "output_name": "answer",
+        "existing_result": null
+       },
+       "plan_id": "<plan_1>",
+       "run_id": "<run_1>",
+       "turn_id": "turn",
+       "revision": 0,
+       "conversation_id": "conversation",
+       "user_id": "owner",
+       "planner_contract_version": 2,
+       "assumptions": [],
+       "approval": {
+        "mode": "manual",
+        "timeout_seconds": 10,
+        "state": "pending",
+        "approved_at": null,
+        "approved_by": null,
+        "edited": false
+       },
+       "deliverables": [
+        {
+         "id": "answer",
+         "kind": "answer",
+         "requested": "explicit",
+         "status": "planned",
+         "description": "An answer to your request.",
+         "implicit": true
+        }
+       ],
+       "validation": {
+        "ok": true,
+        "errors": [],
+        "repairs": []
+       },
+       "inputs": {
+        "documents": [],
+        "conversation_references": [],
+        "image_reference_documents": [],
+        "image_reference_messages": [],
+        "web": false,
+        "required_capabilities": [],
+        "actions": [],
+        "agent": null,
+        "model": null,
+        "prompt": null
+       },
+       "outputs": [
+        {
+         "kind": "message"
+        },
+        {
+         "kind": "markdown-v1",
+         "source_step_id": "answer",
+         "name": "answer"
+        }
+       ],
+       "status": "awaiting_approval",
+       "planner_model": "golden-deployment",
+       "planner": {
+        "label": "golden-deployment",
+        "source": "default"
+       },
+       "reasoning_adjustments": []
       }
      },
      "logs": [
@@ -68780,27 +69940,19 @@
        }
       },
       {
-       "message": "[ORCHESTRATION_PLANNER] The request could not be planned.",
-       "level": 30,
+       "message": "[ORCHESTRATION_PLANNER] Asking the planner to correct a rejected plan.",
+       "level": 20,
        "extra": {
         "conversation_id_hash": "8b34dbc2c05eb4d7e25d48efeace82456b16cee760bcae80c157f52a3c2e787b",
         "turn_id_hash": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
-        "reason": "invalid_plan_or_missing_requirement",
-        "stage": "plan_normalization",
-        "revision": 0,
+        "reason": "source_binding_invalid",
         "attempt": 1,
-        "corrected_attempt_count": 0,
-        "first_validation_rule": null,
-        "previous_validation_rule": null,
-        "refusal_repeated": false,
-        "distinct_refusal_count": 1,
-        "attempt_limit": 6,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1869 < functions_orchestration_schema.py:validate_plan:2118 < functions_orchestration_schema.py:normalize_plan:3269 < functions_orchestration_planner.py:_normalize:2623 < functions_orchestration_planner.py:plan_request:2989",
-        "error_type": "PlanValidationError",
-        "response_failure": null,
-        "response_finish_reason": null,
+        "revision": 0,
+        "stage": "plan_normalization",
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
+        "refusal_repeated": false,
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1929 < functions_orchestration_schema.py:validate_plan:2183 < functions_orchestration_schema.py:normalize_plan:3334 < functions_orchestration_planner.py:_normalize:2658 < functions_orchestration_planner.py:plan_request:3031",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"

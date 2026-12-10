@@ -327,7 +327,7 @@ test run 19):
 - The planner's decision (1.0.145) has not run through the deployed application yet. In run 21
   the planner's context build and calls took 30 to 40 seconds a turn; that time is now spent
   while the answer step waits, on every turn whose answer states an information gap.
-  From 1.0.154 the decision's log carries how long each part of the context build took
+  From 1.0.163 the decision's log carries how long each part of the context build took
   (`build_inputs_ms`, `build_plan_inputs_ms`, `build_memory_ms`, `build_sources_ms`,
   `build_catalogs_ms`, `build_planner_context_ms`), and the build's conversation checks take a
   confirmation of the last second

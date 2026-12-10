@@ -8,6 +8,8 @@ Native alert authoring implemented in version: **0.261.315**.
 
 Shared schedule policy and save-error visibility implemented in version: **0.261.317**.
 
+Existing workflows' documents read by the catalog query from version: **1.0.156**.
+
 Related issue: #1547, part of #1543. Builds on the
 [Workflow draft service](WORKFLOW_DRAFT_SERVICE.md) (#1545) and
 [Workflow calendar schedules](WORKFLOW_CALENDAR_SCHEDULES.md) (#1544). The
@@ -164,7 +166,7 @@ plan editor revision and a retry all use the same one.
 | Agents | The requester's personal agents and the global agents they may select, each with the action kinds it can use: email, calendar, OneDrive, SharePoint, directory, API calls, MCP tools and other tools. | 25 agents, 8 action kinds each |
 | File Sync sources | The sources the requester may use in a personal workflow, as in the V2 editor. | 25 |
 | Documents | Only documents the user named in this request: the documents picked in the composer and accepted `#` references. Documents the pipeline found by searching are never offered, and there is never a workspace search or listing. A personal document must be the requester's own. | 25 |
-| Existing workflows | The requester's most recently changed personal workflows, with their triggers, so the planner and the card can point out similar ones. | 20, from a scan of at most 500 |
+| Existing workflows | The requester's most recently changed personal workflows, with their triggers, so the planner and the card can point out similar ones. On the server only, each one's record also keeps the documents it reads: its shared references and its tasks' document actions. An answer that names a saved workflow must read the selected sources among them (from 1.0.133). | 20, from a scan of at most 500 |
 
 Every entry is named by a handle such as `agent-mail-helper-3f2a1c`: the kind
 (`agent`, `doc`, `source` or `workflow`), a slug of the name of up to 40
@@ -179,7 +181,16 @@ larger, the least useful entries go first: existing workflows beyond the five
 most recent, then documents, then sources, then agents. A failed read of any
 catalog makes the capability unavailable for that turn with
 `workflow_context_unavailable`. The context build is timed, and its log carries
-counts, codes and the duration only.
+counts, codes and the duration only. One count, `workflows_reading_documents`, says
+how many catalog workflows read named documents (from 1.0.156).
+
+The existing workflows are read with one query, `WORKFLOW_CATALOG_QUERY`, which
+selects only the columns the catalog uses (`WORKFLOW_CATALOG_COLUMNS`). Each
+workflow's documents come from two of those columns: the document ids of its
+shared references and its tasks' document actions. The catalog is built only
+from those columns, so it holds exactly what the query returns. Before 1.0.156 the
+query did not select these fields, so no record named a document and the check
+on answers that name a saved workflow never fired.
 
 ### Time zone
 

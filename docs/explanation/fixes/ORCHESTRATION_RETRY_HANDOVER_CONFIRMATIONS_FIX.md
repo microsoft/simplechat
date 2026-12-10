@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** A retry's hand-over and its reuse of saved steps waited behind thousands of reads of the same two records
-- **Version:** 1.0.154
+- **Version:** 1.0.163
 - **Issue:** In run 21, three held answers (OIG-11 t1, FAA-02 t1, TRE-14 t5) were delivered by a second attempt. Preparing and starting that attempt took 15.7 to 87.0 seconds, and its reuse of the first attempt's steps took 19.5 to 118.3 seconds, although a reused step does no new work. The planner's context build before a plan revision took 8.1 to 19.7 seconds. From 1.0.145 that build runs while the answer step waits, for every answer that states a gap.
 - **Root cause:** Before nearly every read of its checkpoints and results, an attempt checked that its conversation was still the person's and that its run was still its own. Each check read the conversation and the run again, however recently the same check had read them.
   - `ExecutionLease.read` read both. It was called 400 to 900 times an attempt: by the checkpoint store before each document, by the result store before and after each item, by the cancellation probe, by `before_step`, `begin_step`, `commit` and the proofs of retained work.
@@ -46,7 +46,7 @@
   - `_decide_gap` and `_revise_failed_plan` log how long each part of the planner's context build took: `build_inputs_ms` (identity, conversation history, ledger, result facts), `build_plan_inputs_ms`, `build_memory_ms`, `build_sources_ms`, `build_catalogs_ms` and `build_planner_context_ms`. A part the build did not reach is logged as empty.
 - `application/single_app/functions_orchestration_plan_editing.py`
   - `build_plan_edit_outcome(..., phase_seconds=None)` records the durations of its parts before the planner is called.
-- `application/single_app/config.py`: version 1.0.154.
+- `application/single_app/config.py`: version 1.0.163.
 
 ### The rule
 
@@ -73,7 +73,7 @@ Run 21's telemetry records each Cosmos and Blob call, sampled; it records no mod
 
 ### How it was measured
 
-`scripts/benchmark_orchestration_handover.py` runs each configuration on the code before this change (git `HEAD`, checked out into a temporary worktree) and on the working tree, through the functional tests' real HTTP harness (`scripts/benchmark_orchestration_handover_driver.py`). The route, recovery, executor, checkpoint store and result store are the shipped ones.
+`scripts/benchmark_orchestration_handover.py` runs each configuration on the code before this change (the tables: Development at 1.0.162, `--base-ref origin/Development`, checked out into a temporary worktree) and on this change merged with it, through the functional tests' real HTTP harness (`scripts/benchmark_orchestration_handover_driver.py`). The route, recovery, executor, checkpoint store and result store are the shipped ones.
 
 Assumptions:
 
@@ -105,8 +105,8 @@ The hand-over's phases: **prepare** is from the failed attempt's end to the next
 | reads of conversations | 572 | 218 | -62% |
 | reads of runs | 512 | 205 | -60% |
 | result item calls | 113 | 113 | 0 |
-| seconds, prepare + admission | 1.13 | 0.80 | -29% |
-| seconds, attempt | 7.00 | 3.60 | -49% |
+| seconds, prepare + admission | 1.07 | 0.75 | -30% |
+| seconds, attempt | 6.75 | 3.39 | -50% |
 | MB returned | 5.23 | 2.01 | -62% |
 | estimated RU | 5,915 | 2,460 | -58% |
 
@@ -115,49 +115,49 @@ The hand-over's phases: **prepare** is from the failed attempt's end to the next
 | 1 | 22 / 11 | 99 / 41 |
 | 10 | 217 / 106 | 986 / 410 |
 | 100 | 2,167 / 1,065 | 9,858 / 4,101 |
-| 1,000 | 21,667 / 10,650 | 98,585 / 41,008 |
+| 1,000 | 21,667 / 10,650 | 98,577 / 41,008 |
 
 #### `hand_over_2`: the next attempt reuses two gather steps
 
 | Measure | Before | After | Change |
 | --- | ---: | ---: | ---: |
-| Cosmos calls | 3,586 | 1,042 | -71% |
-| calls in prepare / admission / attempt | 472 / 184 / 2,930 | 154 / 132 / 756 | |
-| reads of conversations | 1,465 | 165 | -89% |
+| Cosmos calls | 3,586 | 1,041 | -71% |
+| calls in prepare / admission / attempt | 472 / 184 / 2,930 | 155 / 132 / 754 | |
+| reads of conversations | 1,465 | 164 | -89% |
 | reads of runs | 1,410 | 166 | -88% |
 | result item calls | 623 | 623 | 0 |
-| seconds, prepare + admission | 2.22 | 1.58 | -29% |
-| seconds, attempt | 20.58 | 5.50 | -73% |
-| MB returned | 27.01 | 3.41 | -87% |
-| estimated RU | 28,086 | 3,901 | -86% |
+| seconds, prepare + admission | 2.11 | 1.44 | -31% |
+| seconds, attempt | 19.84 | 5.14 | -74% |
+| MB returned | 27.00 | 3.41 | -87% |
+| estimated RU | 28,084 | 3,900 | -86% |
 
 | Users, one hand-over each in the same minute | Cosmos calls a second (before / after) | Estimated RU/s (before / after) |
 | ---: | ---: | ---: |
 | 1 | 60 / 17 | 468 / 65 |
 | 10 | 598 / 174 | 4,681 / 650 |
-| 100 | 5,977 / 1,737 | 46,810 / 6,501 |
-| 1,000 | 59,767 / 17,367 | 468,096 / 65,011 |
+| 100 | 5,977 / 1,735 | 46,806 / 6,499 |
+| 1,000 | 59,767 / 17,350 | 468,064 / 64,994 |
 
 #### `hand_over_3`: the next attempt reuses three gather steps
 
 | Measure | Before | After | Change |
 | --- | ---: | ---: | ---: |
 | Cosmos calls | 5,138 | 1,417 | -72% |
-| calls in prepare / admission / attempt | 621 / 254 / 4,263 | 200 / 179 / 1,038 | |
+| calls in prepare / admission / attempt | 621 / 254 / 4,263 | 203 / 179 / 1,035 | |
 | reads of conversations | 2,080 | 184 | -91% |
 | reads of runs | 2,010 | 185 | -91% |
 | result item calls | 940 | 940 | 0 |
-| seconds, prepare + admission | 3.19 | 2.32 | -27% |
-| seconds, attempt | 30.96 | 7.75 | -75% |
-| MB returned | 49.17 | 4.87 | -90% |
-| estimated RU | 50,410 | 5,481 | -89% |
+| seconds, prepare + admission | 2.94 | 1.97 | -33% |
+| seconds, attempt | 29.03 | 7.06 | -76% |
+| MB returned | 49.19 | 4.87 | -90% |
+| estimated RU | 50,423 | 5,486 | -89% |
 
 | Users, one hand-over each in the same minute | Cosmos calls a second (before / after) | Estimated RU/s (before / after) |
 | ---: | ---: | ---: |
 | 1 | 86 / 24 | 840 / 91 |
-| 10 | 856 / 236 | 8,402 / 913 |
-| 100 | 8,563 / 2,362 | 84,016 / 9,134 |
-| 1,000 | 85,633 / 23,617 | 840,162 / 91,345 |
+| 10 | 856 / 236 | 8,404 / 914 |
+| 100 | 8,563 / 2,362 | 84,039 / 9,143 |
+| 1,000 | 85,633 / 23,617 | 840,388 / 91,431 |
 
 #### `context_build_3`: the planner's gap decision up to its model call
 
@@ -166,7 +166,7 @@ The hand-over's phases: **prepare** is from the failed attempt's end to the next
 | Cosmos calls | 12 | 9 | -25% |
 | reads of conversations | 7 | 4 | -43% |
 | reads of runs | 2 | 2 | 0 |
-| seconds | 0.25 | 0.25 | |
+| seconds | 0.20 | 0.16 | |
 | MB returned | 0.10 | 0.10 | 0 |
 | estimated RU | 110 | 107 | -3% |
 
@@ -177,16 +177,16 @@ The hand-over's phases: **prepare** is from the failed attempt's end to the next
 | 100 | 20 / 15 | 183 / 178 |
 | 1,000 | 200 / 150 | 1,835 / 1,785 |
 
-The decision logged its build's parts in the benchmark (after): inputs 47 ms, plan inputs 0 ms, memory 0 ms, sources 32 ms, catalogs 0 ms, planner context 15 ms. In the benchmark the build is short because its own Cosmos calls are few and nothing else competes for the instance. In run 21 the same build took 8 to 20 seconds on instances busy with the reads this change removes, and its model and search calls are not in the telemetry. The new log fields measure it in the next test run.
+The decision logged its build's parts in the benchmark (after): inputs 30 ms, plan inputs 0 ms, memory 0 ms, sources 16 ms, catalogs 0 ms, planner context 15 ms. In the benchmark the build is short because its own Cosmos calls are few and nothing else competes for the instance. In run 21 the same build took 8 to 20 seconds on instances busy with the reads this change removes, and its model and search calls are not in the telemetry. The new log fields measure it in the next test run.
 
 ### Repeatability
 
-The tables are from the final code's run. An earlier run of the same configurations, on the same machine while it was busier and before the alias-admission check, measured the attempt that reuses three steps at 43.07 s before and 8.50 s after, and 5,142 and 1,423 calls. Between runs the call counts moved by at most 6 calls in either version: lease renewals and the one-second interval depend on how long each part takes.
+The tables are from the run against Development at 1.0.162, after this change was merged with it. The same configurations measured against Development at 1.0.145 gave the same call counts to within 3 calls (5,138 and 1,417 with three reused steps; 1,042 instead of 1,041 after with two) and an attempt that reuses three steps of 30.96 s before and 7.75 s after on a busier machine. A run before the alias-admission check measured that attempt at 43.07 s before and 8.50 s after, and 5,142 and 1,423 calls. Between runs the call counts moved by at most 6 calls in either version: lease renewals and the one-second interval depend on how long each part takes.
 
 ### Before and after, in short
 
 - The more steps a hand-over reuses, the more the change saves: reads of conversations and runs fall from 1,084 to 423 with no gather step and from 4,090 to 369 with three, because before the change every reused step's checkpoints and results were checked with fresh reads.
-- An attempt that reuses three steps spends 7.75 seconds instead of 30.96 at a 6 ms round trip. At run 21's loaded 18 ms the 3,721 calls removed would alone be about 67 seconds of waiting.
+- An attempt that reuses three steps spends 7.06 seconds instead of 29.03 at a 6 ms round trip. At run 21's loaded 18 ms the 3,721 calls removed would alone be about 67 seconds of waiting.
 - What the hand-over's remaining calls are, with three reused steps: result items (940), then conversations and runs (369), steps and messages.
 
 ### Running the benchmark

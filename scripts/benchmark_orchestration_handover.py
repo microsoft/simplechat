@@ -1,5 +1,5 @@
 # benchmark_orchestration_handover.py
-"""Benchmark an Orchestrate hand-over and the planner's context build, before and after 1.0.154.
+"""Benchmark an Orchestrate hand-over and the planner's context build, before and after 1.0.163.
 
 Runs the shipped route, recovery, executor and stores from two versions of the repository: a
 base git ref, by default HEAD (the code before the change under test), checked out into a
@@ -112,7 +112,9 @@ def measure(base_ref, gathers, round_trips, result_bytes):
                                 # The decision's context does not depend on how many steps
                                 # the plan gathers with; it is measured once a round trip.
                                 continue
-                            out = Path(scratch) / f"{version}-{name}-{count}-{round_trip}.json"
+                            # A ref such as origin/Development names no folder of the scratch directory.
+                            label = version.replace("/", "_")
+                            out = Path(scratch) / f"{label}-{name}-{count}-{round_trip}.json"
                             print(f"{version}: {name}_{count} at {round_trip} ms", flush=True)
                             result = _run(tree, test, count, round_trip, result_bytes, out)
                             measured.setdefault(f"{name}_{count}@{round_trip}", {})[version] = _summary(result)

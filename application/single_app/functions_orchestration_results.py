@@ -193,7 +193,7 @@ class OrchestrationResultAccess:
         """The conversation or a producer's run, for a result's check.
 
         A check before a write (``current``) reads now. A check that only reads accepts a
-        confirmation from the last ``CONFIRMATION_SECONDS`` (from 1.0.154): a retained
+        confirmation from the last ``CONFIRMATION_SECONDS`` (from 1.0.163): a retained
         result's check read its conversation and run again for every result, which in runs
         20 and 21 made them most of the reads of a reused step. Within one bounded read or
         single check each document is read once, as before.
@@ -213,7 +213,7 @@ class OrchestrationResultAccess:
 
         ``for_write`` also requires the producer's attempt to be running. ``current`` reads the
         conversation and the run now, as ``for_write`` does, without that requirement: the check
-        before a result is admitted into an attempt's saved state (from 1.0.154). Otherwise the
+        before a result is admitted into an attempt's saved state (from 1.0.163). Otherwise the
         check only reads and accepts a confirmation of the last ``CONFIRMATION_SECONDS``.
         """
         current = current or for_write

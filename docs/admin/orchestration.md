@@ -200,7 +200,7 @@ sign-in, as it does for classic chat.
 
 Within a running plan, a check that only reads a saved result accepts the plan's own
 confirmation of the conversation and its run from the last second, and every check
-before a write reads them again (since **1.0.154**). So a deleted conversation, a
+before a write reads them again (since **1.0.163**). So a deleted conversation, a
 cancelled plan or another owner is seen within a second, and nothing is saved on a
 confirmation.
 
@@ -949,6 +949,11 @@ upload extraction and bounded planning previews are separate from approved step
 execution. For repeat failures, enable the existing debug logging setting and
 compare the initial proposal, normalized source bindings, and specific rejection
 rule in [selected-document planning diagnostics]({{ '/reference/logging-tags/#selected-document-planning-diagnostics' | relative_url }}).
+
+Since **1.0.158**, any refusal of the planner's own plan gets a correction within the
+planner's allowance. A turn that ends "The request could not be planned" after one
+planner call is now one of a closed list of server-side refusals (recorded
+`not_correctable` in the turn ledger), not a draft mistake the planner was never told about.
 Do not treat a limited preview as proof that the file is missing or ask for a
 blanket re-upload. Turn debug logging off after collecting the needed evidence.
 

@@ -124,7 +124,7 @@ def admitted_result_aliases(record, results):
             if reference.producer not in admitted_producers:
                 # Admission comes before a plan or a run is saved with these aliases, so its
                 # check reads the conversation and the producer's run now; the open below
-                # accepts that confirmation (from 1.0.154).
+                # accepts that confirmation (from 1.0.163).
                 results.access.authorize_producer(reference.producer, current=True)
                 admitted_producers.add(reference.producer)
             results.open_result(

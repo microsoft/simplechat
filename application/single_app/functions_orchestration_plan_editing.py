@@ -557,7 +557,7 @@ def build_plan_edit_outcome(
 
     ``phase_seconds``, a dict, receives how long each part of the build took before the
     planner is called (``plan_inputs``, ``memory``, ``sources``, ``catalogs``,
-    ``planner_context``), for the caller's log (from 1.0.154).
+    ``planner_context``), for the caller's log (from 1.0.163).
     """
     phases = phase_seconds if isinstance(phase_seconds, dict) else {}
     phase_started = time.monotonic()

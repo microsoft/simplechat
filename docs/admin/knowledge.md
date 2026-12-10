@@ -43,6 +43,8 @@ Web Search lets chat ground a single message in current public results. Existing
 
 Only the user's current chat message is sent to the agent. Conversation history, workspace documents, attached file contents, and system prompts are never included in the outbound query. Decide your rollout policy on that basis, and use the notice settings below if you want users reminded of it in the composer.
 
+When the search provider is busy or failing, chat waits it out by the same rule it uses for every outside service (from 1.0.162): the wait the provider asks for, or a minute for a request limit, for up to three minutes across a turn's searches. The user sees a progress note before each wait and can stop it. If the search still fails, the reply says why, for example "The web search service is busy right now. Try again in a minute." The provider's own error text is never shown or passed to the model.
+
 For Foundry, an agent ID is required. For Web IQ, configure an API key or an app-only Entra service principal bound to the Web IQ portal AppID. The AppID is distinct from the Entra client ID and is used only with Entra authentication. The service endpoint is fixed at `https://api.microsoft.ai/v3`. Billing-resource deployment alone does not finish portal onboarding.
 
 Web IQ can additionally discover News, Images, and Videos. These types default off and are not called for every search. News supplies textual passages. Images and Videos can supply descriptions and source-page citations in **Text-only** mode, or selected answer previews in **With media** mode. These controls do not affect uploaded or generated images. Captions and video summaries are provider metadata, not proof that SimpleChat viewed or transcribed the media; discovery also grants no reuse rights.
@@ -532,6 +534,7 @@ are stored in Key Vault; otherwise they are stored with the source itself.
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | A synced file is not searchable | The source ran but extraction or indexing failed later. | Check sync state, extraction settings, and Azure AI Search before rerunning. |
+| A reply ends with "Web search returned no results for this reply. The web search service is busy right now." | The search provider stayed over its request limit through the turn's three minutes of waits. | Retry the message after a minute. If it recurs, raise the Foundry agent's model deployment quota or spread heavy search use over time. |
 | A repeated question still returns the old sources after a change made directly in Azure AI Search | The search result cache is reusing results from before the change, which it cannot detect. | Wait for the cache lifetime to pass. To check the change sooner, rephrase the question, because different wording is a separate cache entry. |
 
 ## Related

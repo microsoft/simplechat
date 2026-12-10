@@ -220,7 +220,7 @@ def test_context_build(real_http_harness, monkeypatch):
 
     def record_log(message, *args, extra=None, **kwargs):
         if isinstance(extra, dict) and extra.get("stage") == "gap_loop":
-            # The build's parts, as the decision logs them from 1.0.154 (absent before).
+            # The build's parts, as the decision logs them from 1.0.163 (absent before).
             logged.update({key: value for key, value in extra.items() if key.startswith("build_")})
         return log_event(message, *args, extra=extra, **kwargs)
     monkeypatch.setattr(route, "log_event", record_log)
