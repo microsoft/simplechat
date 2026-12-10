@@ -1,7 +1,7 @@
 # test_orchestration_render_resume.py
 """
 Observe checkpoint-pinned Render files without performing scheduler work.
-Version: 0.261.232
+Version: 1.0.154
 Implemented in: 0.261.127
 Container-only file access covered in: 0.261.232
 
@@ -412,6 +412,13 @@ def test_resumption_preserves_empty_source_free_files_and_catalog_aliases(resump
         "step_id": "prepared", "enabled": True, "capability_id": prepared.capability_id,
     })
     world.runs.upsert_item(run)
+    # The plan above is arranged before the turn: it is older than any confirmation the
+    # result access holds of this run (functions_orchestration_confirmation, from 1.0.154).
+    confirmation = importlib.import_module("functions_orchestration_confirmation")
+    later = confirmation.time.monotonic
+    monkeypatch.setattr(confirmation, "time", SimpleNamespace(
+        monotonic=lambda: later() + confirmation.CONFIRMATION_SECONDS,
+    ))
     reader = world.service.results.open_result(saved.output("empty"))
     case.resolve_inputs = Mock(return_value={"source": reader})
     output = world.prepare(

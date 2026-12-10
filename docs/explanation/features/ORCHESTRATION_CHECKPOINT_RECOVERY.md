@@ -1,9 +1,12 @@
 # Orchestration Checkpoint Recovery
 
-**Version: 0.261.415**
+**Version: 1.0.154**
 
 Implemented in version: **0.261.105**, recorded in
 `application/single_app/config.py`.
+
+Checks that only read accept a confirmation of the last second: **1.0.154** (see
+[Checks that only read](#checks-that-only-read)).
 
 Partial-producer recovery implemented in version: **0.261.309**. A manual retry
 revisits malformed Analyze outputs required by complete-only consumers, repairing
@@ -533,7 +536,7 @@ The scheduler-facing ownership and reconciliation functions are in
 | --- | --- |
 | `claim_run_continuation(run_id, user_id, conversation_id, *, authorize, message_container, mode="execute")` | Returns `None` for live, no-longer-eligible or CAS-losing work; otherwise returns `(fresh_private_record, actual_ExecutionLease)`. The lease is not started by this call. |
 | `ContinuationCheckpoints(record, context, settings, lease)` | Restores exact retained checkpoints, receipts and native/result waits under the current claimed execution. It is the four-argument factory accepted by the headless runner. |
-| `bind_orchestration_result_store(record, *, store, lease)` | Returns the initialized execution-scoped store view bound to the actual token and `lease.read`. Install the returned view, not the original store. `bind_continuation_result_store` remains a compatibility alias. |
+| `bind_orchestration_result_store(record, *, store, lease)` | Returns the initialized execution-scoped store view bound to the actual token, `lease.read` for checks before a write and `lease.confirmed` for checks that only read (from 1.0.154). Install the returned view, not the original store. `bind_continuation_result_store` remains a compatibility alias. |
 | `reconcile_run_checkpoints(record, *, lease)` | Guardedly persists verified manifest-backed step/task/pending state after a lost run-row acknowledgement. It does not execute a producer. |
 | `reconcile_run_outputs(record, *, services, lease)` | Calls checkpoint reconciliation, validates actual file producers and current visibility, updates Render progress and eligible completion checkpoints, and returns the guarded-persisted aggregate run. It performs no rendering, model invocation or native polling. |
 
@@ -916,6 +919,41 @@ blocking an otherwise valid retry merely because the write response was lost.
 These safeguards do not promise exactly-once execution in an external service.
 Already submitted remote work may continue after a local timeout or Stop, which
 is why uncertain agent/action retries require confirmation.
+
+### Checks that only read
+
+An attempt checks that its conversation is still the person's and that its run is
+still its own before nearly every read of its checkpoints and results. Until
+1.0.154 each check read the conversation and the run again. In runs 20 and 21
+those reads were about two thirds of all the server's Cosmos calls, and a
+hand-over and the planner's context build waited behind them.
+
+The lease now has two checks:
+
+| Call | Reads | Used by |
+| --- | --- | --- |
+| `lease.read()` | The run and the conversation, now | Every check that comes before a write: `lease.update`, every checkpoint write (the checkpoint store's `authorize_write`), publication, the result store's writable checks |
+| `lease.confirmed()`, `lease.authorized()` | Nothing, when the same lease confirmed both less than `CONFIRMATION_SECONDS` (1 second) ago; otherwise they read now | Checks that only read: `validate_resume`, `before_step`, `previous_terminal_result`, the checkpoint store's and result store's read checks, cancellation probes |
+
+A cancellation, a deletion, a lost access or another owner is seen within the
+interval by a check that only reads, and at once by a check before a write. The
+lease's expiry is checked against the clock every time. A failed read is never
+kept. A write the lease makes refreshes its confirmation with the saved record.
+Every write is still fenced by its own conditional write, so nothing is written on
+a confirmation.
+
+A lease that adds its own ownership rule, as `ContinuationExecutionLease` does for
+its claimed continuation, adds it in `_require_owned`. A read made now and a
+confirmation both pass through it, so a lease never keeps a record its own rule
+refuses.
+
+The same rule applies to the two other readers a hand-over repeats: a result's
+producer run and conversation (`OrchestrationResultAccess`: read now when a write
+follows, when a step's new result is admitted into the attempt's saved state, and
+when a plan's stored aliases are admitted),
+and the conversation authorization of a proof of retained work, a planner's gap
+decision and its plan revision (`Confirmation`, in
+`functions_orchestration_confirmation.py`).
 
 ## API and file structure
 

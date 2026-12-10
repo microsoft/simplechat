@@ -1007,7 +1007,9 @@ def _authorize_task_result(step, context, task, *, reused=False):
         if any(context.result_aliases.get(reuse_alias(reference)) != reference for reference in task.outputs):
             raise ResultContractError('result_attempt_mismatch')
     service = require_result_service(context)
-    service.access.authorize_producer(task.producer)
+    # A result the step has just made is admitted into the attempt's saved state: that check
+    # reads now. A reused result was admitted before, and its check only reads (from 1.0.154).
+    service.access.authorize_producer(task.producer, current=not reused)
     return capability, service
 
 

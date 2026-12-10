@@ -10,6 +10,7 @@ Version: 1.0.145
 """
 
 import json
+import time
 from copy import deepcopy
 from datetime import datetime, timezone
 
@@ -534,7 +535,7 @@ def build_plan_edit_outcome(
     document_transform_source_reader=None, document_transform_source_resolver=None,
     document_transform_candidate_reader=None,
     selected_source_context_reader=None,
-    successor=None, turn_ledger=None, result_alias_facts=None,
+    successor=None, turn_ledger=None, result_alias_facts=None, phase_seconds=None,
 ):
     """Prepare a revision without changing its admitted contract or executing work.
 
@@ -553,7 +554,20 @@ def build_plan_edit_outcome(
     ``references`` are an Ask request's `#` documents and tags as returned by
     ``resolve_plan_edit_references``: already authorized for this user. They are merged
     into this revision's seeds, and shown on its user turn, exactly once.
+
+    ``phase_seconds``, a dict, receives how long each part of the build took before the
+    planner is called (``plan_inputs``, ``memory``, ``sources``, ``catalogs``,
+    ``planner_context``), for the caller's log (from 1.0.154).
     """
+    phases = phase_seconds if isinstance(phase_seconds, dict) else {}
+    phase_started = time.monotonic()
+
+    def phase_ended(name):
+        nonlocal phase_started
+        ended = time.monotonic()
+        phases[name] = ended - phase_started
+        phase_started = ended
+
     context = _turn_context(record)
     context['conversation_context'] = conversation_context
     validate_memory_audience(conversation, user_id, context.get('memory_audience'))
@@ -681,6 +695,7 @@ def build_plan_edit_outcome(
         f'Current task:\n{current_request}\n\n'
         f'User-requested change (takes precedence where it changes the task):\n{instruction}'
     )
+    phase_ended('plan_inputs')
     memory_context = load_orchestration_memory(
         user_id, conversation,
         build_elicitation_user_request(changed_request, context.get('answered_questions')),
@@ -689,6 +704,7 @@ def build_plan_edit_outcome(
     )
     context['memory_audience'] = memory_context['audience']
     context['memory_scope'] = memory_context['scope']
+    phase_ended('memory')
     resolution = context.get('request_resolution') or {}
     candidates = []
     # A revision reads the sources its attempt was approved with; nothing is retrieved anew.
@@ -729,6 +745,7 @@ def build_plan_edit_outcome(
         seeds['document_transform_references'] = document_transform_candidate_reader(
             [item['document_id'] for item in candidates],
         )
+    phase_ended('sources')
     agents, actions, caller = _revision_catalogs(
         context, user_id, settings, identity, contract_version=contract_version,
         native_bridge_for_step=native_bridge_for_step,
@@ -740,6 +757,7 @@ def build_plan_edit_outcome(
         document_transform_source_reader=document_transform_source_reader,
         document_transform_source_resolver=document_transform_source_resolver,
     )
+    phase_ended('catalogs')
     signals = build_conversation_signals(
         conversation_context['messages'], context['user_message'],
         truncated=conversation_context.get('truncated', False),
@@ -762,6 +780,7 @@ def build_plan_edit_outcome(
         if isinstance(facts, dict):
             planner_context['retained_result_details'] = facts.get('details') or {}
             planner_context['retained_result_documents'] = facts.get('documents') or {}
+    phase_ended('planner_context')
     edit_context = {
         'current_plan': {
             key: deepcopy(current_plan[key])

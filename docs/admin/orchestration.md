@@ -198,6 +198,12 @@ restrictions, capability settings, and agent or action governance. A role change
 Entra ID takes effect when the user's session is refreshed, for example at their next
 sign-in, as it does for classic chat.
 
+Within a running plan, a check that only reads a saved result accepts the plan's own
+confirmation of the conversation and its run from the last second, and every check
+before a write reads them again (since **1.0.154**). So a deleted conversation, a
+cancelled plan or another owner is seen within a second, and nothing is saved on a
+confirmation.
+
 Since **0.261.270**, agent and action steps trust the signed-in session the way manual
 chat does. When the step runs, orchestration checks the user's current access to the
 conversation, the run and that exact agent or action, and then runs it as chat would.

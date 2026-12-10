@@ -13,9 +13,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass, field
-from threading import get_ident
+from threading import Lock, get_ident
 
 from functions_analysis_access import analysis_source_snapshot
+from functions_orchestration_confirmation import Confirmation
 from functions_orchestration_result_contracts import (
     EXTERNAL_LINEAGE_VERSION,
     IMAGE_ASSET_KIND,
@@ -175,32 +176,59 @@ class OrchestrationResultAccess:
         self.external_source_catalog = dict(catalog)
         self.external_source_authorizer = external_source_authorizer
         self._read_operation = ContextVar("orchestration_result_authority", default=None)
+        self._confirmations = {}
+        self._confirmations_lock = Lock()
+
+    def _confirmation(self, kind, item_id):
+        """The confirmation of one conversation or run (functions_orchestration_confirmation)."""
+        key = kind, item_id
+        with self._confirmations_lock:
+            confirmation = self._confirmations.get(key)
+            if confirmation is None:
+                reader = self.read_conversation if kind == "conversation" else self.read_run
+                confirmation = self._confirmations[key] = Confirmation(lambda: reader(item_id))
+        return confirmation
 
     def _authority_document(self, kind, item_id, *, current=False):
+        """The conversation or a producer's run, for a result's check.
+
+        A check before a write (``current``) reads now. A check that only reads accepts a
+        confirmation from the last ``CONFIRMATION_SECONDS`` (from 1.0.154): a retained
+        result's check read its conversation and run again for every result, which in runs
+        20 and 21 made them most of the reads of a reused step. Within one bounded read or
+        single check each document is read once, as before.
+        """
         operation = None if current else _current_read_operation(self._read_operation)
         key = kind, item_id
         if operation is None or key not in operation.documents:
-            document = (
-                self.read_conversation(item_id) if kind == "conversation" else self.read_run(item_id)
-            )
+            confirmation = self._confirmation(kind, item_id)
+            document = confirmation.now() if current else confirmation()
             if operation is None:
                 return document
             operation.documents[key] = deepcopy(document)
         return operation.documents[key]
 
-    def authorize_producer(self, producer, *, for_write=False):
+    def authorize_producer(self, producer, *, for_write=False, current=False):
+        """Whether ``producer``'s results may be used in this conversation.
+
+        ``for_write`` also requires the producer's attempt to be running. ``current`` reads the
+        conversation and the run now, as ``for_write`` does, without that requirement: the check
+        before a result is admitted into an attempt's saved state (from 1.0.154). Otherwise the
+        check only reads and accepts a confirmation of the last ``CONFIRMATION_SECONDS``.
+        """
+        current = current or for_write
         if (
             type(producer) is not ProducerIdentity or producer.user_id != self.user_id
             or producer.conversation_id != self.conversation_id
         ):
             raise ResultUnavailableError("result_owner_mismatch")
-        conversation = self._authority_document("conversation", self.conversation_id, current=for_write)
+        conversation = self._authority_document("conversation", self.conversation_id, current=current)
         if (
             type(conversation) is not dict or conversation.get("id") != self.conversation_id
             or conversation.get("user_id") != self.user_id or conversation.get("orchestration_deleted")
         ):
             raise ResultUnavailableError("result_conversation_unavailable")
-        run = self._authority_document("run", producer.run_id, current=for_write)
+        run = self._authority_document("run", producer.run_id, current=current)
         if (
             type(run) is not dict or run.get("id") != producer.run_id
             or run.get("user_id") != self.user_id or run.get("conversation_id") != self.conversation_id
