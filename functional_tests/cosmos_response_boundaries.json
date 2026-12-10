@@ -1261,6 +1261,57 @@
         "functional_tests/test_content_screening_upload_only_intake.py"
       ]
     },
+    "functional_tests/test_content_screening_withheld_does_nothing.py::FakeApprovals": {
+      "boundary": {
+        "sha256": "9f2b676258b192aecfd225b9b74cc9bc3f6e4fd95c6403320c121df22551b146",
+        "methods": [
+          "delete_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "fbf743a80b69069d94821c51b276f6a7b7c514fb6b2e3fd6f7628d8baa5c05e0"
+      },
+      "classification": "fault-injection",
+      "contract": "Approvals container double: queries filter plain JSON rows by request type, deletes check the group partition key.",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "functional_tests/test_content_screening_withheld_does_nothing.py::FakeDocuments": {
+      "boundary": {
+        "sha256": "aaa72dc638d2373ddf30f92152ef23beb57f4749f7ce85a67aa375ba11e0c8d6",
+        "methods": [
+          "delete_item",
+          "read_item",
+          "replace_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "fbf743a80b69069d94821c51b276f6a7b7c514fb6b2e3fd6f7628d8baa5c05e0"
+      },
+      "classification": "fault-injection",
+      "contract": "Document container double for the release cleanup: point reads and conditional replaces return installed-SDK CosmosDict responses, replaces enforce the ETag and raise a conflict once on request, query rows are plain JSON paged by max_item_count, and any delete fails the test.",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "functional_tests/test_content_screening_withheld_does_nothing.py::FakeScreeningContainer": {
+      "boundary": {
+        "sha256": "5d344bb26c99ca5bb2f1eb5ee79aebfee2981098ec9f99a76423ce58895ce364",
+        "methods": [
+          "delete_item",
+          "read_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "fbf743a80b69069d94821c51b276f6a7b7c514fb6b2e3fd6f7628d8baa5c05e0"
+      },
+      "classification": "fault-injection",
+      "contract": "Screening container double: point reads return installed-SDK CosmosDict responses, query rows are plain JSON paged by max_item_count, deletes record what was removed.",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
     "functional_tests/test_control_center_dashboard_owner_runtime.py::DashboardSdkContainer": {
       "boundary": {
         "sha256": "1ff91d37bdd254843288e9c658b6b8a050ebb822a3e1a5f6612d99baaba5e10d",
@@ -4398,6 +4449,21 @@
         "functional_tests/test_orchestration_handover_confirmations.py::test_the_lease_expiry_is_checked_against_the_clock_each_time"
       ]
     },
+    "functional_tests/test_orchestration_handover_confirmations.py::test_every_attempt_at_a_checkpoint_write_reads_now::point-seam-1": {
+      "boundary": {
+        "sha256": "1c4c763d0c4e92a580dee9c87c0f2cb611bb812a008f6a23edfd7962ef32d997",
+        "methods": [
+          "execute_item_batch"
+        ],
+        "kind": "seam",
+        "imports_sha256": "031c802a83d5c9202529921b01aff754a2de7eb6ad02df679d6ec822b2b66c17"
+      },
+      "classification": "fault-injection",
+      "contract": "Replaces execute_item_batch on the checkpoint store's SDK-default container: the first batch changes the conversation's owner and raises a 412 CosmosHttpResponseError, as a lifecycle moved by another writer would; any later batch delegates unchanged. The real CheckpointStore._write must check the next attempt on a read made now and refuse it, so no second batch is sent.",
+      "tests": [
+        "functional_tests/test_orchestration_handover_confirmations.py::test_every_attempt_at_a_checkpoint_write_reads_now"
+      ]
+    },
     "functional_tests/test_orchestration_harness_execution.py::test_actual_preflight_preserves_current_metadata_failure_identity::point-seam-1": {
       "boundary": {
         "sha256": "3b814f3d8d3b27b12b1d58c2073844f1c272cc1a1ae09c6e32800860539ae27a",
@@ -4805,6 +4871,37 @@
         "functional_tests/test_orchestration_native_infrastructure_runtime.py"
       ]
     },
+    "functional_tests/test_orchestration_native_read_on_message_size.py::enforce_item_limit::point-seam-1": {
+      "boundary": {
+        "sha256": "901527cafd979b488d73e4e1f6623a21bda3bf367cf6ca7b2ec99353021f6f89",
+        "methods": [
+          "execute_item_batch"
+        ],
+        "kind": "seam",
+        "imports_sha256": "ea66d2ccba3e39641067e2b5d26a6b485715b9b57915c4ad9a7c7fdb1c063949"
+      },
+      "classification": "fault-injection",
+      "contract": "Wraps the SDK-default HarnessMessageContainer's save and batch: an item or a batch operation body over 2 MB is refused with a 413 Cosmos error that carries a sub-status, as the store refuses it; everything else delegates. Real publication must store the citations apart and keep every item under the limit.",
+      "tests": [
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_an_answer_with_more_than_2_mb_of_citations_publishes_and_reads_back_whole",
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
+      ]
+    },
+    "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status::point-seam-1": {
+      "boundary": {
+        "sha256": "9787d4cd65ae864a0636353c55eb04276ec9604fde20901b93bc1ddd4584cbcf",
+        "methods": [
+          "execute_item_batch"
+        ],
+        "kind": "seam",
+        "imports_sha256": "ea66d2ccba3e39641067e2b5d26a6b485715b9b57915c4ad9a7c7fdb1c063949"
+      },
+      "classification": "fault-injection",
+      "contract": "Refuses the guarded publication batch with a CosmosBatchOperationError (413, with a sub-status and per-operation statuses). Real publication must remove the artifact records it wrote and log the status codes and sizes, never the content.",
+      "tests": [
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status"
+      ]
+    },
     "functional_tests/test_orchestration_operation_runtime.py::test_receipt_conflict_retries_storage_not_the_effect::point-seam-1": {
       "boundary": {
         "sha256": "2045c0d623d225c9038b7b7a1f3d072990e5af0612e8bdbafc891fed8daf594a",
@@ -5171,6 +5268,25 @@
       "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
       "tests": [
         "functional_tests/test_orchestration_render_waiting_runtime.py"
+      ]
+    },
+    "functional_tests/test_orchestration_result_open_reads.py::opened::point-seam-1": {
+      "boundary": {
+        "sha256": "c6f99eb3a87a65555ef361a76f26fd8bf293dbddb86dce07c0f0225a1957512a",
+        "methods": [
+          "read_item"
+        ],
+        "kind": "seam",
+        "imports_sha256": "d93ba3e4d2ba9b81d617a88c7ffd2056d6eb1275bf221b9984c7c8e0a44cf490"
+      },
+      "classification": "sdk-default",
+      "contract": "Observing wrapper records which stored record each read_item of the result container touched (guard, final row, manifest record) and delegates unchanged to the SDK-default container, returning its CosmosDict, partition routing and ETag. The real result store and result access decide when a record is read; the record proves that a later open reads the guard now and not the records that cannot change, and that a write path reads the guard now.",
+      "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py::test_a_compare_and_swap_loop_replaces_the_guard_another_process_changed",
+        "functional_tests/test_orchestration_result_open_reads.py::test_a_later_open_reads_the_guard_now_and_not_the_records_that_cannot_change",
+        "functional_tests/test_orchestration_result_open_reads.py::test_a_new_store_reads_its_records_again",
+        "functional_tests/test_orchestration_result_open_reads.py::test_an_uncommitted_digest_is_read_again_each_time",
+        "functional_tests/test_orchestration_result_open_reads.py::test_write_paths_read_the_guard_now_after_an_open"
       ]
     },
     "functional_tests/test_orchestration_result_read_amplification.py::citation_graph::point-seam-1": {
@@ -7591,103 +7707,6 @@
         "functional_tests/test_chat_stream_stop_control.py::test_history_metadata_route_owners_use_sdk_point_documents",
         "functional_tests/test_chat_stream_stop_control.py::test_retry_selection_and_late_publication_share_the_question_etag_fence"
       ]
-    },
-    "functional_tests/test_orchestration_native_read_on_message_size.py::enforce_item_limit::point-seam-1": {
-      "boundary": {
-        "sha256": "901527cafd979b488d73e4e1f6623a21bda3bf367cf6ca7b2ec99353021f6f89",
-        "methods": [
-          "execute_item_batch"
-        ],
-        "kind": "seam",
-        "imports_sha256": "ea66d2ccba3e39641067e2b5d26a6b485715b9b57915c4ad9a7c7fdb1c063949"
-      },
-      "classification": "fault-injection",
-      "contract": "Wraps the SDK-default HarnessMessageContainer's save and batch: an item or a batch operation body over 2 MB is refused with a 413 Cosmos error that carries a sub-status, as the store refuses it; everything else delegates. Real publication must store the citations apart and keep every item under the limit.",
-      "tests": [
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_an_answer_with_more_than_2_mb_of_citations_publishes_and_reads_back_whole",
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
-      ]
-    },
-    "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status::point-seam-1": {
-      "boundary": {
-        "sha256": "9787d4cd65ae864a0636353c55eb04276ec9604fde20901b93bc1ddd4584cbcf",
-        "methods": [
-          "execute_item_batch"
-        ],
-        "kind": "seam",
-        "imports_sha256": "ea66d2ccba3e39641067e2b5d26a6b485715b9b57915c4ad9a7c7fdb1c063949"
-      },
-      "classification": "fault-injection",
-      "contract": "Refuses the guarded publication batch with a CosmosBatchOperationError (413, with a sub-status and per-operation statuses). Real publication must remove the artifact records it wrote and log the status codes and sizes, never the content.",
-      "tests": [
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status"
-      ]
-    },
-    "functional_tests/test_content_screening_withheld_does_nothing.py::FakeDocuments": {
-      "boundary": {
-        "sha256": "aaa72dc638d2373ddf30f92152ef23beb57f4749f7ce85a67aa375ba11e0c8d6",
-        "methods": [
-          "delete_item",
-          "read_item",
-          "replace_item"
-        ],
-        "kind": "class",
-        "inherited_bases": [],
-        "imports_sha256": "fbf743a80b69069d94821c51b276f6a7b7c514fb6b2e3fd6f7628d8baa5c05e0"
-      },
-      "classification": "fault-injection",
-      "contract": "Document container double for the release cleanup: point reads and conditional replaces return installed-SDK CosmosDict responses, replaces enforce the ETag and raise a conflict once on request, query rows are plain JSON paged by max_item_count, and any delete fails the test.",
-      "tests": [
-        "functional_tests/test_content_screening_withheld_does_nothing.py"
-      ]
-    },
-    "functional_tests/test_content_screening_withheld_does_nothing.py::FakeScreeningContainer": {
-      "boundary": {
-        "sha256": "5d344bb26c99ca5bb2f1eb5ee79aebfee2981098ec9f99a76423ce58895ce364",
-        "methods": [
-          "delete_item",
-          "read_item"
-        ],
-        "kind": "class",
-        "inherited_bases": [],
-        "imports_sha256": "fbf743a80b69069d94821c51b276f6a7b7c514fb6b2e3fd6f7628d8baa5c05e0"
-      },
-      "classification": "fault-injection",
-      "contract": "Screening container double: point reads return installed-SDK CosmosDict responses, query rows are plain JSON paged by max_item_count, deletes record what was removed.",
-      "tests": [
-        "functional_tests/test_content_screening_withheld_does_nothing.py"
-      ]
-    },
-    "functional_tests/test_content_screening_withheld_does_nothing.py::FakeApprovals": {
-      "boundary": {
-        "sha256": "9f2b676258b192aecfd225b9b74cc9bc3f6e4fd95c6403320c121df22551b146",
-        "methods": [
-          "delete_item"
-        ],
-        "kind": "class",
-        "inherited_bases": [],
-        "imports_sha256": "fbf743a80b69069d94821c51b276f6a7b7c514fb6b2e3fd6f7628d8baa5c05e0"
-      },
-      "classification": "fault-injection",
-      "contract": "Approvals container double: queries filter plain JSON rows by request type, deletes check the group partition key.",
-      "tests": [
-        "functional_tests/test_content_screening_withheld_does_nothing.py"
-      ]
-    },
-    "functional_tests/test_orchestration_handover_confirmations.py::test_every_attempt_at_a_checkpoint_write_reads_now::point-seam-1": {
-      "boundary": {
-        "sha256": "1c4c763d0c4e92a580dee9c87c0f2cb611bb812a008f6a23edfd7962ef32d997",
-        "methods": [
-          "execute_item_batch"
-        ],
-        "kind": "seam",
-        "imports_sha256": "031c802a83d5c9202529921b01aff754a2de7eb6ad02df679d6ec822b2b66c17"
-      },
-      "classification": "fault-injection",
-      "contract": "Replaces execute_item_batch on the checkpoint store's SDK-default container: the first batch changes the conversation's owner and raises a 412 CosmosHttpResponseError, as a lifecycle moved by another writer would; any later batch delegates unchanged. The real CheckpointStore._write must check the next attempt on a read made now and refuse it, so no second batch is sent.",
-      "tests": [
-        "functional_tests/test_orchestration_handover_confirmations.py::test_every_attempt_at_a_checkpoint_write_reads_now"
-      ]
     }
   },
   "legacy_double_baseline": {
@@ -8448,6 +8467,116 @@
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_admin_support_export_model_budget.py::test_current_registry_point_response_uses_the_installed_sdk_contract"
+      ]
+    },
+    "application/single_app/content_screening/release_cleanup.py::_pages": {
+      "boundary": {
+        "sha256": "ed843bc6080d58771245ebc14e8f61f7ac13f732242b869c3a818d49e8843a82",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "b9e350e9216b64bbe00851da93b7131dd5ce3da1e2db45c04494608a0a941fe3"
+      },
+      "classification": "response-unused",
+      "contract": "Pages a cross-partition query with by_page; each page is materialized as a list of plain JSON query rows and handed to the caller. No point response is consumed here. Added in 1.0.164 for the one-time Content Screening release cleanup.",
+      "evidence_scope": "source-review",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "application/single_app/content_screening/release_cleanup.py::_read_scan": {
+      "boundary": {
+        "sha256": "47342fad3272473d85cbbf1b2ca66be3322ceb397ed05bb601e9d3828a2ea7bb",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "screening_container",
+            "response": "returned"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "b9e350e9216b64bbe00851da93b7131dd5ce3da1e2db45c04494608a0a941fe3"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Point-reads a scan record and returns the installed-SDK CosmosDict as a mapping; callers read fields with .get only. A not-found read returns None. Added in 1.0.164 for the one-time Content Screening release cleanup. The test doubles return installed-SDK CosmosDict point responses.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "application/single_app/content_screening/release_cleanup.py::_release_document": {
+      "boundary": {
+        "sha256": "5835680d392c77eda1c0d5193310ec5d84e120493e1b740a1e5df68776d1f639",
+        "points": [
+          {
+            "method": "replace_item",
+            "receiver": "container",
+            "response": "consumed"
+          },
+          {
+            "method": "read_item",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "b9e350e9216b64bbe00851da93b7131dd5ce3da1e2db45c04494608a0a941fe3"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Builds the released record from the document mapping (items(), .get) and writes it with a conditional replace (IfNotModified on the record's ETag). On a 409/412 it re-reads the CosmosDict point document and retries; the replace response is not consumed as a strict dict. Added in 1.0.164 for the one-time Content Screening release cleanup. The test doubles return installed-SDK CosmosDict point responses.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "application/single_app/content_screening/release_cleanup.py::empty_screening_container": {
+      "boundary": {
+        "sha256": "a4d02b4305a689347e0956d8c1504cfe78b6341faf99039f641a20f58e0c57d3",
+        "points": [
+          {
+            "method": "delete_item",
+            "receiver": "screening_container",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "b9e350e9216b64bbe00851da93b7131dd5ce3da1e2db45c04494608a0a941fe3"
+      },
+      "classification": "response-unused",
+      "contract": "Pages the screening container's records (plain query rows) and deletes each by id and partition key; delete responses are not consumed. Added in 1.0.164 for the one-time Content Screening release cleanup.",
+      "evidence_scope": "source-review",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
+      ]
+    },
+    "application/single_app/content_screening/release_cleanup.py::remove_review_approvals": {
+      "boundary": {
+        "sha256": "135b4827e044ec200db10df2ecb3bb30b661ae40327944973665aee883424d92",
+        "points": [
+          {
+            "method": "delete_item",
+            "receiver": "container",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "b9e350e9216b64bbe00851da93b7131dd5ce3da1e2db45c04494608a0a941fe3"
+      },
+      "classification": "response-unused",
+      "contract": "Pages content review approval rows (plain query rows) and deletes each by id and group partition key; delete responses are not consumed. Added in 1.0.164 for the one-time Content Screening release cleanup.",
+      "evidence_scope": "source-review",
+      "tests": [
+        "functional_tests/test_content_screening_withheld_does_nothing.py"
       ]
     },
     "application/single_app/content_screening/repository.py::ScreeningRepository.count": {
@@ -27022,10 +27151,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27043,10 +27172,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27064,10 +27193,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27090,10 +27219,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27111,10 +27240,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore._delete_analysis_controls: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore._delete_analysis_controls: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27130,10 +27259,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27151,10 +27280,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore._delete_records: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore._delete_records: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27170,10 +27299,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27191,10 +27320,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27212,10 +27341,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27249,10 +27378,10 @@
             "response": "returned"
           }
         ],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27281,10 +27410,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27307,10 +27436,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.cancel_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore.cancel_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27337,10 +27466,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.delete_run_results: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore.delete_run_results: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27361,10 +27490,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.fence_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore.fence_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27380,10 +27509,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.rollover_orchestration_result_guard: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore.rollover_orchestration_result_guard: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27399,10 +27528,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7738b4f7aeb2ee4dfc1176bd80ad1707d23ee3bdcca2ee5c768df86c16d9f8e3"
+        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Runtime-only logging is injected after configuration bootstrap; quota reads remain Mapping-compatible and no client/callback enters a stored document.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Runtime-only logging is injected after configuration bootstrap; quota reads remain Mapping-compatible and no client/callback enters a stored document. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_analysis_result_store.py",
@@ -33408,28 +33537,6 @@
         "functional_tests/test_m365_chat_connection_persistence.py::test_waiting_request_route_consumes_plain_query_rows"
       ]
     },
-    "application/single_app/route_backend_orchestration.py::_read_context_conversation": {
-      "boundary": {
-        "sha256": "4d99b52a6cbe799cff9aef49c0718aded19ef1cc9acf890c3f8acdb6f61d0382",
-        "points": [
-          {
-            "method": "read_item",
-            "receiver": "cosmos_conversations_container",
-            "response": "consumed"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "8d40fd932a2d9281073351bc5242b377c2fbca7dcec050b4ddb6c333e1be44d5"
-      },
-      "classification": "sdk-compatible",
-      "contract": "The conversation point mapping proves owner/nondeleted state through field access and now rechecks shared-source membership before dependent reads; missing or unauthorized records retain ConversationContextError. Renewed for source-continuation and typed-read planning: this owner's body and storage calls are unchanged; its SDK-default owner-runtime evidence was re-executed. Version-only re-review after merging Development 0.261.436 and assigning 0.261.437: owner and storage-call ASTs are unchanged; post-merge SDK-default owner suites passed 197 tests and the feature suites passed 138 tests. Re-reviewed 0.261.444: module AST changes are limited to source-choice, safe diagnostics, recovery guard metadata, PPTX focus and complete-row handoff; reviewed Cosmos response consumers and storage calls remain unchanged. Re-reviewed 0.261.446: TRE-05 added bounded prepared-calculation planning, qualification and private lowering state through the existing lifecycle-fenced checkpoint owner. Point/query response consumption and write-response use remain as classified; no SDK wrapper is normalized by substitution or downgraded to an empty fallback. Re-reviewed 0.261.446 final: resolver and main-planner exact-source restoration reauthorize through existing candidate readers before publication; no Cosmos response shape, strict consumer or ETag contract changed. Re-reviewed 0.261.451: the only module changes are the exception_log_fields import and the logged properties of four unexpected-failure handlers (planning stream, clarification resume, planning worker, headless execution stream); no Cosmos call, response consumer or storage path changed. Re-reviewed 0.261.458: the module change is the automatic-continuation decision in the run detail and retry routes, which reads a parent run through the existing get_orchestration_run owner; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.459: the module change is one added log call in the run detail route; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.462: the module change is the server-side next attempt, which reads a run through the existing get_orchestration_run owner; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.467: the module change adds refusal detail to one log line and makes no storage call; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.482: the module gained the paused-run session marker, the scheduler deferral or the request-side continuation of a paused run. This owner's body, its Cosmos calls and its response consumers are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.82: the module change adds the `waiting_on` field to run rows, read from the stored record's execution steps; this owner's body, Cosmos calls and response consumers are unchanged. Review 1.0.128: only its module changed (the plan stream's provider wait notice and cancellation); this owner's body and storage calls are unchanged. Reviewed 1.0.165: this body moved unchanged from `_authorize_context_conversation`, which now accepts a call-scoped confirmation of the last second inside `_confirming_conversation_reads` and otherwise calls this reader. The point read, its owner and deletion checks and its ConversationContextError mapping are unchanged.",
-      "tests": [
-        "functional_tests/test_orchestration_conversation_context_routes.py",
-        "functional_tests/test_orchestration_conversation_sources.py"
-      ],
-      "evidence_scope": "owner-runtime"
-    },
     "application/single_app/route_backend_orchestration.py::_checkpoint_artifact_versions": {
       "boundary": {
         "sha256": "1c83df7e9294278003effafc350fa505ef60e47463b758e2ac25477e19f8e44a",
@@ -33668,6 +33775,28 @@
       "tests": [
         "functional_tests/test_orchestration_planning_persistence.py::test_explicit_retry_uses_saved_inputs_and_one_question",
         "functional_tests/test_orchestration_message_regeneration.py"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/route_backend_orchestration.py::_read_context_conversation": {
+      "boundary": {
+        "sha256": "4d99b52a6cbe799cff9aef49c0718aded19ef1cc9acf890c3f8acdb6f61d0382",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "cosmos_conversations_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "8d40fd932a2d9281073351bc5242b377c2fbca7dcec050b4ddb6c333e1be44d5"
+      },
+      "classification": "sdk-compatible",
+      "contract": "The conversation point mapping proves owner/nondeleted state through field access and now rechecks shared-source membership before dependent reads; missing or unauthorized records retain ConversationContextError. Renewed for source-continuation and typed-read planning: this owner's body and storage calls are unchanged; its SDK-default owner-runtime evidence was re-executed. Version-only re-review after merging Development 0.261.436 and assigning 0.261.437: owner and storage-call ASTs are unchanged; post-merge SDK-default owner suites passed 197 tests and the feature suites passed 138 tests. Re-reviewed 0.261.444: module AST changes are limited to source-choice, safe diagnostics, recovery guard metadata, PPTX focus and complete-row handoff; reviewed Cosmos response consumers and storage calls remain unchanged. Re-reviewed 0.261.446: TRE-05 added bounded prepared-calculation planning, qualification and private lowering state through the existing lifecycle-fenced checkpoint owner. Point/query response consumption and write-response use remain as classified; no SDK wrapper is normalized by substitution or downgraded to an empty fallback. Re-reviewed 0.261.446 final: resolver and main-planner exact-source restoration reauthorize through existing candidate readers before publication; no Cosmos response shape, strict consumer or ETag contract changed. Re-reviewed 0.261.451: the only module changes are the exception_log_fields import and the logged properties of four unexpected-failure handlers (planning stream, clarification resume, planning worker, headless execution stream); no Cosmos call, response consumer or storage path changed. Re-reviewed 0.261.458: the module change is the automatic-continuation decision in the run detail and retry routes, which reads a parent run through the existing get_orchestration_run owner; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.459: the module change is one added log call in the run detail route; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.462: the module change is the server-side next attempt, which reads a run through the existing get_orchestration_run owner; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.467: the module change adds refusal detail to one log line and makes no storage call; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.482: the module gained the paused-run session marker, the scheduler deferral or the request-side continuation of a paused run. This owner's body, its Cosmos calls and its response consumers are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.82: the module change adds the `waiting_on` field to run rows, read from the stored record's execution steps; this owner's body, Cosmos calls and response consumers are unchanged. Review 1.0.128: only its module changed (the plan stream's provider wait notice and cancellation); this owner's body and storage calls are unchanged. Reviewed 1.0.165: this body moved unchanged from `_authorize_context_conversation`, which now accepts a call-scoped confirmation of the last second inside `_confirming_conversation_reads` and otherwise calls this reader. The point read, its owner and deletion checks and its ConversationContextError mapping are unchanged.",
+      "tests": [
+        "functional_tests/test_orchestration_conversation_context_routes.py",
+        "functional_tests/test_orchestration_conversation_sources.py"
       ],
       "evidence_scope": "owner-runtime"
     },
@@ -35445,116 +35574,6 @@
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
-      ]
-    },
-    "application/single_app/content_screening/release_cleanup.py::_pages": {
-      "boundary": {
-        "sha256": "ed843bc6080d58771245ebc14e8f61f7ac13f732242b869c3a818d49e8843a82",
-        "points": [],
-        "queries": [
-          {
-            "method": "query_items",
-            "receiver": "container",
-            "response": "consumed"
-          }
-        ],
-        "batches": [],
-        "module_sha256": "b9e350e9216b64bbe00851da93b7131dd5ce3da1e2db45c04494608a0a941fe3"
-      },
-      "classification": "response-unused",
-      "contract": "Pages a cross-partition query with by_page; each page is materialized as a list of plain JSON query rows and handed to the caller. No point response is consumed here. Added in 1.0.164 for the one-time Content Screening release cleanup.",
-      "evidence_scope": "source-review",
-      "tests": [
-        "functional_tests/test_content_screening_withheld_does_nothing.py"
-      ]
-    },
-    "application/single_app/content_screening/release_cleanup.py::_read_scan": {
-      "boundary": {
-        "sha256": "47342fad3272473d85cbbf1b2ca66be3322ceb397ed05bb601e9d3828a2ea7bb",
-        "points": [
-          {
-            "method": "read_item",
-            "receiver": "screening_container",
-            "response": "returned"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "b9e350e9216b64bbe00851da93b7131dd5ce3da1e2db45c04494608a0a941fe3"
-      },
-      "classification": "sdk-compatible",
-      "contract": "Point-reads a scan record and returns the installed-SDK CosmosDict as a mapping; callers read fields with .get only. A not-found read returns None. Added in 1.0.164 for the one-time Content Screening release cleanup. The test doubles return installed-SDK CosmosDict point responses.",
-      "evidence_scope": "owner-runtime",
-      "tests": [
-        "functional_tests/test_content_screening_withheld_does_nothing.py"
-      ]
-    },
-    "application/single_app/content_screening/release_cleanup.py::_release_document": {
-      "boundary": {
-        "sha256": "5835680d392c77eda1c0d5193310ec5d84e120493e1b740a1e5df68776d1f639",
-        "points": [
-          {
-            "method": "replace_item",
-            "receiver": "container",
-            "response": "consumed"
-          },
-          {
-            "method": "read_item",
-            "receiver": "container",
-            "response": "consumed"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "b9e350e9216b64bbe00851da93b7131dd5ce3da1e2db45c04494608a0a941fe3"
-      },
-      "classification": "sdk-compatible",
-      "contract": "Builds the released record from the document mapping (items(), .get) and writes it with a conditional replace (IfNotModified on the record's ETag). On a 409/412 it re-reads the CosmosDict point document and retries; the replace response is not consumed as a strict dict. Added in 1.0.164 for the one-time Content Screening release cleanup. The test doubles return installed-SDK CosmosDict point responses.",
-      "evidence_scope": "owner-runtime",
-      "tests": [
-        "functional_tests/test_content_screening_withheld_does_nothing.py"
-      ]
-    },
-    "application/single_app/content_screening/release_cleanup.py::empty_screening_container": {
-      "boundary": {
-        "sha256": "a4d02b4305a689347e0956d8c1504cfe78b6341faf99039f641a20f58e0c57d3",
-        "points": [
-          {
-            "method": "delete_item",
-            "receiver": "screening_container",
-            "response": "unused"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "b9e350e9216b64bbe00851da93b7131dd5ce3da1e2db45c04494608a0a941fe3"
-      },
-      "classification": "response-unused",
-      "contract": "Pages the screening container's records (plain query rows) and deletes each by id and partition key; delete responses are not consumed. Added in 1.0.164 for the one-time Content Screening release cleanup.",
-      "evidence_scope": "source-review",
-      "tests": [
-        "functional_tests/test_content_screening_withheld_does_nothing.py"
-      ]
-    },
-    "application/single_app/content_screening/release_cleanup.py::remove_review_approvals": {
-      "boundary": {
-        "sha256": "135b4827e044ec200db10df2ecb3bb30b661ae40327944973665aee883424d92",
-        "points": [
-          {
-            "method": "delete_item",
-            "receiver": "container",
-            "response": "unused"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "b9e350e9216b64bbe00851da93b7131dd5ce3da1e2db45c04494608a0a941fe3"
-      },
-      "classification": "response-unused",
-      "contract": "Pages content review approval rows (plain query rows) and deletes each by id and group partition key; delete responses are not consumed. Added in 1.0.164 for the one-time Content Screening release cleanup.",
-      "evidence_scope": "source-review",
-      "tests": [
-        "functional_tests/test_content_screening_withheld_does_nothing.py"
       ]
     }
   },

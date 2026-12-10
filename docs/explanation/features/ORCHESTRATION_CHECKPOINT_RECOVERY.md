@@ -1,12 +1,15 @@
 # Orchestration Checkpoint Recovery
 
-**Version: 1.0.165**
+**Version: 1.0.166**
 
 Implemented in version: **0.261.105**, recorded in
 `application/single_app/config.py`.
 
 A lease's checks that only read accept a confirmation of the last second: **1.0.165** (see
 [Checks that only read](#checks-that-only-read)).
+
+A later open of a result already verified reads only its guard again: **1.0.166** (see
+[Opening a retained result](#opening-a-retained-result)).
 
 Partial-producer recovery implemented in version: **0.261.309**. A manual retry
 revisits malformed Analyze outputs required by complete-only consumers, repairing
@@ -957,6 +960,31 @@ bound to the attempt) reads its producer's run and the conversation now. A bound
 read shares those reads among its parts and checks them live again before it
 returns. So a revocation is refused by the next check of a result, in any thread or
 copied context, and never accepted from a confirmation.
+
+### Opening a retained result
+
+An attempt opens the same few retained results about a hundred times: to compose,
+to check its inputs, for citations, at finalization and in each proof of retained
+work. Until 1.0.166 each open read the result's analysis guard about three times,
+and its commit row, its manifest record and its descriptor again. From 1.0.166 a
+result store that has read and verified a committed result answers its later opens
+of that result from what it verified, after reading the guard now:
+
+| Record | Can change | Read at a later open by the store that verified it |
+| --- | --- | --- |
+| Analysis guard (the result's lifecycle) | Yes: its token, claim, stop and deletion | Now, at every open. The read checks the bound execution (the run and the conversation) now. Every write path and compare-and-swap loop reads it now, as before. |
+| Commit row and receipt | No: created once, never replaced, removed only after the guard is tombstoned | Not again. A commit or receipt not found is read again each time. |
+| Manifest record of a fenced descriptor | No: the same | Not again. |
+| Descriptor (at most 128 KB) | No: addressed by its SHA-256 | Not again. |
+| Data sections and their manifest records | No | Each time, as before. |
+
+Each open is still a check made now: the result access reads the producer's run
+and the conversation, and the guard read checks the bound execution. A deleted,
+revoked, disabled or reclaimed result is refused at its next open, by any store. A
+missing or deleted guard sends the open through every read again, so it is refused
+with the error a first open gives. A store lives for one attempt or one request
+(`build_orchestration_services`), and the execution views copied from it share
+what it verified (`WorkflowResultStore._verified_open`).
 
 ## API and file structure
 

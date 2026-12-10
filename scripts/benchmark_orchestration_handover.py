@@ -1,12 +1,18 @@
 # benchmark_orchestration_handover.py
-"""Benchmark an Orchestrate hand-over and the planner's context build, before and after 1.0.165.
+"""Benchmark an Orchestrate hand-over and the planner's context build, before and after a change.
 
-Runs the shipped route, recovery, executor and stores from two versions of the repository: a
-base git ref, by default HEAD (the code before the change under test), checked out into a
-temporary worktree, and the working tree. Each scenario runs through the functional tests'
-real HTTP harness (``benchmark_orchestration_handover_driver.py``): storage is in memory, and
-every Cosmos call waits a network round trip before it returns. The model's replies are
-scripted, so model time is not part of any figure.
+Written for 1.0.165 (reads of the conversation and the run) and extended in 1.0.166 (reads of
+a retained result's records). Runs the shipped route, recovery, executor and stores from two
+versions of the repository: a base git ref, by default HEAD (the code before the change under
+test), checked out into a temporary worktree, and the working tree. Each scenario runs through
+the functional tests' real HTTP harness (``benchmark_orchestration_handover_driver.py``):
+storage is in memory, and every Cosmos and Blob call waits a network round trip before it
+returns. The model's replies are scripted, so model time is not part of any figure.
+
+From 1.0.166 the report also counts result item calls by the record they touch (the analysis
+guard, the commit row, the manifest record, a receipt), the calls that raised (a missing item or
+a failed condition, already in the totals), and Blob calls apart from the Cosmos totals. The
+users table adds result item calls a second.
 
 Scenarios (one per number of gather steps, ``--gathers``, default 0, 2 and 3; run 21's OIG-11
 and TRE-14 had 3 gather steps, FAA-02 had 2):
@@ -80,7 +86,9 @@ def _ru(call):
 
 
 def _summary(result):
-    calls = result["calls"]
+    # Blob calls are counted apart (from 1.0.166); every other figure is Cosmos calls.
+    blob_calls = [call for call in result["calls"] if call["call"].startswith("blobs.")]
+    calls = [call for call in result["calls"] if not call["call"].startswith("blobs.")]
     by_phase = {}
     for call in calls:
         by_phase[call["phase"] or "other"] = by_phase.get(call["phase"] or "other", 0) + 1
@@ -88,8 +96,18 @@ def _summary(result):
     for call in calls:
         name = call["call"].split(".")[0]
         by_collection[name] = by_collection.get(name, 0) + 1
+    # Result item calls by the record they touch (from 1.0.166): the analysis guard, the
+    # commit row, the manifest, a receipt; writes and queries by their operation.
+    by_result_record = {}
+    for call in calls:
+        if call["call"].startswith("results."):
+            record = call.get("record") or call["call"].split(".", 1)[1]
+            by_result_record[record] = by_result_record.get(record, 0) + 1
     return {
         "calls": len(calls), "by_phase": by_phase, "by_collection": by_collection,
+        "by_result_record": by_result_record,
+        "failed": sum(1 for call in calls if call.get("failed")),
+        "blob_calls": len(blob_calls),
         "megabytes": sum(call["bytes"] for call in calls) / 1_000_000,
         "ru": sum(_ru(call) for call in calls), "seconds": result["seconds"],
         "reused": result.get("reused"), "reached_planner": result.get("reached_planner"),
@@ -137,6 +155,15 @@ def report(results):
             lines.append(f"| calls, {phase} | {before['by_phase'].get(phase, 0):,} | {after['by_phase'].get(phase, 0):,} |")
         for name in sorted(set(before["by_collection"]) | set(after["by_collection"])):
             lines.append(f"| calls, {name} | {before['by_collection'].get(name, 0):,} | {after['by_collection'].get(name, 0):,} |")
+        records = before.get("by_result_record") or {}, after.get("by_result_record") or {}
+        for name in sorted(set(records[0]) | set(records[1])):
+            lines.append(f"| result item calls, {name} | {records[0].get(name, 0):,} | {records[1].get(name, 0):,} |")
+        if "blob_calls" in before or "blob_calls" in after:
+            lines.append(f"| Blob calls (not in the Cosmos totals) | {before.get('blob_calls', 0):,} | {after.get('blob_calls', 0):,} |")
+        if before.get("failed") or after.get("failed"):
+            lines.append(
+                f"| calls that raised (counted above) | {before.get('failed', 0):,} | {after.get('failed', 0):,} |"
+            )
         for phase, seconds in before["seconds"].items():
             if seconds is not None:
                 lines.append(f"| seconds, {phase} | {seconds:.2f} | {after['seconds'].get(phase) or 0:.2f} |")
@@ -145,11 +172,17 @@ def report(results):
         if after.get("build_phases_ms"):
             lines.append(f"\nThe build's parts as the decision logs them (working tree): {after['build_phases_ms']}")
         if not key.startswith("context_build"):
-            lines.append("\n| Users, one hand-over each in the same minute | Cosmos calls a second (before / after) | Estimated RU/s (before / after) |")
-            lines.append("|---|---|---|")
+            results_before = before["by_collection"].get("results", 0)
+            results_after = after["by_collection"].get("results", 0)
+            lines.append(
+                "\n| Users, one hand-over each in the same minute | Cosmos calls a second (before / after) "
+                "| Result item calls a second (before / after) | Estimated RU/s (before / after) |"
+            )
+            lines.append("|---|---|---|---|")
             for users in USERS:
                 lines.append(
                     f"| {users:,} | {before['calls'] * users / 60:,.0f} / {after['calls'] * users / 60:,.0f} "
+                    f"| {results_before * users / 60:,.1f} / {results_after * users / 60:,.1f} "
                     f"| {before['ru'] * users / 60:,.0f} / {after['ru'] * users / 60:,.0f} |"
                 )
     return "\n".join(lines)

@@ -204,7 +204,10 @@ conversation and its run from the last second, and every check before a write re
 them again (since **1.0.165**). So a deleted conversation, a cancelled plan or another
 owner is seen within a second by those checks, and nothing is saved on a
 confirmation. Each read of a saved result still checks the conversation and its run
-at once.
+at once. Since **1.0.166**, when a plan opens a saved result it has already verified
+in the same attempt, it rereads only the result's lifecycle record (the one that
+changes when the result is deleted, stopped or taken over), not the records that
+never change once written. Every open still checks access at once.
 
 Since **0.261.270**, agent and action steps trust the signed-in session the way manual
 chat does. When the step runs, orchestration checks the user's current access to the
