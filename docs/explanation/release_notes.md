@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.154)**
+
+#### New Features
+
+*   **Remaining Group Membership Reader Foundation**
+    *   Routed the remaining chat, collaboration, insights, workflow, Microsoft 365, and action-recovery group membership readers through the central workspace membership module.
+    *   Preserved current ordering, duplicate handling, malformed stored data behavior, notification recipients, approver selection, and member counts as part of the Phase 1 refactor.
+    *   (Ref: `functions_workspace_membership.py`, `test_group_insights_owner_runtime.py`; Refs #2156)
+
 ### **(v1.0.152)**
 
 #### New Features

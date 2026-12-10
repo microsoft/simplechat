@@ -11139,14 +11139,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "_archive_collaboration_item: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_archive_collaboration_item: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_bootstrap_collaboration_user_state_from_participant": {
       "boundary": {
@@ -11160,15 +11160,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "Existing participant materialization discards write responses. The credential read-only path instead builds a transient state without either upsert; legacy accepted-group recovery checks the real state-store revision remains unchanged.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Existing participant materialization discards write responses. The credential read-only path instead builds a transient state without either upsert; legacy accepted-group recovery checks the real state-store revision remains unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_action_credentials_chat_reconstruction.py::test_shared_chat_private_prompt_and_exact_continuation",
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_cleanup_linked_collaboration_source": {
       "boundary": {
@@ -11182,14 +11182,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "_cleanup_linked_collaboration_source: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_cleanup_linked_collaboration_source: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_copy_legacy_group_messages_to_collaboration": {
       "boundary": {
@@ -11209,14 +11209,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "_copy_legacy_group_messages_to_collaboration: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_copy_legacy_group_messages_to_collaboration: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_copy_legacy_personal_messages_to_collaboration": {
       "boundary": {
@@ -11236,14 +11236,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "_copy_legacy_personal_messages_to_collaboration: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_copy_legacy_personal_messages_to_collaboration: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_delete_collaboration_conversation_records": {
       "boundary": {
@@ -11262,14 +11262,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "_delete_collaboration_conversation_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_delete_collaboration_conversation_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_delete_item_if_present": {
       "boundary": {
@@ -11283,14 +11283,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "_delete_item_if_present: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_delete_item_if_present: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_get_collaboration_source_message": {
       "boundary": {
@@ -11304,14 +11304,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "_get_collaboration_source_message: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_get_collaboration_source_message: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_persist_created_collaboration_conversation": {
       "boundary": {
@@ -11335,14 +11335,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "Deterministic conversation conflict reads retain SDK mappings for creator, scope and provenance checks; callers normalize at presentation boundaries.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Deterministic conversation conflict reads retain SDK mappings for creator, scope and provenance checks; callers normalize at presentation boundaries. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_read_linked_collaboration_source": {
       "boundary": {
@@ -11356,14 +11356,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "_read_linked_collaboration_source: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_read_linked_collaboration_source: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_refresh_collaboration_conversation_message_summary": {
       "boundary": {
@@ -11377,14 +11377,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "_refresh_collaboration_conversation_message_summary: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_refresh_collaboration_conversation_message_summary: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::_save_collaboration_message_doc": {
       "boundary": {
@@ -11403,14 +11403,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "_save_collaboration_message_doc: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_save_collaboration_message_doc: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::create_personal_collaboration_conversation_record": {
       "boundary": {
@@ -11424,14 +11424,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "Conversation and optional agent-assignment writes ignore SDK response values; deterministic conflict reads are owned by the reviewed persistence helper.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Conversation and optional agent-assignment writes ignore SDK response values; deterministic conflict reads are owned by the reviewed persistence helper. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::delete_collaboration_message": {
       "boundary": {
@@ -11445,14 +11445,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "delete_collaboration_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "delete_collaboration_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::ensure_collaboration_source_conversation": {
       "boundary": {
@@ -11486,14 +11486,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK point responses are inspected as mappings while deterministic safe backing creation preserves scope and ownership; publication normalizes returned records.",
-      "evidence_scope": "owner-runtime",
+      "contract": "SDK point responses are inspected as mappings while deterministic safe backing creation preserves scope and ownership; publication normalizes returned records. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::ensure_collaboration_user_state_for_participant": {
       "boundary": {
@@ -11507,14 +11507,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "ensure_collaboration_user_state_for_participant: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "ensure_collaboration_user_state_for_participant: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::ensure_group_collaboration_for_legacy_conversation": {
       "boundary": {
@@ -11543,14 +11543,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "ensure_group_collaboration_for_legacy_conversation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "ensure_group_collaboration_for_legacy_conversation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::ensure_personal_collaboration_for_legacy_conversation": {
       "boundary": {
@@ -11574,14 +11574,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "ensure_personal_collaboration_for_legacy_conversation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "ensure_personal_collaboration_for_legacy_conversation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::get_collaboration_conversation": {
       "boundary": {
@@ -11595,14 +11595,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "get_collaboration_conversation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "get_collaboration_conversation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::get_collaboration_message": {
       "boundary": {
@@ -11616,14 +11616,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "get_collaboration_message: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "get_collaboration_message: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::get_collaboration_message_by_source_message": {
       "boundary": {
@@ -11637,14 +11637,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "get_collaboration_message_by_source_message: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "get_collaboration_message_by_source_message: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::get_collaboration_user_state": {
       "boundary": {
@@ -11658,14 +11658,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "get_collaboration_user_state: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "get_collaboration_user_state: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::get_personal_collaboration_conversation_by_source_conversation": {
       "boundary": {
@@ -11679,14 +11679,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "get_personal_collaboration_conversation_by_source_conversation: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "get_personal_collaboration_conversation_by_source_conversation: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::invite_personal_collaboration_participants": {
       "boundary": {
@@ -11705,14 +11705,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "invite_personal_collaboration_participants: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
-      "evidence_scope": "owner-runtime",
+      "contract": "invite_personal_collaboration_participants: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::leave_personal_collaboration_conversation": {
       "boundary": {
@@ -11736,14 +11736,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "leave_personal_collaboration_conversation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "leave_personal_collaboration_conversation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::list_collaboration_messages": {
       "boundary": {
@@ -11757,14 +11757,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "list_collaboration_messages: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "list_collaboration_messages: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::list_group_collaboration_conversations_for_user": {
       "boundary": {
@@ -11783,14 +11783,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "list_group_collaboration_conversations_for_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "list_group_collaboration_conversations_for_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::list_personal_collaboration_conversations_for_user": {
       "boundary": {
@@ -11804,14 +11804,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "list_personal_collaboration_conversations_for_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "list_personal_collaboration_conversations_for_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::mirror_source_message_to_collaboration": {
       "boundary": {
@@ -11825,14 +11825,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "sdk-compatible",
-      "contract": "Deterministic result-message point reads validate source identity and repair summary after partial writes without duplicating messages or resetting user state.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Deterministic result-message point reads validate source identity and repair summary after partial writes without duplicating messages or resetting user state. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::record_personal_invite_response": {
       "boundary": {
@@ -11851,14 +11851,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "record_personal_invite_response: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "record_personal_invite_response: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::remove_personal_collaboration_member": {
       "boundary": {
@@ -11877,14 +11877,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "remove_personal_collaboration_member: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
-      "evidence_scope": "owner-runtime",
+      "contract": "remove_personal_collaboration_member: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::sync_collaboration_conversation_metadata_from_source": {
       "boundary": {
@@ -11898,14 +11898,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "sync_collaboration_conversation_metadata_from_source: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "sync_collaboration_conversation_metadata_from_source: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::toggle_personal_collaboration_hide": {
       "boundary": {
@@ -11919,14 +11919,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "toggle_personal_collaboration_hide: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "toggle_personal_collaboration_hide: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::toggle_personal_collaboration_pin": {
       "boundary": {
@@ -11940,14 +11940,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "toggle_personal_collaboration_pin: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "toggle_personal_collaboration_pin: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::update_personal_collaboration_member_role": {
       "boundary": {
@@ -11966,14 +11966,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "update_personal_collaboration_member_role: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "update_personal_collaboration_member_role: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_collaboration.py::update_personal_collaboration_title": {
       "boundary": {
@@ -11987,14 +11987,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "40a6718835b49437cda0f5f872c02bb605bb33b90d95e6a1a8273ed61c20a420"
+        "module_sha256": "1dafcefe3420259ec9697dab73d950edc00da1c7581675a496998d21515e5c3c"
       },
       "classification": "response-unused",
-      "contract": "update_personal_collaboration_title: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "update_personal_collaboration_title: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_control_center.py::execute_control_center_refresh": {
       "boundary": {
@@ -17870,14 +17870,15 @@
           }
         ],
         "batches": [],
-        "module_sha256": "17771f87e419b3db9bd88ac22db9217fe38c251fa83c384cd0dee8f445d963c2"
+        "module_sha256": "78aea8e65f9ab8e01b6a50e11b0e9a5bb87770fc8b8b66eab5e797bd4232a346"
       },
       "classification": "sdk-compatible",
-      "contract": "read_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "read_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
-      ]
+        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
+        "functional_tests/test_group_insights_owner_runtime.py::test_read_group_activity_uses_plain_projected_query_rows"
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group_insights.py::read_group_stats_rows": {
       "boundary": {
@@ -17891,14 +17892,15 @@
           }
         ],
         "batches": [],
-        "module_sha256": "17771f87e419b3db9bd88ac22db9217fe38c251fa83c384cd0dee8f445d963c2"
+        "module_sha256": "78aea8e65f9ab8e01b6a50e11b0e9a5bb87770fc8b8b66eab5e797bd4232a346"
       },
       "classification": "sdk-compatible",
-      "contract": "read_group_stats_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "read_group_stats_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
-      ]
+        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
+        "functional_tests/test_group_insights_owner_runtime.py::test_read_group_stats_rows_returns_plain_projected_query_rows"
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group_membership_audit.py::log_group_member_role_change": {
       "boundary": {
@@ -25234,14 +25236,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "response-unused",
-      "contract": "_cleanup_failed_fork: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_cleanup_failed_fork: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::_get_latest_personal_thread_id": {
       "boundary": {
@@ -25255,14 +25257,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "_get_latest_personal_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_get_latest_personal_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::_log_group_member_addition": {
       "boundary": {
@@ -25276,14 +25278,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "response-unused",
-      "contract": "_log_group_member_addition: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_log_group_member_addition: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::_persist_personal_conversation_message": {
       "boundary": {
@@ -25302,14 +25304,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "response-unused",
-      "contract": "_persist_personal_conversation_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_persist_personal_conversation_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::_upload_generated_chat_artifact_for_current_user": {
       "boundary": {
@@ -25343,15 +25345,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "_upload_generated_chat_artifact_for_current_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Missing-container recovery retries only the replayable Blob stream after reauthorization; Cosmos point projections and immutable message identity remain SDK-compatible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_upload_generated_chat_artifact_for_current_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Missing-container recovery retries only the replayable Blob stream after reauthorization; Cosmos point projections and immutable message identity remain SDK-compatible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_orchestration_output_lifecycle.py::test_missing_container_rewinds_the_same_export_without_rendering_twice",
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::_upload_generated_chat_artifact_for_current_user.reauthorize_write": {
       "boundary": {
@@ -25365,14 +25367,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "_upload_generated_chat_artifact_for_current_user.reauthorize_write: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "_upload_generated_chat_artifact_for_current_user.reauthorize_write: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::add_conversation_message_for_current_user": {
       "boundary": {
@@ -25386,14 +25388,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "add_conversation_message_for_current_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "add_conversation_message_for_current_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::assert_generated_chat_artifact_is_published_for_user": {
       "boundary": {
@@ -25407,14 +25409,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "assert_generated_chat_artifact_is_published_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "assert_generated_chat_artifact_is_published_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::attach_generated_file_approval_state": {
       "boundary": {
@@ -25428,14 +25430,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "attach_generated_file_approval_state: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "attach_generated_file_approval_state: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::auto_deny_expired_generated_file_approvals": {
       "boundary": {
@@ -25449,14 +25451,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "response-unused",
-      "contract": "auto_deny_expired_generated_file_approvals: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
-      "evidence_scope": "owner-runtime",
+      "contract": "auto_deny_expired_generated_file_approvals: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::commit_generated_chat_artifact_publication_for_user": {
       "boundary": {
@@ -25480,14 +25482,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "commit_generated_chat_artifact_publication_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "commit_generated_chat_artifact_publication_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::create_personal_conversation_for_current_user": {
       "boundary": {
@@ -25516,14 +25518,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK conflict reads validate deterministic result ownership, group scope and provenance; normal creation ignores write responses and retains manual titles.",
-      "evidence_scope": "owner-runtime",
+      "contract": "SDK conflict reads validate deterministic result ownership, group scope and provenance; normal creation ignores write responses and retains manual titles. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::delete_blob_backed_chat_message_files": {
       "boundary": {
@@ -25537,14 +25539,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "delete_blob_backed_chat_message_files: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "delete_blob_backed_chat_message_files: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::delete_generated_chat_artifact_for_user": {
       "boundary": {
@@ -25568,14 +25570,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "delete_generated_chat_artifact_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "delete_generated_chat_artifact_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::delete_staged_orchestration_chat_artifact_for_user": {
       "boundary": {
@@ -25599,14 +25601,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "delete_staged_orchestration_chat_artifact_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "delete_staged_orchestration_chat_artifact_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::fork_personal_conversation_for_user": {
       "boundary": {
@@ -25646,14 +25648,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "fork_personal_conversation_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "fork_personal_conversation_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::list_pending_generated_file_approvals_for_user": {
       "boundary": {
@@ -25667,14 +25669,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "list_pending_generated_file_approvals_for_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "owner-runtime",
+      "contract": "list_pending_generated_file_approvals_for_user: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_simplechat_operations.py::resolve_generated_file_approval_for_user": {
       "boundary": {
@@ -25693,14 +25695,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "90ed04823d49bdb8a713c80bbb990e28e7e85c17d282a46f96917fe4d886e2ee"
+        "module_sha256": "aa6e54ba2274f3ab1dec0d5469e9e919b9155bc8d70f80e0c827c909aa95dd2a"
       },
       "classification": "sdk-compatible",
-      "contract": "resolve_generated_file_approval_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
-      "evidence_scope": "owner-runtime",
+      "contract": "resolve_generated_file_approval_for_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_support_exports.py::_model_info": {
       "boundary": {
@@ -34336,8 +34338,7 @@
     },
     "application/single_app/route_backend_workflows.py::_load_group_workflow_conversation": {
       "boundary": {
-        "batches": [],
-        "module_sha256": "8bd80e72259756212a1f70199ec73950338fbfad30590398dfe685e526d8e4e3",
+        "sha256": "49dd50eb7edc99ff086cd515db6c7d79d97fcf7a959286a93ee33098e1c4d8dd",
         "points": [
           {
             "method": "read_item",
@@ -34346,19 +34347,19 @@
           }
         ],
         "queries": [],
-        "sha256": "49dd50eb7edc99ff086cd515db6c7d79d97fcf7a959286a93ee33098e1c4d8dd"
+        "batches": [],
+        "module_sha256": "0e3d977dcba0fad9d9e0d728d878ab5d6195f7d705b2351e756bd7645881a10c"
       },
       "classification": "sdk-compatible",
-      "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller.",
-      "evidence_scope": "owner-runtime",
+      "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_activity_route_owners_project_and_check_sdk_conversations"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/route_backend_workflows.py::_load_workflow_conversation": {
       "boundary": {
-        "batches": [],
-        "module_sha256": "8bd80e72259756212a1f70199ec73950338fbfad30590398dfe685e526d8e4e3",
+        "sha256": "6fb2ae3c4ba3ab91130c34c22411394e28ce70753efca09f3946334181d4bcfb",
         "points": [
           {
             "method": "read_item",
@@ -34367,14 +34368,15 @@
           }
         ],
         "queries": [],
-        "sha256": "6fb2ae3c4ba3ab91130c34c22411394e28ce70753efca09f3946334181d4bcfb"
+        "batches": [],
+        "module_sha256": "0e3d977dcba0fad9d9e0d728d878ab5d6195f7d705b2351e756bd7645881a10c"
       },
       "classification": "sdk-compatible",
-      "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy.",
-      "evidence_scope": "owner-runtime",
+      "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-reviewed 1.0.154 (Entra sync WP 1.6): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_activity_route_owners_project_and_check_sdk_conversations"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/route_enhanced_citations.py::_get_authorized_chat_artifact_message": {
       "boundary": {
@@ -35526,8 +35528,6 @@
     "application/single_app/functions_group_document_projection_fence.py::_read_source": "ae4bd0b61fc18306196ce6c14c78f0f0b298b0c045fe6f0191f92bb170c56077",
     "application/single_app/functions_group_document_projection_fence.py::_replace_source": "d9023802bd07aa0edd1b55deac280eb5b4de4fc6ed47c3c5debd839ca2089be2",
     "application/single_app/functions_group_document_publication.py::decide_group_document_publication": "4c140442a591194016dc998f9e75d2e9cf63f95132a7529b6821f98c446feb2c",
-    "application/single_app/functions_group_insights.py::read_group_activity": "05ae4171d2be71290d2986837627a588da62307e977e2e3884c59475ac72a2ce",
-    "application/single_app/functions_group_insights.py::read_group_stats_rows": "26971ceb4e786e4d01ddc04bbf2227b317cd707036ba97e6aff1a88b3fc9652a",
     "application/single_app/functions_image_messages.py::get_complete_image_content": "9a2e8a4368b5a6277111d63a9b71467c2d12eb510a077472689f3d58c43b9208",
     "application/single_app/functions_keyvault_reminders.py::list_key_vault_secret_reminders": "428216f6ea1a157e12e943fe49d7b8bc4bb3e10e72dd3adcf914dd04aa26affd",
     "application/single_app/functions_keyvault_reminders.py::mark_key_vault_secret_reminder_disabled": "f68553d9bd9e41f600ac17f2ae0bc3f51aa8b69361a02ecdede50ec7b3b136a3",

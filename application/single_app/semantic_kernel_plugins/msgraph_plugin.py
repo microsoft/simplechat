@@ -37,6 +37,7 @@ from functions_m365_transport import (
 from semantic_kernel.functions import kernel_function
 from semantic_kernel.functions.kernel_plugin import KernelPlugin
 from functions_group import assert_group_role, find_group_by_id, require_active_group
+import functions_workspace_membership as workspace_membership
 from functions_msgraph_operations import (
     MSGRAPH_CALENDAR_SEND_MODE_DRAFT_DELAYED,
     MSGRAPH_CALENDAR_SEND_MODE_DRAFT_MANUAL,
@@ -922,18 +923,7 @@ class MSGraphPlugin(BasePlugin):
         added_count = 0
         invalid_entries: List[str] = []
 
-        owner = group_doc.get("owner") if isinstance(group_doc.get("owner"), dict) else {}
-        if owner and self._add_attendee_candidate(
-            attendees_by_email,
-            invalid_entries,
-            owner.get("email"),
-            name=owner.get("displayName") or owner.get("email") or "",
-            current_user_email=current_user_email,
-            strict=False,
-        ):
-            added_count += 1
-
-        for member in group_doc.get("users", []):
+        for member in workspace_membership.owner_and_member_entries(group_doc):
             if not isinstance(member, dict):
                 continue
             if self._add_attendee_candidate(

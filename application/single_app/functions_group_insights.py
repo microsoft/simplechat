@@ -52,6 +52,7 @@ from flask import request
 
 from config import cosmos_activity_logs_container
 from functions_appinsights import log_event
+import functions_workspace_membership as workspace_membership
 from functions_group_directory import _require_user_id, current_session_roles
 from functions_group_document_reads import count_current_group_documents
 from functions_group_settings import (
@@ -239,16 +240,7 @@ def activity_summary(record):
 
 
 def _member_names(group):
-    names = {}
-    for entry in group.get("users") or []:
-        if isinstance(entry, dict) and isinstance(entry.get("userId"), str) and entry["userId"]:
-            display_name = entry.get("displayName")
-            names[entry["userId"]] = display_name if isinstance(display_name, str) else ""
-    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
-    if isinstance(owner.get("id"), str) and owner["id"]:
-        display_name = owner.get("displayName")
-        names[owner["id"]] = display_name if isinstance(display_name, str) else names.get(owner["id"], "")
-    return names
+    return workspace_membership.group_member_display_names(group)
 
 
 def activity_actor(record, group, names):
@@ -402,13 +394,12 @@ def build_group_stats(group, window, date_series, rows):
         if index is not None:
             tokens[index] += _usage_tokens(item)
 
-    users = group.get("users")
     storage_account_size = _stored_figure(document_metrics, "storage_account_size")
     return {
         "totalDocuments": _stored_figure(document_metrics, "total_documents"),
         "storageUsed": storage_account_size,
         "totalTokens": total_tokens,
-        "totalMembers": len(users) if isinstance(users, list) else 0,
+        "totalMembers": workspace_membership.stored_member_count_if_list(group),
         "storage": {
             "ai_search_size": _stored_figure(document_metrics, "ai_search_size"),
             "storage_account_size": storage_account_size,

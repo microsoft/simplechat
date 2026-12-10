@@ -92,6 +92,7 @@ from functions_generated_artifact_sources import (
 )
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 import functions_group
+import functions_workspace_membership as workspace_membership
 from functions_group import (
     assert_group_role,
     check_group_status_allows_operation,
@@ -2257,20 +2258,12 @@ def add_group_member_for_current_user(
         if get_user_role_in_group(fresh_group_doc, target_user_id):
             raise ValueError("User is already a member")
 
-        fresh_group_doc.setdefault("users", []).append(dict(new_member_doc))
-        if member_role == "admin":
-            if target_user_id not in fresh_group_doc.get("admins", []):
-                fresh_group_doc.setdefault("admins", []).append(target_user_id)
-        elif member_role == "document_manager":
-            if target_user_id not in fresh_group_doc.get("documentManagers", []):
-                fresh_group_doc.setdefault("documentManagers", []).append(target_user_id)
-        # A member added directly has no request left to decide.
-        pending_users = fresh_group_doc.get("pendingUsers")
-        if isinstance(pending_users, list):
-            fresh_group_doc["pendingUsers"] = [
-                entry for entry in pending_users
-                if not (isinstance(entry, dict) and entry.get("userId") == target_user_id)
-            ]
+        workspace_membership.add_stored_member_with_role(
+            fresh_group_doc,
+            new_member_doc,
+            member_role,
+            target_user_id,
+        )
 
         fresh_group_doc["modifiedDate"] = datetime.utcnow().isoformat()
         added["actor_role"] = fresh_actor_role
@@ -2437,19 +2430,7 @@ def _build_invited_participants(
 
 def _group_member_summaries(group_doc: Optional[Dict[str, Any]]) -> List[Dict[str, str]]:
     """The group's owner and members as collaboration user summaries, once each."""
-    if not isinstance(group_doc, dict):
-        return []
-    owner = group_doc.get("owner") if isinstance(group_doc.get("owner"), dict) else {}
-    raw_members = [
-        {"userId": owner.get("id"), "displayName": owner.get("displayName"), "email": owner.get("email")},
-        *(group_doc.get("users") or []),
-    ]
-    members: Dict[str, Dict[str, str]] = {}
-    for raw_member in raw_members:
-        summary = normalize_collaboration_user(raw_member)
-        if summary:
-            members.setdefault(summary["user_id"], summary)
-    return list(members.values())
+    return workspace_membership.member_summaries(group_doc)
 
 
 def _match_group_member(group_members: Optional[List[Dict[str, str]]], identifier: str) -> Optional[Dict[str, str]]:
@@ -3026,15 +3007,7 @@ def _resolve_generated_file_approver_ids(access_context: Dict[str, Any]) -> List
     if not group_doc:
         return []
 
-    approver_ids = []
-    owner_user_id = str((group_doc.get("owner") or {}).get("id") or "").strip()
-    if owner_user_id:
-        approver_ids.append(owner_user_id)
-    for candidate_id in list(group_doc.get("admins", []) or []) + list(group_doc.get("documentManagers", []) or []):
-        normalized_candidate_id = str(candidate_id or "").strip()
-        if normalized_candidate_id and normalized_candidate_id not in approver_ids:
-            approver_ids.append(normalized_candidate_id)
-    return approver_ids
+    return workspace_membership.ordered_manager_ids(group_doc)
 
 
 def _notify_generated_file_approval_requested(
@@ -4350,17 +4323,7 @@ def _build_conversation_link_url(conversation_doc: Dict[str, Any]) -> str:
 
 
 def _get_group_notification_recipient_ids(group_doc: Dict[str, Any]) -> List[str]:
-    recipient_ids = set()
-    owner_user_id = str(((group_doc or {}).get("owner") or {}).get("id") or "").strip()
-    if owner_user_id:
-        recipient_ids.add(owner_user_id)
-
-    for member in list((group_doc or {}).get("users", []) or []):
-        member_user_id = str(member.get("userId") or "").strip()
-        if member_user_id:
-            recipient_ids.add(member_user_id)
-
-    return sorted(recipient_ids)
+    return workspace_membership.notification_recipient_ids(group_doc)
 
 
 def _notify_group_created(group_doc: Dict[str, Any], actor_user: Dict[str, str]) -> None:
