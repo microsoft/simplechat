@@ -19,6 +19,7 @@ from types import SimpleNamespace
 import pytest
 
 from test_support.agent_delegation import APP_ROOT, execute_functions
+from test_support.m365 import CosmosContainer
 
 
 MEMBERSHIP_MODULE_PATH = APP_ROOT / "functions_workspace_membership.py"
@@ -360,14 +361,14 @@ def test_directory_queries_keep_current_text_byte_for_byte(membership):
 
 
 def test_new_group_membership_matches_create_group_body(membership):
-    created = []
     cache_bumps = []
+    store = CosmosContainer("id")
     namespace = {
         "DEFAULT_WORKSPACE_HERO_COLOR": "#0078d4",
         "bump_chat_bootstrap_global_cache_version": (
             lambda *, reason: cache_bumps.append(reason)
         ),
-        "cosmos_groups_container": SimpleNamespace(create_item=created.append),
+        "cosmos_groups_container": store,
         "datetime": __import__("datetime").datetime,
         "functions_authentication": SimpleNamespace(get_current_user_info=lambda: {
             "userId": "owner-1",
@@ -380,12 +381,14 @@ def test_new_group_membership_matches_create_group_body(membership):
     execute_functions("functions_group.py", {"create_group"}, namespace)
 
     result = namespace["create_group"]("Team", "Shared workspace")
+    stored = store.read_item(item=result["id"], partition_key=result["id"])
+    membership_fields = (
+        "owner", "admins", "documentManagers", "users", "pendingUsers",
+    )
+    returned_membership = {key: result[key] for key in membership_fields}
+    stored_membership = {key: stored[key] for key in membership_fields}
 
-    assert created == [result]
-    assert {
-        key: result[key]
-        for key in ("owner", "admins", "documentManagers", "users", "pendingUsers")
-    } == {
+    assert stored_membership == {
         "owner": {
             "id": "owner-1",
             "email": "owner@example.test",
@@ -400,6 +403,7 @@ def test_new_group_membership_matches_create_group_body(membership):
         }],
         "pendingUsers": [],
     }
+    assert stored_membership == returned_membership
     assert cache_bumps == ["group_created"]
 
 
