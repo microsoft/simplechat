@@ -1,6 +1,6 @@
 # Orchestration Plan Revision After A Failed Attempt
 
-Version: 0.261.552
+Version: 1.0.145
 Implemented in: 0.261.552
 
 ## Overview
@@ -79,6 +79,24 @@ plan. Two things are the server's:
 
 The planner lists in `not_delivered` the deliverables its plan does not deliver.
 
+### At a gap the answer states (from 1.0.145)
+
+The same revision decides whether another gather can fill a gap an answer states
+(`docs/explanation/features/ORCHESTRATION_GATHER_AGAIN.md`). It is asked while the answer step
+waits, not after the attempt ends, and `plan_revision` then also has `gap`: the answer step,
+each requirement the answer met only by stating what was not found with the check's reason,
+the round, and the reasons a `cannot_be_filled` reply may give. Each completed step also shows
+how many sources it returned.
+
+The planner replies with one of:
+
+- a plan whose steps to run now include a gather step that is not a completed step again.
+  A plan without one is refused inside the correction (`no_new_gather_step`), with the
+  completed gather steps and the other reply named;
+- `{"kind": "cannot_be_filled", "reason": ...}`, with `sources_read_in_full`,
+  `not_in_reachable_sources` or `needs_the_person`. Any other reason is corrected
+  (`cannot_be_filled_reason_invalid`). The prepared answer is then delivered as it stands.
+
 ### The one check
 
 `check_successor_plan` is passed by every successor plan that is not the approved plan,
@@ -130,7 +148,8 @@ turn as going on.
   (`chat_orchestration_max_recovery_rounds`) and the turn's call budget.
 - A failed step that acts outside the conversation is never followed, and neither is an
   attempt that needs the person's confirmation.
-- The planner does not ask a question in a revision.
+- The planner does not ask a question in a revision. At a gap it may say that no gather can
+  fill it (from 1.0.145); that is a typed reply, not a question.
 
 ### Records
 
@@ -139,6 +158,7 @@ turn as going on.
 | Turn ledger | An `attempt_outcome` observation when the planner is asked, the planner's calls and each refusal with its rule, and a `revise_plan` recovery entry that says accepted or not accepted |
 | Log | `[ORCHESTRATION_RUNS] The planner was asked to revise a failed attempt's plan.` with the outcome, the refusing code and rule, counts of kept, new and not delivered, and the time taken |
 | Log | `[ORCHESTRATION_PROGRESS] Progress recorded.` with recovery `revise_plan` for the attempt that follows |
+| Log | From 1.0.145, at a gap: `[ORCHESTRATION_RUNS] The planner decided about a gap the answer states.` with the outcome, the round and counts; the turn ledger has a recovery entry on the answer phase |
 
 All are codes and counts. No part of a plan or a finding is logged.
 
@@ -151,7 +171,8 @@ All are codes and counts. No part of a plan or a finding is logged.
 | `functions_orchestration_recovery.py` | The saved revision as the plan that follows; `recovery_projection` fields `can_revise_plan` and `revised_plan_ready` |
 | `functions_orchestration_planner.py` | The revision input, its instructions, the check inside the correction loop |
 | `functions_orchestration_plan_editing.py` | The planner's context, built as for a plan edit |
-| `route_backend_orchestration.py` | `_revise_failed_plan`, called when the server follows a failed attempt |
+| `route_backend_orchestration.py` | `_revise_failed_plan`, called when the server follows a failed attempt; from 1.0.145 `_decide_gap`, called by the answer step at a gap |
+| `functions_gap_loop.py` | From 1.0.145: the replies at a gap, their reasons, and the rounds of the gap loop |
 | `functions_orchestration_deliverables.py` | The "Not delivered" line |
 
 ## Usage Instructions
