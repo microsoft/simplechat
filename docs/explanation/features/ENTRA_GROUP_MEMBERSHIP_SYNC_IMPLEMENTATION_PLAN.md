@@ -64,7 +64,7 @@ Rules
 - If a step is ambiguous, stop and ask instead of guessing.
 
 Finish
-1. Run the WP's validation commands. Everything must pass except baseline failures.
+1. Run the WP's validation commands, plus every test file that names a changed application file (rg -l "<file name>\.py" functional_tests). Everything must pass, except failures that also occur at your base commit.
 2. Follow "Cosmos response boundary review" in the plan. python scripts/check_cosmos_response_boundaries.py must end with "0 review gaps".
 3. git fetch origin. If origin/feature/entra-group-membership-sync has moved, merge it, and if its VERSION is now at or above yours, renumber: VERSION, the release-notes section, and new test headers move to one patch level above it. Message: "Merge feature/entra-group-membership-sync (<its version>); this change moves to <your version>". Rerun steps 1 and 2.
 4. Commit with a message ending in "Refs #2156", push the branch, and open a draft pull request into feature/entra-group-membership-sync, filling in the repo's PR template. Title: "Entra sync WP <id>: <title>".
@@ -176,6 +176,10 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - `functions_public_workspaces.py`, `functions_public_directory.py`, `functions_public_membership.py`, `functions_control_center_public_workspaces.py`, and `route_backend_public_workspaces.py`;
   - the public workspace functions in `route_backend_control_center.py` (WP 1.5 lists them).
 - **Cosmos re-review:** each WP below states how many Cosmos owners its modules put back under review, and which need new owner-runtime evidence. Follow [Cosmos response boundary review](#cosmos-response-boundary-review).
+- **Test harnesses that run single functions:** many tests execute individual functions from an application module's source in a hand-built namespace, through `execute_functions` in `functional_tests/test_support/agent_delegation.py` or their own AST loaders. A function you route through the module then needs the name `workspace_membership` in that namespace.
+  - Always import the module exactly as `import functions_workspace_membership as workspace_membership`. `execute_functions` carries that import along (added in WP 1.1).
+  - For a test with its own loader, add `"workspace_membership": functions_workspace_membership` to the namespace it executes in. Change nothing else in that test.
+  - Before pushing, find these tests by running every test file that names a changed module's file, for example `rg -l "functions_group_directory\.py" functional_tests`. Oversight then runs the full CI selection.
 
 ### WP 1.1: Create the membership module
 
@@ -866,7 +870,9 @@ python scripts/check_cosmos_response_boundaries.py
 $env:PYTHONPATH = "application\single_app;functional_tests"
 python -m pytest -p test_support.cosmos_network_guard -q <evidence test files>
 
-# Tests CI selects for the change (oversight runs these before approving a WP)
+# Tests CI selects for the change (oversight runs these before approving a WP). Rerun any failing files at
+# the WP's base commit: only failures that pass there count. On a machine without application/v2_ui's
+# node_modules, some browser-contract tests fail at the base too.
 python scripts/select_tests.py --base origin/feature/entra-group-membership-sync --output selected.txt
 python scripts/run_tests.py functional --files-from selected.txt
 
@@ -925,6 +931,7 @@ terraform -chdir=deployers/terraform validate
 | R17 | Editing a module puts every Cosmos owner in it back under review, which a smaller model can get wrong or skip | Each WP states its re-review count; the [review procedure](#cosmos-response-boundary-review) handles unchanged owners mechanically; the `cosmos-contracts` check must pass before merge |
 | R18 | Public workspace code, which uses the same field names, is changed by mistake | The Phase 1 rules name the public workspace modules and functions; WP 1.7's allowlist names them with reasons |
 | R19 | A check that runs only on pull requests into `Development` fails for the first time at the phase pull request | Oversight runs those checks locally for each WP |
+| R20 | A WP's own validation misses tests that run its functions in isolation, which then fail with `NameError` | The Phase 1 harness rule; oversight runs the tests CI selects and compares failures with the base commit |
 
 ## Checkpoints
 
