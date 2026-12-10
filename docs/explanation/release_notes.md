@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.168)**
+
+#### Bug Fixes
+
+*   **One Check of a Retained Result Reads Its Attempt Once**
+    *   A result store bound to an Orchestrate attempt checked the attempt's run and conversation before and after each guard and control read of a result, so one check of a result read the same two records several times. After 1.0.165 and 1.0.166 these were most of an attempt's remaining Cosmos calls.
+    *   Within one bounded read (a single check of a result, or a read operation), in its own thread, the store now reads the attempt once and reuses that read. A read operation's final validation reads live with no reuse and checks the attempt once more before it returns. Every check before a write, every check outside a bounded read, and any other thread or context reads now.
+    *   A conversation deleted, an owner changed, an attempt replaced, checkpoints deleted, a step disabled, a claim replaced or a run superseded is still refused by the next check of a result. The compare-citations, operation-input and read-amplification revocation tests pass unchanged.
+    *   Benchmarked against 1.0.167 with a simulated 6 ms Cosmos round trip: a hand-over whose next attempt reuses three steps makes 1,490 Cosmos calls instead of 1,909, about 26% fewer RU, and its attempt takes 7.6 seconds instead of 10.3.
+    *   (Ref: `functions_workflow_result_store.py`, `functions_orchestration_results.py`, `test_orchestration_result_store_shared_checks.py`, `ORCHESTRATION_CHECKPOINT_RECOVERY.md`, `ORCHESTRATION_RESULT_STORE_SHARED_EXECUTION_CHECKS_FIX.md`)
+
 ### **(v1.0.167)**
 
 #### Bug Fixes

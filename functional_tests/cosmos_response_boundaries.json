@@ -27151,10 +27151,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27172,10 +27172,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27193,10 +27193,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27219,10 +27219,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27240,10 +27240,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore._delete_analysis_controls: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "WorkflowResultStore._delete_analysis_controls: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27259,10 +27259,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27280,10 +27280,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore._delete_records: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "WorkflowResultStore._delete_records: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27299,10 +27299,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27320,10 +27320,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27341,10 +27341,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27378,10 +27378,10 @@
             "response": "returned"
           }
         ],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27410,10 +27410,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27436,10 +27436,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.cancel_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "WorkflowResultStore.cancel_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27466,10 +27466,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.delete_run_results: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "WorkflowResultStore.delete_run_results: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27490,10 +27490,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.fence_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "WorkflowResultStore.fence_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27509,10 +27509,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.rollover_orchestration_result_guard: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "WorkflowResultStore.rollover_orchestration_result_guard: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27528,10 +27528,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4a77d840efca07983b20803087aa18e3f0be018225d9b718f1a186fd237d2f79"
+        "module_sha256": "2630ab8140555296e91efafa862ff40ab3feeee90f493dacd9c0ddc2e30e9fb5"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Runtime-only logging is injected after configuration bootstrap; quota reads remain Mapping-compatible and no client/callback enters a stored document. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Runtime-only logging is injected after configuration bootstrap; quota reads remain Mapping-compatible and no client/callback enters a stored document. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_analysis_result_store.py",
