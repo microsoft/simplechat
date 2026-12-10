@@ -51,7 +51,7 @@ SETTINGS_FILE = APP_ROOT / "functions_settings.py"
 ASSIGNMENT_IDS_FILE = APP_ROOT / "functions_group_assignment_ids.py"
 POLICY_FILE = APP_ROOT / "functions_group_workflow_policy.py"
 
-for candidate in (ROOT, ROOT / "ui_tests", ROOT / "ui_tests" / "fixtures"):
+for candidate in (APP_ROOT, ROOT, ROOT / "ui_tests", ROOT / "ui_tests" / "fixtures"):
     if str(candidate) not in sys.path:
         sys.path.insert(0, str(candidate))
 
@@ -103,13 +103,19 @@ def _module_constant(source_file, name):
 def _nodes(source_file, names):
     tree = ast.parse(Path(source_file).read_text(encoding="utf-8"), filename=str(source_file))
     found = {}
+    imports = [
+        node for node in tree.body
+        if isinstance(node, ast.Import) and any(
+            alias.name == "functions_workspace_membership" for alias in node.names
+        )
+    ]
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in names and node.name not in found:
             node.decorator_list = []
             found[node.name] = node
     missing = set(names) - set(found)
     assert not missing, f"Missing definitions in {source_file.name}: {sorted(missing)}"
-    return [found[name] for name in names]
+    return [*imports, *(found[name] for name in names)]
 
 
 def _compile_into(source_file, names, namespace):

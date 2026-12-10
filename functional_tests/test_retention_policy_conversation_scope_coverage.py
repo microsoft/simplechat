@@ -27,6 +27,9 @@ RETENTION_FILE = os.path.join(APP_ROOT, 'functions_retention_policy.py')
 COLLABORATION_FILE = os.path.join(APP_ROOT, 'functions_collaboration.py')
 GROUP_FILE = os.path.join(APP_ROOT, 'functions_group.py')
 
+if APP_ROOT not in sys.path:
+    sys.path.insert(0, APP_ROOT)
+
 
 class FakeCosmosResourceNotFoundError(Exception):
     """Minimal Cosmos not-found exception for isolated behavior tests."""
@@ -117,6 +120,11 @@ def load_source_members(path, function_names, assignment_names=None, namespace=N
     selected_nodes = []
     assignment_names = set(assignment_names or [])
     for node in tree.body:
+        if isinstance(node, ast.Import) and any(
+            alias.name == 'functions_workspace_membership' for alias in node.names
+        ):
+            selected_nodes.append(node)
+            continue
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if node.name in function_names:
                 selected_nodes.append(node)

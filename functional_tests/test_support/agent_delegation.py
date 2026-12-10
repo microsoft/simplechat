@@ -235,6 +235,10 @@ def execute_functions(filename, names, namespace, *, blueprint=None):
     for node in tree.body:
         if isinstance(node, ast.ImportFrom) and node.module == "document_metadata_identity":
             selected.append(node)
+        elif isinstance(node, ast.Import) and any(
+            alias.name == "functions_workspace_membership" for alias in node.names
+        ):
+            selected.append(node)
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in names:
             selected.append(node)
             found.add(node.name)
