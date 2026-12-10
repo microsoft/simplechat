@@ -419,16 +419,18 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
 **Security**: yes. **Size**: M.
 
 - **Spec:** Access rule → Finding a person's workspaces; Sync engine → Index repair.
-- **Files:** `functions_workspace_membership.py`; `functions_group.py` (`get_user_groups`, `search_groups`); `functions_group_directory.py` (the `mine` view); `route_backend_control_center.py` (user details); tests.
+- **Files:** `functions_workspace_membership.py`; `functions_group.py` (`get_user_groups`, `search_groups`); `functions_group_directory.py` (the caller's membership in every view) and its feature doc, `docs/explanation/features/GROUP_DIRECTORY_APIS.md`; `route_backend_control_center.py` (user details); tests.
 - **Steps:**
   1. Implement `list_user_workspace_ids(user_id)`, confirming every candidate with `resolve_workspace_access`.
   2. For candidates that fail, delete stale index records as the spec's Index repair section describes.
+  3. In `functions_group_directory.py`, call `list_user_workspace_ids` once per listing. A returned group where the caller has no stored role is `member` with `userRole` `User` in every view, as the spec's Finding a person's workspaces section describes. The directory's query stays byte-identical.
 - **Tests:**
   - Membership found only through the index is listed.
   - A stale index record is dropped and deleted.
   - A pending person's index record is dropped from the result but kept, because the list record exists.
   - Excluded people aren't listed.
   - With no index records, results are identical to today's.
+  - In the group directory, an approved synced member sees the group as `member` with `userRole` `User` in `all` and `mine`, doesn't see it in `discover`, and gets `hasLogo` when a logo is stored. A synced person still awaiting approval sees `none`.
 
 ### WP 3.3: Member sources and counts
 
@@ -979,3 +981,12 @@ az rest --method POST --url "<graph>/v1.0/servicePrincipals/<principal object ID
 
 - **Managed identity:** the principal object ID comes from `az identity show -g <resource group> -n <name> --query principalId -o tsv`.
 - **App registration:** it comes from `az ad sp show --id <application ID> --query id -o tsv`. Granting admin consent in the Azure portal works too.
+
+## Work package log
+
+Oversight records each WP when it merges into `feature/entra-group-membership-sync`, with anything a later WP needs to know.
+
+| WP | Pull request | Version | Merged | Notes |
+|---|---|---|---|---|
+| 1.1 | #2158 | 1.0.148 | December 9 | Re-reviewed the 10 Cosmos owners in `functions_group.py`. The first CI selection run found 38 test files that run `functions_group.py` functions in their own namespace and failed with `NameError`; the loader fix and the Phase 1 harness rule came from this. Final selection: 1,311 of 1,321 files passed. Nine of the other ten also fail at the base commit, and the tenth timed out under load and passed alone. |
+| 1.2 | #2169 | 1.0.149 | In review | `list_group_directory` moved from the source-review baseline to owner-runtime evidence. The directory's query returns only the caller's stored entries, so it can't see synced access; WP 3.2 now covers its `all` and `discover` views as well as `mine`. |

@@ -396,6 +396,8 @@ Every "my workspaces" path MUST use this function:
 
 Anything built on those paths inherits the change, including `get_user_governance_group_ids`.
 
+The group directory MUST also report the caller's membership from this function in its `all` and `discover` views, because its query returns only the caller's stored entries and can't see synced access. A group the function returns where the caller holds no stored role is `member`, with `userRole` `User`: `mine` lists it, `discover` doesn't, and `hasLogo` follows. Stored roles and pending join requests are reported as today.
+
 ## Sync engine
 
 ### Scheduling and locks
