@@ -22361,7 +22361,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "83b49c50d6d6cbc38b78961262b16dff355c43798997fd20a1428504dc9c4e85"
+        "module_sha256": "577deda96b1f82bf0409bcc11429e54b41df46a6332560e71c6a82092bd08d50"
       },
       "classification": "sdk-compatible",
       "contract": "Enabled global-agent discovery materializes plain cross-partition query rows; nested catalog shape checks do not consume a point wrapper.",
@@ -22382,7 +22382,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "83b49c50d6d6cbc38b78961262b16dff355c43798997fd20a1428504dc9c4e85"
+        "module_sha256": "577deda96b1f82bf0409bcc11429e54b41df46a6332560e71c6a82092bd08d50"
       },
       "classification": "sdk-compatible",
       "contract": "Projected personal-agent query rows are plain dictionaries materialized into a list in the user partition; no point document reaches the planning catalog.",
@@ -22403,7 +22403,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "83b49c50d6d6cbc38b78961262b16dff355c43798997fd20a1428504dc9c4e85"
+        "module_sha256": "577deda96b1f82bf0409bcc11429e54b41df46a6332560e71c6a82092bd08d50"
       },
       "classification": "sdk-compatible",
       "contract": "The explicit workflow-id selection returns a list of plain query rows from the user partition, or an empty list before storage for an empty selection. Review 1.0.97: only the docstring changed, which now names its second reader, existing_workflow_reports; the query, its partition and the rows it returns are unchanged, and that reader reads the same plain rows (it keeps those whose user_id matches and that are not being deleted).",
@@ -22414,7 +22414,7 @@
     },
     "application/single_app/functions_orchestration_workflow_context.py::_read_workflows": {
       "boundary": {
-        "sha256": "b352f70af4c3ae5845d5fc6fd8ebfa464b915520b149a6ac0652ce61fdbe31a7",
+        "sha256": "a8029c8fa75201abf33683fdd2c7015d3432b22c6ea9726a1be033ea2753886c",
         "points": [],
         "queries": [
           {
@@ -22424,10 +22424,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "83b49c50d6d6cbc38b78961262b16dff355c43798997fd20a1428504dc9c4e85"
+        "module_sha256": "577deda96b1f82bf0409bcc11429e54b41df46a6332560e71c6a82092bd08d50"
       },
       "classification": "sdk-compatible",
-      "contract": "The bounded personal-workflow catalog is a list of plain projected query rows in the user partition, not a point-response normalization boundary.",
+      "contract": "The bounded personal-workflow catalog is a list of plain projected query rows in the user partition, not a point-response normalization boundary. Review 1.0.156: the query is now WORKFLOW_CATALOG_QUERY, written from WORKFLOW_CATALOG_COLUMNS, and adds two projected array columns (the reference inputs' document ids and the tasks' document actions, each an ARRAY subquery); it is still one TOP-bounded query in the user partition, its rows are still plain dictionaries materialized into a list, and the catalog keeps only the named columns of each row.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_v2_public_source_owner_sdk.py::test_workflow_context_owner_reads_plain_partitioned_query_rows"
