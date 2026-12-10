@@ -1163,7 +1163,7 @@ def _closer_look(candidate, place, error=None, *, again=False, before=None):
     """A closer look at the place a finding names, or None when there is nothing to show.
 
     A finding its author has been given before, and one that names a rule and holds nothing
-    to act on, go back with more (from 1.0.152): the part of the program the finding is about
+    to act on, go back with more (from 1.0.161): the part of the program the finding is about
     as its author wrote it, what the schema allows there, and for a row the data refused, how
     each column the field reads is read. A finding given before (``again``) also says whether
     that part changed since. ``place`` is the finding whose place is shown: the finding itself,
@@ -1627,7 +1627,7 @@ def _established_program_figures(program, datasets, limits, cancel_requested, co
     run here on the same tables the step's own program reads, so the figures are the earlier
     definition applied to today's data, never a number remembered from an earlier day. They
     are given to the step's author with the program, and every result of the step is checked
-    against them (from 1.0.152). Nothing else it produces is kept. A program the data now
+    against them (from 1.0.161). Nothing else it produces is kept. A program the data now
     refuses, or one that runs too long, publishes no figure, which is recorded. A run the
     person stopped stops here too.
     """
@@ -1989,7 +1989,7 @@ def _declares_rule(rule_fields_gap, name):
     )
 
 
-# Kept with a refused statement made about a program that ran (from 1.0.152): its result is
+# Kept with a refused statement made about a program that ran (from 1.0.161): its result is
 # still its author's to keep.
 PROGRAM_RAN = "program_ran"
 
@@ -2019,7 +2019,7 @@ def _rule_a_program_states(reply, program):
     ``rules_not_defined``, with every field it names written by the output and free to hold no
     value, is already everything the statement says. The name is compared as written.
 
-    From 1.0.152. In run 21 a program that stated its rule this way ran four times in one
+    From 1.0.161. In run 21 a program that stated its rule this way ran four times in one
     attempt, and each time its author answered the result with the same rule (TRE-14 t1). The
     statement was refused as one a program can state, which this program did, until the same
     refusal came back and the step ended with no result.
@@ -2117,7 +2117,7 @@ def _judge_author_statement(
         # stand when it is made again: the refusal is returned with what the author's last
         # program lacks to state the rule. A rule the preparation holds as a column is refuted
         # too (TRE-14 stated "source_rule", a column whose values it had not been shown). What
-        # stood until 1.0.152 was another rule, after the author was given the program part.
+        # stood until 1.0.161 was another rule, after the author was given the program part.
         # Each refusal costs a call, so the step's call budget, and the rule on a finding given
         # before, bound how often it is made.
         #
@@ -2127,7 +2127,7 @@ def _judge_author_statement(
         # finding, and stated the declared rule five to seventeen times: each refusal told it
         # only that the rule was declarable, which its program already did.
         #
-        # From 1.0.152 whether a rule statement stands is decided by what its author holds, not
+        # From 1.0.161 whether a rule statement stands is decided by what its author holds, not
         # by the name it gives the rule. A program is where a rule the sources do not define is
         # stated, so an author that holds a program is answered with that program: what it
         # lacks to state the rule, and the finding it was returned for or that it ran. Only an
@@ -2271,7 +2271,7 @@ def _prior_attempt_correction(context, store, step):
 
 
 # What a finding repeats of its author's own words. They are not something the server found, so
-# they are no part of what makes a finding the same one again (from 1.0.152). In run 21 an
+# they are no part of what makes a finding the same one again (from 1.0.161). In run 21 an
 # author stated one rule ten times and was given one refusal ten times: each counted as new,
 # because it quoted the reason back and the reason was worded differently (TRE-14 t3).
 _AUTHOR_WORDS = ("author_reason",)
@@ -2392,7 +2392,7 @@ def _log_program_returned(context, step, correction, state, *, given=None, new=N
             "pass_finding_count": 1 + len(correction.get("also") or ()),
             **({"finding_new": new} if isinstance(new, bool) else {}),
             # Whether the finding went back with a closer look at the place it names, and
-            # whether that was because its author had been given it before (from 1.0.152).
+            # whether that was because its author had been given it before (from 1.0.161).
             "closer_look_given": isinstance((correction.get("feedback") or {}).get(CLOSER_LOOK), dict),
             "finding_given_before": ((correction.get("feedback") or {}).get(CLOSER_LOOK) or {}).get(
                 "given_before",
@@ -2816,7 +2816,7 @@ def _execute_prepared_relational(
 
             A finding its author has been given, and one that holds nothing to act on, is
             entered with a closer look at the place it names in ``candidate``, the program it
-            is about (from 1.0.152). The author is then asked again unless that same closer
+            is about (from 1.0.161). The author is then asked again unless that same closer
             look has been given too: the part came back as it was, and there is no more to
             show. ``before`` is the program the author held when it wrote ``candidate``.
             """
@@ -2934,7 +2934,7 @@ def _execute_prepared_relational(
                         # returns another, which is checked and run as any program is.
                         kept = program == {"result_accepted": True}
                         # A rule the program that ran already states fully, stated again in
-                        # reply to its result, keeps the result too (from 1.0.152): the program
+                        # reply to its result, keeps the result too (from 1.0.161): the program
                         # says everything the statement does.
                         restated = None if kept else _rule_a_program_states(program, correction["program"])
                         if kept or restated:
@@ -3102,7 +3102,7 @@ def _execute_prepared_relational(
                         # check and run, so it stands, as it does when no call is left to ask
                         # with. A good result is never lost to the call that reads it. That
                         # holds after a statement about the result was refused too (from
-                        # 1.0.152): the refusal changed nothing about the result.
+                        # 1.0.161): the refusal changed nothing about the result.
                         program = deepcopy(correction["program"])
                         exchange.ledger.append(
                             "step", "program_author", "observation", code=RESULT_REVIEW,
@@ -3265,7 +3265,7 @@ def _execute_prepared_relational(
                     )
                     raise
                 # A figure an earlier question published keeps its value under its name
-                # (from 1.0.152). A result that changes one is a finding for its author.
+                # (from 1.0.161). A result that changes one is a finding for its author.
                 changed = established_figure_changes(program, calculated)
                 if changed is not None:
                     raise changed

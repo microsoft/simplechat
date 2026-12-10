@@ -693,7 +693,7 @@ def _stated_deterministic(value):
     requires an expression for every field. A field written with a null expression therefore
     holds no value, as one written ``{"value": null}`` does. The shared transformation grammar
     reads a field with neither a mode nor an expression as one a model writes, so the mode is
-    stated here before that grammar reads the field (from 1.0.152).
+    stated here before that grammar reads the field (from 1.0.161).
 
     In run 21 one program left two fields of a project step without a value this way (TRE-14).
     It was returned four times as ``relational_expression_invalid`` with a step number and no
@@ -730,7 +730,7 @@ def _precise_spec(value, columns=None, **detail):
         ) from exc
     left_to_a_model = get_tabular_transformation_model_fields(normalized)
     if normalized.get("version") != "tabular-transform-v2" or left_to_a_model:
-        # Which fields, and how a field holds no value (from 1.0.152). This was the one finding
+        # Which fields, and how a field holds no value (from 1.0.161). This was the one finding
         # of the program author that named a rule and nothing else.
         raise TabularRelationalError("relational_expression_invalid", detail=detail, feedback={
             "rule_broken": NOT_DETERMINISTIC_RULE,
@@ -3896,7 +3896,7 @@ def relational_program_findings(value, document_ids=None, headers=None, *, allow
     return findings
 
 
-# A closer look at the place a finding names (from 1.0.152). A part of a program is shown
+# A closer look at the place a finding names (from 1.0.161). A part of a program is shown
 # whole or not at all: a step cut in the middle would be another program.
 CLOSER_LOOK_PART_CHARS = 6000
 CLOSER_LOOK_SCHEMA_PROBLEMS = 3
@@ -4044,7 +4044,7 @@ def relational_closer_look(program, *, check=None, step_index=None, location=Non
 
 
 def _operand_readings(error, table):
-    """Note on an evaluation failure how each column its field reads is read (from 1.0.152).
+    """Note on an evaluation failure how each column its field reads is read (from 1.0.161).
 
     The finding says which field could not be evaluated and the kind of value it met in one
     row. Kept beside it, for the closer look, is what the whole input holds in each column
@@ -4140,7 +4140,7 @@ def relational_established_figure_changes(program, calculated, established):
     program in this turn's names and the figures it publishes on these sources now.
 
     A figure this result writes under a name an established result also publishes holds the
-    same value, or it is a finding for its author (from 1.0.152). A figure that equals any
+    same value, or it is a finding for its author (from 1.0.161). A figure that equals any
     established publication of its name is kept. The finding states both values and each step
     the figure derives from that both programs name and define differently, with the two
     definitions, so its author sees what changed the figure.

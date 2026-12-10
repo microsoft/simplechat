@@ -1,10 +1,10 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 1.0.152
+Version: 1.0.161
 Implemented in: 0.261.437; 0.261.446
 A finding given before goes back with a closer look; a rule its program states keeps a reviewed
-result; a rule stands only for an author with no program; a published figure keeps its value, in: 1.0.152
+result; a rule stands only for an author with no program; a published figure keeps its value, in: 1.0.161
 A statement that stands names an operation the schema lacks (pivot is one from 1.0.55) in: 1.0.55
 A missing rule stated again after it was refuted is refused with its program's gap in: 1.0.88
 Schema finding returned to the authoring model with its location added in: 0.261.495
@@ -258,7 +258,7 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         # states fully is answered with the finding that program was returned for; a next
         # attempt starts from that program and finding, not from the refused statement.
         "rule_after_program_finding", "prior_attempt_refused_after_program",
-        # 1.0.152 (run 21, TRE-14 and TRE-09): a finding given before goes back once more with
+        # 1.0.161 (run 21, TRE-14 and TRE-09): a finding given before goes back once more with
         # a closer look at the place it names; a field written with a null expression holds no
         # value; a rule the program that ran already states keeps its result; a rule stated at
         # a result that does not state it is refused, and the result is still its author's to
@@ -266,7 +266,7 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         # earlier question published keeps its value.
         "repeat_then_corrected", "null_expression", "rule_restated_at_review",
         "rule_at_review_then_accepted", "rule_other_name_with_program", "established_figure_changed",
-        # 1.0.152: a finding that names a rule and holds nothing to act on is given with its
+        # 1.0.161: a finding that names a rule and holds nothing to act on is given with its
         # closer look the first time, and so are the first few others of its pass.
         "finding_without_detail",
     ],
@@ -529,7 +529,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             if mutation == "rule_other_name_with_program":
                 # TRE-14 t1 a3: the rule is stated (call 1) and declared in a program that has
                 # a column to correct (call 2). The author then states a rule under another
-                # name (call 3), which stood until 1.0.152, and corrects its program (call 4).
+                # name (call 3), which stood until 1.0.161, and corrects its program (call 4).
                 if len(calls) in (1, 3):
                     return json.dumps({"cannot_be_written": {
                         **threshold, **({"name": "exception taxonomy"} if len(calls) == 3 else {}),
@@ -922,7 +922,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 assert result["failure"].get("calculation_revisable") is not True
             elif mutation == "rule_restated_at_review":
                 # TRE-14 t1: the program stated the rule and ran, and its author answered the
-                # result with that rule. Until 1.0.152 that was refused as a rule a program can
+                # result with that rule. Until 1.0.161 that was refused as a rule a program can
                 # state, which this one did, and the step ended with no result. The reply now
                 # keeps the result: it is not judged as a statement and costs no further call.
                 assert result["status"] == "completed", json.dumps(
@@ -982,7 +982,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 assert "State this rule in that program's rules_not_defined" in feedback["what_blocks_the_last_program"]
                 assert prompts[3]["rejected_program"]["steps"][0]["on"][0]["right"] == "catalog.missing"
             else:
-                # 1.0.152: an author that holds no program, told once what a program can do, is
+                # 1.0.161: an author that holds no program, told once what a program can do, is
                 # taken at its word when it states the rule again, under the same name as under
                 # another. Until then the same name was refused for as long as the reason was
                 # worded differently (ten times in TRE-14 t3) and ended as a program fault.
@@ -1047,7 +1047,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert len(commits(runtime)) == initial_commits
             return
         if mutation in ("correction_exhausted", "evaluation_exhausted"):
-            # 0.261.500: the same finding a second time ended the step. From 1.0.152 it goes back
+            # 0.261.500: the same finding a second time ended the step. From 1.0.161 it goes back
             # once more, with a closer look at the place it names. The same closer look again
             # says the part came back as it was: nothing new, and the step ends there.
             assert result["status"] == "failed", result
@@ -1094,7 +1094,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             return
         if mutation == "repeat_then_corrected":
             # TRE-14 t1 and FDA-06 t1: the finding came back, and with the closer look the
-            # author corrected the part. Until 1.0.152 the second finding ended the step.
+            # author corrected the part. Until 1.0.161 the second finding ended the step.
             assert result["status"] == "completed", result
             assert len(calls) == 3 and len(reviews) == 1
             returned = [item for item in failures if "finding_new" in (item or {})]
@@ -1208,7 +1208,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
         if mutation == "prior_attempt_repeated":
             # The previous attempt ended on this finding and the author was given it. Meeting
             # it again on the first call is a repeat. The record here was saved without a
-            # closer look, as one from before 1.0.152 is, so the finding goes back with one
+            # closer look, as one from before 1.0.161 is, so the finding goes back with one
             # once; the same closer look again ends the attempt, on two calls, not all.
             assert result["status"] == "failed", result
             assert len(calls) == 2

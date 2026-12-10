@@ -76,6 +76,7 @@ from functions_orchestration_registry import (
     resolve_available_capabilities,
 )
 from functions_orchestration_schema import (
+    LEGACY_PLAN_CODE,
     PLAN_BUDGET_EXCEEDED_CODE,
     WORKFLOW_BLUEPRINT_INVALID_CODE,
     WORKFLOW_HANDOFF_INVALID_CODE,
@@ -134,26 +135,65 @@ WORKFLOW_RUN_REPAIR_CODES = frozenset({WORKFLOW_RUN_INVALID_CODE})
 # round is dropped with its reason, and the rest of the plan still answers.
 WORKFLOW_RESULTS_REPAIR_CODES = frozenset({WORKFLOW_RESULTS_INVALID_CODE})
 # A workflow_handoff step gets the same correction round; one that still fails is dropped with its
-# reason, and the rest of the plan still runs. Its codes, and the budget code, are repairable only
-# while hand-off is offered, so REPAIRABLE_PLAN_CODES does not list them.
+# reason, and the rest of the plan still runs.
 WORKFLOW_HANDOFF_REPAIR_CODES = frozenset({WORKFLOW_HANDOFF_INVALID_CODE})
-HANDOFF_REPAIRABLE_PLAN_CODES = frozenset({*WORKFLOW_HANDOFF_REPAIR_CODES, PLAN_BUDGET_EXCEEDED_CODE})
-# A workflow proposal, run or results step whose check could not run is dropped at once: no
-# correction can fix it.
+# A workflow proposal, run, results or hand-off step whose check could not run is dropped at
+# once: no correction can fix it.
 WORKFLOW_CONTEXT_UNAVAILABLE_RULE = 'workflow_context_unavailable'
+# The step-contract codes, which are told with their rule and content-free diagnostics.
 DRAFT_CONTRACT_REPAIR_CODES = frozenset({
     'plan_structure_invalid', 'plan_arguments_invalid', 'plan_outputs_invalid', 'plan_inputs_invalid',
     'result_kind_incompatible', 'result_output_missing', 'result_producer_missing',
     'result_binding_cycle', 'result_duplicate_binding', 'result_duplicate_dependency',
     'result_duplicate_step', 'result_producer_disabled',
 })
-REPAIRABLE_PLAN_CODES = frozenset({
-    'deliverables_invalid', 'source_kind_invalid', 'source_binding_required',
-    'analysis_options_invalid', 'selected_requirements_missing',
-    'conversation_retrieval_conflict', 'result_step_limit', *WORKFLOW_REPAIR_CODES,
-    *WORKFLOW_RUN_REPAIR_CODES, *WORKFLOW_RESULTS_REPAIR_CODES,
-    *DRAFT_CONTRACT_REPAIR_CODES,
-})
+# Every refusal of the planner's own reply goes back to the planner (from 1.0.158). It is told
+# what the server refused and answers the same request again, while what it is told is new to
+# it and within PLAN_REPAIR_ATTEMPTS. Until then a refusal went back only when its code was on
+# an allow list, and a refusal the list did not hold ended the turn with no answer. Runs 19,
+# 20 and 21 each lost a turn that way, each to a different refusal (run 21, USFS-03: an action
+# step with a document read purpose and no documents, refused once as source_binding_invalid
+# and never returned to the planner, because the list held that refusal's rule as a code).
+#
+# The exceptions are the refusals below, and the list is closed. A refusal belongs on it only
+# when no reply the planner could write would pass, because what was refused is not in the
+# plan. Each entry is (code, rule) and says why. A refusal that is not listed is correctable,
+# including one a check added later raises.
+#
+# No authorization refusal is listed. A document, agent, action or capability the request does
+# not offer is a name the plan chose: the planner is told which, and the corrected plan is
+# checked against the same authorized sets, so a correction never widens what a plan may reach.
+UNCORRECTABLE_PLAN_REFUSALS = {
+    # The server could not load this request's workflow catalog, so the step's check did not
+    # run. Nothing the plan says caused that. The step is dropped at once, the rest of the plan
+    # runs, and the reply says the workflow was not prepared.
+    (WORKFLOW_BLUEPRINT_INVALID_CODE, WORKFLOW_CONTEXT_UNAVAILABLE_RULE): 'workflow_context_unavailable',
+    (WORKFLOW_RUN_INVALID_CODE, WORKFLOW_CONTEXT_UNAVAILABLE_RULE): 'workflow_context_unavailable',
+    (WORKFLOW_RESULTS_INVALID_CODE, WORKFLOW_CONTEXT_UNAVAILABLE_RULE): 'workflow_context_unavailable',
+    (WORKFLOW_HANDOFF_INVALID_CODE, WORKFLOW_CONTEXT_UNAVAILABLE_RULE): 'workflow_context_unavailable',
+    # The kinds of this request's documents are the server's own record. When the record is
+    # not there, every plan is refused the same way.
+    ('source_metadata_invalid', None): 'source_context_unavailable',
+    # The plan contract is the one the server admitted the request with: normalize_plan writes
+    # it into the plan before the check reads it. No reply changes it.
+    ('plan_version_unsupported', None): 'server_plan_contract',
+    (LEGACY_PLAN_CODE, None): 'server_plan_contract',
+    # The question is about a source set an earlier turn read and this turn did not select.
+    # The route restores that set and plans again, so the question is not the planner's to
+    # withdraw.
+    ('referenced_source_set_requires_restore', None): 'server_restores_sources',
+}
+
+
+def plan_refusal_correctable(code, rule=None):
+    """Whether a refusal of the planner's own reply goes back to the planner.
+
+    Every refusal does, except the closed list in ``UNCORRECTABLE_PLAN_REFUSALS``. ``code`` and
+    ``rule`` are the refusal's own, as the validator raised them.
+    """
+    return (code, rule) not in UNCORRECTABLE_PLAN_REFUSALS
+
+
 PLAN_CONTRACT_FAILURE_MESSAGE = (
     'The plan could not connect its steps or validate their inputs and outputs. '
     'Your request and selected sources are unchanged. Please retry.'
@@ -1683,14 +1723,17 @@ def describe_planner_model(planner_model, deployment):
         **({'reasoning_effort': effort} if isinstance(effort, str) and effort else {}),
     }
 
-def plan_repair_message(error, *, handoff_present=False):
+def plan_repair_message(error, *, handoff_present=False, handoff_offered=True):
     """The planner-facing correction request after the server rejected a plan.
 
     ``handoff_present`` says the rejected plan holds an enabled workflow_handoff step, so an answer
-    the plan was told to write is steered away from the handed-off part. When the error carries
-    model-only ``feedback``, the names it lists are appended so the planner is told what was wrong.
+    the plan was told to write is steered away from the handed-off part. ``handoff_offered`` says
+    the request offers hand-off: a plan over a budget is told to hand the work off only then (from
+    1.0.158, when a budget refusal goes back to the planner whether or not hand-off is offered).
+    When the error carries model-only ``feedback``, the names it lists are appended so the planner
+    is told what was wrong.
     """
-    message = _plan_repair_guidance(error, handoff_present=handoff_present)
+    message = _plan_repair_guidance(error, handoff_present=handoff_present, handoff_offered=handoff_offered)
     feedback = getattr(error, 'feedback', None)
     if feedback:
         message += (
@@ -1700,7 +1743,7 @@ def plan_repair_message(error, *, handoff_present=False):
     return message
 
 
-def _plan_repair_guidance(error, *, handoff_present=False):
+def _plan_repair_guidance(error, *, handoff_present=False, handoff_offered=True):
     if error.code == 'analysis_options_invalid':
         return (
             f'The server rejected the Analyze options ({error.rule}). '
@@ -1823,9 +1866,13 @@ def _plan_repair_guidance(error, *, handoff_present=False):
     if getattr(error, 'code', None) == PLAN_BUDGET_EXCEEDED_CODE:
         return (
             f'The server rejected that plan: {error}\n'
-            'Reduce the plan to fit the Plan limits, or, when the work cannot fit them, hand it off with '
-            'one workflow_handoff step instead of the steps that do not fit.\n'
-            'Return the complete corrected plan as one JSON object for the same request.'
+            + (
+                'Reduce the plan to fit the Plan limits, or, when the work cannot fit them, hand it off with '
+                'one workflow_handoff step instead of the steps that do not fit.\n'
+                if handoff_offered else
+                'Reduce the plan to fit the Plan limits. Hand-off is not available for this request.\n'
+            )
+            + 'Return the complete corrected plan as one JSON object for the same request.'
         )
     if (getattr(error, 'code', None), getattr(error, 'rule', None)) == (
         'source_unavailable', 'document_authorization_required',
@@ -1962,26 +2009,6 @@ def _workflow_planning_for(request_context, available_ids=()):
         if handoff is not None:
             projection = {**(projection or {}), 'handoff': handoff}
     return (planning if projection is not None else {}), projection
-
-
-def _can_repair_document_action_reference(error, proposal, actions):
-    """A rejected document Gather reference can be corrected before any action executes."""
-    if error.code != 'capability_unavailable' or error.rule != 'action_unavailable':
-        return False
-    if not any(is_document_search_action(action) for action in actions):
-        return False
-    available = {action.get('action_ref') for action in actions}
-    rejected = [
-        step.get('arguments') or {} for step in proposal.get('steps') or []
-        if isinstance(step, dict) and step.get('enabled', True)
-        and step.get('capability_id') == 'action_invoke'
-        and isinstance(step.get('arguments'), dict)
-        and step['arguments'].get('action_ref') not in available
-    ]
-    return bool(rejected) and all(
-        arguments.get('document_ids') and arguments.get('execution_intent') in (None, 'gather')
-        for arguments in rejected
-    )
 
 
 def _with_analysis_semantics(raw, edit_context=None):
@@ -2282,9 +2309,17 @@ def plan_request(
         """Enter what the planner would be told in the ledger. Returns whether it is asked again.
 
         It is asked again only for something it has not been told before, and never past
-        ``PLAN_REPAIR_ATTEMPTS`` corrections.
+        ``PLAN_REPAIR_ATTEMPTS`` corrections. Every refusal is one the planner can correct
+        except those ``UNCORRECTABLE_PLAN_REFUSALS`` names, which the ledger records as not
+        correctable (from 1.0.158).
         """
-        return exchange.told(finding, code=code, rule=rule)
+        return exchange.told(
+            finding, code=code, rule=rule, correctable=plan_refusal_correctable(code, rule),
+        )
+
+    def _repair_message(error, handoff_present=False):
+        """What the planner is told about a refused plan, with this request's hand-off offer."""
+        return plan_repair_message(error, handoff_present=handoff_present, handoff_offered=handoff_offered)
 
     def _ended(outcome, code=None, rule=None):
         exchange.ledger.append(
@@ -2543,7 +2578,7 @@ def plan_request(
         return [
             *messages,
             {'role': 'assistant', 'content': reply},
-            {'role': 'user', 'content': plan_repair_message(error, handoff_present=handoff_present)},
+            {'role': 'user', 'content': _repair_message(error, handoff_present)},
         ]
 
     def _protocol_correction_messages(reason, guidance, stage, attempt, reply):
@@ -2878,10 +2913,6 @@ def plan_request(
                         'selected_source_count': len(context.get('selected_sources') or []),
                     },
                 )
-                if exc.reason == 'referenced_source_set_requires_restore':
-                    return _failure(
-                        exc.reason, exc, stage='plan_clarification', attempt=attempt,
-                    )
                 guidance = (
                     f'Validation reason: {exc.reason}. Correct the response for the unchanged '
                     'request using the verified selected_sources above. Include typed '
@@ -2890,6 +2921,8 @@ def plan_request(
                     + WHICH_ITEM_CORRECTIONS.get(exc.reason, '')
                     + SELECTION_QUESTION_CORRECTIONS.get(exc.reason, '')
                 )
+                # A question about an earlier turn's source set is not the planner's to
+                # correct: UNCORRECTABLE_PLAN_REFUSALS names it, and the route restores the set.
                 if not _correctable(guidance, exc.reason):
                     return _failure(exc.reason, exc, stage='plan_clarification', attempt=attempt)
                 refusals.append((exc.reason, None))
@@ -2938,17 +2971,26 @@ def plan_request(
                 continue
 
         if kind == 'elicitation':
+            # A question where none may be asked is the planner's own reply, and a plan
+            # corrects it. It goes back like any other refusal (from 1.0.158). Until then it
+            # went back only after an earlier question of this request had been discarded; a
+            # request that allows no question ended at the first one.
             guidance = (
                 'The rejected clarification is still not an executable plan. Use the remaining '
                 'shared correction allowance to return the complete plan for the unchanged request, '
                 'authorized sources and requested deliverables, not another elicitation. '
                 'Do not invent choices, missing facts or source access.'
+            ) if elicitation_plan_correction else (
+                'This request cannot be answered with a question: no elicitation is allowed for it. '
+                'Return the complete plan for the unchanged request, authorized sources and '
+                'requested deliverables, not an elicitation. '
+                'Do not invent choices, missing facts or source access.'
             )
-            if elicitation_plan_correction and _correctable(
-                guidance, 'plan_structure_invalid', 'elicitation_not_allowed',
-            ):
+            if _correctable(guidance, 'plan_structure_invalid', 'elicitation_not_allowed'):
                 log_event(
-                    '[ORCHESTRATION_PLANNER] Discarding an unrenderable question set.',
+                    '[ORCHESTRATION_PLANNER] Discarding an unrenderable question set.'
+                    if elicitation_plan_correction else
+                    '[ORCHESTRATION_PLANNER] Discarding a question where none may be asked.',
                     level=logging.WARNING, extra={
                         **correlation, 'stage': 'plan_clarification', 'attempt': attempt,
                         'validation_code': 'plan_structure_invalid', 'validation_rule': 'elicitation_not_allowed',
@@ -2999,33 +3041,18 @@ def plan_request(
             handoff_error = (
                 handoff_offered and workflow_planning is not None and exc.code in WORKFLOW_HANDOFF_REPAIR_CODES
             )
-            context_failed = (
-                (workflow_error or run_error or results_error or handoff_error)
-                and exc.rule == WORKFLOW_CONTEXT_UNAVAILABLE_RULE
-            )
-            repairable = (
-                exc.code in REPAIRABLE_PLAN_CODES
-                # A document ID outside this request's readable set is the planner's own
-                # choice of ID. It is told which, and the corrected plan is checked again.
-                or (exc.code, exc.rule) == ('source_unavailable', 'document_authorization_required')
-                # An earlier result the plan names that it was not offered is the same kind of
-                # choice (from 0.261.509): it is told the name and the results it was offered.
-                or (exc.code, exc.rule) == ('result_reference_untrusted', 'existing_result_unknown')
-                or _can_repair_document_action_reference(exc, current_proposal, actions)
-                or (handoff_offered and exc.code in HANDOFF_REPAIRABLE_PLAN_CODES)
-            ) and not context_failed
             handoff_present = False
-            if repairable and handoff_offered:
+            if handoff_offered and plan_refusal_correctable(exc.code, exc.rule):
                 # Loaded only when the request may hand work off.
                 from functions_orchestration_workflow_handoffs import plan_has_workflow_handoff
 
                 handoff_present = plan_has_workflow_handoff(pristine)
-            if repairable and _correctable(
-                plan_repair_message(exc, handoff_present=handoff_present), exc.code, exc.rule,
-            ):
+            if _correctable(_repair_message(exc, handoff_present), exc.code, exc.rule):
                 # A correction round: the planner sees exactly why the server refused the plan,
                 # such as a promised file no step renders, and answers the same request. It is
                 # asked while what it is told is new to it, PLAN_REPAIR_ATTEMPTS times at most.
+                # Every refusal of its plan comes here (from 1.0.158); the ones no reply can
+                # change are UNCORRECTABLE_PLAN_REFUSALS, and are not asked about.
                 messages = _correction_messages(
                     exc, 'plan_normalization', attempt, reply, handoff_present=handoff_present,
                 )
@@ -3246,15 +3273,21 @@ def plan_request(
                         break
                     # No call is left to ask with: the plan stands, and is checked as one that does.
                     continue
-                if exc.code == 'selected_requirements_missing' and _correctable(
-                    plan_repair_message(exc), exc.code, exc.rule,
-                ):
+                # Any refusal of the plan at this stage goes back, not only a selection the plan
+                # left out (from 1.0.158): the calculation rules checked here are the planner's
+                # own choices too.
+                if _correctable(_repair_message(exc), exc.code, exc.rule):
                     messages = _correction_messages(exc, 'selected_requirements', attempt, reply)
                     asked_again = True
                     break
                 return _failure(
                     'invalid_plan_or_missing_requirement', exc, stage='selected_requirements',
-                    message=SELECTED_REQUIREMENTS_FAILURE_MESSAGE, attempt=attempt,
+                    message=(
+                        SELECTED_REQUIREMENTS_FAILURE_MESSAGE if exc.code == 'selected_requirements_missing'
+                        else PLAN_CONTRACT_FAILURE_MESSAGE if exc.code in DRAFT_CONTRACT_REPAIR_CODES
+                        else None
+                    ),
+                    attempt=attempt,
                 )
             break
         if asked_again:

@@ -79,7 +79,7 @@ _CODE_FIELDS = ('code', 'rule', 'outcome', 'recovery', 'approval_mode')
 _COUNT_FIELDS = ('calls', 'reply_budget', 'attempt', 'round', 'round_limit', 'count', 'ceiling')
 # ``detail``: whether what an author was told held more than the rule it broke.
 # ``closer_look``: the finding went back with more of the place it names, because its author
-# had been given it before or it held nothing to act on (from 1.0.152).
+# had been given it before or it held nothing to act on (from 1.0.161).
 _FLAG_FIELDS = ('new', 'reused', 'detail', 'closer_look')
 _ARTIFACT_FIELDS = {'kind', 'digest', 'key'}
 _SYSTEM_FIELDS = ('_rid', '_self', '_etag', '_attachments', '_ts')
@@ -384,7 +384,7 @@ class TurnLedger:
             'repeated_finding_count': sum(1 for entry in told if entry.get('new') is False),
             'asked_again_count': sum(1 for entry in told if entry.get('outcome') == FINDING_ASKED_AGAIN),
             'ceiling_count': sum(1 for entry in told if entry.get('outcome') == FINDING_CEILING),
-            # Findings that went back with a closer look at the place they name (from 1.0.152).
+            # Findings that went back with a closer look at the place they name (from 1.0.161).
             'closer_look_count': sum(1 for entry in told if entry.get('closer_look') is True),
             # Findings that named a rule and held nothing to act on, and failed steps whose
             # author was never asked again: where the loop had nothing to work with.

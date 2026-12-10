@@ -4,12 +4,12 @@ title: "Calculate across selected files"
 description: "Match and calculate complete CSV or Excel records without confusing data with document layout."
 section: "Guides"
 audience: user
-version: "1.0.152"
+version: "1.0.161"
 ---
 
 Implemented in version: **0.261.437**, tracked in
 `application/single_app/config.py`. Follow-up figures and missing rules updated in
-version **1.0.152**.
+version **1.0.161**.
 
 ## Select the related data and name the relationship
 

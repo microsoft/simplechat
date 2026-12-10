@@ -1,7 +1,7 @@
 # A Calculation Author Gets a Closer Look, Keeps Its Results, and Keeps Published Figures
 
-Version: 1.0.152
-Fixed in: 1.0.152
+Version: 1.0.161
+Fixed in: 1.0.161
 
 Class 6 of the run 21 broad fixes (build 1.0.139). Three kinds of calculation failure, found
 in the saved turn ledgers of TRE-14 and TRE-09:
@@ -164,7 +164,7 @@ The author was told to keep shared figures the same, and it was not checked.
 | `functions_tabular_relational.py` | Field mode stated in `_precise_spec`; feedback for `relational_expression_invalid`; `relational_closer_look`; operand readings kept on an evaluation failure; `relational_result_figures` and `relational_established_figure_changes`; output evaluation split out as `_evaluate_output` |
 | `functions_orchestration_native_results.py` | Closer look in `given_finding`; what is kept of it in `_told`; `_finding_identity` leaves out the author's words; rule statements judged by what the author holds; a result kept after a rule its program states; established figures read once, given to the author and checked after each run |
 | `functions_orchestration_turn_ledger.py` | Entry flag `closer_look`; summary count `closer_look_count` |
-| `config.py` | `VERSION = "1.0.152"` |
+| `config.py` | `VERSION = "1.0.161"` |
 
 ### Telemetry
 

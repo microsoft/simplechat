@@ -1,6 +1,6 @@
 # Multi-file tabular calculations
 
-Version: **1.0.152**
+Version: **1.0.161**
 
 Implemented in version: **0.261.437**
 
@@ -20,7 +20,7 @@ correction loop that follows the author's progress were added in version:
 **0.261.500**.
 
 A closer look at a finding given before, rule statements judged by what the author holds,
-and figures kept across turns were added in version: **1.0.152**.
+and figures kept across turns were added in version: **1.0.161**.
 
 Application version tracking remains in `application/single_app/config.py`.
 
@@ -161,7 +161,7 @@ without a time is read as its midnight.
 **Correction.** A program its checks or its data refuse is returned to its
 author with what was wrong. The author is asked again while that finding is one
 it has not been given before, up to 24 calls within the turn's call budget. From
-1.0.152 a finding given before goes back once more with a closer look at the place
+1.0.161 a finding given before goes back once more with a closer look at the place
 it names (see "What the author is told and held to" below). A reply cut at its
 output limit is asked for again with twice the limit, up to the model's own.
 
@@ -300,7 +300,7 @@ change what a valid plan can calculate, and no limit is raised.
 
 ## What the author is told and held to
 
-Fixed/Implemented in version: **1.0.152**. See
+Fixed/Implemented in version: **1.0.161**. See
 [RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md](../fixes/RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md).
 
 **A field with no value.** Every field of a program is computed by its expression. A field

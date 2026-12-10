@@ -1,6 +1,6 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.132
+Version: 1.0.147
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
@@ -13,7 +13,8 @@ is asked with the results the step reads, a cell is named by its column and row,
 stated as not found in part is met by a stated gap); 1.0.96 (a page of the public web stands for
 a claim only when it states it of what the claim names, or a piece links the two); 1.0.132 (the
 server's own citation markers are found as the exact strings it built, each stated gap has a
-kind, and the turn's context is a piece of evidence)
+kind, and the turn's context is a piece of evidence); 1.0.147 (what a later step of the turn
+owns is judged when that step has run)
 
 ## Overview
 
@@ -162,8 +163,36 @@ run's record and the results the answer step reads, which are the run's own outp
 from 1.0.56 with the record alone). The record lists every step of the approved plan in order,
 with its state, what it reads (a result by the name of its piece, another step's output, or a
 result an earlier turn made) and the file a render step makes, whether or not it has run; and the
-files the run has made so far. Every other claim is asked with the evidence, which does not hold
-the run's record.
+files the run delivers with the answer. Every other claim is asked with the evidence, which does
+not hold the run's record.
+
+### What the turn delivers (from 1.0.147)
+
+The check runs when the answer step runs, and some of what it judges belongs to a step that runs
+afterwards. Each such judgment is typed when the check is made and settled once the run's steps
+have run. In run 21 the note said part of the request might be missing while the next step made
+the file (ARMY-08), and stated as a difference that the record showed a file's step had not run
+(FAA-10). See [ORCHESTRATION_DELIVERED_CHECK_FIX.md](../fixes/ORCHESTRATION_DELIVERED_CHECK_FIX.md).
+
+- **Files a later render step makes.** The outputs the run delivers with the answer include each
+  file an enabled render step of the plan makes and has not made yet (`_planned_files`), with the
+  step (`awaits`). The items call sees the file's kind and description. An item a delivered file
+  provides is provided by it, and an item whose file a later step makes keeps that step.
+- **The run's record.** A step after the answer step is `runs_before_delivery`, and `files` lists
+  the files the run delivers, with `made_by` for those a later step makes. A call that holds the
+  record while such steps exist asks `awaits` of each verdict, a closed choice of their IDs. A
+  `work` statement whose support rests on such a step holds, and waits for it.
+- **On the requirement.** `awaits` lists what waits: the step, `item` or `claim`, the file the
+  step makes, and the words a note would use.
+- **Settled after the steps.** Before the reply's notes are built, `settle_answer_checks` reads
+  which steps made their files (the output service's completed, available, committed outputs)
+  and which completed. What a step did is recorded as `settled: made`. What it did not do
+  becomes a missing item in the person's words, or a difference ("this run's record shows "the
+  step that makes <file> did not complete""), and the answer is delivered with it stated. The
+  settled step records are saved with the reply.
+
+An answer held to gather again keeps its check as it was made: only a reply that carries the
+answer settles it.
 
 From 1.0.132 every claim is also asked with the turn's context, the piece `turn_context`. It
 holds:
@@ -505,6 +534,10 @@ the correction and the answer step that existed before.
   absent, emptied structures, every finding to the answer step, that no finding of the check
   made claim by claim withholds an answer while the whole-answer check still does, an emptied
   structure returned once and then set aside, the reply object, and the setting.
+- `functional_tests/test_orchestration_delivered_check.py` (14 tests, 1.0.147): ARMY-08 t3 and
+  FAA-10 t2 from their saved plans, checks and outputs, before and after; a render step that does
+  not make its file, four ways; the typed fields; and two full turns, one whose render step makes
+  the file and one whose render step fails.
 - `functional_tests/test_orchestration_contradictions_delivered.py` (10 tests, 1.0.83): a full
   turn whose only finding is a contradiction, delivered in the same attempt with the difference
   stated after one correction round; a full turn whose statement about the file a later step

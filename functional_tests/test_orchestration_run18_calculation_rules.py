@@ -2,9 +2,9 @@
 # test_orchestration_run18_calculation_rules.py
 """
 Functional test for run 18 finding 6: calculations that ended calculation_rule_undefined.
-Version: 1.0.152
+Version: 1.0.161
 Implemented in: 1.0.88
-Whether a rule statement stands is decided by whether its author holds a program, in: 1.0.152
+Whether a rule statement stands is decided by whether its author holds a program, in: 1.0.161
 
 This test ensures that the three causes found in run 18 are answered with typed facts:
 
@@ -19,7 +19,7 @@ This test ensures that the three causes found in run 18 are answered with typed 
 - TRIB-04 a1: a rule the server refuted as declarable does not stand when its author, which
   holds a program, states it again. The refusal is returned again with what that program
   lacks to state the rule (its rule_fields gap). Only a statement the server cannot refute
-  stands: from 1.0.152, one made by an author that holds no program, after it was told what
+  stands: from 1.0.161, one made by an author that holds no program, after it was told what
   a program can do.
 
 And two findings of run 18A: a calculation failure is stated for any calculation, not as a
@@ -352,7 +352,7 @@ def test_a_rule_refuted_as_declarable_is_refused_again_with_its_programs_rule_fi
     # Call 1: the rule is stated, and answered with the program part that states it.
     first = _refused(_statement(RULE), headers)
     assert first.detail == {"check": "statement_rule_declarable"}
-    # 1.0.152: an author that holds no program is taken at its word the next time.
+    # 1.0.161: an author that holds no program is taken at its word the next time.
     assert first.feedback["statement_stands_when_made_again"] is True
     told = [_told(first)]
     # Call 2: a program states the rule and names fields its output does not write.
@@ -413,7 +413,7 @@ def test_only_a_statement_the_server_cannot_refute_is_calculation_rule_undefined
     failure = native._failure({"step_id": "calculate"}, standing, "execution")["failure"]
     assert failure["calculation_cause"] == "calculation_rule_undefined"
     assert schema.safe_failure(failure)["code"] == "calculation_rule_undefined"
-    # 1.0.152: the name plays no part. With no program, the same rule made again stands too.
+    # 1.0.161: the name plays no part. With no program, the same rule made again stands too.
     assert native._judge_author_statement(_statement(RULE), {}, told) == {"missing": "rule", "name": RULE}
     # A refused statement is a finding for its author, never that outcome: any rule stated by
     # an author that holds a program, under whatever name.

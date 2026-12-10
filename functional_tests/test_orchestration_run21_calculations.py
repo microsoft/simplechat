@@ -2,8 +2,8 @@
 # test_orchestration_run21_calculations.py
 """
 Functional test for run 21 class 6: calculations (TRE-14 and TRE-09).
-Version: 1.0.152
-Implemented in: 1.0.152
+Version: 1.0.161
+Implemented in: 1.0.161
 
 This test ensures that the three faults found in run 21's saved turn ledgers are answered,
 and replays the real saved data of both cases (fixtures/orchestration_run21_calculation_cases.json,
@@ -409,7 +409,7 @@ def test_the_rule_stated_at_the_result_is_the_one_the_saved_program_states():
     for statement in statements:
         # Each reply keeps the result now, whatever the words of its reason.
         assert native._rule_a_program_states({"cannot_be_written": statement}, program) == rule
-    # Until 1.0.152 each was judged as a statement and refused as a rule a program can state,
+    # Until 1.0.161 each was judged as a statement and refused as a rule a program can state,
     # with nothing about the program that already stated it: the result under review had no
     # finding to answer with. That refusal is what still meets a rule the program does not state.
     review = {"category": native.RESULT_REVIEW, "program": program}

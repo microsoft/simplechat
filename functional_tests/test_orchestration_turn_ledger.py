@@ -2,9 +2,9 @@
 # test_orchestration_turn_ledger.py
 """
 Functional test for the turn ledger's record, its store and the exchange.
-Version: 1.0.152
+Version: 1.0.161
 Implemented in: 0.261.501
-The summary counts findings given with a closer look (closer_look_count) from: 1.0.152
+The summary counts findings given with a closer look (closer_look_count) from: 1.0.161
 
 This test ensures that the turn ledger records one turn's entries in order under one saved
 record, that an entry can hold only server codes, counts, identifiers and digests, that an

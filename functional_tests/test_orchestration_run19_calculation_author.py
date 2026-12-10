@@ -2,15 +2,15 @@
 # test_orchestration_run19_calculation_author.py
 """
 Functional test for run 19 group A: the calculation author that restated a declared rule.
-Version: 1.0.152
+Version: 1.0.161
 Implemented in: 1.0.95
-Every rule statement of an author that holds a returned program carries that program's finding, in: 1.0.152
+Every rule statement of an author that holds a returned program carries that program's finding, in: 1.0.161
 
 This test ensures that a calculation author is pointed at what blocks its program:
 
 - A rule stated again, when the author's last program already states it fully (no
   rule_fields gap), is refused with the finding that program was returned for: its
-  category, check and feedback. From 1.0.152 a rule the last program does not state, or
+  category, check and feedback. From 1.0.161 a rule the last program does not state, or
   states with a gap, or states for the first time, carries that finding too, and the refusal
   says whether the program states the rule.
 - An effective_interval_overlap finding names the colliding right rows (key values, start,
@@ -84,7 +84,7 @@ def test_a_rule_stated_again_is_answered_with_the_open_finding_of_a_program_that
 
 @pytest.mark.parametrize("case", ["gap", "other_rule", "first_statement"])
 def test_the_open_finding_is_given_with_every_rule_stated_while_a_returned_program_is_held(case):
-    """1.0.152: until then only a rule made again that the program stated fully carried it.
+    """1.0.161: until then only a rule made again that the program stated fully carried it.
 
     In run 21 a rule stated under another name stood while its author held a program with
     findings to correct (TRE-14 t1 and t3), and the step ended with nothing published.
@@ -112,7 +112,7 @@ def test_the_open_finding_is_given_with_every_rule_stated_while_a_returned_progr
 
 
 def test_a_rule_stated_about_a_program_that_ran_says_how_its_result_is_kept():
-    """1.0.152: the program ran, so the refusal says what keeps its result and what states the rule."""
+    """1.0.161: the program ran, so the refusal says what keeps its result and what states the rule."""
     program = _declaring([], [])
     program.pop("rules_not_defined")
     ran = _refused(_statement(RULE), HEADERS, [], last_program=program, last_program_ran=True)
@@ -127,7 +127,7 @@ def test_a_rule_stated_about_a_program_that_ran_says_how_its_result_is_kept():
 
 
 def test_a_rule_the_program_that_ran_states_fully_is_the_one_its_reply_may_restate():
-    """1.0.152 (TRE-14 t1): the reply to a result that restates its program's rule keeps the result."""
+    """1.0.161 (TRE-14 t1): the reply to a result that restates its program's rule keeps the result."""
     native = _native()
     program = _declaring(["invoice_value_usd"], ["invoice_value_usd"])
     assert native._rule_a_program_states(_statement(RULE), program) == RULE

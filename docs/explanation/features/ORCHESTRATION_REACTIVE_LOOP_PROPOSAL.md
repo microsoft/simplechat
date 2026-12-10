@@ -448,7 +448,7 @@ reporting token usage) is logged with its type and the step's stage, the next st
 and the run is reported to its client with the outcome its saved record holds. It was found by
 reading the code, not in a run.
 
-Built on 9 December 2026 in 1.0.152, from run 21's calculation failures (class 6 of its broad
+Built on 9 December 2026 in 1.0.161, from run 21's calculation failures (class 6 of its broad
 fixes). The correction rule of `functions_orchestration_correction.py` is unchanged. What the
 calculation author is told changed:
 
