@@ -207,7 +207,10 @@ confirmation. Each read of a saved result still checks the conversation and its 
 at once. Since **1.0.166**, when a plan opens a saved result it has already verified
 in the same attempt, it rereads only the result's lifecycle record (the one that
 changes when the result is deleted, stopped or taken over), not the records that
-never change once written. Every open still checks access at once.
+never change once written. Every open still checks access at once. Since **1.0.168**,
+one check of a saved result reads the plan's run and conversation once, not again for
+each part of the result it reads, and a longer read of several results checks them once
+more before it returns.
 
 Since **0.261.270**, agent and action steps trust the signed-in session the way manual
 chat does. When the step runs, orchestration checks the user's current access to the

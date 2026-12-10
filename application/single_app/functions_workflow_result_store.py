@@ -56,9 +56,11 @@ import json
 import re
 import uuid
 from collections.abc import Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import copy, deepcopy
 from dataclasses import dataclass
-from threading import Lock
+from threading import Lock, get_ident
 from typing import Callable
 
 from azure.core import MatchConditions
@@ -389,6 +391,61 @@ def _workflow_execution_guard(identity, execution=None):
     return execution
 
 
+class _SharedExecutionChecks:
+    """The checks of attempts made within one bounded read of results (from 1.0.168).
+
+    A store bound to an attempt checks the attempt (its run and its conversation) before and
+    after each guard and control read of a result. Within one bounded read, in its own thread,
+    the first check of an attempt that only reads reads now and the others reuse that read. A
+    check before a write always reads now. Nothing is kept when the bounded read ends.
+    """
+
+    def __init__(self):
+        self.thread_id = get_ident()
+        self.active = True
+        self.reads = {}
+        self.checked = {}
+
+    def close(self):
+        """Stop sharing: from here every check reads now (a bounded read's final validation)."""
+        self.active = False
+        self.reads = {}
+
+    def recheck(self):
+        """Check each attempt this bounded read checked once more, on a read made now."""
+        for execution, identity in list(self.checked.items()):
+            execution.check(identity)
+
+
+_EXECUTION_CHECKS = ContextVar("orchestration_execution_checks", default=None)
+
+
+def _current_execution_checks():
+    shared = _EXECUTION_CHECKS.get()
+    if shared is not None and shared.active and shared.thread_id == get_ident():
+        return shared
+    return None
+
+
+@contextmanager
+def shared_execution_checks():
+    """Share the checks of an attempt within one bounded read of results (from 1.0.168).
+
+    Yields the shared checks. Each bounded read has its own: one entered inside another shares
+    nothing with it. A bounded read spans no write, wait or provider call. A reader that escapes
+    it, another thread or a copied context reads now. A bounded read whose answer must be
+    current calls ``close`` before its final validation, which then reads live with no reuse,
+    and ``recheck`` after it.
+    """
+    shared = _SharedExecutionChecks()
+    token = _EXECUTION_CHECKS.set(shared)
+    try:
+        yield shared
+    finally:
+        shared.active = False
+        _EXECUTION_CHECKS.reset(token)
+
+
 @dataclass(frozen=True)
 class _OrchestrationResultExecution:
     user_id: str
@@ -402,7 +459,14 @@ class _OrchestrationResultExecution:
     def check(self, identity, *, writable=False):
         if identity.get("scope_type") != "orchestration":
             return False
-        current = self.read()
+        # Within a bounded read a check that only reads shares the first read of this attempt;
+        # a check before a write reads now (from 1.0.168).
+        shared = None if writable else _current_execution_checks()
+        current = None if shared is None else shared.reads.get(self)
+        if current is None:
+            current = self.read()
+            if shared is not None:
+                shared.reads[self] = current
         if (
             type(current) is not dict
             or any(current.get(key) != value for key, value in (
@@ -431,6 +495,8 @@ class _OrchestrationResultExecution:
             )
         ):
             raise AnalysisWorkUnitConflictError()
+        if shared is not None:
+            shared.checked.setdefault(self, dict(identity))
         return identity.get("run_id") == self.run_id
 
 
