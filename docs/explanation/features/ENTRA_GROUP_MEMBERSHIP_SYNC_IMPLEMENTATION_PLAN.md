@@ -177,8 +177,9 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - the public workspace functions in `route_backend_control_center.py` (WP 1.5 lists them).
 - **Cosmos re-review:** each WP below states how many Cosmos owners its modules put back under review, and which need new owner-runtime evidence. Follow [Cosmos response boundary review](#cosmos-response-boundary-review).
 - **Test harnesses that run single functions:** many tests execute individual functions from an application module's source in a hand-built namespace, through `execute_functions` in `functional_tests/test_support/agent_delegation.py` or their own AST loaders. A function you route through the module then needs the name `workspace_membership` in that namespace.
-  - Always import the module exactly as `import functions_workspace_membership as workspace_membership`. `execute_functions` carries that import along (added in WP 1.1).
-  - For a test with its own loader, add `"workspace_membership": functions_workspace_membership` to the namespace it executes in. Change nothing else in that test.
+  - Always import the module exactly as `import functions_workspace_membership as workspace_membership`. `execute_functions` carries that import along (added in WP 1.1), and so does `load_source_members` in `test_retention_policy_conversation_scope_coverage.py`.
+  - For a test with its own loader, make the loader carry the application file's `import functions_workspace_membership` node the same way.
+  - **Never add an import statement to a test file that defines Cosmos doubles.** The Cosmos gate fingerprints every import statement in such files, and changing a legacy double's fingerprint can't be re-approved without migrating it. Check with: `python -c "import json; d=json.load(open('functional_tests/cosmos_response_boundaries.json')); print([k for k in d['doubles'] if k.startswith('functional_tests/<file>::')])"`.
   - Before pushing, find these tests by running every test file that names a changed module's file, for example `rg -l "functions_group_directory\.py" functional_tests`. Oversight then runs the full CI selection.
 
 ### WP 1.1: Create the membership module
@@ -876,9 +877,10 @@ python -m pytest -p test_support.cosmos_network_guard -q <evidence test files>
 python scripts/select_tests.py --base origin/feature/entra-group-membership-sync --output selected.txt
 python scripts/run_tests.py functional --files-from selected.txt
 
-# Checks that run only on pull requests into Development; run them locally before each phase pull request
-python functional_tests/test_broken_access_control_guardrails_checker.py
-python functional_tests/test_xss_guardrails_checker.py
+# Checks that run only on pull requests into Development; run them locally before each phase pull request.
+# On Windows, run the two checkers with "python -X utf8", because they print emoji.
+python -X utf8 functional_tests/test_broken_access_control_guardrails_checker.py
+python -X utf8 functional_tests/test_xss_guardrails_checker.py
 python functional_tests/route_tests/test_route_blueprint_policy_inventory.py
 
 # Route policies
