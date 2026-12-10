@@ -20,6 +20,21 @@ and record its immutable baseline commit in `inherited_from` selection evidence.
 The audit checks the baseline content and exact reference rather than inventing
 an older publication timestamp.
 
+### Emergency security exceptions
+
+When a security advisory requires a patch newer than 14 days, the repository
+owner may approve adopting it early. Record the approval rather than editing
+timestamps: add a `security_exception` object with `advisory`, `approved_by`,
+`approved_at` (`YYYY-MM-DD`) and `reason` to the selection in
+`scripts/dependency-selections.json`. For the RPM closure, run the lock
+generator with `--security-advisory`, `--approved-by` and `--reason`, which
+resolves current packages and writes the same record into the lock. The audit
+skips only the age rule for these entries; digest, URL and checksum checks still
+apply. Drop the record at the next ordinary refresh, once the release is 14 days
+old. See the
+[WinterChimes fix](../explanation/fixes/WINTERCHIMES_AZURE_LINUX_IMAGE_REFRESH_FIX.md)
+for the first use.
+
 Only SimpleChat's own application image in its Azure Container Registry may
 use `latest`. Third-party images, devcontainer features, installed tools, and
 other dependencies must not use that alias. Preserve the application's
