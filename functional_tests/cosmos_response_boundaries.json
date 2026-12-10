@@ -33249,7 +33249,7 @@
     },
     "application/single_app/route_backend_groups.py::register_route_backend_groups.api_group_activity": {
       "boundary": {
-        "sha256": "17a8e6e356351c481d623b5901ec4130206c7382acb3a1b75ab598ae2855a9e7",
+        "sha256": "998597a7b9d4bcf2bb3bf5399b92d6ddca06240992be8696ac37c1c9cbe667ca",
         "points": [],
         "queries": [
           {
@@ -33259,18 +33259,18 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0bccf645f100254b7c11d4cf9078b9358e52cf63ba146b400de67d580ae2f08"
+        "module_sha256": "accd118aa80674d9c0ac94b9dce32d6810ca516d877f48994345080340c92769"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_groups.api_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: the module change only replaced exception text with fixed messages in other handlers; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "register_route_backend_groups.api_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: the module change only replaced exception text with fixed messages in other handlers; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Re-reviewed 1.0.153 (Entra sync WP 1.4): stored admin authorization now reads through workspace_membership; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
-      ]
+        "functional_tests/test_group_classic_activity_stats_owner_runtime.py::test_classic_activity_and_stats_routes_consume_cosmos_query_rows"
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/route_backend_groups.py::register_route_backend_groups.api_group_stats": {
       "boundary": {
-        "sha256": "588d93b9aa39400ff4bf53efc405ce70c31808339678e98f5dd04f1e2e6e2ccf",
+        "sha256": "e3516705092331c85f5de0a5c6e0cb75c9a1e553731fefbf53e98e65bc3a3777",
         "points": [],
         "queries": [
           {
@@ -33295,14 +33295,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0bccf645f100254b7c11d4cf9078b9358e52cf63ba146b400de67d580ae2f08"
+        "module_sha256": "accd118aa80674d9c0ac94b9dce32d6810ca516d877f48994345080340c92769"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_groups.api_group_stats: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: the module change only replaced exception text with fixed messages in other handlers; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "register_route_backend_groups.api_group_stats: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: the module change only replaced exception text with fixed messages in other handlers; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Re-reviewed 1.0.153 (Entra sync WP 1.4): stored admin authorization and member counting now read through workspace_membership; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
-      ]
+        "functional_tests/test_group_classic_activity_stats_owner_runtime.py::test_classic_activity_and_stats_routes_consume_cosmos_query_rows"
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/route_backend_m365.py::_workflow_binding_summary": {
       "boundary": {
@@ -35618,8 +35618,6 @@
     "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_delete_group_tag": "60742390b4e6723f36ba8b75d13ae522671d4c66af581d5cf29333f260fa21b0",
     "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_get_group_documents": "4b3af9092bd648e310b65be6efe181327cb48b9c65e2b3005fce50d5e0c7024c",
     "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_update_group_tag": "cc4a7368eaec9d1162e0df8cf2ab99a91b5f8f78c1dec19a46a47764fc1138b8",
-    "application/single_app/route_backend_groups.py::register_route_backend_groups.api_group_activity": "43075f05e84b62b8e6dd2dbb3124c17ad278ed66290550c91aef82441b4d9456",
-    "application/single_app/route_backend_groups.py::register_route_backend_groups.api_group_stats": "0d0fc4370b2b710db9614e055476fb9c117d4bf5ebe099b4ad7c08dd8ec49fdb",
     "application/single_app/route_backend_safety.py::_count_other_user_violations": "b01099487e2f50b8b6659f724b9b0bb425cc2ec505801b836c58c5205336d4dd",
     "application/single_app/route_backend_safety.py::_delete_safety_log": "56236b057ce45e85d782205302cc46ba24c823b61d0c5578d39f83103448cffe",
     "application/single_app/route_backend_safety.py::register_route_backend_safety.apply_safety_review_update": "5e01cee60b5fe28cce86b0ffd3a89dece0e1d97bdf49302f7409523d325b411f",

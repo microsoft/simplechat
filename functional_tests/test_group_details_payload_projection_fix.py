@@ -2,7 +2,7 @@
 # test_group_details_payload_projection_fix.py
 """
 Functional test for the group details payload projection fix.
-Version: 0.261.143
+Version: 1.0.153
 Implemented in: 0.261.143
 
 GET /api/groups/<group_id> returned the stored group document to every member.
@@ -24,6 +24,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SINGLE_APP = os.path.join(ROOT_DIR, "application", "single_app")
+if SINGLE_APP not in sys.path:
+    sys.path.append(SINGLE_APP)
 GROUP_ROUTES_FILE = os.path.join(SINGLE_APP, "route_backend_groups.py")
 BRANDING_FILE = os.path.join(SINGLE_APP, "functions_workspace_branding.py")
 MANAGE_GROUP_JS = os.path.join(SINGLE_APP, "static", "js", "group", "manage_group.js")
@@ -44,8 +46,24 @@ def _read(path):
 
 def _load(path, names, namespace):
     tree = ast.parse(_read(path), filename=path)
-    nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
-    assert {node.name for node in nodes} == set(names), f"missing functions in {path}"
+    imports = []
+    if path == GROUP_ROUTES_FILE:
+        imports.extend(
+            node for node in tree.body
+            if isinstance(node, ast.Import)
+            and any(
+                imported.name == "functions_workspace_membership"
+                and imported.asname == "workspace_membership"
+                for imported in node.names
+            )
+        )
+    functions = [
+        node for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name in names
+    ]
+    assert {node.name for node in functions} == set(names), f"missing functions in {path}"
+    assert path != GROUP_ROUTES_FILE or len(imports) == 1, f"missing membership import in {path}"
+    nodes = [*imports, *functions]
     exec(compile(ast.Module(body=nodes, type_ignores=[]), path, "exec"), namespace)
     return namespace
 

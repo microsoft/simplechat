@@ -28,6 +28,7 @@ from functions_workspace_branding import (
     normalize_workspace_hero_color,
     prepare_workspace_logo_image_for_storage,
 )
+import functions_workspace_membership as workspace_membership
 from functions_settings import (
     get_settings,
     is_group_workspace_file_download_admin_enabled,
@@ -60,8 +61,10 @@ def build_group_details_payload(group_doc, role, app_settings):
             "displayName": owner.get("displayName", ""),
             "email": owner.get("email", ""),
         },
-        "admins": list(group_doc.get("admins") or []),
-        "documentManagers": list(group_doc.get("documentManagers") or []),
+        "admins": workspace_membership.classic_admins_for_details(group_doc),
+        "documentManagers": workspace_membership.classic_document_managers_for_details(
+            group_doc,
+        ),
         "status": group_doc.get("status", "active"),
         "createdDate": group_doc.get("createdDate"),
         "modifiedDate": group_doc.get("modifiedDate"),
@@ -129,8 +132,7 @@ OWNER_ROLE_CHANGE_RESPONSE = {"error": OWNER_ROLE_MESSAGE, "error_code": "owner_
 
 def _has_group_role(group_doc, user_id):
     """``get_user_role_in_group``, skipping a ``users[]`` entry without a ``userId``."""
-    users = [entry for entry in group_doc.get("users") or [] if isinstance(entry, dict) and "userId" in entry]
-    return bool(get_user_role_in_group({**group_doc, "users": users}, user_id))
+    return workspace_membership.classic_has_stored_role(group_doc, user_id)
 
 
 def register_route_backend_groups(bp):
@@ -170,7 +172,7 @@ def register_route_backend_groups(bp):
                 "name": g.get("name", ""),
                 "description": g.get("description", ""),
                 "owner": g.get("owner", {}),
-                "member_count": len(g.get("users", []))
+                "member_count": workspace_membership.stored_member_count(g)
             })
 
         return jsonify(results), 200
@@ -605,16 +607,16 @@ def register_route_backend_groups(bp):
             if existing_role:
                 raise _ClassicResponse({"error": "User is already a member"}, 400)
 
-            pending_users = group_doc.get("pendingUsers") or []
+            pending_users = workspace_membership.classic_pending_entries(group_doc) or []
             for p in pending_users:
                 if p["userId"] == user_id:
                     raise _ClassicResponse({"error": "User has already requested to join"}, 400)
 
-            group_doc["pendingUsers"] = [*pending_users, {
+            workspace_membership.classic_append_pending(group_doc, {
                 "userId": user_id,
                 "email": user_info["email"],
                 "displayName": user_info["displayName"]
-            }]
+            })
             group_doc["modifiedDate"] = datetime.utcnow().isoformat()
             return group_doc
 
@@ -646,7 +648,7 @@ def register_route_backend_groups(bp):
         if role not in ["Owner", "Admin"]:
             return jsonify({"error": "Only the owner or admin can view requests"}), 403
 
-        return jsonify(group_doc.get("pendingUsers", [])), 200
+        return jsonify(workspace_membership.classic_pending_entries(group_doc)), 200
 
     @bp.route("/api/groups/<group_id>/requests/<request_id>", methods=["PATCH"])
     @swagger_route(security=get_auth_security())
@@ -675,7 +677,7 @@ def register_route_backend_groups(bp):
                     {"error": "Invalid or missing 'action'. Must be 'approve' or 'reject'."}, 400,
                 )
 
-            pending_list = group_doc.get("pendingUsers", [])
+            pending_list = workspace_membership.classic_pending_entries(group_doc)
             user_index = None
             for i, pending_user in enumerate(pending_list):
                 if pending_user["userId"] == request_id:
@@ -687,13 +689,10 @@ def register_route_backend_groups(bp):
             # A decision settles every request from the user, and an approval never
             # adds a second entry for someone who is already a member.
             member_to_add = pending_list[user_index]
-            group_doc["pendingUsers"] = [
-                pending_user for pending_user in pending_list
-                if not (isinstance(pending_user, dict) and pending_user.get("userId") == request_id)
-            ]
+            workspace_membership.remove_pending(group_doc, request_id)
             if action == "approve":
                 if not _has_group_role(group_doc, request_id):
-                    group_doc["users"].append(member_to_add)
+                    workspace_membership.classic_append_stored_member(group_doc, member_to_add)
                 outcome["message"] = "User approved and added as a member"
             else:
                 outcome["message"] = "User rejected"
@@ -774,22 +773,10 @@ def register_route_backend_groups(bp):
                     raise _ClassicResponse({"error": "Cannot remove the group owner"}, 403)
                 outcome["role"] = role
 
-            removed_member_info = None
-            updated_users = []
-            for u in group_doc["users"]:
-                if u["userId"] == member_id:
-                    removed_member_info = u
-                    continue
-                updated_users.append(u)
-            changed = removed_member_info is not None
-            group_doc["users"] = updated_users
-
-            if member_id in group_doc.get("admins", []):
-                group_doc["admins"].remove(member_id)
-                changed = True
-            if member_id in group_doc.get("documentManagers", []):
-                group_doc["documentManagers"].remove(member_id)
-                changed = True
+            removed_member_info, changed = workspace_membership.classic_remove_stored_member(
+                group_doc,
+                member_id,
+            )
 
             # Nothing to remove: answer the classic 404 without writing.
             if not changed:
@@ -870,24 +857,11 @@ def register_route_backend_groups(bp):
             if target_role == "Owner":
                 raise _ClassicResponse(OWNER_ROLE_CHANGE_RESPONSE, 409)
 
-            # Get member details for logging
-            member_name = "Unknown"
-            member_email = "unknown"
-            for u in group_doc.get("users", []):
-                if u.get("userId") == member_id:
-                    member_name = u.get("displayName", "Unknown")
-                    member_email = u.get("email", "unknown")
-                    break
-
-            if member_id in group_doc.get("admins", []):
-                group_doc["admins"].remove(member_id)
-            if member_id in group_doc.get("documentManagers", []):
-                group_doc["documentManagers"].remove(member_id)
-
-            if new_role == "Admin":
-                group_doc["admins"].append(member_id)
-            elif new_role == "DocumentManager":
-                group_doc["documentManagers"].append(member_id)
+            member_name, member_email = workspace_membership.classic_member_details(
+                group_doc,
+                member_id,
+            )
+            workspace_membership.classic_set_stored_role(group_doc, member_id, new_role)
 
             group_doc["modifiedDate"] = datetime.utcnow().isoformat()
             outcome.update(
@@ -947,34 +921,11 @@ def register_route_backend_groups(bp):
         search = request.args.get("search", "").strip().lower()
         role_filter = request.args.get("role", "").strip()
 
-        results = []
-        for u in group_doc.get("users") or []:
-            # An entry without a userId is not a member row.
-            uid = u.get("userId") if isinstance(u, dict) else None
-            if not uid:
-                continue
-            user_role = (
-                "Owner" if uid == group_doc["owner"]["id"] else
-                "Admin" if uid in group_doc.get("admins", []) else
-                "DocumentManager" if uid in group_doc.get("documentManagers", []) else
-                "User"
-            )
-
-            if role_filter and role_filter != user_role:
-                continue
-
-            dn = str(u.get("displayName") or "").lower()
-            em = str(u.get("email") or "").lower()
-
-            if search and (search not in dn and search not in em):
-                continue
-
-            results.append({
-                "userId": uid,
-                "displayName": u.get("displayName", ""),
-                "email": u.get("email", ""),
-                "role": user_role
-            })
+        results = workspace_membership.classic_member_rows(
+            group_doc,
+            search=search,
+            role_filter=role_filter,
+        )
 
         return jsonify(results), 200
 
@@ -1005,45 +956,38 @@ def register_route_backend_groups(bp):
             if group_doc["owner"]["id"] != user_id:
                 raise _ClassicResponse({"error": "Only the current owner can transfer ownership"}, 403)
 
-            matching_member = None
-            for m in group_doc["users"]:
-                if m["userId"] == new_owner_id:
-                    matching_member = m
-                    break
+            matching_member = workspace_membership.classic_find_stored_member(
+                group_doc,
+                new_owner_id,
+            )
             if not matching_member:
                 raise _ClassicResponse({"error": "The specified new owner is not a member of the group"}, 400)
 
             old_owner = group_doc["owner"]
             old_owner_id = old_owner["id"]
 
-            group_doc["owner"] = {
+            workspace_membership.set_owner(group_doc, {
                 "id": new_owner_id,
                 "email": matching_member.get("email", ""),
                 "displayName": matching_member.get("displayName", "")
-            }
+            })
 
-            if new_owner_id in group_doc.get("admins", []):
-                group_doc["admins"].remove(new_owner_id)
-            if new_owner_id in group_doc.get("documentManagers", []):
-                group_doc["documentManagers"].remove(new_owner_id)
+            workspace_membership.classic_clear_stored_elevated_roles(
+                group_doc,
+                new_owner_id,
+            )
 
-            found_old_owner = False
-            for member in group_doc["users"]:
-                if member["userId"] == old_owner_id:
-                    found_old_owner = True
-                    break
-
-            if not found_old_owner:
-                group_doc["users"].append({
+            if not workspace_membership.classic_find_stored_member(group_doc, old_owner_id):
+                workspace_membership.classic_append_stored_member(group_doc, {
                     "userId": old_owner_id,
                     "email": old_owner.get("email", ""),
                     "displayName": old_owner.get("displayName", ""),
                 })
 
-            if old_owner_id in group_doc.get("admins", []):
-                group_doc["admins"].remove(old_owner_id)
-            if old_owner_id in group_doc.get("documentManagers", []):
-                group_doc["documentManagers"].remove(old_owner_id)
+            workspace_membership.classic_clear_stored_elevated_roles(
+                group_doc,
+                old_owner_id,
+            )
 
             group_doc["modifiedDate"] = datetime.utcnow().isoformat()
             return group_doc
@@ -1102,7 +1046,7 @@ def register_route_backend_groups(bp):
 
         # Check user is owner or admin (NOT document managers or regular members)
         is_owner = group["owner"]["id"] == user_id
-        is_admin = user_id in (group.get("admins", []))
+        is_admin = workspace_membership.classic_has_stored_admin(group, user_id)
         
         if not (is_owner or is_admin):
             return jsonify({"error": "Forbidden - Only group owners and admins can view activity timeline"}), 403
@@ -1162,7 +1106,7 @@ def register_route_backend_groups(bp):
 
         # Check user is owner or admin
         is_owner = group["owner"]["id"] == user_id
-        is_admin = user_id in (group.get("admins", []))
+        is_admin = workspace_membership.classic_has_stored_admin(group, user_id)
         
         if not (is_owner or is_admin):
             return jsonify({"error": "Forbidden"}), 403
@@ -1186,7 +1130,7 @@ def register_route_backend_groups(bp):
         storage_account_size = document_metrics.get("storage_account_size", 0)
 
         # Get member count
-        total_members = len(group.get("users", []))
+        total_members = workspace_membership.stored_member_count(group)
 
         start_date = stats_window['start_date_iso']
         end_date = stats_window['end_date_iso']
