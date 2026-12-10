@@ -1,6 +1,6 @@
 # Orchestration Turn Ledger
 
-Version: 0.261.506
+Version: 1.0.161
 Implemented in: 0.261.501
 
 ## Overview
@@ -61,6 +61,7 @@ a value that is not a code, a count, an identifier, a flag or a digest.
 | `attempt`, `ceiling` | The call's number in its exchange, and the most calls the exchange may make |
 | `calls`, `count`, `reply_budget`, `round`, `round_limit` | Counts |
 | `reused` | For a step, whether its result came from a checkpoint |
+| `detail`, `closer_look` | For a finding: whether it held more than the rule it broke, and whether it went back with a closer look at the place it names (from 1.0.161) |
 | `artifact` | The kind, digest and store key of what was judged. Never its content |
 | `unrecorded` | How many facts were left out of this entry because their values did not fit |
 
@@ -104,6 +105,11 @@ A loop that resumes from a checkpoint keeps the exchange's state (its calls and 
 identities of what its author was given) in that checkpoint. The checkpoint is the authority
 a resumed step reads. The ledger is the record.
 
+From 1.0.161 the calculation program's exchange gives a finding its author has been given
+before, or one with no detail, once more with a closer look at the place it names. The
+closer look is part of what the author is told, so the same rule applies unchanged: the
+exchange ends when the same closer look comes back.
+
 ### One path
 
 The same code runs whether or not the setting is on. With the setting off, the ledger is held
@@ -134,6 +140,7 @@ codes only:
 | `step_request_count` | Every model request made inside steps |
 | `finding_count`, `new_finding_count`, `repeated_finding_count` | Findings, and how many were new |
 | `asked_again_count`, `ceiling_count` | Findings sent back, and findings that met the ceiling |
+| `closer_look_count` | Findings that went back with a closer look (from 1.0.161) |
 | `attempt_count`, `step_count`, `failed_step_count` | The turn's attempts and steps |
 | `recovery_count`, `recovered_count` | Step and attempt recoveries applied, and step recoveries after which the step completed |
 | `last_attempt_outcome`, `last_attempt_code` | How the last attempt ended |

@@ -448,6 +448,21 @@ reporting token usage) is logged with its type and the step's stage, the next st
 and the run is reported to its client with the outcome its saved record holds. It was found by
 reading the code, not in a run.
 
+Built on 9 December 2026 in 1.0.161, from run 21's calculation failures (class 6 of its broad
+fixes). The correction rule of `functions_orchestration_correction.py` is unchanged. What the
+calculation author is told changed:
+
+- A finding given before, or one with no detail, goes back once more with a closer look at
+  the place it names. The step ends when that same closer look comes back.
+- A finding's identity leaves out the author's own words.
+- A rule statement stands only for an author that holds no program, and a rule the program
+  that ran already states keeps its result.
+- A figure an earlier turn published over the same sources is given to the author and checked.
+
+Described in
+[RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md](../fixes/RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md).
+Not measured until the next run.
+
 ### 5.2 Closed
 
 | Item | Closed in | Confirmed by |
