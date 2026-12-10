@@ -17608,14 +17608,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "cb67c7e2d4ed87d04e4ea6e6997a8aba181b1dd9845a7041ed7eedac7cbd9693"
+        "module_sha256": "9d734ca520d5f00e2586715b1d5925c6435ee27de64d19dab1c3590a855006eb"
       },
       "classification": "sdk-compatible",
-      "contract": "list_group_directory: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "list_group_directory: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.149 (Entra sync WP 1.2): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
-      ]
+        "functional_tests/test_group_directory_apis.py::test_the_listing_sends_the_pinned_query_once_with_the_callers_id"
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group_document_access.py::group_document_cleanup_allowed": {
       "boundary": {
@@ -35517,7 +35517,6 @@
     "application/single_app/functions_group_actions.py::get_group_action": "335a0f817225d6dfbe624494ba173760d462e41dfab24b00a0802871ecd14b1e",
     "application/single_app/functions_group_actions.py::get_group_actions": "c304b320953d799d00c9252aac9f83171f8dd1e275dea131fc041cae4e48d39f",
     "application/single_app/functions_group_actions.py::save_group_action": "51125639ecbcc77796cddca58d99d97b709d2d9b6a0e5ee6392799e68770882c",
-    "application/single_app/functions_group_directory.py::list_group_directory": "b0d06eeb2149eeb35988ab12fea36542801e22b1d017a9aeb201d53f6c64362d",
     "application/single_app/functions_group_document_access.py::group_document_cleanup_allowed": "afc6589792bcb233ec956baa27137d22faed9af0c68e4ae3e062f5dda6387dab",
     "application/single_app/functions_group_document_access.py::group_document_family_records": "5a85c37b870396df5d01d2721c1f4db8f68bd9ffc5a7cc87f8e6f16ff449ae45",
     "application/single_app/functions_group_document_access.py::read_group_document_record": "e09bb1bcdd2179cb16cbc9eb1c7c3cab7c5dc4944ceb09e6560dca6aeb1f6f86",

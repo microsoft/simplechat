@@ -173,8 +173,69 @@ def user_groups_search_query():
     """
 
 
+def group_directory_query(type_filter):
+    return (
+        "SELECT c.id, c.name, c.description, "
+        "c.owner.id AS ownerId, c.owner.displayName AS ownerDisplayName, "
+        "c.heroColor, c.logoVersion, "
+        "(IS_STRING(c.logoBase64) AND LENGTH(TRIM(c.logoBase64)) > 0) AS logoPresent, "
+        "ARRAY_LENGTH(c.users) AS memberCount, "
+        "ARRAY(SELECT VALUE u FROM u IN c.users WHERE u.userId = @user_id) AS callerUsers, "
+        "ARRAY(SELECT VALUE a FROM a IN c.admins WHERE a = @user_id) AS callerAdmins, "
+        "ARRAY(SELECT VALUE m FROM m IN c.documentManagers WHERE m = @user_id) AS callerDocumentManagers, "
+        "ARRAY(SELECT VALUE p FROM p IN c.pendingUsers WHERE p.userId = @user_id) AS callerPendingUsers "
+        f"FROM c WHERE {type_filter}"
+    )
+
+
 def directory_row_fields():
     return "c.id, c.name, c.description, c.users"
+
+
+def _caller_entries(entries, user_id):
+    if not isinstance(entries, list):
+        return []
+    return [
+        entry for entry in entries
+        if isinstance(entry, dict) and entry.get("userId") == user_id
+    ]
+
+
+def _caller_ids(entries, user_id):
+    if not isinstance(entries, list):
+        return []
+    return [
+        entry for entry in entries
+        if isinstance(entry, str) and entry == user_id
+    ]
+
+
+def group_directory_membership(group, user_id):
+    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
+    users = group.get("users")
+    return {
+        "ownerId": owner.get("id"),
+        "ownerDisplayName": owner.get("displayName"),
+        "memberCount": len(users) if isinstance(users, list) else None,
+        "callerUsers": _caller_entries(users, user_id),
+        "callerAdmins": _caller_ids(group.get("admins"), user_id),
+        "callerDocumentManagers": _caller_ids(group.get("documentManagers"), user_id),
+        "callerPendingUsers": _caller_entries(group.get("pendingUsers"), user_id),
+    }
+
+
+def group_directory_caller_view(record, user_id):
+    return {
+        "owner": {"id": record.get("ownerId")},
+        "admins": _caller_ids(record.get("callerAdmins"), user_id),
+        "documentManagers": _caller_ids(record.get("callerDocumentManagers"), user_id),
+        "users": _caller_entries(record.get("callerUsers"), user_id),
+        "pendingUsers": _caller_entries(record.get("callerPendingUsers"), user_id),
+    }
+
+
+def has_stored_pending_request(group, user_id):
+    return any(_is_member_entry(entry, user_id) for entry in stored_pending_entries(group))
 
 
 def _remove_id(group, key, user_id):

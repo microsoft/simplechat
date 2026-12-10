@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.149)**
+
+#### New Features
+
+*   **Group Directory Membership Foundation**
+    *   Routed the native group directory's stored membership query, role projection, join-request checks, and pending-request mutations through the central workspace membership module.
+    *   Preserved the existing directory responses and pinned Cosmos query text while preparing later Entra membership behavior changes.
+    *   (Ref: `functions_workspace_membership.py`, `functions_group_directory.py`; Refs #2156)
+
 ### **(v1.0.148)**
 
 #### New Features
