@@ -1,6 +1,6 @@
 # Orchestration Turn Ledger
 
-Version: 0.261.506
+Version: 1.0.167
 Implemented in: 0.261.501
 
 ## Overview
@@ -61,6 +61,7 @@ a value that is not a code, a count, an identifier, a flag or a digest.
 | `attempt`, `ceiling` | The call's number in its exchange, and the most calls the exchange may make |
 | `calls`, `count`, `reply_budget`, `round`, `round_limit` | Counts |
 | `reused` | For a step, whether its result came from a checkpoint |
+| `detail`, `closer_look` | For a finding: whether it held more than the rule it broke, and whether it went back with a closer look at the place it names (from 1.0.161) |
 | `artifact` | The kind, digest and store key of what was judged. Never its content |
 | `unrecorded` | How many facts were left out of this entry because their values did not fit |
 
@@ -76,7 +77,7 @@ Recording never fails a turn:
 | --- | --- |
 | Request resolution | Each call, each refused reply, and how it ended |
 | Planner | Each call with its output budget, each finding with what happened to it, and how planning ended |
-| Attempt | Its start (run, attempt number, the attempt it follows) and its end (status, failure code) |
+| Attempt | Its start (run, attempt number, the attempt it follows) and its end (status, failure code), recorded before its lease is released |
 | Step | Its end: status, failure code, model requests made, and whether it was reused |
 | Calculation program | Each call, each finding, and a finding carried from the previous attempt |
 | Action step | A request returned for correction, and a reply that started no function call |
@@ -84,6 +85,10 @@ Recording never fails a turn:
 | Answer check | How it ended, the checks made and the corrections |
 | Step recovery | Each recovery applied, and how it settled |
 | Next attempt | The server's decision to follow a failed attempt, or the code for why not |
+
+An attempt's end is in the ledger before its lease is released (from 1.0.167). A reader that
+sees a run finished, with no lease, reads that attempt's end in its turn's ledger. Before
+1.0.167 the close released the lease first and recorded the end after it.
 
 ### The exchange
 
@@ -94,9 +99,20 @@ new to this exchange, and never past the exchange's ceiling of calls.
 The planner, request resolution and the calculation program each use an exchange. The
 exchange records every call and every finding in the ledger.
 
+From 1.0.158 the planner's exchange treats every refusal of its own plan as correctable.
+A finding is recorded `not_correctable` only for the closed list
+`UNCORRECTABLE_PLAN_REFUSALS` in `functions_orchestration_planner.py`, each entry with its
+reason: the workflow context could not be loaded, the server's document kind records are
+missing, the plan contract version, and a referenced source set the route restores.
+
 A loop that resumes from a checkpoint keeps the exchange's state (its calls and the
 identities of what its author was given) in that checkpoint. The checkpoint is the authority
 a resumed step reads. The ledger is the record.
+
+From 1.0.161 the calculation program's exchange gives a finding its author has been given
+before, or one with no detail, once more with a closer look at the place it names. The
+closer look is part of what the author is told, so the same rule applies unchanged: the
+exchange ends when the same closer look comes back.
 
 ### One path
 
@@ -128,6 +144,7 @@ codes only:
 | `step_request_count` | Every model request made inside steps |
 | `finding_count`, `new_finding_count`, `repeated_finding_count` | Findings, and how many were new |
 | `asked_again_count`, `ceiling_count` | Findings sent back, and findings that met the ceiling |
+| `closer_look_count` | Findings that went back with a closer look (from 1.0.161) |
 | `attempt_count`, `step_count`, `failed_step_count` | The turn's attempts and steps |
 | `recovery_count`, `recovered_count` | Step and attempt recoveries applied, and step recoveries after which the step completed |
 | `last_attempt_outcome`, `last_attempt_code` | How the last attempt ended |
@@ -196,7 +213,7 @@ Each entry also has `at`, and the `identity` of each finding.
 | Test file | Covers |
 | --- | --- |
 | `functional_tests/test_orchestration_turn_ledger.py` | The entry vocabulary, the saved record, the exchange, two writers, storage failures, ownership, the bound, the summary, the setting and the step scope |
-| `functional_tests/test_orchestration_turn_ledger_recording.py` | What the planner, a run, a recovery and the next attempt write, and the export route |
+| `functional_tests/test_orchestration_turn_ledger_recording.py` | What the planner, a run, a recovery and the next attempt write, an attempt's end recorded before its lease is released, and the export route |
 | `functional_tests/test_orchestration_correction_rule.py` | The correction rule |
 
 Cost: one read when a request of the turn opens the ledger, and one write for each entry. A

@@ -1,7 +1,8 @@
 # test_orchestration_source_access.py
 """
 Strict current-source authority errors for orchestration input reads.
-Version: 0.261.497
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Authority check reason codes added in: 0.261.141
 Revision conflict reason codes added in: 0.261.143
@@ -11,6 +12,11 @@ Exercise real screening, source resolution, retained facade and alias discovery.
 Only external storage, membership, model and telemetry I/O are doubled. Input
 reads keep typed authority failures; retained results never call source authority.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager

@@ -1,13 +1,19 @@
 # test_document_source_scope_identity.py
 """
 Regression tests for chat-associated workspace source identity.
-Version: 0.261.347
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.347
 
 Real retrieval, source authorization, Analyze and Compare consume SDK-shaped
 storage responses. A conversation association must not become a workspace ID.
 Only external document/chunk, membership, model and result-storage I/O is doubled.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from contextlib import contextmanager
 import importlib

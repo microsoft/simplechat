@@ -367,6 +367,12 @@ overriding limits, especially for custom gateways, on-premises deployments, or a
 different hosting cloud. Select **Total generation** only when the provider/API
 actually includes reasoning and other generated tokens in its allowance.
 
+Chat also makes short background calls beside the answer: it checks whether earlier turns
+already answer a follow-up, rewrites a follow-up into a search query, and summarizes older
+history. These calls don't use the default reasoning effort. On a reasoning model (as the
+capability catalog or the model's own capability settings say, not its deployment name), they
+run at the lowest effort the model accepts, with room for reasoning in the completion budget.
+
 Embedding dimensions and per-text embedding input limits are separate
 `embedding_config` fields, not chat response allowances. Capacity overrides do not
 resize embedding vectors or establish vector-space compatibility.

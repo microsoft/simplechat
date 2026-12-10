@@ -1,12 +1,18 @@
 # test_excel_document_delete_sdk_contract.py
 """
 Owner-runtime SDK contract for Excel document and private-inventory cleanup.
-Version: 0.261.408
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.408
 
 The actual deletion function consumes installed-SDK CosmosDict point responses.
 External logging, Search, and blob side effects are isolated and scope checked.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 from pathlib import Path
@@ -34,6 +40,7 @@ def load_delete(container, calls):
         "os": os, "cosmos_user_documents_container": container,
         "cosmos_group_documents_container": container, "cosmos_public_documents_container": container,
         "SCREENING_FIELD": "content_screening", "EXCEL_INVENTORY_FIELD": "excel_native_inventory",
+        "screening_active": __import__("content_screening.contracts", fromlist=["screening_active"]).screening_active,
         "ScreeningConflictError": ScreeningConflictError,
         "CosmosResourceNotFoundError": CosmosResourceNotFoundError, "MatchConditions": MatchConditions,
         "subject_from_document": subject_from_document,

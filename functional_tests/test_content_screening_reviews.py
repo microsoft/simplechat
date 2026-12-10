@@ -1,11 +1,17 @@
 # test_content_screening_reviews.py
 """
 Functional tests for scoped content review, canonical edits and decision binding.
-Version: 0.261.499
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 
 Uses unittest and conditional in-memory stores; no Azure services are contacted.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import copy
 import hashlib

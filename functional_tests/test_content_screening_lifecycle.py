@@ -1,12 +1,18 @@
 # test_content_screening_lifecycle.py
 """
 Functional tests for the content screening release boundary.
-Version: 0.261.106
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 
 Uses in-memory conditional repositories and protected artifacts to exercise
 quarantine, complete coverage, sticky findings, approval binding, and races.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import copy
 import sys

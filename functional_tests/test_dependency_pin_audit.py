@@ -1,7 +1,7 @@
 # test_dependency_pin_audit.py
 """Regressions for honest direct-pin and transitive-lock auditing.
 
-Version: 1.0.151
+Version: 1.0.169
 Implemented in: 0.261.454
 """
 

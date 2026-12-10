@@ -1,7 +1,8 @@
 # test_chat_artifact_download_bytes.py
 """
 Functional regressions for authorized generated artifact download bytes.
-Version: 0.261.232
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.115
 Container-only generated-file access covered in: 0.261.232
 
@@ -12,6 +13,11 @@ artifact must not be misidentified as an ID-less workspace source. A generated
 file takes its access from its conversation, so its source documents are never
 reread; a workspace-linked artifact reads a workspace document and is checked.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 from contextlib import ExitStack

@@ -1,12 +1,18 @@
 # test_orchestration_selected_source_sdk.py
 """Selected-source reads use the real Azure Blob SDK's bounded download contract.
 
-Version: 0.261.369
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.369
 
 The real bootstrap, screening boundary, parsers and SDK execute offline. Only
 external metadata/directory I/O and the SDK's HTTP transport are substituted.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from copy import deepcopy
 import hashlib

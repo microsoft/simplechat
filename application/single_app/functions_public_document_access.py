@@ -13,7 +13,7 @@ from werkzeug.exceptions import HTTPException
 
 from config import cosmos_content_screening_container, cosmos_public_documents_container
 from content_screening.access import _active_blob_reference, _read_authorized_document, public_document_payload
-from content_screening.contracts import SCREENING_FIELD, ScreeningError, subject_from_document
+from content_screening.contracts import SCREENING_FIELD, ScreeningError, screening_active, subject_from_document
 from functions_appinsights import log_event
 from functions_documents import (
     _blob_exists,
@@ -166,7 +166,7 @@ def read_public_document_record(document_id):
 def public_document_cleanup_allowed(document, available):
     if public_document_approval_pending(document):
         return False
-    if SCREENING_FIELD not in document or available:
+    if not screening_active() or SCREENING_FIELD not in document or available:
         return True
     marker = document.get(SCREENING_FIELD)
     if not isinstance(marker, dict) or marker.get("state") not in PUBLIC_DOCUMENT_MUTABLE_SCREENING_STATES:

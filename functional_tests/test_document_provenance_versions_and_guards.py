@@ -1,7 +1,8 @@
 # test_document_provenance_versions_and_guards.py
 """
 Functional tests for document provenance across versions, client guards, and list scopes.
-Version: 1.0.75
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.194
 
 This test ensures that each document version stores only its own origin while
@@ -20,6 +21,11 @@ Runs the real create_document, update_document, document route guards, scoped li
 queries, and chat upload route with in-memory containers. No Azure resources or
 application startup are used.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 from copy import deepcopy

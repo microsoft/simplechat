@@ -1,8 +1,8 @@
 # WinterChimes Azure Linux Image Refresh Fix
 
-Version: **1.0.151**, tracked in `application/single_app/config.py`.
+Version: **1.0.169**, tracked in `application/single_app/config.py`.
 
-Fixed/Implemented in version: **1.0.151**.
+Fixed/Implemented in version: **1.0.169**.
 
 ## Issue
 

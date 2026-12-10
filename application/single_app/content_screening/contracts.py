@@ -9,9 +9,12 @@ from typing import Any, Mapping, Sequence
 
 SCHEMA_VERSION = 1
 # Content Screening is withheld from the 1.0 release. While this is False the
-# capability cannot be turned on, stored settings load with it off, and the
-# admin surfaces are hidden. Documents enrolled earlier keep their holds and can
-# still be deleted, and /content-review still resolves them.
+# capability cannot be turned on, stored settings load with it off, the admin
+# surfaces are hidden, and screening does nothing at all: screening_active() is
+# the one gate every path checks, no hold is enforced, and screening's own
+# storage is never created, read or called. A one-time cleanup
+# (content_screening.release_cleanup) released the holds made before 1.0 and
+# emptied screening's data; bringing screening back starts clean.
 CONTENT_SCREENING_AVAILABLE = False
 SCREENING_FIELD = "content_screening"
 # Server-managed marker for workspace documents that SimpleChat generated. The
@@ -32,6 +35,16 @@ CONTENT_METADATA_FIELDS = (
     "file_name", "title", "abstract", "keywords", "authors", "organization",
     "publication_date", "vision_analysis", "tags", "document_classification",
 )
+
+
+def screening_active() -> bool:
+    """The one screening-enabled fact.
+
+    While it is False no hold is enforced, no screening marker is read as a
+    hold, and no screening container, storage or job is built or called. Tests
+    patch this module attribute, never the call sites.
+    """
+    return CONTENT_SCREENING_AVAILABLE is True
 
 
 class ScreeningError(Exception):
@@ -391,7 +404,7 @@ def document_is_available(document: Mapping[str, Any]) -> bool:
     """Check persisted eligibility; the caller must still prove object access."""
     if not isinstance(document, Mapping):
         return False
-    if SCREENING_FIELD not in document:
+    if not screening_active() or SCREENING_FIELD not in document:
         return True
     marker = document.get(SCREENING_FIELD)
     if not isinstance(marker, dict) or marker.get("state") not in AVAILABLE_STATES:
@@ -411,7 +424,7 @@ def require_document_available(document: Mapping[str, Any]) -> None:
 
 
 def public_screening_summary(document: Mapping[str, Any]) -> dict | None:
-    if SCREENING_FIELD not in document:
+    if not screening_active() or SCREENING_FIELD not in document:
         return None
     marker = document.get(SCREENING_FIELD)
     if not isinstance(marker, dict):
