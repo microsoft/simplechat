@@ -1,6 +1,6 @@
 # Orchestration Turn Ledger
 
-Version: 1.0.161
+Version: 1.0.167
 Implemented in: 0.261.501
 
 ## Overview
@@ -77,7 +77,7 @@ Recording never fails a turn:
 | --- | --- |
 | Request resolution | Each call, each refused reply, and how it ended |
 | Planner | Each call with its output budget, each finding with what happened to it, and how planning ended |
-| Attempt | Its start (run, attempt number, the attempt it follows) and its end (status, failure code) |
+| Attempt | Its start (run, attempt number, the attempt it follows) and its end (status, failure code), recorded before its lease is released |
 | Step | Its end: status, failure code, model requests made, and whether it was reused |
 | Calculation program | Each call, each finding, and a finding carried from the previous attempt |
 | Action step | A request returned for correction, and a reply that started no function call |
@@ -85,6 +85,10 @@ Recording never fails a turn:
 | Answer check | How it ended, the checks made and the corrections |
 | Step recovery | Each recovery applied, and how it settled |
 | Next attempt | The server's decision to follow a failed attempt, or the code for why not |
+
+An attempt's end is in the ledger before its lease is released (from 1.0.167). A reader that
+sees a run finished, with no lease, reads that attempt's end in its turn's ledger. Before
+1.0.167 the close released the lease first and recorded the end after it.
 
 ### The exchange
 
@@ -209,7 +213,7 @@ Each entry also has `at`, and the `identity` of each finding.
 | Test file | Covers |
 | --- | --- |
 | `functional_tests/test_orchestration_turn_ledger.py` | The entry vocabulary, the saved record, the exchange, two writers, storage failures, ownership, the bound, the summary, the setting and the step scope |
-| `functional_tests/test_orchestration_turn_ledger_recording.py` | What the planner, a run, a recovery and the next attempt write, and the export route |
+| `functional_tests/test_orchestration_turn_ledger_recording.py` | What the planner, a run, a recovery and the next attempt write, an attempt's end recorded before its lease is released, and the export route |
 | `functional_tests/test_orchestration_correction_rule.py` | The correction rule |
 
 Cost: one read when a request of the turn opens the ledger, and one write for each entry. A
