@@ -691,7 +691,7 @@ Insights `customDimensions` or Log Analytics `AppTraces.Properties`.
 | `sc_validation_code` | Validation category, including `deliverables_invalid`, `source_kind_invalid`, `source_binding_required`, `analysis_options_invalid`, or `selected_requirements_missing`. |
 | `sc_validation_rule` | Specific application-owned rejection, such as `invalid_quantity`, `non_file_format`, `answer_producer_mismatch`, `missing_final_response`, `file_format_mismatch`, `narrative_source_required`, or `document_sources_required`. |
 | `sc_response_failure` | A missing, incomplete, or refused planner completion, when applicable. |
-| `sc_attempt` | Planner proposal number: 1 initially, then 2 or 3 for up to two shared model corrections since 0.261.422. Also present on Analyze-option and selected-requirement correction/failure events. |
+| `sc_attempt` | Planner proposal number: 1 initially, then one more for each correction within the planner's allowance (two shared model corrections since 0.261.422; any refusal of the planner's own plan since 1.0.158). Also present on Analyze-option and selected-requirement correction/failure events. |
 | `sc_execution_code`, `sc_output_code` | Safe execution or output-store failure category, where available. Since **0.261.443**, a native calculation that fails while running reports a stable code such as `relational_column_missing`, or a transformation code such as `numeric_value_is_empty_or_boolean`, `numeric_operation_is_not_exact_within_bounded_precision_round_a_division_directl`, or `division_by_zero_is_not_allowed`, instead of only the error class. |
 | `sc_argument_keyword`, `sc_argument_path`, `sc_argument_branch`, `sc_expected_type` | Since **0.261.443**, where a plan's arguments failed their schema: the innermost schema keyword (for example `additionalproperties`, `required`, `const` or `type`, where `sc_schema_keyword` can only say `oneof`), the schema-defined property path with array positions such as `relational_spec_steps_1_op` (a name the schema does not define is shown as `x`), the alternative selected by a schema constant such as the step operation (`join` or `derive`), and the expected type. The terminal failure event and each planner correction event carry them. They never include a model-supplied property name or value. |
 | `sc_native_check`, `sc_native_role`, `sc_native_category`, `sc_native_step_op`, `sc_native_step_index`, `sc_native_missing_count`, `sc_native_transform_code` | Since **0.261.443**, why a native calculation was rejected during planning or failed while running: the check (`column_missing`, `transform`, `predicate`, `output`, `schema`, `duplicate_dataset`, `unknown_input`, `step_evaluation`, `output_evaluation` and similar), the reference role (`join_left_key`, `join_right_key`, `effective_value`, `aggregate_by`, `aggregate_measure`, `filter_predicate`, `derive_expression`, `output_expression` and similar), why a column was unavailable (`unqualified_name`, `unknown_prefix`, `name_not_in_prefix` or `prefix_not_in_input`), the step operation and position, how many requested columns were missing, and the stable code of a rejected expression. Column names, source values and model text are never recorded. |
@@ -815,6 +815,16 @@ correction feedback can describe up to eight safe schema problems in a failing
 step; it never includes arbitrary supplied field names or values. Recognized
 draft mistakes share two corrections. Source authorization and unavailable
 capabilities remain terminal rather than being repaired by widening access.
+
+Since **1.0.158**, every refusal of the planner's own plan, at clarification,
+normalization and the selected-requirements check, goes back to the planner within
+the same allowance. A name the request does not offer (a document, agent, action or
+capability) is returned with the names it does offer, and the corrected plan is
+checked against the same authorized sets, so nothing is widened. Only a closed list
+of refusals a correction cannot change ends planning at once and is recorded
+`not_correctable` in the turn ledger: the server could not load the workflow context,
+the server's own document kind records are missing, the plan contract version, and a
+referenced source set the route restores before planning again.
 
 `[ORCHESTRATION_PLANNER] Selected source wiring repaired.` is an ordinary
 content-free event, available with debug logging off. Detailed before/after

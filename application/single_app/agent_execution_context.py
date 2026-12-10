@@ -45,7 +45,7 @@ class DelegationBudget:
     records: list = field(default_factory=list)
     _tool_invocations: list = field(default_factory=list, repr=False)
     # What the chat turn gathered for its agent before the agent ran, as the citations the reply
-    # carries: the chat's own tabular results and context reads (from 1.0.150). They are part of
+    # carries: the chat's own tabular results and context reads (from 1.0.160). They are part of
     # the turn's records, so a question the agent asks keeps them for its continuation.
     _turn_citations: list = field(default_factory=list, repr=False)
     _authentication_requirement: Optional[Exception] = field(default=None, repr=False)

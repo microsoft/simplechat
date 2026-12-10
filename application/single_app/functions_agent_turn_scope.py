@@ -18,7 +18,7 @@ request's text.
 Stating the scope did not make an agent read its documents before it asked for them (runs 18
 to 21), and neither did a typed finding given at its first end. The agent's own document search
 is run for the request before its first model call instead
-(``functions_agent_source_search``, from 1.0.150).
+(``functions_agent_source_search``, from 1.0.160).
 """
 
 from action_bound_registry import bound_actions

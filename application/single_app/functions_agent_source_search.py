@@ -1,7 +1,7 @@
 # functions_agent_source_search.py
 """An agent's own documents are searched for the turn's request before the agent answers.
 
-From 1.0.150. An agent that has a Document Search action attached was given the typed finding
+From 1.0.160. An agent that has a Document Search action attached was given the typed finding
 ``knowledge_not_consulted`` (1.0.90) the first time it ended a turn before it had its
 documents. In run 21 the finding was given four times and no agent searched after it:
 

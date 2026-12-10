@@ -4,7 +4,7 @@ title: "Document Search"
 description: "Reference for the Document Search SimpleChat action."
 section: "Reference"
 audience: user
-version: "1.0.150"
+version: "1.0.160"
 ---
 
 <!-- action-slug: document-search -->
@@ -21,7 +21,7 @@ Use it when an agent should reason over workspace documents as a tool. Use the n
 
 ## When an agent with this action is asked in chat
 
-Implemented in version: **1.0.150** (`application/single_app/config.py`).
+Implemented in version: **1.0.160** (`application/single_app/config.py`).
 
 When a chat turn is sent to an agent that has this action, and the chat's own
 search gave the agent no documents, SimpleChat runs this action's
@@ -41,7 +41,7 @@ The search does not run when you selected documents, when the agent's assigned
 knowledge gave results, when the agent continues after you answer its questions,
 for an agent another agent calls, or for an Orchestrate step.
 
-Before 1.0.150 the agent was told that it had not searched yet, and it had to
+Before 1.0.160 the agent was told that it had not searched yet, and it had to
 search on its own. An agent whose instructions say to search only selected
 documents did not, and asked you for the document instead.
 

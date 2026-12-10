@@ -1,9 +1,9 @@
 # test_agent_sources_loaded_actions.py
 """
 Functional test for the agent's own sources as the loader registers them.
-Version: 1.0.150
+Version: 1.0.160
 Implemented in: 1.0.127
-The agent's own document search runs through the loaded action: 1.0.150
+The agent's own document search runs through the loaded action: 1.0.160
 
 Run 20, AGT-01 and AGT-06: an agent with a global Document Search action and a global Yamcs
 read-only action asked the person for a handbook its Document Search could read. The check that
@@ -13,7 +13,7 @@ replaced by usage-binding and invocation-logging wrappers that have no ``__self_
 agent's read sources and its scope listed no attached action, for personal, group and global
 actions alike. From 1.0.127 both read the manifest the action was registered with.
 
-From 1.0.150 the finding is replaced by the server running the agent's own Document Search for
+From 1.0.160 the finding is replaced by the server running the agent's own Document Search for
 the request (``functions_agent_source_search``). It finds the action the same way, through the
 registered manifest.
 
@@ -49,7 +49,7 @@ with stubbed_app_imports():
     import semantic_kernel_plugins.logged_plugin_loader as logged_plugin_loader
     from semantic_kernel_plugins.base_plugin import BasePlugin
 
-IMPLEMENTED_VERSION = "1.0.150"
+IMPLEMENTED_VERSION = "1.0.160"
 ORIGINS = [("global", "global"), ("personal", "actor"), ("group", "exercise-team")]
 
 

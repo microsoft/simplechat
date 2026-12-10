@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.150)**
+### **(v1.0.160)**
 
 #### Bug Fixes
 
@@ -23,6 +23,71 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The turn's earlier results (its tabular results and context reads) are now kept on the turn and with the agent's question. The continuation cites them, and `GeneratedFile.use_action_result` can name them as the file's rows. The file is still made only from rows the reply names.
     *   The record of an agent reply with no text now carries the model's finish reason, its generated size and, after a form, what the continuation held.
     *   (Ref: `agent_execution_context.py`, `agent_delegation_runtime.py`, `functions_action_credential_runtime.py`, `generated_file_plugin.py`, `route_backend_user_input.py`, `AGENT_OWN_DOCUMENT_SEARCH_AND_KEPT_REPLIES_FIX.md`, `test_run21_agent_sources.py`)
+
+### **(v1.0.159)**
+
+#### Bug Fixes
+
+*   **Yamcs Action Settings Appear In The Action Dialog**
+    *   Choosing Yamcs in the Add/Edit Action dialog showed no settings: the Yamcs section had opened inside the Microsoft Decision-1 section, which stays hidden unless Decision-1 is chosen. The two sections are now siblings, and Decision-1's warnings no longer sit in the Yamcs block.
+    *   A new test reads the dialog's section map and the template's div tree, and fails if any action type's section opens inside another's.
+    *   (Ref: `_plugin_modal.html`, `test_plugin_modal_config_sections_structure.py`, `YAMCS_ACTION_DIALOG_SECTION_FIX.md`)
+
+*   **Chat Replies Start With One Cosmos Read Fewer**
+    *   Reply tracking read the user message back from Cosmos right after the request had saved or loaded it. Every caller now passes the stored body it holds: new turns, retries and edits; streaming and non-streaming; document actions, saved analyses and workflow-result follow-ups.
+    *   The context comes from that body, so each path keeps the values the read returned, including retries whose request carries a different thread ID.
+    *   (Ref: `route_backend_chats.py`, `functions_workflow_result_followup.py`, `test_chat_response_tracking_stored_user_message.py`, `CHAT_REPLY_TRACKING_USER_MESSAGE_READ_FIX.md`)
+
+*   **History Check And Conversation Summaries Work On Reasoning Models**
+    *   The history-only check sent `max_tokens` and `temperature=0`, which reasoning models reject, so follow-ups answerable from earlier turns always searched again. The search-query summary had the same problem, and the older-history summary detected reasoning models by deployment name.
+    *   All three calls now go through one helper. It asks the model capability lookup, not the deployment name. A reasoning model gets `max_completion_tokens` with room for hidden reasoning and the lowest reasoning effort it accepts. Other models are unchanged.
+    *   (Ref: `route_backend_chats.py`, `functions_model_capabilities.py`, `test_chat_auxiliary_model_calls_reasoning.py`, `CHAT_AUXILIARY_CALLS_REASONING_MODELS_FIX.md`)
+### **(v1.0.158)**
+
+#### Bug Fixes
+
+*   **Every Refusal Of The Planner's Own Plan Goes Back To The Planner**
+    *   In run 21, USFS-03's third turn ended with no answer after one planner call of six. The plan invoked the person's map action correctly but added `document_read_mode`, which applies only to a step that reads workspace documents. That refusal was not on the planner's list of correctable codes, so the planner was never told.
+    *   Every refusal of the planner's own plan, at clarification, normalization and the selected-requirements check, now goes back to the planner within its existing allowance. The same refusal twice still ends planning.
+    *   Only a closed, named list of refusals a correction cannot change ends planning at once: the server could not load the workflow context, its own document kind records are missing, the plan contract version, and a referenced source set the route restores. Each has its reason in code and is recorded `not_correctable` in the turn ledger.
+    *   A document, agent, action or capability the request does not offer is returned with the names it does offer. The corrected plan is checked against the same authorized sets, so a correction never widens access.
+    *   USFS-03 turn 3 now plans on the second call.
+    *   (Ref: `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `test_orchestration_run21_plan_refusals_returned.py`, `ORCHESTRATION_PLAN_REFUSALS_RETURNED_FIX.md`)
+
+### **(v1.0.156)**
+
+#### Bug Fixes
+
+*   **Choosing A Saved Workflow Now Reads The Sources It Uses In The App**
+    *   The 1.0.133 fix checks that an answer naming a saved workflow reads the selected sources that workflow uses. In run 21 (FAA-10) it never fired: the person chose their saved daily briefing, the plan was one answer step with no documents, and the answer again said it had read none of the 8 selected sources.
+    *   The workflows catalog read each workflow's documents from fields its Cosmos query did not select, so in the app every workflow's server-side record named no documents. The tests had passed because they gave the catalog whole saved workflows.
+    *   The catalog query now selects each workflow's reference document ids and its tasks' document actions, and the catalog is built only from the columns that query selects. FAA-10's real saved workflow now names its 8 sources, and turn 1's and turn 3's real plans go back to the planner with `named_workflow_sources_unread` instead of being accepted with every source unread.
+    *   The planning context log now counts the workflows that read named documents (`workflows_reading_documents`). Nothing starts, creates or changes a saved workflow.
+    *   (Ref: `functions_orchestration_workflow_context.py`, `ORCHESTRATION_WORKFLOW_CATALOG_SOURCES_FIX.md`, `test_orchestration_existing_workflow_catalog_sources.py`, `workflow_catalog_query.py`)
+
+### **(v1.0.147)**
+
+#### Bug Fixes
+
+*   **The Answer Check Judges What The Turn Delivers**
+    *   In run 21, two orchestration turns told the person something might be missing although the next step of the same turn made it. In ARMY-08 the answer step was asked for the "DOCX export" itself, and the reply said part of the request may not be covered while the next step made the `.docx`. In FAA-10 "Word briefing made" was shown as a difference because the run's record said the step making it had not run yet.
+    *   The files a plan's later render steps make are now among the outputs the answer is delivered with, each tied to the step that makes it. An item one of them provides is that step's, not the answer step's. The run's record lists those steps as running before delivery, and a statement about their work waits for them.
+    *   Once the steps have run, the server settles each check against the files the run produced and builds the reply's note from the result. A file its step did not make is still stated: as a missing part in the person's words, or as a difference with the run's record.
+    *   An answer held to gather again keeps its check as made, and contradictions are still delivered in the note.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_DELIVERED_CHECK_FIX.md`, `test_orchestration_delivered_check.py`)
+
+### **(v1.0.145)**
+
+#### Bug Fixes
+
+*   **The Planner Decides Whether Another Gather Can Fill A Gap**
+    *   In run 21, three orchestration answers (OIG-11, FAA-02, TRE-14) stated gaps in the person's own records. The server held each to gather again because the turn could use web search and had not. The planner rightly added no web search, its plan was refused, and a second attempt that ran nothing new delivered the answer the first had prepared, 96 to 275 seconds later.
+    *   W-09's one web search missed five years of deficit totals, and the answer said so. Because the plan had already searched the web, the server found nothing new to gather and delivered it at once.
+    *   The planner now decides, while the answer step waits. It is given the gap and what each step read and returned, and replies with a plan that gathers again or `cannot_be_filled` with a reason (`sources_read_in_full`, `not_in_reachable_sources`, `needs_the_person`). The second answer comes from the first attempt.
+    *   "New" means not a repeat of a completed step: another query, another source or a deeper read is new. A plan that gathers nothing new is a finding the planner is given back, not a final refusal.
+    *   A later round is asked for only after the previous one returned new sources, within the round limit, and each round records whether its gaps closed. Missing deliverables and gaps only the person can fill are unchanged, a widened plan still waits for approval, and the answer step's time budget stops while the planner decides.
+    *   While the planner decides, the answer step's progress line says so, where it showed nothing new for the 30 to 40 seconds the decision took in run 21. A gap the claim check listed as one of its items is found in the next check by the request parts and deliverables it covers, since the next attempt's check numbers its items again and its `i1` can be another item.
+    *   (Ref: `functions_gap_loop.py`, `functions_orchestration_composition.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `ORCHESTRATION_GAP_LOOP_FIX.md`, `ORCHESTRATION_GATHER_AGAIN.md`, `test_orchestration_gap_loop.py`)
 
 ### **(v1.0.142)**
 

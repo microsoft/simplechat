@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "1.0.150"
+version: "1.0.160"
 ---
 
 ## Give the facts that change the answer
@@ -38,7 +38,7 @@ does not call the model or send partial answers.
 
 ## What the agent keeps after you answer
 
-Implemented in version: **1.0.150** (`application/single_app/config.py`).
+Implemented in version: **1.0.160** (`application/single_app/config.py`).
 
 After you answer, a local agent continues the same turn with the same actions,
 and with the results the turn computed before it asked. For example, it keeps the

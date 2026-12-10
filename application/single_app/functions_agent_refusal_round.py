@@ -12,7 +12,7 @@ typed finding ``argument_refusal_not_acted_on``. The finding names each refused 
 arguments as made, and the correction the function gave: its code, the argument and what is
 valid. The agent continues the same thread, nothing is run again, and the person is never shown
 the held reply. Written again, the reply stands. If the agent ends the round without writing,
-the reply it wrote before the correction is delivered (from 1.0.150): a reply that went back to
+the reply it wrote before the correction is delivered (from 1.0.160): a reply that went back to
 its agent is never lost.
 
 The round is given once per agent turn. It is recorded in the ledger of the turn the
@@ -45,7 +45,7 @@ ARGUMENT_REFUSAL_ROUND_METADATA_KEY = "argument_refusal_round"
 ROUND_CALLED_AGAIN = "called_again"
 ROUND_ANSWER_STANDS = "answer_stands"
 # The agent ended the extra round with no text: the reply it wrote before the correction was
-# delivered (from 1.0.150).
+# delivered (from 1.0.160).
 ROUND_EARLIER_REPLY_DELIVERED = "earlier_reply_delivered"
 # The turn stopped in the round, for a question, a failure or a cancelled stream.
 ROUND_NOT_COMPLETED = "not_completed"

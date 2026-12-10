@@ -5,7 +5,7 @@ A question opens when the agent asks it. From 1.0.90 to 1.0.149 the first questi
 asked before it had consulted its own sources was returned to it with the typed finding
 ``knowledge_not_consulted``; no agent searched after it (run 21), and the agent's own document
 search is now run for the request before its first model call
-(``functions_agent_source_search``, from 1.0.150).
+(``functions_agent_source_search``, from 1.0.160).
 """
 
 import json

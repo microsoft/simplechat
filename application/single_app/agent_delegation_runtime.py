@@ -327,7 +327,7 @@ def _observed_usage(result=None, kernel=None):
 
 
 def finish_reason(result):
-    """The provider's closed code for how a model response ended, or ``None`` (from 1.0.150).
+    """The provider's closed code for how a model response ended, or ``None`` (from 1.0.160).
 
     ``stop``, ``length``, ``content_filter`` and the like, read from the response's typed field.
     In run 21 (NASA-02 turn 3) a form's continuation made one model call that returned no text
@@ -676,17 +676,17 @@ class AgentExecution:
         self.web_result_count = web_result_count if type(web_result_count) is int else None
         self.owed_file_format = str(owed_file_format or "").strip().lower() or None
         self.knowledge_result_count = knowledge_result_count if type(knowledge_result_count) is int else None
-        # The request the person's turn makes, as the page sent it (from 1.0.150): the agent's
+        # The request the person's turn makes, as the page sent it (from 1.0.160): the agent's
         # own Document Search action is run for it before the agent answers, when the chat's
         # search gave the agent no document results (functions_agent_source_search).
         self.turn_request = turn_request if isinstance(turn_request, str) and turn_request.strip() else None
-        # What the turn gathered before the agent ran, as citations (from 1.0.150): kept on the
+        # What the turn gathered before the agent ran, as citations (from 1.0.160): kept on the
         # turn's budget, so a question the agent asks keeps them for its continuation.
         if turn_citations:
             self.budget.keep_turn_citations(turn_citations)
         self.last_usage = None
         # The provider's finish reason for the model's last response in the last run, when a
-        # response carried one (from 1.0.150): recorded with a reply that has no text.
+        # response carried one (from 1.0.160): recorded with a reply that has no text.
         self.last_finish_reason = None
         # The record of the extra round given after a refused call in the last run (from
         # 1.0.102); the chat turn stores last_run_metadata in its message's agent_runtime.

@@ -171,7 +171,7 @@ def _chat_continue(item, user_id):
                 # be (AGENT_EMPTY_REPLY_NOTE when none was asked for). The agent is not
                 # invoked again: that would run its tools a second time. The record says how
                 # the model's last response ended and what the continuation held (from
-                # 1.0.150; in run 21 NASA-02 turn 3 neither was recorded).
+                # 1.0.160; in run 21 NASA-02 turn 3 neither was recorded).
                 log_event(
                     "[PLUGINS] Agent answer continuation returned no assistant content.",
                     extra={

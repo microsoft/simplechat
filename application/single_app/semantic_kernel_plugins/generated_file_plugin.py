@@ -3,7 +3,7 @@
 
 A reply that owes a CSV, JSON, XML, DOCX or PDF file gets its rows from what the agent names:
 the table in its reply, or one of this turn's action results, named here: its own, or one the
-chat's tabular analysis computed for the turn (from 1.0.150). Before
+chat's tabular analysis computed for the turn (from 1.0.160). Before
 this the server picked action rows itself, reached back to earlier turns, and let lists of
 request phrases decide whether action rows could stand in for the reply. In run 18 (NASA-02
 turn 3) an agent filtered a spreadsheet, wrote prose, and said a CSV was attached; none was
@@ -51,8 +51,8 @@ def turn_action_results():
     """This turn's action results, as citations: those kept before a form, then this invocation's.
 
     Each part holds what the chat computed for the agent before it ran (its tabular results,
-    from 1.0.150) and then the agent's own calls. These are the records the file step reads
-    after the reply, so a selection made here resolves there to the same rows. Before 1.0.150
+    from 1.0.160) and then the agent's own calls. These are the records the file step reads
+    after the reply, so a selection made here resolves there to the same rows. Before 1.0.160
     the chat's own results were read by the file step but not here, and a question the agent
     asked dropped them: in run 21 (NASA-02 turn 3) a form's continuation held none of the rows
     the chat had filtered for the turn.

@@ -2,9 +2,9 @@
 # test_agent_paths_run18.py
 """
 Functional test for the run 18 agent-path fixes.
-Version: 1.0.150
+Version: 1.0.160
 Implemented in: 1.0.90
-The knowledge_not_consulted finding replaced by the agent's own document search: 1.0.150
+The knowledge_not_consulted finding replaced by the agent's own document search: 1.0.160
 
 This test ensures that:
 - the first AgentScope.decline_request in an invocation whose turn gave the agent web results
@@ -212,7 +212,7 @@ def test_only_the_agent_given_web_results_is_told_of_them(input_runtime, monkeyp
 # --- 4c: a question and a reply are not held for what the agent has read ---------------------
 #
 # From 1.0.90 to 1.0.149 the first question or reply of an invocation before the agent had
-# consulted its own sources was returned to it with knowledge_not_consulted. From 1.0.150 the
+# consulted its own sources was returned to it with knowledge_not_consulted. From 1.0.160 the
 # agent's own Document Search action is run for the request instead, and nothing is returned.
 
 

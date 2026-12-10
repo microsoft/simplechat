@@ -7,7 +7,7 @@ history; uncertain calls are never restarted. This is not a chat-message retry.
 The agent a chat turn is sent to starts from its own documents: when it has a Document Search
 action and the chat's search gave it no document results, that action's search is run for the
 turn's request before the agent's first model call, and the call and its result open the
-agent's thread (``functions_agent_source_search``, from 1.0.150). This replaces the typed
+agent's thread (``functions_agent_source_search``, from 1.0.160). This replaces the typed
 finding ``knowledge_not_consulted`` (1.0.90), which asked the agent to search and which no
 agent acted on in run 21.
 
@@ -17,7 +17,7 @@ with ``argument_refusal_not_acted_on`` and the correction the function gave
 or without a journal: the chat agent, an orchestration step's agent and a delegated agent.
 
 A reply that goes back to its agent is kept. If the agent's next end has no text, the kept
-reply is the turn's reply (``ReturnedReply``, from 1.0.150): in run 21 (AGT-02) a held reply
+reply is the turn's reply (``ReturnedReply``, from 1.0.160): in run 21 (AGT-02) a held reply
 was dropped when the agent ended again without writing, and the person was told the agent had
 written nothing.
 """
@@ -153,7 +153,7 @@ class ReturnedReply:
 
     A reply returned to the agent is not shown to the person: the agent continues its thread from
     it and the finding, and its next reply is the turn's. If that next end has no text, the
-    returned reply is the only reply the agent wrote, and it is delivered (from 1.0.150). The
+    returned reply is the only reply the agent wrote, and it is delivered (from 1.0.160). The
     refused-call round records that it was (``rounds.note_earlier_reply_delivered``). A turn
     continued after a form starts from the returned reply its thread holds, so the rule is the
     same on both sides of the form.
@@ -557,7 +557,7 @@ async def stream_credential_agent(agent, messages, **kwargs):
                 if finding is None:
                     if returned.due(wrote):
                         # The agent ended again without writing: the reply that went back to it
-                        # is the only one it wrote, and it is delivered (from 1.0.150).
+                        # is the only one it wrote, and it is delivered (from 1.0.160).
                         rounds.note_earlier_reply_delivered()
                         for item in returned.items:
                             yield item

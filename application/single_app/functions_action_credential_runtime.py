@@ -203,7 +203,7 @@ def configure_action_credential_runtime():
 
     def capture_citations(frame):
         """This turn's records, as citations: what the chat gathered for the agent before it
-        ran (kept on the turn's budget, from 1.0.150), then the calls made in the agent's run."""
+        ran (kept on the turn's budget, from 1.0.160), then the calls made in the agent's run."""
         from functions_orchestration_adapters import _agent_citations
 
         return [

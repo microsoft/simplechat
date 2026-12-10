@@ -3,8 +3,8 @@
 """
 Functional test for run 21 class 4: an agent reads its own sources for a request, and no agent
 output is lost.
-Version: 1.0.150
-Implemented in: 1.0.150
+Version: 1.0.160
+Implemented in: 1.0.160
 
 Built from the real failing turns of run 21 (build 1.0.139) and the real configuration of the
 agent they ran on, read from the test deployment. Identifiers, the agent's name, the telemetry
@@ -73,7 +73,7 @@ from test_guided_user_input import input_runtime  # noqa: E402,F401
 from test_support.app_stubs import stubbed_app_imports  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
-IMPLEMENTED_VERSION = "1.0.150"
+IMPLEMENTED_VERSION = "1.0.160"
 
 # --- The real agent, as /api/user/agents returned it (ids and names replaced) -----------------
 

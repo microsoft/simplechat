@@ -1,7 +1,7 @@
 # An Agent Reads Its Own Documents For The Request, And No Agent Reply Is Lost
 
-Version: 1.0.150
-Fixed in: 1.0.150
+Version: 1.0.160
+Fixed in: 1.0.160
 
 ## Issue
 
@@ -178,7 +178,7 @@ The next empty end can be explained from telemetry.
 - `application/single_app/route_backend_chats.py`: both routes give the request, the count and
   the turn's citations; the empty-reply record.
 - `application/single_app/route_backend_user_input.py`: the empty-continuation record.
-- `application/single_app/config.py`: 1.0.150.
+- `application/single_app/config.py`: 1.0.160.
 
 **Tests and inventory:**
 
@@ -235,7 +235,7 @@ The tests show:
 The same three turns were replayed on unchanged Development (1.0.142) with the same
 configuration and script:
 
-| Case | Development (before) | 1.0.150 (after) |
+| Case | Development (before) | 1.0.160 (after) |
 |---|---|---|
 | AGT-01 | Finding given at the form (it names `document_search` and `yamcs_exercise_readonly`). No search. The handbook is in no model request. Two model calls, and the page shows the request for the handbook. | One search, before the first model call. The handbook is in that call's thread. One model call. No finding. |
 | AGT-06 | The same as AGT-01. | The same as AGT-01. |
