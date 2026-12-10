@@ -1,7 +1,7 @@
 # test_image_chat_route_integration.py
 """
 Functional test for the actual /api/chat Image-mode request path.
-Version: 1.0.149
+Version: 1.0.159
 Implemented in: 0.261.105
 Route wrappers, chat helpers, and replay-builder contracts updated in: 0.261.485
 

@@ -1,7 +1,7 @@
 # Reply Tracking Reads the User Message Once Fix
 
-Version: 1.0.149
-Fixed in: 1.0.149
+Version: 1.0.159
+Fixed in: 1.0.159
 
 ## Issue
 

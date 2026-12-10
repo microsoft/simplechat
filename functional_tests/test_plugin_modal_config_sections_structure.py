@@ -2,8 +2,8 @@
 # test_plugin_modal_config_sections_structure.py
 """
 Functional test for the action dialog's per-type configuration sections.
-Version: 1.0.149
-Implemented in: 1.0.149
+Version: 1.0.159
+Implemented in: 1.0.159
 
 This test ensures that every action type's configuration section in
 ``_plugin_modal.html`` is a sibling of the others, never nested inside another

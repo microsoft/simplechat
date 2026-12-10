@@ -1,7 +1,7 @@
 # Chat's Auxiliary Model Calls Work on Reasoning Models Fix
 
-Version: 1.0.149
-Fixed in: 1.0.149
+Version: 1.0.159
+Fixed in: 1.0.159
 
 ## Issue
 

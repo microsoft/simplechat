@@ -2,17 +2,17 @@
 # test_orchestration_stated_gaps_gather_again.py
 """
 Functional test for answers that state a gap in what was gathered, after test run 18A.
-Version: 1.0.132
+Version: 1.0.145
 Implemented in: 1.0.83
 
 This test ensures that:
 
-- an answer whose check says it met a requirement by stating a gap is held to gather again
-  whether or not its other requirements were met. An answer that could be delivered with a
-  difference stated, or with what the check could not confirm, is held like one whose check
-  passed. When no plan gathers more, the next attempt delivers it from its saved check, with its
-  note and no model call. FDA-10 turn 1 stated a gap, had a claim no source supported, and was
-  delivered without gathering again;
+- an answer whose check says it met a requirement by stating a gap is put to the planner, and
+  held when its plan gathers again, whether or not its other requirements were met. An answer
+  that could be delivered with a difference stated, or with what the check could not confirm, is
+  held like one whose check passed. When that plan cannot run, the next attempt delivers it from
+  its saved check, with its note and no model call. FDA-10 turn 1 stated a gap, had a claim no
+  source supported, and was delivered without gathering again;
 - a requested item the answer says, even in part, that what was gathered does not hold is met by
   a stated gap. OWEB-05 and W-09 turn 1 gave one figure, said the others were not in the
   retrieved material, and were recorded as answered. It is read from the kinds the labels call
@@ -248,6 +248,10 @@ def test_an_answer_with_a_difference_is_held_and_then_delivered_from_its_check(h
     harness.create([compose_step()], replies=[models] * 12, final_response=input_binding("prepare", "answer"))
     execution = harness.prepare()
     execution.context.failure_followed = True
+    # The planner's decision, as the route gives it once it has saved a plan that gathers again
+    # (from 1.0.145; test_orchestration_gather_again covers the route's planning call).
+    asked = []
+    execution.context.gap_decider = lambda facts: asked.append(facts) or {"outcome": "gather", "gather_step_ids": ["look"]}
     execution.execute()
 
     parent = harness.read()
@@ -268,22 +272,23 @@ def test_an_answer_with_a_difference_is_held_and_then_delivered_from_its_check(h
     # Held, not delivered: nothing says it was delivered, and the turn's ledger says it was held.
     assert "delivered_with_gaps" not in report and "gather_again_skipped" not in report
     assert _observations(execution.context, harness.run_id) == [("held", None, 1)]
+    assert report["gap_decision"] == {"outcome": "gather", "round": 1, "gather_step_count": 1}
+    # The planner was asked about the stated gap only; the difference is the note's.
+    [facts] = asked
+    assert [gap["id"] for gap in facts["gaps"]] == [item["id"]] and facts["round"] == 1
     calls = [_format(call) for call in harness.model_calls]
     assert calls == [None, "requested_items", "answer_part_labels", "claim_verdicts", "corrected_answer"]
 
-    # The planner is asked first. It writes no plan that gathers more, so the same plan follows.
-    projection = harness.recovery.recovery_projection(parent)
-    assert projection["eligible"] is True and projection["can_revise_plan"] is True
+    # When the plan cannot run, as when the turn's model calls are spent and the route offers no
+    # revised plan, the same plan follows and delivers the held answer from its saved check.
+    projection = {
+        **harness.recovery.recovery_projection(parent),
+        "can_revise_plan": False, "revised_plan_ready": False, "can_use_available_information": False,
+    }
+    assert projection["eligible"] is True
     decision, reason = progress.automatic_continuation(parent, projection, harness.settings)
-    assert reason is None and decision["kind"] == "revise_plan"
-    harness.run_store.update_orchestration_run(
-        harness.run_id, "owner", {"plan_revision": harness.recovery.refused_plan_revision("revision_failed")},
-        conversation_id="conversation-1",
-    )
-    refused = harness.read()
-    projection = harness.recovery.recovery_projection(refused)
-    decision, reason = progress.automatic_continuation(refused, projection, harness.settings)
     assert reason is None and decision["kind"] == "retry"
+    refused = parent
     authorize = lambda: harness.bootstrap.read_owned_conversation("owner", "conversation-1")
     probe = copy(execution.context)
     probe.result_service = harness.services().results
@@ -312,7 +317,7 @@ def test_an_answer_with_a_difference_is_held_and_then_delivered_from_its_check(h
     assert delivered["status"] == "completed" and not delivered.get("failure")
     report = delivered["task_completeness"]
     assert (report["status"], report["checks"], report["delivered_with_gaps"]) == ("incomplete", 1, True)
-    # It states the same gap, and this attempt may not hold it: the planner is asked once per turn.
+    # It states the same gap, and this attempt runs no round of the gap loop, so it may not hold it.
     assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", "not_first_attempt")
     assert _observations(resumed.context, child["id"]) == [("delivered", "not_first_attempt", 1)]
     [skipped] = [extra for message, extra in logged if "delivered without gathering again" in message]

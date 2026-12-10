@@ -2,7 +2,7 @@
 # test_content_safety_thread_alignment.py
 """
 Functional test for content safety message threading alignment.
-Version: 1.0.149
+Version: 1.0.159
 Implemented in: 0.240.076
 
 This test ensures blocked content-safety replies reuse the reserved response

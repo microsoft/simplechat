@@ -2,8 +2,8 @@
 # test_chat_auxiliary_model_calls_reasoning.py
 """
 Functional test for chat's auxiliary model calls on reasoning models.
-Version: 1.0.149
-Implemented in: 1.0.149
+Version: 1.0.159
+Implemented in: 1.0.159
 
 This test ensures that the short model calls the chat route makes beside the
 answer (the history-only check, the older-history summary and the search-query

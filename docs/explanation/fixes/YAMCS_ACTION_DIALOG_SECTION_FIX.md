@@ -1,7 +1,7 @@
 # Yamcs Action Settings Appear in the Action Dialog Fix
 
-Version: 1.0.149
-Fixed in: 1.0.149
+Version: 1.0.159
+Fixed in: 1.0.159
 
 ## Issue
 
@@ -30,7 +30,7 @@ Yamcs section was visible.
   its own section. The two sections are now siblings, like every other action type's
   section. No field, ID or script changed.
 - `functional_tests/test_plugin_modal_config_sections_structure.py`: new test (below).
-- `application/single_app/config.py`: version 1.0.149.
+- `application/single_app/config.py`: version 1.0.159.
 
 ### Preventing the class
 

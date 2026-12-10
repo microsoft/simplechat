@@ -2,8 +2,8 @@
 # test_chat_response_tracking_stored_user_message.py
 """
 Functional test for reply tracking without a second user-message read.
-Version: 1.0.149
-Implemented in: 1.0.149
+Version: 1.0.159
+Implemented in: 1.0.159
 
 This test ensures that ``_initialize_assistant_response_tracking`` takes the
 user/thread context for the reply from the user message body the request has

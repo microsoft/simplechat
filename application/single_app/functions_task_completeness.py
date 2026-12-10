@@ -8,6 +8,8 @@ from copy import deepcopy
 
 from functions_claim_check import (
     ACTOR_ANSWER,
+    AWAITED_CLAIM,
+    AWAITED_ITEM,
     CLAIM_CHECK_VERSION,
     FINDING_KINDS,
     GAP_INFORMATION,
@@ -19,6 +21,10 @@ from functions_claim_check import (
     MET_BY_ANSWER,
     MET_BY_NOT_MET,
     MET_BY_STATED_GAP,
+    SHOWN_DIFFERENCE_WORK,
+    SHOWN_FILE_NOT_MADE,
+    SHOWN_MISSING,
+    SHOWN_STEP_NOT_COMPLETED,
     TURN_PIECE,
     ClaimCheckError,
     answer_findings,
@@ -132,6 +138,8 @@ _CLAIM_COUNT_FIELDS = (
     # Pages of the public web among the evidence, and the claims a page stated of something else with
     # nothing linking the two (from 1.0.96).
     "web_piece_count", "unlinked_claim_count",
+    # What waits for a step that runs after the answer step (from 1.0.147).
+    "awaited_output_count", "awaited_item_count", "awaited_claim_count",
 )
 # A correction of a text answer replies with one JSON object, whose candidate is the answer
 # (from 1.0.51). A plain reply had no edge the server could read: an edit that copied its
@@ -862,6 +870,104 @@ def unmet_requirements_note(reports):
     return "\n\n".join(parts)
 
 
+# Why a check that passed is reported as incomplete once the run's steps have run (from 1.0.147):
+# a step it waited for did not make its file.
+AWAITED_NOT_MADE = "completeness_awaited_step_not_completed"
+# How one awaited judgment was settled.
+SETTLED_MADE = "made"
+SETTLED_NOT_MADE = "not_made"
+
+
+def settle_awaited(report, made_step_ids, completed_step_ids=()):
+    """One step's public report with what it waited for settled against what the run produced.
+
+    A check is made when its answer step runs, and some of what it judges belongs to a step
+    that runs afterwards: a requested item that a file of a render step provides, and a
+    statement about the run's own work that rests on such a step (``awaits`` on a requirement;
+    functions_claim_check). ``made_step_ids`` are the steps whose files the run produced, read
+    from the run's outputs once its steps have run, and ``completed_step_ids`` the steps that
+    completed. Returns ``(report, counts)``: a report with nothing awaited is returned as it
+    is, and ``counts`` is ``{"made": n, "not_made": n}``.
+
+    What waits names the file its step makes (``file_name``), typed from the plan. A step that
+    makes a file did its work when the run produced that file; a step that makes none, when it
+    completed.
+
+    - A step that did its work settles what waited for it: the requirement stands as checked.
+    - A step that did not: an awaited item is missing, stated in the person's own words as any
+      missing item is, and an awaited statement is a difference between the answer and the
+      run's record. The report is then delivered with those gaps stated.
+
+    Deterministic and model-free. The reply's note is built from the settled reports
+    (``unmet_requirements_note``), so nothing is said to be missing that a later step of the
+    same turn made (run 21: ARMY-08, FAA-10), and a file that was not made is still stated.
+    """
+    counts = {SETTLED_MADE: 0, SETTLED_NOT_MADE: 0}
+    if not isinstance(report, dict) or not any(
+        isinstance(item, dict) and item.get("awaits") for item in report.get("requirements") or ()
+    ):
+        return report, counts
+    made = {value for value in made_step_ids or () if isinstance(value, str)}
+    completed = {value for value in completed_step_ids or () if isinstance(value, str)}
+
+    def done(entry):
+        return entry["step_id"] in (made if entry.get("file_name") else completed)
+
+    settled = deepcopy(report)
+    for item in settled["requirements"]:
+        waiting = item.pop("awaits", None) if isinstance(item, dict) else None
+        if not isinstance(waiting, list) or not waiting:
+            continue
+        entries = [entry for entry in waiting if isinstance(entry, dict) and isinstance(entry.get("step_id"), str)]
+        lost = [entry for entry in entries if not done(entry)]
+        counts[SETTLED_MADE] += len(entries) - len(lost)
+        counts[SETTLED_NOT_MADE] += len(lost)
+        item["settled"] = [
+            {"kind": entry.get("kind"), "step_id": entry["step_id"],
+             "outcome": SETTLED_NOT_MADE if entry in lost else SETTLED_MADE}
+            for entry in entries
+        ]
+        items = [entry for entry in lost if entry.get("kind") == AWAITED_ITEM]
+        claims = [entry for entry in lost if entry.get("kind") == AWAITED_CLAIM]
+        if claims:
+            # The answer states work the run's record does not show: a difference, as one found
+            # when the answer was checked is.
+            lines = [
+                SHOWN_DIFFERENCE_WORK.format(
+                    said=entry.get("said") or '""',
+                    source='"' + (
+                        SHOWN_FILE_NOT_MADE.format(name=entry["file_name"]) if entry.get("file_name")
+                        else SHOWN_STEP_NOT_COMPLETED
+                    ) + '"',
+                ) for entry in claims
+            ]
+            item["differences"] = [*(item.get("differences") or []), *lines]
+            item["status"] = "conflicting"
+            if "met_by" in item:
+                item["met_by"] = MET_BY_NOT_MET
+        if items:
+            asked = list(dict.fromkeys(
+                " ".join(str(entry.get("asked") or entry.get("what") or "").split()) for entry in items
+            ))
+            line = f"{SHOWN_MISSING}: " + "; ".join(f'"{text}"' for text in asked if text) + "."
+            if item.get("status") == "satisfied":
+                item.update(
+                    status="missing", shown=line,
+                    reason="A step that runs after the answer did not make the file that provides this.",
+                )
+                if "met_by" in item:
+                    item["met_by"] = MET_BY_NOT_MET
+                    for key in ("gap_kinds", "gap_deliverables", "person_only_shown"):
+                        item.pop(key, None)
+            elif line not in (item.get("shown") or ""):
+                item["shown"] = " ".join(part for part in (item.get("shown"), line) if part)
+    if counts[SETTLED_NOT_MADE]:
+        settled["delivered_with_gaps"] = True
+        if settled.get("status") == "complete":
+            settled.update(status="incomplete", reason_code=AWAITED_NOT_MADE)
+    return settled, counts
+
+
 def person_only_note(reports):
     """What the reply asks the person for: each gap the answer states that only they can fill, or ''.
 
@@ -987,6 +1093,9 @@ def public_completeness_report(state):
                     # What would fill each gap an answer states, and what the reply's note asks
                     # the person for a gap only they can fill (from 1.0.132).
                     "gap_kinds", "gap_deliverables", "person_only_shown",
+                    # What waits for a step that runs after the answer step, and how each was
+                    # settled once the run's steps had run (from 1.0.147).
+                    "awaits", "settled",
                 )
                 if key in item
             }
