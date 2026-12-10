@@ -299,20 +299,22 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
 
 **Security**: yes. **Size**: S.
 
-- **Files:** create `functional_tests/test_workspace_membership_field_access.py`.
+- **Files:** create `functional_tests/test_workspace_membership_field_access.py`; `functions_group_membership.py`, `functions_workspace_membership.py` and `functional_tests/test_workspace_membership_module.py` for step 1.
 - **Steps:**
-  1. Parse every `application/single_app/**/*.py` file except `functions_workspace_membership.py` with `ast`.
-  2. Flag, by enclosing function:
-     - subscripts and `.get(...)` calls whose key is `"users"`, `"admins"`, `"documentManagers"`, or `"pendingUsers"`;
+  1. `transfer_group_ownership`'s inner `apply` in `functions_group_membership.py` reads `view["users"]` twice. The view is built by the module, but the guard can't tell a view from a document, so route both reads through a module helper, with parity tests first.
+  2. Parse every `application/single_app/**/*.py` file except `functions_workspace_membership.py` with `ast`.
+  3. Flag, by enclosing function (nested functions named with dots, module level as `<module>`):
+     - subscripts, `.get(...)`, `.setdefault(...)` and `.pop(...)` calls whose key is `"users"`, `"admins"`, `"documentManagers"`, or `"pendingUsers"`;
      - string constants that contain `c.users`, `c.admins`, `c.documentManagers`, or `c.pendingUsers` (Cosmos SQL).
-  3. Keep an explicit allowlist of `(file, function)` pairs that aren't about group workspace documents, each with a one-line reason:
+  4. Keep an explicit allowlist that maps `(file, function)` to the exact number of hits expected there and a one-line reason. It's for code that isn't about group workspace documents:
      - the public workspace modules and functions named in the Phase 1 rules and WP 1.5;
      - `support_export_sources.py` container names;
      - `functions_control_center_dashboard.py` summary keys;
      - `functions_data_management.py` migration plan keys.
-     - An allowlisted pair hides every hit in that function. `api_v2_control_center_user_detail` reads both kinds of document, so allowlist it only after confirming that WP 1.5b left no group reads in it, and say so in its reason.
-  4. Fail with the file, function, and line of any other hit. Also fail when an allowlisted pair no longer exists, so the allowlist can't go stale.
-- **Validation:** the new test passes. In the PR, describe the check that adding a direct read in a scratch file makes it fail; don't commit that file.
+     - The exact count matters: a new direct read inside an allowlisted function changes it, so the test fails. `api_v2_control_center_user_detail` reads both kinds of document; its count covers only its public workspace query and loop, and its reason says so.
+  5. Fail with the file, function, and line of any other hit, when an allowlisted function's count differs, and when an allowlisted pair has no hits, so the allowlist can't go stale.
+  6. Test the scanner itself on in-memory source text: each flagged pattern is reported with its function and line, and a read in an allowlisted function changes its count.
+- **Validation:** the new test passes. In the PR, also describe the check that adding a direct read in a scratch file makes it fail; don't commit that file.
 - **Exit (Phase 1):** a security review confirms there are no direct reads outside the module, and behavior is unchanged.
 
 ## Phase 2: Containers, settings, and store
@@ -386,12 +388,16 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
 **Security**: yes. **Size**: M.
 
 - **Spec:** Access rule (all of it).
-- **Files:** `functions_workspace_membership.py`, `functions_group.py`, and `functional_tests/test_workspace_membership_access_rule.py`.
+- **Files:** `functions_workspace_membership.py`, `functions_group.py`, `functional_tests/test_workspace_membership_access_rule.py`; for step 5, `route_backend_groups.py` and `functions_simplechat_operations.py`, and their tests.
 - **Steps:**
   1. Implement `resolve_workspace_access` in exactly the spec's order. Issue step 7's point reads concurrently, for example with a small thread pool, then evaluate the results in attachment order.
   2. Put the availability check behind `available(synced_group_id, workspace_id)`. It's a stub that returns true until WP 6.1.
   3. Add a per-request memo (Flask `g`, in a request), and a process cache keyed by workspace, user, and `membership_sync.updated_at`. Add `invalidate_access_cache(workspace_id, user_id)`.
-  4. Switch `get_user_role_in_group` and `is_user_in_group` to the effective result. `assert_group_role`, `require_active_group`, and `get_optional_active_group` follow, because they call `get_user_role_in_group`. Writers keep `stored_role`.
+  4. Switch `get_user_role_in_group` and `is_user_in_group` to the effective result. `assert_group_role`, `require_active_group`, and `get_optional_active_group` follow, because they call `get_user_role_in_group`.
+  5. Classify every remaining call of `get_user_role_in_group` and `is_user_in_group` (52 at the end of Phase 1). Access checks keep the effective result; a check of whether the caller is Owner or Admin can too, because synced access is only ever `User`. A check that decides what to write to the stored arrays switches to `workspace_membership.stored_role`, as the spec's Effective and stored roles section requires:
+     - in `route_backend_groups.py`: `request_to_join`'s check of the requester, which the native join request already makes on stored roles, and `update_member_role`'s check of the target;
+     - in `functions_simplechat_operations.py`: both "already a member" checks of the target in `add_group_member_for_current_user`.
+     - List every call site and its classification in the PR.
 - **Tests:** one test per case.
   - **Stored roles:** owner; each stored role.
   - **No reads needed:** a workspace without `membership_sync` makes no store reads (assert zero calls).
@@ -412,6 +418,7 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - **Availability:** availability denied.
   - **Failures:** one failing source while another still grants, with a warning logged; a failed own-list read, which grants nothing after step 2.
   - **Callers:** `assert_group_role`, `require_active_group`, and `get_optional_active_group` admit an approved synced member.
+  - **Writers:** for a person who is a member only through an attached group, the classic role change answers that they aren't a member; the classic and agent-tool add paths add them as a stored member; and a classic join request from them is accepted, as a native one is.
   - **Cost and caching:**
     - at most six reads;
     - reads that finish out of order still report the first admitting attachment;
@@ -1002,9 +1009,14 @@ Oversight records each WP when it merges into `feature/entra-group-membership-sy
 
 Stacked WP branches can share two merge bases with the feature branch, and GitHub then reports a conflict that `git merge` doesn't have. When that happens and the local merge is clean, oversight merges locally with a merge commit, checks that it differs from the feature branch only by the WP's files, and pushes it; GitHub then marks the pull request merged. To avoid it, start a stacked WP from the previous WP's last commit without merging the feature branch into it.
 
+WPs that run in parallel from the same feature commit are combined by oversight, in the order they'll land. Each later WP's branch gets a merge commit of the WP before it, which renumbers that WP: `VERSION`, its release-notes section, the headers of the tests it added or changed, and its Cosmos re-review sentences. Helper and test blocks that both WPs appended are all kept, in landing order, and checked for repeated names. Oversight tests the combined result once, with the feature commit as the selection base, then pushes the merge commits to the WP branches, so each pull request's checks run on what will land.
+
 | WP | Pull request | Version | Merged | Notes |
 |---|---|---|---|---|
 | 1.1 | #2158 | 1.0.148 | December 9 | Re-reviewed the 10 Cosmos owners in `functions_group.py`. The first CI selection run found 38 test files that run `functions_group.py` functions in their own namespace and failed with `NameError`; the loader fix and the Phase 1 harness rule came from this. Final selection: 1,311 of 1,321 files passed. Nine of the other ten also fail at the base commit, and the tenth timed out under load and passed alone. |
 | 1.2 | #2169 | 1.0.149 | December 9 | `list_group_directory` moved from the source-review baseline to owner-runtime evidence. The directory's query returns only the caller's stored entries, so it can't see synced access; WP 3.2 now covers its `all` and `discover` views as well as `mine`. CI selection with WP 1.1's last commit as the base: 445 of 446 files passed, and the one that timed out under load passed alone. |
 | 1.3 | #2171 | 1.0.150 | December 10 | Added `stored_membership_view`, because `stored_member_entries` adds a missing owner and the native API's view doesn't, and `is_member_entry`. The native membership API checks callers and targets by stored role, as it already did in effect, because it reads a projected copy; WP 7.2 makes remove and leave work for synced-only members, and today's member list routes stay stored-only (decided December 10; see WP 3.3). CI selection with WP 1.2's last commit as the base: 444 of 447 files passed, and the other three passed alone (one collection race, two load timeouts). Merged locally because of the two-merge-base conflict described above. |
 | 1.5a | #2173 | 1.0.152 | December 10 | Started from the feature branch, in parallel with WP 1.4, which keeps 1.0.151. Added `control_center_group_members`, because the Control Center inventory keeps the last entry's fields for a duplicate member and fills a missing owner's email and name with empty strings, and `control_center_group_inventory_query`. `load_group_inventory` moved to owner-runtime evidence, using fakes that provide only `query_items`. CI selection: 440 of 441 files passed, and the load timeout passed alone. |
+| 1.4 | #2181 | 1.0.153 | December 10 | Ran in parallel with WPs 1.5b and 1.6. The classic routes now use `classic_*` helpers that keep their exact behavior, including errors on malformed documents and first-match lookups. The one approved deviation: `discover_groups` and `api_group_stats` count a stored null `users` as 0. `_has_group_role` now checks stored roles, which is right for both callers: approval, which decides whether to add a stored entry, and the classic member list, which stays stored-only. The classic writers' other role checks still call `get_user_role_in_group`; WP 3.1 now names the ones to switch. `api_group_activity` and `api_group_stats` moved to owner-runtime evidence, and two existing tests were updated under the Phase 1 exceptions. |
+| 1.5b | #2179 | 1.0.154 | December 10 | Oversight merged WP 1.4 into it and renumbered it. All 58 owners in `route_backend_control_center.py` were re-reviewed; 7 had changed fingerprints. Its public workspace functions are unchanged; WP 1.7's guard counts what remains in them. |
+| 1.6 | #2180 | 1.0.155 | December 10 | Oversight merged WP 1.5b's branch into it and renumbered it. 58 owners were re-reviewed, and `read_group_activity` and `read_group_stats_rows` moved to owner-runtime evidence. The combined result of WPs 1.4 to 1.6 passed the CI selection against the feature commit: 743 of 746 files, with two that also fail at the base and one load timeout that passed alone. `cosmos-contracts` took 31 to 53 minutes on these pull requests, against its 60-minute timeout. |
