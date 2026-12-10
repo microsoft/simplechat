@@ -68,7 +68,11 @@ from model_endpoint_clients import (
     resolve_model_stream_read_timeout_seconds,
     resolve_stream_disconnect_grace_seconds,
 )
-from functions_model_capabilities import ModelTokenBudgetError
+from functions_model_capabilities import (
+    ModelTokenBudgetError,
+    is_reasoning_model,
+    lowest_reasoning_effort,
+)
 from functions_model_persona import (
     bound_model_persona,
     bound_model_persona_metadata,
@@ -5046,37 +5050,25 @@ def persist_agent_citation_artifacts(
         return _strip_agent_citation_artifact_refs(compact_citations)
 
 
-def _load_user_message_response_context(
-    conversation_id,
-    user_message_id,
+def _user_message_response_context(
+    stored_user_message,
     fallback_thread_id=None,
     fallback_previous_thread_id=None,
 ):
-    """Return user/thread metadata for assistant-style responses."""
+    """Return user/thread metadata for assistant-style responses from a stored user message.
+
+    ``stored_user_message`` is the user message body as Cosmos holds it: the body the
+    request just wrote whole, or the body a read or conditional write returned.
+    """
+    metadata = stored_user_message.get('metadata') or {}
+    thread_info = metadata.get('thread_info') or {}
     response_context = {
-        'user_info': None,
-        'thread_id': fallback_thread_id,
+        'user_info': metadata.get('user_info'),
+        'thread_id': thread_info.get('thread_id') or fallback_thread_id,
         'previous_thread_id': fallback_previous_thread_id,
     }
-
-    try:
-        user_message_doc = cosmos_messages_container.read_item(
-            item=user_message_id,
-            partition_key=conversation_id,
-        )
-        metadata = user_message_doc.get('metadata') or {}
-        thread_info = metadata.get('thread_info') or {}
-
-        response_context['user_info'] = metadata.get('user_info')
-        response_context['thread_id'] = thread_info.get('thread_id') or fallback_thread_id
-
-        if 'previous_thread_id' in thread_info:
-            response_context['previous_thread_id'] = thread_info.get('previous_thread_id')
-    except Exception as exc:
-        debug_print(
-            f"[THREADING] Could not load response context for user message {user_message_id}: {exc}"
-        )
-
+    if 'previous_thread_id' in thread_info:
+        response_context['previous_thread_id'] = thread_info.get('previous_thread_id')
     return response_context
 
 
@@ -5088,10 +5080,18 @@ def _initialize_assistant_response_tracking(
     retry_thread_attempt,
     is_retry,
     user_id,
+    *,
+    stored_user_message,
     assistant_message_id=None,
     settings=None,
 ):
-    """Create assistant response tracking state for both new and retry/edit flows."""
+    """Create assistant response tracking state for both new and retry/edit flows.
+
+    Every caller has just written or read the user message, so the response context
+    comes from that body instead of a second Cosmos read of the same item.
+    """
+    if not isinstance(stored_user_message, dict) or stored_user_message.get('id') != user_message_id:
+        raise ValueError('stored_user_message must be the stored body of user_message_id')
     assistant_message_id = assistant_message_id or f"{conversation_id}_assistant_{int(time.time())}_{random.randint(1000,9999)}"
     thought_tracker = ThoughtTracker(
         conversation_id=conversation_id,
@@ -5101,9 +5101,8 @@ def _initialize_assistant_response_tracking(
         settings=settings,
     )
     assistant_thread_attempt = retry_thread_attempt if is_retry and retry_thread_attempt is not None else 1
-    response_message_context = _load_user_message_response_context(
-        conversation_id=conversation_id,
-        user_message_id=user_message_id,
+    response_message_context = _user_message_response_context(
+        stored_user_message,
         fallback_thread_id=current_user_thread_id,
         fallback_previous_thread_id=previous_thread_id,
     )
@@ -17973,6 +17972,7 @@ def register_route_backend_chats(bp):
                 current_user_thread_id=current_thread_id, previous_thread_id=previous_thread_id,
                 retry_thread_attempt=data.get('retry_thread_attempt'),
                 is_retry=bool(retry_id), user_id=user_id, settings=settings,
+                stored_user_message=user_doc,
             )
             previous_attempt = bind_chat_analysis_attempt(
                 user_id, conversation_id, user_message_id, assistant_message_id,
@@ -18491,6 +18491,7 @@ def register_route_backend_chats(bp):
             retry_thread_attempt=None,
             is_retry=False,
             user_id=user_id,
+            stored_user_message=user_message_doc,
             settings=settings,
             **({'assistant_message_id': analysis_message_id} if analysis_message_id else {}),
         )
@@ -21116,6 +21117,7 @@ def register_route_backend_chats(bp):
                 retry_thread_attempt=retry_thread_attempt,
                 is_retry=is_retry,
                 user_id=user_id,
+                stored_user_message=user_message_doc,
                 settings=settings,
             )
             user_info_for_assistant = response_message_context.get('user_info')
@@ -21159,6 +21161,7 @@ def register_route_backend_chats(bp):
                             enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                             gpt_client=gpt_client,
                             gpt_model=gpt_model,
+                            gpt_reasoning_model_name=gpt_reasoning_model_name,
                             user_message_id=user_message_id,
                             fallback_user_message=user_message,
                         )
@@ -21174,6 +21177,7 @@ def register_route_backend_chats(bp):
                                 preflight_history_segments,
                                 settings.get('default_system_prompt', '').strip(),
                             ),
+                            model_name=gpt_reasoning_model_name,
                         )
                     except Exception as assessment_error:
                         debug_print(
@@ -21398,15 +21402,17 @@ def register_route_backend_chats(bp):
                                 try:
                                     # The summary reads only earlier user and assistant text, so
                                     # only this request's input reads guard the model call.
-                                    summary_response_search = guard_model_callable(
-                                        gpt_client.chat.completions.create, (), user_id,
-                                    )(
+                                    summary_response_search = create_auxiliary_completion(
+                                        guard_model_callable(
+                                            gpt_client.chat.completions.create, (), user_id,
+                                        ),
                                         model=gpt_model,
+                                        model_name=gpt_reasoning_model_name,
                                         messages=[
                                             {"role": "system", "content": "Summarize recent conversation context for search query rewriting."},
                                             {"role": "user", "content": summary_prompt_search},
                                         ],
-                                        max_tokens=100 # Keep summary short
+                                        output_tokens=100,
                                     )
                                     summary_for_search = summary_response_search.choices[0].message.content.strip()
                                     if summary_for_search:
@@ -22585,6 +22591,7 @@ def register_route_backend_chats(bp):
                     enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                     gpt_client=gpt_client,
                     gpt_model=gpt_model,
+                    gpt_reasoning_model_name=gpt_reasoning_model_name,
                     user_message_id=user_message_id,
                     fallback_user_message=user_message,
                     include_assistant_citation_context=(
@@ -25987,6 +25994,7 @@ def register_route_backend_chats(bp):
                     retry_thread_attempt=effective_retry_thread_attempt,
                     is_retry=is_retry,
                     user_id=user_id,
+                    stored_user_message=user_message_doc,
                     assistant_message_id=attempt_record.get('assistant_message_id') if attempt_record else None,
                     settings=settings,
                 )
@@ -26100,6 +26108,7 @@ def register_route_backend_chats(bp):
                                 enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                                 gpt_client=gpt_client,
                                 gpt_model=gpt_model,
+                                gpt_reasoning_model_name=gpt_reasoning_model_name,
                                 user_message_id=user_message_id,
                                 fallback_user_message=user_message,
                             )
@@ -26115,6 +26124,7 @@ def register_route_backend_chats(bp):
                                     preflight_history_segments,
                                     settings.get('default_system_prompt', '').strip(),
                                 ),
+                                model_name=gpt_reasoning_model_name,
                             )
                         except Exception as assessment_error:
                             debug_print(
@@ -27269,6 +27279,7 @@ def register_route_backend_chats(bp):
                         enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                         gpt_client=gpt_client,
                         gpt_model=gpt_model,
+                        gpt_reasoning_model_name=gpt_reasoning_model_name,
                         user_message_id=user_message_id,
                         fallback_user_message=user_message,
                         include_assistant_citation_context=(
@@ -31327,7 +31338,43 @@ def build_history_only_assessment_messages(history_segments, default_system_prom
     return assessment_messages
 
 
-def assess_history_only_answerability(gpt_client, gpt_model, conversation_history_for_api):
+# Hidden reasoning is spent from max_completion_tokens before any visible text, so a
+# reasoning model gets this much room on top of the short output an auxiliary call needs.
+AUXILIARY_REASONING_TOKEN_ALLOWANCE = 2048
+
+
+def create_auxiliary_completion(
+    create_callable,
+    *,
+    model,
+    model_name,
+    messages,
+    output_tokens,
+    temperature=None,
+):
+    """Make one short model call beside the answer, such as a summary or a check.
+
+    ``model`` is the deployment sent to the endpoint; ``model_name`` is the canonical
+    model name the capability lookup reads. A reasoning model rejects ``max_tokens`` and
+    any non-default ``temperature``, so it gets ``max_completion_tokens`` with room for
+    hidden reasoning and the lowest reasoning effort its policy accepts. Other models get
+    ``max_tokens`` and the requested temperature.
+    """
+    params = {'model': model, 'messages': messages}
+    if not is_reasoning_model(model_name):
+        params['max_tokens'] = output_tokens
+        if temperature is not None:
+            params['temperature'] = temperature
+        return create_callable(**params)
+    params['max_completion_tokens'] = output_tokens + AUXILIARY_REASONING_TOKEN_ALLOWANCE
+    effort = lowest_reasoning_effort(model_name)
+    if effort is not None:
+        params['reasoning_effort'] = effort
+    response, _resolution = create_completion_with_reasoning(create_callable, params, model_name)
+    return response
+
+
+def assess_history_only_answerability(gpt_client, gpt_model, conversation_history_for_api, *, model_name):
     """Return whether the current question can be answered from existing conversation grounding alone."""
     assessment_prompt = (
         "You are evaluating whether the latest user question can be answered using only the "
@@ -31355,12 +31402,12 @@ def assess_history_only_answerability(gpt_client, gpt_model, conversation_histor
         timeout_seconds=AUXILIARY_MODEL_CALL_TIMEOUT_SECONDS,
         max_retries=0,
     )
-    assessment_response = guard_model_callable(
-        bounded_create, conversation_history_for_api,
-    )(
+    assessment_response = create_auxiliary_completion(
+        guard_model_callable(bounded_create, conversation_history_for_api),
         model=gpt_model,
+        model_name=model_name,
         messages=assessment_messages,
-        max_tokens=180,
+        output_tokens=180,
         temperature=0,
     )
     response_text = str(assessment_response.choices[0].message.content or '').strip()
@@ -31637,8 +31684,14 @@ def build_conversation_history_segments(
     user_message_id=None,
     fallback_user_message="",
     include_assistant_citation_context=True,
+    gpt_reasoning_model_name=None,
 ):
-    """Build shared conversation history segments for chat completions."""
+    """Build shared conversation history segments for chat completions.
+
+    ``gpt_reasoning_model_name`` is the canonical model name for the older-history
+    summary's capability lookup; without one, the deployment name stands for it, as it
+    does when the chat route resolves a model record without ``modelName``.
+    """
     target = next((message for message in all_messages if message.get('id') == user_message_id), None)
     retry_history = bool(target and any((target.get('metadata') or {}).get(key) for key in ('response_attempt', 'retried', 'edited')))
     if retry_history:
@@ -31737,31 +31790,14 @@ def build_conversation_history_segments(
                     {"role": "system", "content": "Summarize older conversation context for future chat turns."},
                     {"role": "user", "content": summary_prompt_older},
                 ]
-                model_lower = str(gpt_model or "").strip().lower()
-                is_reasoning_summary_model = any(
-                    model_lower.startswith(prefix) or f"-{prefix}" in model_lower
-                    for prefix in ("gpt-5", "o1", "o3", "o4")
+                summary_response_older = create_auxiliary_completion(
+                    summary_callable,
+                    model=gpt_model,
+                    model_name=gpt_reasoning_model_name or gpt_model,
+                    messages=summary_messages,
+                    output_tokens=150,
+                    temperature=0.3,
                 )
-                if is_reasoning_summary_model:
-                    summary_response_older = summary_callable(
-                        model=gpt_model,
-                        messages=summary_messages,
-                        max_completion_tokens=400,
-                    )
-                else:
-                    try:
-                        summary_response_older = summary_callable(
-                            model=gpt_model,
-                            messages=summary_messages,
-                            max_tokens=150,
-                            temperature=0.3,
-                        )
-                    except Exception:
-                        summary_response_older = summary_callable(
-                            model=gpt_model,
-                            messages=summary_messages,
-                            max_completion_tokens=400,
-                        )
                 summary_of_older = summary_response_older.choices[0].message.content.strip()
                 summary_usage = _history_summary_usage(summary_response_older, gpt_model)
                 debug_print(f"Generated summary: {summary_of_older}")
