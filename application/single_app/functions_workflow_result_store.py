@@ -40,6 +40,14 @@ envelope contract), sha256, size_bytes, and chunk_count. Paths are reconstructed
 from hashed identities. JSON is canonical ASCII, so page offsets count serialized
 bytes and page content may split a JSON token or Unicode escape. A partial page
 does not claim to verify the full-result digest. No local persistence is used.
+
+Opening a retained orchestration result (from 1.0.165) reads each of its records by
+what can change. The analysis guard changes (token, claim, stop, deletion): a check
+that only reads accepts a confirmation of the last ``CONFIRMATION_SECONDS``, and every
+write path and compare-and-swap loop reads it now. The commit row, a receipt, the
+fenced manifest record and the descriptor they address are created once, never
+replaced, and removed only after their guard is tombstoned: one store reads each once
+and remembers it for the views copied from it, and every open still checks the guard.
 """
 
 import hashlib
@@ -47,8 +55,10 @@ import json
 import re
 import uuid
 from collections.abc import Mapping
-from copy import copy
+from contextlib import contextmanager
+from copy import copy, deepcopy
 from dataclasses import dataclass
+from threading import Lock
 from typing import Callable
 
 from azure.core import MatchConditions
@@ -58,7 +68,9 @@ from azure.cosmos.exceptions import CosmosResourceExistsError, CosmosResourceNot
 from azure.storage.blob import ContentSettings
 
 from blob_container_readiness import write_blob_with_container_recovery
+from functions_orchestration_confirmation import Confirmation
 from functions_orchestration_result_contracts import (
+    MAX_DESCRIPTOR_BYTES,
     RESULT_MANIFEST_VERSION,
     RESULT_RECEIPT_VERSION,
     canonical_digest,
@@ -461,6 +473,52 @@ class WorkflowResultStore:
         self.chunk_size_bytes = _positive_integer(chunk_size_bytes, "Cosmos chunk size")
         if self.chunk_size_bytes > MAX_COSMOS_CHUNK_BYTES:
             raise ValueError("Workflow result chunks exceed the Cosmos payload bound.")
+        # Shared by every execution view copied from this store (from 1.0.165): the result
+        # guards' confirmations, and the committed records read once.
+        self._guard_confirmations = {}
+        self._committed_records = {}
+        self._remembered_lock = Lock()
+
+    def _guard_confirmation(self, identity):
+        """The confirmation of one result's analysis guard (functions_orchestration_confirmation).
+
+        Every read of a guard goes through it. A read made now is kept as the confirmation;
+        only a check that only reads, made while an attempt opens a retained result, accepts
+        what was read less than ``CONFIRMATION_SECONDS`` ago (from 1.0.165).
+        """
+        item_id = _analysis_control_id(identity, "lifecycle")
+        partition_key = identity["run_id"]
+        with self._remembered_lock:
+            confirmation = self._guard_confirmations.get(item_id)
+            if confirmation is None:
+                confirmation = self._guard_confirmations[item_id] = Confirmation(
+                    lambda: self.container.read_item(item=item_id, partition_key=partition_key)
+                )
+        return item_id, confirmation
+
+    @contextmanager
+    def _writing_guard(self, item_id):
+        """A write to a guard: its confirmation is dropped when the write ends, written or not,
+        so the next check in this process reads the guard now and sees the write at once."""
+        try:
+            yield
+        finally:
+            with self._remembered_lock:
+                confirmation = self._guard_confirmations.get(item_id)
+            if confirmation is not None:
+                confirmation.forget()
+
+    def _remembered(self, key):
+        """A committed record this store read and verified before, or None."""
+        with self._remembered_lock:
+            record = self._committed_records.get(key)
+        return None if record is None else deepcopy(record)
+
+    def _remember(self, key, record):
+        """Keep a record created once, never replaced, and removed only after its guard is
+        tombstoned (from 1.0.165). Each use still checks the guard and verifies the record."""
+        with self._remembered_lock:
+            self._committed_records[key] = deepcopy(record)
 
     def for_orchestration_execution(
         self, user_id, conversation_id, run_id, *, guard_token, check_execution, confirm_execution=None,
@@ -723,10 +781,11 @@ class WorkflowResultStore:
             replacement.update(token=token, execution_claim_id=claim_id, write_id=uuid.uuid4().hex)
             checked_run()
             try:
-                self.container.replace_item(
-                    item=guard["id"], body=replacement, etag=guard["_etag"],
-                    match_condition=MatchConditions.IfNotModified,
-                )
+                with self._writing_guard(guard["id"]):
+                    self.container.replace_item(
+                        item=guard["id"], body=replacement, etag=guard["_etag"],
+                        match_condition=MatchConditions.IfNotModified,
+                    )
             except cosmos_exceptions.CosmosAccessConditionFailedError:
                 continue
             except (AzureError, TimeoutError, ConnectionError):
@@ -782,50 +841,62 @@ class WorkflowResultStore:
         )
 
     def load_orchestration_result_receipt(self, producer, input_fingerprint):
-        """Read one exact producer/input commit; only a missing receipt returns None."""
+        """Read one exact producer/input commit; only a missing receipt returns None.
+
+        A read path, before any producer work is replayed (from 1.0.165): the guard checks accept
+        its confirmation, and the receipt, the commit row, the manifest record and the descriptor,
+        each created once, are read once a store. A missing receipt is read again each time.
+        """
         binding = result_receipt_binding(producer, input_fingerprint)
         identity = _orchestration_identity(
             producer.user_id, producer.conversation_id, producer.run_id, producer.step_id,
         )
-        guard = self._analysis_guard(identity)
+        guard = self._analysis_guard(identity, confirmed=True)
         if guard is not None and guard.get("deleted"):
             raise AnalysisWorkUnitConflictError("analysis_work_deleted")
         key = f"{RESULT_RECEIPT_VERSION}:{canonical_digest(binding)}"
-        row = self._analysis_control(identity, "final", key)
+        row = self._analysis_control(identity, "final", key, confirmed=True)
         if row is None:
-            guard = self._analysis_guard(identity)
+            guard = self._analysis_guard(identity, confirmed=True)
             if guard is not None and guard.get("deleted"):
                 raise AnalysisWorkUnitConflictError("analysis_work_deleted")
             return None
-        self._analysis_guard(identity, required=True)
+        self._analysis_guard(identity, required=True, confirmed=True)
         _require_fields(row, {"binding": binding})
         _require_fields(row["binding"]["producer"], binding["producer"])
         reference = _validate_reference(row.get("reference"))
         commit_key = f"{ORCHESTRATION_RESULT_COMMIT_KEY}:{reference['sha256']}"
-        committed = self.read_analysis_checkpoint(identity, "final", commit_key)
+        committed = self.read_analysis_checkpoint(identity, "final", commit_key, confirmed=True)
         _require_fields(committed, {"reference": reference})
-        manifest = self._load(identity, reference)
+        manifest = self._load(identity, reference, confirmed=True, descriptor=True)
         _require_fields(manifest, {
             "version": RESULT_MANIFEST_VERSION,
             "producer": binding["producer"], "input_fingerprint": input_fingerprint,
         })
         if self._orchestration_execution is not None:
-            self._analysis_guard(identity, required=True)
+            self._analysis_guard(identity, required=True, confirmed=True)
         return reference["sha256"], manifest
 
     def load_committed_orchestration_result(self, user_id, conversation_id, run_id, step_id, manifest_sha256):
-        """Resolve storage only from a producer-bound immutable server commit."""
+        """Resolve storage only from a producer-bound immutable server commit.
+
+        Each open of a retained result calls this, about a hundred times an attempt for the same
+        few results. From 1.0.165 the guard checks accept its confirmation of the last
+        ``CONFIRMATION_SECONDS``, and the commit row, the manifest record and the descriptor,
+        created once and removed only after the guard is tombstoned, are read once a store.
+        A commit not found is never remembered: a later commit is seen at once.
+        """
         if not isinstance(manifest_sha256, str) or not _DIGEST_PATTERN.fullmatch(manifest_sha256):
             raise WorkflowResultIntegrityError("The orchestration result digest is invalid.")
         identity = _orchestration_identity(user_id, conversation_id, run_id, step_id)
         key = f"{ORCHESTRATION_RESULT_COMMIT_KEY}:{manifest_sha256}"
-        row = self.read_analysis_checkpoint(identity, "final", key)
+        row = self.read_analysis_checkpoint(identity, "final", key, confirmed=True)
         if row is None:
             raise WorkflowResultIntegrityError("The orchestration result has not been committed.")
         reference = _validate_reference(row.get("reference"))
         if reference["sha256"] != manifest_sha256:
             raise WorkflowResultIntegrityError("The orchestration result commit does not match.")
-        return self._load(identity, reference)
+        return self._load(identity, reference, confirmed=True, descriptor=True)
 
     def _save(self, identity, result, *, guard_token=None, require_analysis_guard=False):
         """Persist using a validated result binding, with identical I/O."""
@@ -916,14 +987,21 @@ class WorkflowResultStore:
             raise
         return dict(reference)
 
-    def _read_manifest(self, identity, reference):
+    def _read_manifest(self, identity, reference, *, confirmed=False):
+        """A stored result's manifest record, checked against its guard when it is fenced.
+
+        ``confirmed`` (an open of a retained result, from 1.0.165): the guard check accepts its
+        confirmation, and a fenced manifest, created once and removed only after its guard is
+        tombstoned, is read once and remembered. Every use verifies it against ``reference``.
+        """
         self._check_orchestration_execution(identity)
         reference = _validate_reference(reference)
-        manifest = self.container.read_item(
-            item=_record_id(identity, reference, "manifest"), partition_key=identity["run_id"],
-        )
+        item_id = _record_id(identity, reference, "manifest")
+        manifest = self._remembered(item_id) if confirmed else None
+        if manifest is None:
+            manifest = self.container.read_item(item=item_id, partition_key=identity["run_id"])
         if manifest.get("analysis_fenced"):
-            guard = self._analysis_guard(identity, required=True)
+            guard = self._analysis_guard(identity, required=True, confirmed=confirmed)
             if guard.get("deleted"):
                 raise AnalysisWorkUnitConflictError("analysis_work_deleted")
         chunk_size = manifest.get("chunk_size_bytes")
@@ -935,13 +1013,21 @@ class WorkflowResultStore:
         elif type(chunk_size) is not int or chunk_size != 0:
             raise WorkflowResultIntegrityError("Stored workflow result Blob manifest is invalid.")
         _require_fields(manifest, self._manifest(identity, reference, chunk_size))
+        if confirmed and manifest.get("analysis_fenced") is True:
+            self._remember(item_id, manifest)
         return reference, manifest
 
-    def _analysis_guard(self, identity, *, required=False, writable=False, token=None):
+    def _analysis_guard(self, identity, *, required=False, writable=False, token=None, confirmed=False):
+        """The result's lifecycle guard, checked against the bound execution.
+
+        Read now, unless ``confirmed``: a check that only reads, made while an attempt opens a
+        retained result, accepts the guard as read less than ``CONFIRMATION_SECONDS`` ago (from
+        1.0.165). A writable check, and every compare-and-swap loop, reads now.
+        """
         execution = self._check_orchestration_execution(identity, writable=writable)
-        item_id = _analysis_control_id(identity, "lifecycle")
+        item_id, confirmation = self._guard_confirmation(identity)
         try:
-            guard = self.container.read_item(item=item_id, partition_key=identity["run_id"])
+            guard = deepcopy(confirmation() if confirmed and not writable else confirmation.now())
         except CosmosResourceNotFoundError:
             self._check_orchestration_execution(identity, writable=writable)
             if required:
@@ -982,22 +1068,34 @@ class WorkflowResultStore:
                 raise AnalysisWorkUnitConflictError()
         return guard
 
-    def _analysis_control(self, identity, kind, key=""):
-        if self._orchestration_execution is not None and identity.get("scope_type") == "orchestration":
-            self._analysis_guard(identity)
+    def _analysis_control(self, identity, kind, key="", *, confirmed=False):
+        """One control row, between two checks of the guard when an execution is bound.
+
+        ``confirmed`` (an open of a retained result, from 1.0.165): the guard checks accept its
+        confirmation, and a ``final`` row, which is created once and never replaced, is read once
+        and remembered. A row not found is never remembered.
+        """
+        bound = self._orchestration_execution is not None and identity.get("scope_type") == "orchestration"
+        if bound:
+            self._analysis_guard(identity, confirmed=confirmed)
         item_id = _analysis_control_id(identity, kind, key)
-        try:
-            row = self.container.read_item(item=item_id, partition_key=identity["run_id"])
-        except CosmosResourceNotFoundError:
-            if self._orchestration_execution is not None and identity.get("scope_type") == "orchestration":
-                self._analysis_guard(identity)
-            return None
+        committed = confirmed and kind == "final"
+        row = self._remembered(item_id) if committed else None
+        if row is None:
+            try:
+                row = self.container.read_item(item=item_id, partition_key=identity["run_id"])
+            except CosmosResourceNotFoundError:
+                if bound:
+                    self._analysis_guard(identity, confirmed=confirmed)
+                return None
         _require_fields(row, {
             **identity, "id": item_id, "type": ANALYSIS_CONTROL_RECORD_TYPE,
             "item_type": ANALYSIS_CONTROL_RECORD_TYPE, "record_kind": kind, "key": key,
         })
-        if self._orchestration_execution is not None and identity.get("scope_type") == "orchestration":
-            self._analysis_guard(identity, required=True)
+        if committed:
+            self._remember(item_id, row)
+        if bound:
+            self._analysis_guard(identity, required=True, confirmed=confirmed)
         return row
 
     def _write_analysis_record(self, identity, record, *, token, immutable=False, previous=None, companions=()):
@@ -1031,9 +1129,10 @@ class WorkflowResultStore:
             if execution is not None:
                 operations = execution.fence_batch(operations)
             try:
-                self.container.execute_item_batch(
-                    batch_operations=operations, partition_key=identity["run_id"],
-                )
+                with self._writing_guard(guard["id"]):
+                    self.container.execute_item_batch(
+                        batch_operations=operations, partition_key=identity["run_id"],
+                    )
                 self._check_orchestration_execution(identity, writable=True)
                 return
             except (cosmos_exceptions.CosmosBatchOperationError, cosmos_exceptions.CosmosHttpResponseError) as exc:
@@ -1066,7 +1165,10 @@ class WorkflowResultStore:
         raise AnalysisWorkUnitConflictError()
 
     def _write_analysis_lifecycle(self, record, *, previous=None):
-        """Admit first-use guards and request registration behind the run fence."""
+        """Admit first-use guards and request registration behind the run fence.
+
+        Each write drops the guard's confirmation (``_writing_guard``, from 1.0.165).
+        """
         orchestration = self._check_orchestration_execution(record, writable=True)
         if orchestration is not None and record.get("token") != orchestration.token:
             raise AnalysisWorkUnitConflictError()
@@ -1074,13 +1176,14 @@ class WorkflowResultStore:
             record = {**record, "execution_claim_id": orchestration.claim_id}
         execution = _workflow_execution_guard(record, self._workflow_execution)
         if execution is None:
-            if previous is None:
-                saved = self.container.create_item(body=record)
-            else:
-                saved = self.container.replace_item(
-                    item=record["id"], body=record, etag=previous["_etag"],
-                    match_condition=MatchConditions.IfNotModified,
-                )
+            with self._writing_guard(record["id"]):
+                if previous is None:
+                    saved = self.container.create_item(body=record)
+                else:
+                    saved = self.container.replace_item(
+                        item=record["id"], body=record, etag=previous["_etag"],
+                        match_condition=MatchConditions.IfNotModified,
+                    )
             self._check_orchestration_execution(record, writable=True)
             return saved
         operation = (
@@ -1089,9 +1192,10 @@ class WorkflowResultStore:
         )
         for _ in range(8):
             try:
-                return self.container.execute_item_batch(
-                    batch_operations=execution.fence_batch([operation]), partition_key=record["run_id"],
-                )
+                with self._writing_guard(record["id"]):
+                    return self.container.execute_item_batch(
+                        batch_operations=execution.fence_batch([operation]), partition_key=record["run_id"],
+                    )
             except (cosmos_exceptions.CosmosBatchOperationError, cosmos_exceptions.CosmosHttpResponseError) as exc:
                 if exc.status_code == 409:
                     raise CosmosResourceExistsError(status_code=409) from exc
@@ -1134,10 +1238,11 @@ class WorkflowResultStore:
             replacement = {key: value for key, value in parent.items() if not key.startswith("_")}
             replacement.update(successor=dict(identity), token=None)
             try:
-                return self.container.replace_item(
-                    item=parent["id"], body=replacement, etag=parent["_etag"],
-                    match_condition=MatchConditions.IfNotModified,
-                )
+                with self._writing_guard(parent["id"]):
+                    return self.container.replace_item(
+                        item=parent["id"], body=replacement, etag=parent["_etag"],
+                        match_condition=MatchConditions.IfNotModified,
+                    )
             except cosmos_exceptions.CosmosAccessConditionFailedError:
                 continue
         raise AnalysisWorkUnitConflictError()
@@ -1222,12 +1327,16 @@ class WorkflowResultStore:
             raise AnalysisWorkUnitConflictError("analysis_request_not_registered")
         return guard
 
-    def read_analysis_checkpoint(self, identity, kind, key=""):
-        """Read a small pointer; full bytes still use the shared digest-checked I/O."""
-        guard = self._analysis_guard(identity, required=True)
+    def read_analysis_checkpoint(self, identity, kind, key="", *, confirmed=False):
+        """Read a small pointer; full bytes still use the shared digest-checked I/O.
+
+        ``confirmed`` only on the read paths of a retained orchestration result (from 1.0.165):
+        see ``_analysis_control``. Every other caller reads the guard and the row now.
+        """
+        guard = self._analysis_guard(identity, required=True, confirmed=confirmed)
         if guard.get("deleted"):
             raise AnalysisWorkUnitConflictError("analysis_work_deleted")
-        return self._analysis_control(identity, kind, key)
+        return self._analysis_control(identity, kind, key, confirmed=confirmed)
 
     def write_analysis_checkpoint(self, identity, kind, key, value, *, token):
         self._analysis_request_guard(identity, token)
@@ -1294,16 +1403,17 @@ class WorkflowResultStore:
                 "type": ANALYSIS_CONTROL_RECORD_TYPE, "item_type": ANALYSIS_CONTROL_RECORD_TYPE,
                 "record_kind": "lifecycle", "deleted": True, "token": None,
             }
+            if guard is not None and guard.get("deleted"):
+                return
             try:
-                if guard is None:
-                    self.container.create_item(body=tombstone)
-                elif guard.get("deleted"):
-                    return
-                else:
-                    self.container.replace_item(
-                        item=guard["id"], body=tombstone, etag=guard["_etag"],
-                        match_condition=MatchConditions.IfNotModified,
-                    )
+                with self._writing_guard(tombstone["id"]):
+                    if guard is None:
+                        self.container.create_item(body=tombstone)
+                    else:
+                        self.container.replace_item(
+                            item=guard["id"], body=tombstone, etag=guard["_etag"],
+                            match_condition=MatchConditions.IfNotModified,
+                        )
                 return
             except (CosmosResourceExistsError, cosmos_exceptions.CosmosAccessConditionFailedError):
                 continue
@@ -1337,13 +1447,14 @@ class WorkflowResultStore:
                     "token": None, "resume_from": None,
                 }
             try:
-                if guard is None:
-                    self.container.create_item(body=stopped)
-                else:
-                    self.container.replace_item(
-                        item=guard["id"], body=stopped, etag=guard["_etag"],
-                        match_condition=MatchConditions.IfNotModified,
-                    )
+                with self._writing_guard(stopped["id"]):
+                    if guard is None:
+                        self.container.create_item(body=stopped)
+                    else:
+                        self.container.replace_item(
+                            item=guard["id"], body=stopped, etag=guard["_etag"],
+                            match_condition=MatchConditions.IfNotModified,
+                        )
                 return
             except (CosmosResourceExistsError, cosmos_exceptions.CosmosAccessConditionFailedError):
                 continue
@@ -1442,11 +1553,33 @@ class WorkflowResultStore:
         return self._load(_chat_identity(user_id, conversation_id, message_id), reference)
 
     def load_orchestration(self, user_id, conversation_id, run_id, step_id, reference):
-        """Load and verify the result of an authorized orchestration run/step."""
-        return self._load(_orchestration_identity(user_id, conversation_id, run_id, step_id), reference)
+        """Load and verify the result of an authorized orchestration run/step.
 
-    def _load(self, identity, reference):
-        reference, manifest = self._read_manifest(identity, reference)
+        A read path: its guard check accepts the guard's confirmation, and its fenced manifest
+        record is read once a store (from 1.0.165). The section's bytes are read each time.
+        """
+        return self._load(
+            _orchestration_identity(user_id, conversation_id, run_id, step_id), reference, confirmed=True,
+        )
+
+    def _load(self, identity, reference, *, confirmed=False, descriptor=False):
+        """Read and verify a stored result's bytes.
+
+        ``descriptor`` (with ``confirmed``, from 1.0.165): the result is the descriptor a commit
+        or receipt addresses by its digest, at most ``MAX_DESCRIPTOR_BYTES``. A fenced one is
+        read once a store and remembered; each later load checks the guard and the execution.
+        """
+        reference, manifest = self._read_manifest(identity, reference, confirmed=confirmed)
+        remembers = (
+            confirmed and descriptor and manifest.get("analysis_fenced") is True
+            and reference["size_bytes"] <= MAX_DESCRIPTOR_BYTES
+        )
+        content_key = f"{_record_id(identity, reference, 'manifest')}:content"
+        if remembers:
+            remembered = self._remembered(content_key)
+            if remembered is not None:
+                self._check_orchestration_execution(identity)
+                return remembered
         if reference["storage"] == "blob":
             chunks = self._blob_chunks(identity, reference)
         else:
@@ -1468,6 +1601,8 @@ class WorkflowResultStore:
         if not isinstance(result, dict):
             raise WorkflowResultIntegrityError("Stored workflow result is not a JSON object.")
         self._check_orchestration_execution(identity)
+        if remembers:
+            self._remember(content_key, result)
         return result
 
     def read_page(self, workflow, run_id, task_id, reference, *, offset=0, limit=DEFAULT_PAGE_BYTES, **selectors):

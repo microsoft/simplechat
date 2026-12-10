@@ -580,10 +580,16 @@ class OrchestrationResults:
         A result's check authorizes its producer, then every result in its lineage, and
         each of those read the conversation and its run again: four reads a result, though
         the conversation is one document and a turn's results share a few runs. Inside this
-        boundary each document and manifest is read once, now. Nothing is kept when it
-        ends, so the next check reads everything again: this removes repeats within one
-        check, never a check. It spans no write and no wait, and nests inside a bounded
-        read without changing it.
+        boundary each document and manifest is asked for once. Nothing is kept by the
+        boundary when it ends, so the next check asks for everything again: this removes
+        repeats within one check, never a check. It spans no write and no wait, and nests
+        inside a bounded read without changing it.
+
+        What answers those requests decides how often storage is read. The result access
+        accepts its confirmation of the conversation and the run of the last
+        ``CONFIRMATION_SECONDS`` (from 1.0.163). The result store accepts its confirmation of
+        the result's analysis guard, and reads the result's commit row, manifest record and
+        descriptor, which are created once, a single time a store (from 1.0.165).
         """
         if _current_read_operation(self._read_operation) is not None:
             yield
@@ -625,6 +631,12 @@ class OrchestrationResults:
         return False
 
     def _load_manifest(self, reference):
+        """A retained result's descriptor, after its producer's check.
+
+        Each open, recheck and lineage check of a result calls this: about a hundred times an
+        attempt for the same few results. The store reads the result's guard once an interval
+        and its create-once records once (``load_committed_orchestration_result``, from 1.0.165).
+        """
         self.access.authorize_producer(reference.producer)
         operation = _current_read_operation(self._read_operation)
         key = reference.producer, reference.manifest_sha256

@@ -202,7 +202,10 @@ Within a running plan, a check that only reads a saved result accepts the plan's
 confirmation of the conversation and its run from the last second, and every check
 before a write reads them again (since **1.0.163**). So a deleted conversation, a
 cancelled plan or another owner is seen within a second, and nothing is saved on a
-confirmation.
+confirmation. Since **1.0.165** a saved result's own lifecycle record follows the same
+rule, and the result's other records, which never change once written, are read once
+per plan attempt or request. A deleted saved result is seen within a second, and at
+once by the server that deleted it.
 
 Since **0.261.270**, agent and action steps trust the signed-in session the way manual
 chat does. When the step runs, orchestration checks the user's current access to the

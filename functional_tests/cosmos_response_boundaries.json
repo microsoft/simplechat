@@ -5202,6 +5202,25 @@
         "functional_tests/test_orchestration_render_waiting_runtime.py"
       ]
     },
+    "functional_tests/test_orchestration_result_open_reads.py::opened::point-seam-1": {
+      "boundary": {
+        "sha256": "c6f99eb3a87a65555ef361a76f26fd8bf293dbddb86dce07c0f0225a1957512a",
+        "methods": [
+          "read_item"
+        ],
+        "kind": "seam",
+        "imports_sha256": "d93ba3e4d2ba9b81d617a88c7ffd2056d6eb1275bf221b9984c7c8e0a44cf490"
+      },
+      "classification": "sdk-default",
+      "contract": "Observing wrapper records which stored record each read_item of the result container touched (guard, final row, manifest record) and delegates unchanged to the SDK-default container, returning its CosmosDict, partition routing and ETag. The real result store, result access and confirmation rules decide when a record is read; the record proves which reads an open repeats and which a write path makes now.",
+      "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py::test_a_changed_or_uncommitted_digest_is_never_served_from_memory",
+        "functional_tests/test_orchestration_result_open_reads.py::test_a_compare_and_swap_loop_reads_the_guard_another_process_changed",
+        "functional_tests/test_orchestration_result_open_reads.py::test_a_new_store_reads_its_records_again",
+        "functional_tests/test_orchestration_result_open_reads.py::test_opening_a_result_reads_its_guard_once_an_interval_and_its_commit_once",
+        "functional_tests/test_orchestration_result_open_reads.py::test_write_paths_read_the_guard_now_after_an_open"
+      ]
+    },
     "functional_tests/test_orchestration_result_read_amplification.py::citation_graph::point-seam-1": {
       "boundary": {
         "sha256": "f91bc035edbce0048e8e2e1f530c67961c5281af6214fbbe9db977491c9f4113",
@@ -26944,7 +26963,7 @@
     },
     "application/single_app/functions_workflow_result_store.py::WorkflowResultStore._analysis_control": {
       "boundary": {
-        "sha256": "a106ee76ee7d0f75b53306e7304ecfb3214619cb1718340ee7a522c393eb90c6",
+        "sha256": "514ea8ed29260f55f07c892133b1cb50d195261ac20c355c96bed7b0c074f296",
         "points": [
           {
             "method": "read_item",
@@ -26954,33 +26973,13 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Reviewed 1.0.165: with `confirmed` (only the read paths of a retained result's open), the guard checks around the row accept the guard's confirmation of the last second, and a `final` row, created once and never replaced, is read once a store and remembered after the same `_require_fields` check; a row not found is never remembered. Without `confirmed` the guard and the row are read now as before. The point read, its Mapping-based consumer and the not-found handling are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
-        "functional_tests/test_workflow_result_store.py"
-      ]
-    },
-    "application/single_app/functions_workflow_result_store.py::WorkflowResultStore._analysis_guard": {
-      "boundary": {
-        "sha256": "bf0be658cc9f8519b139fc7368a7ad115cdaeaf7f8c4af4f4b2cb1a89eebb7bb",
-        "points": [
-          {
-            "method": "read_item",
-            "receiver": "self.container",
-            "response": "consumed"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
-      },
-      "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
-      "evidence_scope": "owner-runtime",
-      "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py",
         "functional_tests/test_workflow_result_store.py"
       ]
     },
@@ -26996,10 +26995,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.165: the module change reads a retained result's analysis guard through a confirmation (one per guard and store) that only the read paths of an open accept, drops it after each guard write, and remembers the create-once commit rows, receipts, fenced manifest records and descriptors one store has read and verified. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27022,10 +27021,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.165: the module change reads a retained result's analysis guard through a confirmation (one per guard and store) that only the read paths of an open accept, drops it after each guard write, and remembers the create-once commit rows, receipts, fenced manifest records and descriptors one store has read and verified. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27043,10 +27042,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore._delete_analysis_controls: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore._delete_analysis_controls: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.165: the module change reads a retained result's analysis guard through a confirmation (one per guard and store) that only the read paths of an open accept, drops it after each guard write, and remembers the create-once commit rows, receipts, fenced manifest records and descriptors one store has read and verified. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -27062,10 +27061,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.165: the module change reads a retained result's analysis guard through a confirmation (one per guard and store) that only the read paths of an open accept, drops it after each guard write, and remembers the create-once commit rows, receipts, fenced manifest records and descriptors one store has read and verified. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27083,16 +27082,38 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore._delete_records: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore._delete_records: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.165: the module change reads a retained result's analysis guard through a confirmation (one per guard and store) that only the read paths of an open accept, drops it after each guard write, and remembers the create-once commit rows, receipts, fenced manifest records and descriptors one store has read and verified. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
+    "application/single_app/functions_workflow_result_store.py::WorkflowResultStore._guard_confirmation": {
+      "boundary": {
+        "sha256": "9a98515ef39caf8ccec4e966d27bb2bb0986ae50cedb764aeb391be19087a953",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "self.container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Reviewed 1.0.165 (moved from WorkflowResultStore._analysis_guard): the lifecycle guard's point read is the reader of one `Confirmation` per guard and store. `_analysis_guard` takes the record through it, read now (`Confirmation.now`) for every caller except the read paths of a retained result's open, which accept a read of the last CONFIRMATION_SECONDS; the record is deep-copied before any caller sees it, and a not-found read is never kept. The response is consumed as a Mapping via `_require_fields`, as before. Prior review of `_analysis_guard`: Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py",
+        "functional_tests/test_workflow_result_store.py"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
     "application/single_app/functions_workflow_result_store.py::WorkflowResultStore._link_analysis_parent": {
       "boundary": {
-        "sha256": "741cea63ef3a225783a012aab31be5c4c6a3f6faf7caed7cb5881929bbf01f1d",
+        "sha256": "213a08a7126064606b569019ab013adce065ff0a0e95a2a66a9364f814e3502d",
         "points": [
           {
             "method": "replace_item",
@@ -27102,12 +27123,13 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Reviewed 1.0.165: the parent guard is still read now in each iteration; its conditional replace runs inside `_writing_guard`, which drops this store's confirmation of that guard. The ETag condition, the returned response and the retry are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py",
         "functional_tests/test_workflow_result_store.py"
       ]
     },
@@ -27123,10 +27145,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.165: the module change reads a retained result's analysis guard through a confirmation (one per guard and store) that only the read paths of an open accept, drops it after each guard write, and remembers the create-once commit rows, receipts, fenced manifest records and descriptors one store has read and verified. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_result_store.py"
@@ -27134,7 +27156,7 @@
     },
     "application/single_app/functions_workflow_result_store.py::WorkflowResultStore._read_manifest": {
       "boundary": {
-        "sha256": "1d4312f5c6bc3f188e38cdde26f5380b400c0cd6047dad58ccc46d1334cba0dc",
+        "sha256": "ee0aa0222de14a046f6f1ad242fe96afb52d5994caea9a1bcb12369eeee1925b",
         "points": [
           {
             "method": "read_item",
@@ -27144,18 +27166,19 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Reviewed 1.0.165: with `confirmed` (only the read paths of a retained result's open), a manifest record marked `analysis_fenced`, created once and removed only after its guard is tombstoned, is read once a store and remembered after the same field, chunk-size and reference checks, and the guard check accepts its confirmation. Every use still verifies the record against the reference and checks the guard; without `confirmed` both are read now. The point read and its Mapping-based consumer are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py",
         "functional_tests/test_workflow_result_store.py"
       ]
     },
     "application/single_app/functions_workflow_result_store.py::WorkflowResultStore._write_analysis_lifecycle": {
       "boundary": {
-        "sha256": "8a37397701955b25c178262a038316e8234c91eb102d76a12881bf6c6f517e48",
+        "sha256": "43f9b2c792f5160f26b57d997059de565428d7a45bdce2b159790f3f9e77576b",
         "points": [
           {
             "method": "create_item",
@@ -27181,18 +27204,19 @@
             "response": "returned"
           }
         ],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Reviewed 1.0.165: each create, replace and fenced batch of the lifecycle row runs inside `_writing_guard`, which drops this store's confirmation of the guard when the write ends, written or not. The storage calls, their ETag conditions, the batch response and the 409/412 handling are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py",
         "functional_tests/test_workflow_result_store.py"
       ]
     },
     "application/single_app/functions_workflow_result_store.py::WorkflowResultStore._write_analysis_record": {
       "boundary": {
-        "sha256": "c6eefb7957109f068c667737aa4722198ac1740077018e084cbee8075e9ba189",
+        "sha256": "a3c8844e3205e2cf019a8ade34b18cbd4d68b13222114f5ad0318946512767ec",
         "points": [
           {
             "method": "read_item",
@@ -27213,18 +27237,19 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Reviewed 1.0.165: the guard read before each batch attempt is still made now (writable); the batch runs inside `_writing_guard`, which drops this store's confirmation of the guard when it ends. The batch operations, the guard ETag condition, the 409/412 read-back and the response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py",
         "functional_tests/test_workflow_result_store.py"
       ]
     },
     "application/single_app/functions_workflow_result_store.py::WorkflowResultStore.cancel_analysis_attempt": {
       "boundary": {
-        "sha256": "f7a503c0fb52c40ed4b259dee9b29a89f183432534de75bdd9c157d33026b382",
+        "sha256": "846943215bfa0f30f4dd702b7c365a31940be7100381d3f3bffe15f5eaab6e46",
         "points": [
           {
             "method": "create_item",
@@ -27239,12 +27264,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.cancel_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore.cancel_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Reviewed 1.0.165: each loop iteration still reads the guard now before its conditional replace (or create); the write runs inside `_writing_guard`, which drops this store's confirmation of the guard. The ETag condition, the retry on 409/412 and the response use are unchanged.",
       "evidence_scope": "source-review",
-      "tests": []
+      "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py"
+      ]
     },
     "application/single_app/functions_workflow_result_store.py::WorkflowResultStore.delete_run_results": {
       "boundary": {
@@ -27269,16 +27296,16 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.delete_run_results: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore.delete_run_results: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.165: the module change reads a retained result's analysis guard through a confirmation (one per guard and store) that only the read paths of an open accept, drops it after each guard write, and remembers the create-once commit rows, receipts, fenced manifest records and descriptors one store has read and verified. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "source-review",
       "tests": []
     },
     "application/single_app/functions_workflow_result_store.py::WorkflowResultStore.fence_analysis_attempt": {
       "boundary": {
-        "sha256": "9f5515ccd7092bf4d8f2bc39fecbdc1e1d55ba8829cdfd4c829b04f540101446",
+        "sha256": "62b4d0a77bfc8324d6d9c26ffb59db5de0edea039f8812eb1086a17e5b426ebb",
         "points": [
           {
             "method": "create_item",
@@ -27293,16 +27320,18 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.fence_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore.fence_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Reviewed 1.0.165: each loop iteration still reads the guard now; an already deleted guard returns before the write instead of inside it (same outcome), and the tombstone create or conditional replace runs inside `_writing_guard`, which drops this store's confirmation of the guard. The ETag condition, the retry on 409/412 and the response use are unchanged.",
       "evidence_scope": "source-review",
-      "tests": []
+      "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py"
+      ]
     },
     "application/single_app/functions_workflow_result_store.py::WorkflowResultStore.rollover_orchestration_result_guard": {
       "boundary": {
-        "sha256": "8fdec4ad9449440ec6c32497f6c1e4e2277de52c0b2b54aea5286cadfb1b4b7d",
+        "sha256": "17b3b6e63ab91ba3cf6c1cd0aed61cf3bbb8a205bfe6c62f6f53cdb1b88529c8",
         "points": [
           {
             "method": "replace_item",
@@ -27312,12 +27341,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "response-unused",
-      "contract": "WorkflowResultStore.rollover_orchestration_result_guard: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "WorkflowResultStore.rollover_orchestration_result_guard: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Reviewed 1.0.165: the guard read before each compare-and-swap and after a transport error is still made now; the conditional replace runs inside `_writing_guard`, which drops this store's confirmation of the guard. The ETag condition, the retry and the response use are unchanged.",
       "evidence_scope": "source-review",
-      "tests": []
+      "tests": [
+        "functional_tests/test_orchestration_result_open_reads.py"
+      ]
     },
     "application/single_app/functions_workflow_result_store.py::_configured_result_store": {
       "boundary": {
@@ -27331,10 +27362,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e5c5ee4ef0f9a60d4c2358896edfd4ec7ed0599ab7742b5afb8f7c59cb532178"
+        "module_sha256": "eec781916ea950e476f64f4d01f65a12bc0423d2c04511fd5ee925bad14e49a0"
       },
       "classification": "sdk-compatible",
-      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Runtime-only logging is injected after configuration bootstrap; quota reads remain Mapping-compatible and no client/callback enters a stored document.",
+      "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Runtime-only logging is injected after configuration bootstrap; quota reads remain Mapping-compatible and no client/callback enters a stored document. Re-reviewed 1.0.165: the module change reads a retained result's analysis guard through a confirmation (one per guard and store) that only the read paths of an open accept, drops it after each guard write, and remembers the create-once commit rows, receipts, fenced manifest records and descriptors one store has read and verified. This owner's body, its Cosmos calls and its response consumers are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_analysis_result_store.py",
@@ -33340,28 +33371,6 @@
         "functional_tests/test_m365_chat_connection_persistence.py::test_waiting_request_route_consumes_plain_query_rows"
       ]
     },
-    "application/single_app/route_backend_orchestration.py::_read_context_conversation": {
-      "boundary": {
-        "sha256": "4d99b52a6cbe799cff9aef49c0718aded19ef1cc9acf890c3f8acdb6f61d0382",
-        "points": [
-          {
-            "method": "read_item",
-            "receiver": "cosmos_conversations_container",
-            "response": "consumed"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "673aa07ab29f37164d709eea5d594722a282611ebb86b8f21ff240c22bce1443"
-      },
-      "classification": "sdk-compatible",
-      "contract": "The conversation point mapping proves owner/nondeleted state through field access and now rechecks shared-source membership before dependent reads; missing or unauthorized records retain ConversationContextError. Renewed for source-continuation and typed-read planning: this owner's body and storage calls are unchanged; its SDK-default owner-runtime evidence was re-executed. Version-only re-review after merging Development 0.261.436 and assigning 0.261.437: owner and storage-call ASTs are unchanged; post-merge SDK-default owner suites passed 197 tests and the feature suites passed 138 tests. Re-reviewed 0.261.444: module AST changes are limited to source-choice, safe diagnostics, recovery guard metadata, PPTX focus and complete-row handoff; reviewed Cosmos response consumers and storage calls remain unchanged. Re-reviewed 0.261.446: TRE-05 added bounded prepared-calculation planning, qualification and private lowering state through the existing lifecycle-fenced checkpoint owner. Point/query response consumption and write-response use remain as classified; no SDK wrapper is normalized by substitution or downgraded to an empty fallback. Re-reviewed 0.261.446 final: resolver and main-planner exact-source restoration reauthorize through existing candidate readers before publication; no Cosmos response shape, strict consumer or ETag contract changed. Re-reviewed 0.261.451: the only module changes are the exception_log_fields import and the logged properties of four unexpected-failure handlers (planning stream, clarification resume, planning worker, headless execution stream); no Cosmos call, response consumer or storage path changed. Re-reviewed 0.261.458: the module change is the automatic-continuation decision in the run detail and retry routes, which reads a parent run through the existing get_orchestration_run owner; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.459: the module change is one added log call in the run detail route; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.462: the module change is the server-side next attempt, which reads a run through the existing get_orchestration_run owner; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.467: the module change adds refusal detail to one log line and makes no storage call; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.482: the module gained the paused-run session marker, the scheduler deferral or the request-side continuation of a paused run. This owner's body, its Cosmos calls and its response consumers are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.82: the module change adds the `waiting_on` field to run rows, read from the stored record's execution steps; this owner's body, Cosmos calls and response consumers are unchanged. Review 1.0.128: only its module changed (the plan stream's provider wait notice and cancellation); this owner's body and storage calls are unchanged. Reviewed 1.0.163: this body moved unchanged from `_authorize_context_conversation`, which now accepts a call-scoped confirmation of the last second inside `_confirming_conversation_reads` and otherwise calls this reader. The point read, its owner and deletion checks and its ConversationContextError mapping are unchanged.",
-      "tests": [
-        "functional_tests/test_orchestration_conversation_context_routes.py",
-        "functional_tests/test_orchestration_conversation_sources.py"
-      ],
-      "evidence_scope": "owner-runtime"
-    },
     "application/single_app/route_backend_orchestration.py::_checkpoint_artifact_versions": {
       "boundary": {
         "sha256": "1c83df7e9294278003effafc350fa505ef60e47463b758e2ac25477e19f8e44a",
@@ -33600,6 +33609,28 @@
       "tests": [
         "functional_tests/test_orchestration_planning_persistence.py::test_explicit_retry_uses_saved_inputs_and_one_question",
         "functional_tests/test_orchestration_message_regeneration.py"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/route_backend_orchestration.py::_read_context_conversation": {
+      "boundary": {
+        "sha256": "4d99b52a6cbe799cff9aef49c0718aded19ef1cc9acf890c3f8acdb6f61d0382",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "cosmos_conversations_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "673aa07ab29f37164d709eea5d594722a282611ebb86b8f21ff240c22bce1443"
+      },
+      "classification": "sdk-compatible",
+      "contract": "The conversation point mapping proves owner/nondeleted state through field access and now rechecks shared-source membership before dependent reads; missing or unauthorized records retain ConversationContextError. Renewed for source-continuation and typed-read planning: this owner's body and storage calls are unchanged; its SDK-default owner-runtime evidence was re-executed. Version-only re-review after merging Development 0.261.436 and assigning 0.261.437: owner and storage-call ASTs are unchanged; post-merge SDK-default owner suites passed 197 tests and the feature suites passed 138 tests. Re-reviewed 0.261.444: module AST changes are limited to source-choice, safe diagnostics, recovery guard metadata, PPTX focus and complete-row handoff; reviewed Cosmos response consumers and storage calls remain unchanged. Re-reviewed 0.261.446: TRE-05 added bounded prepared-calculation planning, qualification and private lowering state through the existing lifecycle-fenced checkpoint owner. Point/query response consumption and write-response use remain as classified; no SDK wrapper is normalized by substitution or downgraded to an empty fallback. Re-reviewed 0.261.446 final: resolver and main-planner exact-source restoration reauthorize through existing candidate readers before publication; no Cosmos response shape, strict consumer or ETag contract changed. Re-reviewed 0.261.451: the only module changes are the exception_log_fields import and the logged properties of four unexpected-failure handlers (planning stream, clarification resume, planning worker, headless execution stream); no Cosmos call, response consumer or storage path changed. Re-reviewed 0.261.458: the module change is the automatic-continuation decision in the run detail and retry routes, which reads a parent run through the existing get_orchestration_run owner; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.459: the module change is one added log call in the run detail route; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.462: the module change is the server-side next attempt, which reads a run through the existing get_orchestration_run owner; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.467: the module change adds refusal detail to one log line and makes no storage call; this owner's body, Cosmos response consumers and storage calls are unchanged. Re-reviewed 0.261.482: the module gained the paused-run session marker, the scheduler deferral or the request-side continuation of a paused run. This owner's body, its Cosmos calls and its response consumers are unchanged. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.82: the module change adds the `waiting_on` field to run rows, read from the stored record's execution steps; this owner's body, Cosmos calls and response consumers are unchanged. Review 1.0.128: only its module changed (the plan stream's provider wait notice and cancellation); this owner's body and storage calls are unchanged. Reviewed 1.0.163: this body moved unchanged from `_authorize_context_conversation`, which now accepts a call-scoped confirmation of the last second inside `_confirming_conversation_reads` and otherwise calls this reader. The point read, its owner and deletion checks and its ConversationContextError mapping are unchanged.",
+      "tests": [
+        "functional_tests/test_orchestration_conversation_context_routes.py",
+        "functional_tests/test_orchestration_conversation_sources.py"
       ],
       "evidence_scope": "owner-runtime"
     },

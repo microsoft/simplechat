@@ -1,12 +1,13 @@
 # test_orchestration_output_lifecycle.py
 """
 Real retained-result/render/transport/commit/download lifecycle integration.
-Version: 0.261.396
+Version: 1.0.165
 Implemented in: 0.261.127
 Container-only generated-file access covered in: 0.261.232
 Merged documents rendered from their own lineage added in: 0.261.245
 Failed files say why they could not be created in: 0.261.303
 SDK-shaped callback boundary normalized in: 0.261.324
+Reads after an out-of-band storage change made as a new request in: 1.0.165
 
 Production modules (including the complete upload and download modules) run with
 external Azure I/O doubled. No AST-extracted service, model call, or provider is
@@ -1044,6 +1045,11 @@ def test_public_output_list_preserves_authorized_siblings(lifecycle, revocation,
             raise AssertionError(f"The fixture did not create the expected {kind} records.")
         for row in rows:
             lifecycle.results.container.delete_item(row["id"], source_run)
+        # 1.0.165: a result store reads a guard once a second for the checks that only read and
+        # keeps the create-once records it verified. In the app each output read is its own
+        # request with its own services (build_orchestration_services), so the list below is
+        # made by new services, not by the store of the renders above.
+        lifecycle.restart()
     elif revocation == "source_producer_deleted":
         run = lifecycle.runs.read_item(source_run, "conversation-1")
         run["checkpoints_deleted"] = True
@@ -1190,6 +1196,10 @@ def _read_outputs(lifecycle, operation, message):
 def test_public_output_reads_propagate_infrastructure_failures(lifecycle, boundary, operation):
     completed = lifecycle.run(lifecycle.prepare())
     message = _output_read_message(lifecycle, completed, operation)
+    # 1.0.165: in the app each output read is its own request with its own services
+    # (build_orchestration_services), not the store that rendered and read the result above,
+    # which keeps the create-once records it verified.
+    lifecycle.restart()
     if boundary == "outputs":
         lifecycle.runs.fail_reads = True
     elif boundary == "results":

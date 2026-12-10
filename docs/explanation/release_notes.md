@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.165)**
+
+#### Bug Fixes
+
+*   **Opening a Retained Result No Longer Rereads Records That Cannot Change**
+    *   After 1.0.163, a hand-over whose next attempt reuses three steps still made 952 result item calls, two thirds of its Cosmos calls. An attempt opens the same few retained results about a hundred times, and every open read the result's analysis guard, its commit row and its manifest record again, and downloaded its descriptor.
+    *   Only the analysis guard can change while a result is open. A check that only reads, made while a result is opened, now accepts the guard as read in the last second. Every write path and every compare-and-swap loop (claim and rollover, fence, cancel, a fenced result write, a parent link) still reads it now, and a guard write drops the confirmation so the same server sees it at once.
+    *   The commit row, a receipt, a fenced manifest record and the descriptor they address are created once and removed only after the guard is tombstoned. One store (one attempt or one request) reads each once and keeps it. Every open still checks the guard first, so a deleted result is refused at once on the server that deleted it and within a second elsewhere. A revoked conversation or a changed producer run is still refused, and a commit not yet written is read again each time.
+    *   Benchmarked before and after with a simulated 6 ms round trip: with three reused steps, result item calls fall from 952 to 80, Cosmos calls from 1,449 to 559 and Blob calls from 337 to 45, and the attempt takes 2.6 seconds instead of 8.9. With no reused step, result item calls fall from 120 to 34.
+    *   The benchmark now counts result item calls by record, reads of a missing item and Blob calls, and gives result item calls a second for 1 to 1,000 users.
+    *   (Ref: `functions_workflow_result_store.py`, `functions_orchestration_confirmation.py`, `functions_orchestration_results.py`, `ORCHESTRATION_RESULT_OPEN_READS_FIX.md`, `ORCHESTRATION_CHECKPOINT_RECOVERY.md`, `test_orchestration_result_open_reads.py`, `benchmark_orchestration_handover.py`)
+
 ### **(v1.0.163)**
 
 #### Bug Fixes

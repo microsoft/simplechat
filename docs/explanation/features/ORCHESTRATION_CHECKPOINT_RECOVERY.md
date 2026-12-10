@@ -1,12 +1,15 @@
 # Orchestration Checkpoint Recovery
 
-**Version: 1.0.163**
+**Version: 1.0.165**
 
 Implemented in version: **0.261.105**, recorded in
 `application/single_app/config.py`.
 
 Checks that only read accept a confirmation of the last second: **1.0.163** (see
 [Checks that only read](#checks-that-only-read)).
+
+Opening a retained result reads its records by what can change: **1.0.165** (see
+[Opening a retained result](#opening-a-retained-result)).
 
 Partial-producer recovery implemented in version: **0.261.309**. A manual retry
 revisits malformed Analyze outputs required by complete-only consumers, repairing
@@ -954,6 +957,30 @@ when a plan's stored aliases are admitted),
 and the conversation authorization of a proof of retained work, a planner's gap
 decision and its plan revision (`Confirmation`, in
 `functions_orchestration_confirmation.py`).
+
+### Opening a retained result
+
+An attempt opens the same few retained results about a hundred times: to compose,
+to check its inputs, for citations, at finalization and in each proof of retained
+work. Each open read the result's records from the result store again: its
+analysis guard, its commit row, its manifest record and its descriptor. After
+1.0.163 those reads were two thirds of what a hand-over still made. From 1.0.165
+the store reads each record by what can change:
+
+| Record | Can change | Read |
+| --- | --- | --- |
+| Analysis guard (the result's lifecycle) | Yes: its token, claim, stop and deletion | A check that only reads, made while a result is opened, accepts the guard as read less than `CONFIRMATION_SECONDS` ago. Every write path and every compare-and-swap loop (claim and rollover, fence, cancel, a fenced result write) reads it now. A guard write drops the store's confirmation, so the same process sees it at once. |
+| Commit row and receipt | No: created once, never replaced | Once a store, then kept. A commit or receipt not found is read again each time. |
+| Manifest record of a fenced result | No: created once, removed only after the guard is tombstoned | Once a store, then kept; each use still verifies it against the reference and checks the guard. |
+| Descriptor the commit addresses (at most 128 KB) | No: addressed by its SHA-256 | Once a store, then kept. |
+| A result's data sections | No | Read each time the result's content is read. |
+
+A store lives for one attempt or one request (`build_orchestration_services`), and
+the execution views bound from it share what it keeps. A deleted result is refused
+by the guard, which every open still checks, so the records a store kept are never
+served once their guard is tombstoned: at once in the process that deleted it,
+within the interval elsewhere. The guard's confirmation follows the
+[same rule](#checks-that-only-read) as the run's and the conversation's.
 
 ## API and file structure
 
