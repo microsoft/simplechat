@@ -3,8 +3,8 @@
 
 """
 Functional test for group insights owner runtime response contracts.
-Version: 1.0.154
-Implemented in: 1.0.154
+Version: 1.0.155
+Implemented in: 1.0.155
 
 This test runs the real group activity and statistics query owners against plain
 query projections and an SDK-shaped group point response.

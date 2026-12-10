@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the group workflow File Sync source list and its explicit group scope.
-Version: 1.0.154
+Version: 1.0.155
 Implemented in: 0.261.141
 
 This test ensures that ``GET /api/group/workflows/file-sync-sources`` resolves its group the

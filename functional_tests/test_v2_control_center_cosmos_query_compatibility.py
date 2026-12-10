@@ -2,7 +2,7 @@
 # test_v2_control_center_cosmos_query_compatibility.py
 """
 Functional test for V2 Control Center Cosmos query compatibility.
-Version: 0.261.301
+Version: 1.0.154
 Implemented in: 0.261.292
 
 The Dashboard, Users and Groups sections returned HTTP 500 because Cosmos DB rejected
@@ -36,6 +36,7 @@ CONTROL_CENTER_MODULES = (
     APP / "functions_control_center_public_workspaces.py",
     APP / "functions_control_center_activity.py",
     APP / "functions_control_center_activity_display.py",
+    APP / "functions_workspace_membership.py",
 )
 sys.path.insert(0, str(ROOT / "functional_tests"))
 
@@ -111,6 +112,7 @@ def _scanned_sql():
         (APP / "functions_control_center_public_workspaces.py", ()),
         (APP / "functions_control_center_activity.py", _activity_log_composite_indexes()),
         (APP / "functions_control_center_activity_display.py", ()),
+        (APP / "functions_workspace_membership.py", ()),
     ):
         tree = ast.parse(module.read_text(encoding="utf-8"))
         found.extend(

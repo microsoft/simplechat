@@ -1,7 +1,7 @@
 # test_workflow_background_identity.py
 """
 Functional test for scheduled workflow runs acting with their owner's identity.
-Version: 1.0.154
+Version: 1.0.155
 Implemented in: 0.261.218
 
 A scheduled workflow run has no signed-in session, so the runner gave it one that held
