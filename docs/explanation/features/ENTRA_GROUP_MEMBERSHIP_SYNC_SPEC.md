@@ -360,7 +360,8 @@ Stored in the existing approvals container.
 
 ### Reads and caching
 
-- **Point reads only:** steps 4 and 7 are point reads (`read_item` by `id` and partition key), never queries. That's at most six reads per check. Availability policies come from the governance cache.
+- **Point reads only:** steps 4 and 7 are point reads (`read_item` by `id` and partition key), never queries. That's at most six reads per check, at 1 RU each whether or not the record exists. Availability policies come from the governance cache.
+- **Parallel reads:** Phase 0 measured about 20 ms of server time per point read on a serverless account, so six sequential reads take over 100 ms. The module SHOULD issue step 7's reads concurrently, then evaluate the results in attachment order, so the same attachment is reported as the source.
 - **Request cache:** the membership module MUST memoize results for the request (Flask `g`).
 - **Process cache:** it MUST also cache results in the process for `group_membership_sync_cache_seconds`, keyed by workspace ID, user ID, and `membership_sync.updated_at`. Changing attachments, modes, or marks therefore changes the key.
 - **Clearing on edit:** any change made in SimpleChat that affects a person's access in a workspace MUST clear that person's cached entries for that workspace on the server that handled it. Other servers MAY serve the old result until the cache time passes.
@@ -416,7 +417,8 @@ Anything built on those paths inherits the change, including `get_user_governanc
 3. **Read the members.** Read every page of direct members. Any failure fails the run with no writes.
 4. **Filter.**
    - Keep `#microsoft.graph.user` objects. Count `#microsoft.graph.group` objects as nested groups, and anything else as other objects.
-   - In filtering mode, every user MUST have non-null `accountEnabled` and `userType`. If any doesn't, the run fails with `directory_permission_missing` and writes nothing.
+   - Every user MUST have non-null `displayName` and `userPrincipalName`. Without a user read permission, Graph still returns the members, but with only their IDs and no error. If any user lacks either field, the run fails with `directory_permission_missing` and writes nothing.
+   - In filtering mode, every user MUST also have non-null `accountEnabled` and `userType`, under the same rule.
    - In filtering mode, drop users with `accountEnabled == false`, and drop users with `userType == "Guest"` unless `allow_guests` is true.
 5. **Compare** with the synced list:
    - `joined`: not in the list;
@@ -468,6 +470,9 @@ Anything built on those paths inherits the change, including `get_user_governanc
 
 Writes MUST be paced: 50 per second per run by default, set by a module constant. Writes MUST retry Cosmos DB throttling (429) with the SDK's backoff.
 
+- **Cost at the default pace:** Phase 0 measured about 8 RU per list or index write, so a run uses about 400 RU/s. A 50,000-member first sync is about 100,000 writes, roughly 790,000 RU over about 33 minutes.
+- **Provisioned throughput:** deployments that provision throughput need that headroom on `member_lists` and `memberships_by_user`, or a lower pacing constant.
+
 ## Directory access
 
 ### Graph calls
@@ -477,7 +482,7 @@ Writes MUST be paced: 50 per second per run by default, set by a module constant
 | Group details | `GET /groups/{id}?$select=id,displayName,groupTypes,securityEnabled,mailEnabled,visibility` | Type and hidden-membership checks |
 | Direct members (sync) | `GET /groups/{id}/members?$select=<mode fields>&$top=999`, following `@odata.nextLink` | No `$filter`, `$search`, `$orderby`, `$count`, or type casts |
 | Lookup by name (admins) | `GET /groups?$search="displayName:<text>"&$select=id,displayName,groupTypes,securityEnabled,mailEnabled,visibility&$top=25&$count=true`, with `ConsistencyLevel: eventual` | Lookup only |
-| Lookup member count | `GET /groups/{id}/members/$count`, with `ConsistencyLevel: eventual` | Lookup only; can lag |
+| Lookup member count | `GET /groups/{id}/members/$count`, with `ConsistencyLevel: eventual` | Lookup only; can lag. Counts every direct member object, including nested groups. |
 | Lookup owners | `GET /groups/{id}/owners?$select=id,displayName,mail,userPrincipalName&$top=10` | Lookup only |
 | Lookup sample | `GET /groups/{id}/members?$select=<mode fields>&$top=10` | Lookup only |
 
@@ -502,7 +507,7 @@ Writes MUST be paced: 50 per second per run by default, set by a module constant
 - **Switching modes** takes effect at each group's next run. Removals caused by switching to filtering go through the review check like any others.
 - **Connection test** (Control Center):
   - Acquires a token, reads a test group the admin names, and reads up to five of its members with the mode's fields.
-  - In filtering mode, it fails with `directory_permission_missing` unless every returned user has non-null `accountEnabled` and `userType`.
+  - In both modes, it fails with `directory_permission_missing` unless every returned user has non-null `displayName` and `userPrincipalName`. In filtering mode, every user also needs non-null `accountEnabled` and `userType`.
   - The result is stored in settings and shown in Control Center: time, mode, pass or fail, and error code.
 
 ### Credential
@@ -511,7 +516,7 @@ Writes MUST be paced: 50 per second per run by default, set by a module constant
 - **Usage context:** a new usage context, `group_membership_sync` *(new)*, MUST be added to `WORKSPACE_IDENTITY_USAGE_CONTEXTS`. Its auth types are `client_secret` and `managed_identity`.
 - **Token scope:** the Graph base URL without `/v1.0`, plus `/.default`, derived from `get_graph_base_url()`. This is File Sync's `_graph_app_scope` logic, moved to a shared helper.
 - **Client secret:** MSAL `ConfidentialClientApplication`, using `get_graph_authority()` adjusted to the credential's tenant, as File Sync does.
-- **Managed identity:** `ManagedIdentityCredential`, or `DefaultAzureCredential` with the identity's client ID, calling `.get_token(scope)`.
+- **Managed identity:** `ManagedIdentityCredential`, or `DefaultAzureCredential` with the identity's client ID, calling `.get_token(scope)`. Phase 0 verified this in both clouds: the token's audience is the cloud's Graph base URL, and app roles assigned to the identity's service principal appear in its tokens.
 - **Token cache:** tokens are cached in the process until five minutes before they expire.
 
 ### Requests, retries, and errors
@@ -907,7 +912,7 @@ Every record carries the workspace's `group_id`, when there is one, so Control C
 
 | Measure | Target |
 |---|---|
-| Access check, uncached | At most 6 point reads and no queries |
+| Access check, uncached | At most 6 point reads (6 RU) and no queries; step 7's reads issued concurrently |
 | Access check, workspace with no attachments or kept members | No extra reads |
 | Synced group size | 50,000 direct members |
 | First sync of 50,000 members | Within 60 minutes at default pacing (validated in Phase 10) |

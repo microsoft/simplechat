@@ -244,6 +244,12 @@ def _definitions(filename, seed=None, names=None):
                     "sources_by_name_enabled",
                 )
             },
+            # The reply the planner may give about a gap an answer states (from 1.0.145). The
+            # gap loop reads nothing but the standard library, so its names are loaded real.
+            **{
+                name: value for name, value in _definitions("functions_gap_loop.py").items()
+                if name in ("CANNOT_BE_FILLED_REASONS", "GAP_REPLY_CANNOT_BE_FILLED")
+            },
             # The planner's calls and findings go through an exchange of the turn's ledger.
             # With no store it records in memory, so the real class is loaded, not doubled.
             "Exchange": _definitions(

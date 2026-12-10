@@ -321,7 +321,7 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
 - **Spec:** Access rule (all of it).
 - **Files:** `functions_workspace_membership.py`, `functions_group.py`, and `functional_tests/test_workspace_membership_access_rule.py`.
 - **Steps:**
-  1. Implement `resolve_workspace_access` in exactly the spec's order.
+  1. Implement `resolve_workspace_access` in exactly the spec's order. Issue step 7's point reads concurrently, for example with a small thread pool, then evaluate the results in attachment order.
   2. Put the availability check behind `available(synced_group_id, workspace_id)`. It's a stub that returns true until WP 6.1.
   3. Add a per-request memo (Flask `g`, in a request), and a process cache keyed by workspace, user, and `membership_sync.updated_at`. Add `invalidate_access_cache(workspace_id, user_id)`.
   4. Switch `get_user_role_in_group` and `is_user_in_group` to the effective result. `assert_group_role`, `require_active_group`, and `get_optional_active_group` follow, because they call `get_user_role_in_group`. Writers keep `stored_role`.
@@ -347,6 +347,7 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - **Callers:** `assert_group_role`, `require_active_group`, and `get_optional_active_group` admit an approved synced member.
   - **Cost and caching:**
     - at most six reads;
+    - reads that finish out of order still report the first admitting attachment;
     - a cache hit;
     - a new cache key when `updated_at` changes;
     - invalidation.
@@ -457,7 +458,7 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   1. Add `POST /api/v2/control-center/synced-groups/connection-test`, with body `{entra_group_id}`.
   2. Store the result in `group_membership_sync_connection_test`.
   3. In filtering mode, check for non-null fields.
-- **Tests:** pass and fail in each mode; the permission error message; admin-only access.
+- **Tests:** pass and fail in each mode, including users returned without names (no user read permission) and, in filtering mode, without `accountEnabled` or `userType`; the permission error message; admin-only access.
 
 ## Phase 5: Sync engine
 
@@ -479,6 +480,7 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
     - nested groups are ignored and counted;
     - filtering mode drops disabled accounts and disallowed guests, while least privilege keeps them;
     - a filtering run fails with `directory_permission_missing`, writing nothing, when a user lacks `accountEnabled` or `userType`;
+    - a run in either mode fails the same way when a user lacks `displayName` or `userPrincipalName`;
     - a leaving record versus a deleted one, depending on the attached workspaces' removal modes;
     - leaving records an approval where only the mark admitted the person, and a pending person gains no access by leaving;
     - rejoining starts a new episode, and records approvals only where the person still had access;
@@ -837,7 +839,7 @@ terraform -chdir=deployers/terraform validate
 | R1 | The Phase 1 refactor changes behavior subtly | Parity tests, existing suites unchanged, and pinned query text kept byte-for-byte |
 | R2 | A missed direct reader leaves synced members only half recognized | The static guard in WP 1.7 |
 | R3 | An access rule bug grants access | One authority, an index that can't grant, matrix tests, and a security review |
-| R4 | Access checks cost too much | At most six point reads, caching, no reads without attachments, and Phase 0 measurements |
+| R4 | Access checks cost too much | At most six point reads (6 RU), issued concurrently, plus caching and no reads without attachments. Phase 0 measured about 20 ms of server time per read on a serverless account. |
 | R5 | Graph throttling, or permissions changing after setup | `Retry-After` handling, the connection test, run failures shown in Control Center, and stale alerts |
 | R6 | A large first sync starves Cosmos DB throughput | Paced writes and Phase 0 measurements |
 | R7 | The approvals extension weakens existing approvals | Rules scoped to the new types, with existing approval tests unchanged |
@@ -874,7 +876,23 @@ terraform -chdir=deployers/terraform validate
 
 | WP | Result | Date | By |
 |---|---|---|---|
-| 0.1 | Pending | | |
-| 0.2 | Pending | | |
-| 0.3 | Pending | | |
-| 0.4 | Pending | | |
+| 0.1 | Done in Commercial and Government, with the same results. Least privilege returns names and UPNs; `mail` is null for unlicensed users. `accountEnabled` and `userType` come back null with status 200, not an error. Filtering returns correct values. `GroupMember.Read.All` alone also returns status 200, but with IDs only, so runs and the connection test now fail closed on missing names in both modes. Every member carries `@odata.type`, and nested groups appear as `#microsoft.graph.group`. Paging, `$count`, `$search`, and owners work with `GroupMember.Read.All`, and `@odata.nextLink` stays on the cloud's Graph host. Role changes reached new tokens in 15 to 31 seconds. | December 9 | Oversight agent |
+| 0.2 | Done in both clouds. A user-assigned managed identity with the least-privilege roles got a token whose audience was the cloud's Graph base URL, with matching roles, and read members with names and UPNs. Its first token, requested 74 to 135 seconds after the roles were assigned, already had them. | December 9 | Oversight agent |
+| 0.3 | Done in Government, on a serverless account, with 10,000 list records and 10,000 index records shaped like the spec's. **Writes:** about 8 RU each, 3.6 ms server time, no throttling; default pacing therefore uses about 400 RU/s, and the pacing default stays at 50 per second. **Access checks:** 6 RU each (1 RU per point read, found or not), but about 20 ms of server time per read, so step 7's reads run concurrently. **Queries:** a 100-row member page costs 5.9 RU, a search page 15.4 RU, a 2,000-member count 3.2 RU, and a person's index partition 2.8 RU. A Commercial subscription's policy forced Cosmos DB public network access off, as many deployments do; this changes nothing in the design. | December 9 | Oversight agent |
+| 0.4 | PR strategy decided December 9. The approvals extension and the spec's open decisions are pending review with the lead. | | |
+
+### Admin commands verified in Phase 0
+
+Use these in the admin docs (WP 10.1). `<graph>` is `https://graph.microsoft.com`, or `https://graph.microsoft.us` in Azure Government, where `az cloud set --name AzureUSGovernment` comes first.
+
+```powershell
+# Microsoft Graph's service principal and the application role IDs. The command is the same in every cloud.
+az ad sp show --id 00000003-0000-0000-c000-000000000000 --query "{id:id, roles:appRoles[?value=='GroupMember.Read.All' || value=='User.ReadBasic.All' || value=='User.Read.All'].{value:value, id:id}}"
+
+# Grant one application role. Repeat for each role the chosen directory read mode needs.
+# role.json: {"principalId": "<principal object ID>", "resourceId": "<Graph service principal ID>", "appRoleId": "<role ID>"}
+az rest --method POST --url "<graph>/v1.0/servicePrincipals/<principal object ID>/appRoleAssignments" --headers "Content-Type=application/json" --body "@role.json"
+```
+
+- **Managed identity:** the principal object ID comes from `az identity show -g <resource group> -n <name> --query principalId -o tsv`.
+- **App registration:** it comes from `az ad sp show --id <application ID> --query id -o tsv`. Granting admin consent in the Azure portal works too.

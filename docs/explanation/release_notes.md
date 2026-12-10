@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.143)**
+### **(v1.0.148)**
 
 #### New Features
 
@@ -10,6 +10,30 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Added the workspace membership module as the single read, query, and stored-membership mutation foundation for group workspace membership.
     *   Routed the existing group membership role, directory count, membership query, reviewer, and initial group membership paths through the module without changing current behavior.
     *   (Ref: `functions_workspace_membership.py`, `functions_group.py`, `test_workspace_membership_module.py`; Refs #2156)
+
+### **(v1.0.147)**
+
+#### Bug Fixes
+
+*   **The Answer Check Judges What The Turn Delivers**
+    *   In run 21, two orchestration turns told the person something might be missing although the next step of the same turn made it. In ARMY-08 the answer step was asked for the "DOCX export" itself, and the reply said part of the request may not be covered while the next step made the `.docx`. In FAA-10 "Word briefing made" was shown as a difference because the run's record said the step making it had not run yet.
+    *   The files a plan's later render steps make are now among the outputs the answer is delivered with, each tied to the step that makes it. An item one of them provides is that step's, not the answer step's. The run's record lists those steps as running before delivery, and a statement about their work waits for them.
+    *   Once the steps have run, the server settles each check against the files the run produced and builds the reply's note from the result. A file its step did not make is still stated: as a missing part in the person's words, or as a difference with the run's record.
+    *   An answer held to gather again keeps its check as made, and contradictions are still delivered in the note.
+    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `ORCHESTRATION_DELIVERED_CHECK_FIX.md`, `test_orchestration_delivered_check.py`)
+
+### **(v1.0.145)**
+
+#### Bug Fixes
+
+*   **The Planner Decides Whether Another Gather Can Fill A Gap**
+    *   In run 21, three orchestration answers (OIG-11, FAA-02, TRE-14) stated gaps in the person's own records. The server held each to gather again because the turn could use web search and had not. The planner rightly added no web search, its plan was refused, and a second attempt that ran nothing new delivered the answer the first had prepared, 96 to 275 seconds later.
+    *   W-09's one web search missed five years of deficit totals, and the answer said so. Because the plan had already searched the web, the server found nothing new to gather and delivered it at once.
+    *   The planner now decides, while the answer step waits. It is given the gap and what each step read and returned, and replies with a plan that gathers again or `cannot_be_filled` with a reason (`sources_read_in_full`, `not_in_reachable_sources`, `needs_the_person`). The second answer comes from the first attempt.
+    *   "New" means not a repeat of a completed step: another query, another source or a deeper read is new. A plan that gathers nothing new is a finding the planner is given back, not a final refusal.
+    *   A later round is asked for only after the previous one returned new sources, within the round limit, and each round records whether its gaps closed. Missing deliverables and gaps only the person can fill are unchanged, a widened plan still waits for approval, and the answer step's time budget stops while the planner decides.
+    *   While the planner decides, the answer step's progress line says so, where it showed nothing new for the 30 to 40 seconds the decision took in run 21. A gap the claim check listed as one of its items is found in the next check by the request parts and deliverables it covers, since the next attempt's check numbers its items again and its `i1` can be another item.
+    *   (Ref: `functions_gap_loop.py`, `functions_orchestration_composition.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `ORCHESTRATION_GAP_LOOP_FIX.md`, `ORCHESTRATION_GATHER_AGAIN.md`, `test_orchestration_gap_loop.py`)
 
 ### **(v1.0.142)**
 

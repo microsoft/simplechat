@@ -1,12 +1,14 @@
 # functions_orchestration_execution.py
 """Headless preparation and guarded publication for saved orchestration attempts.
 
-Version: 0.261.446
+Version: 1.0.147
 Implemented in: 0.261.127
+What an answer's check waited for is settled against the files the run produced in: 1.0.147
 Shared conversation answers mirrored into the shared thread in: 0.261.270
 Charts gather steps drew are shown, and chart and diagram delivery is checked, in: 0.261.293
 Saved reply verification tolerates lossless Cosmos numeric round trips in: 0.261.380
 Prepared program completion gating added in: 0.261.446
+An attempt carries the round of the gap loop it runs in: 1.0.145
 
 Every saved attempt uses the Gather / Reason / Render contract; a run from the removed
 legacy contract is refused before any preparation. The ``Harness*`` names below are the
@@ -213,7 +215,9 @@ from functions_workflow_context import (
     calculate_workflow_context_budget,
 )
 from functions_orchestration_final_attempt import final_attempt_note
-from functions_task_completeness import CompletenessError, person_only_note, unmet_requirements_note
+from functions_task_completeness import (
+    SETTLED_MADE, SETTLED_NOT_MADE, CompletenessError, person_only_note, settle_awaited, unmet_requirements_note,
+)
 from model_endpoint_clients import (
     ModelEndpointBehavior, create_completion_with_response_format,
     extract_chat_completion_response_text, is_transient_model_error,
@@ -729,6 +733,49 @@ def _readable_size(size_bytes):
     return f"{size:.1f}".rstrip("0").rstrip(".") + f" {units[0]}"
 
 
+def settle_answer_checks(execution_steps, outputs, delivered_output_ids):
+    """The run's step records with each answer check settled against the files the run produced.
+
+    An answer's check is made when its step runs, and some of what it judges is a later step's:
+    a requested item a render step's file provides, and a statement about the run's own work
+    that rests on such a step (``awaits``; functions_task_completeness.settle_awaited). Once the
+    run's steps have run, a step made its file when the output service holds it completed,
+    available and committed (``outputs`` and ``delivered_output_ids``, as the reply's file list
+    reads them), and a step that makes no file did its work when its record says it completed.
+    Returns ``(steps, reports, counts)``: ``steps`` is None when no check waited
+    for anything, else the records with their settled reports; ``reports`` are every step's
+    report, settled; ``counts`` is how many awaited judgments each outcome settled.
+
+    Deterministic and model-free (from 1.0.147). In run 21 the note after an answer said part
+    of the request may not be covered while the next step made the file (ARMY-08), and stated
+    as a difference that the run's record showed a file's step had not run (FAA-10).
+    """
+    made = {
+        output.get("step_id") for output in outputs or ()
+        if isinstance(output, dict) and output.get("state") == "completed"
+        and output.get("available") is not False and output.get("output_id") in delivered_output_ids
+    }
+    completed = {
+        row.get("step_id") for row in execution_steps or ()
+        if isinstance(row, dict) and row.get("status") == "completed"
+    }
+    steps, reports, changed = [], [], False
+    counts = {SETTLED_MADE: 0, SETTLED_NOT_MADE: 0}
+    for row in execution_steps or ():
+        if not isinstance(row, dict):
+            steps.append(row)
+            continue
+        report, settled = settle_awaited(row.get("task_completeness"), made, completed)
+        reports.append(report)
+        if sum(settled.values()):
+            changed = True
+            row = {**row, "task_completeness": report}
+            for outcome, count in settled.items():
+                counts[outcome] += count
+        steps.append(row)
+    return (steps if changed else None), reports, counts
+
+
 def _delivery_summary(outputs, artifacts):
     """Describe only durable, public file facts; artifact cards provide the links."""
     delivered = {artifact["output_id"] for artifact in artifacts}
@@ -1088,6 +1135,11 @@ class HarnessExecution:
             turn_started_at=self.record.get("turn_started_at"),
         )
         self._bind_public_chat_scope(self.context, conversation_id)
+        # The round of the gap loop this attempt runs, as its plan's acceptance saved it (from
+        # 1.0.145; functions_gap_loop): the executor reads it to decide another round.
+        self.context.gap_round = deepcopy(self.record.get("gap_round")) if isinstance(
+            self.record.get("gap_round"), dict,
+        ) else None
         self.context.read_conversation_messages = lambda: _conversation_context(
             self.record, self.lease.message_container, self._read_conversation,
             full_message_ids=self.context.context_message_ids or [],
@@ -1934,6 +1986,7 @@ class HarnessExecution:
         if status == "failed" and not failures:
             failures.append(build_failure("execution_interrupted"))
         content = [prepared] if prepared else []
+        settled_steps = None
         files = _delivery_summary(outputs, artifacts)
         if files:
             content.append(files)
@@ -1958,6 +2011,29 @@ class HarnessExecution:
                 step.get("task_completeness") for step in current.get("execution_steps") or []
                 if isinstance(step, dict)
             ]
+            if prepared:
+                # What a check waited for is a later step's, settled now that the steps have run
+                # (from 1.0.147): the notes below are built from the settled reports. Only a
+                # reply that carries the answer settles them, so an answer held to gather again
+                # keeps its check as it was made.
+                settled_steps, reports, settled_counts = settle_answer_checks(
+                    current.get("execution_steps"), outputs, delivered,
+                )
+                if settled_steps is not None:
+                    log_event(
+                        "[ORCHESTRATION_EXECUTOR] Answer check settled against the files the run produced.",
+                        level=logging.WARNING if settled_counts[SETTLED_NOT_MADE] else logging.INFO,
+                        extra={
+                            **workflow_log_context(
+                                run_id=self.record["id"], conversation_id=self.record.get("conversation_id"),
+                                turn_id=self.record.get("turn_id"),
+                            ),
+                            "stage": "task_completeness",
+                            "awaited_made_count": settled_counts[SETTLED_MADE],
+                            "awaited_not_made_count": settled_counts[SETTLED_NOT_MADE],
+                            "file_output_count": len(outputs),
+                        },
+                    )
             unmet = unmet_requirements_note(reports) if prepared else ""
             if unmet:
                 content.append(unmet)
@@ -2101,6 +2177,9 @@ class HarnessExecution:
             "assistant_message_created_at": timestamp,
             "message_saved": False, "finalization_status": "pending",
         }
+        if settled_steps is not None:
+            # The steps' records keep each answer check as it stands once the steps have run.
+            updates["execution_steps"] = settled_steps
         if status == "waiting" and any(
             wait.get("kind") in {"action_credentials", "user_input"} for wait in updates["pending_results"].values()
         ):
