@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.166)**
+
+#### Bug Fixes
+
+*   **Opening a Retained Result No Longer Rereads Records That Cannot Change**
+    *   An Orchestrate attempt opens the same few retained results about a hundred times: to compose, to check its inputs, for citations, at finalization and in each proof of retained work. Every open read the result's lifecycle guard about three times and its commit row, manifest record and descriptor again. Each guard read also checked the attempt's run and conversation twice.
+    *   The commit row, a receipt, a fenced manifest record and the descriptor they address are created once and removed only after the guard is tombstoned. A result store that has read and verified them now answers its later opens from what it verified, after reading the guard now. A store lives for one attempt or one request.
+    *   Every open is still a check made now: the result access reads the producer's run and the conversation, and the guard read checks the attempt's execution. A deleted, revoked, disabled or reclaimed result is refused at its next open, and a missing or deleted guard sends the open through every read again, so it is refused as a first open is. Write paths and compare-and-swap loops are unchanged and read the guard now.
+    *   Benchmarked before and after with a simulated 6 ms round trip: with three reused steps, result item calls fall from 952 to 258, reads of the conversation and the run from 3,841 to 1,531, Cosmos calls from 4,913 to 1,909 and Blob calls from 337 to 45. The attempt takes 10.3 seconds instead of 30.4, and estimated request units fall from 48,368 to 19,448.
+    *   The hand-over benchmark now counts result item calls by record and Blob calls, and gives result item calls a second for 1 to 1,000 users.
+    *   (Ref: `functions_workflow_result_store.py`, `ORCHESTRATION_RESULT_OPEN_READS_FIX.md`, `ORCHESTRATION_CHECKPOINT_RECOVERY.md`, `test_orchestration_result_open_reads.py`, `test_orchestration_output_lifecycle.py`, `benchmark_orchestration_handover.py`)
+
 ### **(v1.0.165)**
 
 #### Bug Fixes

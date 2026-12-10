@@ -2,17 +2,18 @@
 # test_orchestration_result_open_reads.py
 """
 Functional test for the reads made when an Orchestrate attempt opens a retained result.
-Version: 1.0.165
-Implemented in: 1.0.165
+Version: 1.0.166
+Implemented in: 1.0.166
 
-This test ensures that opening a retained result reads each of its stored records by what can
-change. Its analysis guard changes, so a check that only reads accepts the guard as read less
-than CONFIRMATION_SECONDS ago, and every write path and compare-and-swap loop reads it now. Its
-commit row, receipt, manifest record and descriptor are created once and removed only after the
-guard is tombstoned, so one store reads each once. A deleted, revoked or reclaimed result is still
-refused: at once by the process that changed it and by every write, and by the checks that only
-read once the interval ends. In run 21 each open read the guard, the commit row and the manifest
-again, and those reads were two thirds of what a hand-over still made after 1.0.163.
+This test ensures that opening a committed result again does not reread the records that
+cannot change. Its commit row, receipt, manifest record and descriptor are created once and
+removed only after the result's guard is tombstoned, so a store that verified them answers a
+later open from what it verified, after reading the guard now; that read also checks the bound
+execution now. Every check of a result is still made now: a deleted, revoked, disabled or
+reclaimed result is refused at its next open, by any store, and every write path reads the
+guard now. Before, each open read the guard about three times and the commit row, the
+manifest record and the descriptor again: an attempt opens the same few results about a
+hundred times.
 """
 
 import importlib
@@ -29,16 +30,9 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from test_support.orchestration_results import ResultFixture  # noqa: E402
 
 store_module = importlib.import_module("functions_workflow_result_store")
-confirmation_module = importlib.import_module("functions_orchestration_confirmation")
 results_module = importlib.import_module("functions_orchestration_results")
-contracts = importlib.import_module("functions_orchestration_result_contracts")
 
-class _Clock:
-    def __init__(self):
-        self.value = 1000.0
-
-    def monotonic(self):
-        return self.value
+TOKEN = "server-attempt-token"
 
 
 def _identity():
@@ -57,8 +51,6 @@ def _kind(item_id):
 @pytest.fixture
 def opened(monkeypatch):
     """A committed retained result, its service, and the reads made from here on."""
-    clock = _Clock()
-    monkeypatch.setattr(confirmation_module, "time", SimpleNamespace(monotonic=clock.monotonic))
     fixture = ResultFixture(blob=True)
     task = fixture.save()
     reads, downloads = [], []
@@ -66,7 +58,7 @@ def opened(monkeypatch):
 
     def counted(*args, **kwargs):
         item = kwargs.get("item", args[0] if args else None)
-        reads.append(_kind(item))
+        reads.append((_kind(item), item))
         return original(*args, **kwargs)
     monkeypatch.setattr(fixture.container, "read_item", counted)
     get_blob_client = fixture.blobs.get_blob_client
@@ -81,9 +73,17 @@ def opened(monkeypatch):
         client.download_blob = counted_download
         return client
     monkeypatch.setattr(fixture.blobs, "get_blob_client", counted_client)
+    reference = task.outputs[0]
+    commit = original(
+        item=store_module._analysis_control_id(
+            _identity(), "final", f"{store_module.ORCHESTRATION_RESULT_COMMIT_KEY}:{reference.manifest_sha256}",
+        ),
+        partition_key="run-1",
+    )
     return SimpleNamespace(
         fixture=fixture, service=fixture.service, store=fixture.service.store, task=task,
-        reference=task.outputs[0], clock=clock, reads=reads, downloads=downloads,
+        reference=reference, reads=reads, downloads=downloads, original_read=original,
+        descriptor_manifest=store_module._record_id(_identity(), commit["reference"], "manifest"),
     )
 
 
@@ -93,36 +93,69 @@ def _open_and_read(service, reference):
     return list(reader.iter_items())
 
 
-def _guard(container):
-    return container.read_item(
+def _kinds(reads):
+    return [kind for kind, _ in reads]
+
+
+def _guard(opened):
+    return opened.original_read(
         item=store_module._analysis_control_id(_identity(), "lifecycle"), partition_key="run-1",
     )
 
 
-def _other_process(fixture):
-    """Another instance: its own store over the same container, with nothing confirmed."""
-    return fixture.restart().store
+def _bound(opened, run):
+    """The result service of an attempt whose store is bound to its execution."""
+    bound = opened.store.for_orchestration_execution(
+        "owner", "conversation-1", "run-1", guard_token=TOKEN, check_execution=lambda: deepcopy(run),
+    )
+    return bound, results_module.OrchestrationResults(bound, opened.service.access)
 
 
-def test_opening_a_result_reads_its_guard_once_an_interval_and_its_commit_once(opened):
+def _running_run():
+    return {
+        "id": "run-1", "run_id": "run-1", "user_id": "owner", "conversation_id": "conversation-1",
+        "attempt_index": 1, "planner_contract_version": 2, "status": "running",
+        "plan": {"planner_contract_version": 2, "steps": [{"step_id": "analyze", "enabled": True}]},
+        "execution_lease": {"token": TOKEN, "claim_id": None},
+    }
+
+
+def test_a_later_open_reads_the_guard_now_and_not_the_records_that_cannot_change(opened):
     first = _open_and_read(opened.service, opened.reference)
-    after_first = list(opened.reads)
-    assert after_first.count("final") == 1 and after_first.count("guard") == 1
-    first_downloads = len(opened.downloads)
-    assert _open_and_read(opened.service, opened.reference) == first
+    assert _kinds(opened.reads).count("final") == 1
+    assert (("manifest", opened.descriptor_manifest)) in opened.reads
+    first_reads, first_downloads = len(opened.reads), len(opened.downloads)
+    second = _open_and_read(opened.service, opened.reference)
     sections = len(opened.downloads) - first_downloads
-    # The first open also downloaded the descriptor; later opens read only the data sections.
-    assert sections >= 1 and first_downloads == sections + 1
+    # The first open also downloaded the descriptor; a later open downloads the sections only.
+    assert second == first and sections >= 1 and first_downloads == sections + 1
+    per_open = len(opened.reads) - first_reads
     for _ in range(40):
+        before = len(opened.reads)
         assert _open_and_read(opened.service, opened.reference) == first
-    # Forty more opens, each with a metadata check and a full read: no read of the guard, the
-    # commit row or a manifest record, and no download of the descriptor. Only the data
-    # sections are read again each time.
-    assert opened.reads == after_first
+        later = opened.reads[before:]
+        # Every open still reads the guard now; none reads the commit row or the descriptor's
+        # manifest record again, and the data sections are read each time.
+        assert "guard" in _kinds(later)
+        assert "final" not in _kinds(later)
+        assert ("manifest", opened.descriptor_manifest) not in later
+        assert len(later) == per_open
     assert len(opened.downloads) == first_downloads + 41 * sections
-    opened.clock.value += confirmation_module.CONFIRMATION_SECONDS
-    _open_and_read(opened.service, opened.reference)
-    assert opened.reads[len(after_first):] == ["guard"]
+
+
+def test_every_open_checks_the_bound_execution_now(opened):
+    run = _running_run()
+    checks = []
+    bound = opened.store.for_orchestration_execution(
+        "owner", "conversation-1", "run-1", guard_token=TOKEN,
+        check_execution=lambda: checks.append(1) or deepcopy(run),
+    )
+    service = results_module.OrchestrationResults(bound, opened.service.access)
+    service.open_result(opened.reference).metadata()
+    for _ in range(5):
+        before = len(checks)
+        service.open_result(opened.reference).metadata()
+        assert len(checks) > before
 
 
 def test_a_new_store_reads_its_records_again(opened):
@@ -130,48 +163,73 @@ def test_a_new_store_reads_its_records_again(opened):
     reads = len(opened.reads)
     restarted = opened.fixture.restart()
     _open_and_read(restarted, opened.reference)
-    assert "final" in opened.reads[reads:] and "manifest" in opened.reads[reads:]
-    assert "guard" in opened.reads[reads:]
+    later = _kinds(opened.reads[reads:])
+    assert "final" in later and "guard" in later
+    assert ("manifest", opened.descriptor_manifest) in opened.reads[reads:]
 
 
-def test_a_result_deleted_by_another_process_is_refused_once_the_interval_ends(opened):
+@pytest.mark.parametrize("deleting", ["another store", "the same store"])
+def test_a_deleted_result_is_refused_at_its_next_open(opened, deleting):
     _open_and_read(opened.service, opened.reference)
-    _other_process(opened.fixture).delete_orchestration_results("owner", "conversation-1", "run-1")
-    assert _guard(opened.fixture.container)["deleted"] is True
-    # Within the interval a check that only reads accepts the guard it confirmed (the 1.0.163
-    # rule); the result's bytes are gone, so only the open and its checks succeed.
-    opened.service.open_result(opened.reference).metadata()
-    opened.clock.value += confirmation_module.CONFIRMATION_SECONDS
-    # The commit row, manifest record and descriptor are still remembered: the guard refuses.
+    store = opened.fixture.restart().store if deleting == "another store" else opened.store
+    store.delete_orchestration_results("owner", "conversation-1", "run-1")
+    assert _guard(opened)["deleted"] is True
     with pytest.raises(store_module.AnalysisWorkUnitConflictError) as refused:
         opened.service.open_result(opened.reference)
     assert refused.value.code == "analysis_work_deleted"
 
 
-def test_a_result_fenced_in_the_same_process_is_refused_at_once(opened):
+def test_a_fenced_result_is_refused_as_a_first_open_refuses_it(opened):
     _open_and_read(opened.service, opened.reference)
-    opened.store.fence_analysis_attempt(_identity())
-    with pytest.raises(store_module.AnalysisWorkUnitConflictError) as refused:
+    opened.fixture.restart().store.fence_analysis_attempt(_identity())
+    with pytest.raises(store_module.AnalysisWorkUnitConflictError) as remembered:
         opened.service.open_result(opened.reference)
-    assert refused.value.code == "analysis_work_deleted"
+    with pytest.raises(store_module.AnalysisWorkUnitConflictError) as first:
+        opened.fixture.restart().open_result(opened.reference)
+    assert remembered.value.code == first.value.code == "analysis_work_deleted"
 
 
-def test_a_revoked_conversation_or_changed_producer_is_still_refused(opened):
+def test_a_revoked_conversation_or_disabled_producer_is_refused_at_the_next_open(opened):
     _open_and_read(opened.service, opened.reference)
     opened.fixture.conversation["orchestration_deleted"] = True
-    opened.clock.value += confirmation_module.CONFIRMATION_SECONDS
     with pytest.raises(results_module.ResultUnavailableError):
         opened.service.open_result(opened.reference)
     opened.fixture.conversation.pop("orchestration_deleted")
-    opened.clock.value += confirmation_module.CONFIRMATION_SECONDS
     _open_and_read(opened.service, opened.reference)
     opened.fixture.runs["run-1"]["plan"]["steps"][0]["enabled"] = False
-    opened.clock.value += confirmation_module.CONFIRMATION_SECONDS
     with pytest.raises(results_module.ResultUnavailableError):
         opened.service.open_result(opened.reference)
 
 
-def test_a_changed_or_uncommitted_digest_is_never_served_from_memory(opened):
+def test_another_attempt_is_refused_at_the_next_open(opened):
+    run = _running_run()
+    bound, service = _bound(opened, run)
+    _open_and_read(service, opened.reference)
+    run["attempt_index"] = 2
+    with pytest.raises((results_module.ResultUnavailableError, store_module.AnalysisWorkUnitConflictError)):
+        service.open_result(opened.reference)
+
+
+def test_a_guard_reclaimed_by_another_attempt_is_refused_at_the_next_open(opened):
+    run = _running_run()
+    bound, service = _bound(opened, run)
+    _open_and_read(service, opened.reference)
+    guard = _guard(opened)
+    taken = {key: value for key, value in guard.items() if not key.startswith("_")}
+    taken.update(token="another-attempt-token")
+    opened.fixture.container.replace_item(
+        item=guard["id"], body=taken, etag=guard["_etag"], match_condition=MatchConditions.IfNotModified,
+    )
+    with pytest.raises(store_module.AnalysisWorkUnitConflictError):
+        service.open_result(opened.reference)
+    with pytest.raises(store_module.AnalysisWorkUnitConflictError):
+        bound.save_orchestration(
+            "owner", "conversation-1", "run-1", "analyze", {"stale": True},
+            guard_token=TOKEN, require_analysis_guard=True,
+        )
+
+
+def test_an_uncommitted_digest_is_read_again_each_time(opened):
     _open_and_read(opened.service, opened.reference)
     reads = len(opened.reads)
     for _ in range(3):
@@ -179,43 +237,45 @@ def test_a_changed_or_uncommitted_digest_is_never_served_from_memory(opened):
             opened.store.load_committed_orchestration_result(
                 "owner", "conversation-1", "run-1", "analyze", "0" * 64,
             )
-    # A commit not found is read again each time, so a later commit is seen at once.
-    assert opened.reads[reads:].count("final") == 3
+    # A commit not found is never kept, so a later commit is seen at once.
+    assert _kinds(opened.reads[reads:]).count("final") == 3
+
+
+def test_a_verified_open_is_a_copy(opened):
+    sha = opened.reference.manifest_sha256
+    first = opened.store.load_committed_orchestration_result("owner", "conversation-1", "run-1", "analyze", sha)
+    first["changed"] = True
+    again = opened.store.load_committed_orchestration_result("owner", "conversation-1", "run-1", "analyze", sha)
+    assert "changed" not in again
 
 
 def test_write_paths_read_the_guard_now_after_an_open(opened):
     _open_and_read(opened.service, opened.reference)
-    token = "server-attempt-token"
     for write in (
         lambda: opened.store.prepare_orchestration_result(
-            "owner", "conversation-1", "run-1", "analyze", guard_token=token,
+            "owner", "conversation-1", "run-1", "analyze", guard_token=TOKEN,
         ),
         lambda: opened.store.save_orchestration(
             "owner", "conversation-1", "run-1", "analyze", {"written": True},
-            guard_token=token, require_analysis_guard=True,
+            guard_token=TOKEN, require_analysis_guard=True,
         ),
-        lambda: opened.store.cancel_analysis_attempt(_identity(), token=token),
+        lambda: opened.store.cancel_analysis_attempt(_identity(), token=TOKEN),
         lambda: opened.store.fence_analysis_attempt(_identity()),
     ):
         reads = len(opened.reads)
         write()
-        assert "guard" in opened.reads[reads:]
+        assert "guard" in _kinds(opened.reads[reads:])
 
 
-def test_a_compare_and_swap_loop_reads_the_guard_another_process_changed(opened):
+def test_a_compare_and_swap_loop_replaces_the_guard_another_process_changed(opened):
     _open_and_read(opened.service, opened.reference)
-    confirmed = opened.store._analysis_guard(_identity(), confirmed=True)
-    other = _other_process(opened.fixture)
-    # Another process writes the guard: its etag changes.
-    other.save_orchestration(
+    before = _guard(opened)["_etag"]
+    opened.fixture.restart().store.save_orchestration(
         "owner", "conversation-1", "run-1", "analyze", {"other": True},
-        guard_token="server-attempt-token", require_analysis_guard=True,
+        guard_token=TOKEN, require_analysis_guard=True,
     )
-    assert _guard(opened.fixture.container)["_etag"] != confirmed["_etag"]
-    # The check that only reads still accepts its confirmation within the interval...
-    assert opened.store._analysis_guard(_identity(), confirmed=True)["_etag"] == confirmed["_etag"]
-    # ...but the cancel loop reads now and replaces the current guard on its first try.
-    current_etag = _guard(opened.fixture.container)["_etag"]
+    current = _guard(opened)["_etag"]
+    assert current != before
     replaced = opened.fixture.container.replace_item
     attempts = []
 
@@ -224,59 +284,16 @@ def test_a_compare_and_swap_loop_reads_the_guard_another_process_changed(opened)
         return replaced(*args, **kwargs)
     opened.fixture.container.replace_item = counted_replace
     try:
-        opened.store.cancel_analysis_attempt(_identity(), token="server-attempt-token")
+        opened.store.cancel_analysis_attempt(_identity(), token=TOKEN)
     finally:
         opened.fixture.container.replace_item = replaced
-    assert attempts == [current_etag]
-    stopped = _guard(opened.fixture.container)
-    assert stopped["stopped"] is True and stopped["stop_reason"] == "cancelled"
-    # The write dropped the confirmation: the next check that only reads sees it at once.
-    assert opened.store._analysis_guard(_identity(), confirmed=True)["stopped"] is True
-
-
-def test_a_guard_reclaimed_by_another_attempt_is_refused(opened):
-    run = {
-        "id": "run-1", "run_id": "run-1", "user_id": "owner", "conversation_id": "conversation-1",
-        "attempt_index": 1, "planner_contract_version": 2, "status": "running",
-        "plan": {"planner_contract_version": 2, "steps": [{"step_id": "analyze", "enabled": True}]},
-        "execution_lease": {"token": "server-attempt-token", "claim_id": None},
-    }
-    bound = opened.store.for_orchestration_execution(
-        "owner", "conversation-1", "run-1", guard_token="server-attempt-token",
-        check_execution=lambda: deepcopy(run),
-    )
-    service = results_module.OrchestrationResults(bound, opened.service.access)
-    _open_and_read(service, opened.reference)
-    # Another attempt takes the guard over: its token changes.
-    guard = _guard(opened.fixture.container)
-    taken = {key: value for key, value in guard.items() if not key.startswith("_")}
-    taken.update(token="another-attempt-token")
-    opened.fixture.container.replace_item(
-        item=guard["id"], body=taken, etag=guard["_etag"], match_condition=MatchConditions.IfNotModified,
-    )
-    # A write reads the guard now and is refused at once.
+    assert attempts == [current]
+    assert _guard(opened)["stopped"] is True
     with pytest.raises(store_module.AnalysisWorkUnitConflictError):
-        bound.save_orchestration(
-            "owner", "conversation-1", "run-1", "analyze", {"stale": True},
-            guard_token="server-attempt-token", require_analysis_guard=True,
+        opened.store.save_orchestration(
+            "owner", "conversation-1", "run-1", "analyze", {"after": True},
+            guard_token=TOKEN, require_analysis_guard=True,
         )
-    # A check that only reads is refused once the interval ends.
-    opened.clock.value += confirmation_module.CONFIRMATION_SECONDS
-    with pytest.raises(store_module.AnalysisWorkUnitConflictError):
-        service.open_result(opened.reference)
-
-
-def test_a_forgotten_confirmation_reads_now(monkeypatch):
-    clock = _Clock()
-    monkeypatch.setattr(confirmation_module, "time", SimpleNamespace(monotonic=clock.monotonic))
-    calls = []
-    confirmed = confirmation_module.Confirmation(lambda: calls.append(1) or {"id": "guard"})
-    confirmed()
-    confirmed()
-    assert len(calls) == 1
-    confirmed.forget()
-    confirmed()
-    assert len(calls) == 2
 
 
 if __name__ == "__main__":
