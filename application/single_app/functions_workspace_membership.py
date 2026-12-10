@@ -22,6 +22,21 @@ def stored_owner(group):
     }
 
 
+def stored_membership_view(group):
+    users, seen = [], set()
+    for entry in _list_field(group, "users"):
+        user_id = entry.get("userId") if isinstance(entry, dict) else None
+        if isinstance(user_id, str) and user_id and user_id not in seen:
+            seen.add(user_id)
+            users.append(entry)
+    return {
+        "owner": stored_owner(group),
+        "admins": stored_admin_ids(group),
+        "documentManagers": stored_document_manager_ids(group),
+        "users": users,
+    }
+
+
 def stored_member_entries(group):
     users, seen = [], set()
     for entry in _list_field(group, "users"):
@@ -236,6 +251,10 @@ def group_directory_caller_view(record, user_id):
 
 def has_stored_pending_request(group, user_id):
     return any(_is_member_entry(entry, user_id) for entry in stored_pending_entries(group))
+
+
+def is_member_entry(entry, user_id):
+    return _is_member_entry(entry, user_id)
 
 
 def _remove_id(group, key, user_id):

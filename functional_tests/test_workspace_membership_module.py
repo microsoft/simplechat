@@ -3,8 +3,8 @@
 
 """
 Functional test for the workspace membership module.
-Version: 1.0.148
-Implemented in: 1.0.148
+Version: 1.0.150
+Implemented in: 1.0.150
 
 This test ensures that the membership module preserves the current group
 membership reads, writes and Cosmos query text before behavior changes are made.
@@ -80,9 +80,120 @@ def _membership_implementation():
     return module
 
 
+def _legacy_group_role(group, user_id):
+    if not group:
+        return None
+    if group.get("owner", {}).get("id") == user_id:
+        return "Owner"
+    if user_id in group.get("admins", []):
+        return "Admin"
+    if user_id in group.get("documentManagers", []):
+        return "DocumentManager"
+    for entry in group.get("users", []):
+        if entry["userId"] == user_id:
+            return "User"
+    return None
+
+
+def _legacy_is_member_entry(entry, user_id):
+    return isinstance(entry, dict) and entry.get("userId") == user_id
+
+
+def _legacy_string_ids(values):
+    return [value for value in values if isinstance(value, str)] if isinstance(values, list) else []
+
+
+def _legacy_list_field(group, key):
+    value = group.get(key)
+    return value if isinstance(value, list) else []
+
+
+def _legacy_group_view(group):
+    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
+    owner_id = owner.get("id") if isinstance(owner.get("id"), str) and owner.get("id") else None
+    users, seen = [], set()
+    for entry in _legacy_list_field(group, "users"):
+        user_id = entry.get("userId") if isinstance(entry, dict) else None
+        if isinstance(user_id, str) and user_id and user_id not in seen:
+            seen.add(user_id)
+            users.append(entry)
+    return {
+        "owner": {
+            "id": owner_id,
+            "displayName": owner.get("displayName"),
+            "email": owner.get("email"),
+        },
+        "admins": _legacy_string_ids(group.get("admins")),
+        "documentManagers": _legacy_string_ids(group.get("documentManagers")),
+        "users": users,
+    }
+
+
+def _legacy_role_of(view, user_id):
+    return _legacy_group_role(view, user_id) if user_id else None
+
+
+def _legacy_member_entries(view):
+    entries = list(view["users"])
+    owner_id = view["owner"]["id"]
+    if owner_id and not any(entry["userId"] == owner_id for entry in entries):
+        entries.append({
+            "userId": owner_id,
+            "displayName": view["owner"]["displayName"],
+            "email": view["owner"]["email"],
+        })
+    return entries
+
+
+def _legacy_remove_id(group, key, user_id):
+    values = group.get(key)
+    if isinstance(values, list) and user_id in values:
+        group[key] = [value for value in values if value != user_id]
+
+
+def _legacy_append_id(group, key, user_id):
+    values = _legacy_list_field(group, key)
+    if user_id not in values:
+        group[key] = [*values, user_id]
+
+
+def _legacy_pending_entries(group):
+    return _legacy_list_field(group, "pendingUsers")
+
+
+def _legacy_clear_pending(group, user_id):
+    pending = _legacy_pending_entries(group)
+    if any(_legacy_is_member_entry(entry, user_id) for entry in pending):
+        group["pendingUsers"] = [
+            entry
+            for entry in pending
+            if not _legacy_is_member_entry(entry, user_id)
+        ]
+
+
+def _legacy_native_membership():
+    return SimpleNamespace(
+        _is_member_entry=_legacy_is_member_entry,
+        _string_ids=_legacy_string_ids,
+        _list_field=_legacy_list_field,
+        _group_view=_legacy_group_view,
+        _role_of=_legacy_role_of,
+        _member_entries=_legacy_member_entries,
+        _remove_id=_legacy_remove_id,
+        _append_id=_legacy_append_id,
+        _pending_entries=_legacy_pending_entries,
+        _clear_pending=_legacy_clear_pending,
+    )
+
+
 @pytest.fixture(scope="module")
 def membership():
     return _membership_implementation()
+
+
+@pytest.fixture(scope="module")
+def legacy_native_membership():
+    return _legacy_native_membership()
 
 
 def group_document():
@@ -292,6 +403,223 @@ def read_cases():
             id="empty-document",
         ),
     ]
+
+
+def native_membership_parity_cases():
+    owner_missing = group_document()
+    owner_missing["users"] = owner_missing["users"][1:]
+
+    malformed = group_document()
+    malformed["admins"] = ["admin-1", 7, {"userId": "not-a-string-id"}]
+    malformed["documentManagers"] = ["manager-1", None]
+    malformed["users"] = [
+        {
+            "userId": "member-1",
+            "displayName": "First Member",
+            "email": "first@example.test",
+        },
+        {
+            "userId": "member-1",
+            "displayName": "Duplicate Member",
+            "email": "duplicate@example.test",
+        },
+        {"displayName": "Missing ID", "email": "missing@example.test"},
+        {"userId": 8},
+        {"userId": ""},
+        None,
+    ]
+    malformed["pendingUsers"] = [
+        {"userId": "member-1", "displayName": "Member request"},
+        {"userId": "applicant-1", "displayName": "Ana Applicant"},
+        {"userId": "applicant-1", "displayName": "Duplicate Applicant"},
+        {"email": "missing@example.test"},
+        None,
+    ]
+
+    return [
+        pytest.param(owner_missing, id="owner-missing-from-users"),
+        pytest.param(malformed, id="duplicates-and-malformed-entries"),
+        pytest.param({}, id="empty-document"),
+    ]
+
+
+@pytest.mark.parametrize("group", native_membership_parity_cases())
+def test_legacy_native_membership_reads_match_the_preserved_contract(
+    legacy_native_membership,
+    membership,
+    group,
+):
+    group = copy.deepcopy(group)
+    view = legacy_native_membership._group_view(group)
+
+    if group:
+        assert view["owner"] == {
+            "id": group["owner"]["id"],
+            "displayName": group["owner"]["displayName"],
+            "email": group["owner"]["email"],
+        }
+        assert [entry["userId"] for entry in view["users"]] == (
+            ["admin-1", "manager-1", "member-1"]
+            if group["users"][0].get("userId") == "admin-1"
+            else ["member-1"]
+        )
+        assert view["admins"] == ["admin-1"]
+        assert view["documentManagers"] == ["manager-1"]
+    else:
+        assert view == {
+            "owner": {"id": None, "displayName": None, "email": None},
+            "admins": [],
+            "documentManagers": [],
+            "users": [],
+        }
+
+    entries = legacy_native_membership._member_entries(view)
+    entry_ids = [entry["userId"] for entry in entries]
+    if group:
+        assert entry_ids == (
+            ["admin-1", "manager-1", "member-1", "owner-1"]
+            if group["users"][0].get("userId") == "admin-1"
+            else ["member-1", "owner-1"]
+        )
+        assert legacy_native_membership._role_of(view, "owner-1") == "Owner"
+        assert legacy_native_membership._role_of(view, "admin-1") == "Admin"
+        assert legacy_native_membership._role_of(view, "member-1") == "User"
+    else:
+        assert entries == []
+        assert legacy_native_membership._role_of(view, "owner-1") is None
+
+    assert legacy_native_membership._pending_entries(group) == group.get("pendingUsers", [])
+    assert legacy_native_membership._is_member_entry({"userId": "member-1"}, "member-1")
+    assert not legacy_native_membership._is_member_entry(
+        {"userId": 8},
+        "8",
+    )
+    assert not legacy_native_membership._is_member_entry(None, "member-1")
+    module_view = membership.stored_membership_view(group)
+    assert module_view == view
+    assert membership.stored_member_entries(module_view) == entries
+    assert membership.stored_pending_entries(group) == legacy_native_membership._pending_entries(group)
+    assert membership.is_member_entry({"userId": "member-1"}, "member-1")
+    assert not membership.is_member_entry({"userId": 8}, "8")
+    assert not membership.is_member_entry(None, "member-1")
+    assert membership.stored_role(module_view, "owner-1") == legacy_native_membership._role_of(
+        view,
+        "owner-1",
+    )
+    assert membership.stored_role(module_view, "member-1") == legacy_native_membership._role_of(
+        view,
+        "member-1",
+    )
+
+
+def _assert_in_place_mutation(legacy, module, group, legacy_change, module_change):
+    legacy_group = copy.deepcopy(group)
+    module_group = copy.deepcopy(group)
+
+    legacy_result = legacy_change(legacy, legacy_group)
+    module_result = module_change(module, module_group)
+
+    assert legacy_group == module_group
+    assert legacy_result is legacy_group
+    assert module_result is module_group
+
+
+@pytest.mark.parametrize("group", native_membership_parity_cases())
+def test_legacy_native_membership_mutations_match_module_helpers(
+    legacy_native_membership,
+    membership,
+    group,
+):
+    def legacy_add(legacy, target):
+        entry = {"userId": "new-member", "displayName": "New Member"}
+        target["users"] = [*legacy._list_field(target, "users"), dict(entry)]
+        legacy._append_id(target, "documentManagers", "new-member")
+        legacy._clear_pending(target, "new-member")
+        return target
+
+    def legacy_role(legacy, target):
+        legacy._remove_id(target, "admins", "member-1")
+        legacy._remove_id(target, "documentManagers", "member-1")
+        legacy._append_id(target, "admins", "member-1")
+        return target
+
+    def legacy_remove(legacy, target):
+        users = legacy._list_field(target, "users")
+        removed = [
+            entry
+            for entry in users
+            if legacy._is_member_entry(entry, "member-1")
+        ]
+        if removed:
+            target["users"] = [
+                entry
+                for entry in users
+                if not legacy._is_member_entry(entry, "member-1")
+            ]
+        legacy._remove_id(target, "admins", "member-1")
+        legacy._remove_id(target, "documentManagers", "member-1")
+        return target
+
+    def legacy_owner(_legacy, target):
+        target["owner"] = dict({
+            "id": "member-1",
+            "displayName": "Max Member",
+            "email": "max.member@example.test",
+        })
+        return target
+
+    def legacy_clear_pending(legacy, target):
+        legacy._clear_pending(target, "member-1")
+        return target
+
+    def module_add(module, target):
+        module.add_stored_member(
+            target,
+            {"userId": "new-member", "displayName": "New Member"},
+        )
+        module.set_stored_role(target, "new-member", "DocumentManager")
+        module.remove_pending(target, "new-member")
+        return target
+
+    _assert_in_place_mutation(
+        legacy_native_membership,
+        membership,
+        group,
+        legacy_add,
+        module_add,
+    )
+    _assert_in_place_mutation(
+        legacy_native_membership,
+        membership,
+        group,
+        legacy_role,
+        lambda module, target: module.set_stored_role(target, "member-1", "Admin"),
+    )
+    _assert_in_place_mutation(
+        legacy_native_membership,
+        membership,
+        group,
+        legacy_remove,
+        lambda module, target: module.remove_stored_member(target, "member-1"),
+    )
+    _assert_in_place_mutation(
+        legacy_native_membership,
+        membership,
+        group,
+        legacy_owner,
+        lambda module, target: module.set_owner(target, {
+            "id": "member-1",
+            "displayName": "Max Member",
+            "email": "max.member@example.test",
+        }),
+    )
+    _assert_in_place_mutation(
+        legacy_native_membership,
+        membership,
+        group,
+        legacy_clear_pending,
+        lambda module, target: module.remove_pending(target, "member-1"),
+    )
 
 
 @pytest.mark.parametrize("group,expected", read_cases())

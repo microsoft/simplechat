@@ -70,7 +70,6 @@ from functions_group import (
     GROUP_WRITE_CONFLICT_MESSAGE,
     GroupDocumentWriteConflict,
     find_group_by_id,
-    get_user_role_in_group,
     update_group_document_with_etag_guard,
 )
 from functions_group_directory import GroupDirectoryError, read_strict_json_object
@@ -93,6 +92,7 @@ from functions_simplechat_operations import (
     _log_group_member_addition,
     _notify_group_member_addition,
 )
+import functions_workspace_membership as workspace_membership
 
 
 GROUP_MEMBER_LIST_PARAMETERS = ("search", "role", "page", "page_size")
@@ -311,43 +311,17 @@ def _is_group_document(document):
     return isinstance(document, dict) and ("type" not in document or document.get("type") == "group")
 
 
-def _is_member_entry(entry, user_id):
-    return isinstance(entry, dict) and entry.get("userId") == user_id
-
-
-def _string_ids(values):
-    return [value for value in values if isinstance(value, str)] if isinstance(values, list) else []
-
-
-def _list_field(group, key):
-    value = group.get(key)
-    return value if isinstance(value, list) else []
-
-
 def _group_view(group):
     """The group's owner, roles and members, with malformed entries dropped.
 
     ``users[]`` keeps the first entry for each ``userId``. The classic role
     predicate gives the same answer on this copy for every well-formed member.
     """
-    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
-    owner_id = owner.get("id") if isinstance(owner.get("id"), str) and owner.get("id") else None
-    users, seen = [], set()
-    for entry in _list_field(group, "users"):
-        user_id = entry.get("userId") if isinstance(entry, dict) else None
-        if isinstance(user_id, str) and user_id and user_id not in seen:
-            seen.add(user_id)
-            users.append(entry)
-    return {
-        "owner": {"id": owner_id, "displayName": owner.get("displayName"), "email": owner.get("email")},
-        "admins": _string_ids(group.get("admins")),
-        "documentManagers": _string_ids(group.get("documentManagers")),
-        "users": users,
-    }
+    return workspace_membership.stored_membership_view(group)
 
 
 def _role_of(view, user_id):
-    return get_user_role_in_group(view, user_id) if user_id else None
+    return workspace_membership.stored_role(view, user_id) if user_id else None
 
 
 def _text(value):
@@ -357,15 +331,7 @@ def _text(value):
 
 
 def _member_entries(view):
-    entries = list(view["users"])
-    owner_id = view["owner"]["id"]
-    if owner_id and not any(entry["userId"] == owner_id for entry in entries):
-        entries.append({
-            "userId": owner_id,
-            "displayName": view["owner"]["displayName"],
-            "email": view["owner"]["email"],
-        })
-    return entries
+    return workspace_membership.stored_member_entries(view)
 
 
 def _member_row(view, entry, caller_id, caller_role):
@@ -431,26 +397,12 @@ def _stored_timestamp():
     return datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
 
 
-def _remove_id(group, key, user_id):
-    values = group.get(key)
-    if isinstance(values, list) and user_id in values:
-        group[key] = [value for value in values if value != user_id]
-
-
-def _append_id(group, key, user_id):
-    values = _list_field(group, key)
-    if user_id not in values:
-        group[key] = [*values, user_id]
-
-
 def _pending_entries(group):
-    return _list_field(group, "pendingUsers")
+    return workspace_membership.stored_pending_entries(group)
 
 
 def _clear_pending(group, user_id):
-    pending = _pending_entries(group)
-    if any(_is_member_entry(entry, user_id) for entry in pending):
-        group["pendingUsers"] = [entry for entry in pending if not _is_member_entry(entry, user_id)]
+    workspace_membership.remove_pending(group, user_id)
 
 
 def _write(group_id, apply_changes, *, cache_reason):
@@ -470,8 +422,8 @@ def _write(group_id, apply_changes, *, cache_reason):
 
 def _classic_member_details(group, member_id):
     """The name and email the classic role route reads for its audit record."""
-    for entry in _list_field(group, "users"):
-        if isinstance(entry, dict) and entry.get("userId") == member_id:
+    for entry in workspace_membership.stored_member_entries(group):
+        if workspace_membership.is_member_entry(entry, member_id):
             return entry.get("displayName", "Unknown"), entry.get("email", "unknown")
     return "Unknown", "unknown"
 
@@ -577,11 +529,8 @@ def add_group_member(user_info, group_id):
             raise _error(STATUS_UNAVAILABLE_MESSAGE, 403, "group_status_unavailable")
         if _role_of(fresh_view, member_id):
             raise _error(ALREADY_MEMBER_MESSAGE, 409, "already_member")
-        fresh["users"] = [*_list_field(fresh, "users"), dict(member)]
-        if new_role == "Admin":
-            _append_id(fresh, "admins", member_id)
-        elif new_role == "DocumentManager":
-            _append_id(fresh, "documentManagers", member_id)
+        workspace_membership.add_stored_member(fresh, member)
+        workspace_membership.set_stored_role(fresh, member_id, new_role)
         _clear_pending(fresh, member_id)
         fresh["modifiedDate"] = _stored_timestamp()
         return fresh
@@ -623,12 +572,7 @@ def change_group_member_role(user_info, group_id, member_id):
             raise _error(OWNER_ROLE_MESSAGE, 409, "owner_target")
         if target_role == new_role:
             raise _NoChange(fresh)
-        _remove_id(fresh, "admins", member_id)
-        _remove_id(fresh, "documentManagers", member_id)
-        if new_role == "Admin":
-            _append_id(fresh, "admins", member_id)
-        elif new_role == "DocumentManager":
-            _append_id(fresh, "documentManagers", member_id)
+        workspace_membership.set_stored_role(fresh, member_id, new_role)
         fresh["modifiedDate"] = _stored_timestamp()
         audit.update(caller_role=caller_role, old_role=target_role)
         return fresh
@@ -684,14 +628,14 @@ def remove_group_member(user_info, group_id, member_id):
                 raise _member_not_found()
             if target_role == "Owner":
                 raise _error(OWNER_REMOVAL_MESSAGE, 409, "owner_target")
-        users = _list_field(fresh, "users")
-        removed = [entry for entry in users if _is_member_entry(entry, member_id)]
-        if removed:
-            fresh["users"] = [entry for entry in users if not _is_member_entry(entry, member_id)]
-        _remove_id(fresh, "admins", member_id)
-        _remove_id(fresh, "documentManagers", member_id)
+        removed_entry = next((
+            entry
+            for entry in workspace_membership.stored_member_entries(fresh)
+            if workspace_membership.is_member_entry(entry, member_id)
+        ), None)
+        workspace_membership.remove_stored_member(fresh, member_id)
         fresh["modifiedDate"] = _stored_timestamp()
-        audit.update(caller_role=caller_role, removed_entry=removed[0] if removed else None)
+        audit.update(caller_role=caller_role, removed_entry=removed_entry)
         return fresh
 
     committed = _write(group_id, apply, cache_reason=None)
@@ -736,17 +680,22 @@ def approve_join_request(user_info, group_id, member_id):
     def apply(fresh):
         view = _group_view(fresh)
         _manager_role(view, actor_id)
-        entries = [entry for entry in _pending_entries(fresh) if _is_member_entry(entry, member_id)]
+        entries = [
+            entry
+            for entry in _pending_entries(fresh)
+            if workspace_membership.is_member_entry(entry, member_id)
+        ]
         if not entries:
             raise _error(NO_PENDING_REQUEST_MESSAGE, 409, "no_pending_request")
         _clear_pending(fresh, member_id)
         already_member = _role_of(view, member_id) is not None
         if not already_member:
             first = entries[0]
-            fresh["users"] = [
-                *_list_field(fresh, "users"),
-                {"userId": member_id, "email": first.get("email"), "displayName": first.get("displayName")},
-            ]
+            workspace_membership.add_stored_member(fresh, {
+                "userId": member_id,
+                "email": first.get("email"),
+                "displayName": first.get("displayName"),
+            })
         fresh["modifiedDate"] = _stored_timestamp()
         audit["already_member"] = already_member
         return fresh
@@ -766,7 +715,10 @@ def reject_join_request(user_info, group_id, member_id):
 
     def apply(fresh):
         _manager_role(_group_view(fresh), actor_id)
-        if not any(_is_member_entry(entry, member_id) for entry in _pending_entries(fresh)):
+        if not any(
+            workspace_membership.is_member_entry(entry, member_id)
+            for entry in _pending_entries(fresh)
+        ):
             raise _error(NO_PENDING_REQUEST_MESSAGE, 409, "no_pending_request")
         _clear_pending(fresh, member_id)
         fresh["modifiedDate"] = _stored_timestamp()
@@ -794,24 +746,19 @@ def transfer_group_ownership(user_info, group_id):
             raise _member_not_found()
         previous = fresh.get("owner") if isinstance(fresh.get("owner"), dict) else {}
         previous_id = view["owner"]["id"]
-        fresh["owner"] = {
+        workspace_membership.set_owner(fresh, {
             "id": new_owner_id,
             "email": target.get("email", ""),
             "displayName": target.get("displayName", ""),
-        }
-        _remove_id(fresh, "admins", new_owner_id)
-        _remove_id(fresh, "documentManagers", new_owner_id)
+        })
+        workspace_membership.set_stored_role(fresh, new_owner_id, "User")
         if not any(entry["userId"] == previous_id for entry in view["users"]):
-            fresh["users"] = [
-                *_list_field(fresh, "users"),
-                {
-                    "userId": previous_id,
-                    "email": previous.get("email", ""),
-                    "displayName": previous.get("displayName", ""),
-                },
-            ]
-        _remove_id(fresh, "admins", previous_id)
-        _remove_id(fresh, "documentManagers", previous_id)
+            workspace_membership.add_stored_member(fresh, {
+                "userId": previous_id,
+                "email": previous.get("email", ""),
+                "displayName": previous.get("displayName", ""),
+            })
+        workspace_membership.set_stored_role(fresh, previous_id, "User")
         fresh["modifiedDate"] = _stored_timestamp()
         return fresh
 
