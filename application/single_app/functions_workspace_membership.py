@@ -479,3 +479,81 @@ def classic_find_stored_member(group, user_id):
 
 def classic_has_stored_admin(group, user_id):
     return user_id in (group.get("admins", []))
+
+
+# WP 1.5b: Control Center group-route compatibility helpers.
+def control_center_route_membership_field(group, key):
+    return group.get(key, [])
+
+
+def control_center_route_user_groups_query():
+    return (
+        "SELECT c.id, c.name, c.owner, c.admins, c.documentManagers, c.users "
+        "FROM c WHERE c.owner.id = @user_id "
+        "OR ARRAY_CONTAINS(c.admins, @user_id) "
+        "OR ARRAY_CONTAINS(c.documentManagers, @user_id) "
+        "OR EXISTS (SELECT VALUE member FROM member IN c.users WHERE member.userId = @user_id)"
+    )
+
+
+def control_center_route_user_group_role(group, user_id):
+    if (group.get("owner") or {}).get("id") == user_id:
+        return "Owner"
+    if user_id in (group.get("admins") or []):
+        return "Admin"
+    if user_id in (group.get("documentManagers") or []):
+        return "DocumentManager"
+    return "User"
+
+
+def control_center_route_transfer_members(group):
+    members = []
+    for member in group.get("users", []):
+        if member.get("userId") == group.get("owner", {}).get("id"):
+            continue
+        members.append({
+            "userId": member.get("userId"),
+            "email": member.get("email", "No email"),
+            "displayName": member.get("displayName", "Unknown User"),
+        })
+    return members
+
+
+def control_center_route_find_group_member(group, user_id):
+    for member in group.get("users", []):
+        if member.get("userId") == user_id:
+            return member
+    return None
+
+
+def control_center_route_add_group_member(
+    group,
+    user_id,
+    email,
+    display_name,
+    role,
+):
+    if any(member.get("userId") == user_id for member in group.get("users", [])):
+        return False
+
+    group.setdefault("users", []).append({
+        "userId": user_id,
+        "email": email,
+        "displayName": display_name,
+    })
+
+    if role == "admin":
+        if user_id not in group.get("admins", []):
+            group.setdefault("admins", []).append(user_id)
+    elif role == "document_manager":
+        if user_id not in group.get("documentManagers", []):
+            group.setdefault("documentManagers", []).append(user_id)
+    return True
+
+
+def control_center_route_remove_group_special_roles(group, user_id):
+    if user_id in group.get("admins", []):
+        group["admins"].remove(user_id)
+    if user_id in group.get("documentManagers", []):
+        group["documentManagers"].remove(user_id)
+    return group

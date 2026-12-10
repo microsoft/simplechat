@@ -3,7 +3,7 @@
 
 """
 Functional test for the workspace membership module.
-Version: 1.0.153
+Version: 1.0.154
 Implemented in: 1.0.148
 
 This test ensures that the membership module preserves the current group
@@ -1262,3 +1262,411 @@ def test_control_center_group_inventory_query_keeps_current_text_byte_for_byte(m
         "SELECT c.id, c.name, c.description, c.owner, c.users, c.admins, "
         "c.documentManagers, c.status, c.createdDate, c.metrics FROM c"
     )
+
+
+# WP 1.5b: frozen copies of the Control Center group-route membership behavior.
+def _legacy_control_center_route_membership_field(group, key):
+    return group.get(key, [])
+
+
+def _legacy_control_center_route_user_groups_query():
+    return (
+        "SELECT c.id, c.name, c.owner, c.admins, c.documentManagers, c.users "
+        "FROM c WHERE c.owner.id = @user_id "
+        "OR ARRAY_CONTAINS(c.admins, @user_id) "
+        "OR ARRAY_CONTAINS(c.documentManagers, @user_id) "
+        "OR EXISTS (SELECT VALUE member FROM member IN c.users WHERE member.userId = @user_id)"
+    )
+
+
+def _legacy_control_center_route_user_group_role(group, user_id):
+    if (group.get("owner") or {}).get("id") == user_id:
+        return "Owner"
+    if user_id in (group.get("admins") or []):
+        return "Admin"
+    if user_id in (group.get("documentManagers") or []):
+        return "DocumentManager"
+    return "User"
+
+
+def _legacy_control_center_route_transfer_members(group):
+    members = []
+    for member in group.get("users", []):
+        if member.get("userId") == group.get("owner", {}).get("id"):
+            continue
+        members.append({
+            "userId": member.get("userId"),
+            "email": member.get("email", "No email"),
+            "displayName": member.get("displayName", "Unknown User"),
+        })
+    return members
+
+
+def _legacy_control_center_route_find_group_member(group, user_id):
+    for member in group.get("users", []):
+        if member.get("userId") == user_id:
+            return member
+    return None
+
+
+def _legacy_control_center_route_add_group_member(
+    group,
+    user_id,
+    email,
+    display_name,
+    role,
+):
+    if any(member.get("userId") == user_id for member in group.get("users", [])):
+        return False
+
+    group.setdefault("users", []).append({
+        "userId": user_id,
+        "email": email,
+        "displayName": display_name,
+    })
+
+    if role == "admin":
+        if user_id not in group.get("admins", []):
+            group.setdefault("admins", []).append(user_id)
+    elif role == "document_manager":
+        if user_id not in group.get("documentManagers", []):
+            group.setdefault("documentManagers", []).append(user_id)
+    return True
+
+
+def _legacy_control_center_route_remove_group_special_roles(group, user_id):
+    if user_id in group.get("admins", []):
+        group["admins"].remove(user_id)
+    if user_id in group.get("documentManagers", []):
+        group["documentManagers"].remove(user_id)
+    return group
+
+
+def _capture_control_center_route_call(change, group, *args):
+    try:
+        return {
+            "result": change(group, *args),
+            "group": copy.deepcopy(group),
+        }
+    except Exception as ex:
+        return {
+            "error": type(ex),
+            "group": copy.deepcopy(group),
+        }
+
+
+def test_control_center_route_legacy_membership_contracts_are_frozen(membership):
+    projected = {
+        "users": None,
+        "admins": ["admin-1"],
+        "documentManagers": (),
+    }
+    for key, expected in (
+        ("users", None),
+        ("admins", ["admin-1"]),
+        ("documentManagers", ()),
+        ("pendingUsers", []),
+    ):
+        assert _legacy_control_center_route_membership_field(projected, key) == expected
+        assert membership.control_center_route_membership_field(projected, key) == expected
+    assert _legacy_control_center_route_user_groups_query() == (
+        "SELECT c.id, c.name, c.owner, c.admins, c.documentManagers, c.users "
+        "FROM c WHERE c.owner.id = @user_id "
+        "OR ARRAY_CONTAINS(c.admins, @user_id) "
+        "OR ARRAY_CONTAINS(c.documentManagers, @user_id) "
+        "OR EXISTS (SELECT VALUE member FROM member IN c.users WHERE member.userId = @user_id)"
+    )
+    assert (
+        membership.control_center_route_user_groups_query()
+        == _legacy_control_center_route_user_groups_query()
+    )
+
+    projected = {
+        "owner": {"id": "owner-1"},
+        "admins": ["admin-1"],
+        "documentManagers": ["manager-1"],
+    }
+    assert _legacy_control_center_route_user_group_role(projected, "owner-1") == "Owner"
+    assert _legacy_control_center_route_user_group_role(projected, "admin-1") == "Admin"
+    assert (
+        _legacy_control_center_route_user_group_role(projected, "manager-1")
+        == "DocumentManager"
+    )
+    assert _legacy_control_center_route_user_group_role(projected, "member-1") == "User"
+    for user_id in ("owner-1", "admin-1", "manager-1", "member-1"):
+        assert membership.control_center_route_user_group_role(
+            projected,
+            user_id,
+        ) == _legacy_control_center_route_user_group_role(projected, user_id)
+
+
+@pytest.mark.parametrize(
+    "group,user_id,expected",
+    [
+        pytest.param(
+            {
+                "owner": {"id": "owner-1"},
+                "users": [
+                    {"userId": "owner-1", "displayName": "Owner"},
+                    {"userId": "member-1"},
+                    {"userId": "member-1", "email": "last@example.test"},
+                ],
+            },
+            None,
+            [
+                {"userId": "member-1", "email": "No email", "displayName": "Unknown User"},
+                {
+                    "userId": "member-1",
+                    "email": "last@example.test",
+                    "displayName": "Unknown User",
+                },
+            ],
+            id="transfer-list-keeps-order-duplicates-and-defaults",
+        ),
+        pytest.param(
+            {
+                "users": [
+                    {"userId": "first", "email": "first@example.test"},
+                    {"userId": "target", "email": "target@example.test"},
+                ],
+            },
+            "target",
+            {"userId": "target", "email": "target@example.test"},
+            id="finds-first-matching-entry",
+        ),
+    ],
+)
+def test_control_center_route_legacy_member_reads_are_frozen(
+    membership,
+    group,
+    user_id,
+    expected,
+):
+    if user_id is None:
+        assert _legacy_control_center_route_transfer_members(group) == expected
+        assert membership.control_center_route_transfer_members(group) == expected
+    else:
+        assert _legacy_control_center_route_find_group_member(group, user_id) == expected
+        assert membership.control_center_route_find_group_member(group, user_id) == expected
+
+
+@pytest.mark.parametrize(
+    "group,role",
+    [
+        pytest.param(
+            {"users": [], "admins": [], "documentManagers": []},
+            "admin",
+            id="admin-add",
+        ),
+        pytest.param(
+            {"users": [], "admins": [], "documentManagers": ["manager-2"]},
+            "document_manager",
+            id="document-manager-add",
+        ),
+        pytest.param(
+            {"users": [], "admins": None, "documentManagers": None},
+            "user",
+            id="user-add-does-not-touch-role-fields",
+        ),
+        pytest.param(
+            {"users": [], "admins": ["member-1"]},
+            "admin",
+            id="existing-role-is-not-duplicated",
+        ),
+    ],
+)
+def test_control_center_route_legacy_member_additions_match_success_contract(
+    membership,
+    group,
+    role,
+):
+    legacy_group = copy.deepcopy(group)
+    module_group = copy.deepcopy(group)
+
+    legacy_result = _legacy_control_center_route_add_group_member(
+        legacy_group,
+        "member-1",
+        "member@example.test",
+        "Member",
+        role,
+    )
+    module_result = membership.control_center_route_add_group_member(
+        module_group,
+        "member-1",
+        "member@example.test",
+        "Member",
+        role,
+    )
+
+    assert legacy_result is True
+    assert module_result == legacy_result
+    assert module_group == legacy_group
+
+
+@pytest.mark.parametrize(
+    "group",
+    [
+        pytest.param({"users": None}, id="null-users"),
+        pytest.param({"users": [None]}, id="malformed-entry"),
+        pytest.param(
+            {"users": [{"userId": "member-1"}, None]},
+            id="first-match-before-malformed-entry",
+        ),
+    ],
+)
+def test_control_center_route_legacy_member_lookup_matches_failure_and_short_circuiting(
+    membership,
+    group,
+):
+    legacy = _capture_control_center_route_call(
+        _legacy_control_center_route_find_group_member,
+        group,
+        "member-1",
+    )
+    module = _capture_control_center_route_call(
+        membership.control_center_route_find_group_member,
+        copy.deepcopy(group),
+        "member-1",
+    )
+    assert module == legacy
+
+
+@pytest.mark.parametrize("field", ["users", "admins", "documentManagers"])
+def test_control_center_route_legacy_mutations_preserve_partial_changes_on_failure(
+    membership,
+    field,
+):
+    group = {
+        "users": [],
+        "admins": [],
+        "documentManagers": [],
+    }
+    group[field] = None
+
+    if field == "users":
+        frozen = _capture_control_center_route_call(
+            _legacy_control_center_route_add_group_member,
+            group,
+            "member-1",
+            "member@example.test",
+            "Member",
+            "admin",
+        )
+        assert frozen["error"] is TypeError
+        assert frozen["group"] == group
+    elif field == "admins":
+        frozen = _capture_control_center_route_call(
+            _legacy_control_center_route_add_group_member,
+            group,
+            "member-1",
+            "member@example.test",
+            "Member",
+            "admin",
+        )
+        assert frozen["error"] is TypeError
+        assert frozen["group"]["users"] == [{
+            "userId": "member-1",
+            "email": "member@example.test",
+            "displayName": "Member",
+        }]
+    else:
+        frozen = _capture_control_center_route_call(
+            _legacy_control_center_route_add_group_member,
+            group,
+            "member-1",
+            "member@example.test",
+            "Member",
+            "document_manager",
+        )
+        assert frozen["error"] is TypeError
+        assert frozen["group"]["users"] == [{
+            "userId": "member-1",
+            "email": "member@example.test",
+            "displayName": "Member",
+        }]
+
+    module_group = {
+        "users": [],
+        "admins": [],
+        "documentManagers": [],
+    }
+    module_group[field] = None
+    role = "document_manager" if field == "documentManagers" else "admin"
+    module_result = _capture_control_center_route_call(
+        membership.control_center_route_add_group_member,
+        module_group,
+        "member-1",
+        "member@example.test",
+        "Member",
+        role,
+    )
+    assert module_result == frozen
+
+
+def test_control_center_route_legacy_special_role_removal_preserves_partial_changes(
+    membership,
+):
+    legacy_group = {
+        "admins": ["member-1", "member-1"],
+        "documentManagers": None,
+    }
+    module_group = copy.deepcopy(legacy_group)
+
+    legacy = _capture_control_center_route_call(
+        _legacy_control_center_route_remove_group_special_roles,
+        legacy_group,
+        "member-1",
+    )
+    module = _capture_control_center_route_call(
+        membership.control_center_route_remove_group_special_roles,
+        module_group,
+        "member-1",
+    )
+    assert legacy["error"] is TypeError
+    assert module == legacy
+
+
+def test_control_center_route_legacy_mutations_preserve_first_match_semantics(membership):
+    duplicate = {
+        "users": [{"userId": "member-1"}],
+        "admins": ["member-1", "member-1", "admin-2"],
+        "documentManagers": ["member-1", "member-1", "manager-2"],
+    }
+
+    assert not _legacy_control_center_route_add_group_member(
+        duplicate,
+        "member-1",
+        "member@example.test",
+        "Member",
+        "admin",
+    )
+    assert duplicate["admins"] == ["member-1", "member-1", "admin-2"]
+    assert _legacy_control_center_route_remove_group_special_roles(
+        duplicate,
+        "member-1",
+    ) is duplicate
+    assert duplicate["admins"] == ["member-1", "admin-2"]
+    assert duplicate["documentManagers"] == ["member-1", "manager-2"]
+
+    module_duplicate = {
+        "users": [{"userId": "member-1"}],
+        "admins": ["member-1", "member-1", "admin-2"],
+        "documentManagers": ["member-1", "member-1", "manager-2"],
+    }
+    assert not membership.control_center_route_add_group_member(
+        module_duplicate,
+        "member-1",
+        "member@example.test",
+        "Member",
+        "admin",
+    )
+    assert module_duplicate == {
+        "users": [{"userId": "member-1"}],
+        "admins": ["member-1", "member-1", "admin-2"],
+        "documentManagers": ["member-1", "member-1", "manager-2"],
+    }
+    assert membership.control_center_route_remove_group_special_roles(
+        module_duplicate,
+        "member-1",
+    ) is module_duplicate
+    assert module_duplicate == duplicate

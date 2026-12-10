@@ -1,7 +1,7 @@
 # control_center_group_harness.py
 """An isolated harness for the Control Center's group-document writers.
 
-Version: 0.261.160
+Version: 1.0.154
 Implemented in: 0.261.160
 
 It builds on ``group_directory_harness``, which it imports and does not change, and
@@ -170,6 +170,7 @@ def control_center_group_environment():
             "CLIENTS": {},
             "_control_center_group_snapshot_cache": {},
             "storage_account_group_documents_container_name": "group-documents",
+            "workspace_membership": env.modules.group.workspace_membership,
         }
         tree = ast.parse((APP_ROOT / SOURCE).read_text(encoding="utf-8"))
         exec(compile(ast.Module(body=_extract(tree), type_ignores=[]), SOURCE, "exec"), namespace)

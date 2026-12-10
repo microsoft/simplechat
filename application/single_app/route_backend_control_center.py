@@ -107,6 +107,7 @@ from functions_control_center_groups import (
     validate_group_id,
     validate_group_status_payload,
 )
+import functions_workspace_membership as workspace_membership
 from functions_control_center_public_workspaces import (
     WORKSPACE_EXPORT_LIMIT, parse_workspace_filters, query_workspaces,
     select_workspace_ids, workspace_members, workspace_row,
@@ -1832,7 +1833,7 @@ def enhance_group_with_activity(group, force_refresh=False):
         
         # Create flat structure that matches frontend expectations
         owner_info = group.get('owner', {})
-        users_list = group.get('users', [])
+        users_list = workspace_membership.control_center_route_membership_field(group, 'users')
         
         enhanced = {
             'id': group.get('id'),
@@ -1840,9 +1841,15 @@ def enhance_group_with_activity(group, force_refresh=False):
             'description': group.get('description', ''),
             'owner': group.get('owner', {}),
             'users': users_list,
-            'admins': group.get('admins', []),
-            'documentManagers': group.get('documentManagers', []),
-            'pendingUsers': group.get('pendingUsers', []),
+            'admins': workspace_membership.control_center_route_membership_field(group, 'admins'),
+            'documentManagers': workspace_membership.control_center_route_membership_field(
+                group,
+                'documentManagers',
+            ),
+            'pendingUsers': workspace_membership.control_center_route_membership_field(
+                group,
+                'pendingUsers',
+            ),
             'createdDate': group.get('createdDate'),
             'modifiedDate': group.get('modifiedDate'),
             'created_at': group.get('createdDate'),  # Alias for frontend
@@ -1873,9 +1880,22 @@ def enhance_group_with_activity(group, force_refresh=False):
                 },
                 'member_metrics': {
                     'total_members': len(users_list),  # Owner is already included in users_list
-                    'admin_count': len(group.get('admins', [])),
-                    'document_manager_count': len(group.get('documentManagers', [])),
-                    'pending_count': len(group.get('pendingUsers', []))
+                    'admin_count': len(workspace_membership.control_center_route_membership_field(
+                        group,
+                        'admins',
+                    )),
+                    'document_manager_count': len(
+                        workspace_membership.control_center_route_membership_field(
+                            group,
+                            'documentManagers',
+                        )
+                    ),
+                    'pending_count': len(
+                        workspace_membership.control_center_route_membership_field(
+                            group,
+                            'pendingUsers',
+                        )
+                    )
                 }
             }
         }
@@ -3963,26 +3983,16 @@ def register_route_backend_control_center(bp):
             ))
 
             group_docs = list(cosmos_groups_container.query_items(
-                query=(
-                    "SELECT c.id, c.name, c.owner, c.admins, c.documentManagers, c.users "
-                    "FROM c WHERE c.owner.id = @user_id "
-                    "OR ARRAY_CONTAINS(c.admins, @user_id) "
-                    "OR ARRAY_CONTAINS(c.documentManagers, @user_id) "
-                    "OR EXISTS (SELECT VALUE member FROM member IN c.users WHERE member.userId = @user_id)"
-                ),
+                query=workspace_membership.control_center_route_user_groups_query(),
                 parameters=[{"name": "@user_id", "value": normalized_user_id}],
                 enable_cross_partition_query=True,
             ))
             group_memberships = []
             for group in group_docs:
-                if (group.get("owner") or {}).get("id") == normalized_user_id:
-                    role = "Owner"
-                elif normalized_user_id in (group.get("admins") or []):
-                    role = "Admin"
-                elif normalized_user_id in (group.get("documentManagers") or []):
-                    role = "DocumentManager"
-                else:
-                    role = "User"
+                role = workspace_membership.control_center_route_user_group_role(
+                    group,
+                    normalized_user_id,
+                )
                 group_memberships.append({
                     "id": group.get("id", ""),
                     "name": group.get("name", ""),
@@ -4823,17 +4833,7 @@ def register_route_backend_control_center(bp):
                 return jsonify({'error': 'Group not found'}), 404
             
             # Get member list with user details
-            members = []
-            for member in group.get('users', []):
-                # Skip the current owner from the list
-                if member.get('userId') == group.get('owner', {}).get('id'):
-                    continue
-                    
-                members.append({
-                    'userId': member.get('userId'),
-                    'email': member.get('email', 'No email'),
-                    'displayName': member.get('displayName', 'Unknown User')
-                })
+            members = workspace_membership.control_center_route_transfer_members(group)
             
             return jsonify({'members': members}), 200
             
@@ -4945,11 +4945,10 @@ def register_route_backend_control_center(bp):
                 return jsonify({'error': 'Group not found'}), 404
             
             # Find the new owner in members list
-            new_owner_member = None
-            for member in group.get('users', []):
-                if member.get('userId') == new_owner_user_id:
-                    new_owner_member = member
-                    break
+            new_owner_member = workspace_membership.control_center_route_find_group_member(
+                group,
+                new_owner_user_id,
+            )
             
             if not new_owner_member:
                 return jsonify({'error': 'Selected user is not a member of this group'}), 400
@@ -5028,28 +5027,18 @@ def register_route_backend_control_center(bp):
             # The member is added to the copy being written, so a membership change
             # made meanwhile is kept, and "already a member" is decided on that copy.
             def apply_member(fresh):
-                # Check if user already exists (skip duplicate)
-                if any(member.get('userId') == user_id for member in fresh.get('users', [])):
+                if not workspace_membership.control_center_route_add_group_member(
+                    fresh,
+                    user_id,
+                    email,
+                    name,
+                    role,
+                ):
                     raise _GroupChangeAnswer(({
                         'message': f'User {email} already exists in group',
                         'skipped': True
                     }, 200))
-                
-                # Add user to users array
-                fresh.setdefault('users', []).append({
-                    'userId': user_id,
-                    'email': email,
-                    'displayName': name
-                })
-                
-                # Add to appropriate role array
-                if role == 'admin':
-                    if user_id not in fresh.get('admins', []):
-                        fresh.setdefault('admins', []).append(user_id)
-                elif role == 'document_manager':
-                    if user_id not in fresh.get('documentManagers', []):
-                        fresh.setdefault('documentManagers', []).append(user_id)
-                
+
                 # Update modification timestamp
                 fresh['modifiedDate'] = datetime.utcnow().isoformat()
                 return fresh
@@ -8314,34 +8303,33 @@ def register_route_backend_control_center(bp):
                 }
                 
                 # Remove requester from special roles if present
-                if requester_id in group.get('admins', []):
-                    group['admins'].remove(requester_id)
-                if requester_id in group.get('documentManagers', []):
-                    group['documentManagers'].remove(requester_id)
+                workspace_membership.control_center_route_remove_group_special_roles(
+                    group,
+                    requester_id,
+                )
                 
                 # Ensure requester is in users list
-                requester_in_users = any(m.get('userId') == requester_id for m in group.get('users', []))
-                if not requester_in_users:
-                    group.setdefault('users', []).append({
-                        'userId': requester_id,
-                        'email': requester_email,
-                        'displayName': approval['requester_name']
-                    })
+                workspace_membership.control_center_route_add_group_member(
+                    group,
+                    requester_id,
+                    requester_email,
+                    approval['requester_name'],
+                    'user',
+                )
                 
                 # Demote old owner to regular member
                 if old_owner_id:
-                    old_owner_in_users = any(m.get('userId') == old_owner_id for m in group.get('users', []))
-                    if not old_owner_in_users:
-                        group.setdefault('users', []).append({
-                            'userId': old_owner_id,
-                            'email': old_owner_email,
-                            'displayName': old_owner.get('displayName', old_owner_email)
-                        })
-                    
-                    if old_owner_id in group.get('admins', []):
-                        group['admins'].remove(old_owner_id)
-                    if old_owner_id in group.get('documentManagers', []):
-                        group['documentManagers'].remove(old_owner_id)
+                    workspace_membership.control_center_route_add_group_member(
+                        group,
+                        old_owner_id,
+                        old_owner_email,
+                        old_owner.get('displayName', old_owner_email),
+                        'user',
+                    )
+                    workspace_membership.control_center_route_remove_group_special_roles(
+                        group,
+                        old_owner_id,
+                    )
                 
                 group['modifiedDate'] = datetime.utcnow().isoformat()
                 replaced.update(old_owner_id=old_owner_id, old_owner_email=old_owner_email)
@@ -8586,11 +8574,10 @@ def register_route_backend_control_center(bp):
                     raise _GroupChangeAnswer({'success': False, 'message': GROUP_OWNERSHIP_CHANGED_MESSAGE})
                 
                 # Find new owner in members
-                new_owner_member = None
-                for member in group.get('users', []):
-                    if member.get('userId') == new_owner_id:
-                        new_owner_member = member
-                        break
+                new_owner_member = workspace_membership.control_center_route_find_group_member(
+                    group,
+                    new_owner_id,
+                )
                 
                 if not new_owner_member:
                     raise _GroupChangeAnswer({'success': False, 'message': 'New owner not found in group members'})
@@ -8603,25 +8590,24 @@ def register_route_backend_control_center(bp):
                 }
                 
                 # Remove new owner from special roles
-                if new_owner_id in group.get('admins', []):
-                    group['admins'].remove(new_owner_id)
-                if new_owner_id in group.get('documentManagers', []):
-                    group['documentManagers'].remove(new_owner_id)
+                workspace_membership.control_center_route_remove_group_special_roles(
+                    group,
+                    new_owner_id,
+                )
                 
                 # Demote old owner to member
                 if old_owner_id:
-                    old_owner_in_users = any(m.get('userId') == old_owner_id for m in group.get('users', []))
-                    if not old_owner_in_users:
-                        group.setdefault('users', []).append({
-                            'userId': old_owner_id,
-                            'email': old_owner.get('email'),
-                            'displayName': old_owner.get('displayName')
-                        })
-                    
-                    if old_owner_id in group.get('admins', []):
-                        group['admins'].remove(old_owner_id)
-                    if old_owner_id in group.get('documentManagers', []):
-                        group['documentManagers'].remove(old_owner_id)
+                    workspace_membership.control_center_route_add_group_member(
+                        group,
+                        old_owner_id,
+                        old_owner.get('email'),
+                        old_owner.get('displayName'),
+                        'user',
+                    )
+                    workspace_membership.control_center_route_remove_group_special_roles(
+                        group,
+                        old_owner_id,
+                    )
                 
                 group['modifiedDate'] = datetime.utcnow().isoformat()
                 replaced.update(old_owner=old_owner, new_owner_member=new_owner_member)
