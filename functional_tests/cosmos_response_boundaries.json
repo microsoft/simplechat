@@ -12289,7 +12289,7 @@
     },
     "application/single_app/functions_control_center_groups.py::load_group_inventory": {
       "boundary": {
-        "sha256": "4ba8b911cb2bbce99265fc4537fdfb968c6ac39eb315a9936d6dd839dc51bef5",
+        "sha256": "d903d2f6961af67891467376a1590aac42f72d1ca6f81305c485519aff574b82",
         "points": [],
         "queries": [
           {
@@ -12314,14 +12314,15 @@
           }
         ],
         "batches": [],
-        "module_sha256": "eb5639bf4ed1cd12d049f6ef89393d4fa3e2ec8d4c72313bbfa717e2816b6859"
+        "module_sha256": "74601e5a496826d8214bf35005845f7245a58aa35eba9b85a0e1694e59209de5"
       },
       "classification": "sdk-compatible",
-      "contract": "load_group_inventory: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "load_group_inventory: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.152 (Entra sync WP 1.5a): the groups projection is now built by the membership module and member projection is delegated there; the four Cosmos queries, query-row shapes and response consumption are unchanged.",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
-      ]
+        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
+        "functional_tests/test_control_center_group_inventory_owner_runtime.py::test_load_group_inventory_uses_plain_projection_rows_and_exact_queries"
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_control_center_public_workspaces.py::query_workspaces": {
       "boundary": {
@@ -35430,7 +35431,6 @@
     "application/single_app/functions_chat_content_review.py::retracted_stream_payload": "9339359ad03fb2cd636e59376965abfdb9e039d2c87dc23e54f1a7ee8cc3c2c4",
     "application/single_app/functions_chat_message_metadata.py::patch_message_metadata": "1ac4f68a384e77afa49a655e76e61b33779a8f68a46712c440ade40c0e544e04",
     "application/single_app/functions_control_center.py::execute_control_center_refresh": "aec55082644d4b2937d3f9026780861de041bb105a83faf264af9282a1d9c652",
-    "application/single_app/functions_control_center_groups.py::load_group_inventory": "75ad863834ec9b6999fc2055c11cc313f00cd7eb7d43b113af4489f826af1e33",
     "application/single_app/functions_control_center_public_workspaces.py::query_workspaces": "9392a9230ca0ce14a84ea87f6dccaea870fe49b39061db3be748eee4a150a9b0",
     "application/single_app/functions_control_center_public_workspaces.py::query_workspaces.count": "bb2fa31a60018eeb97e3ccce9ad2285fa760cb9b063b579e5d13c09607d090e2",
     "application/single_app/functions_control_center_public_workspaces.py::select_workspace_ids": "9f7469a1174dfd287e4fc67dd698b05874cbdad90564d61075e1c6e47a364a4c",

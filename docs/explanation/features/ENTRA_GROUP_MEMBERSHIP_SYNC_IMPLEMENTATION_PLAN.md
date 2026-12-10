@@ -56,12 +56,13 @@ Setup
 
 Rules
 - Change only the files the WP lists, using the spec's names, fields, routes, and error codes exactly. If another file must change, or a test fails for a reason outside the WP, stop and tell me why.
+  - Exception: in Phase 1, update existing tests that pin source text or run single functions in their own loaders, as the Phase 1 rules describe, without asking. List each one in your report.
 - Don't change existing behavior unless the WP says to. Never weaken authorization, validation, or error handling, and never return exception text to clients.
 - Only group workspace documents are in scope. Public workspace documents use the same field names (owner, admins, documentManagers, users, pendingUsers); leave public workspace code unchanged.
 - Write the tests the WP lists, following the repo's functional test conventions: the header docstring with Version and Implemented in, and plain assert statements. Reuse functional_tests/test_support/membership_sync_fakes.py once it exists.
 - Never add a Cosmos-shaped test fake: no class, SimpleNamespace, keyword argument, setattr, or patch.object that provides read_item, create_item, replace_item, upsert_item, patch_item, delete_item, execute_item_batch, or read_many. Use functional_tests/test_support/m365.py's CosmosContainer instead.
 - Bump VERSION in application/single_app/config.py to one patch level above the feature branch's version, and add a release-notes entry for that version in docs/explanation/release_notes.md. Use the same version in new test headers.
-- If a step is ambiguous, stop and ask instead of guessing.
+- If a step is ambiguous, or a file outside the WP must change, don't guess. End your turn with the question at the top of your reply, and don't use an ask_user tool: it waits for a person, and oversight answers in this chat.
 
 Finish
 1. Run the WP's validation commands, plus every test file that names a changed application file (rg -l "<file name>\.py" functional_tests). Everything must pass, except failures that also occur at your base commit.
@@ -109,7 +110,10 @@ Every WP must meet all of these:
 2. For each one, take its previous entry from `git show origin/feature/entra-group-membership-sync:functional_tests/cosmos_response_boundaries.json`. Keep the new `boundary`, and compare it with the previous one:
    - **Only `module_sha256` changed:** restore the previous `classification`, `contract`, `evidence_scope` and `tests`, and append " Re-reviewed <version> (Entra sync WP <id>): this owner and its Cosmos calls are unchanged; only the module fingerprint changed."
    - **`sha256` changed, but `points`, `queries` and `batches` didn't:** read the function's diff and confirm each Cosmos response is used exactly as before. Then restore as above and append " Re-reviewed <version> (Entra sync WP <id>): <what changed, in one clause>; its Cosmos calls, queries and the way their responses are consumed are unchanged."
-   - **The previous entry's `evidence_scope` is `sdk-api-and-source-review`:** that closed baseline can't cover a changed owner. Add, or point to, a test that runs the real owner against `test_support.m365.CosmosContainer`. Set `evidence_scope` to `owner-runtime` with that test in `tests`, and delete the owner's key from `source_review_baseline`.
+   - **The previous entry's `evidence_scope` is `sdk-api-and-source-review`:** that closed baseline can't cover a changed owner. Add, or point to, a test that runs the real owner with SDK-shaped responses and checks what it does with them. Set `evidence_scope` to `owner-runtime` with that test in `tests`, and delete the owner's key from `source_review_baseline`.
+     - For point reads and writes, use `test_support.m365.CosmosContainer`, which returns the SDK's `CosmosDict`.
+     - `CosmosContainer.query_items` doesn't evaluate SQL: it returns whole stored rows, whatever the projection or `WHERE` clause. For a query whose projection matters, such as `SELECT VALUE`, use a fake that provides only `query_items` and returns plain rows shaped like the projection. A fake with only `query_items` isn't a Cosmos double; one that provides any point method is.
+     - Don't add imports to a test file that defines Cosmos doubles (see the Phase 1 rules). Put new evidence in a new test file instead.
    - **`points`, `queries` or `batches` changed, or the owner is new:** classify it as the instructions file describes, with owner-runtime evidence. Stop and ask if you're unsure.
    - Edit the JSON with a short script, not by hand, and write it back with `json.dumps(data, indent=2) + "\n"`.
 3. **Test doubles:** don't add Cosmos-shaped fakes; use `test_support.m365.CosmosContainer`, which returns SDK point responses by default. Domain-level fakes, such as a store fake whose functions don't look like Cosmos methods, are fine.
@@ -254,7 +258,8 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - the group update and logo routes;
   - the join request routes, `remove_member`, and `update_member_role`;
   - the member list route and `transfer_ownership`;
-  - the file count, activity, and stats routes.
+  - the file count, activity, and stats routes;
+  - `discover_groups`. It and the stats route count members with `stored_member_count`, the one approved deviation: a stored null `users` counts as 0, where `len(g.get("users", []))` raises.
 - **Cosmos re-review:** 2 owners, the activity and stats routes (`api_group_activity` and `api_group_stats`). Both are in the closed source-review baseline, so each needs owner-runtime evidence.
 - **Validation:** the WP 1.3 suites, plus `python -m pytest functional_tests/test_group_settings_apis.py functional_tests/test_group_settings_legacy_writers.py`
 
@@ -267,15 +272,15 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   1. In `functions_control_center_groups.py`, route `group_members`, `group_row`, and `load_group_inventory` through module helpers. Its query text is built by the module, byte for byte.
   2. In `route_backend_control_center.py`, route only these group-document functions through module helpers:
      - `enhance_group_with_activity`;
-     - in `api_v2_control_center_user_detail`, the group query only (identical text, built by the module);
+     - in `api_v2_control_center_user_detail`, the group query (identical text, built by the module) and the loop that computes each group's role from its rows;
      - `api_get_group_members_admin` and `api_admin_transfer_group_ownership`;
-     - the group add-member route's inner `apply_member`, which reads `cosmos_groups_container`;
-     - the group branches of the take ownership and transfer ownership executors: the `apply_take` and `apply_transfer` passed to `update_group_document_with_etag_guard`.
+     - `api_admin_add_group_member`'s inner `apply_member`, which reads `cosmos_groups_container`;
+     - the group ownership executors' inner functions: `_execute_take_ownership`'s `apply_take` and `_execute_transfer_ownership`'s `apply_transfer`, passed to `update_group_document_with_etag_guard`.
   3. Leave these public workspace functions in `route_backend_control_center.py` unchanged:
      - `enhance_public_workspace_with_activity`, `api_get_public_workspace_members`, and `api_update_public_workspace_ownership`;
      - the public workspace query and reads in `api_v2_control_center_user_detail`;
-     - the public add-member route's `apply_member`;
-     - the public branches of both ownership executors, including their `_resolve_user` helpers.
+     - `api_admin_add_workspace_member` and `api_admin_add_workspace_member_single`, with their `apply_member`;
+     - `_execute_take_workspace_ownership` and `_execute_transfer_workspace_ownership`, with their inner functions.
 - **Cosmos re-review:** 59 owners (58 in `route_backend_control_center.py`). Most only need the module-fingerprint sentence. `load_group_inventory` is in the closed source-review baseline, so it needs owner-runtime evidence.
 - **Validation:** `python -m pytest functional_tests/test_v2_control_center_groups.py functional_tests/test_control_center_group_writers.py functional_tests/test_v2_control_center_cosmos_query_compatibility.py`
 
@@ -301,10 +306,11 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
      - subscripts and `.get(...)` calls whose key is `"users"`, `"admins"`, `"documentManagers"`, or `"pendingUsers"`;
      - string constants that contain `c.users`, `c.admins`, `c.documentManagers`, or `c.pendingUsers` (Cosmos SQL).
   3. Keep an explicit allowlist of `(file, function)` pairs that aren't about group workspace documents, each with a one-line reason:
-     - the public workspace modules and functions named in the Phase 1 rules;
+     - the public workspace modules and functions named in the Phase 1 rules and WP 1.5;
      - `support_export_sources.py` container names;
      - `functions_control_center_dashboard.py` summary keys;
      - `functions_data_management.py` migration plan keys.
+     - An allowlisted pair hides every hit in that function. `api_v2_control_center_user_detail` reads both kinds of document, so allowlist it only after confirming that WP 1.5b left no group reads in it, and say so in its reason.
   4. Fail with the file, function, and line of any other hit. Also fail when an allowlisted pair no longer exists, so the allowlist can't go stale.
 - **Validation:** the new test passes. In the PR, describe the check that adding a direct read in a scratch file makes it fail; don't commit that file.
 - **Exit (Phase 1):** a security review confirms there are no direct reads outside the module, and behavior is unchanged.
@@ -445,13 +451,15 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   4. A frozen source lists everyone in the frozen list except excluded people.
   5. Counts follow the spec's Member source APIs section.
   6. Add `workspace_member_total(group)`, following Member cap and counts. Later WPs use it for the cap.
+  7. Leave today's member list routes checking stored roles, as the spec's Member source APIs section decides: `list_group_members` (`GET /api/groups/<group_id>/membership/members`) and the classic `GET /api/groups/<group_id>/members`.
 - **Tests:**
   - paging and search;
   - a short page still returns a continuation token;
   - the own source includes kept members;
   - pending and declined people never appear;
   - the member total;
-  - non-members are refused.
+  - non-members are refused;
+  - a person who is a member only through an attached group can call both source APIs, and today's two member list routes refuse them.
 
 ### WP 3.4: Features that list every member
 
@@ -824,6 +832,8 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - `application/v2_ui/src/components/membership/ImportMembersDialog.tsx`, which reports rows skipped as previously removed;
   - `application/v2_ui/src/components/membership/AddMemberDialog.tsx`, which asks for a note on `previously_removed`;
   - UI tests.
+- **Steps:** the members view reads the member source APIs for every caller, because today's member list routes refuse people who are members only through an attached group, a frozen list, or a kept record.
+- **Tests:** a member through an attached group sees the members view, with each source and its people.
 
 ### WP 9.5: Approvals page items
 
@@ -876,6 +886,10 @@ python -m pytest -p test_support.cosmos_network_guard -q <evidence test files>
 # Tests CI selects for the change (oversight runs these before approving a WP). Rerun any failing files at
 # the WP's base commit: only failures that pass there count. On a machine without application/v2_ui's
 # node_modules, some browser-contract tests fail at the base too.
+# For a WP stacked on another, pass the previous WP's last commit as --base, so only this WP's changes are
+# selected: after a merge of the feature branch, git can find two merge bases and pick the older one.
+# Don't use --changed: without the old source it treats every name in a changed module as changed. For
+# WP 1.2's five changed files it selected 1,791 test files; --base with WP 1.1's last commit selected 446.
 python scripts/select_tests.py --base origin/feature/entra-group-membership-sync --output selected.txt
 python scripts/run_tests.py functional --files-from selected.txt
 
@@ -986,7 +1000,11 @@ az rest --method POST --url "<graph>/v1.0/servicePrincipals/<principal object ID
 
 Oversight records each WP when it merges into `feature/entra-group-membership-sync`, with anything a later WP needs to know.
 
+Stacked WP branches can share two merge bases with the feature branch, and GitHub then reports a conflict that `git merge` doesn't have. When that happens and the local merge is clean, oversight merges locally with a merge commit, checks that it differs from the feature branch only by the WP's files, and pushes it; GitHub then marks the pull request merged. To avoid it, start a stacked WP from the previous WP's last commit without merging the feature branch into it.
+
 | WP | Pull request | Version | Merged | Notes |
 |---|---|---|---|---|
 | 1.1 | #2158 | 1.0.148 | December 9 | Re-reviewed the 10 Cosmos owners in `functions_group.py`. The first CI selection run found 38 test files that run `functions_group.py` functions in their own namespace and failed with `NameError`; the loader fix and the Phase 1 harness rule came from this. Final selection: 1,311 of 1,321 files passed. Nine of the other ten also fail at the base commit, and the tenth timed out under load and passed alone. |
-| 1.2 | #2169 | 1.0.149 | In review | `list_group_directory` moved from the source-review baseline to owner-runtime evidence. The directory's query returns only the caller's stored entries, so it can't see synced access; WP 3.2 now covers its `all` and `discover` views as well as `mine`. |
+| 1.2 | #2169 | 1.0.149 | December 9 | `list_group_directory` moved from the source-review baseline to owner-runtime evidence. The directory's query returns only the caller's stored entries, so it can't see synced access; WP 3.2 now covers its `all` and `discover` views as well as `mine`. CI selection with WP 1.1's last commit as the base: 445 of 446 files passed, and the one that timed out under load passed alone. |
+| 1.3 | #2171 | 1.0.150 | December 10 | Added `stored_membership_view`, because `stored_member_entries` adds a missing owner and the native API's view doesn't, and `is_member_entry`. The native membership API checks callers and targets by stored role, as it already did in effect, because it reads a projected copy; WP 7.2 makes remove and leave work for synced-only members, and today's member list routes stay stored-only (decided December 10; see WP 3.3). CI selection with WP 1.2's last commit as the base: 444 of 447 files passed, and the other three passed alone (one collection race, two load timeouts). Merged locally because of the two-merge-base conflict described above. |
+| 1.5a | #2173 | 1.0.152 | December 10 | Started from the feature branch, in parallel with WP 1.4, which keeps 1.0.151. Added `control_center_group_members`, because the Control Center inventory keeps the last entry's fields for a duplicate member and fills a missing owner's email and name with empty strings, and `control_center_group_inventory_query`. `load_group_inventory` moved to owner-runtime evidence, using fakes that provide only `query_items`. CI selection: 440 of 441 files passed, and the load timeout passed alone. |

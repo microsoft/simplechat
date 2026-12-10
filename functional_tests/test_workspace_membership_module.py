@@ -3,7 +3,7 @@
 
 """
 Functional test for the workspace membership module.
-Version: 1.0.150
+Version: 1.0.152
 Implemented in: 1.0.148
 
 This test ensures that the membership module preserves the current group
@@ -851,3 +851,172 @@ def test_empty_document_mutations_are_in_place_and_preserve_unrelated_fields(mem
         "documentManagers": ["member-1"],
         "pendingUsers": [{"userId": "applicant-1"}],
     }
+
+
+def _legacy_control_center_group_text(value):
+    if value is None:
+        return ""
+    return value if isinstance(value, str) else str(value)
+
+
+def _legacy_control_center_group_object(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _legacy_control_center_group_ids(value):
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+def _legacy_control_center_group_members(group):
+    owner = _legacy_control_center_group_object(group.get("owner"))
+    raw_users = group.get("users")
+    users = [user for user in raw_users if isinstance(user, dict)] if isinstance(raw_users, list) else []
+    admins = _legacy_control_center_group_ids(group.get("admins"))
+    managers = _legacy_control_center_group_ids(group.get("documentManagers"))
+    owner_id = owner.get("id") if isinstance(owner.get("id"), str) else None
+    if owner_id and not any(user.get("userId") == owner_id for user in users):
+        users.append({"userId": owner_id, **{k: owner.get(k, "") for k in ("email", "displayName")}})
+    members = {}
+    for user in users:
+        user_id = user.get("userId")
+        if not isinstance(user_id, str) or not user_id:
+            continue
+        role = ("Owner" if user_id == owner_id else
+                "Admin" if user_id in admins else
+                "DocumentManager" if user_id in managers else "User")
+        members[user_id] = {
+            "id": user_id,
+            "display_name": _legacy_control_center_group_text(user.get("displayName")),
+            "email": _legacy_control_center_group_text(user.get("email")),
+            "role": role,
+        }
+    return list(members.values())
+
+
+def control_center_group_member_cases():
+    return [
+        pytest.param(
+            {
+                "owner": {"id": "owner-1"},
+                "admins": ["duplicate-1", 7],
+                "documentManagers": [],
+                "users": [
+                    {
+                        "userId": "first-1",
+                        "displayName": "First Member",
+                        "email": "first@example.test",
+                    },
+                    {
+                        "userId": "duplicate-1",
+                        "displayName": "Old Duplicate",
+                        "email": "old@example.test",
+                    },
+                    {
+                        "userId": "last-1",
+                        "displayName": "Last Member",
+                        "email": "last@example.test",
+                    },
+                    {
+                        "userId": "duplicate-1",
+                        "displayName": 8,
+                        "email": None,
+                    },
+                ],
+            },
+            [
+                {
+                    "id": "first-1",
+                    "display_name": "First Member",
+                    "email": "first@example.test",
+                    "role": "User",
+                },
+                {
+                    "id": "duplicate-1",
+                    "display_name": "8",
+                    "email": "",
+                    "role": "Admin",
+                },
+                {
+                    "id": "last-1",
+                    "display_name": "Last Member",
+                    "email": "last@example.test",
+                    "role": "User",
+                },
+                {
+                    "id": "owner-1",
+                    "display_name": "",
+                    "email": "",
+                    "role": "Owner",
+                },
+            ],
+            id="duplicate-keeps-first-position-and-last-fields",
+        ),
+        pytest.param(
+            {
+                "owner": {"id": 7, "displayName": "Not a String ID"},
+                "admins": "admin-1",
+                "documentManagers": [None, 8],
+                "users": [
+                    None,
+                    "member",
+                    {"displayName": "Missing ID"},
+                    {"userId": 9},
+                    {"userId": ""},
+                ],
+            },
+            [],
+            id="malformed-entries-and-non-string-ids",
+        ),
+        pytest.param(
+            {
+                "owner": {"id": "owner-1"},
+                "admins": [],
+                "documentManagers": [],
+                "users": [],
+            },
+            [{
+                "id": "owner-1",
+                "display_name": "",
+                "email": "",
+                "role": "Owner",
+            }],
+            id="owner-missing-from-users",
+        ),
+        pytest.param(
+            {
+                "owner": {"id": "", "displayName": "Empty ID Owner"},
+                "admins": [],
+                "documentManagers": [],
+                "users": [{
+                    "userId": "member-1",
+                    "displayName": "Member",
+                    "email": "member@example.test",
+                }],
+            },
+            [{
+                "id": "member-1",
+                "display_name": "Member",
+                "email": "member@example.test",
+                "role": "User",
+            }],
+            id="empty-owner-id",
+        ),
+        pytest.param({}, [], id="empty-document"),
+    ]
+
+
+@pytest.mark.parametrize("group,expected", control_center_group_member_cases())
+def test_control_center_group_members_preserve_the_current_contract(
+    membership,
+    group,
+    expected,
+):
+    assert _legacy_control_center_group_members(group) == expected
+    assert membership.control_center_group_members(group) == expected
+
+
+def test_control_center_group_inventory_query_keeps_current_text_byte_for_byte(membership):
+    assert membership.control_center_group_inventory_query() == (
+        "SELECT c.id, c.name, c.description, c.owner, c.users, c.admins, "
+        "c.documentManagers, c.status, c.createdDate, c.metrics FROM c"
+    )
