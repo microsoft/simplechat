@@ -1,7 +1,7 @@
 # control_center_group_harness.py
 """An isolated harness for the Control Center's group-document writers.
 
-Version: 1.0.153
+Version: 1.0.154
 Implemented in: 0.261.160
 
 It builds on ``group_directory_harness``, which it imports and does not change, and

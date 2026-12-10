@@ -3,7 +3,7 @@
 
 """
 Functional test for the workspace membership module.
-Version: 1.0.153
+Version: 1.0.154
 Implemented in: 1.0.148
 
 This test ensures that the membership module preserves the current group
@@ -184,6 +184,115 @@ def _legacy_native_membership():
         _pending_entries=_legacy_pending_entries,
         _clear_pending=_legacy_clear_pending,
     )
+
+
+def _legacy_classic_admins_for_details(group):
+    return list(group.get("admins") or [])
+
+
+def _legacy_classic_document_managers_for_details(group):
+    return list(group.get("documentManagers") or [])
+
+
+def _legacy_classic_has_stored_role(group, user_id):
+    users = [
+        entry for entry in group.get("users") or []
+        if isinstance(entry, dict) and "userId" in entry
+    ]
+    return bool(_legacy_group_role({**group, "users": users}, user_id))
+
+
+def _legacy_classic_pending_entries(group):
+    return group.get("pendingUsers", [])
+
+
+def _legacy_classic_append_pending(group, entry):
+    group["pendingUsers"] = [*(group.get("pendingUsers") or []), entry]
+    return group
+
+
+def _legacy_classic_append_stored_member(group, entry):
+    group["users"].append(entry)
+    return group
+
+
+def _legacy_classic_clear_stored_elevated_roles(group, user_id):
+    changed = False
+    if user_id in group.get("admins", []):
+        group["admins"].remove(user_id)
+        changed = True
+    if user_id in group.get("documentManagers", []):
+        group["documentManagers"].remove(user_id)
+        changed = True
+    return changed
+
+
+def _legacy_classic_remove_stored_member(group, user_id):
+    removed_member = None
+    updated_users = []
+    for entry in group["users"]:
+        if entry["userId"] == user_id:
+            removed_member = entry
+            continue
+        updated_users.append(entry)
+    changed = removed_member is not None
+    group["users"] = updated_users
+    changed = _legacy_classic_clear_stored_elevated_roles(group, user_id) or changed
+    return removed_member, changed
+
+
+def _legacy_classic_member_details(group, user_id):
+    for entry in group.get("users", []):
+        if entry.get("userId") == user_id:
+            return entry.get("displayName", "Unknown"), entry.get("email", "unknown")
+    return "Unknown", "unknown"
+
+
+def _legacy_classic_set_stored_role(group, user_id, role):
+    _legacy_classic_clear_stored_elevated_roles(group, user_id)
+    if role == "Admin":
+        group["admins"].append(user_id)
+    elif role == "DocumentManager":
+        group["documentManagers"].append(user_id)
+    return group
+
+
+def _legacy_classic_member_rows(group, search="", role_filter=""):
+    results = []
+    for entry in group.get("users") or []:
+        user_id = entry.get("userId") if isinstance(entry, dict) else None
+        if not user_id:
+            continue
+        user_role = (
+            "Owner" if user_id == group["owner"]["id"] else
+            "Admin" if user_id in group.get("admins", []) else
+            "DocumentManager" if user_id in group.get("documentManagers", []) else
+            "User"
+        )
+        if role_filter and role_filter != user_role:
+            continue
+        display_name = str(entry.get("displayName") or "").lower()
+        email = str(entry.get("email") or "").lower()
+        if search and (search not in display_name and search not in email):
+            continue
+        results.append({
+            "userId": user_id,
+            "displayName": entry.get("displayName", ""),
+            "email": entry.get("email", ""),
+            "role": user_role,
+        })
+    return results
+
+
+def _legacy_classic_find_stored_member(group, user_id):
+    for entry in group["users"]:
+        if entry["userId"] == user_id:
+            return entry
+    return None
+
+
+def _legacy_classic_has_stored_admin(group, user_id):
+    return user_id in (group.get("admins", []))
 
 
 @pytest.fixture(scope="module")
@@ -441,6 +550,139 @@ def native_membership_parity_cases():
         pytest.param(malformed, id="duplicates-and-malformed-entries"),
         pytest.param({}, id="empty-document"),
     ]
+
+
+def classic_membership_parity_cases():
+    duplicates = group_document()
+    duplicates["admins"] = ["admin-1", "admin-1", "member-1"]
+    duplicates["documentManagers"] = ["manager-1", "member-1", "manager-1"]
+    duplicates["users"].extend([
+        copy.deepcopy(duplicates["users"][3]),
+        {"displayName": "Missing ID"},
+        None,
+    ])
+    duplicates["pendingUsers"] = [
+        {"userId": "applicant-1", "displayName": "Ana Applicant"},
+        {"userId": "applicant-1", "displayName": "Duplicate Applicant"},
+        {"displayName": "Missing ID"},
+        None,
+    ]
+
+    null_fields = group_document()
+    null_fields.update({
+        "admins": None,
+        "documentManagers": None,
+        "pendingUsers": None,
+    })
+
+    return [
+        pytest.param(group_document(), id="normal"),
+        pytest.param(duplicates, id="duplicates-and-malformed-entries"),
+        pytest.param(null_fields, id="null-role-and-pending-fields"),
+        pytest.param({}, id="missing-fields"),
+    ]
+
+
+def _classic_call_outcome(call):
+    try:
+        return "result", call()
+    except Exception as error:  # noqa: BLE001 - parity records the legacy exception type
+        return "exception", type(error), str(error)
+
+
+@pytest.mark.parametrize("group", classic_membership_parity_cases())
+def test_classic_route_reads_match_the_frozen_legacy_contract(membership, group):
+    reads = (
+        (_legacy_classic_admins_for_details, membership.classic_admins_for_details, ()),
+        (
+            _legacy_classic_document_managers_for_details,
+            membership.classic_document_managers_for_details,
+            (),
+        ),
+        (_legacy_classic_has_stored_role, membership.classic_has_stored_role, ("member-1",)),
+        (_legacy_classic_has_stored_role, membership.classic_has_stored_role, ("outsider-1",)),
+        (_legacy_classic_pending_entries, membership.classic_pending_entries, ()),
+        (_legacy_classic_member_details, membership.classic_member_details, ("member-1",)),
+        (_legacy_classic_member_rows, membership.classic_member_rows, ("max", "")),
+        (_legacy_classic_member_rows, membership.classic_member_rows, ("", "Admin")),
+        (_legacy_classic_find_stored_member, membership.classic_find_stored_member, ("member-1",)),
+        (_legacy_classic_has_stored_admin, membership.classic_has_stored_admin, ("admin-1",)),
+    )
+
+    for legacy, current, arguments in reads:
+        legacy_group = copy.deepcopy(group)
+        current_group = copy.deepcopy(group)
+        assert _classic_call_outcome(lambda: legacy(legacy_group, *arguments)) == (
+            _classic_call_outcome(lambda: current(current_group, *arguments))
+        )
+
+
+@pytest.mark.parametrize("group", classic_membership_parity_cases())
+def test_classic_route_mutations_match_the_frozen_legacy_contract(membership, group):
+    mutations = (
+        (
+            _legacy_classic_append_pending,
+            membership.classic_append_pending,
+            ({"userId": "new-applicant", "displayName": "New Applicant"},),
+        ),
+        (
+            _legacy_classic_append_stored_member,
+            membership.classic_append_stored_member,
+            ({"userId": "new-member", "displayName": "New Member"},),
+        ),
+        (
+            _legacy_classic_clear_stored_elevated_roles,
+            membership.classic_clear_stored_elevated_roles,
+            ("member-1",),
+        ),
+        (
+            _legacy_classic_remove_stored_member,
+            membership.classic_remove_stored_member,
+            ("member-1",),
+        ),
+        (
+            _legacy_classic_set_stored_role,
+            membership.classic_set_stored_role,
+            ("member-1", "Admin"),
+        ),
+        (
+            _legacy_classic_set_stored_role,
+            membership.classic_set_stored_role,
+            ("member-1", "User"),
+        ),
+    )
+
+    for legacy, current, arguments in mutations:
+        legacy_group = copy.deepcopy(group)
+        current_group = copy.deepcopy(group)
+        legacy_result = _classic_call_outcome(
+            lambda: legacy(legacy_group, *copy.deepcopy(arguments))
+        )
+        current_result = _classic_call_outcome(
+            lambda: current(current_group, *copy.deepcopy(arguments))
+        )
+        assert current_result == legacy_result
+        assert current_group == legacy_group
+
+
+def test_classic_append_preserves_the_legacy_in_place_entry_identity(membership):
+    group = {"users": []}
+    entry = {"userId": "member-1"}
+
+    result = membership.classic_append_stored_member(group, entry)
+
+    assert result is group
+    assert group["users"][-1] is entry
+
+
+def test_classic_append_pending_preserves_the_legacy_entry_identity(membership):
+    group = {"pendingUsers": []}
+    entry = {"userId": "applicant-1"}
+
+    result = membership.classic_append_pending(group, entry)
+
+    assert result is group
+    assert group["pendingUsers"][-1] is entry
 
 
 @pytest.mark.parametrize("group", native_membership_parity_cases())

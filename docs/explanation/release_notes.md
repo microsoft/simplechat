@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.153)**
+### **(v1.0.154)**
 
 #### New Features
 
@@ -10,6 +10,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Routed Control Center group member enhancement, user membership detail, member administration, and ownership approval paths through the central workspace membership module.
     *   Preserved stored roles, query text, malformed legacy data behavior, ordering, duplicate handling, and partial-write failure behavior as part of the Phase 1 refactor.
     *   (Ref: `route_backend_control_center.py`, `functions_workspace_membership.py`, `test_workspace_membership_module.py`; Refs #2156)
+
+### **(v1.0.153)**
+
+#### New Features
+
+*   **Classic Group Route Membership Foundation**
+    *   Routed the classic group routes' stored member, role, pending-request, and ownership access through the central workspace membership module.
+    *   Preserved the existing route responses, authorization, and guarded write behavior while adding runtime evidence for the classic activity and statistics Cosmos queries.
+    *   (Ref: `functions_workspace_membership.py`, `route_backend_groups.py`, `test_group_classic_activity_stats_owner_runtime.py`; Refs #2156)
 
 ### **(v1.0.152)**
 
