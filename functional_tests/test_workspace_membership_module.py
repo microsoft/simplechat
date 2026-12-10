@@ -1,0 +1,525 @@
+#!/usr/bin/env python3
+# test_workspace_membership_module.py
+
+"""
+Functional test for the workspace membership module.
+Version: 1.0.148
+Implemented in: 1.0.148
+
+This test ensures that the membership module preserves the current group
+membership reads, writes and Cosmos query text before behavior changes are made.
+"""
+
+import copy
+import importlib.util
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from test_support.agent_delegation import APP_ROOT, execute_functions
+from test_support.m365 import CosmosContainer
+
+
+MEMBERSHIP_MODULE_PATH = APP_ROOT / "functions_workspace_membership.py"
+
+EXPECTED_USER_GROUPS_QUERY = """
+        SELECT *
+        FROM c
+        WHERE EXISTS (
+            SELECT VALUE x
+            FROM x IN c.users
+            WHERE x.userId = @user_id
+        )
+    """
+
+EXPECTED_USER_GROUPS_SEARCH_QUERY = """
+        SELECT *
+        FROM c
+        WHERE EXISTS (
+            SELECT VALUE u
+            FROM u IN c.users
+            WHERE u.userId = @user_id
+        )
+    """
+
+EXPECTED_GROUPS_BY_IDS_QUERY = """
+        SELECT c.id, c.name, c.description, c.users
+        FROM c
+        WHERE (c.type = 'group' OR NOT IS_DEFINED(c.type)) AND ARRAY_CONTAINS(@ids, c.id)
+    """
+
+EXPECTED_ADMIN_DIRECTORY_QUERY = """
+        SELECT c.id, c.name, c.description, c.users
+        FROM c
+        WHERE (c.type = 'group' OR NOT IS_DEFINED(c.type))
+        OFFSET 0 LIMIT @limit
+    """
+
+
+class QueryCapture:
+    def __init__(self):
+        self.query = None
+
+    def query_items(self, *, query, **_kwargs):
+        self.query = query
+        return []
+
+
+def _membership_implementation():
+    app_root = str(Path(APP_ROOT))
+    if app_root not in sys.path:
+        sys.path.insert(0, app_root)
+    spec = importlib.util.spec_from_file_location(
+        "_tested_functions_workspace_membership",
+        MEMBERSHIP_MODULE_PATH,
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def membership():
+    return _membership_implementation()
+
+
+def group_document():
+    return {
+        "owner": {
+            "id": "owner-1",
+            "displayName": "Olive Owner",
+            "email": "olive.owner@example.test",
+        },
+        "admins": ["admin-1"],
+        "documentManagers": ["manager-1"],
+        "users": [
+            {
+                "userId": "owner-1",
+                "displayName": "Olive Owner",
+                "email": "olive.owner@example.test",
+            },
+            {
+                "userId": "admin-1",
+                "displayName": "Adam Admin",
+                "email": "adam.admin@example.test",
+            },
+            {
+                "userId": "manager-1",
+                "displayName": "Mia Manager",
+                "email": "mia.manager@example.test",
+            },
+            {
+                "userId": "member-1",
+                "displayName": "Max Member",
+                "email": "max.member@example.test",
+            },
+        ],
+        "pendingUsers": [
+            {
+                "userId": "applicant-1",
+                "displayName": "Ana Applicant",
+                "email": "ana.applicant@example.test",
+            }
+        ],
+    }
+
+
+def read_cases():
+    normal = group_document()
+
+    owner_missing = group_document()
+    owner_missing["users"] = owner_missing["users"][1:]
+
+    malformed = group_document()
+    malformed["admins"] = ["admin-1", 7, {"userId": "not-a-string-id"}]
+    malformed["documentManagers"] = ["manager-1", None]
+    malformed["users"] = [
+        {
+            "userId": "member-1",
+            "displayName": "First Member",
+            "email": "first@example.test",
+        },
+        {
+            "userId": "member-1",
+            "displayName": "Duplicate Member",
+            "email": "duplicate@example.test",
+        },
+        {"displayName": "Missing ID", "email": "missing@example.test"},
+        {"userId": 8},
+        {"userId": ""},
+        None,
+    ]
+    malformed["pendingUsers"] = [
+        {"userId": "applicant-1", "displayName": "Ana Applicant", "email": "ana@example.test"},
+        {"email": "missing@example.test"},
+        None,
+    ]
+
+    return [
+        pytest.param(
+            normal,
+            {
+                "owner": normal["owner"],
+                "members": normal["users"],
+                "admins": ["admin-1"],
+                "managers": ["manager-1"],
+                "pending": normal["pendingUsers"],
+                "roles": {
+                    "owner-1": "Owner",
+                    "admin-1": "Admin",
+                    "manager-1": "DocumentManager",
+                    "member-1": "User",
+                    "outsider-1": None,
+                },
+                "member_flags": {
+                    "owner-1": True,
+                    "admin-1": True,
+                    "manager-1": True,
+                    "member-1": True,
+                    "outsider-1": False,
+                },
+                "count": 4,
+                "manager_ids": ["admin-1", "manager-1", "owner-1"],
+                "summaries": [
+                    {"user_id": "owner-1", "display_name": "Olive Owner", "email": "olive.owner@example.test"},
+                    {"user_id": "admin-1", "display_name": "Adam Admin", "email": "adam.admin@example.test"},
+                    {"user_id": "manager-1", "display_name": "Mia Manager", "email": "mia.manager@example.test"},
+                    {"user_id": "member-1", "display_name": "Max Member", "email": "max.member@example.test"},
+                ],
+                "recipients": ["admin-1", "manager-1", "member-1", "owner-1"],
+            },
+            id="normal",
+        ),
+        pytest.param(
+            owner_missing,
+            {
+                "owner": owner_missing["owner"],
+                "members": [
+                    *owner_missing["users"],
+                    {
+                        "userId": "owner-1",
+                        "displayName": "Olive Owner",
+                        "email": "olive.owner@example.test",
+                    },
+                ],
+                "admins": ["admin-1"],
+                "managers": ["manager-1"],
+                "pending": owner_missing["pendingUsers"],
+                "roles": {
+                    "owner-1": "Owner",
+                    "admin-1": "Admin",
+                    "manager-1": "DocumentManager",
+                    "member-1": "User",
+                },
+                "member_flags": {
+                    "owner-1": True,
+                    "admin-1": True,
+                    "manager-1": True,
+                    "member-1": True,
+                },
+                "count": 3,
+                "manager_ids": ["admin-1", "manager-1", "owner-1"],
+                "summaries": [
+                    {"user_id": "owner-1", "display_name": "Olive Owner", "email": "olive.owner@example.test"},
+                    {"user_id": "admin-1", "display_name": "Adam Admin", "email": "adam.admin@example.test"},
+                    {"user_id": "manager-1", "display_name": "Mia Manager", "email": "mia.manager@example.test"},
+                    {"user_id": "member-1", "display_name": "Max Member", "email": "max.member@example.test"},
+                ],
+                "recipients": ["admin-1", "manager-1", "member-1", "owner-1"],
+            },
+            id="owner-missing-from-users",
+        ),
+        pytest.param(
+            malformed,
+            {
+                "owner": malformed["owner"],
+                "members": [
+                    {
+                        "userId": "member-1",
+                        "displayName": "First Member",
+                        "email": "first@example.test",
+                    },
+                    {
+                        "userId": "owner-1",
+                        "displayName": "Olive Owner",
+                        "email": "olive.owner@example.test",
+                    },
+                ],
+                "admins": ["admin-1"],
+                "managers": ["manager-1"],
+                "pending": malformed["pendingUsers"],
+                "roles": {
+                    "owner-1": "Owner",
+                    "admin-1": "Admin",
+                    "manager-1": "DocumentManager",
+                    "member-1": "User",
+                },
+                "member_flags": {
+                    "owner-1": True,
+                    "member-1": True,
+                    "admin-1": KeyError,
+                    "manager-1": KeyError,
+                    "outsider-1": KeyError,
+                },
+                "count": 6,
+                "manager_ids": ["admin-1", "manager-1", "owner-1"],
+                "summaries": [
+                    {"user_id": "owner-1", "display_name": "Olive Owner", "email": "olive.owner@example.test"},
+                    {"user_id": "member-1", "display_name": "First Member", "email": "first@example.test"},
+                    {"user_id": "8", "display_name": "Unknown User", "email": ""},
+                ],
+                "recipients": AttributeError,
+            },
+            id="duplicates-and-malformed-entries",
+        ),
+        pytest.param(
+            {},
+            {
+                "owner": {"id": None, "displayName": None, "email": None},
+                "members": [],
+                "admins": [],
+                "managers": [],
+                "pending": [],
+                "roles": {},
+                "member_flags": {},
+                "count": 0,
+                "manager_ids": [],
+                "summaries": [],
+                "recipients": [],
+            },
+            id="empty-document",
+        ),
+    ]
+
+
+@pytest.mark.parametrize("group,expected", read_cases())
+def test_read_helpers_preserve_legacy_results(membership, group, expected):
+    assert membership.stored_owner(group) == expected["owner"]
+    assert membership.stored_member_entries(group) == expected["members"]
+    assert membership.stored_admin_ids(group) == expected["admins"]
+    assert membership.stored_document_manager_ids(group) == expected["managers"]
+    assert membership.stored_pending_entries(group) == expected["pending"]
+    for user_id, role in expected["roles"].items():
+        assert membership.stored_role(group, user_id) == role
+    for user_id, is_member in expected["member_flags"].items():
+        if isinstance(is_member, type) and issubclass(is_member, Exception):
+            with pytest.raises(is_member):
+                membership.is_stored_member(group, user_id)
+        else:
+            assert membership.is_stored_member(group, user_id) is is_member
+    assert membership.stored_member_count(group) == expected["count"]
+    assert membership.manager_ids(group) == expected["manager_ids"]
+    assert membership.member_summaries(group) == expected["summaries"]
+    if isinstance(expected["recipients"], type) and issubclass(expected["recipients"], Exception):
+        with pytest.raises(expected["recipients"]):
+            membership.notification_recipient_ids(group)
+    else:
+        assert membership.notification_recipient_ids(group) == expected["recipients"]
+
+
+def test_raw_role_predicates_preserve_malformed_entry_behavior(membership):
+    group = {
+        "owner": {},
+        "admins": [],
+        "documentManagers": [],
+        "users": [{"email": "missing@example.test"}, {"userId": "member-1"}],
+    }
+
+    with pytest.raises(KeyError):
+        membership.stored_role(group, "member-1")
+    with pytest.raises(KeyError):
+        membership.is_stored_member(group, "member-1")
+
+
+def test_query_builders_return_current_text_byte_for_byte(membership):
+    assert membership.user_groups_query() == EXPECTED_USER_GROUPS_QUERY
+    assert membership.user_groups_search_query() == EXPECTED_USER_GROUPS_SEARCH_QUERY
+
+
+def test_directory_queries_keep_current_text_byte_for_byte(membership):
+    container = QueryCapture()
+    namespace = {
+        "GROUP_DIRECTORY_TYPE_FILTER": "(c.type = 'group' OR NOT IS_DEFINED(c.type))",
+        "GROUP_DIRECTORY_DEFAULT_LIMIT": 50,
+        "GROUP_DIRECTORY_MAX_LIMIT": 200,
+        "cosmos_groups_container": container,
+        "workspace_membership": membership,
+    }
+    execute_functions(
+        "functions_group.py",
+        {"_to_group_directory_row", "find_groups_by_ids", "list_groups_for_admin_directory"},
+        namespace,
+    )
+
+    namespace["find_groups_by_ids"](["group-1"])
+    assert container.query == EXPECTED_GROUPS_BY_IDS_QUERY
+
+    namespace["list_groups_for_admin_directory"]()
+    assert container.query == EXPECTED_ADMIN_DIRECTORY_QUERY
+
+
+def test_new_group_membership_matches_create_group_body(membership):
+    cache_bumps = []
+    store = CosmosContainer("id")
+    namespace = {
+        "DEFAULT_WORKSPACE_HERO_COLOR": "#0078d4",
+        "bump_chat_bootstrap_global_cache_version": (
+            lambda *, reason: cache_bumps.append(reason)
+        ),
+        "cosmos_groups_container": store,
+        "datetime": __import__("datetime").datetime,
+        "functions_authentication": SimpleNamespace(get_current_user_info=lambda: {
+            "userId": "owner-1",
+            "email": "owner@example.test",
+            "displayName": "Olive Owner",
+        }),
+        "uuid": __import__("uuid"),
+        "workspace_membership": membership,
+    }
+    execute_functions("functions_group.py", {"create_group"}, namespace)
+
+    result = namespace["create_group"]("Team", "Shared workspace")
+    stored = store.read_item(item=result["id"], partition_key=result["id"])
+    membership_fields = (
+        "owner", "admins", "documentManagers", "users", "pendingUsers",
+    )
+    returned_membership = {key: result[key] for key in membership_fields}
+    stored_membership = {key: stored[key] for key in membership_fields}
+
+    assert stored_membership == {
+        "owner": {
+            "id": "owner-1",
+            "email": "owner@example.test",
+            "displayName": "Olive Owner",
+        },
+        "admins": [],
+        "documentManagers": [],
+        "users": [{
+            "userId": "owner-1",
+            "email": "owner@example.test",
+            "displayName": "Olive Owner",
+        }],
+        "pendingUsers": [],
+    }
+    assert stored_membership == returned_membership
+    assert cache_bumps == ["group_created"]
+
+
+def test_add_stored_member_preserves_existing_entries_and_copies_the_new_entry(membership):
+    group = {"users": [{"userId": "member-1"}, "malformed", None]}
+    entry = {"userId": "new-1", "email": "new@example.test"}
+
+    result = membership.add_stored_member(group, entry)
+    entry["email"] = "changed@example.test"
+
+    assert result is group
+    assert group["users"] == [
+        {"userId": "member-1"},
+        "malformed",
+        None,
+        {"userId": "new-1", "email": "new@example.test"},
+    ]
+
+
+def test_remove_stored_member_clears_member_and_elevated_roles(membership):
+    group = {
+        "users": [
+            {"userId": "member-1", "displayName": "First"},
+            "malformed",
+            {"userId": "member-1", "displayName": "Duplicate"},
+            {"userId": "other-1"},
+        ],
+        "admins": ["member-1", "other-1", "member-1"],
+        "documentManagers": ["member-1"],
+    }
+
+    result = membership.remove_stored_member(group, "member-1")
+
+    assert result is group
+    assert group == {
+        "users": ["malformed", {"userId": "other-1"}],
+        "admins": ["other-1"],
+        "documentManagers": [],
+    }
+
+
+@pytest.mark.parametrize(
+    "role,admins,managers",
+    [
+        ("User", ["other-1"], ["manager-1"]),
+        ("Admin", ["other-1", "member-1"], ["manager-1"]),
+        ("DocumentManager", ["other-1"], ["manager-1", "member-1"]),
+    ],
+)
+def test_set_stored_role_replaces_only_elevated_roles(membership, role, admins, managers):
+    group = {
+        "admins": ["member-1", "other-1", "member-1"],
+        "documentManagers": ["manager-1", "member-1"],
+    }
+
+    result = membership.set_stored_role(group, "member-1", role)
+
+    assert result is group
+    assert group == {"admins": admins, "documentManagers": managers}
+
+
+def test_set_owner_copies_the_supplied_owner(membership):
+    group = {"owner": {"id": "old-1"}}
+    owner = {"id": "owner-1", "displayName": "Olive Owner", "email": "olive@example.test"}
+
+    result = membership.set_owner(group, owner)
+    owner["displayName"] = "Changed"
+
+    assert result is group
+    assert group["owner"] == {
+        "id": "owner-1",
+        "displayName": "Olive Owner",
+        "email": "olive@example.test",
+    }
+
+
+def test_append_and_remove_pending_preserve_legacy_list_behavior(membership):
+    group = {"pendingUsers": [{"userId": "old-1"}, "malformed", None]}
+    entry = {"userId": "applicant-1", "email": "applicant@example.test"}
+
+    appended = membership.append_pending(group, entry)
+    entry["email"] = "changed@example.test"
+    assert appended is group
+    assert group["pendingUsers"] == [
+        {"userId": "old-1"},
+        "malformed",
+        None,
+        {"userId": "applicant-1", "email": "applicant@example.test"},
+    ]
+
+    removed = membership.remove_pending(group, "applicant-1")
+    assert removed is group
+    assert group["pendingUsers"] == [{"userId": "old-1"}, "malformed", None]
+
+
+def test_mutation_helpers_initialize_non_list_fields_as_today(membership):
+    group = {"users": None, "pendingUsers": "not-a-list"}
+
+    membership.add_stored_member(group, {"userId": "member-1"})
+    membership.append_pending(group, {"userId": "applicant-1"})
+
+    assert group["users"] == [{"userId": "member-1"}]
+    assert group["pendingUsers"] == [{"userId": "applicant-1"}]
+
+
+def test_empty_document_mutations_are_in_place_and_preserve_unrelated_fields(membership):
+    group = copy.deepcopy({"id": "group-1", "name": "Shared"})
+
+    result = membership.add_stored_member(group, {"userId": "member-1"})
+    membership.set_stored_role(result, "member-1", "DocumentManager")
+    membership.append_pending(result, {"userId": "applicant-1"})
+
+    assert result == {
+        "id": "group-1",
+        "name": "Shared",
+        "users": [{"userId": "member-1"}],
+        "documentManagers": ["member-1"],
+        "pendingUsers": [{"userId": "applicant-1"}],
+    }

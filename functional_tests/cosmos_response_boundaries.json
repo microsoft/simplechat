@@ -4781,6 +4781,37 @@
         "functional_tests/test_orchestration_native_infrastructure_runtime.py"
       ]
     },
+    "functional_tests/test_orchestration_native_read_on_message_size.py::enforce_item_limit::point-seam-1": {
+      "boundary": {
+        "sha256": "901527cafd979b488d73e4e1f6623a21bda3bf367cf6ca7b2ec99353021f6f89",
+        "methods": [
+          "execute_item_batch"
+        ],
+        "kind": "seam",
+        "imports_sha256": "ea66d2ccba3e39641067e2b5d26a6b485715b9b57915c4ad9a7c7fdb1c063949"
+      },
+      "classification": "fault-injection",
+      "contract": "Wraps the SDK-default HarnessMessageContainer's save and batch: an item or a batch operation body over 2 MB is refused with a 413 Cosmos error that carries a sub-status, as the store refuses it; everything else delegates. Real publication must store the citations apart and keep every item under the limit.",
+      "tests": [
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_an_answer_with_more_than_2_mb_of_citations_publishes_and_reads_back_whole",
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
+      ]
+    },
+    "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status::point-seam-1": {
+      "boundary": {
+        "sha256": "9787d4cd65ae864a0636353c55eb04276ec9604fde20901b93bc1ddd4584cbcf",
+        "methods": [
+          "execute_item_batch"
+        ],
+        "kind": "seam",
+        "imports_sha256": "ea66d2ccba3e39641067e2b5d26a6b485715b9b57915c4ad9a7c7fdb1c063949"
+      },
+      "classification": "fault-injection",
+      "contract": "Refuses the guarded publication batch with a CosmosBatchOperationError (413, with a sub-status and per-operation statuses). Real publication must remove the artifact records it wrote and log the status codes and sizes, never the content.",
+      "tests": [
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status"
+      ]
+    },
     "functional_tests/test_orchestration_operation_runtime.py::test_receipt_conflict_retries_storage_not_the_effect::point-seam-1": {
       "boundary": {
         "sha256": "2045c0d623d225c9038b7b7a1f3d072990e5af0612e8bdbafc891fed8daf594a",
@@ -7566,37 +7597,6 @@
         "functional_tests/test_chat_stream_stop_control.py::test_durable_terminal_status_overrides_stale_active_replay_cache",
         "functional_tests/test_chat_stream_stop_control.py::test_history_metadata_route_owners_use_sdk_point_documents",
         "functional_tests/test_chat_stream_stop_control.py::test_retry_selection_and_late_publication_share_the_question_etag_fence"
-      ]
-    },
-    "functional_tests/test_orchestration_native_read_on_message_size.py::enforce_item_limit::point-seam-1": {
-      "boundary": {
-        "sha256": "901527cafd979b488d73e4e1f6623a21bda3bf367cf6ca7b2ec99353021f6f89",
-        "methods": [
-          "execute_item_batch"
-        ],
-        "kind": "seam",
-        "imports_sha256": "ea66d2ccba3e39641067e2b5d26a6b485715b9b57915c4ad9a7c7fdb1c063949"
-      },
-      "classification": "fault-injection",
-      "contract": "Wraps the SDK-default HarnessMessageContainer's save and batch: an item or a batch operation body over 2 MB is refused with a 413 Cosmos error that carries a sub-status, as the store refuses it; everything else delegates. Real publication must store the citations apart and keep every item under the limit.",
-      "tests": [
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_an_answer_with_more_than_2_mb_of_citations_publishes_and_reads_back_whole",
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
-      ]
-    },
-    "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status::point-seam-1": {
-      "boundary": {
-        "sha256": "9787d4cd65ae864a0636353c55eb04276ec9604fde20901b93bc1ddd4584cbcf",
-        "methods": [
-          "execute_item_batch"
-        ],
-        "kind": "seam",
-        "imports_sha256": "ea66d2ccba3e39641067e2b5d26a6b485715b9b57915c4ad9a7c7fdb1c063949"
-      },
-      "classification": "fault-injection",
-      "contract": "Refuses the guarded publication batch with a CosmosBatchOperationError (413, with a sub-status and per-operation statuses). Real publication must remove the artifact records it wrote and log the status codes and sizes, never the content.",
-      "tests": [
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status"
       ]
     }
   },
@@ -17188,7 +17188,7 @@
     },
     "application/single_app/functions_group.py::create_group": {
       "boundary": {
-        "sha256": "fba53efb319bf42254ccc86345e5980cf102ad8d80f7e45d963b566c3e6f55ea",
+        "sha256": "b4b6fe2507f0d6c1c085129aeafe9ba80b9d0b493bf7ef37bf78392ce913dcd4",
         "points": [
           {
             "method": "create_item",
@@ -17198,12 +17198,12 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "61731d85de7b9d1ecdf873d3a86a38e400466716ad00f8700214c33813e1c96b"
+        "module_sha256": "19e30c76c54f0e8990daa31f743d9e4c918a3bd9f5d449503785119e730a962e"
       },
       "classification": "response-unused",
-      "contract": "create_group: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
-      "evidence_scope": "source-review",
-      "tests": []
+      "contract": "create_group: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.148 (Entra sync WP 1.1): the initial stored membership fields now come from functions_workspace_membership.new_group_membership with identical values; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "tests": [],
+      "evidence_scope": "source-review"
     },
     "application/single_app/functions_group.py::delete_group": {
       "boundary": {
@@ -17217,12 +17217,12 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "61731d85de7b9d1ecdf873d3a86a38e400466716ad00f8700214c33813e1c96b"
+        "module_sha256": "19e30c76c54f0e8990daa31f743d9e4c918a3bd9f5d449503785119e730a962e"
       },
       "classification": "response-unused",
-      "contract": "delete_group: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
-      "evidence_scope": "source-review",
-      "tests": []
+      "contract": "delete_group: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.148 (Entra sync WP 1.1): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "tests": [],
+      "evidence_scope": "source-review"
     },
     "application/single_app/functions_group.py::discover_group_records": {
       "boundary": {
@@ -17236,14 +17236,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "61731d85de7b9d1ecdf873d3a86a38e400466716ad00f8700214c33813e1c96b"
+        "module_sha256": "19e30c76c54f0e8990daa31f743d9e4c918a3bd9f5d449503785119e730a962e"
       },
       "classification": "sdk-compatible",
-      "contract": "discover_group_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
-      "evidence_scope": "owner-runtime",
+      "contract": "discover_group_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.148 (Entra sync WP 1.1): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group.py::find_group_by_id": {
       "boundary": {
@@ -17257,18 +17257,18 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "61731d85de7b9d1ecdf873d3a86a38e400466716ad00f8700214c33813e1c96b"
+        "module_sha256": "19e30c76c54f0e8990daa31f743d9e4c918a3bd9f5d449503785119e730a962e"
       },
       "classification": "sdk-compatible",
-      "contract": "find_group_by_id: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
-      "evidence_scope": "owner-runtime",
+      "contract": "find_group_by_id: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.148 (Entra sync WP 1.1): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group.py::find_groups_by_ids": {
       "boundary": {
-        "sha256": "a3f4c6aad35cca9df64a6c9129730a5169502592566cfe98139e2cb04613711e",
+        "sha256": "147c95e84836893fbeddc8f6fa5577820a0ded6fbea2b40f061d7a120f47e429",
         "points": [],
         "queries": [
           {
@@ -17278,18 +17278,18 @@
           }
         ],
         "batches": [],
-        "module_sha256": "61731d85de7b9d1ecdf873d3a86a38e400466716ad00f8700214c33813e1c96b"
+        "module_sha256": "19e30c76c54f0e8990daa31f743d9e4c918a3bd9f5d449503785119e730a962e"
       },
       "classification": "sdk-compatible",
-      "contract": "find_groups_by_ids: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
-      "evidence_scope": "owner-runtime",
+      "contract": "find_groups_by_ids: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.148 (Entra sync WP 1.1): its selected fields now come from functions_workspace_membership.directory_row_fields, byte for byte; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "tests": [
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group.py::get_user_groups": {
       "boundary": {
-        "sha256": "7626aabd423f24cbb297fa9fbd4a3a53ac0e66ba1df316fb953afc5bbaf7e9e7",
+        "sha256": "f596313125e2e6951de26b31276fbf7d3870d00333270279d9290016c5966b22",
         "points": [],
         "queries": [
           {
@@ -17299,18 +17299,18 @@
           }
         ],
         "batches": [],
-        "module_sha256": "61731d85de7b9d1ecdf873d3a86a38e400466716ad00f8700214c33813e1c96b"
+        "module_sha256": "19e30c76c54f0e8990daa31f743d9e4c918a3bd9f5d449503785119e730a962e"
       },
       "classification": "sdk-compatible",
-      "contract": "get_user_groups: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
-      "evidence_scope": "owner-runtime",
+      "contract": "get_user_groups: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.148 (Entra sync WP 1.1): its query text now comes from functions_workspace_membership.user_groups_query, byte for byte; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "tests": [
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group.py::list_groups_for_admin_directory": {
       "boundary": {
-        "sha256": "cd8e30dda80ad391ac364c2c1b7cfd1dbe554324d8df573998e8957e053b0bab",
+        "sha256": "32e4ae42d07b50b12953674ee925174e18ef49ddeadcc7d365d1522a5e1c609e",
         "points": [],
         "queries": [
           {
@@ -17320,14 +17320,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "61731d85de7b9d1ecdf873d3a86a38e400466716ad00f8700214c33813e1c96b"
+        "module_sha256": "19e30c76c54f0e8990daa31f743d9e4c918a3bd9f5d449503785119e730a962e"
       },
       "classification": "sdk-compatible",
-      "contract": "list_groups_for_admin_directory: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
-      "evidence_scope": "owner-runtime",
+      "contract": "list_groups_for_admin_directory: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.148 (Entra sync WP 1.1): its selected fields now come from functions_workspace_membership.directory_row_fields, byte for byte; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "tests": [
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group.py::search_all_groups": {
       "boundary": {
@@ -17341,18 +17341,18 @@
           }
         ],
         "batches": [],
-        "module_sha256": "61731d85de7b9d1ecdf873d3a86a38e400466716ad00f8700214c33813e1c96b"
+        "module_sha256": "19e30c76c54f0e8990daa31f743d9e4c918a3bd9f5d449503785119e730a962e"
       },
       "classification": "sdk-compatible",
-      "contract": "search_all_groups: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
-      "evidence_scope": "owner-runtime",
+      "contract": "search_all_groups: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.148 (Entra sync WP 1.1): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group.py::search_groups": {
       "boundary": {
-        "sha256": "2b410088ff1accc0e4aede5797db454700ba9aa3913bdbf679e063337999e001",
+        "sha256": "f359ca00cb908472ec8c3f6fd9563753d0c026a24371c287f64a6cdd6ad0e935",
         "points": [],
         "queries": [
           {
@@ -17362,14 +17362,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "61731d85de7b9d1ecdf873d3a86a38e400466716ad00f8700214c33813e1c96b"
+        "module_sha256": "19e30c76c54f0e8990daa31f743d9e4c918a3bd9f5d449503785119e730a962e"
       },
       "classification": "sdk-compatible",
-      "contract": "search_groups: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
-      "evidence_scope": "owner-runtime",
+      "contract": "search_groups: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.148 (Entra sync WP 1.1): its query text now comes from functions_workspace_membership.user_groups_search_query, byte for byte; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "tests": [
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group.py::update_group_document_with_etag_guard": {
       "boundary": {
@@ -17388,14 +17388,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "61731d85de7b9d1ecdf873d3a86a38e400466716ad00f8700214c33813e1c96b"
+        "module_sha256": "19e30c76c54f0e8990daa31f743d9e4c918a3bd9f5d449503785119e730a962e"
       },
       "classification": "sdk-compatible",
-      "contract": "update_group_document_with_etag_guard: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
-      "evidence_scope": "owner-runtime",
+      "contract": "update_group_document_with_etag_guard: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.148 (Entra sync WP 1.1): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_stale_active_group_recovery.py::test_stale_group_repair_preserves_settings_and_authorization"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_group_actions.py::delete_group_action": {
       "boundary": {
@@ -20002,6 +20002,28 @@
         "functional_tests/test_mcp_drift_cosmos_contract.py::test_drift_owner_persists_sdk_documents_and_retries_notification"
       ]
     },
+    "application/single_app/functions_message_artifacts.py::read_message_artifact_documents": {
+      "boundary": {
+        "sha256": "05ebf2af9f3a9463fbec8b3f8aa37f1aecbfd9b2960b280699913fcc8b648579",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "d8eceb284aaf2374d22b4353494b5307f88065ec3ddde74599dd2b6c513dbe76"
+      },
+      "classification": "sdk-compatible",
+      "evidence_scope": "owner-runtime",
+      "contract": "Review 1.0.78: one query in the conversation's partition for the ids that start with '<message id>_artifact_'. Query rows are plain JSON, not point wrappers; each row is checked again in Python (conversation, artifact role, parent message, agent-citation kind; chunks by their artifact parent) before it is returned. The rows feed build_message_artifact_payload_map to rebuild citations and the publication cleanup that deletes records a saved message no longer names.",
+      "tests": [
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_an_answer_with_more_than_2_mb_of_citations_publishes_and_reads_back_whole",
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
+      ]
+    },
     "application/single_app/functions_msgraph_pending_actions.py::create_msgraph_pending_action": {
       "boundary": {
         "sha256": "8c0de777d079e2e0e27125bc72e0e38bd92bcf418eb846f9bf1ac2a83020ff41",
@@ -21520,6 +21542,49 @@
       ],
       "evidence_scope": "owner-runtime"
     },
+    "application/single_app/functions_orchestration_recovery.py::ExecutionLease._delete_artifact_records": {
+      "boundary": {
+        "sha256": "c957e31e14ba95835f151b7adba7e4d5412b6ae42ea20c028a703577c141563d",
+        "points": [
+          {
+            "method": "delete_item",
+            "receiver": "self.message_container",
+            "response": "unused"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "017b3c3fbed1af615f1818d7009541efc6e4408d5cefcd8984e697ec09ff568f"
+      },
+      "classification": "response-unused",
+      "evidence_scope": "owner-runtime",
+      "contract": "Review 1.0.78: conditional deletes of artifact records (etag with IfNotModified when the etag is known). The delete response is not used; NotFound is ignored and other failures are counted and logged.",
+      "tests": [
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status",
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
+      ]
+    },
+    "application/single_app/functions_orchestration_recovery.py::ExecutionLease._discard_publication_artifacts": {
+      "boundary": {
+        "sha256": "c869e2a5dea25a9fa47affba6a708335e5ee4724754e97ce4aaacf6b82b59ee9",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "self.message_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "017b3c3fbed1af615f1818d7009541efc6e4408d5cefcd8984e697ec09ff568f"
+      },
+      "classification": "sdk-compatible",
+      "evidence_scope": "owner-runtime",
+      "contract": "Review 1.0.78: after a failed publication, reads the saved message (a point mapping read only for its agent citations' artifact ids) and deletes the records this publication wrote that it does not name. NotFound means no saved message names them; any other read failure keeps them and logs a warning.",
+      "tests": [
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status"
+      ]
+    },
     "application/single_app/functions_orchestration_recovery.py::ExecutionLease._published_message_matches": {
       "boundary": {
         "sha256": "4609d59057d566547a1c6a28c20ea46a44e45a44667980aeebbff2c949f84062",
@@ -21547,6 +21612,29 @@
         "functional_tests/test_orchestration_harness_execution.py::test_publication_numeric_roundtrip_still_rejects_durable_damage"
       ],
       "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_orchestration_recovery.py::ExecutionLease._write_publication_artifacts": {
+      "boundary": {
+        "sha256": "0c9fa18f607fc3d4fb689ee19640f3d4f5deba013798d146b398df588bd1e8a2",
+        "points": [
+          {
+            "method": "create_item",
+            "receiver": "self.message_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "017b3c3fbed1af615f1818d7009541efc6e4408d5cefcd8984e697ec09ff568f"
+      },
+      "classification": "sdk-compatible",
+      "evidence_scope": "owner-runtime",
+      "contract": "Review 1.0.78: creates each artifact record of a publication before the guarded batch. CosmosResourceExistsError means a record with the same content-derived id is already saved; it is kept and not reported as written. The create response is read only for its _etag, through a dict check, to fence a later conditional delete.",
+      "tests": [
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_an_answer_with_more_than_2_mb_of_citations_publishes_and_reads_back_whole",
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status",
+        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
+      ]
     },
     "application/single_app/functions_orchestration_recovery.py::ExecutionLease.ensure_publication_guard": {
       "boundary": {
@@ -35294,94 +35382,6 @@
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
-      ]
-    },
-    "application/single_app/functions_message_artifacts.py::read_message_artifact_documents": {
-      "boundary": {
-        "sha256": "05ebf2af9f3a9463fbec8b3f8aa37f1aecbfd9b2960b280699913fcc8b648579",
-        "points": [],
-        "queries": [
-          {
-            "method": "query_items",
-            "receiver": "container",
-            "response": "consumed"
-          }
-        ],
-        "batches": [],
-        "module_sha256": "d8eceb284aaf2374d22b4353494b5307f88065ec3ddde74599dd2b6c513dbe76"
-      },
-      "classification": "sdk-compatible",
-      "evidence_scope": "owner-runtime",
-      "contract": "Review 1.0.78: one query in the conversation's partition for the ids that start with '<message id>_artifact_'. Query rows are plain JSON, not point wrappers; each row is checked again in Python (conversation, artifact role, parent message, agent-citation kind; chunks by their artifact parent) before it is returned. The rows feed build_message_artifact_payload_map to rebuild citations and the publication cleanup that deletes records a saved message no longer names.",
-      "tests": [
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_an_answer_with_more_than_2_mb_of_citations_publishes_and_reads_back_whole",
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
-      ]
-    },
-    "application/single_app/functions_orchestration_recovery.py::ExecutionLease._write_publication_artifacts": {
-      "boundary": {
-        "sha256": "0c9fa18f607fc3d4fb689ee19640f3d4f5deba013798d146b398df588bd1e8a2",
-        "points": [
-          {
-            "method": "create_item",
-            "receiver": "self.message_container",
-            "response": "consumed"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "017b3c3fbed1af615f1818d7009541efc6e4408d5cefcd8984e697ec09ff568f"
-      },
-      "classification": "sdk-compatible",
-      "evidence_scope": "owner-runtime",
-      "contract": "Review 1.0.78: creates each artifact record of a publication before the guarded batch. CosmosResourceExistsError means a record with the same content-derived id is already saved; it is kept and not reported as written. The create response is read only for its _etag, through a dict check, to fence a later conditional delete.",
-      "tests": [
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_an_answer_with_more_than_2_mb_of_citations_publishes_and_reads_back_whole",
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status",
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
-      ]
-    },
-    "application/single_app/functions_orchestration_recovery.py::ExecutionLease._discard_publication_artifacts": {
-      "boundary": {
-        "sha256": "c869e2a5dea25a9fa47affba6a708335e5ee4724754e97ce4aaacf6b82b59ee9",
-        "points": [
-          {
-            "method": "read_item",
-            "receiver": "self.message_container",
-            "response": "consumed"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "017b3c3fbed1af615f1818d7009541efc6e4408d5cefcd8984e697ec09ff568f"
-      },
-      "classification": "sdk-compatible",
-      "evidence_scope": "owner-runtime",
-      "contract": "Review 1.0.78: after a failed publication, reads the saved message (a point mapping read only for its agent citations' artifact ids) and deletes the records this publication wrote that it does not name. NotFound means no saved message names them; any other read failure keeps them and logs a warning.",
-      "tests": [
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status"
-      ]
-    },
-    "application/single_app/functions_orchestration_recovery.py::ExecutionLease._delete_artifact_records": {
-      "boundary": {
-        "sha256": "c957e31e14ba95835f151b7adba7e4d5412b6ae42ea20c028a703577c141563d",
-        "points": [
-          {
-            "method": "delete_item",
-            "receiver": "self.message_container",
-            "response": "unused"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "017b3c3fbed1af615f1818d7009541efc6e4408d5cefcd8984e697ec09ff568f"
-      },
-      "classification": "response-unused",
-      "evidence_scope": "owner-runtime",
-      "contract": "Review 1.0.78: conditional deletes of artifact records (etag with IfNotModified when the etag is known). The delete response is not used; NotFound is ignored and other failures are counted and logged.",
-      "tests": [
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_failed_publication_removes_its_records_and_logs_the_cosmos_status",
-        "functional_tests/test_orchestration_native_read_on_message_size.py::test_a_republished_answer_keeps_only_the_records_it_names"
       ]
     }
   },

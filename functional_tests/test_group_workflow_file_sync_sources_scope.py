@@ -24,6 +24,7 @@ no Flask app registration, Cosmos, Key Vault or network is required.
 import ast
 import importlib.util
 import logging
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -41,6 +42,9 @@ GROUP_WORKFLOWS_FILE = APP_ROOT / "functions_group_workflows.py"
 GROUP_WORKFLOW_POLICY_FILE = APP_ROOT / "functions_group_workflow_policy.py"
 ASSIGNMENT_IDS_FILE = APP_ROOT / "functions_group_assignment_ids.py"
 SOURCES_PATH = "/api/group/workflows/file-sync-sources"
+
+if str(APP_ROOT) not in sys.path:
+    sys.path.insert(0, str(APP_ROOT))
 
 # Group workflow assignment lists hold canonical UUIDs, so the groups use UUID identifiers.
 ACTIVE_GROUP = "11111111-1111-4111-8111-111111111111"
@@ -73,13 +77,19 @@ def _functions(source_file, names):
     """Return the named function definitions, including functions nested in a registrar."""
     tree = ast.parse(Path(source_file).read_text(encoding="utf-8"), filename=str(source_file))
     found = {}
+    imports = [
+        node for node in tree.body
+        if isinstance(node, ast.Import) and any(
+            alias.name == "functions_workspace_membership" for alias in node.names
+        )
+    ]
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and node.name in names and node.name not in found:
             node.decorator_list = []
             found[node.name] = node
     missing = set(names) - set(found)
     assert not missing, f"Missing functions in {source_file.name}: {sorted(missing)}"
-    return [found[name] for name in names]
+    return [*imports, *(found[name] for name in names)]
 
 
 def _compile_into(source_file, names, namespace):

@@ -70,6 +70,9 @@ SCOPES = {
     for name in ("FILE_SYNC_SCOPE_PERSONAL", "FILE_SYNC_SCOPE_GROUP", "FILE_SYNC_SCOPE_PUBLIC")
 }
 
+if str(APP_ROOT) not in sys.path:
+    sys.path.insert(0, str(APP_ROOT))
+
 
 def _source(source_id, name, **fields):
     return {
