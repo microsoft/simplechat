@@ -1,8 +1,8 @@
 # test_content_screening_persistence_lifecycle.py
 """
 Behavioral tests for screening migration, restore, and scheduler integration.
-Version: 1.0.151
-Runs with Content Screening active (withheld from 1.0) from: 1.0.151
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.106
 
 Uses the existing Data Management test loader and private in-memory blob/Cosmos

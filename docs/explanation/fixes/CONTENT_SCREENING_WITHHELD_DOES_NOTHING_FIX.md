@@ -1,4 +1,4 @@
-# Content Screening Does Nothing While It Is Withheld (1.0.151)
+# Content Screening Does Nothing While It Is Withheld (1.0.157)
 
 ## Issue
 
@@ -17,7 +17,7 @@ Withholding turned off the switch but not the capability. Almost every screening
 
 While Content Screening is off it does nothing at all: no enforcement, scanning, enrollment, filtering, lookups or checks; every held document is released; the screening queue is emptied; screening's own containers are not created, and existing ones are emptied once by a cleanup that records its completion and is never repeated.
 
-**Version implemented:** 1.0.151 (`application/single_app/config.py`)
+**Version implemented:** 1.0.157 (`application/single_app/config.py`)
 
 ## Technical details
 

@@ -1,8 +1,8 @@
 # test_content_screening_history.py
 """
 Functional regressions for public history and native evidence quarantine.
-Version: 1.0.151
-Runs with Content Screening active (withheld from 1.0) from: 1.0.151
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.106
 Upload-only history checks covered in: 0.261.232
 Soft-deleted message filter seeded in the history route in: 0.261.257

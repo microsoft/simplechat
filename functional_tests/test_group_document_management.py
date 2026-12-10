@@ -1,14 +1,14 @@
 # test_group_document_management.py
 """
 Functional tests for immutable-target group document management.
-Version: 1.0.151
+Version: 1.0.157
 Implemented in: 0.261.129
 A tag vocabulary conflict answers one coded sentence, from the pre-check or a lost patch: 0.261.167
 New tags are defined before any document carries them, so a conflict writes no document: 0.261.168
 The real document definitions receive the server-only document provenance helpers they import: 0.261.194
 Screened metadata edits apply directly and never rewrite the pinned release blob: 0.261.230
 Metadata edits record a durable search sync; chunks and blob tags update in the background: 0.261.268
-The harness passes the Content Screening gate through, read at call time: 1.0.151
+The harness passes the Content Screening gate through, read at call time: 1.0.157
 
 Real Flask routes, management/access/policy modules, conditional document writes,
 revision deletion and canonical downloads run against isolated storage, queues,

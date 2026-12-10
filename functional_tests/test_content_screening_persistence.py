@@ -1,8 +1,8 @@
 # test_content_screening_persistence.py
 """
 Behavioral tests for private screening persistence without live Azure resources.
-Version: 1.0.151
-Runs with Content Screening active (withheld from 1.0) from: 1.0.151
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.106
 
 Exercises exact-scope Cosmos reads, CAS writes, cursor binding, immutable

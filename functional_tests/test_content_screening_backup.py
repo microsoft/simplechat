@@ -1,8 +1,8 @@
 # test_content_screening_backup.py
 """
 Functional tests for unused content-screening storage in source-blob backups.
-Version: 1.0.151
-Runs with Content Screening active (withheld from 1.0) from: 1.0.151
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.106
 
 Runs the production backup resource/export and restore-manifest preflight with

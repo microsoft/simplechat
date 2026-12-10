@@ -1,8 +1,8 @@
 # test_content_screening_upload_only_intake.py
 """
 Functional tests for upload-only content screening intake.
-Version: 1.0.151
-Runs with Content Screening active (withheld from 1.0) from: 1.0.151
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.230
 Model-generated metadata reaches the search chunks through the background search sync: 0.261.268
 

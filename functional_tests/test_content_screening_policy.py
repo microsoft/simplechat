@@ -1,8 +1,8 @@
 # test_content_screening_policy.py
 """
 Functional tests for mandatory content-screening policy composition.
-Version: 1.0.151
-Runs with Content Screening active (withheld from 1.0) from: 1.0.151
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.106
 Enabled-empty policies implemented in: 0.261.114
 

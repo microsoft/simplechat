@@ -1,8 +1,8 @@
 # test_content_screening_extraction.py
 """
 Functional tests for private canonical extraction.
-Version: 1.0.151
-Runs with Content Screening active (withheld from 1.0) from: 1.0.151
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.106
 
 Checks page identity, complete native CSV coverage, explicit extraction failure,

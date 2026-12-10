@@ -1,8 +1,8 @@
 # test_content_screening_contracts.py
 """
 Functional tests for revision-bound content screening contracts.
-Version: 1.0.151
-Runs with Content Screening active (withheld from 1.0) from: 1.0.151
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.106
 
 These tests validate canonical source identity, evidence offsets, and fail-closed

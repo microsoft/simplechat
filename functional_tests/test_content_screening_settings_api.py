@@ -1,8 +1,8 @@
 # test_content_screening_settings_api.py
 """
 Functional tests for content screening settings and authenticated API contracts.
-Version: 1.0.151
-Runs with Content Screening active (withheld from 1.0) from: 1.0.151
+Version: 1.0.157
+Runs with Content Screening active (withheld from 1.0) from: 1.0.157
 Implemented in: 0.261.106
 Embedding settings concurrency and sanitization merge coverage: 0.261.113
 Enabled-empty policies implemented in: 0.261.114
