@@ -927,9 +927,9 @@ is why uncertain agent/action retries require confirmation.
 
 An attempt checks that its conversation is still the person's and that its run is
 still its own before nearly every read of its checkpoints. Until 1.0.165 each
-check read the conversation and the run again. In runs 20 and 21 those reads were
-about two thirds of all the server's Cosmos calls, and a hand-over and the
-planner's context build waited behind them.
+check read the conversation and the run again. In runs 20 and 21 reads of
+conversations and runs were about two thirds of all the server's Cosmos calls; most
+of them are a retained result's checks, which keep reading now (below).
 
 The lease now has two checks:
 

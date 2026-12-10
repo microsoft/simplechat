@@ -1,4 +1,4 @@
-# Retries No Longer Wait Behind Repeated Ownership Reads Fix
+# Fewer Repeated Ownership Reads in an Attempt's Own Checks Fix
 
 ## Header
 
@@ -36,7 +36,7 @@
   - `_validate_retry_context`, `_decide_gap` and `_revise_failed_plan` run under `_confirming_conversation_reads`: within the call, each authorization of the conversation accepts the call's confirmation of the last second.
   - `_decide_gap` and `_revise_failed_plan` log how long each part of the planner's context build took: `build_inputs_ms` (identity, conversation history, ledger, result facts), `build_plan_inputs_ms`, `build_memory_ms`, `build_sources_ms`, `build_catalogs_ms` and `build_planner_context_ms`. A part the build did not reach is logged as empty.
 - `application/single_app/functions_orchestration_plan_editing.py`
-  - `build_plan_edit_outcome(..., phase_seconds=None)` records the durations of its parts before the planner is called.
+  - `build_plan_edit_outcome(..., phase_seconds=None)` records the durations of its parts before the planner is called, and `inputs` (the conversation, ledger and result facts its caller reads for it) from a mark the caller sets as its first argument (`_inputs_started`).
 - `application/single_app/config.py`: version 1.0.165.
 
 ### The rule
@@ -62,7 +62,7 @@ Run 21's telemetry records each Cosmos and Blob call, sampled; it records no mod
 
 ### How it was measured
 
-`scripts/benchmark_orchestration_handover.py` runs each configuration on the code before this change (the tables: Development at 1.0.162, `--base-ref origin/Development`, checked out into a temporary worktree) and on this change merged with it, through the functional tests' real HTTP harness (`scripts/benchmark_orchestration_handover_driver.py`). The route, recovery, executor, checkpoint store and result store are the shipped ones.
+`scripts/benchmark_orchestration_handover.py` runs each configuration on the code before this change (the tables: Development at 1.0.164, `--base-ref origin/Development`, checked out into a temporary worktree) and on this change merged with it, through the functional tests' real HTTP harness (`scripts/benchmark_orchestration_handover_driver.py`). The route, recovery, executor, checkpoint store and result store are the shipped ones.
 
 Assumptions:
 
@@ -89,64 +89,64 @@ The hand-over's phases: **prepare** is from the failed attempt's end to the next
 
 | Measure | Before | After | Change |
 | --- | ---: | ---: | ---: |
-| Cosmos calls | 1,300 | 639 | -51% |
-| calls in prepare / admission / attempt | 214 / 95 / 991 | 86 / 66 / 487 | |
-| reads of conversations | 572 | 218 | -62% |
-| reads of runs | 512 | 205 | -60% |
-| result item calls | 113 | 113 | 0 |
-| seconds, prepare + admission | 1.07 | 0.75 | -30% |
-| seconds, attempt | 6.75 | 3.39 | -50% |
-| MB returned | 5.23 | 2.01 | -62% |
-| estimated RU | 5,915 | 2,460 | -58% |
+| Cosmos calls | 1,306 | 1,061 | -19% |
+| calls in prepare / admission / attempt | 216 / 98 / 992 | 184 / 75 / 802 | |
+| reads of conversations | 571 | 426 | -25% |
+| reads of runs | 502 | 402 | -20% |
+| result item calls | 120 | 120 | 0 |
+| seconds, prepare + admission | 1.07 | 0.84 | -21% |
+| seconds, attempt | 6.74 | 5.69 | -16% |
+| MB returned | 5.13 | 4.25 | -17% |
+| estimated RU | 5,833 | 4,844 | -17% |
 
 | Users, one hand-over each in the same minute | Cosmos calls a second (before / after) | Estimated RU/s (before / after) |
 | ---: | ---: | ---: |
-| 1 | 22 / 11 | 99 / 41 |
-| 10 | 217 / 106 | 986 / 410 |
-| 100 | 2,167 / 1,065 | 9,858 / 4,101 |
-| 1,000 | 21,667 / 10,650 | 98,577 / 41,008 |
+| 1 | 22 / 18 | 97 / 81 |
+| 10 | 218 / 177 | 972 / 807 |
+| 100 | 2,177 / 1,768 | 9,722 / 8,074 |
+| 1,000 | 21,767 / 17,683 | 97,219 / 80,738 |
 
 #### `hand_over_2`: the next attempt reuses two gather steps
 
 | Measure | Before | After | Change |
 | --- | ---: | ---: | ---: |
-| Cosmos calls | 3,586 | 1,041 | -71% |
-| calls in prepare / admission / attempt | 472 / 184 / 2,930 | 155 / 132 / 754 | |
-| reads of conversations | 1,465 | 164 | -89% |
-| reads of runs | 1,410 | 166 | -88% |
-| result item calls | 623 | 623 | 0 |
-| seconds, prepare + admission | 2.11 | 1.44 | -31% |
-| seconds, attempt | 19.84 | 5.14 | -74% |
-| MB returned | 27.00 | 3.41 | -87% |
-| estimated RU | 28,084 | 3,900 | -86% |
+| Cosmos calls | 3,592 | 3,399 | -5% |
+| calls in prepare / admission / attempt | 472 / 191 / 2,929 | 432 / 163 / 2,804 | |
+| reads of conversations | 1,464 | 1,334 | -9% |
+| reads of runs | 1,396 | 1,333 | -5% |
+| result item calls | 633 | 633 | 0 |
+| seconds, prepare + admission | 2.08 | 1.89 | -9% |
+| seconds, attempt | 19.86 | 20.04 | +1% |
+| MB returned | 26.76 | 25.69 | -4% |
+| estimated RU | 27,865 | 26,709 | -4% |
 
 | Users, one hand-over each in the same minute | Cosmos calls a second (before / after) | Estimated RU/s (before / after) |
 | ---: | ---: | ---: |
-| 1 | 60 / 17 | 468 / 65 |
-| 10 | 598 / 174 | 4,681 / 650 |
-| 100 | 5,977 / 1,735 | 46,806 / 6,499 |
-| 1,000 | 59,767 / 17,350 | 468,064 / 64,994 |
+| 1 | 60 / 57 | 464 / 445 |
+| 10 | 599 / 566 | 4,644 / 4,451 |
+| 100 | 5,987 / 5,665 | 46,442 / 44,515 |
+| 1,000 | 59,867 / 56,650 | 464,422 / 445,147 |
 
 #### `hand_over_3`: the next attempt reuses three gather steps
 
 | Measure | Before | After | Change |
 | --- | ---: | ---: | ---: |
-| Cosmos calls | 5,138 | 1,417 | -72% |
-| calls in prepare / admission / attempt | 621 / 254 / 4,263 | 203 / 179 / 1,035 | |
-| reads of conversations | 2,080 | 184 | -91% |
-| reads of runs | 2,010 | 185 | -91% |
-| result item calls | 940 | 940 | 0 |
-| seconds, prepare + admission | 2.94 | 1.97 | -33% |
-| seconds, attempt | 29.03 | 7.06 | -76% |
-| MB returned | 49.19 | 4.87 | -90% |
-| estimated RU | 50,423 | 5,486 | -89% |
+| Cosmos calls | 5,145 | 4,913 | -5% |
+| calls in prepare / admission / attempt | 620 / 263 / 4,262 | 575 / 230 / 4,108 | |
+| reads of conversations | 2,079 | 1,922 | -8% |
+| reads of runs | 1,994 | 1,919 | -4% |
+| result item calls | 952 | 952 | 0 |
+| seconds, prepare + admission | 2.92 | 2.62 | -10% |
+| seconds, attempt | 29.14 | 29.56 | +1% |
+| MB returned | 48.82 | 47.20 | -3% |
+| estimated RU | 50,092 | 48,371 | -3% |
 
 | Users, one hand-over each in the same minute | Cosmos calls a second (before / after) | Estimated RU/s (before / after) |
 | ---: | ---: | ---: |
-| 1 | 86 / 24 | 840 / 91 |
-| 10 | 856 / 236 | 8,404 / 914 |
-| 100 | 8,563 / 2,362 | 84,039 / 9,143 |
-| 1,000 | 85,633 / 23,617 | 840,388 / 91,431 |
+| 1 | 86 / 82 | 835 / 806 |
+| 10 | 858 / 819 | 8,349 / 8,062 |
+| 100 | 8,575 / 8,188 | 83,487 / 80,619 |
+| 1,000 | 85,750 / 81,883 | 834,871 / 806,191 |
 
 #### `context_build_3`: the planner's gap decision up to its model call
 
@@ -155,7 +155,7 @@ The hand-over's phases: **prepare** is from the failed attempt's end to the next
 | Cosmos calls | 12 | 9 | -25% |
 | reads of conversations | 7 | 4 | -43% |
 | reads of runs | 2 | 2 | 0 |
-| seconds | 0.20 | 0.16 | |
+| seconds | 0.26 | 0.23 | |
 | MB returned | 0.10 | 0.10 | 0 |
 | estimated RU | 110 | 107 | -3% |
 
@@ -166,17 +166,20 @@ The hand-over's phases: **prepare** is from the failed attempt's end to the next
 | 100 | 20 / 15 | 183 / 178 |
 | 1,000 | 200 / 150 | 1,835 / 1,785 |
 
-The decision logged its build's parts in the benchmark (after): inputs 30 ms, plan inputs 0 ms, memory 0 ms, sources 16 ms, catalogs 0 ms, planner context 15 ms. In the benchmark the build is short because its own Cosmos calls are few and nothing else competes for the instance. In run 21 the same build took 8 to 20 seconds on instances busy with the reads this change removes, and its model and search calls are not in the telemetry. The new log fields measure it in the next test run.
+The decision logged its build's parts in the benchmark (after): inputs 30 ms, plan inputs 15 ms, memory 0 ms, sources 16 ms, catalogs 0 ms, planner context 15 ms. In the benchmark the build is short because its own Cosmos calls are few and nothing else competes for the instance. In run 21 the same build took 8 to 20 seconds on instances busy with the reads this change removes, and its model and search calls are not in the telemetry. The new log fields measure it in the next test run.
 
 ### Repeatability
 
-The tables are from the run against Development at 1.0.162, after this change was merged with it. The same configurations measured against Development at 1.0.145 gave the same call counts to within 3 calls (5,138 and 1,417 with three reused steps; 1,042 instead of 1,041 after with two) and an attempt that reuses three steps of 30.96 s before and 7.75 s after on a busier machine. A run before the alias-admission check measured that attempt at 43.07 s before and 8.50 s after, and 5,142 and 1,423 calls. Between runs the call counts moved by at most 6 calls in either version: lease renewals and the one-second interval depend on how long each part takes.
+The tables are from the run against Development at 1.0.164, after this change was merged with it. The driver counts each outermost container call once, including calls that raise (a missing item, a failed condition), and no call an in-memory container makes inside another; earlier runs counted those differently, so their totals are not comparable. Between runs of the same code the call counts move by a few calls: lease renewals and the one-second interval depend on how long each part takes.
+
+An earlier version of this change also let a retained result's checks, and the result store's checks, accept the lease's confirmation. It measured 5,138 calls before and 1,417 after with three reused steps, and an attempt of 29.03 s before and 7.06 s after. The difference is almost all the result store's execution check: with three reused steps, about 2,850 of the attempt's 3,275 reads of conversations and runs come from it (`lease.read()` before and after each guard and control read of a result), about 330 from the result access's own checks, and fewer than 50 from the lease's checkpoint and step checks. Those result checks must read live (the bounded-read design), so that saving is not in this change: see What remains.
 
 ### Before and after, in short
 
-- The more steps a hand-over reuses, the more the change saves: reads of conversations and runs fall from 1,084 to 423 with no gather step and from 4,090 to 369 with three, because before the change every reused step's checkpoints and results were checked with fresh reads.
-- An attempt that reuses three steps spends 7.06 seconds instead of 29.03 at a 6 ms round trip. At run 21's loaded 18 ms the 3,721 calls removed would alone be about 67 seconds of waiting.
-- What the hand-over's remaining calls are, with three reused steps: result items (940), then conversations and runs (369), steps and messages.
+- The held answer delivered from its saved check, whose attempt reuses no step, makes 19% fewer calls (1,306 to 1,061) and its attempt takes 5.69 s instead of 6.74 s.
+- With reused steps the change saves little: 3,592 to 3,399 calls with two, 5,145 to 4,913 with three, and the attempt's seconds do not change beyond the noise. A reused step's time is spent in result checks, which this change keeps live.
+- The planner's gap decision makes 9 calls instead of 12 up to its model call, and every revision's log now divides its context build.
+- Every attempt at a checkpoint write now checks with a read made now, a retry after a 412 included.
 
 ### Running the benchmark
 
@@ -188,5 +191,6 @@ python scripts/benchmark_orchestration_handover.py --out handover_results.json
 
 ## What remains
 
-- **Opening a retained result.** Each open reads the result's analysis guard, its commit row, its manifest and its controls: about six item reads. One attempt opens the same few results about 100 times (composition, input checks, citations, finalization and the proofs), so after this change a hand-over still makes 113 result item calls with no reused step, 623 with two and 940 with three: two thirds of what remains. The store's write paths read the same guard before their compare-and-swap loops, so those reads cannot take a confirmation as they stand. That is a separate class, proposed as its own change.
+- **The result checks of a reused step.** The result store bound to an attempt checks the attempt's lease (`lease.read()`) before and after each guard and control read of a result, and the result access checks each result's producer and conversation; one attempt opens the same few results about 100 times. With three reused steps that is about 3,180 of the attempt's 3,275 reads of conversations and runs. The bounded-read design (0.261.380) already shares the result access's reads within one synchronous read and checks live again before it returns; the result store's execution check is not part of that sharing yet. Sharing it within a bounded read, never across one, and keeping every check before a write live, is a separate change, measured with this benchmark against the read-amplification suite.
+- **Opening a retained result.** Each open also reads the result's analysis guard, its commit row, its manifest and its controls: 952 result item calls with three reused steps. That is a separate change (PR 2172).
 - **The planner's context build.** Its own Cosmos calls are few: 12 before this change and 9 after, in the benchmark. Run 21's telemetry records Cosmos and Blob calls only, not the model endpoint, search or the planner's memory retrieval, so the rest of its 8 to 20 seconds cannot be divided from the saved runs. From this version the gap decision's and the plan revision's logs carry the duration of each part of the build, and the next test run measures it.
