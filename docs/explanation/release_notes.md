@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.156)**
+
+#### New Features
+
+*   **Group Membership Field Static Guard**
+    *   Added an AST guard that detects direct reads and writes of stored group workspace membership fields outside the central membership module.
+    *   Preserved explicit, count-checked exceptions for public workspace documents and unrelated non-membership uses of the same field names.
+    *   (Ref: `functions_workspace_membership.py`, `functions_group_membership.py`, `test_workspace_membership_field_access.py`; Refs #2156)
+
 ### **(v1.0.155)**
 
 #### New Features

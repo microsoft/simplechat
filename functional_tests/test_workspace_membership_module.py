@@ -3,7 +3,7 @@
 
 """
 Functional test for the workspace membership module.
-Version: 1.0.155
+Version: 1.0.156
 Implemented in: 1.0.148
 
 This test ensures that the membership module preserves the current group
@@ -144,6 +144,21 @@ def _legacy_member_entries(view):
             "email": view["owner"]["email"],
         })
     return entries
+
+
+def _legacy_transfer_target(view, user_id):
+    return next(
+        (
+            entry
+            for entry in view["users"]
+            if entry["userId"] == user_id
+        ),
+        None,
+    )
+
+
+def _legacy_transfer_has_previous_owner(view, user_id):
+    return any(entry["userId"] == user_id for entry in view["users"])
 
 
 def _legacy_remove_id(group, key, user_id):
@@ -753,6 +768,54 @@ def test_legacy_native_membership_reads_match_the_preserved_contract(
         view,
         "member-1",
     )
+
+
+@pytest.mark.parametrize(
+    ("users", "user_id"),
+    [
+        pytest.param(
+            [
+                {"userId": "member-1", "displayName": "First"},
+                {"userId": "member-1", "displayName": "Duplicate"},
+            ],
+            "member-1",
+            id="first-matching-entry",
+        ),
+        pytest.param(
+            [{"userId": "member-1"}],
+            "missing",
+            id="not-found",
+        ),
+        pytest.param([], "missing", id="empty-users"),
+        pytest.param(
+            [{}, {"userId": "member-1"}],
+            "member-1",
+            id="malformed-entry-preserves-key-error",
+        ),
+    ],
+)
+def test_stored_view_member_matches_transfer_expressions(
+    membership,
+    users,
+    user_id,
+):
+    view = {"users": users}
+
+    legacy_target = _classic_call_outcome(
+        lambda: _legacy_transfer_target(view, user_id)
+    )
+    module_target = _classic_call_outcome(
+        lambda: membership.stored_view_member(view, user_id)
+    )
+    legacy_contains = _classic_call_outcome(
+        lambda: _legacy_transfer_has_previous_owner(view, user_id)
+    )
+    module_contains = _classic_call_outcome(
+        lambda: membership.stored_view_member(view, user_id) is not None
+    )
+
+    assert module_target == legacy_target
+    assert module_contains == legacy_contains
 
 
 def _assert_in_place_mutation(legacy, module, group, legacy_change, module_change):
