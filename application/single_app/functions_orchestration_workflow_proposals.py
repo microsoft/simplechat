@@ -34,9 +34,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from azure.cosmos import exceptions
 
-import functions_personal_workflows
 from functions_appinsights import log_event, workflow_log_context
 from functions_m365_workflow_binding import M365_WAITING_STATES, workflow_saved_by_run_as
 from functions_orchestration_registry import CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE
@@ -49,6 +47,20 @@ from functions_orchestration_runs import (
     update_workflow_proposal_decision,
 )
 from functions_orchestration_schema import is_legacy_plan
+# The decision states, the stale-claim rule, the workflow read and the replace write are shared with
+# the proposal step, which cannot import this module (from 1.0.179).
+from functions_orchestration_workflow_proposal_decisions import (
+    DECISION_CREATED,
+    DECISION_CREATING,
+    DECISION_DENIED,
+    DECISION_REPLACED,
+    PROPOSAL_CLAIM_SECONDS,
+    RELATION_REQUIRED_STATES,
+    REPLACEABLE_STATES,
+    effective_proposal_decision as _effective_decision,
+    read_proposal_workflow as _read_workflow,
+    replace_conversation_proposal,
+)
 from functions_orchestration_workflow_context import (
     WORKFLOW_REASON_DISABLED,
     WORKFLOW_REASON_ROLE_REQUIRED,
@@ -71,18 +83,10 @@ from functions_workflow_drafts import (
     create_personal_workflow_from_payload,
     dry_run_personal_workflow,
     dry_run_workflow_blueprint,
-    orchestration_workflow_id,
 )
 
 
 _LOG_PREFIX = '[ORCHESTRATION_WORKFLOW_PROPOSALS]'
-
-# A claim older than this no longer blocks another accept: its request stopped before finishing.
-PROPOSAL_CLAIM_SECONDS = 120
-
-DECISION_CREATING = 'creating'
-DECISION_CREATED = 'created'
-DECISION_DENIED = 'denied'
 
 MODE_PAUSED = 'paused'
 MODE_ENABLED = 'enabled'
@@ -96,9 +100,10 @@ STATE_DENIED = 'denied'
 STATE_DELETED = 'deleted'
 STATE_EXPIRED = 'expired'
 STATE_UNAVAILABLE = 'unavailable'
+STATE_REPLACED = 'replaced'
 PROPOSAL_STATES = (
     STATE_PENDING, STATE_CREATING, STATE_CREATED_ENABLED, STATE_CREATED_PAUSED, STATE_DENIED,
-    STATE_DELETED, STATE_EXPIRED, STATE_UNAVAILABLE,
+    STATE_DELETED, STATE_EXPIRED, STATE_UNAVAILABLE, STATE_REPLACED,
 )
 
 REASON_CONTENT_REVIEW = 'content_review'
@@ -132,6 +137,7 @@ ERROR_MESSAGES = {
     'proposal_unavailable': 'This workflow proposal is no longer available.',
     'proposal_expired': 'This workflow proposal has expired. Ask again for a new one.',
     'proposal_denied': 'This workflow proposal was denied.',
+    'proposal_replaced': 'A newer proposal in this conversation replaced this one.',
     'proposal_accepted': 'This workflow proposal was already accepted.',
     'proposal_busy': 'This workflow proposal is being updated. Try again in a moment.',
     'workflow_deleted': 'The workflow from this proposal was deleted. Choose Create again to create it again.',
@@ -148,6 +154,7 @@ _ERROR_STATUS = {
     'proposal_unavailable': 409,
     'proposal_expired': 409,
     'proposal_denied': 409,
+    'proposal_replaced': 409,
     'proposal_accepted': 409,
     'proposal_busy': 409,
     'workflow_deleted': 409,
@@ -445,40 +452,6 @@ def _is_handoff_id(run, value):
 # State
 # ---------------------------------------------------------------------------
 
-def _read_workflow(user_id, proposal_id):
-    """The workflow this proposal created, if it still exists; a storage failure raises."""
-    workflow_id = orchestration_workflow_id(user_id, proposal_id)
-    try:
-        record = functions_personal_workflows.cosmos_personal_workflows_container.read_item(
-            item=workflow_id, partition_key=user_id,
-        )
-    except exceptions.CosmosResourceNotFoundError:
-        return None
-    origin = record.get('origin') if isinstance(record, dict) and isinstance(record.get('origin'), dict) else {}
-    if (
-        not isinstance(record, dict) or record.get('id') != workflow_id or record.get('user_id') != user_id
-        or origin.get('proposal_id') != proposal_id or record.get('deleting') or record.get('status') == 'deleting'
-        # A one-time hand-off workflow is never a proposal's workflow.
-        or origin.get('one_time') is True
-    ):
-        return None
-    return record
-
-
-def _effective_decision(decision, now):
-    """The decision that holds now: a claim that went stale gives way to the one it replaced."""
-    if not isinstance(decision, dict):
-        return None
-    state = decision.get('state')
-    if state == DECISION_CREATING:
-        claimed_at = _parse_time(decision.get('claimed_at'))
-        if claimed_at is not None and abs((now - claimed_at).total_seconds()) < PROPOSAL_CLAIM_SECONDS:
-            return decision
-        previous = decision.get('previous')
-        return previous if isinstance(previous, dict) and previous.get('state') == DECISION_CREATED else None
-    return decision if state in (DECISION_CREATED, DECISION_DENIED) else None
-
-
 def _expired(sidecar, now):
     expires_at = _parse_time(sidecar.get('expires_at'))
     return expires_at is None or now >= expires_at
@@ -515,6 +488,8 @@ def _assess(proposal, *, blocked_reason, removed, user_id, now):
     decided = (decision or {}).get('state')
     if decided == DECISION_DENIED:
         return _Assessment(STATE_DENIED, None, None, decision, expired, False)
+    if decided == DECISION_REPLACED:
+        return _Assessment(STATE_REPLACED, None, None, decision, expired, False)
     if decided == DECISION_CREATING:
         return _Assessment(STATE_CREATING, None, None, decision, expired, False)
     if decided == DECISION_CREATED:
@@ -677,6 +652,8 @@ def _refuse_decided(decision, *, create_again=False):
     state = (decision or {}).get('state')
     if state == DECISION_DENIED:
         raise ProposalError('proposal_denied')
+    if state == DECISION_REPLACED:
+        raise ProposalError('proposal_replaced')
     if state == DECISION_CREATING:
         raise ProposalError('proposal_busy')
     if state == DECISION_CREATED and not create_again:
@@ -868,7 +845,7 @@ def accept_proposal(run, conversation, proposal_id, body, *, identity, settings,
         state = (current or {}).get('state')
         if state == DECISION_CREATED and not create_again:
             raise _AlreadyCreated()
-        if state in (DECISION_DENIED, DECISION_CREATING):
+        if state in (DECISION_DENIED, DECISION_CREATING, DECISION_REPLACED):
             _refuse_decided(current)
         return {
             'state': DECISION_CREATING,
@@ -948,6 +925,8 @@ def deny_proposal(run, conversation, proposal_id, body, *, identity, settings):
         raise ProposalError('proposal_accepted')
     if state == DECISION_CREATING:
         raise ProposalError('proposal_busy')
+    if state == DECISION_REPLACED:
+        raise ProposalError('proposal_replaced')
     if _expired(proposal.sidecar, now):
         raise ProposalError('proposal_expired')
 
@@ -960,6 +939,8 @@ def deny_proposal(run, conversation, proposal_id, body, *, identity, settings):
             raise ProposalError('proposal_accepted')
         if current_state == DECISION_CREATING:
             raise ProposalError('proposal_busy')
+        if current_state == DECISION_REPLACED:
+            raise ProposalError('proposal_replaced')
         return {'state': DECISION_DENIED, 'denied_at': _iso(now)}
 
     try:
@@ -1000,16 +981,97 @@ def proposal_draft(run, conversation, proposal_id, *, identity, settings, respon
     return 200, {'proposal_id': proposal.proposal_id, 'workflow': workflow, 'url_access_note': URL_ACCESS_NOTE}
 
 
+# ---------------------------------------------------------------------------
+# This conversation's proposals, for the planner of a later turn (from 1.0.179)
+# ---------------------------------------------------------------------------
+
+# How many of the conversation's latest proposals the planner is told about.
+CONVERSATION_PROPOSALS_MAX = 3
+
+
+def conversation_proposal_facts(runs, *, user_id, turn_id, response_removed=None, now=None):
+    """The latest proposals made in this conversation's earlier turns: ``{'entries', 'handles'}``.
+
+    ``runs`` are the conversation's run records, newest last. A run of the current ``turn_id`` is
+    left out, so a retry is never asked how it relates to its own proposal. Each proposal is
+    verified as the card verifies it and assessed with the card's own states, and one whose run's
+    response was removed by content review (``response_removed(run)``) is left out. At most
+    ``CONVERSATION_PROPOSALS_MAX``, newest first.
+
+    ``entries`` is what the planner sees: a handle, the name, the state, the turn, the trigger and
+    the task count; the newest open or accepted one also carries its blueprint as proposed, so a
+    follow-up can change one part and keep the rest. ``handles`` maps each handle to the
+    producing run and proposal id, server-side only. A proposal that cannot be read is skipped.
+    """
+    from functions_orchestration_workflow_context import workflow_handle
+
+    now = now or _now()
+    found, seen = [], set()
+    for run in reversed([run for run in runs or () if isinstance(run, dict)]):
+        if len(found) >= CONVERSATION_PROPOSALS_MAX:
+            break
+        if not run.get('id') or run.get('turn_id') == turn_id or is_legacy_plan(run.get('plan')):
+            continue
+        try:
+            proposals = _resolve_proposals(run, user_id)
+            if proposals and callable(response_removed) and response_removed(run):
+                continue
+        except Exception as exc:
+            _log(
+                'An earlier workflow proposal could not be read for planning.', logging.WARNING,
+                run_id=run.get('id'), conversation_id=run.get('conversation_id'), error_type=type(exc).__name__,
+            )
+            continue
+        for proposal in proposals:
+            if proposal.proposal_id not in seen and proposal.blueprint_ok:
+                seen.add(proposal.proposal_id)
+                found.append((run, proposal))
+    entries, handles, taken, detailed = [], {}, set(), False
+    for run, proposal in found[:CONVERSATION_PROPOSALS_MAX]:
+        try:
+            assessment = _assess(proposal, blocked_reason=None, removed=False, user_id=user_id, now=now)
+        except Exception as exc:
+            _log(
+                'An earlier workflow proposal could not be assessed for planning.', logging.WARNING,
+                run_id=run.get('id'), conversation_id=run.get('conversation_id'), error_type=type(exc).__name__,
+            )
+            continue
+        blueprint = proposal.blueprint
+        name = blueprint.get('name') if isinstance(blueprint.get('name'), str) else 'Workflow'
+        handle = workflow_handle('proposals', proposal.proposal_id, name, taken)
+        entry = {
+            'handle': handle,
+            'name': name,
+            'state': assessment.state,
+            'turn_index': run.get('turn_index'),
+            'trigger': deepcopy(blueprint.get('trigger')),
+            'task_count': len(blueprint.get('tasks') or ()),
+        }
+        if not detailed and assessment.state in RELATION_REQUIRED_STATES:
+            entry['blueprint'] = deepcopy(blueprint)
+            detailed = True
+        entries.append(entry)
+        handles[handle] = {
+            'run_id': proposal.producer.get('id'), 'proposal_id': proposal.proposal_id, 'state': assessment.state,
+        }
+    return {'entries': entries, 'handles': handles}
+
+
 __all__ = [
     'ACCEPT_MODES',
+    'CONVERSATION_PROPOSALS_MAX',
+    'RELATION_REQUIRED_STATES',
+    'REPLACEABLE_STATES',
     'PROPOSAL_CLAIM_SECONDS',
     'PROPOSAL_STATES',
     'ProposalError',
     'SERVICE_UNAVAILABLE_CODE',
     'URL_ACCESS_NOTE',
     'accept_proposal',
+    'conversation_proposal_facts',
     'deny_proposal',
     'error_payload',
     'proposal_draft',
     'proposal_status',
+    'replace_conversation_proposal',
 ]

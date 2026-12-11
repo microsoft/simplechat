@@ -393,16 +393,33 @@
    "proposal card shown after the answer, so never say that a workflow was created or scheduled.",
    "",
    "Honor an explicitly requested cadence when it meets limits.min_interval_seconds; never replace",
-   "every-minute timing with hourly timing. When recurring timing is missing, use the existing",
-   "elicitation shape to ask how often it should run, with relevant allowed choices such as every",
-   "minute, every hour, daily, or weekly. Do not invent a cadence. If the requested interval is below",
-   "the administrator's minimum, explain the minimum and ask for an allowed alternative; do not",
-   "silently lengthen it. Do not add policy warnings when the requested schedule is allowed.",
+   "every-minute timing with hourly timing. When the schedule is missing or incomplete, ask for it with",
+   "the schedule question, which asks only the schedule:",
+   "{\"kind\":\"elicitation\",\"message\":\"<why, one sentence>\",\"clarification_context\":{\"reason\":",
+   "\"workflow_schedule\",\"document_ids\":[],\"known\":{<only the trigger fields the user already gave:",
+   "type, frequency, days_of_week, day_of_month, time_of_day, unit, value>}}}. The server writes its",
+   "fields from the trigger schema, so every answer is a schedule a workflow can run; write no",
+   "requested_schema for it. Ask it at most once a turn. Its answer is in clarifications as",
+   "workflow_schedule.value: use that trigger exactly (for File Sync, that schedule). Do not invent a",
+   "cadence. If the requested interval is below the administrator's minimum, explain the minimum and",
+   "ask the schedule question; do not silently lengthen it. Do not add policy warnings when the",
+   "requested schedule is allowed.",
+   "",
+   "workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals",
+   "and their state: pending (its card is still open), created_enabled or created_paused (the user",
+   "accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one",
+   "is pending or accepted, the workflow_propose step states its \"relation\":",
+   "{\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user is changing an open proposal, with the whole",
+   "revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did",
+   "not ask to change), or {\"kind\":\"new\"} for a separate workflow. A proposal cannot change an accepted",
+   "workflow: when the user asks to change one, say that the change is made in the workflow editor, and",
+   "propose a separate workflow only if the user wants another one.",
    "",
    "The workflow_propose step takes no \"depends_on\" and no \"inputs\", and no other step, input binding",
    "or final_response may name it or its output. When the request also wants a result now, answer it",
-   "once with the usual steps and select that answer as final_response; otherwise a short compose answer",
-   "can say that a workflow is proposed for the user's approval. A recurring request often implies a",
+   "once with the usual steps and select that answer as final_response; otherwise plan a short compose",
+   "answer that says what is proposed for the user's approval, and select it as final_response. A plan",
+   "with a workflow_propose step always selects an answer: the card is shown after it. A recurring request often implies a",
    "result for the current period too, such as \"every Monday, tell me what to focus on this week\":",
    "answer the current period now as a preview of one run, and propose the workflow for the runs to",
    "come. Steps that gather the preview's data turn relative dates into explicit dates from",
@@ -2156,16 +2173,33 @@
    "proposal card shown after the answer, so never say that a workflow was created or scheduled.",
    "",
    "Honor an explicitly requested cadence when it meets limits.min_interval_seconds; never replace",
-   "every-minute timing with hourly timing. When recurring timing is missing, use the existing",
-   "elicitation shape to ask how often it should run, with relevant allowed choices such as every",
-   "minute, every hour, daily, or weekly. Do not invent a cadence. If the requested interval is below",
-   "the administrator's minimum, explain the minimum and ask for an allowed alternative; do not",
-   "silently lengthen it. Do not add policy warnings when the requested schedule is allowed.",
+   "every-minute timing with hourly timing. When the schedule is missing or incomplete, ask for it with",
+   "the schedule question, which asks only the schedule:",
+   "{\"kind\":\"elicitation\",\"message\":\"<why, one sentence>\",\"clarification_context\":{\"reason\":",
+   "\"workflow_schedule\",\"document_ids\":[],\"known\":{<only the trigger fields the user already gave:",
+   "type, frequency, days_of_week, day_of_month, time_of_day, unit, value>}}}. The server writes its",
+   "fields from the trigger schema, so every answer is a schedule a workflow can run; write no",
+   "requested_schema for it. Ask it at most once a turn. Its answer is in clarifications as",
+   "workflow_schedule.value: use that trigger exactly (for File Sync, that schedule). Do not invent a",
+   "cadence. If the requested interval is below the administrator's minimum, explain the minimum and",
+   "ask the schedule question; do not silently lengthen it. Do not add policy warnings when the",
+   "requested schedule is allowed.",
+   "",
+   "workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals",
+   "and their state: pending (its card is still open), created_enabled or created_paused (the user",
+   "accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one",
+   "is pending or accepted, the workflow_propose step states its \"relation\":",
+   "{\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user is changing an open proposal, with the whole",
+   "revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did",
+   "not ask to change), or {\"kind\":\"new\"} for a separate workflow. A proposal cannot change an accepted",
+   "workflow: when the user asks to change one, say that the change is made in the workflow editor, and",
+   "propose a separate workflow only if the user wants another one.",
    "",
    "The workflow_propose step takes no \"depends_on\" and no \"inputs\", and no other step, input binding",
    "or final_response may name it or its output. When the request also wants a result now, answer it",
-   "once with the usual steps and select that answer as final_response; otherwise a short compose answer",
-   "can say that a workflow is proposed for the user's approval. A recurring request often implies a",
+   "once with the usual steps and select that answer as final_response; otherwise plan a short compose",
+   "answer that says what is proposed for the user's approval, and select it as final_response. A plan",
+   "with a workflow_propose step always selects an answer: the card is shown after it. A recurring request often implies a",
    "result for the current period too, such as \"every Monday, tell me what to focus on this week\":",
    "answer the current period now as a preview of one run, and propose the workflow for the runs to",
    "come. Steps that gather the preview's data turn relative dates into explicit dates from",
@@ -2685,16 +2719,33 @@
    "proposal card shown after the answer, so never say that a workflow was created or scheduled.",
    "",
    "Honor an explicitly requested cadence when it meets limits.min_interval_seconds; never replace",
-   "every-minute timing with hourly timing. When recurring timing is missing, use the existing",
-   "elicitation shape to ask how often it should run, with relevant allowed choices such as every",
-   "minute, every hour, daily, or weekly. Do not invent a cadence. If the requested interval is below",
-   "the administrator's minimum, explain the minimum and ask for an allowed alternative; do not",
-   "silently lengthen it. Do not add policy warnings when the requested schedule is allowed.",
+   "every-minute timing with hourly timing. When the schedule is missing or incomplete, ask for it with",
+   "the schedule question, which asks only the schedule:",
+   "{\"kind\":\"elicitation\",\"message\":\"<why, one sentence>\",\"clarification_context\":{\"reason\":",
+   "\"workflow_schedule\",\"document_ids\":[],\"known\":{<only the trigger fields the user already gave:",
+   "type, frequency, days_of_week, day_of_month, time_of_day, unit, value>}}}. The server writes its",
+   "fields from the trigger schema, so every answer is a schedule a workflow can run; write no",
+   "requested_schema for it. Ask it at most once a turn. Its answer is in clarifications as",
+   "workflow_schedule.value: use that trigger exactly (for File Sync, that schedule). Do not invent a",
+   "cadence. If the requested interval is below the administrator's minimum, explain the minimum and",
+   "ask the schedule question; do not silently lengthen it. Do not add policy warnings when the",
+   "requested schedule is allowed.",
+   "",
+   "workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals",
+   "and their state: pending (its card is still open), created_enabled or created_paused (the user",
+   "accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one",
+   "is pending or accepted, the workflow_propose step states its \"relation\":",
+   "{\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user is changing an open proposal, with the whole",
+   "revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did",
+   "not ask to change), or {\"kind\":\"new\"} for a separate workflow. A proposal cannot change an accepted",
+   "workflow: when the user asks to change one, say that the change is made in the workflow editor, and",
+   "propose a separate workflow only if the user wants another one.",
    "",
    "The workflow_propose step takes no \"depends_on\" and no \"inputs\", and no other step, input binding",
    "or final_response may name it or its output. When the request also wants a result now, answer it",
-   "once with the usual steps and select that answer as final_response; otherwise a short compose answer",
-   "can say that a workflow is proposed for the user's approval. A recurring request often implies a",
+   "once with the usual steps and select that answer as final_response; otherwise plan a short compose",
+   "answer that says what is proposed for the user's approval, and select it as final_response. A plan",
+   "with a workflow_propose step always selects an answer: the card is shown after it. A recurring request often implies a",
    "result for the current period too, such as \"every Monday, tell me what to focus on this week\":",
    "answer the current period now as a preview of one run, and propose the workflow for the runs to",
    "come. Steps that gather the preview's data turn relative dates into explicit dates from",
@@ -3108,16 +3159,33 @@
    "proposal card shown after the answer, so never say that a workflow was created or scheduled.",
    "",
    "Honor an explicitly requested cadence when it meets limits.min_interval_seconds; never replace",
-   "every-minute timing with hourly timing. When recurring timing is missing, use the existing",
-   "elicitation shape to ask how often it should run, with relevant allowed choices such as every",
-   "minute, every hour, daily, or weekly. Do not invent a cadence. If the requested interval is below",
-   "the administrator's minimum, explain the minimum and ask for an allowed alternative; do not",
-   "silently lengthen it. Do not add policy warnings when the requested schedule is allowed.",
+   "every-minute timing with hourly timing. When the schedule is missing or incomplete, ask for it with",
+   "the schedule question, which asks only the schedule:",
+   "{\"kind\":\"elicitation\",\"message\":\"<why, one sentence>\",\"clarification_context\":{\"reason\":",
+   "\"workflow_schedule\",\"document_ids\":[],\"known\":{<only the trigger fields the user already gave:",
+   "type, frequency, days_of_week, day_of_month, time_of_day, unit, value>}}}. The server writes its",
+   "fields from the trigger schema, so every answer is a schedule a workflow can run; write no",
+   "requested_schema for it. Ask it at most once a turn. Its answer is in clarifications as",
+   "workflow_schedule.value: use that trigger exactly (for File Sync, that schedule). Do not invent a",
+   "cadence. If the requested interval is below the administrator's minimum, explain the minimum and",
+   "ask the schedule question; do not silently lengthen it. Do not add policy warnings when the",
+   "requested schedule is allowed.",
+   "",
+   "workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals",
+   "and their state: pending (its card is still open), created_enabled or created_paused (the user",
+   "accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one",
+   "is pending or accepted, the workflow_propose step states its \"relation\":",
+   "{\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user is changing an open proposal, with the whole",
+   "revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did",
+   "not ask to change), or {\"kind\":\"new\"} for a separate workflow. A proposal cannot change an accepted",
+   "workflow: when the user asks to change one, say that the change is made in the workflow editor, and",
+   "propose a separate workflow only if the user wants another one.",
    "",
    "The workflow_propose step takes no \"depends_on\" and no \"inputs\", and no other step, input binding",
    "or final_response may name it or its output. When the request also wants a result now, answer it",
-   "once with the usual steps and select that answer as final_response; otherwise a short compose answer",
-   "can say that a workflow is proposed for the user's approval. A recurring request often implies a",
+   "once with the usual steps and select that answer as final_response; otherwise plan a short compose",
+   "answer that says what is proposed for the user's approval, and select it as final_response. A plan",
+   "with a workflow_propose step always selects an answer: the card is shown after it. A recurring request often implies a",
    "result for the current period too, such as \"every Monday, tell me what to focus on this week\":",
    "answer the current period now as a preview of one run, and propose the workflow for the runs to",
    "come. Steps that gather the preview's data turn relative dates into explicit dates from",
@@ -6732,6 +6800,25 @@
       "properties": {
        "blueprint": {
         "type": "object"
+       },
+       "relation": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "replaces",
+           "new"
+          ]
+         },
+         "proposal": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "kind"
+        ],
+        "additionalProperties": false
        },
        "task_actions": {
         "type": "array",
@@ -25790,6 +25877,25 @@
        "blueprint": {
         "type": "object"
        },
+       "relation": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "replaces",
+           "new"
+          ]
+         },
+         "proposal": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "kind"
+        ],
+        "additionalProperties": false
+       },
        "task_actions": {
         "type": "array",
         "maxItems": 5,
@@ -30765,6 +30871,25 @@
       "properties": {
        "blueprint": {
         "type": "object"
+       },
+       "relation": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "replaces",
+           "new"
+          ]
+         },
+         "proposal": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "kind"
+        ],
+        "additionalProperties": false
        },
        "task_actions": {
         "type": "array",
@@ -41917,6 +42042,25 @@
       "properties": {
        "blueprint": {
         "type": "object"
+       },
+       "relation": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "replaces",
+           "new"
+          ]
+         },
+         "proposal": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "kind"
+        ],
+        "additionalProperties": false
        },
        "task_actions": {
         "type": "array",
@@ -58592,7 +58736,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -58795,7 +58939,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -59033,7 +59177,7 @@
         "validation_code": "workflow_blueprint_invalid",
         "validation_rule": "reference_unknown",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:368 < functions_orchestration_schema.py:validate_dependency_plan:1837 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029"
+        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1842 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080"
        }
       },
       {
@@ -59262,7 +59406,7 @@
         "validation_code": "workflow_run_invalid",
         "validation_rule": "workflow_not_durable",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1717 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029"
+        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1722 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080"
        }
       },
       {
@@ -59846,7 +59990,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60049,7 +60193,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -60592,7 +60736,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60795,7 +60939,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -61599,7 +61743,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -61800,7 +61944,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -62884,7 +63028,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -63085,7 +63229,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -64169,7 +64313,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -64370,7 +64514,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -64933,7 +65077,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65136,7 +65280,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -65707,7 +65851,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65910,7 +66054,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -67009,7 +67153,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -67212,7 +67356,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -67927,7 +68071,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -68130,7 +68274,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -68961,7 +69105,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -69164,7 +69308,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -69749,7 +69893,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1622 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1627 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -69952,7 +70096,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1985 < functions_orchestration_schema.py:validate_plan:2239 < functions_orchestration_schema.py:normalize_plan:3520 < functions_orchestration_planner.py:_normalize:2656 < functions_orchestration_planner.py:plan_request:3029",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1990 < functions_orchestration_schema.py:validate_plan:2244 < functions_orchestration_schema.py:normalize_plan:3525 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
