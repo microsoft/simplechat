@@ -360,6 +360,15 @@ the one native `relate` producer's records, lineage and coverage. At runtime the
 retained evidence is rechecked before composition; old saved plans without this
 optional argument keep their existing contract.
 
+From 1.0.171 the plan rules read the requirement's sources the way the run time
+does. A result an earlier turn kept counts as a source: an earlier calculation's
+records, lineage and coverage, an earlier preparation and earlier complete
+records satisfy the requirement, so a follow-up can export what was already
+calculated without calculating it again. A composed earlier answer is still its
+text, not the tables behind it. A refusal lists the earlier results that hold
+each named document (`earlier_results_holding_named_documents`). See
+`docs/explanation/fixes/EARLIER_RESULTS_AS_SOURCES_FIX.md`.
+
 The requirement is admitted from the server-resolved source kind, not only from
 the producer capability ID. A `document_search` step that reads selected CSV or
 Excel sources must therefore declare the purpose too. `overview` can prepare

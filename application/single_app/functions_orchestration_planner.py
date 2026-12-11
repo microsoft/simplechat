@@ -88,6 +88,7 @@ from functions_orchestration_schema import (
     derive_plan_defaults,
     effective_plan_step_limit,
     effective_plan_document_ids,
+    retained_result_producers,
     normalize_elicitation,
     normalize_plan,
     plan_document_ids,
@@ -2236,16 +2237,7 @@ def plan_request(
         for alias, value in result_documents.items() if isinstance(value, list)
     } if isinstance(result_documents, dict) else {}
     # What produced each offered result, for the plan rules that ask what an input is.
-    result_producers = {
-        alias: {
-            'capability_id': (result_details.get(alias) or {}).get('produced_by'),
-            'native_section': (result_details.get(alias) or {}).get('native_section'),
-            'output_name': (result_details.get(alias) or {}).get('output_name'),
-            'complete': reference.completeness.status == 'complete',
-        }
-        for alias, reference in (existing_results or {}).items()
-        if isinstance(result_details.get(alias), dict)
-    }
+    result_producers = retained_result_producers(existing_results, result_details)
     context['composition_profiles'] = composition_profiles or {}
     # What this caller's plan can deliver, from the same resolution the planner is shown.
     deliverable_truth = build_deliverable_availability(
@@ -2602,7 +2594,9 @@ def plan_request(
         ]
 
     def _normalize(raw, capability_ids, availability, selected_image, **options):
-        raw, derived = derive_plan_defaults(raw)
+        raw, derived = derive_plan_defaults(
+            raw, result_producers=result_producers, result_documents=result_documents,
+        )
         if derived:
             log_event('[ORCHESTRATION_PLANNER] Server-derived plan fields applied.', extra={
                 **correlation, 'stage': 'plan_defaults', 'attempt': attempt,
