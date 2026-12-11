@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.175)**
+
+#### Bug Fixes
+
+*   **A Step Failure No Longer Offers Retry While the Server Gathers Again**
+    *   In test run 22 ten first attempts ended because their answer said part of the request was not in what was gathered, and the server then gathered again by itself. The step failure still ended "Retry delivers the answer as it stands", against the 1.0.88 rule that what the person can do is said only in the reply, shown only when no attempt follows.
+    *   That sentence, and "Retry runs the steps that make it again" for a chart or diagram that was not delivered, moved from the step failures to `FAILURE_NEXT_STEPS`. A reply of an attempt that ends the turn says the same as before.
+    *   A page watching the turn showed the first attempt's "I couldn't finish all of this request..." reply until the next attempt's answer replaced it. A held attempt's reply is now not shown while the next attempt is prepared, and is shown if no attempt follows.
+    *   (Ref: `functions_orchestration_schema.py`, `orchestrationController.ts` `holdFailedAttempt`, `GATHER_AGAIN_FAILURE_WORDING_FIX.md`, `test_orchestration_gather_again_failure_wording.py`, `test_v2_orchestration_held_attempt_reply.mjs`)
+
 ### **(v1.0.170)**
 
 #### New Features
