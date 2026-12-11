@@ -897,6 +897,7 @@ _NUMERIC_VALUE_KINDS = ("number", "numeric_text", "comma_decimal_text")
 
 def _column_values(
     value_kinds, two_readings, text_values, long_text, point_only=None, date_ranges=None, date_formats=None,
+    *, long_text_values=None, long_text_cut=None,
 ):
     """What each column's cells hold, and the distinct text values a column holds.
 
@@ -911,8 +912,20 @@ def _column_values(
     most TABULAR_COLUMN_TEXT_VALUES_MAX distinct values per column, values no longer than
     TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH characters, and TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES
     for one table. ``withdraw_text_column_listings`` reports the fourth, the preparation's size.
+
+    Text longer than TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH is listed too from 1.0.176, under
+    ``long_text_values``, after every list of shorter values and from the table budget they
+    left, a column whole or not at all. Until then it was only counted
+    (``text_longer_than_listed``), and in run 22 a calculation author was given a rule written
+    in one long cell of each of nine files only as "1 value too long to list", said so, and
+    declared every classification the question asked for a rule the sources do not define
+    (TRE-10 t2). A column whose long values are not listed says why in
+    ``long_text_values_not_listed`` with the same closed reasons, and keeps its count. A
+    context column lists none: its cells are given whole in ``context_columns``.
     """
-    described, pending = [], []
+    long_text_values = long_text_values or {}
+    long_text_cut = long_text_cut or {}
+    described, pending, pending_long = [], [], []
     for column, kinds in value_kinds.items():
         entry = {"column": column, **{kind: count for kind, count in kinds.items() if count}}
         # How every program reads this column, decided from all of its cells: the same
@@ -942,6 +955,11 @@ def _column_values(
             listed = text_values[column]
             if long_text[column]:
                 entry["text_longer_than_listed"] = long_text[column]
+                long_listed = long_text_values.get(column)
+                if column in long_text_cut:
+                    entry["long_text_values_not_listed"] = long_text_cut[column]
+                elif long_listed:
+                    pending_long.append((entry, long_listed))
             if listed is None:
                 entry["text_values_not_listed"] = _MORE_THAN_LISTED
             elif listed:
@@ -960,6 +978,20 @@ def _column_values(
         else:
             remaining -= size
             entry["text_values"] = values
+    # Long values from what the shorter lists left, in column order (from 1.0.176). A column
+    # whose long values are listed no longer counts them apart: the list holds them.
+    for entry, listed in pending_long:
+        values = [
+            {"value": value, "count": count}
+            for value, count in sorted(listed.items(), key=lambda item: (-item[1], item[0]))
+        ]
+        size = len(json.dumps(values, ensure_ascii=False).encode("utf-8"))
+        if size > remaining:
+            entry["long_text_values_not_listed"] = _TABLE_LIMIT
+        else:
+            remaining -= size
+            del entry["text_longer_than_listed"]
+            entry["long_text_values"] = values
     return described
 
 
@@ -973,7 +1005,27 @@ def withdraw_text_column_listings(datasets, total, limit, measure):
     The text values of a column of text alone are listed from 1.0.88. A preparation that fit
     its size limit before they were listed still fits: only those lists give way, and each one
     says why (``preparation_limit``). A list is withdrawn only when that makes its entry smaller.
+
+    Lists of long text values (from 1.0.176) give way first, in any column, last first: a
+    preparation that fit its limit before they were listed keeps everything it had.
     """
+    long_listed = [
+        entry for dataset in datasets for entry in (dataset.get("column_values") or ())
+        if isinstance(entry, dict) and "long_text_values" in entry
+    ]
+    for entry in reversed(long_listed):
+        if total <= limit:
+            break
+        withdrawn = {key: value for key, value in entry.items() if key != "long_text_values"}
+        withdrawn["text_longer_than_listed"] = sum(
+            item.get("count", 0) for item in entry["long_text_values"] if isinstance(item, dict)
+        )
+        withdrawn["long_text_values_not_listed"] = _PREPARATION_LIMIT
+        before, after = measure(entry), measure(withdrawn)
+        if after < before:
+            entry.clear()
+            entry.update(withdrawn)
+            total += after - before
     listed = [
         entry for dataset in datasets for entry in (dataset.get("column_values") or ())
         if isinstance(entry, dict) and "text_values" in entry
@@ -1044,6 +1096,14 @@ def prepare_tabular_source_context(
         # column has more distinct text values than can be listed.
         text_values = {column: {} for column in columns}
         long_text = dict.fromkeys(columns, 0)
+        # The distinct text longer than TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH (from 1.0.176), kept
+        # within the same count and the table's byte budget while reading: None once a column
+        # passes either, with the reason in ``long_text_cut``. A context column's cells are
+        # given whole in ``context_columns``, so none is kept for it.
+        context_set = set(context_columns)
+        long_text_values = {column: (None if column in context_set else {}) for column in columns}
+        long_text_bytes = dict.fromkeys(columns, 0)
+        long_text_cut = {}
         profile_names = [profile["name"] for profile in key_profiles]
         if len(profile_names) != len(set(profile_names)):
             raise TabularMergeError(
@@ -1080,6 +1140,19 @@ def prepare_tabular_source_context(
                     listed = text_values[column]
                     if len(text) > TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH:
                         long_text[column] += 1
+                        kept = long_text_values[column]
+                        if kept is not None:
+                            if text not in kept:
+                                long_text_bytes[column] += len(json.dumps(
+                                    {"value": text, "count": 1}, ensure_ascii=False,
+                                ).encode("utf-8")) + 2
+                            kept[text] = kept.get(text, 0) + 1
+                            if len(kept) > TABULAR_COLUMN_TEXT_VALUES_MAX:
+                                long_text_values[column] = None
+                                long_text_cut[column] = _MORE_THAN_LISTED
+                            elif long_text_bytes[column] > TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES:
+                                long_text_values[column] = None
+                                long_text_cut[column] = _TABLE_LIMIT
                     elif listed is not None:
                         listed[text] = listed.get(text, 0) + 1
                         if len(listed) > TABULAR_COLUMN_TEXT_VALUES_MAX:
@@ -1176,7 +1249,7 @@ def prepare_tabular_source_context(
                 value_kinds, two_readings, text_values, long_text, point_only, date_ranges, {
                     column: candidates.formats()
                     for column, candidates in date_candidates.items() if candidates is not None
-                },
+                }, long_text_values=long_text_values, long_text_cut=long_text_cut,
             ),
         }
         def encoded_size(value):

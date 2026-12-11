@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.176)**
+
+#### Bug Fixes
+
+*   **A Retry Keeps the Calculation, and Long Rule Text Reaches Its Author**
+    *   In run 22 (TRE-10), after a calculation failed, the planner's revision dropped the calculation step and lowered the answer to an overview of the prepared rows, so the figures were the composing model's own. A plan that follows a failed attempt must now still require a calculation for every document the approved plan did. Otherwise it is refused `calculation_requirement_dropped`, and the planner is told which documents (`calculation_required_for`) before it writes. A calculation that keeps failing ends the turn failed at the round limit.
+    *   In the next turn, nine files wrote their rule in one cell of 535 to 814 characters. The preparation listed only values of 120 characters or fewer, so the calculation's author saw "1 value too long to list" and declared every classification undefined. Longer values are now listed apart (`long_text_values`), within the same count and table budget. They are the first to give way to the preparation's size limit, so a preparation that fit before keeps everything it had.
+    *   On TRE-10's real files, turn 2's preparation now carries all ten rules at 92,365 of 98,304 bytes (86,126 before), with nothing withdrawn. Turn 1's revision is refused on its saved plan.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_planner.py`, `functions_tabular_merge.py`, `test_orchestration_run22_retry_keeps_calculation.py`, `MULTI_FILE_TABULAR_CALCULATIONS.md`, `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`)
 ### **(v1.0.175)**
 
 #### Bug Fixes
