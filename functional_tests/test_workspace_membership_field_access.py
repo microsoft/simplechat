@@ -29,6 +29,12 @@ MEMBERSHIP_KEYS = {
     "documentManagers",
     "pendingUsers",
 }
+COSMOS_FIELD_MARKERS = (
+    "c.users",
+    "c.admins",
+    "c.documentManagers",
+    "c.pendingUsers",
+)
 ALLOWLIST = {
     (
         "admin_settings_fields.py",
@@ -67,6 +73,99 @@ ALLOWLIST = {
         "The users strings name dashboard entity categories, not workspace members.",
     ),
     (
+        "functions_chat_links.py",
+        "_normalize_record",
+    ): (
+        (
+            "{'id': reference, 'record_type': CHAT_LINK_RECORD_TYPE, "
+            "'schema_version': schema_version, 'created_by_user_id': creator_id, "
+            "'created_by_display_name': display_name or None, 'created_at': "
+            "iso_utc(created_at), 'expires_at': iso_utc(expires_at) if expires_at "
+            "else None, 'lifetime_days': lifetime_days, 'owner': owner, "
+            "'_reasoning_effort_bound': 'reasoning_effort' in record, **config}",
+        ),
+        "The unpacked owner field is chat-link record normalization, not a workspace write.",
+    ),
+    (
+        "functions_chat_links.py",
+        "_shared_projection",
+    ): (
+        (
+            '{\'reference\': record[\'id\'], \'path\': f"/l/{record[\'id\']}", '
+            "'created_at': record['created_at'], 'expires_at': "
+            "record['expires_at'], 'lifetime_days': record['lifetime_days'], "
+            "'owner': _owner_projection(record['owner']), 'audience': "
+            "record['audience'], 'created_by_display_name': "
+            "record.get('created_by_display_name'), 'reasoning_effort': "
+            "record['reasoning_effort'], **_document_summary(record)}",
+        ),
+        "The unpacked owner field is a chat-link response projection.",
+    ),
+    (
+        "functions_public_workspaces.py",
+        "build_public_workspace_public_summary",
+    ): (
+        (
+            "{'id': ws_doc.get('id', ''), 'name': ws_doc.get('name', ''), "
+            "'description': ws_doc.get('description', ''), 'owner': "
+            "{'displayName': owner.get('displayName', ''), 'email': "
+            "owner.get('email', '')}, 'status': ws_doc.get('status', 'active'), "
+            "'heroColor': normalize_workspace_hero_color(ws_doc.get('heroColor')), "
+            "**logo_metadata, 'userRole': None, 'isMember': False}",
+        ),
+        "The unpacked owner field is a public workspace response payload.",
+    ),
+    (
+        "functions_public_workspaces.py",
+        "build_public_workspace_member_payload",
+    ): (
+        (
+            "{'id': ws_doc.get('id', ''), 'name': ws_doc.get('name', ''), "
+            "'description': ws_doc.get('description', ''), 'owner': "
+            "{'displayName': owner.get('displayName', ''), 'email': "
+            "owner.get('email', '')}, 'status': ws_doc.get('status', 'active'), "
+            "'heroColor': normalize_workspace_hero_color(ws_doc.get('heroColor')), "
+            "**logo_metadata, 'userRole': role, 'isMember': bool(role), "
+            "'disable_file_downloads': bool(ws_doc.get('disable_file_downloads', False))}",
+        ),
+        "The unpacked owner field is a public workspace member response payload.",
+    ),
+    (
+        "route_backend_groups.py",
+        "register_route_backend_groups.api_list_groups",
+    ): (
+        (
+            "{'id': g['id'], 'name': g.get('name', 'Untitled Group'), "
+            "'description': g.get('description', ''), 'owner': {'displayName': "
+            "owner.get('displayName', ''), 'email': owner.get('email', '')}, "
+            "'heroColor': normalize_workspace_hero_color(g.get('heroColor'), "
+            "DEFAULT_WORKSPACE_HERO_COLOR), **logo_metadata, 'userRole': role, "
+            "'isActive': g['id'] == db_active_group_id, 'status': "
+            "g.get('status', 'active')}",
+        ),
+        "The unpacked owner field is a group-list response payload, not a write.",
+    ),
+    (
+        "route_backend_public_workspaces.py",
+        "register_route_backend_public_workspaces.api_list_public_workspaces",
+    ): (
+        (
+            "{'id': ws['id'], 'name': ws.get('name', ''), 'description': "
+            "ws.get('description', ''), 'owner': {'displayName': "
+            "owner.get('displayName', ''), 'email': owner.get('email', '')}, "
+            "'heroColor': normalize_workspace_hero_color(ws.get('heroColor'), "
+            "DEFAULT_WORKSPACE_HERO_COLOR), **logo_metadata, 'userRole': role, "
+            "'status': ws.get('status', 'active'), 'disable_file_downloads': "
+            "bool(ws.get('disable_file_downloads', False)), "
+            "'file_downloads_admin_enabled': "
+            "is_public_workspace_file_download_admin_enabled(app_settings, ws), "
+            "'file_downloads_enabled': "
+            "is_public_workspace_file_download_enabled(app_settings, ws), "
+            "'isActive': ws['id'] == active_id}",
+        ),
+        "The unpacked owner field is a public workspace list response payload.",
+    ),
+    (
         "functions_control_center_dashboard.py",
         "get_dashboard_summary",
     ): (
@@ -79,6 +178,16 @@ ALLOWLIST = {
     ): (
         ("summary.get('users')",),
         "The users key is a dashboard report summary, not a workspace document field.",
+    ),
+    (
+        "functions_control_center_public_workspaces.py",
+        "<module>",
+    ): (
+        (
+            "'c.id, c.name, c.description, c.owner, c.admins, "
+            "c.documentManagers, c.status, c.createdDate, c.metrics'",
+        ),
+        "The public workspace projection selects public membership fields.",
     ),
     (
         "functions_control_center_public_workspaces.py",
@@ -643,6 +752,10 @@ def _is_query_string(value):
     )
 
 
+def _has_cosmos_field_marker(value):
+    return any(marker in value for marker in COSMOS_FIELD_MARKERS)
+
+
 def _dict_literal(node, key):
     for dict_key, value in zip(node.keys, node.values):
         if (
@@ -670,6 +783,32 @@ def _is_patch_operation(node):
 
 
 def _is_owner_write(node):
+    if isinstance(node, ast.Call):
+        if (
+            isinstance(node.func, ast.Attribute)
+            and node.func.attr == "update"
+            and (
+                any(keyword.arg == "owner" for keyword in node.keywords)
+                or any(
+                    isinstance(argument, ast.Dict)
+                    and _dict_literal(argument, "owner") is not None
+                    for argument in node.args
+                )
+            )
+        ):
+            return True
+        if (
+            isinstance(node.func, ast.Name)
+            and node.func.id == "dict"
+            and any(keyword.arg == "owner" for keyword in node.keywords)
+        ):
+            return True
+    if (
+        isinstance(node, ast.Dict)
+        and any(key is None for key in node.keys)
+        and _dict_literal(node, "owner") is not None
+    ):
+        return True
     if (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
@@ -730,22 +869,26 @@ def _is_compare_operand(node, parents):
 
 
 def _is_workspace_membership_argument(node, parents):
-    current = node
-    while current is not None:
-        parent = parents.get(id(current))
-        if not isinstance(parent, ast.Call):
-            current = parent
-            continue
-        function = parent.func
-        if (
-            current in (*parent.args, *[keyword.value for keyword in parent.keywords])
-            and isinstance(function, ast.Attribute)
-            and isinstance(function.value, ast.Name)
-            and function.value.id == "workspace_membership"
-        ):
-            return True
-        current = parent
-    return False
+    parent = parents.get(id(node))
+    call = parent
+    direct_argument = (
+        isinstance(call, ast.Call)
+        and node in call.args
+    )
+    if (
+        isinstance(parent, ast.keyword)
+        and parent.value is node
+    ):
+        call = parents.get(id(parent))
+        direct_argument = isinstance(call, ast.Call)
+    if not isinstance(call, ast.Call) or not direct_argument:
+        return False
+    function = call.func
+    return (
+        isinstance(function, ast.Attribute)
+        and isinstance(function.value, ast.Name)
+        and function.value.id == "workspace_membership"
+    )
 
 
 def _is_unpacked_dict_key(node, parents):
@@ -768,6 +911,14 @@ def _is_plain_dict_key(node, parents):
 
 def _literal_hit_expression(node, parents):
     parent = parents.get(id(node))
+    if (
+        isinstance(parent, ast.Compare)
+        and any(
+            isinstance(operator, (ast.In, ast.NotIn))
+            for operator in parent.ops
+        )
+    ):
+        return parent
     if isinstance(parent, (ast.Subscript, ast.Call, ast.Dict, ast.JoinedStr)):
         return parent
     if isinstance(parent, (ast.Tuple, ast.List, ast.Set)):
@@ -791,7 +942,7 @@ def _membership_hit_expression(node, parents):
     ):
         return None
 
-    if _is_query_string(node.value):
+    if _is_query_string(node.value) or _has_cosmos_field_marker(node.value):
         parent = parents.get(id(node))
         return parent if isinstance(parent, ast.JoinedStr) else node
 
@@ -1097,6 +1248,97 @@ def test_scanner_reports_indirect_queries_patches_and_owner_writes():
     assert actual[6][2] == "users=[]"
     assert actual[7][2].startswith("{'op': 'replace'")
     assert actual[8][2] == "document['owner']"
+
+
+def test_workspace_membership_only_exempts_direct_key_arguments():
+    source = "\n".join([
+        'nested_count = workspace_membership.stored_member_count(group.get("users"))',
+        'nested_payload = workspace_membership.helper({"users": doc["users"]})',
+        'safe_positional = workspace_membership.control_center_route_membership_field('
+        'group, "users")',
+        'safe_keyword = workspace_membership.helper(group, key="admins")',
+    ])
+
+    assert [
+        expression
+        for _filename, _function, _line, expression
+        in scan_membership_field_hits(source, "module_arguments.py")
+    ] == [
+        "group.get('users')",
+        "doc['users']",
+    ]
+
+
+def test_scanner_reports_cosmos_fragments_without_query_keywords():
+    source = "\n".join([
+        'fragment = "c.id, c.owner, c.documentManagers, "',
+        'formatted = f"projection: c.admins, {suffix}"',
+    ])
+
+    assert [
+        expression
+        for _filename, _function, _line, expression
+        in scan_membership_field_hits(source, "fragments.py")
+    ] == [
+        "'c.id, c.owner, c.documentManagers, '",
+        "f'projection: c.admins, {suffix}'",
+    ]
+
+
+def test_membership_tests_pin_the_whole_receiver_expression():
+    public_source = "\n".join([
+        "present = 'users' in public_workspace",
+        "missing = 'admins' not in public_workspace",
+    ])
+    group_source = "\n".join([
+        "present = 'users' in group_workspace",
+        "missing = 'admins' not in group_workspace",
+    ])
+    allowlist = {
+        ("sample.py", "<module>"): (
+            (
+                "'users' in public_workspace",
+                "'admins' not in public_workspace",
+            ),
+            "The synthetic exception pins public workspace membership tests.",
+        ),
+    }
+
+    validate_membership_field_hits(
+        scan_membership_field_hits(public_source, "sample.py"),
+        allowlist,
+    )
+    with pytest.raises(
+        AssertionError,
+        match=r"sample\.py:<module>: pinned expressions differ",
+    ):
+        validate_membership_field_hits(
+            scan_membership_field_hits(group_source, "sample.py"),
+            allowlist,
+        )
+
+
+def test_scanner_reports_owner_update_and_unpack_writes_only():
+    source = "\n".join([
+        "document.update(owner={'id': 'owner-1'})",
+        "document.update({'owner': {'id': 'owner-2'}})",
+        "copied = dict(document, owner={'id': 'owner-3'})",
+        "expanded = {**document, 'owner': {'id': 'owner-4'}}",
+        "other(owner={'id': 'not-a-write'})",
+        "workspace_membership.helper(owner={'id': 'also-not-a-write'})",
+        "plain_payload = {'owner': {'id': 'response'}}",
+    ])
+
+    assert [
+        expression
+        for _filename, _function, _line, expression
+        in scan_membership_field_hits(source, "owner_writes.py")
+    ] == [
+        "document.update(owner={'id': 'owner-1'})",
+        "document.update({'owner': {'id': 'owner-2'}})",
+        "dict(document, owner={'id': 'owner-3'})",
+        "{**document, 'owner': {'id': 'owner-4'}}",
+    ]
 
 
 def test_scanner_exempts_only_the_required_non_document_forms():
