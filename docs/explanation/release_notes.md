@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.185)**
+
+#### Bug Fixes
+
+*   **Config No Longer Imports `glob` and `ffmpeg` For Other Modules**
+    *   `config.py` imported `glob` and `ffmpeg` (as `ffmpeg_py`) without using them. Only `functions_documents.py` used them, through `from config import *`, to split audio into WAV segments. CodeQL reported both as unused imports on the Development to Staging pull request, after 1.0.181 changed `config.py`.
+    *   `functions_documents.py` now imports both directly, and `config.py` drops them. `config.py` still runs `ffmpeg_bin.init()` at import, so the bundled ffmpeg binaries are set up as before.
+    *   (Ref: `config.py`, `functions_documents.py`, `test_audio_ffmpeg_fallback.py`, `test_document_chunk_bookkeeping.py`, `CONFIG_UNUSED_GLOB_FFMPEG_IMPORTS_FIX.md`)
+
 ### **(v1.0.184)**
 
 #### Bug Fixes

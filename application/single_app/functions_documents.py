@@ -1,5 +1,6 @@
 # functions_documents.py that has some changes I need to merge into Development
 
+import glob
 import re
 import shutil
 import subprocess
@@ -8,6 +9,7 @@ import traceback
 import zipfile
 import hashlib
 import pandas
+import ffmpeg as ffmpeg_py
 from functools import partial
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
