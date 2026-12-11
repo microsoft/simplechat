@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.178)**
+
+#### Bug Fixes
+
+*   **A Plan May Ask More Than One Agent**
+    *   In test run 22, a request to have two named agents each review a plan, then compare their reviews, got no review. A plan could hold only one agent step (`agent_invoke` had its own `max_per_plan: 1`), so the planner planned none and answered with an explanation of the limit.
+    *   Agent steps are now bounded only by the plan's step limit (**Maximum steps in a plan**, default 8, at most 30). The planner is shown no agent limit, and the two-reviewer plan validates.
+    *   Each agent kernel build is now logged as `[AGENT_DELEGATION] Agent kernel built.` with `build_seconds`, `core_plugin_seconds`, the construction profile, the plugin count and the delegation depth. It has no names or ids. Run 22's own records put the agent load at a median of 1.0 s (at most 3.3 s), against agent steps of tens of seconds. That record decides whether caching a loaded agent is worth it.
+    *   (Ref: `functions_orchestration_registry.py`, `agent_delegation_runtime.py`, `test_orchestration_agent_steps_bounded_by_plan_limit.py`, planner golden fixtures, `AGENT_STEPS_BOUNDED_BY_PLAN_LIMIT_FIX.md`)
+
 ### **(v1.0.177)**
 
 #### Bug Fixes
