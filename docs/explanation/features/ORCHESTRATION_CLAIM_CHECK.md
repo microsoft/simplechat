@@ -114,7 +114,8 @@ questions about them. Nothing is copied by a model.
   A cell of the key column, and every cell of rows that have no key column, is named by its
   row's number.
 - The server's own citation markers and HTML tags are not parts. Text the server wrote into the
-  answer, such as a native audit table, holds no part. From 1.0.132 a marker is found as the
+  answer, such as a native audit table, holds no part. From 1.0.180 that section shows a summary
+  per file and only the facts the answer cites; each row it could hold is masked on its own. From 1.0.132 a marker is found as the
   exact string the server built for the answer step's inputs (`markers`, from each input's
   `document_citations`), never by a pattern. A part never starts or ends with a marker, and
   neither a part's text nor the marked answer holds one. Before, a pattern found them, and a

@@ -1670,7 +1670,12 @@ CAPABILITY_REGISTRY = (
             'reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft '
             'using only the user-provided account. Neither permits added knowledge, calculations, '
             'recommendations or analysis. Other work is substantive. This classification describes '
-            'the actual task, independently of the selected model and model-routing category.'
+            'the actual task, independently of the selected model and model-routing category. '
+            'A compose step whose inputs hold a native document inspection also keeps every inspected '
+            'evidence record as its records-v1 output native_evidence, with columns the server fixes; '
+            'its answer shows only the records it cites. To export that table in the same plan, '
+            'declare {"name":"native_evidence","kind":"records-v1"} beside the answer and bind a '
+            'render_file step to it. A later turn finds it among retained_results.'
         ),
         'settings_gates': (),
         'settings_gates_any': (),

@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.180)**
+
+#### Bug Fixes
+
+*   **Native Inspection Answers Show Their Findings, Not Every Raw Record**
+    *   In the 22nd orchestration test run, answers to slide-deck, workbook and PDF inspections ended with every inspected fact as a table row whose value was raw JSON. A slide-deck answer was 149,217 characters for a 2,945-character explanation.
+    *   The answer now names the facts it relies on (at most 40). After it, the server writes a summary per file (records reviewed, coverage, facts by state) and a table of only those facts, with values written by type instead of JSON. The same slide-deck answer is about 5,000 characters.
+    *   Every inspected record is kept with the answer as its `native_evidence` records, with exact values that hash back to the source facts. It is data, not a file. When a user asks for the evidence as a CSV, the plan exports it through a normal render step, in the same turn or a later one.
+    *   A check saved mid-run under the earlier answer format has its answer written again from the same inputs, without reading the sources again.
+    *   (Ref: `functions_native_audit.py`, `functions_orchestration_composition.py`, `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_executor.py`, `functions_orchestration_registry.py`, `test_native_audit_evidence_records.py`, `NATIVE_INSPECTION_EVIDENCE_FIX.md`)
+
 ### **(v1.0.179)**
 
 #### Bug Fixes

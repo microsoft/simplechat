@@ -1,7 +1,8 @@
 # test_native_audit_answer_delivery.py
 """Selected-file native audits through Auto routing, checked correction and delivery.
 
-Version: 0.261.439
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.425
 Multi-source citation authority added in: 0.261.428
 Only external storage/configuration and provider replies are isolated. Real
@@ -21,7 +22,10 @@ from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
 from semantic_kernel.contents import AuthorRole, ChatMessageContent, FunctionCallContent
 
 from functions_model_catalog import find_profile
-from functions_native_audit import NATIVE_AUDIT_ANSWER_VERSION, NATIVE_AUDIT_VERSION, native_audit_contract
+from functions_native_audit import (
+    NATIVE_AUDIT_ANSWER_VERSION, NATIVE_AUDIT_VERSION, NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_OUTPUT,
+    native_audit_contract,
+)
 from test_native_document_fidelity_http import (
     inventory_store, modules, native_http, native_source, real_http_harness, source_runtime,
 )
@@ -351,10 +355,12 @@ def prepared_reply(delivery, *, brief=False, forged=False, invalid_hash=False, r
             "scope": "all_returned",
             "fact_set_sha256": "0" * 64 if invalid_hash else contract["fact_set_sha256"],
         },
+        "cited_facts": [],
         "answer": answer,
     }
     if reference_only:
         reply.pop("answer")
+        reply.pop("cited_facts")
     return json.dumps(reply)
 
 
@@ -424,6 +430,14 @@ def test_selected_file_auto_audit_delivers_supported_answers_and_honest_limits(d
     assert "I couldn't finish all of this request" not in text
     assert "I couldn't complete this request" not in text
     assert text.count("## Native file evidence") == 1
+    # Every inspected record is kept as the answer step's records-v1 output (from 1.0.180).
+    kept = {output["output_name"]: output for output in saved["task_results"]["answer"]["outputs"]}
+    evidence = kept[NATIVE_EVIDENCE_OUTPUT]
+    assert evidence["kind"] == "records-v1" and evidence["completeness"]["status"] == "complete"
+    assert evidence["item_count"] == (
+        len(delivery.contract["facts"]) + len(delivery.contract.get("inventory_coverage", []))
+    )
+    assert [column["name"] for column in evidence["columns"]] == [column["name"] for column in NATIVE_EVIDENCE_COLUMNS]
     assert delivery.downloads and set(delivery.downloads) == {LEFT}
     changed = [
         {
@@ -749,6 +763,7 @@ def test_native_preparation_uses_bounded_provider_format_compatibility_without_s
         assert delivery.harness.model_calls[-1].get("response_format") == expected
         return json.dumps({
             "native_claims": {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]},
+            "cited_facts": [],
             "answer": customer_answer(contract, name),
         })
 
@@ -824,7 +839,8 @@ def test_native_review_corrects_state_and_rendered_coverage_contradictions(deliv
 
 @pytest.mark.parametrize("name", ["SC-C04.pdf"])
 @pytest.mark.parametrize("legacy_checkpoint", [
-    False, True, "native-audit-answer-v2", "native-audit-answer-v3", "native-audit-answer-v4", "invalid_preparation",
+    False, True, "native-audit-answer-v2", "native-audit-answer-v3", "native-audit-answer-v4",
+    "native-audit-answer-v5", "invalid_preparation",
 ])
 def test_explicit_native_check_retry_reuses_gathered_source_without_repeating_reads(delivery, monkeypatch, name, legacy_checkpoint):
     source = configure_supporting_chunks(delivery, monkeypatch) if legacy_checkpoint == "native-audit-answer-v3" else None
@@ -1077,3 +1093,4 @@ def test_genuine_native_read_failure_is_not_reported_as_missing_source_data(deli
     text = delivery.harness.assistant_messages()[0]["content"]
     assert "could not" in text
     assert "That information is not in the data provided" not in text
+

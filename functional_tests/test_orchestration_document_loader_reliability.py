@@ -1,7 +1,8 @@
 # test_orchestration_document_loader_reliability.py
 """
 Functional tests for shared document-action loading and safe failure outcomes.
-Version: 1.0.164
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.421
 A reply that calls no function returned once to the action's model, in: 0.261.495
@@ -318,6 +319,7 @@ def test_mixed_csv_content_and_pdf_native_inspection_use_separate_compatible_rea
         contract = payload["native_audit_contract"]
         return json.dumps({
             "native_claims": {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]},
+            "cited_facts": [],
             "answer": answer,
         })
 
@@ -367,6 +369,7 @@ def test_legacy_title_author_request_keeps_format_compatible_native_access(nativ
             return answer
         return json.dumps({
             "native_claims": {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]},
+            "cited_facts": [],
             "answer": answer,
         })
 

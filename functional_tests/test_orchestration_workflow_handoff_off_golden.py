@@ -30,6 +30,10 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
+Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
+native_evidence records). Every difference is the compose capability's when_to_use text and
+the error_site line numbers of functions_orchestration_schema.py.
+
 Recaptured in 1.0.179 (run 22: the typed workflow schedule question, a required answer and
 replacing an open proposal). Every difference is the workflow proposal instructions in the planner
 prompt (the schedule question, conversation_proposals and the relation, and that a plan with a
