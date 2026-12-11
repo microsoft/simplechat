@@ -133,25 +133,32 @@ def can_review_approval(approval, actor_id, *, repository=None):
         return False
 
 
+def _public_workspace_reviewer_candidates(workspace_id):
+    from functions_public_workspaces import find_public_workspace_by_id
+
+    workspace = find_public_workspace_by_id(workspace_id) or {}
+    owner = workspace.get("owner") or {}
+    candidates = [owner.get("userId")] if isinstance(owner, dict) else []
+    for field in ("admins", "documentManagers"):
+        for member in workspace.get(field) or []:
+            candidates.append(member.get("userId") if isinstance(member, dict) else member)
+    return candidates
+
+
 def reviewer_ids(subject):
     """Return current scoped reviewers for minimal, individually routed notices."""
     if subject.scope_type == "personal":
         return [subject.scope_id]
     if subject.scope_type == "group":
         from functions_group import find_group_by_id
+        import functions_workspace_membership as workspace_membership
 
         workspace = find_group_by_id(subject.scope_id) or {}
-        owner = workspace.get("owner") or {}
-        candidates = [owner.get("id")] if isinstance(owner, dict) else []
+        candidates = workspace_membership.content_screening_reviewer_candidates(
+            workspace
+        )
     else:
-        from functions_public_workspaces import find_public_workspace_by_id
-
-        workspace = find_public_workspace_by_id(subject.scope_id) or {}
-        owner = workspace.get("owner") or {}
-        candidates = [owner.get("userId")] if isinstance(owner, dict) else []
-    for field in ("admins", "documentManagers"):
-        for member in workspace.get(field) or []:
-            candidates.append(member.get("userId") if isinstance(member, dict) else member)
+        candidates = _public_workspace_reviewer_candidates(subject.scope_id)
     eligible = []
     for actor_id in sorted({value for value in candidates if isinstance(value, str) and value}):
         try:

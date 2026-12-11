@@ -3,7 +3,7 @@
 
 """
 Functional test for the workspace membership module.
-Version: 1.0.156
+Version: 1.0.157
 Implemented in: 1.0.148
 
 This test ensures that the membership module preserves the current group
@@ -15,6 +15,7 @@ import importlib.util
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -2003,3 +2004,183 @@ def test_wp16_member_addition_helper_matches_frozen_legacy_contract(
 
     assert module_result == legacy_result
     assert module_group == legacy_group
+
+
+# WP 1.8: frozen copies of the remaining direct group-membership readers.
+
+
+def _legacy_audience_membership_snapshot(group):
+    return {
+        key: group.get(key)
+        for key in ("owner", "admins", "documentManagers", "users")
+    }
+
+
+def _legacy_conversation_cache_member_entries(group):
+    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
+    yield owner
+    for collection_name in ("admins", "documentManagers", "users"):
+        for member in group.get(collection_name, []) or []:
+            yield member
+
+
+def _legacy_content_screening_reviewer_candidates(group):
+    owner = group.get("owner") or {}
+    candidates = [owner.get("id")] if isinstance(owner, dict) else []
+    for field in ("admins", "documentManagers"):
+        for member in group.get(field) or []:
+            candidates.append(
+                member.get("userId") if isinstance(member, dict) else member
+            )
+    return candidates
+
+
+def _legacy_add_group_cache_user_ids(user_ids, group):
+    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
+    owner_id = str(owner.get("id") or owner.get("userId") or "").strip()
+    if owner_id:
+        user_ids.add(owner_id)
+    for collection_name in ("admins", "documentManagers", "users"):
+        for member in group.get(collection_name, []) or []:
+            if not isinstance(member, dict):
+                continue
+            user_id = str(member.get("userId") or member.get("id") or "").strip()
+            if user_id:
+                user_ids.add(user_id)
+
+
+def _wp18_result(call):
+    try:
+        return "result", call()
+    except Exception as error:
+        return "exception", type(error)
+
+
+def wp18_read_cases():
+    return [
+        pytest.param(group_document(), id="normal"),
+        pytest.param(
+            {
+                "owner": {
+                    "id": "owner-1",
+                    "userId": "owner-fallback",
+                    "displayName": "Owner",
+                },
+                "admins": [
+                    {"userId": "admin-1", "id": "ignored-admin"},
+                    "bare-admin",
+                    None,
+                ],
+                "documentManagers": [
+                    {"id": "manager-1"},
+                    {"userId": "manager-2"},
+                ],
+                "users": [
+                    {"userId": "member-1"},
+                    {"id": "member-2"},
+                    {"userId": ""},
+                ],
+            },
+            id="duplicates-malformed-and-id-fallbacks",
+        ),
+        pytest.param(
+            {
+                "owner": "legacy-owner",
+                "admins": None,
+                "documentManagers": (),
+                "users": "not-a-list",
+            },
+            id="stored-null-and-non-list-fields",
+        ),
+        pytest.param({}, id="empty-document"),
+    ]
+
+
+@pytest.mark.parametrize("group", wp18_read_cases())
+def test_wp18_reader_helpers_match_frozen_legacy_contracts(membership, group):
+    assert (
+        membership.audience_membership_snapshot(copy.deepcopy(group))
+        == _legacy_audience_membership_snapshot(copy.deepcopy(group))
+    )
+    assert list(
+        membership.conversation_cache_member_entries(copy.deepcopy(group))
+    ) == list(_legacy_conversation_cache_member_entries(copy.deepcopy(group)))
+    legacy_candidates = _wp18_result(
+        lambda: _legacy_content_screening_reviewer_candidates(copy.deepcopy(group))
+    )
+    module_candidates = _wp18_result(
+        lambda: membership.content_screening_reviewer_candidates(copy.deepcopy(group))
+    )
+    assert module_candidates == legacy_candidates
+
+
+@pytest.mark.parametrize(
+    "group",
+    [
+        pytest.param(
+            {
+                "owner": {"id": "owner-1", "userId": "owner-fallback"},
+                "admins": [{"userId": "admin-1"}],
+                "documentManagers": [{"id": "manager-1"}],
+                "users": [{"userId": "member-1"}],
+            },
+            id="normal",
+        ),
+        pytest.param(
+            {
+                "owner": {"id": "owner-1"},
+                "admins": 9,
+                "documentManagers": [{"userId": "manager-1"}],
+                "users": [{"userId": "member-1"}],
+            },
+            id="failure-keeps-owner-added-before-malformed-list",
+        ),
+    ],
+)
+def test_wp18_conversation_cache_helper_preserves_partial_changes(
+    group,
+):
+    legacy_user_ids = set()
+    module_user_ids = set()
+    namespace = {
+        "Any": Any,
+        "find_group_by_id": lambda group_id: copy.deepcopy(group),
+        "log_event": lambda *args, **kwargs: None,
+    }
+    execute_functions(
+        "functions_conversation_cache.py",
+        {"_add_user_id", "_add_group_member_user_ids"},
+        namespace,
+    )
+    legacy = _wp18_result(
+        lambda: _legacy_add_group_cache_user_ids(legacy_user_ids, group)
+    )
+    module = _wp18_result(
+        lambda: namespace["_add_group_member_user_ids"](
+            module_user_ids,
+            "group-1",
+        )
+    )
+
+    assert module == legacy
+    assert module_user_ids == legacy_user_ids
+
+
+def test_wp18_set_owner_preserves_copy_assignment(membership):
+    legacy_group = {"owner": {"id": "old-owner"}}
+    module_group = copy.deepcopy(legacy_group)
+    legacy_owner = {
+        "id": "new-owner",
+        "email": "new.owner@example.test",
+        "displayName": "New Owner",
+    }
+    module_owner = copy.deepcopy(legacy_owner)
+
+    legacy_result = legacy_group
+    legacy_group["owner"] = dict(legacy_owner)
+    module_result = membership.set_owner(module_group, module_owner)
+    legacy_owner["id"] = "mutated-legacy"
+    module_owner["id"] = "mutated-module"
+
+    assert module_result is module_group
+    assert legacy_result == module_result

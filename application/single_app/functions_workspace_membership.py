@@ -669,3 +669,32 @@ def owner_and_member_entries(group):
 
 def owner_and_admin_ids(group):
     return [(group.get("owner") or {}).get("id"), *(group.get("admins") or [])]
+
+
+# WP 1.8: security-review compatibility helpers.
+
+
+def audience_membership_snapshot(group):
+    return {
+        key: group.get(key)
+        for key in ("owner", "admins", "documentManagers", "users")
+    }
+
+
+def conversation_cache_member_entries(group):
+    owner = group.get("owner") if isinstance(group.get("owner"), dict) else {}
+    yield owner
+    for collection_name in ("admins", "documentManagers", "users"):
+        for member in group.get(collection_name, []) or []:
+            yield member
+
+
+def content_screening_reviewer_candidates(group):
+    owner = group.get("owner") or {}
+    candidates = [owner.get("id")] if isinstance(owner, dict) else []
+    for field in ("admins", "documentManagers"):
+        for member in group.get(field) or []:
+            candidates.append(
+                member.get("userId") if isinstance(member, dict) else member
+            )
+    return candidates

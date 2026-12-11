@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.157)**
+
+#### New Features
+
+*   **Group Membership Security Follow-ups**
+    *   Routed the remaining variable-key membership readers and group ownership writes through the central workspace membership module while preserving their existing behavior.
+    *   Strengthened the Phase 1 AST guard with indirect-key, aliased-query, Cosmos patch, owner-write, and exact-expression protections for public workspace and unrelated-data exceptions.
+    *   (Ref: `functions_workspace_membership.py`, `functions_m365_runtime.py`, `functions_conversation_cache.py`, `content_screening/permissions.py`, `route_backend_control_center.py`, `test_workspace_membership_field_access.py`; Refs #2156)
+
 ### **(v1.0.156)**
 
 #### New Features

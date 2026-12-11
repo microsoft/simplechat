@@ -2,7 +2,7 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 0.261.531
+Version: 1.0.157
 Implemented in: 0.261.494
 Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.496
 Selection through helper code, module objects and same-module uses added in: 0.261.530
@@ -114,6 +114,10 @@ def test_workflow_runs_selected_tests_into_development_and_all_into_staging():
 def test_selector_runs_everything_when_test_infrastructure_changes():
     """A change to the runner, conftest, requirements or the workflow selects every file."""
     select = _load("select_tests")
+    assert select.ALWAYS_RUN == (
+        "test_functional_suite_ci_runner.py",
+        "test_workspace_membership_field_access.py",
+    )
     for path in ("functional_tests/conftest.py", "scripts/run_tests.py",
                  "application/single_app/requirements.txt", ".github/workflows/functional-test-suite.yml"):
         assert select.select([path]) == "all", path

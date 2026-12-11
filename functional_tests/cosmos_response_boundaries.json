@@ -19382,15 +19382,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK request point mappings supply current actor/scope fields; conditional writes build plain projections. No point wrapper reaches a strict domain envelope.",
-      "evidence_scope": "owner-runtime",
+      "contract": "SDK request point mappings supply current actor/scope fields; conditional writes build plain projections. No point wrapper reaches a strict domain envelope. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_runtime_adapters.py",
         "functional_tests/test_orchestration_operation_runtime.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::_conversation_access": {
       "boundary": {
@@ -19404,15 +19404,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "Conversation point mappings are field-read to enforce current ownership or participation access; no exact-dictionary document contract is entered.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Conversation point mappings are field-read to enforce current ownership or participation access; no exact-dictionary document contract is entered. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_pending_authorization.py",
         "functional_tests/test_m365_runtime_adapters.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::_finish_step_m365_request": {
       "boundary": {
@@ -19431,15 +19431,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "Step request point mappings supply saved state fields and ETags for conditional status projections; nested result values remain plain JSON.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Step request point mappings supply saved state fields and ETags for conditional status projections; nested result values remain plain JSON. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_runtime_adapters.py",
         "functional_tests/test_orchestration_operation_runtime.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::_save_m365_wait_record": {
       "boundary": {
@@ -19458,10 +19458,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "response-unused",
-      "contract": "Wait-record create/replace responses are unused; conflicts and storage failures remain visible.",
+      "contract": "Wait-record create/replace responses are unused; conflicts and storage failures remain visible. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py"
       ]
@@ -19484,10 +19484,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "response-unused",
-      "contract": "Cancellation field-reads plain query rows, conditionally updates the continuation's own status and discards SDK point write responses.",
+      "contract": "Cancellation field-reads plain query rows, conditionally updates the continuation's own status and discards SDK point write responses. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_runtime_adapters.py"
       ]
@@ -19509,15 +19509,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "Completion point mappings supply current identity/status/ETag fields for conditional writes. SDK mapping mutation is supported and no strict result sink consumes the whole record.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Completion point mappings supply current identity/status/ETag fields for conditional writes. SDK mapping mutation is supported and no strict result sink consumes the whole record. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py",
         "functional_tests/test_m365_runtime_adapters.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::configure_m365_history_runtime.has_active_request": {
       "boundary": {
@@ -19531,14 +19531,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "The active-request existence check consumes plain query rows, not point response wrappers.",
-      "evidence_scope": "owner-runtime",
+      "contract": "The active-request existence check consumes plain query rows, not point response wrappers. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_runtime_adapters.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::configure_m365_history_runtime.read_conversation": {
       "boundary": {
@@ -19552,14 +19552,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "History authorization receives conversation SDK point mappings and consumes identity fields; no exact-dictionary document sink is introduced.",
-      "evidence_scope": "owner-runtime",
+      "contract": "History authorization receives conversation SDK point mappings and consumes identity fields; no exact-dictionary document sink is introduced. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_runtime_adapters.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::configure_m365_history_runtime.read_messages": {
       "boundary": {
@@ -19573,14 +19573,14 @@
           }
         ],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "History reader returns plain query rows to field-projection consumers; these are not SDK point wrappers.",
-      "evidence_scope": "owner-runtime",
+      "contract": "History reader returns plain query rows to field-projection consumers; these are not SDK point wrappers. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_runtime_adapters.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::configure_m365_pending_delivery_runtime.capture_step_reference": {
       "boundary": {
@@ -19594,14 +19594,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "Execution request SDK mappings supply actor/conversation/run fields; exact owned plan reauthorization produces plain provenance strings rather than trusting browser or tool identifiers.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Execution request SDK mappings supply actor/conversation/run fields; exact owned plan reauthorization produces plain provenance strings rather than trusting browser or tool identifiers. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_pending_action_provenance.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::configure_m365_pending_delivery_runtime.delivery_context": {
       "boundary": {
@@ -19615,15 +19615,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "The request SDK mapping is field-read and reauthorized against current actor, conversation, selected capability and owned plan before token/transport work.",
-      "evidence_scope": "owner-runtime",
+      "contract": "The request SDK mapping is field-read and reauthorized against current actor, conversation, selected capability and owned plan before token/transport work. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_pending_action_provenance.py",
         "functional_tests/test_m365_pending_authorization.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::ensure_m365_execution_record": {
       "boundary": {
@@ -19647,16 +19647,16 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "Point execution mappings supply current request identity fields; SDK responses retain ETags for conditional state changes and are not strict result envelopes.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Point execution mappings supply current request identity fields; SDK responses retain ETags for conditional state changes and are not strict result envelopes. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_pending_authorization.py",
         "functional_tests/test_m365_runtime_adapters.py",
         "functional_tests/test_orchestration_operation_runtime.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::initialize_m365_chat_context": {
       "boundary": {
@@ -19670,10 +19670,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "response-unused",
-      "contract": "Context-initialization conditional write responses are unused; failures are not hidden.",
+      "contract": "Context-initialization conditional write responses are unused; failures are not hidden. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_runtime_adapters.py"
       ]
@@ -19690,14 +19690,14 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "normalized-strict",
-      "contract": "The exact personal/group partition point response is normalized before metadata projection and alert/editor contracts. Only an authoritative scoped 404 or stored deletion tombstone produces m365_workflow_missing; authorization, invalid responses and transient storage failures propagate. Real SDK tests preserve the existing plain editor projection.",
-      "evidence_scope": "owner-runtime",
+      "contract": "The exact personal/group partition point response is normalized before metadata projection and alert/editor contracts. Only an authoritative scoped 404 or stored deletion tombstone produces m365_workflow_missing; authorization, invalid responses and transient storage failures propagate. Real SDK tests preserve the existing plain editor projection. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_workflow_continuation_boundary.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::read_pending_m365_chat_request": {
       "boundary": {
@@ -19711,15 +19711,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "Pending-request SDK point mappings supply current status and bound identity fields before owned context restoration.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Pending-request SDK point mappings supply current status and bound identity fields before owned context restoration. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_pending_authorization.py",
         "functional_tests/test_m365_runtime_adapters.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::record_m365_auth_wait": {
       "boundary": {
@@ -19733,15 +19733,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "Authentication wait SDK point mappings supply prior conditional request state, not credential or domain result envelopes; persisted records are plain projections.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Authentication wait SDK point mappings supply prior conditional request state, not credential or domain result envelopes; persisted records are plain projections. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_pending_authorization.py",
         "functional_tests/test_m365_runtime_adapters.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::record_m365_pending": {
       "boundary": {
@@ -19755,15 +19755,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "Pending request SDK mappings are field-read and projected for durable wait state; nested result payloads remain plain JSON and conditional writes retain the prior ETag.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Pending request SDK mappings are field-read and projected for durable wait state; nested result payloads remain plain JSON and conditional writes retain the prior ETag. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_runtime_adapters.py",
         "functional_tests/test_orchestration_operation_runtime.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_runtime.py::validate_m365_approval_decision": {
       "boundary": {
@@ -19777,15 +19777,15 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2e92507169ba612a52be4d7df74b886a6d96f50b7ec3aa5af2ee9fdc8fe4d6de"
+        "module_sha256": "5f9ce3f06974ad27c6656a443254398e13169faabf551dcdc97a176dc071fa4a"
       },
       "classification": "sdk-compatible",
-      "contract": "Approval decisions field-read the saved request SDK mapping and revalidate identity, current workflow state and existing grants before permitting execution.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Approval decisions field-read the saved request SDK mapping and revalidate identity, current workflow state and existing grants before permitting execution. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_pending_authorization.py",
         "functional_tests/test_m365_runtime_adapters.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_m365_workflow_checkpoints.py::read_m365_task_checkpoint": {
       "boundary": {
@@ -30278,10 +30278,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "_control_center_count_users: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "_control_center_count_users: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30301,10 +30301,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "_control_center_iter_users: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "_control_center_iter_users: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30329,10 +30329,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "_control_center_query_user_page: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "_control_center_query_user_page: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30377,10 +30377,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "enhance_group_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): membership-field projection moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "enhance_group_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): membership-field projection moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30415,10 +30415,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "enhance_public_workspace_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.106: the last-upload query was removed because its results were never read (last-day upload tracking had already been dropped). The four remaining document queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "enhance_public_workspace_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.106: the last-upload query was removed because its results were never read (last-day upload tracking had already been dropped). The four remaining document queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30488,10 +30488,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "enhance_user_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "enhance_user_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30511,10 +30511,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "get_activity_log_user_details: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "get_activity_log_user_details: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30564,10 +30564,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "get_activity_trends_data: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "get_activity_trends_data: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30587,10 +30587,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "get_distinct_token_filter_values: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "get_distinct_token_filter_values: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30610,10 +30610,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "get_group_name_map: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "get_group_name_map: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30638,10 +30638,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "get_group_token_totals: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "get_group_token_totals: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30661,10 +30661,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "get_public_workspace_name_map: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "get_public_workspace_name_map: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30719,10 +30719,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "get_raw_activity_trends_data: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "get_raw_activity_trends_data: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30742,10 +30742,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "get_raw_activity_trends_data.get_user_info: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "get_raw_activity_trends_data.get_user_info: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30776,10 +30776,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "response-unused",
-      "contract": "register_route_backend_control_center._execute_delete_documents: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center._execute_delete_documents: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [],
       "evidence_scope": "source-review"
     },
@@ -30816,10 +30816,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "response-unused",
-      "contract": "register_route_backend_control_center._execute_delete_group: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center._execute_delete_group: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [],
       "evidence_scope": "source-review"
     },
@@ -30840,10 +30840,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "response-unused",
-      "contract": "register_route_backend_control_center._execute_delete_public_workspace: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center._execute_delete_public_workspace: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [],
       "evidence_scope": "source-review"
     },
@@ -30865,10 +30865,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "response-unused",
-      "contract": "register_route_backend_control_center._execute_delete_public_workspace_documents: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center._execute_delete_public_workspace_documents: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [],
       "evidence_scope": "source-review"
     },
@@ -30895,16 +30895,16 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "response-unused",
-      "contract": "register_route_backend_control_center._execute_delete_user_documents: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center._execute_delete_user_documents: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [],
       "evidence_scope": "source-review"
     },
     "application/single_app/route_backend_control_center.py::register_route_backend_control_center._execute_take_ownership": {
       "boundary": {
-        "sha256": "e4d6cc563e31a54d46ca02415916214ad304092f6eca99da8e37f062f849ca0f",
+        "sha256": "282c6ba3ae473e33736b31a4ec6847369dae00baf949b784791421c2aae8b5b1",
         "points": [
           {
             "method": "create_item",
@@ -30914,10 +30914,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "response-unused",
-      "contract": "register_route_backend_control_center._execute_take_ownership: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): special-role removal and missing-member insertion moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "register_route_backend_control_center._execute_take_ownership: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): special-role removal and missing-member insertion moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.157 (Entra sync WP 1.8): the take-ownership callback now assigns the group owner through workspace_membership.set_owner; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "tests": [],
       "evidence_scope": "source-review"
     },
@@ -30938,10 +30938,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center._execute_take_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center._execute_take_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30961,10 +30961,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center._execute_take_workspace_ownership._resolve_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center._execute_take_workspace_ownership._resolve_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -30974,7 +30974,7 @@
     },
     "application/single_app/route_backend_control_center.py::register_route_backend_control_center._execute_transfer_ownership": {
       "boundary": {
-        "sha256": "bba01efe9d34bc168762f2bb011cbd20f7a5d61f3efbfa70bb2c4e0150592a27",
+        "sha256": "088d3bcb333f3f4d7810254d2675937fc24ca19ceed41c4da228b4f43af8228e",
         "points": [
           {
             "method": "create_item",
@@ -30984,10 +30984,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "response-unused",
-      "contract": "register_route_backend_control_center._execute_transfer_ownership: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): member lookup, special-role removal and missing-member insertion moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "register_route_backend_control_center._execute_transfer_ownership: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): member lookup, special-role removal and missing-member insertion moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.157 (Entra sync WP 1.8): the transfer-ownership callback now assigns the group owner through workspace_membership.set_owner; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
       "tests": [],
       "evidence_scope": "source-review"
     },
@@ -31008,10 +31008,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center._execute_transfer_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center._execute_transfer_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31031,10 +31031,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center._execute_transfer_workspace_ownership._resolve_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center._execute_transfer_workspace_ownership._resolve_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31054,10 +31054,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center._update_group_status: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center._update_group_status: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31082,10 +31082,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_admin_add_group_member: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): the guarded stored-member and role mutation moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "register_route_backend_control_center.api_admin_add_group_member: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): the guarded stored-member and role mutation moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31110,10 +31110,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_admin_add_workspace_member: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_admin_add_workspace_member: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31138,10 +31138,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_admin_add_workspace_member_single: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_admin_add_workspace_member_single: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31166,10 +31166,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_admin_get_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_admin_get_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31189,10 +31189,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_admin_take_group_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_admin_take_group_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31212,10 +31212,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_admin_take_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_admin_take_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31235,10 +31235,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_admin_transfer_group_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): the new-owner member lookup moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "register_route_backend_control_center.api_admin_transfer_group_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): the new-owner member lookup moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31264,10 +31264,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_bulk_public_workspace_action: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_bulk_public_workspace_action: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31287,10 +31287,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_control_center_public_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_control_center_public_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31310,10 +31310,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_delete_group_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_delete_group_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31333,10 +31333,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_delete_group_documents_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_delete_group_documents_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31356,10 +31356,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_delete_public_workspace_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_delete_public_workspace_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31379,10 +31379,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_delete_public_workspace_documents_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_delete_public_workspace_documents_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31402,10 +31402,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_delete_user_documents_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_delete_user_documents_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31425,10 +31425,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_export_activity_logs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_export_activity_logs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31453,10 +31453,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_get_activity_logs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_get_activity_logs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31486,10 +31486,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_get_all_groups: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_get_all_groups: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31519,10 +31519,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_get_all_users: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_get_all_users: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31542,10 +31542,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_get_group_details_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_get_group_details_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31565,10 +31565,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_get_group_members_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): the transferable-member projection moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "register_route_backend_control_center.api_get_group_members_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): the transferable-member projection moved into the workspace membership module; its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31588,10 +31588,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_get_public_workspace_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_get_public_workspace_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31611,10 +31611,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_get_public_workspace_details: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_get_public_workspace_details: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31644,10 +31644,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_get_public_workspace_members: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_get_public_workspace_members: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31677,10 +31677,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_get_token_filter_options: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: this owner's response gained the constant list of token sources. Its Cosmos queries and the way their plain rows are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_get_token_filter_options: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: this owner's response gained the constant list of token sources. Its Cosmos queries and the way their plain rows are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31705,10 +31705,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_refresh_control_center_data: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_refresh_control_center_data: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31733,10 +31733,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_update_public_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_update_public_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31756,10 +31756,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_update_public_workspace_status: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_update_public_workspace_status: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31779,10 +31779,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_v2_control_center_dashboard_chat_readiness: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_v2_control_center_dashboard_chat_readiness: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31808,10 +31808,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_v2_control_center_group_detail: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_v2_control_center_group_detail: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31847,10 +31847,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_v2_control_center_public_workspace_detail: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_v2_control_center_public_workspace_detail: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31890,10 +31890,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_v2_control_center_user_detail: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): the group query and stored-role calculation moved into workspace membership helpers; its Cosmos calls, queries and the way their responses are consumed are unchanged.",
+      "contract": "register_route_backend_control_center.api_v2_control_center_user_detail: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): the group query and stored-role calculation moved into workspace membership helpers; its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
@@ -31913,10 +31913,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "84474cc274bca77fba6d9b44dda50708b45e15445ed25e1174f17536a9c63a2b"
+        "module_sha256": "861125dcd542788fc325a800834ae7b0fcd2586d08258f6be5067611d0d7e7b0"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_v2_control_center_users_bulk_action: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
+      "contract": "register_route_backend_control_center.api_v2_control_center_users_bulk_action: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.154 (Entra sync WP 1.5b): this owner and its Cosmos calls are unchanged; only the module fingerprint changed. Re-reviewed 1.0.157 (Entra sync WP 1.8): this owner and its Cosmos calls are unchanged; only the module fingerprint changed.",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
