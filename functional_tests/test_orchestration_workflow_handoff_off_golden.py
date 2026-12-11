@@ -34,7 +34,7 @@ Recaptured in 1.0.179 (run 22: the typed workflow schedule question, a required 
 replacing an open proposal). Every difference is the workflow proposal instructions in the planner
 prompt (the schedule question, conversation_proposals and the relation, and that a plan with a
 proposal selects an answer), the new optional relation input in the workflow_propose contract, or
-a line number in a planner log site.
+a line number in a planner or workflow plan-check log site.
 
 Recaptured in 1.0.177 (earlier kept results count as sources in every plan rule, run 22 class
 A). Every difference is a line number in an error_site of the plan schema or planner.

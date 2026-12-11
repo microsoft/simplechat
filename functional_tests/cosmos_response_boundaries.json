@@ -22782,9 +22782,9 @@
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
       ]
     },
-    "application/single_app/functions_orchestration_workflow_proposals.py::_read_workflow": {
+    "application/single_app/functions_orchestration_workflow_proposal_decisions.py::read_proposal_workflow": {
       "boundary": {
-        "sha256": "9fd6a30bf07ccf1d641c0c1906e91590873116ae4bcc28d7afb089a79da198e8",
+        "sha256": "b586c6bd85c47d1720d80b66ddba6c4bd103bdb0eda32cda15f7b1e97c45a78f",
         "points": [
           {
             "method": "read_item",
@@ -22794,10 +22794,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d666f36cf3df1186f8c4e71d9c4362d76dbd9aae2b574a7e89f9af45cd1710da"
+        "module_sha256": "565834848c2da941a7b087fa1786d1bb859586976dea1fbd8ba55a9a9970b215"
       },
       "classification": "sdk-compatible",
-      "contract": "_read_workflow: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_read_workflow: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Moved 1.0.179: the body is unchanged and now lives in functions_orchestration_workflow_proposal_decisions.read_proposal_workflow, imported back as _read_workflow, so the proposal step can check a workflow before marking a proposal replaced without importing the proposal decisions module (an import cycle). It keeps the same point read of the personal workflows container, the same not-found handling and the same record checks.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -35735,7 +35735,7 @@
     "application/single_app/functions_mcp_server_tools.py::_load_personal_prompt_page": "05845d307473e30980aafde342c9bedd4fd4b10b7427e34ef49e023bf90ee1a8",
     "application/single_app/functions_orchestration_workflow_handoff_decisions.py::_read_workflow": "22cc82878b1df27322b3bb4a529f07ab3d4451cc5aa70ba0d2daa5bb7b25dcae",
     "application/single_app/functions_orchestration_workflow_handoff_decisions.py::_read_workflow_run": "8fb41cefbc1cead5c2ffb73bc63b1cc9075993afab480e50205e47fb4eb4fdd3",
-    "application/single_app/functions_orchestration_workflow_proposals.py::_read_workflow": "535d7dd14be4e423f1c2068fcad3aa79ae224c5776e0a166333e58f39bb5178e",
+    "application/single_app/functions_orchestration_workflow_proposal_decisions.py::read_proposal_workflow": "dc24eb2fb131298f13662dea1cca7f0d97a7aaaf312ff720b8e2b8e4c72358c0",
     "application/single_app/functions_orchestration_workflow_results.py::_point_read": "4620c22db8dd6c7f18a0a6e96def9f9176246522529434a2ce9d2fb00759295f",
     "application/single_app/functions_orchestration_workflow_results.py::_query_runs": "cb98bdfce574b42c37ad0603fd7b1bf4c9dec9e47254d4893a0d29ecd9854364",
     "application/single_app/functions_orchestration_workflow_run_links.py::_point_read": "cfe6ae27270536f1ad9bff61a5f9ba0ab3220bfe76dbe98218c475da152a9e3f",

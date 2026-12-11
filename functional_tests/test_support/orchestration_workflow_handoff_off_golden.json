@@ -59177,7 +59177,7 @@
         "validation_code": "workflow_blueprint_invalid",
         "validation_rule": "reference_unknown",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:437 < functions_orchestration_schema.py:validate_dependency_plan:1789 < functions_orchestration_schema.py:validate_plan:2191 < functions_orchestration_schema.py:normalize_plan:3472 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080"
+        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1789 < functions_orchestration_schema.py:validate_plan:2191 < functions_orchestration_schema.py:normalize_plan:3472 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080"
        }
       },
       {

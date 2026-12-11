@@ -191,7 +191,8 @@ Accept and deny answer 409 `proposal_replaced`.
 | `functions_orchestration_planner.py` | Writes the schedule question; prompt text for the schedule question, the answer and the relation. |
 | `functions_orchestration_deliverables.py` | `workflow_proposal_answer_required`. |
 | `functions_orchestration_workflows.py` | Relation and schedule-answer rules; marking the replaced proposal. |
-| `functions_orchestration_workflow_proposals.py` | `replaced` state, `conversation_proposal_facts`, `replace_conversation_proposal`. |
+| `functions_orchestration_workflow_proposals.py` | `replaced` state and `conversation_proposal_facts`. |
+| `functions_orchestration_workflow_proposal_decisions.py` | New: the decision states, the stale-claim rule, the proposal's workflow read and `replace_conversation_proposal`, shared by the proposal step and the card so the step never imports the decisions module (no import cycle). |
 | `functions_orchestration_workflow_context.py` | `proposal` handles; the planner projection of `conversation_proposals`. |
 | `functions_orchestration_registry.py` | `relation` input on `workflow_propose`. |
 | `route_backend_orchestration.py` | Schedule answers into triggers; the turn's facts for planning. |

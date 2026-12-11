@@ -64,6 +64,11 @@ from functions_orchestration_schema import (
     build_step_result,
     failure_from_exception,
 )
+from functions_orchestration_workflow_proposal_decisions import (
+    RELATION_REQUIRED_STATES,
+    REPLACEABLE_STATES,
+    replace_conversation_proposal,
+)
 from functions_orchestration_workflow_context import (
     NAME_MAX_LENGTH,
     WORKFLOW_DEFAULT_TIME_ZONE,
@@ -214,8 +219,6 @@ def _check_relation(arguments, workflow_planning):
     for an open one the new proposal replaces, or ``{"kind": "new"}`` for a separate workflow. The
     planner decides which; the server only holds it to a real, open proposal.
     """
-    from functions_orchestration_workflow_proposals import RELATION_REQUIRED_STATES, REPLACEABLE_STATES
-
     facts = workflow_planning.get('conversation_proposals') if isinstance(workflow_planning, dict) else None
     facts = facts if isinstance(facts, dict) else {}
     handles = facts.get('handles') if isinstance(facts.get('handles'), dict) else {}
@@ -914,9 +917,6 @@ def _replace_earlier_proposal(step, context, sidecar, *, user_id):
     reference = handles.get(relation.get('proposal'))
     if not isinstance(reference, dict):
         return None
-    # The decisions module builds on this one, so it is imported when a proposal replaces another.
-    from functions_orchestration_workflow_proposals import replace_conversation_proposal
-
     try:
         marked = replace_conversation_proposal(
             reference, replaced_by=sidecar['proposal_id'], user_id=user_id,
