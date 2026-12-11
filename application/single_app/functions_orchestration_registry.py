@@ -1633,11 +1633,11 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_HIGH,
-        # One per plan. Every agent step loads a kernel from scratch -- resolving Key Vault
-        # secrets, hydrating each plugin the agent declares, introspecting SQL and Cosmos
-        # schemas -- and there is no live kernel cache to amortise it. Two agent steps means
-        # paying all of that twice.
-        'max_per_plan': 1,
+        # No limit of its own (from 1.0.172): agent steps are bounded by the plan's step limit,
+        # like compose. Each agent step still builds its own kernel (Key Vault secrets, the
+        # agent's plugins, SQL and Cosmos schemas); `[AGENT_DELEGATION] Agent kernel built.`
+        # records how long that takes, which decides whether a loaded agent is worth caching.
+        'max_per_plan': None,
         'adapter': CAPABILITY_AGENT_INVOKE,
         # An agent runs its own tools, which can change something in an external service.
         'external_effects': True,
