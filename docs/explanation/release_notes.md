@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.177)**
+
+#### Bug Fixes
+
+*   **Results Kept From Earlier Turns Count As Sources In Every Plan Rule**
+    *   "Export the summary and the underlying exceptions" got no answer. Every plan was refused with `tabular_requirement_sources_invalid` because the tabular requirement rules looked only at the plan's own steps, so the table an earlier turn had already calculated did not count. The correction told the planner to read the table, which it believed it had done, and it returned the same plan.
+    *   One reading of where a step's inputs come from now covers the plan's own steps and the results earlier turns kept. Every tabular requirement rule reads it (sources, complete records, calculation, calculation answer, overview), as do the server's requirement narrowing and the source coverage note. An earlier calculation's records, lineage and coverage, an earlier preparation and earlier complete records count exactly where the run time already accepts them. A composed earlier answer is still its text, not the tables behind it.
+    *   A refusal now lists, for each named document, the earlier results that hold it. An edited plan is checked with the same facts about earlier results as a planned one. No plan that was accepted before is refused.
+    *   On the case's saved turns, every plan that fits the logged refusal (counts 1/1/0/1) is now accepted, except one that reads only the earlier composed answer, whose correction names the calculation results to bind.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `functions_orchestration_services.py`, `functions_orchestration_plan_editing.py`, `route_backend_orchestration.py`, `test_orchestration_earlier_result_sources.py`, `EARLIER_RESULTS_AS_SOURCES_FIX.md`)
+
 ### **(v1.0.176)**
 
 #### Bug Fixes
@@ -11,6 +22,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   In the next turn, nine files wrote their rule in one cell of 535 to 814 characters. The preparation listed only values of 120 characters or fewer, so the calculation's author saw "1 value too long to list" and declared every classification undefined. Longer values are now listed apart (`long_text_values`), within the same count and table budget. They are the first to give way to the preparation's size limit, so a preparation that fit before keeps everything it had.
     *   On TRE-10's real files, turn 2's preparation now carries all ten rules at 92,365 of 98,304 bytes (86,126 before), with nothing withdrawn. Turn 1's revision is refused on its saved plan.
     *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_planner.py`, `functions_tabular_merge.py`, `test_orchestration_run22_retry_keeps_calculation.py`, `MULTI_FILE_TABULAR_CALCULATIONS.md`, `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`)
+
 ### **(v1.0.175)**
 
 #### Bug Fixes

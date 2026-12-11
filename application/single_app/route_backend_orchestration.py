@@ -5355,6 +5355,7 @@ def register_route_backend_orchestration(bp):
                         outcome['document'] = validate_edited_plan(
                             outcome['document'], outcome['turn_context'], user_id,
                             get_settings(), identity,
+                            result_alias_facts=_result_alias_facts(conversation_id, user_id),
                             **result_options,
                         )
                     saved = complete_plan_revision(claim, **outcome)
