@@ -7,6 +7,7 @@ import zipfile
 from xml.etree import ElementTree
 
 import olefile
+import pandas
 from bs4 import BeautifulSoup
 
 from functions_debug import debug_print

@@ -2,7 +2,7 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 1.0.180
+Version: 1.0.181
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
@@ -13,6 +13,7 @@ Accepted-plan record seeded (as disabled telemetry) in: 1.0.19
 Approval modes and states seeded from the approval module in: 1.0.50
 Provider wait around the planner's call seeded (as a single call) in: 1.0.89
 Native evidence output constants seeded in: 1.0.180
+Failure vocabulary module seeded for the schema in: 1.0.181
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -166,8 +167,14 @@ def _definitions(filename, seed=None, names=None):
         run_wait = _definitions(
             "functions_orchestration_workflow_run_wait.py", seed={"datetime": datetime, "timedelta": timedelta},
         )
+        # The failure vocabulary is its own module (from 1.0.181); the schema binds its names
+        # from it. Loaded from source with the storage code it reads, like the schema itself.
+        failures = _definitions("functions_orchestration_failures.py", seed=storage)
+        failures_module = types.ModuleType("functions_orchestration_failures")
+        failures_module.__dict__.update(failures)
         seed = {
-            **contracts, **storage, **web_iq, **analysis,
+            **contracts, **storage, **web_iq, **analysis, **failures,
+            "orchestration_failures": failures_module,
             # The plan's check states which selected sources a plan does not read. Pure
             # functions of the standard library, so the real ones are loaded.
             **{

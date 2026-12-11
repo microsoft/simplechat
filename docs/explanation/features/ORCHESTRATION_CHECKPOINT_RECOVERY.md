@@ -962,7 +962,8 @@ returns. So a revocation is refused by the next check of a result, in any thread
 copied context, and never accepted from a confirmation.
 
 From 1.0.168 the result store's checks of the attempt it is bound to are shared the
-same way (`shared_execution_checks` in `functions_workflow_result_store.py`). The
+same way (`shared_execution_checks`, in `functions_execution_check_scope.py` from 1.0.181,
+earlier in `functions_workflow_result_store.py`). The
 store checks the attempt before and after each guard and control read of a result,
 several times for one check of a result. Within one single check or read
 operation, in its own thread, the first of those checks that only reads reads the

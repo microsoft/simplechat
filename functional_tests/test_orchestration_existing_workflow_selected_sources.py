@@ -35,7 +35,6 @@ import pytest
 
 from test_orchestration_harness_routes import modules  # noqa: F401
 from test_orchestration_workflow_planning_context import (  # noqa: F401
-    AGENT_SETTINGS,
     OWNER,
     SETTING,
     WEEKLY_WORKFLOW_ID,

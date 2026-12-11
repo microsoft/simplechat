@@ -33,8 +33,6 @@ import ffmpeg_binaries as ffmpeg_bin
 ffmpeg_bin.init()
 import ffmpeg as ffmpeg_py
 import glob
-import jwt
-import pandas
 from blob_container_readiness import APPLICATION_BLOB_CONTAINERS
 from content_screening.contracts import screening_active
 from functions_latest_features_nav import is_development_env_enabled
@@ -109,7 +107,7 @@ EXECUTOR_TYPE = 'thread'
 EXECUTOR_MAX_WORKERS = 30
 CHAT_STREAM_EXECUTOR_MAX_WORKERS = max(8, int(os.getenv('SIMPLECHAT_CHAT_STREAM_WORKERS', '32') or '32'))
 SESSION_TYPE = 'filesystem'
-VERSION = "1.0.180"
+VERSION = "1.0.181"
 IS_DEVELOPMENT = is_development_env_enabled()
 
 # Opt-out for deployments where App Service Easy Auth is active but the platform
