@@ -688,16 +688,26 @@ def _ensure_public_chat_workspace_visible(user_id, request_args, user_settings_d
         return False
 
     public_directory_settings = user_settings_dict.get('publicDirectorySettings')
-    if isinstance(public_directory_settings, dict) and public_directory_settings.get(workspace_id) is True:
+    if not isinstance(public_directory_settings, dict):
+        public_directory_settings = None
+    if public_directory_settings and public_directory_settings.get(workspace_id) is True:
         return False
+
+    # With no saved map the default applies: every workspace, or the older saved list.
+    # Writing a one-entry map here would hide every other workspace from chat.
+    legacy_visible_ids = None
+    if not public_directory_settings:
+        legacy_visible_ids = user_settings_dict.get('visiblePublicWorkspaceIds')
+        if legacy_visible_ids is None or workspace_id in legacy_visible_ids:
+            return False
 
     workspace = find_public_workspace_by_id(workspace_id)
     if not workspace or not get_user_role_in_public_workspace(workspace, user_id):
         return False
 
     add_visible_public_workspace(user_id, workspace_id)
-    if not isinstance(public_directory_settings, dict):
-        public_directory_settings = {}
+    if not public_directory_settings:
+        public_directory_settings = {visible_id: True for visible_id in legacy_visible_ids or []}
         user_settings_dict['publicDirectorySettings'] = public_directory_settings
     public_directory_settings[workspace_id] = True
     return True

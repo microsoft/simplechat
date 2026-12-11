@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.182)**
+
+#### Bug Fixes
+
+*   **Classic Public Workspace Visibility Saves Again After an Upgrade**
+    *   In the classic **Public Directory**, choosing which public workspaces chat uses could silently not save. The directory sent back every stored setting with each change, and the settings route refuses the whole update when one value fails its check. After an upgrade, a Latest Features link hidden on an earlier version is such a value. The eye icons changed but nothing was saved, so chat kept the old choice (issue #1803).
+    *   The directory now saves only its own visibility map and saved lists. **All Visible**, **All Hidden**, loading a list and **Chat with All** each save once, and **Chat with All** opens chat only after the save. A failed save shows an error and the page goes back to what is stored.
+    *   With nothing chosen yet, classic chat uses every public workspace. The directory now shows that, and the first change saves the choice for all of them. Opening chat from a public workspace's documents no longer replaces that default with a choice of one workspace.
+    *   Users who were already narrowed to one workspace keep that choice until they change it; **All Visible** now saves.
+    *   (Ref: `public_directory.js`, `route_frontend_chats.py`, `functions_public_workspaces.py`, `test_public_directory_visibility_save.py`, `CLASSIC_PUBLIC_DIRECTORY_VISIBILITY_SAVE_FIX.md`)
+
 ### **(v1.0.180)**
 
 #### Bug Fixes

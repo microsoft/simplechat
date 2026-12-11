@@ -209,6 +209,18 @@ request was being saved. Try again." Nothing else is lost, so try again.
 
 6. If permitted, upload files, select documents, use **Chat with Selected**, or manage prompts from **Prompts**.
 
+### Choose which public workspaces classic chat uses
+
+From version **1.0.182**, the classic **Public Directory** shows every public
+workspace as visible for chat until you change one, because that is what classic
+chat uses when you haven't chosen. Your first change saves the choice for every
+workspace, so the ones you didn't touch stay as they were.
+
+**All Visible**, **All Hidden**, a loaded list and **Chat with All** each save once.
+If a save fails, the directory says so and shows what is actually saved. Opening
+chat from a public workspace's documents no longer narrows chat to that one
+workspace when you had never chosen.
+
 ## Verify it worked
 
 From version **0.261.347**, chat's **Documents** picker searches public documents

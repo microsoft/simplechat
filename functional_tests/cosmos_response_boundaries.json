@@ -24120,7 +24120,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "sdk-compatible",
       "contract": "count_public_workspace_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -24141,7 +24141,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "response-unused",
       "contract": "create_public_workspace: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -24162,7 +24162,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "response-unused",
       "contract": "delete_public_workspace: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -24183,7 +24183,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "sdk-compatible",
       "contract": "find_public_workspace_by_id: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -24204,7 +24204,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "sdk-compatible",
       "contract": "find_public_workspaces_by_ids: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -24225,7 +24225,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "sdk-compatible",
       "contract": "get_all_public_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -24246,7 +24246,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "sdk-compatible",
       "contract": "get_user_public_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -24267,7 +24267,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "sdk-compatible",
       "contract": "list_public_workspaces_for_admin_directory: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -24288,7 +24288,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "sdk-compatible",
       "contract": "search_all_public_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -24309,7 +24309,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "sdk-compatible",
       "contract": "search_public_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -24335,7 +24335,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "8755e3aa04cc24000ebab9454bffe57b46d0492e4390dce9c6eefad3811ec797"
+        "module_sha256": "f1d30a42017c0b0b90cb2a71c980204afa96105acb1f76918dd30d4f6b6c8e47"
       },
       "classification": "sdk-compatible",
       "contract": "update_public_workspace_document_with_etag_guard: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained.",
@@ -34653,7 +34653,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4fe905e8539514bacc29503801725356457479b045d87608584339cb7d8373a9"
+        "module_sha256": "51576b02a100939cc0a94dbf92b7ed6d3203db4684aee176b7c3ac53c5fc15dd"
       },
       "classification": "response-unused",
       "contract": "Constructs and returns its own plain conversation dictionary; the SDK upsert response is discarded. Real-owner new/missing upload context tests verify persisted SDK responses retain ETags without changing the returned domain document. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -34674,7 +34674,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4fe905e8539514bacc29503801725356457479b045d87608584339cb7d8373a9"
+        "module_sha256": "51576b02a100939cc0a94dbf92b7ed6d3203db4684aee176b7c3ac53c5fc15dd"
       },
       "classification": "sdk-compatible",
       "contract": "Point conversation responses use mapping field access for backing detection, collaboration identity, and personal ownership; the returned upload context retains the mapping and ETag. Upload consumers read/mutate fields and upsert the mapping, without an exact-dictionary sink. Real-owner runtime checks cover SDK personal reads, cross-user denial, and new/missing context creation. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -34746,7 +34746,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4fe905e8539514bacc29503801725356457479b045d87608584339cb7d8373a9"
+        "module_sha256": "51576b02a100939cc0a94dbf92b7ed6d3203db4684aee176b7c3ac53c5fc15dd"
       },
       "classification": "response-unused",
       "contract": "All six message/conversation upsert responses are discarded; upload responses project constructed message/workspace fields and conversation title/id, not the SDK write response. Query rows supply thread ids and counts separately. The unchanged body reads/mutates the SDK-compatible upload context mapping. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.66: the documents readiness gate decides whether a chat upload is copied into a workspace; its Cosmos reads and writes and their response handling are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
