@@ -1,10 +1,10 @@
 # agent_delegation_runtime.py
 """Isolated asynchronous agent calls.
 
-Version: 1.0.172
+Version: 1.0.178
 Implemented in: 0.261.093
 Optional step scope entered inside the agent's bridge in: 0.261.270
-Kernel build timing record (`Agent kernel built.`) in: 1.0.172
+Kernel build timing record (`Agent kernel built.`) in: 1.0.178
 
 Provider and loader imports are deliberately lazy: plugin discovery imports the
 Call agent class before the application's Semantic Kernel loader is initialized.
@@ -281,7 +281,7 @@ def _build_local_agent(target, settings, *, construction_profile="agent-core"):
 
 
 def _log_kernel_built(kernel, construction_profile, frame, core_seconds, build_seconds):
-    """One record per kernel an agent call builds, with how long the build took (from 1.0.172).
+    """One record per kernel an agent call builds, with how long the build took (from 1.0.178).
 
     Every agent call builds its kernel from scratch; there is no cache of a loaded agent. This
     record is how that cost is measured through the application: ``build_seconds`` is the

@@ -3,7 +3,7 @@
 ## Header
 
 - **Title:** A plan could hold only one agent step, so a request that named two agents was refused
-- **Version:** 1.0.172
+- **Version:** 1.0.178
 - **Issue:** In test run 22 (build 1.0.170), case OAGT-04 asked: "Ask the Health Reviewer and the Logistics Reviewer to each review the training site plan, then show me where they agree and where they conflict." Both agents existed and no agent was selected for the turn. The accepted plan had one compose step. Its rationale said the agent capability "permits only one agent step per plan". Neither agent ran, and the answer then said it could not tell whether such a limit existed. It was the run's only failed case.
 - **Root cause:** the `agent_invoke` capability carried its own limit, `max_per_plan: 1`, in `functions_orchestration_registry.py`. It was set because each agent step builds its agent's kernel from scratch. The plan validator's per-capability count rule (`functions_orchestration_schema.py`, "The plan exceeds a capability work limit.") enforced it. The capability list the planner reads showed it as `max_per_plan: 1`, so the planner did not try a second agent step and planned none at all.
 
@@ -53,7 +53,7 @@ The record has no agent name, user id or conversation id. Foundry agents build n
 - `functional_tests/test_orchestration_agent_steps_bounded_by_plan_limit.py`: new.
 - Planner golden fixtures `functional_tests/test_support/orchestration_workflow_{handoff,results,run_wait,runs,setting}_off_golden.json` were recaptured through pytest. Every difference is `agent_invoke`'s `max_per_plan`, from 1 to null (11, 4, 2, 2 and 1 occurrences). Each test's header records the recapture.
 - `docs/admin/orchestration.md` and `docs/explanation/features/CHAT_ORCHESTRATION.md`: the one-agent limit is replaced by the step limit and the measured load.
-- `application/single_app/config.py`: version 1.0.172.
+- `application/single_app/config.py`: version 1.0.178.
 
 ## Measurement: what an added agent step costs
 
@@ -75,7 +75,7 @@ By size: 41 loads took under 1 s, 34 took 1–2 s, 7 took 2–5 s, and none took
 
 **Before and after for OAGT-04:**
 
-| | Build 1.0.170 (before) | 1.0.172 (after) |
+| | Build 1.0.170 (before) | 1.0.178 (after) |
 | --- | --- | --- |
 | Agent steps the validator accepts | 1; a second is refused, "The plan exceeds a capability work limit." | Up to the step limit minus the answer step: 7 at the default 8, 29 at 30 |
 | What the planner is shown | `agent_invoke` `max_per_plan: 1` | `max_per_plan: null` |

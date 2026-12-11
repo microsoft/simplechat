@@ -2,7 +2,7 @@
 # test_orchestration_workflow_setting_off_golden.py
 """
 Functional test for the chat orchestration workflow proposal setting-off golden.
-Version: 1.0.172
+Version: 1.0.178
 Implemented in: 0.261.207
 
 This test ensures that, with ``enable_chat_orchestration_workflows`` off (the default),
@@ -19,7 +19,7 @@ request (a shared conversation, or a missing WorkflowUser role), the planner's s
 prompt stays byte-identical and its context differs only in the documented keys that
 tell it the ``workflow`` deliverable is unavailable and why.
 
-Recaptured in 1.0.172 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
+Recaptured in 1.0.178 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
 difference is agent_invoke's ``max_per_plan``, from 1 to null, in the capability list the planner
 is given.
 

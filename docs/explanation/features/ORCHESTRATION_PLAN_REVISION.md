@@ -1,6 +1,6 @@
 # Orchestration Plan Revision After A Failed Attempt
 
-Version: 1.0.145
+Version: 1.0.176
 Implemented in: 0.261.552
 
 ## Overview
@@ -58,6 +58,7 @@ The planner's request carries a `plan_revision` object, built by `PlanRevision.c
 | `failed_steps` | Each failed step with its failure in the application's words, and the finding its author was last given |
 | `steps_not_run` | Steps that did not start, or that run again in a new attempt (a file is rendered anew) |
 | `deliverables` | Every deliverable the approved plan undertook |
+| `calculation_required_for` | From 1.0.176, when the approved plan required one: the documents it required a calculation for, by mode |
 
 The finding of a failed step is the code and rule the turn ledger holds for it. For a
 calculation it is also the finding itself, read from the step's own authoring record. A
@@ -110,6 +111,7 @@ whoever wrote it. The server's own plans are checked by it too.
 | `source_outside_approved_plan` | A step names a source that is neither in the approved plan nor selected for the request |
 | `deliverable_dropped` | A deliverable is neither planned nor listed in `not_delivered` |
 | `deliverable_changed`, `not_delivered_is_planned` | A deliverable changed kind or format, or is listed both ways |
+| `calculation_requirement_dropped` | From 1.0.176: a document the approved plan required a calculation for (`calculation` or `calculation_answer`) is no longer required in one |
 
 The planner's own reply is also checked for `not_delivered_unknown`, `not_delivered_invalid`,
 `nothing_to_run` and `completed_results_not_reusable` (a completed step that preparing the
@@ -192,10 +194,15 @@ An example. A plan searches a policy, calculates overpayments from two tables, w
 answer and renders a workbook. The calculation fails twice on the same finding.
 
 - Before: the turn ends with "I couldn't complete this request."
-- Now: the planner is given the finding. It may plan the calculation another way over the
-  same tables, in which case every deliverable stays. Or it may plan an answer from the
-  policy search that says the total could not be established, and list the workbook in
-  `not_delivered`. The search is not run again in either case.
+- Now: the planner is given the finding. It plans the calculation another way over the
+  same tables, and every deliverable stays. The search is not run again.
+- From 1.0.176, when the approved answer required a calculation over those tables (a
+  `tabular_requirement` in mode `calculation` or `calculation_answer`), it may not instead
+  answer from the policy search or the prepared rows: that requirement stays
+  (`calculation_requirement_dropped`). Until then a
+  revision could, and in run 22 (TRE-10) one answered from the prepared rows with figures of
+  the composing model's own. If the calculation keeps failing, the turn ends failed at the
+  round limit. See `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`.
 
 ## Testing and Validation
 

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.172
+Version: 1.0.178
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -30,9 +30,16 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
-Recaptured in 1.0.172 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
+Recaptured in 1.0.178 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
 difference is agent_invoke's ``max_per_plan``, from 1 to null, in the capability list the planner
 is given.
+
+Recaptured in 1.0.177 (earlier kept results count as sources in every plan rule, run 22 class
+A). Every difference is a line number in an error_site of the plan schema or planner.
+
+Recaptured in 1.0.176 (a revised plan keeps the calculation, run 22 TRE-10). Every difference
+is the planner's ``_normalize`` and ``plan_request`` lines in an ``error_site``, which moved by
+four when PLAN_REVISION_INSTRUCTIONS gained the calculation_required_for bullet.
 
 Recaptured in 1.0.158 (every refusal of the planner's own plan goes back to the planner, run 21
 class 2). The document overflow case now gets one correction naming the step's document counts

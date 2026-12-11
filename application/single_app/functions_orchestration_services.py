@@ -224,6 +224,10 @@ def _result_detail(run, reference, documents):
     # Which native part of a document a reader read: a plan rule asks it of an input.
     if type(arguments.get("native_section")) is str and arguments["native_section"]:
         detail["native_section"] = arguments["native_section"][:40]
+    # Which native tabular operation made it (prepare or relate): the calculation rules ask it
+    # of an earlier result as of a step of the plan (from 1.0.171).
+    if type(arguments.get("native_operation")) is str and arguments["native_operation"]:
+        detail["native_operation"] = arguments["native_operation"][:40]
     if type(step.get("title")) is str and step["title"]:
         detail["step_title"] = step["title"][:200]
     if type(arguments.get("question")) is str and arguments["question"]:
@@ -250,6 +254,7 @@ def _bounded_result_details(details):
                 "item_count": detail["item_count"], "details_not_listed": True,
                 **({"shown_to_the_user_as_an_answer": True} if detail.get("shown_to_the_user_as_an_answer") else {}),
                 **({"native_section": detail["native_section"]} if "native_section" in detail else {}),
+                **({"native_operation": detail["native_operation"]} if "native_operation" in detail else {}),
             }
         else:
             remaining -= size

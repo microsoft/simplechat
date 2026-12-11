@@ -1633,7 +1633,7 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_HIGH,
-        # No limit of its own (from 1.0.172): agent steps are bounded by the plan's step limit,
+        # No limit of its own (from 1.0.178): agent steps are bounded by the plan's step limit,
         # like compose. Each agent step still builds its own kernel (Key Vault secrets, the
         # agent's plugins, SQL and Cosmos schemas); `[AGENT_DELEGATION] Agent kernel built.`
         # records how long that takes, which decides whether a loaded agent is worth caching.

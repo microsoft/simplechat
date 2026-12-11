@@ -1,6 +1,6 @@
 # Gather Again When the Answer States a Gap
 
-Version: 1.0.145
+Version: 1.0.175
 Implemented in: 0.261.555
 
 ## Overview
@@ -335,7 +335,10 @@ test run 19):
 - If the revised attempt fails and its own retries fail, the turn ends without an answer,
   although the first attempt had prepared one. The person can still retry.
 - If the request's worker is lost between the held attempt and the next one, the held attempt
-  stays as a failed attempt. Its message says that Retry delivers the answer as it stands.
+  stays as a failed attempt. Its reply says that Retry delivers the answer as it stands. From
+  1.0.175 only the reply says so, and only when no attempt follows; the step's own failure
+  states the gap, and a page watching the turn does not show the held attempt's reply while
+  the next attempt is prepared ([fix](../fixes/GATHER_AGAIN_FAILURE_WORDING_FIX.md)).
 - A plan that adds a capability the approved plan does not use, such as a web search after a
   plan that only searched documents, waits for the person's approval (from 1.0.3). The server
   never starts it.

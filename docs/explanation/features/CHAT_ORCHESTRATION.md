@@ -1593,7 +1593,7 @@ research-selection rate is not itself a quality improvement.
   highest and lowest values.
 - **Each agent step loads its agent.** Loading an agent resolves Key Vault secrets, hydrates
   every plugin it declares, and introspects SQL and Cosmos schemas. There is no kernel cache,
-  so each agent step pays that cost in full. Since **1.0.172** a plan may hold several agent
+  so each agent step pays that cost in full. Since **1.0.178** a plan may hold several agent
   steps, bounded only by the plan's step limit; each load is recorded as
   `[AGENT_DELEGATION] Agent kernel built.` with its time (see
   [Agent Steps Bounded by the Plan Step Limit](../fixes/AGENT_STEPS_BOUNDED_BY_PLAN_LIMIT_FIX.md)).

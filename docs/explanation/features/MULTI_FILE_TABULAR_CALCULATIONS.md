@@ -1,6 +1,6 @@
 # Multi-file tabular calculations
 
-Version: **1.0.161**
+Version: **1.0.176**
 
 Implemented in version: **0.261.437**
 
@@ -21,6 +21,9 @@ correction loop that follows the author's progress were added in version:
 
 A closer look at a finding given before, rule statements judged by what the author holds,
 and figures kept across turns were added in version: **1.0.161**.
+
+Long text values listed in the preparation, and a revised plan that keeps the calculation,
+were added in version: **1.0.176**.
 
 Application version tracking remains in `application/single_app/config.py`.
 
@@ -335,6 +338,33 @@ A result that writes one of those field names with another value is returned as
 `relational_established_figure_changed`. The finding gives both values and each step that
 both programs define differently. A different figure takes another field name.
 
+## Long text values and a retry that keeps the calculation
+
+Fixed/Implemented in version: **1.0.176**. See
+[RUN22_RETRY_KEEPS_CALCULATION_FIX.md](../fixes/RUN22_RETRY_KEEPS_CALCULATION_FIX.md).
+
+**Long text values are listed.** The preparation lists each column's distinct text values
+(`column_values[].text_values`) when they are at most 120 characters. A longer value is now
+listed too, apart, under `long_text_values`, with how often it occurs:
+
+- within the same count (50 distinct values) and the table's 24 KB budget, after every list of
+  shorter values, a column whole or not at all;
+- a column whose long values are not listed keeps the count (`text_longer_than_listed`) and
+  says why in `long_text_values_not_listed`, with the same closed reasons as `text_values`;
+- a context column lists none: its cells are given whole in `context_columns`;
+- the preparation's 96 KB limit withdraws long lists first, so a preparation that fit before
+  keeps everything it had.
+
+In run 22 (TRE-10) a rule written in one 535 to 814 character cell of each of nine files
+reached the calculation's author only as "1 value too long to list".
+
+**A revised plan keeps the calculation.** When an attempt fails, the plan that follows it
+must still require a calculation (`calculation` or `calculation_answer`) for every document
+the approved plan did. A plan that answers from the prepared rows instead is refused
+`calculation_requirement_dropped`, and the planner is told the documents
+(`plan_revision.calculation_required_for`). A calculation that keeps failing ends the turn
+failed at the round limit.
+
 ## Retention, exports and limits
 
 The Reason step retains three outputs atomically:
@@ -359,6 +389,15 @@ use Search previews or `tabular_inspect` schema evidence. A calculation requires
 the one native `relate` producer's records, lineage and coverage. At runtime the
 retained evidence is rechecked before composition; old saved plans without this
 optional argument keep their existing contract.
+
+From 1.0.177 the plan rules read the requirement's sources the way the run time
+does. A result an earlier turn kept counts as a source: an earlier calculation's
+records, lineage and coverage, an earlier preparation and earlier complete
+records satisfy the requirement, so a follow-up can export what was already
+calculated without calculating it again. A composed earlier answer is still its
+text, not the tables behind it. A refusal lists the earlier results that hold
+each named document (`earlier_results_holding_named_documents`). See
+`docs/explanation/fixes/EARLIER_RESULTS_AS_SOURCES_FIX.md`.
 
 The requirement is admitted from the server-resolved source kind, not only from
 the producer capability ID. A `document_search` step that reads selected CSV or
@@ -390,5 +429,8 @@ cancellation, storage failures, the compiler/executor and exact CSV rendering.
 `functional_tests/test_orchestration_run21_calculations.py` replays the saved programs and
 findings of two run 21 cases (TRE-14 and TRE-09) for the closer look, rule statements and
 figures kept across turns.
+`functional_tests/test_orchestration_run22_retry_keeps_calculation.py` runs TRE-10's saved
+plans and its ten source files for long text values and a revised plan that keeps the
+calculation.
 Existing merge and precise-transformation suites remain compatibility controls.
 These are offline regressions, not evidence of deployment or live acceptance.

@@ -2,8 +2,8 @@
 # test_orchestration_agent_steps_bounded_by_plan_limit.py
 """
 Functional test for agent steps bounded only by the plan's step limit.
-Version: 1.0.172
-Implemented in: 1.0.172
+Version: 1.0.178
+Implemented in: 1.0.178
 
 This test ensures that a plan may hold more than one agent_invoke step, that the plan's own
 step limit is the only bound on how many, that the planner's capability list no longer shows
