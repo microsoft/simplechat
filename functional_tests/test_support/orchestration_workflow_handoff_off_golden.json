@@ -6625,7 +6625,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {
@@ -11574,7 +11574,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {
@@ -16190,7 +16190,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {
@@ -20812,7 +20812,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {
@@ -25701,7 +25701,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {
@@ -30696,7 +30696,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {
@@ -35671,7 +35671,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {
@@ -40293,7 +40293,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {
@@ -46701,7 +46701,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {
@@ -51602,7 +51602,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {
@@ -56503,7 +56503,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {

@@ -27,6 +27,10 @@ prompt (the schedule question, conversation_proposals and the relation, and that
 proposal selects an answer), the new optional relation input in the workflow_propose contract, or
 a line number in a planner log site.
 
+Recaptured in 1.0.178 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
+difference is agent_invoke's ``max_per_plan``, from 1 to null, in the capability list the planner
+is given.
+
 Recaptured in 1.0.97 (run 19: an answer that states a saved workflow). Every difference is
 the end of the workflow proposal instructions in the planner prompt (a saved workflow that
 already does what the user asks is asked about through the elicitation shape, and an answer

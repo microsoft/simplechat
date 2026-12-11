@@ -394,17 +394,21 @@ silently reordering phases, dropping documents, or appending an answer step.
 
 #### The more expensive capabilities
 
-Three capabilities cost noticeably more than the rest and are each limited to one use per
-plan:
+Three capabilities cost noticeably more than the rest:
 
 - **Deep research** discovers sources through a bounded set of web queries, then reads
   and follows sources. It is useful when broader discovery, detailed reading, or
   reconciling independent evidence would materially improve the answer. Web search is
   still the cheaper choice for focused lookups, even when it returns several sources.
-- **Agents** load the agent's tools, connections and instructions before running. That
-  setup is the expensive part of the turn, so a plan uses at most one agent.
-- **Reading linked pages** uses links the user pasted in the current request or an
-  explicitly referenced recent user message, including links supplied in accepted
+  A plan uses it at most once.
+- **Agents** load the agent's tools, connections and instructions before running, and
+  each agent step does that again. A plan may ask several agents, or one agent more than
+  once (from 1.0.178); the plan's step limit (**Maximum steps in a plan**, default 8, at most 30) is the only bound.
+  In the test deployment the load took about one second of an agent step that ran for
+  tens of seconds; the server records each load's time as
+  `[AGENT_DELEGATION] Agent kernel built.`
+- **Reading linked pages** is used at most once per plan. It uses links the user pasted
+  in the current request or an explicitly referenced recent user message, including links supplied in accepted
   clarification answers. A rewritten request, a clarification question, or an earlier
   assistant suggestion cannot authorize a new link.
 

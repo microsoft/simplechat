@@ -36,6 +36,10 @@ prompt (the schedule question, conversation_proposals and the relation, and that
 proposal selects an answer), the new optional relation input in the workflow_propose contract, or
 a line number in a planner or workflow plan-check log site.
 
+Recaptured in 1.0.178 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
+difference is agent_invoke's ``max_per_plan``, from 1 to null, in the capability list the planner
+is given.
+
 Recaptured in 1.0.177 (earlier kept results count as sources in every plan rule, run 22 class
 A). Every difference is a line number in an error_site of the plan schema or planner.
 
