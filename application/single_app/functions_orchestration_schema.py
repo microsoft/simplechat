@@ -33,16 +33,18 @@ Two contracts live here:
     render through the very same card. Our own paging lives in a sibling ``ui_hints``
     field rather than inside the schema, which keeps the schema itself MCP-clean.
 
-Version: 0.261.437
+Version: 1.0.173
 Missing signed-in session reported as its own step failure in: 0.261.209
 Microsoft 365 step failures, with their sources, added in: 0.261.238
 Microsoft 365 approval stops carry their pending approval id in: 0.261.304
 Typed multi-file computation and document read purposes added in: 0.261.437
+Question fields with a time format, numeric bounds and an applies_when condition added in: 1.0.173
 """
 
 import hashlib
 import json
 import math
+import re
 import uuid
 from copy import deepcopy
 
@@ -198,6 +200,9 @@ ELICITATION_ACTIONS = (
 ELICITATION_PRIMITIVE_TYPES = ('string', 'number', 'integer', 'boolean')
 ELICITATION_MAX_PROPERTIES = 12
 ELICITATION_MAX_ENUM_VALUES = 40
+# String formats a question field may declare (from 1.0.173): a time of day as HH:MM.
+ELICITATION_STRING_FORMATS = ('time',)
+ELICITATION_TIME_PATTERN = re.compile(r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
 ELICITATION_MAX_ARRAY_ITEMS = 100
 
 # Hard ceilings, independent of the administrator's own limits. These bound what the
@@ -4292,6 +4297,15 @@ def elicitation_schema_problems(requested_schema):
         for passthrough in ('title', 'description', 'default'):
             if passthrough in rules:
                 clean[passthrough] = rules[passthrough]
+        # A time of day (HH:MM) and numeric bounds, which the card shows as a time input and a
+        # bounded number input and the answer check enforces (from 1.0.173).
+        if not is_array and field_type == 'string' and rules.get('format') in ELICITATION_STRING_FORMATS:
+            clean['format'] = rules['format']
+        if not is_array and field_type in ('number', 'integer'):
+            for bound in ('minimum', 'maximum'):
+                value = rules.get(bound)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                    clean[bound] = value
 
         clean_properties[_text(name)] = clean
 
@@ -4307,6 +4321,46 @@ def elicitation_schema_problems(requested_schema):
         {'type': 'object', 'properties': clean_properties, 'required': required},
         errors,
     )
+
+
+def _applies_when_hints(schema, fields):
+    """Each field shown only for some answers of another field: ``{name: {'field', 'in'}}``.
+
+    ``applies_when`` names a single-choice field of the same question (one with an enum) and the
+    values of it that show this field. Such a field is required when it applies and is dropped
+    from the answer when it does not, so it is never listed in ``required`` (from 1.0.173). A
+    hint that does not fit is refused like any other question the planner wrote wrong.
+    """
+    properties = schema['properties']
+    names = list(properties)
+    conditions = {}
+    for name, hint in fields.items():
+        if name not in properties or not isinstance(hint, dict) or 'applies_when' not in hint:
+            continue
+        condition = hint['applies_when']
+        controller = condition.get('field') if isinstance(condition, dict) else None
+        values = condition.get('in') if isinstance(condition, dict) else None
+        allowed = (properties.get(controller) or {}).get('enum') if isinstance(controller, str) else None
+        if (
+            controller == name or not isinstance(allowed, list) or (properties[controller] or {}).get('type') == 'array'
+            or not isinstance(values, list) or not values or any(value not in allowed for value in values)
+            or name in schema['required']
+        ):
+            raise PlanValidationError(
+                'The planner supplied an invalid conditional question field.',
+                rule='applies_when_invalid', diagnostics={'field_index': names.index(name)},
+            )
+        conditions[name] = {'field': controller, 'in': list(values)}
+    return conditions
+
+
+def elicitation_field_applies(elicitation, name, content):
+    """Whether a question field applies to this answer: it has no condition, or its condition holds."""
+    hint = (((elicitation or {}).get('ui_hints') or {}).get('fields') or {}).get(name) or {}
+    condition = hint.get('applies_when') if isinstance(hint, dict) else None
+    if not isinstance(condition, dict):
+        return True
+    return (content or {}).get(condition.get('field')) in (condition.get('in') or ())
 
 
 def normalize_elicitation(elicitation, run_id, revision=0, candidate_references=None):
@@ -4391,6 +4445,8 @@ def normalize_elicitation(elicitation, run_id, revision=0, candidate_references=
                 if document_id in references
             ],
         }
+    for name, condition in _applies_when_hints(schema, fields).items():
+        resource_fields.setdefault(name, {})['applies_when'] = condition
     if resource_fields:
         ui_hints['fields'] = resource_fields
 
@@ -4476,7 +4532,26 @@ def validate_elicitation_response(elicitation, response):
         if allowed and value not in allowed:
             errors.append(f"'{name}' is not one of the offered choices.")
             continue
+        if rules.get('format') == 'time' and not ELICITATION_TIME_PATTERN.match(str(value)):
+            errors.append(f"'{name}' must be a time of day as HH:MM.")
+            continue
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and (
+            ('minimum' in rules and value < rules['minimum']) or ('maximum' in rules and value > rules['maximum'])
+        ):
+            errors.append(f"'{name}' must be between {rules.get('minimum')} and {rules.get('maximum')}.")
+            continue
         cleaned[name] = value
+
+    # A field shown only for some answers of another field is required when it applies and is
+    # not part of the answer when it does not (from 1.0.173).
+    for name in list(properties):
+        hint = (((elicitation or {}).get('ui_hints') or {}).get('fields') or {}).get(name) or {}
+        if not isinstance(hint, dict) or 'applies_when' not in hint:
+            continue
+        if elicitation_field_applies(elicitation, name, cleaned):
+            required.add(name)
+        else:
+            cleaned.pop(name, None)
 
     for name in required:
         if name not in cleaned or cleaned[name] == []:

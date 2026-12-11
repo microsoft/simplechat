@@ -2,6 +2,27 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.173)**
+
+#### Bug Fixes
+
+*   **A Workflow's Schedule Is Asked Once, With Choices Every Schedule Supports**
+    *   In run 22 the planner wrote the schedule question for a proposed workflow as free text, offered a choice no workflow schedule can express ("first business day"), then asked a second form.
+    *   The planner now asks with the typed reason `workflow_schedule` and the trigger fields the user already gave. The server writes the fields from the trigger schema: how often, then only what that choice needs (days of the week, day of the month, a time picker, or an interval within the administrator's minimum). Fields that apply to one choice carry a typed `applies_when` hint, and the V2 card shows them only then.
+    *   The answer becomes the trigger, checked with the same rules as every proposed trigger; a refused answer is a field error on the same card. The question is asked once a turn, and a plan whose trigger isn't the answered one is refused (`schedule_answer_mismatch`).
+    *   (Ref: `functions_orchestration_workflow_schedule.py`, `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `elicitationAnswers.ts`, `ElicitationCard.tsx`, `WORKFLOW_PROPOSAL_FOLLOW_UPS.md`, `test_workflow_schedule_question.py`, `test_v2_workflow_schedule_question.py`)
+
+*   **A Plan That Proposes a Workflow Always Answers**
+    *   A plan with only a `workflow_propose` step left the turn with no reply, because the proposal card is shown after the answer (run 22).
+    *   While planning, such a plan is refused with `workflow_proposal_answer_required`, and the refusal goes back to the planner. Saved plans revalidate unchanged.
+    *   (Ref: `functions_orchestration_deliverables.py`, `functions_orchestration_planner.py`, `test_workflow_proposal_answer_required.py`)
+
+*   **A Follow-Up Replaces an Open Workflow Proposal**
+    *   In run 22 a follow-up turn made a second proposal while the first was still open, and accepting both saved two workflows.
+    *   The planner now gets this conversation's latest proposals and their states. While one is open or accepted, a new proposal must say how it relates: `{"kind": "replaces", "proposal": <handle>}` for an open one, or `{"kind": "new"}`.
+    *   A ready proposal that replaces one marks it **Replaced**: its card offers nothing, and accept and deny answer 409 `proposal_replaced`. A proposal the user already decided is never replaced. Revising an accepted workflow is left to the workflow editor.
+    *   (Ref: `functions_orchestration_workflow_proposals.py`, `functions_orchestration_workflows.py`, `functions_orchestration_registry.py`, `functions_orchestration_workflow_context.py`, `WorkflowProposalCard.tsx`, `workflowProposals.ts`, `test_workflow_proposal_follow_ups.py`)
+
 ### **(v1.0.170)**
 
 #### New Features

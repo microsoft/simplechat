@@ -31,6 +31,7 @@ catalog text.
 """
 
 import difflib
+import json
 import logging
 import uuid
 from copy import deepcopy
@@ -139,6 +140,13 @@ RULE_CONTEXT_UNAVAILABLE = 'workflow_context_unavailable'
 RULE_TASK_ACTIONS = 'task_actions_invalid'
 RULE_CAPABILITY_MISMATCH = 'agent_capability_mismatch'
 RULE_RUN_AS_REQUIRED = 'run_as_required'
+# From 1.0.173: a proposal that follows one of this conversation's open or accepted proposals says
+# how it relates to it, and a proposal keeps the schedule the user chose in this turn's question.
+RULE_RELATION_REQUIRED = 'workflow_relation_required'
+RULE_RELATION_INVALID = 'workflow_relation_invalid'
+RULE_SCHEDULE_ANSWER_MISMATCH = 'schedule_answer_mismatch'
+RELATION_REPLACES = 'replaces'
+RELATION_NEW = 'new'
 
 MAX_SIMILAR_WORKFLOWS = 3
 SIMILAR_NAME_RATIO = 0.85
@@ -196,6 +204,64 @@ def _context_unavailable(message='Workflow details are unavailable for this requ
 
 def _plan_error(code, path, message):
     return {'code': code, 'path': path, 'message': message}
+
+
+def _check_relation(arguments, workflow_planning):
+    """Refuse a proposal that does not say how it relates to this conversation's earlier proposals.
+
+    ``workflow_planning['conversation_proposals']`` lists them with their states. When one is open
+    or accepted, the step's ``relation`` is required: ``{"kind": "replaces", "proposal": <handle>}``
+    for an open one the new proposal replaces, or ``{"kind": "new"}`` for a separate workflow. The
+    planner decides which; the server only holds it to a real, open proposal.
+    """
+    from functions_orchestration_workflow_proposals import RELATION_REQUIRED_STATES, REPLACEABLE_STATES
+
+    facts = workflow_planning.get('conversation_proposals') if isinstance(workflow_planning, dict) else None
+    facts = facts if isinstance(facts, dict) else {}
+    handles = facts.get('handles') if isinstance(facts.get('handles'), dict) else {}
+    relation = arguments.get('relation')
+    if relation is None:
+        related = sorted(
+            handle for handle, record in handles.items()
+            if isinstance(record, dict) and record.get('state') in RELATION_REQUIRED_STATES
+        )
+        if related:
+            raise PlanValidationError(
+                'workflow_planning.conversation_proposals lists proposals of this conversation that are '
+                f'open or accepted ({", ".join(related)}). Set the "relation" of the workflow_propose step: '
+                '{"kind":"replaces","proposal":"<handle>"} when this proposal takes the place of an open '
+                'one (its card is then marked replaced), or {"kind":"new"} when it is a separate workflow.',
+                code=WORKFLOW_BLUEPRINT_INVALID_CODE, rule=RULE_RELATION_REQUIRED,
+            )
+        return
+    kind = relation.get('kind') if isinstance(relation, dict) else None
+    if kind == RELATION_NEW and set(relation) == {'kind'}:
+        return
+    record = handles.get(relation.get('proposal')) if kind == RELATION_REPLACES else None
+    if kind == RELATION_REPLACES and set(relation) == {'kind', 'proposal'} and isinstance(record, dict) and (
+        record.get('state') in REPLACEABLE_STATES
+    ):
+        return
+    raise PlanValidationError(
+        'The relation of the workflow_propose step must be {"kind":"new"}, or {"kind":"replaces","proposal":'
+        '"<handle>"} naming a proposal in workflow_planning.conversation_proposals whose state is pending. '
+        'An accepted workflow cannot be changed by a proposal.',
+        code=WORKFLOW_BLUEPRINT_INVALID_CODE, rule=RULE_RELATION_INVALID,
+    )
+
+
+def _check_schedule_answer(blueprint, workflow_planning):
+    """Refuse a proposal whose trigger is not the one the user chose in this turn's schedule question."""
+    from functions_orchestration_workflow_schedule import schedule_answer_mismatch
+
+    answer = workflow_planning.get('schedule_answer') if isinstance(workflow_planning, dict) else None
+    expected = schedule_answer_mismatch(blueprint.get('trigger'), answer)
+    if expected is not None:
+        raise PlanValidationError(
+            'The user answered the schedule question of this turn, so the blueprint trigger must be exactly '
+            f'{json.dumps(expected, sort_keys=True)}.',
+            code=WORKFLOW_BLUEPRINT_INVALID_CODE, rule=RULE_SCHEDULE_ANSWER_MISMATCH,
+        )
 
 
 def _task_actions(arguments, task_count):
@@ -348,6 +414,9 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
         raise _context_unavailable()
     candidate = deepcopy(blueprint)
     _fill_time_zone(candidate, workflow_planning.get('time_zone') or WORKFLOW_DEFAULT_TIME_ZONE)
+    _check_relation(arguments, workflow_planning)
+    if isinstance(candidate, dict):
+        _check_schedule_answer(candidate, workflow_planning)
     # The server derives each model task's Microsoft 365 sources from task_actions below.
     for task in candidate.get('tasks') or () if isinstance(candidate, dict) else ():
         if isinstance(task, dict):
@@ -828,6 +897,41 @@ def _failure(exc):
     return failure_from_exception(exc)
 
 
+def _replace_earlier_proposal(step, context, sidecar, *, user_id):
+    """Mark the open proposal this step replaces, once this one is ready. Returns its id, or None.
+
+    The step's ``relation`` names it by the handle ``conversation_proposals`` gave the planner; the
+    stored planning context maps the handle to the proposal (from 1.0.173). A proposal that cannot
+    be created as planned replaces nothing, so the earlier card stays open.
+    """
+    arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+    relation = arguments.get('relation') if isinstance(arguments.get('relation'), dict) else {}
+    if relation.get('kind') != RELATION_REPLACES or sidecar.get('status') != WORKFLOW_PROPOSAL_STATUS_READY:
+        return None
+    planning = getattr(context, 'workflow_planning', None)
+    facts = planning.get('conversation_proposals') if isinstance(planning, dict) else None
+    handles = facts.get('handles') if isinstance(facts, dict) and isinstance(facts.get('handles'), dict) else {}
+    reference = handles.get(relation.get('proposal'))
+    if not isinstance(reference, dict):
+        return None
+    # The decisions module builds on this one, so it is imported when a proposal replaces another.
+    from functions_orchestration_workflow_proposals import replace_conversation_proposal
+
+    try:
+        marked = replace_conversation_proposal(
+            reference, replaced_by=sidecar['proposal_id'], user_id=user_id,
+            conversation_id=context.conversation_id,
+        )
+    except Exception as exc:
+        _log(
+            'An earlier workflow proposal could not be marked replaced.', logging.WARNING,
+            run_id=context.run_id, conversation_id=context.conversation_id, step_id=step.get('step_id'),
+            error_type=type(exc).__name__,
+        )
+        return None
+    return reference.get('proposal_id') if marked else None
+
+
 def adapter_workflow_propose(step, context, *, settings, user_id, emit=None, cancel_requested=None):
     """Prepare one workflow proposal for the user's approval. Creates nothing.
 
@@ -879,6 +983,9 @@ def adapter_workflow_propose(step, context, *, settings, user_id, emit=None, can
             ),
             task_result=task,
         )
+        replaced = _replace_earlier_proposal(step, context, sidecar, user_id=user_id)
+        if replaced:
+            sidecar['replaces'] = replaced
         # build_step_result keeps only its own fields, so the sidecar is added afterwards.
         result['workflow_proposal'] = sidecar
         return result

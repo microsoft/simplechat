@@ -83,6 +83,8 @@ PROPOSAL_CLAIM_SECONDS = 120
 DECISION_CREATING = 'creating'
 DECISION_CREATED = 'created'
 DECISION_DENIED = 'denied'
+# A later turn's proposal replaced this one before it was decided (from 1.0.173).
+DECISION_REPLACED = 'replaced'
 
 MODE_PAUSED = 'paused'
 MODE_ENABLED = 'enabled'
@@ -96,9 +98,10 @@ STATE_DENIED = 'denied'
 STATE_DELETED = 'deleted'
 STATE_EXPIRED = 'expired'
 STATE_UNAVAILABLE = 'unavailable'
+STATE_REPLACED = 'replaced'
 PROPOSAL_STATES = (
     STATE_PENDING, STATE_CREATING, STATE_CREATED_ENABLED, STATE_CREATED_PAUSED, STATE_DENIED,
-    STATE_DELETED, STATE_EXPIRED, STATE_UNAVAILABLE,
+    STATE_DELETED, STATE_EXPIRED, STATE_UNAVAILABLE, STATE_REPLACED,
 )
 
 REASON_CONTENT_REVIEW = 'content_review'
@@ -132,6 +135,7 @@ ERROR_MESSAGES = {
     'proposal_unavailable': 'This workflow proposal is no longer available.',
     'proposal_expired': 'This workflow proposal has expired. Ask again for a new one.',
     'proposal_denied': 'This workflow proposal was denied.',
+    'proposal_replaced': 'A newer proposal in this conversation replaced this one.',
     'proposal_accepted': 'This workflow proposal was already accepted.',
     'proposal_busy': 'This workflow proposal is being updated. Try again in a moment.',
     'workflow_deleted': 'The workflow from this proposal was deleted. Choose Create again to create it again.',
@@ -148,6 +152,7 @@ _ERROR_STATUS = {
     'proposal_unavailable': 409,
     'proposal_expired': 409,
     'proposal_denied': 409,
+    'proposal_replaced': 409,
     'proposal_accepted': 409,
     'proposal_busy': 409,
     'workflow_deleted': 409,
@@ -476,7 +481,7 @@ def _effective_decision(decision, now):
             return decision
         previous = decision.get('previous')
         return previous if isinstance(previous, dict) and previous.get('state') == DECISION_CREATED else None
-    return decision if state in (DECISION_CREATED, DECISION_DENIED) else None
+    return decision if state in (DECISION_CREATED, DECISION_DENIED, DECISION_REPLACED) else None
 
 
 def _expired(sidecar, now):
@@ -515,6 +520,8 @@ def _assess(proposal, *, blocked_reason, removed, user_id, now):
     decided = (decision or {}).get('state')
     if decided == DECISION_DENIED:
         return _Assessment(STATE_DENIED, None, None, decision, expired, False)
+    if decided == DECISION_REPLACED:
+        return _Assessment(STATE_REPLACED, None, None, decision, expired, False)
     if decided == DECISION_CREATING:
         return _Assessment(STATE_CREATING, None, None, decision, expired, False)
     if decided == DECISION_CREATED:
@@ -677,6 +684,8 @@ def _refuse_decided(decision, *, create_again=False):
     state = (decision or {}).get('state')
     if state == DECISION_DENIED:
         raise ProposalError('proposal_denied')
+    if state == DECISION_REPLACED:
+        raise ProposalError('proposal_replaced')
     if state == DECISION_CREATING:
         raise ProposalError('proposal_busy')
     if state == DECISION_CREATED and not create_again:
@@ -868,7 +877,7 @@ def accept_proposal(run, conversation, proposal_id, body, *, identity, settings,
         state = (current or {}).get('state')
         if state == DECISION_CREATED and not create_again:
             raise _AlreadyCreated()
-        if state in (DECISION_DENIED, DECISION_CREATING):
+        if state in (DECISION_DENIED, DECISION_CREATING, DECISION_REPLACED):
             _refuse_decided(current)
         return {
             'state': DECISION_CREATING,
@@ -948,6 +957,8 @@ def deny_proposal(run, conversation, proposal_id, body, *, identity, settings):
         raise ProposalError('proposal_accepted')
     if state == DECISION_CREATING:
         raise ProposalError('proposal_busy')
+    if state == DECISION_REPLACED:
+        raise ProposalError('proposal_replaced')
     if _expired(proposal.sidecar, now):
         raise ProposalError('proposal_expired')
 
@@ -960,6 +971,8 @@ def deny_proposal(run, conversation, proposal_id, body, *, identity, settings):
             raise ProposalError('proposal_accepted')
         if current_state == DECISION_CREATING:
             raise ProposalError('proposal_busy')
+        if current_state == DECISION_REPLACED:
+            raise ProposalError('proposal_replaced')
         return {'state': DECISION_DENIED, 'denied_at': _iso(now)}
 
     try:
@@ -1000,16 +1013,139 @@ def proposal_draft(run, conversation, proposal_id, *, identity, settings, respon
     return 200, {'proposal_id': proposal.proposal_id, 'workflow': workflow, 'url_access_note': URL_ACCESS_NOTE}
 
 
+# ---------------------------------------------------------------------------
+# This conversation's proposals, for the planner of a later turn (from 1.0.173)
+# ---------------------------------------------------------------------------
+
+# How many of the conversation's latest proposals the planner is told about.
+CONVERSATION_PROPOSALS_MAX = 3
+# The states a follow-up must say it relates to: an open proposal it may replace, or a workflow
+# the user already accepted.
+RELATION_REQUIRED_STATES = (STATE_PENDING, STATE_CREATED_ENABLED, STATE_CREATED_PAUSED)
+REPLACEABLE_STATES = (STATE_PENDING,)
+
+
+def conversation_proposal_facts(runs, *, user_id, turn_id, response_removed=None, now=None):
+    """The latest proposals made in this conversation's earlier turns: ``{'entries', 'handles'}``.
+
+    ``runs`` are the conversation's run records, newest last. A run of the current ``turn_id`` is
+    left out, so a retry is never asked how it relates to its own proposal. Each proposal is
+    verified as the card verifies it and assessed with the card's own states, and one whose run's
+    response was removed by content review (``response_removed(run)``) is left out. At most
+    ``CONVERSATION_PROPOSALS_MAX``, newest first.
+
+    ``entries`` is what the planner sees: a handle, the name, the state, the turn, the trigger and
+    the task count; the newest open or accepted one also carries its blueprint as proposed, so a
+    follow-up can change one part and keep the rest. ``handles`` maps each handle to the
+    producing run and proposal id, server-side only. A proposal that cannot be read is skipped.
+    """
+    from functions_orchestration_workflow_context import workflow_handle
+
+    now = now or _now()
+    found, seen = [], set()
+    for run in reversed([run for run in runs or () if isinstance(run, dict)]):
+        if len(found) >= CONVERSATION_PROPOSALS_MAX:
+            break
+        if not run.get('id') or run.get('turn_id') == turn_id or is_legacy_plan(run.get('plan')):
+            continue
+        try:
+            proposals = _resolve_proposals(run, user_id)
+            if proposals and callable(response_removed) and response_removed(run):
+                continue
+        except Exception as exc:
+            _log(
+                'An earlier workflow proposal could not be read for planning.', logging.WARNING,
+                run_id=run.get('id'), conversation_id=run.get('conversation_id'), error_type=type(exc).__name__,
+            )
+            continue
+        for proposal in proposals:
+            if proposal.proposal_id not in seen and proposal.blueprint_ok:
+                seen.add(proposal.proposal_id)
+                found.append((run, proposal))
+    entries, handles, taken, detailed = [], {}, set(), False
+    for run, proposal in found[:CONVERSATION_PROPOSALS_MAX]:
+        try:
+            assessment = _assess(proposal, blocked_reason=None, removed=False, user_id=user_id, now=now)
+        except Exception as exc:
+            _log(
+                'An earlier workflow proposal could not be assessed for planning.', logging.WARNING,
+                run_id=run.get('id'), conversation_id=run.get('conversation_id'), error_type=type(exc).__name__,
+            )
+            continue
+        blueprint = proposal.blueprint
+        name = blueprint.get('name') if isinstance(blueprint.get('name'), str) else 'Workflow'
+        handle = workflow_handle('proposals', proposal.proposal_id, name, taken)
+        entry = {
+            'handle': handle,
+            'name': name,
+            'state': assessment.state,
+            'turn_index': run.get('turn_index'),
+            'trigger': deepcopy(blueprint.get('trigger')),
+            'task_count': len(blueprint.get('tasks') or ()),
+        }
+        if not detailed and assessment.state in RELATION_REQUIRED_STATES:
+            entry['blueprint'] = deepcopy(blueprint)
+            detailed = True
+        entries.append(entry)
+        handles[handle] = {
+            'run_id': proposal.producer.get('id'), 'proposal_id': proposal.proposal_id, 'state': assessment.state,
+        }
+    return {'entries': entries, 'handles': handles}
+
+
+def replace_conversation_proposal(reference, *, replaced_by, user_id, conversation_id, now=None):
+    """Mark an open proposal as replaced by a newer one. Returns whether it was marked.
+
+    ``reference`` is the server-side ``{'run_id', 'proposal_id'}`` the planner's handle named.
+    Nothing is written when the proposal was accepted, denied or replaced meanwhile, or when its
+    workflow exists: the user's own decision always stands, and both cards then stay as they are.
+    """
+    now = now or _now()
+    run_id = (reference or {}).get('run_id')
+    proposal_id = (reference or {}).get('proposal_id')
+    if not run_id or not proposal_id or _read_workflow(user_id, proposal_id) is not None:
+        return False
+
+    class _Decided(Exception):
+        pass
+
+    def replace(previous):
+        if _effective_decision(previous, now) is not None:
+            raise _Decided()
+        return {'state': DECISION_REPLACED, 'replaced_by': replaced_by, 'replaced_at': _iso(now)}
+
+    try:
+        update_workflow_proposal_decision(run_id, user_id, conversation_id, proposal_id, replace)
+    except _Decided:
+        return False
+    except (ProposalDecisionBusy, LookupError):
+        _log(
+            'An earlier workflow proposal could not be marked replaced.', logging.WARNING,
+            run_id=run_id, conversation_id=conversation_id, proposal_id=proposal_id,
+        )
+        return False
+    _log(
+        'An earlier workflow proposal was replaced.', run_id=run_id, conversation_id=conversation_id,
+        proposal_id=proposal_id, replaced_by=replaced_by,
+    )
+    return True
+
+
 __all__ = [
     'ACCEPT_MODES',
+    'CONVERSATION_PROPOSALS_MAX',
+    'RELATION_REQUIRED_STATES',
+    'REPLACEABLE_STATES',
     'PROPOSAL_CLAIM_SECONDS',
     'PROPOSAL_STATES',
     'ProposalError',
     'SERVICE_UNAVAILABLE_CODE',
     'URL_ACCESS_NOTE',
     'accept_proposal',
+    'conversation_proposal_facts',
     'deny_proposal',
     'error_payload',
     'proposal_draft',
     'proposal_status',
+    'replace_conversation_proposal',
 ]

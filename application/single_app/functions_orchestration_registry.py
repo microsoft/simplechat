@@ -1824,6 +1824,17 @@ CAPABILITY_REGISTRY = (
             'type': 'object',
             'properties': {
                 'blueprint': {'type': 'object'},
+                # How this proposal relates to an open or accepted proposal of this conversation
+                # (from 1.0.173): {"kind":"replaces","proposal":<handle>} or {"kind":"new"}.
+                'relation': {
+                    'type': 'object',
+                    'properties': {
+                        'kind': {'type': 'string', 'enum': ['replaces', 'new']},
+                        'proposal': {'type': 'string'},
+                    },
+                    'required': ['kind'],
+                    'additionalProperties': False,
+                },
                 'task_actions': {
                     'type': 'array', 'maxItems': WORKFLOW_PROPOSAL_MAX_TASKS,
                     'items': {

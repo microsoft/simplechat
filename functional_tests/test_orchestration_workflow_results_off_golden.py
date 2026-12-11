@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 1.0.97
+Version: 1.0.173
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -20,6 +20,12 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 - the capability list the V2 bootstrap sends the browser.
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
+
+Recaptured in 1.0.173 (run 22: the typed workflow schedule question, a required answer and
+replacing an open proposal). Every difference is the workflow proposal instructions in the planner
+prompt (the schedule question, conversation_proposals and the relation, and that a plan with a
+proposal selects an answer), the new optional relation input in the workflow_propose contract, or
+a line number in a planner log site.
 
 Recaptured in 1.0.97 (run 19: an answer that states a saved workflow). Every difference is
 the end of the workflow proposal instructions in the planner prompt (a saved workflow that

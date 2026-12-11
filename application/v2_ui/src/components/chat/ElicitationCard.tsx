@@ -18,7 +18,7 @@ import {
     elicitationFieldKind,
     elicitationFieldLabel,
     elicitationFieldReferences,
-    elicitationPages,
+    elicitationVisiblePages,
     isFileReference,
     type ElicitationDraft,
 } from '../../lib/elicitationAnswers';
@@ -122,7 +122,11 @@ export function ElicitationForm({
             lastAssistantMessage: lastAssistant ? messageToPlainText(lastAssistant) : '',
         };
     }, [activeConversationId, conversationId, messages, conversations, bootstrap?.user?.display_name]);
-    const pages = useMemo(() => elicitation ? elicitationPages(elicitation) : [], [elicitation]);
+    // A field that applies only to some answers of another field is shown only then (from 1.0.173).
+    const pages = useMemo(
+        () => elicitation && draft ? elicitationVisiblePages(elicitation, draft) : [],
+        [elicitation, draft],
+    );
     const answer = useMemo(() => elicitation && draft
         ? buildElicitationAnswer(elicitation, draft, promptContext)
         : null, [elicitation, draft, promptContext]);
@@ -397,7 +401,8 @@ function QuestionField({
     const field = elicitation.requested_schema.properties[name];
     const kind = elicitationFieldKind(elicitation, name);
     const label = elicitationFieldLabel(name, field);
-    const required = elicitation.requested_schema.required.includes(name);
+    const required = elicitation.requested_schema.required.includes(name)
+        || Boolean(elicitation.ui_hints.fields?.[name]?.applies_when);
     const value = draft.values[name];
     const selected = Array.isArray(value) ? value : value === undefined ? [] : [value];
     const files = kind === 'files';
@@ -493,7 +498,13 @@ function QuestionField({
                 <input id={`${id}-value`} type="number" aria-label={label}
                     aria-required={required} aria-describedby={describedBy}
                     step={field.type === 'integer' ? 1 : 'any'} className={inputClass}
+                    min={field.minimum} max={field.maximum}
                     value={typeof value === 'string' || typeof value === 'number' ? value : ''}
+                    disabled={draft.submitting} onChange={(event) => onValue(event.target.value)} />
+            ) : kind === 'time' ? (
+                <input id={`${id}-value`} type="time" aria-label={label}
+                    aria-required={required} aria-describedby={describedBy} className={inputClass}
+                    value={typeof value === 'string' ? value : ''}
                     disabled={draft.submitting} onChange={(event) => onValue(event.target.value)} />
             ) : nativeArray ? (
                 <textarea id={`${id}-value`} rows={3} aria-label={label}
