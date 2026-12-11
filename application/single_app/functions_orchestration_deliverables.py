@@ -1212,7 +1212,8 @@ def compile_deliverables(
             'A workflow proposal is reviewed on a card shown after the answer, so this plan needs '
             'an answer as well. Add a compose step that tells the user what is proposed, and answers '
             'anything the request wants now, and select its answer as final_response.',
-            rule=WORKFLOW_PROPOSAL_ANSWER_RULE,
+            # A literal, as every deliverable refusal's rule is (WORKFLOW_PROPOSAL_ANSWER_RULE).
+            rule='workflow_proposal_answer_required',
         )
     if strict:
         options = ((availability.get(KIND_IMAGE) or {}).get('explicit') or {}).get('options') or {}
