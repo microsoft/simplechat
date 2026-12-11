@@ -19,6 +19,7 @@ On the Development to Staging pull request (#2184), CodeQL raised two `py/unused
 
 - `application/single_app/config.py`: drops `import ffmpeg as ffmpeg_py` and `import glob`, and is now at version 1.0.185.
 - `application/single_app/functions_documents.py`: imports `glob` and `ffmpeg as ffmpeg_py` directly.
+- `functional_tests/cosmos_response_boundaries.json`: 45 `functions_documents.py` owners have a new `module_sha256`. Each owner's own boundary digest, points and queries are unchanged, so their reviews are kept, each with a 1.0.185 re-review note.
 
 ### Behavior Kept
 
@@ -31,6 +32,7 @@ No other module in `application/single_app` uses `glob` or `ffmpeg_py` without i
 - `test_audio_ffmpeg_fallback.py`: 8 passed.
 - `test_document_chunk_bookkeeping.py`: 152 passed.
 - `test_python_syntax_check_workflow_scope.py`: 3 passed.
+- `check_cosmos_response_boundaries.py`: 0 review gaps, and `--run-contracts` passes.
 - A syntax-tree check of both files: `config.py` no longer binds `glob` or `ffmpeg_py` but still binds `ffmpeg_bin`. `functions_documents.py` binds both names it uses.
 
 | | Before | After |
