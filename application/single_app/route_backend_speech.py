@@ -3,6 +3,7 @@
 Backend routes for speech-to-text functionality.
 """
 from config import *
+from flask import jsonify, request
 from functions_appinsights import log_event
 from functions_authentication import login_required, user_required, get_current_user_id
 from functions_debug import debug_print

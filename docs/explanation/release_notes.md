@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.186)**
+
+#### Bug Fixes
+
+*   **Config No Longer Imports Anything It Does Not Use**
+    *   `config.py` had become a shared import list. It imported 64 names it never used, and other modules picked them up through `from config import *`. CodeQL reports each of those imports as unused, a few at a time, so every change to `config.py` brought up new alerts on the Development to Staging pull request.
+    *   Every module that used one of those names now imports it directly. The 15 names nothing used are dropped, and `config.py` keeps only the imports it uses itself. `ffmpeg_bin.init()` still runs when `config.py` is imported.
+    *   The sweep is scope-aware, and it checked that each name resolves to the same object as before in every module. Apart from import lines, no code changed.
+    *   (Ref: `config.py`, 53 `functions_*`/`route_*` modules and `app.py`, `test_retention_policy_notfound_handling.py`, `test_public_workspace_statistics.py`, `cosmos_response_boundaries.json`, `CONFIG_UNUSED_IMPORTS_SWEEP_FIX.md`)
+
 ### **(v1.0.185)**
 
 #### Bug Fixes

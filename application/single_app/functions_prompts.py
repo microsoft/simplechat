@@ -1,6 +1,9 @@
 # functions_prompts.py
 
 from config import *
+import uuid
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from datetime import datetime, timezone
 # Conditional-write support for the immutable-target group prompt routes. These
 # are not needed by the legacy active-scoped routes, which never pass an ETag, so
 # they are imported here rather than relied upon from ``config``'s star export.

@@ -54,6 +54,24 @@ from content_screening.service import (
     validate_screened_metadata_update,
 )
 from config import *
+import fitz
+import math
+import requests
+import uuid
+from azure.ai.contentsafety.models import AnalyzeTextOptions
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from azure.identity import get_bearer_token_provider
+from bs4 import BeautifulSoup
+from datetime import datetime, timedelta, timezone
+from flask import current_app, jsonify
+from langchain_text_splitters import (
+    MarkdownHeaderTextSplitter,
+    RecursiveCharacterTextSplitter,
+    RecursiveJsonSplitter,
+)
+from openai import AzureOpenAI
+from typing import List
+from werkzeug.utils import secure_filename
 from functions_appinsights import log_event
 from functions_document_status import (
     is_document_processing_complete,

@@ -8,6 +8,11 @@ from azure.core import MatchConditions
 from flask import make_response
 
 from config import *
+import math
+import uuid
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from datetime import datetime, timedelta
+from flask import jsonify, request, session
 from functions_appinsights import log_event
 from functions_authentication import *
 from functions_notifications import create_notification

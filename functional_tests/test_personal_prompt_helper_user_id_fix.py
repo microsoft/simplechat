@@ -2,8 +2,9 @@
 # test_personal_prompt_helper_user_id_fix.py
 """
 Functional test for personal prompt helper user ID handling.
-Version: 0.261.521
+Version: 1.0.186
 Implemented in: 0.239.206
+Fake not-found error set on the module, not the config stub, in: 1.0.186
 
 This test ensures that personal prompt get, update, and delete flows keep
 using the caller user_id after the shared prompt helper refactor.
@@ -87,7 +88,6 @@ def load_functions_prompts_module():
     fake_config.datetime = datetime
     fake_config.timezone = timezone
     fake_config.uuid = uuid
-    fake_config.CosmosResourceNotFoundError = FakeCosmosResourceNotFoundError
     fake_config.cosmos_user_prompts_container = FakeContainer()
     fake_config.cosmos_group_prompts_container = FakeContainer()
     fake_config.cosmos_public_prompts_container = FakeContainer()
@@ -117,6 +117,9 @@ def load_functions_prompts_module():
             else:
                 sys.modules[name] = original
 
+    # functions_prompts imports CosmosResourceNotFoundError itself (1.0.186), so the fake
+    # replaces the name the module reads rather than a name on the config stub.
+    module_globals["CosmosResourceNotFoundError"] = FakeCosmosResourceNotFoundError
     return module_globals
 
 

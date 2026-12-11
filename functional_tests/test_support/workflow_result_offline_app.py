@@ -1,9 +1,10 @@
 # workflow_result_offline_app.py
 """
 Offline application harness for the workflow-results-in-chat route tests.
-Version: 0.261.324
+Version: 1.0.186
 Implemented in: 0.261.214
 SDK-shaped point response defaults added in: 0.261.324
+Normal chat model guard placed on the endpoint runtime in: 1.0.186
 
 Boots the real application with only storage, the chat model and the network
 faked, so a test can drive the real JSON, SSE, history, export and collaboration
@@ -205,7 +206,11 @@ def offline_workflow_result_app(settings_overrides=None):
             stack.enter_context(patch.object(
                 chats, "_resolve_model_workflow_client", lambda binding, current: (model, "gpt-4o", "aoai"),
             ))
-            stack.enter_context(patch.object(chats, "AzureOpenAI", NormalChatClient))
+            # The chat route builds its normal chat client through the endpoint runtime. Until
+            # 1.0.186 this patched route_backend_chats.AzureOpenAI, a name the route only had
+            # through `from config import *` and never called, so the guard could not fire.
+            import functions_model_endpoint_runtime as endpoint_runtime
+            stack.enter_context(patch.object(endpoint_runtime, "AzureOpenAI", NormalChatClient))
             stack.enter_context(patch.object(reader, "_default_containers", lambda: fixture.containers))
             stack.enter_context(patch.object(reader, "load_workflow_task_result", fixture.store.load))
             stack.enter_context(patch.object(reader, "read_workflow_task_result_page", fixture.store.read_page))
