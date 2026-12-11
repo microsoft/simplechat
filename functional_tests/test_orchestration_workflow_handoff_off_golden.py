@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.177
+Version: 1.0.178
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -33,6 +33,10 @@ The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before wor
 Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
 native_evidence records). Every difference is the compose capability's when_to_use text and
 the error_site line numbers of functions_orchestration_schema.py.
+
+Recaptured in 1.0.178 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
+difference is agent_invoke's ``max_per_plan``, from 1 to null, in the capability list the planner
+is given.
 
 Recaptured in 1.0.177 (earlier kept results count as sources in every plan rule, run 22 class
 A). Every difference is a line number in an error_site of the plan schema or planner.

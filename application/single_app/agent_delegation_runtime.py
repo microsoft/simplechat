@@ -1,9 +1,10 @@
 # agent_delegation_runtime.py
 """Isolated asynchronous agent calls.
 
-Version: 0.261.270
+Version: 1.0.178
 Implemented in: 0.261.093
 Optional step scope entered inside the agent's bridge in: 0.261.270
+Kernel build timing record (`Agent kernel built.`) in: 1.0.178
 
 Provider and loader imports are deliberately lazy: plugin discovery imports the
 Call agent class before the application's Semantic Kernel loader is initialized.
@@ -260,8 +261,10 @@ def _build_local_agent(target, settings, *, construction_profile="agent-core"):
 
     frame = current_agent_execution()
     capture_kwargs = {"invocation_capture": frame.invocation_capture} if frame.invocation_capture is not None else {}
+    started = time.perf_counter()
     kernel = Kernel()
     load_agent_core_plugins(kernel, settings, construction_profile=construction_profile, **capture_kwargs)
+    core_seconds = time.perf_counter() - started
     kernel, agents = load_single_agent_for_kernel(
         kernel, deepcopy(target), settings, SimpleNamespace(),
         mode_label="group" if target.get("is_group") else "global" if target.get("is_global") else "per-user",
@@ -273,7 +276,25 @@ def _build_local_agent(target, settings, *, construction_profile="agent-core"):
     agent = (agents or {}).get(target.get("name"))
     if kernel is None or agent is None:
         raise AgentDelegationError("The configured agent could not be initialized.")
+    _log_kernel_built(kernel, construction_profile, frame, core_seconds, time.perf_counter() - started)
     return kernel, agent
+
+
+def _log_kernel_built(kernel, construction_profile, frame, core_seconds, build_seconds):
+    """One record per kernel an agent call builds, with how long the build took (from 1.0.178).
+
+    Every agent call builds its kernel from scratch; there is no cache of a loaded agent. This
+    record is how that cost is measured through the application: ``build_seconds`` is the
+    whole build, ``core_plugin_seconds`` the shared core plugins inside it. It carries no
+    agent name, user or conversation id.
+    """
+    log_event("[AGENT_DELEGATION] Agent kernel built.", extra={
+        "build_seconds": round(build_seconds, 3),
+        "core_plugin_seconds": round(core_seconds, 3),
+        "construction_profile": construction_profile,
+        "plugin_count": len(getattr(kernel, "plugins", None) or {}),
+        "delegation_depth": getattr(frame, "depth", 0),
+    })
 
 
 def _prepare_captured_agent(reference, settings, identity, capture):
