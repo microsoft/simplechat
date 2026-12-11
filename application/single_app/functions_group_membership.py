@@ -741,7 +741,7 @@ def transfer_group_ownership(user_info, group_id):
             raise _NoChange(fresh)
         if caller_role != "Owner":
             raise _error(OWNER_ONLY_MESSAGE, 403, "owner_only")
-        target = next((entry for entry in view["users"] if entry["userId"] == new_owner_id), None)
+        target = workspace_membership.stored_view_member(view, new_owner_id)
         if target is None:
             raise _member_not_found()
         previous = fresh.get("owner") if isinstance(fresh.get("owner"), dict) else {}
@@ -752,7 +752,7 @@ def transfer_group_ownership(user_info, group_id):
             "displayName": target.get("displayName", ""),
         })
         workspace_membership.set_stored_role(fresh, new_owner_id, "User")
-        if not any(entry["userId"] == previous_id for entry in view["users"]):
+        if workspace_membership.stored_view_member(view, previous_id) is None:
             workspace_membership.add_stored_member(fresh, {
                 "userId": previous_id,
                 "email": previous.get("email", ""),

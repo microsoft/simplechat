@@ -37,6 +37,17 @@ def stored_membership_view(group):
     }
 
 
+def stored_view_member(view, user_id):
+    return next(
+        (
+            entry
+            for entry in view["users"]
+            if entry["userId"] == user_id
+        ),
+        None,
+    )
+
+
 def stored_member_entries(group):
     users, seen = [], set()
     for entry in _list_field(group, "users"):
