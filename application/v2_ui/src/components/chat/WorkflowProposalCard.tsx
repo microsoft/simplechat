@@ -54,6 +54,7 @@ const STATE_LABELS: Record<WorkflowProposalState, string> = {
     deleted: 'Workflow deleted',
     expired: 'Expired',
     unavailable: 'Unavailable',
+    replaced: 'Replaced',
 };
 
 // Why a proposal cannot be used. Fixed text: the server sends only the closed reason.
@@ -164,6 +165,8 @@ function stateNote(proposal: WorkflowProposal): string {
                 : 'You deleted the workflow this proposal created.';
         case 'expired':
             return 'This proposal expired. Ask in chat again for a new one.';
+        case 'replaced':
+            return 'A newer proposal in this conversation replaced this one. Nothing was created from it.';
         default:
             return (proposal.reason && REASON_TEXT[proposal.reason]) || REASON_FALLBACK;
     }

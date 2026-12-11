@@ -199,6 +199,8 @@ from functions_orchestration_workflow_context import (
     workflow_planning_configured,
     workflow_planning_documents,
     workflow_planning_option,
+    workflow_planning_ready,
+    workflow_proposals_configured,
     workflow_run_options,
     workflow_time_zone_configured,
 )
@@ -2196,6 +2198,30 @@ def _sum_token_usage(*usages):
     return total
 
 
+def _workflow_schedule_answer_fields(spec, validated, settings):
+    """What an answered workflow schedule question adds to its answered record (from 1.0.179).
+
+    Every such record is marked, so the planner never asks the schedule twice in a turn. An
+    accepted answer also carries ``workflow_schedule``: ``{'target', 'value'}``, the trigger (or
+    File Sync schedule) it makes, checked with the rules every proposed trigger meets. An answer
+    that makes no real trigger is refused as a field error on the same card.
+    """
+    # Loaded only when a schedule question is answered.
+    from functions_orchestration_workflow_schedule import (
+        SCHEDULE_QUESTION_MARKER, SCHEDULE_SPEC_FIELD, WorkflowScheduleAnswerError, workflow_schedule_answer,
+    )
+
+    fields = {SCHEDULE_QUESTION_MARKER: True}
+    if validated.get('action') != ELICITATION_ACTION_ACCEPT:
+        return fields
+    try:
+        value = workflow_schedule_answer(spec, validated.get('content'), settings=settings)
+    except WorkflowScheduleAnswerError as exc:
+        raise ElicitationContextError(exc.message, field=exc.field, reason='workflow_schedule_invalid') from exc
+    fields[SCHEDULE_SPEC_FIELD] = {'target': spec.get('target'), 'value': value}
+    return fields
+
+
 def _save_pending_elicitation(
     elicitation, turn_context, user_id, conversation_id, turn_id,
     *, submission=None, expected_pending=None,
@@ -3728,6 +3754,42 @@ def _workflow_proposals():
     return functions_orchestration_workflow_proposals
 
 
+def _planning_with_turn_facts(workflow_planning, answered_questions, *, settings, retained_runs, user_id,
+                              conversation_id, turn_id):
+    """The turn's workflow planning context with what this conversation adds to it (from 1.0.179).
+
+    * ``conversation_proposals``: the latest proposals of this conversation's earlier turns and
+      their states, so a follow-up can say whether it replaces an open one. It is written into the
+      stored context too: the proposal step reads the handle's record when it runs.
+    * ``schedule_answer``: the trigger this turn's schedule question was answered with. Only the
+      returned copy carries it, for this planning request alone, so a later edit of the plan may
+      change the schedule.
+
+    Read only while a workflow may be proposed; any other context comes back unchanged.
+    """
+    if not isinstance(workflow_planning, dict) or not workflow_proposals_configured(settings):
+        return workflow_planning
+    # Loaded only while workflow proposals are on.
+    from functions_orchestration_workflow_schedule import schedule_answer_from
+
+    if workflow_planning_ready(workflow_planning) and 'conversation_proposals' not in workflow_planning:
+        try:
+            workflow_planning['conversation_proposals'] = _workflow_proposals().conversation_proposal_facts(
+                retained_runs, user_id=user_id, turn_id=turn_id, response_removed=_run_response_removed,
+            )
+        except Exception as exc:
+            log_event(
+                "[ORCHESTRATION] This conversation's earlier workflow proposals could not be read.",
+                level=logging.WARNING, extra={
+                    'stage': 'workflow_planning', 'conversation_id': conversation_id, 'error_type': type(exc).__name__,
+                },
+            )
+    schedule_answer = schedule_answer_from(answered_questions)
+    if schedule_answer is None:
+        return workflow_planning
+    return {**workflow_planning, 'schedule_answer': schedule_answer}
+
+
 def _workflow_run_links():
     """The workflow run links module, imported on first use like the proposal decisions module."""
     import functions_orchestration_workflow_run_links
@@ -4297,16 +4359,21 @@ def register_route_backend_orchestration(bp):
                         question, response, answer_context,
                         user_id, conversation_id, settings=settings,
                     )
+                    answered = {
+                        'elicitation_id': question['elicitation_id'],
+                        'revision': question['revision'],
+                        'question': question['message'],
+                        'action': validated['action'],
+                        'answer': validated['content'],
+                        'context': normalized_context,
+                    }
+                    if isinstance(question.get('workflow_schedule'), dict):
+                        answered.update(_workflow_schedule_answer_fields(
+                            question['workflow_schedule'], validated, settings,
+                        ))
                     turn_context['answered_questions'] = [
                         *(turn_context.get('answered_questions') or []),
-                        {
-                            'elicitation_id': question['elicitation_id'],
-                            'revision': question['revision'],
-                            'question': question['message'],
-                            'action': validated['action'],
-                            'answer': validated['content'],
-                            'context': normalized_context,
-                        },
+                        answered,
                     ]
                     if len(json.dumps(turn_context['answered_questions']).encode('utf-8')) > ELICITATION_CONTEXT_BYTE_LIMIT:
                         raise ElicitationContextError('This turn has too much answer context. Start a new request with a shorter summary.')
@@ -4979,6 +5046,7 @@ def register_route_backend_orchestration(bp):
                     turn_context['seeds'] = deepcopy(seeds)
                     context['document_transform_references'] = deepcopy(seeds['document_transform_references'])
                 retained_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)
+                all_runs = list(retained_runs)
                 # From every run read, before they are narrowed to the ones this turn may use:
                 # a result made from an earlier result has that result's documents.
                 documents_by_result = result_documents_by_digest(retained_runs)
@@ -5025,7 +5093,10 @@ def register_route_backend_orchestration(bp):
                     user_id, planning_identity, message, agent_catalog,
                     action_catalog,
                     allowed_user_urls=allowed_user_urls,
-                    **workflow_planning_option(workflow_planning),
+                    **workflow_planning_option(_planning_with_turn_facts(
+                        workflow_planning, answered_record, settings=settings, retained_runs=all_runs,
+                        user_id=user_id, conversation_id=resolved_conversation_id, turn_id=turn_id,
+                    )),
                     **services.capability_request_bindings(),
                 )
                 capability_request_context['image_reference_documents'] = (
