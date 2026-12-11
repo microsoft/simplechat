@@ -19,6 +19,7 @@ Examples:
 
 * `microsoft_learn`: public Microsoft Learn MCP endpoint.
 * `github`: hosted GitHub MCP server template.
+* `floo`: hosted Floo MCP server template.
 * `microsoft_sentinel`: hidden enterprise template for an organization-hosted Microsoft Sentinel MCP endpoint.
 * `azure_mcp_server`: hidden enterprise template for an organization-hosted Azure MCP Server endpoint.
 

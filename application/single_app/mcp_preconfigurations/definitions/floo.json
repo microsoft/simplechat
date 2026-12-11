@@ -1,0 +1,63 @@
+{
+    "id": "floo",
+    "version": "1.0.0",
+    "displayName": "Floo MCP Server",
+    "description": "Create an MCP action for Floo, to build and run production web apps with your agent: hosting, Postgres, auth, scheduled jobs and storage, managed through MCP.",
+    "provider": "Floo",
+    "category": "Developer Tools",
+    "enabled": true,
+    "developmentOnly": false,
+    "sortOrder": 40,
+    "presetId": "generic",
+    "endpoint": "https://api.getfloo.com/mcp",
+    "transport": "streamable_http",
+    "authRequirement": "required",
+    "implementation": {
+        "id": "floo",
+        "schemaVersion": "1.0.0"
+    },
+    "additionalSettings": {
+        "hostedServer": true,
+        "permissionModel": "supplied_identity_permissions",
+        "recommendedCredentialHandling": "least_privilege_api_key"
+    },
+    "catalogTier": "public",
+    "authTier": "user_supplied_credential",
+    "deploymentModel": "hosted_remote",
+    "disabledByDefault": false,
+    "requiresAdminEnablement": false,
+    "requiresEndpointReview": false,
+    "defaults": {
+        "auth_method": "bearer",
+        "api_key_header_name": "X-API-Key",
+        "load_tools": true,
+        "load_prompts": false,
+        "request_timeout": 30,
+        "connect_timeout": 10,
+        "sse_read_timeout": 300,
+        "retry_count": 0,
+        "retry_backoff_seconds": 1,
+        "allowed_tool_names": []
+    },
+    "scopeEligibility": [
+        "personal",
+        "group",
+        "global"
+    ],
+    "destinationTags": [
+        "floo",
+        "developer-tools",
+        "hosted"
+    ],
+    "requiredGovernanceGates": [],
+    "riskLabel": "medium",
+    "documentationUrl": "https://getfloo.com/docs/guides/mcp",
+    "ui": {
+        "helpText": "Requires a Floo API key (FLOO_KEY) supplied as a bearer token, or OAuth where supported. Review tool exposure carefully because Floo tools can deploy apps and provision resources."
+    },
+    "operatorNotes": [],
+    "warnings": [
+        "Floo MCP tools inherit the permissions of the supplied Floo API key.",
+        "Use least-privilege credentials and restrict allowed tools for group or global actions."
+    ]
+}
