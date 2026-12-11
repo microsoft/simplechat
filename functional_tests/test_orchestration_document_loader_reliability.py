@@ -41,7 +41,7 @@ from test_orchestration_planner_contract_recovery import action_proposal
 from test_orchestration_source_kind_planning import RIGHT
 
 
-__all__ = ["modules", "native_http", "real_http_harness", "source_runtime"]
+__all__ = ["setUpModule", "tearDownModule", "modules", "native_http", "real_http_harness", "source_runtime"]
 FAILURE_CASES = (
     ("loading", "action_initialization_failed", "action_initialization", 0, 0),
     ("identity", "document_reader_identity_mismatch", "action_initialization", 0, 0),

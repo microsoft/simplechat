@@ -51,7 +51,7 @@ from semantic_kernel.agents import ChatCompletionAgent  # noqa: E402
 from semantic_kernel.connectors.ai.function_choice_behavior import FunctionChoiceBehavior  # noqa: E402
 from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion  # noqa: E402
 from semantic_kernel.contents import (  # noqa: E402
-    AuthorRole, ChatHistory, ChatMessageContent, FunctionCallContent, StreamingChatMessageContent,
+    AuthorRole, ChatMessageContent, FunctionCallContent, StreamingChatMessageContent,
 )
 from semantic_kernel.functions import kernel_function  # noqa: E402
 
@@ -758,7 +758,6 @@ def test_nasa_02_turn_3_the_continuation_has_its_tools_and_evidence(input_runtim
 
 def test_a_reply_table_after_the_form_is_the_csv(input_runtime, monkeypatch):
     """The CSV is the server's to publish from the reply: the table the agent writes after the answers."""
-    env = input_runtime
     table = (
         "| parameter | sample_utc | value | review_note |\n|---|---|---|---|\n"
         "| battery_voltage | 2026-11-16T00:25:00Z | 26.4 | below 26.5 V |\n"

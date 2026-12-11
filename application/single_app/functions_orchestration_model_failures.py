@@ -47,20 +47,23 @@ import logging
 
 from openai import APITimeoutError
 
-import functions_provider_conditions as provider_conditions
 from functions_appinsights import log_event
 from functions_model_endpoint_diagnostics import SanitizedModelEndpointError, retry_after_seconds_of
+from functions_orchestration_failures import RATE_LIMIT_RETRY_WAIT_SECONDS, build_failure, failure_is_transient
 from functions_orchestration_invocation_capture import OrchestrationInvocationControlError
-from functions_orchestration_schema import RATE_LIMIT_RETRY_WAIT_SECONDS, build_failure, failure_is_transient
+# The policy's own loops keep a policy_ prefix here: this module wraps each one under its name.
 from functions_provider_conditions import (
-    PROVIDER_WAIT_BUDGET_SECONDS, PROVIDER_WAIT_CANCELLED, PROVIDER_WAIT_CODES, ProviderWaitBudget,
-    ProviderWaitStopped, provider_condition, provider_facts, provider_wait_seconds,
+    PROVIDER_WAIT_BUDGET_SECONDS, PROVIDER_WAIT_CANCELLED, PROVIDER_WAIT_CODES, TRANSIENT_RETRY_WAIT_SECONDS,
+    ProviderWaitBudget, ProviderWaitStopped, provider_condition, provider_facts, provider_wait_seconds,
+    call_after_provider_wait as policy_call_after_provider_wait,
+    call_after_provider_wait_async as policy_call_after_provider_wait_async,
+    call_after_provider_wait_with_notice as policy_call_after_provider_wait_with_notice,
 )
 
 _LOG_PREFIX = '[ORCHESTRATION_MODEL]'
 # A model request that timed out or lost its connection is made again after this wait, as a
 # read-only step's retry in place is.
-TRANSIENT_MODEL_RETRY_WAIT_SECONDS = provider_conditions.TRANSIENT_RETRY_WAIT_SECONDS
+TRANSIENT_MODEL_RETRY_WAIT_SECONDS = TRANSIENT_RETRY_WAIT_SECONDS
 _TIMEOUT_ERROR_TYPES = frozenset({'APITimeoutError', 'ConnectTimeout', 'ReadTimeout', 'WriteTimeout', 'PoolTimeout'})
 
 
@@ -184,7 +187,7 @@ def call_after_provider_wait(
     model request's own typing: only a limit or an outage waits (``provider_wait_failure``).
     Any other failure, and the failure that outlasts the budget, is raised as it came.
     """
-    return provider_conditions.call_after_provider_wait(
+    return policy_call_after_provider_wait(
         call, failure_of=provider_wait_failure, stage=stage, sleep=sleep, extra=extra, notice=notice,
         cancel_requested=cancel_requested, budget=budget, clock=clock, log=log_model_provider_failure,
     )
@@ -198,7 +201,7 @@ def call_after_provider_wait_with_notice(
     A generator, used with ``yield from``. It returns the call's result, or
     ``PROVIDER_WAIT_CANCELLED`` when ``cancel_requested()`` turned true during a wait.
     """
-    return (yield from provider_conditions.call_after_provider_wait_with_notice(
+    return (yield from policy_call_after_provider_wait_with_notice(
         call, failure_of=provider_wait_failure, notice=notice, cancel_requested=cancel_requested,
         stage=stage, extra=extra, clock=clock, sleep=sleep, budget=budget, log=log_model_provider_failure,
     ))
@@ -212,7 +215,7 @@ async def call_after_provider_wait_async(
     An agent's own model request: ``call`` is awaited, and the wait is awaited in slices so
     the loop keeps running. The same typing and the same budget as every model call.
     """
-    return await provider_conditions.call_after_provider_wait_async(
+    return await policy_call_after_provider_wait_async(
         call, failure_of=provider_wait_failure, stage=stage, extra=extra, notice=notice,
         cancel_requested=cancel_requested, budget=budget, sleep=sleep, log=log_model_provider_failure,
     )

@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for chat error response sanitization.
-Version: 0.261.550
+Version: 1.0.181
 Implemented in: 0.250.113
 
 This test ensures that unexpected chat exceptions are logged server-side and
@@ -13,6 +13,7 @@ traceback details, provider class names, local paths, or internal descriptors.
 from pathlib import Path
 
 from functions_image_generation import image_generation_error_response
+from functions_provider_conditions import SERVICE_MODEL, provider_cause
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,10 +89,15 @@ def test_stream_partial_content_keeps_sanitized_error_metadata():
     content = read_chat_route()
     expected_patterns = [
         # d0f896d79: a throttled stream is marked rate_limited and carries the
-        # admin-configured rate-limit message; anything else stays generic.
+        # admin-configured rate-limit message. From 1.0.162 a provider outage that
+        # outlasted the wait is stated by provider_cause's fixed sentence
+        # (test_stream_outage_message_is_application_text); anything else stays generic.
         "'error': 'rate_limited' if stream_rate_limited else 'stream_interrupted',",
         "'error_message': stream_failure_message,",
-        "get_rate_limit_message() if stream_rate_limited\n                        else CLIENT_SAFE_STREAM_ERROR_MESSAGE",
+        "get_rate_limit_message() if stream_rate_limited\n"
+        "                        else provider_cause(SERVICE_MODEL, stream_model_outage)['message']\n"
+        "                        if stream_model_outage is not None\n"
+        "                        else CLIENT_SAFE_STREAM_ERROR_MESSAGE",
         "yield build_stream_error_event(",
         # 535556cc9 withholds a streamed generated-file payload from the partial content.
         "partial_content=safe_partial_content,",
@@ -106,6 +112,26 @@ def test_stream_partial_content_keeps_sanitized_error_metadata():
     ]
     for unsafe_pattern in unsafe_metadata_patterns:
         assert_not_contains(content, unsafe_pattern)
+
+
+def test_stream_outage_message_is_application_text():
+    """The outage sentence a stream failure may carry holds no provider text (from 1.0.162)."""
+    leaked = "Traceback at C:/internal/deployment-endpoint: secret upstream detail"
+    failures = [
+        {"code": "provider_http_error", "provider_status": 503, "message": leaked},
+        {"code": "provider_timeout", "message": leaked},
+        {"code": "made_up_code", "message": leaked, "provider_status": "<script>"},
+        {"message": leaked},
+        None,
+    ]
+    for failure in failures:
+        cause = provider_cause(SERVICE_MODEL, failure)
+        assert set(cause) == {"service", "code", "message"}
+        assert leaked not in cause["message"]
+        assert "<script>" not in cause["message"]
+        assert "Traceback" not in cause["message"]
+    assert provider_cause(SERVICE_MODEL, failures[0])["code"] == "provider_outage"
+    assert provider_cause(SERVICE_MODEL, failures[2])["code"] == "provider_failed"
 
 
 def test_intentional_user_facing_contracts_are_preserved():
@@ -139,6 +165,7 @@ def main():
         test_unexpected_exception_text_is_not_sent_to_browser,
         test_safe_json_and_sse_helpers_are_used,
         test_stream_partial_content_keeps_sanitized_error_metadata,
+        test_stream_outage_message_is_application_text,
         test_intentional_user_facing_contracts_are_preserved,
     ]
     for test in tests:

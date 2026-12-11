@@ -53,7 +53,7 @@ import time
 
 from functions_appinsights import log_event
 from functions_model_endpoint_diagnostics import retry_after_seconds_of
-from functions_orchestration_schema import (
+from functions_orchestration_failures import (
     MAX_PROVIDER_RETRY_AFTER_SECONDS, RATE_LIMIT_RETRY_WAIT_SECONDS, build_failure, failure_is_transient,
     transient_retry_wait_seconds,
 )

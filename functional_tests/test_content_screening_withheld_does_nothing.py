@@ -2,7 +2,7 @@
 # test_content_screening_withheld_does_nothing.py
 """
 Functional test for Content Screening doing nothing while it is withheld from 1.0.
-Version: 1.0.164
+Version: 1.0.181
 Implemented in: 1.0.164
 
 This test ensures that, while ``CONTENT_SCREENING_AVAILABLE`` is False:
@@ -30,8 +30,10 @@ import sys
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+
 from azure.cosmos._cosmos_responses import CosmosDict
-from flask import Blueprint, Flask, jsonify
+from flask import Blueprint, Flask
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "application" / "single_app"
@@ -51,6 +53,15 @@ class TouchedScreening(AssertionError):
     """Raised by every tripwire: something reached screening while it is withheld."""
 
 
+class TouchedScreeningAttribute(TouchedScreening, AttributeError):
+    """A tripwire's attribute was read: an AttributeError, as attribute lookups expect (1.0.181)."""
+
+
+# Every use of a tripwire, recorded. A lookup that swallows the AttributeError (``hasattr``,
+# ``getattr`` with a default) still fails the test: see ``_no_tripwire_touched``.
+TOUCHED = []
+
+
 class Tripwire:
     """Any use of this object fails the test."""
 
@@ -58,10 +69,21 @@ class Tripwire:
         object.__setattr__(self, "_name", name)
 
     def __getattr__(self, attribute):
-        raise TouchedScreening(f"{self._name}.{attribute} was used while screening is withheld.")
+        message = f"{self._name}.{attribute} was used while screening is withheld."
+        TOUCHED.append(message)
+        raise TouchedScreeningAttribute(message)
 
     def __call__(self, *args, **kwargs):
-        raise TouchedScreening(f"{self._name} was called while screening is withheld.")
+        message = f"{self._name} was called while screening is withheld."
+        TOUCHED.append(message)
+        raise TouchedScreening(message)
+
+
+@pytest.fixture(autouse=True)
+def _no_tripwire_touched():
+    TOUCHED.clear()
+    yield
+    assert not TOUCHED, TOUCHED
 
 
 def module(name, **values):
@@ -668,6 +690,4 @@ def test_content_review_routes_answer_not_available():
 
 
 if __name__ == "__main__":
-    import pytest
-
     sys.exit(pytest.main([__file__, "-q"]))

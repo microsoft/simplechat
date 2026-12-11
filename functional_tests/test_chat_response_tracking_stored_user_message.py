@@ -2,7 +2,7 @@
 # test_chat_response_tracking_stored_user_message.py
 """
 Functional test for reply tracking without a second user-message read.
-Version: 1.0.159
+Version: 1.0.181
 Implemented in: 1.0.159
 
 This test ensures that ``_initialize_assistant_response_tracking`` takes the
@@ -36,8 +36,24 @@ class _Tracker:
 
 
 class _NoCosmos:
+    """Every attribute read is recorded, and the test fails after it (1.0.181).
+
+    The read raises AttributeError, as an attribute lookup should; recording it means a
+    lookup that swallows the error (``hasattr``, ``getattr`` with a default) still fails.
+    """
+
+    touched = []
+
     def __getattr__(self, name):
-        raise AssertionError(f"Reply tracking touched Cosmos: {name}")
+        _NoCosmos.touched.append(name)
+        raise AttributeError(f"Reply tracking touched Cosmos: {name}")
+
+
+@pytest.fixture(autouse=True)
+def _cosmos_untouched():
+    _NoCosmos.touched.clear()
+    yield
+    assert not _NoCosmos.touched, f"Reply tracking touched Cosmos: {_NoCosmos.touched}"
 
 
 def _tracking_namespace():
