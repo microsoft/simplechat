@@ -40,7 +40,8 @@
 - `functional_tests/test_orchestration_failure_vocabulary_leaf.py` (new)
 - `functional_tests/test_chat_error_response_sanitization.py`
 - `functional_tests/test_unicode_table_conversion.py`
-- `functional_tests/unicode_table_conversion_test.html` (deleted)
+- `functional_tests/unicode_table_conversion_test.html` (deleted; listed in `.gitignore`)
+- `.gitignore`
 - `functional_tests/test_content_screening_withheld_does_nothing.py`
 - `functional_tests/test_chat_response_tracking_stored_user_message.py`
 - `functional_tests/test_orchestration_selected_source_sdk.py`
@@ -85,7 +86,7 @@
   - An autouse fixture fails the test if anything was recorded. A lookup that swallows the `AttributeError` (`hasattr`, `getattr` with a default) therefore still fails the test, where before it would have counted as a pass.
   - Calling the screening tripwire still raises `TouchedScreening`.
 - **Screening gate hooks.** The three tests list `setUpModule` and `tearDownModule` in their `__all__`.
-- **Unicode table page.** The generator writes its cases with `json.dumps` (`</` escaped), checks that the page's cases read back as JSON equal to the cases, and writes the page to the system temporary folder. The committed copy is deleted.
+- **Unicode table page.** The generator writes its cases with `json.dumps` (`</` escaped), checks that the page's cases read back as JSON equal to the cases, and still writes the page beside itself, where `test_browser_assets.py` requires generators to write. `.gitignore` now lists the page, and the committed copy is deleted.
 - **Smaller cleanups.** The unused imports and locals are removed. Where a removed local's call loaded a module before a patch, the call stays without the assignment. The continuation labels test reads its source file in a `with` block.
 - **New regression test.** `test_orchestration_failure_vocabulary_leaf.py` checks that:
   - the two leaves import nothing of the orchestration modules;

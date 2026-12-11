@@ -94,10 +94,12 @@ def test_stream_partial_content_keeps_sanitized_error_metadata():
         # (test_stream_outage_message_is_application_text); anything else stays generic.
         "'error': 'rate_limited' if stream_rate_limited else 'stream_interrupted',",
         "'error_message': stream_failure_message,",
-        "get_rate_limit_message() if stream_rate_limited\n"
-        "                        else provider_cause(SERVICE_MODEL, stream_model_outage)['message']\n"
-        "                        if stream_model_outage is not None\n"
-        "                        else CLIENT_SAFE_STREAM_ERROR_MESSAGE",
+        "\n".join([
+            "get_rate_limit_message() if stream_rate_limited",
+            "                        else provider_cause(SERVICE_MODEL, stream_model_outage)['message']",
+            "                        if stream_model_outage is not None",
+            "                        else CLIENT_SAFE_STREAM_ERROR_MESSAGE",
+        ]),
         "yield build_stream_error_event(",
         # 535556cc9 withholds a streamed generated-file payload from the partial content.
         "partial_content=safe_partial_content,",

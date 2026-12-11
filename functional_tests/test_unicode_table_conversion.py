@@ -11,7 +11,6 @@ are correctly converted to markdown table format for proper HTML rendering.
 
 import json
 import sys
-import tempfile
 import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
@@ -91,8 +90,9 @@ This data shows current usage.""",
     literal = html_content.split("const testCases = ", 1)[1].split(";\n", 1)[0]
     assert json.loads(literal) == test_cases
 
-    # The page is generated output: it is written outside the repository (from 1.0.181).
-    test_file = os.path.join(tempfile.gettempdir(), "unicode_table_conversion_test.html")
+    # The page is written beside this script (test_browser_assets checks where generators
+    # write) and is generated output: .gitignore keeps it out of the repository (from 1.0.181).
+    test_file = os.path.join(os.path.dirname(__file__), "unicode_table_conversion_test.html")
     with open(test_file, 'w', encoding='utf-8') as f:
         f.write(html_content)
 
