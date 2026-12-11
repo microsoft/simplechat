@@ -25,6 +25,7 @@ orchestration_run22_tre10, IDs replaced), that:
 """
 
 import csv
+import importlib
 import io
 import json
 import os
@@ -40,7 +41,6 @@ from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
 
-import functions_tabular_merge as merge  # noqa: E402
 from functions_orchestration_plan_successor import (  # noqa: E402
     PLAN_REVISION_CODE, PlanRevision, calculation_requirements, check_successor_plan,
 )
@@ -50,6 +50,9 @@ from functions_tabular_merge import (  # noqa: E402
     TABULAR_CALCULATION_CONTEXT_MAX_BYTES, TabularMergeLimits, TabularMergeSource,
     prepare_tabular_source_context, withdraw_text_column_listings,
 )
+
+# The module itself, for the limits a test reads or patches.
+merge = importlib.import_module("functions_tabular_merge")
 
 FIXTURE = Path(__file__).parent / "fixtures" / "orchestration_run22_tre10"
 PLANS = json.loads((FIXTURE / "plans.json").read_text(encoding="utf-8"))
