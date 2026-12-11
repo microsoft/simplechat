@@ -82,8 +82,11 @@ FULL_SUITE_PATHS = (
     "scripts/run_tests.py",
     "scripts/select_tests.py",
 )
-# Run on every pull request: they check the CI runner and the selection itself.
-ALWAYS_RUN = ("test_functional_suite_ci_runner.py",)
+# Run on every pull request: check CI selection and the Phase 1 membership guard.
+ALWAYS_RUN = (
+    "test_functional_suite_ci_runner.py",
+    "test_workspace_membership_field_access.py",
+)
 
 
 def changed_paths(base, head="HEAD"):
