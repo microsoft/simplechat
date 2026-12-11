@@ -51,6 +51,8 @@
 - `functional_tests/test_orchestration_run18_transient_waits.py`
 - `functional_tests/test_orchestration_run20_provider_wait_budget.py`
 - `functional_tests/test_run21_agent_sources.py`
+- `functional_tests/test_support/orchestration_research.py`
+- `functional_tests/test_orchestration_workflow_handoff_off_golden.py` and `functional_tests/test_support/orchestration_workflow_handoff_off_golden.json`
 - `functional_tests/cosmos_response_boundaries.json`
 
 ### Code changes
@@ -91,6 +93,8 @@
   - the moved functions behave as before;
   - the schema module binds exactly the moved names from the leaf.
 
+**Source-built schema harness and golden.** The research harness builds the schema module from its source without its imports. It now also loads `functions_orchestration_failures.py` from source and seeds it, both as the module the schema binds names from and as its names, which the harness's prompt-instruction test and research tests use. The planner hand-off golden is recaptured through pytest: every difference is a line number in an `error_site` of the plan schema.
+
 **Cosmos boundary inventory.** The module fingerprints of `functions_documents.py` and `functions_workflow_result_store.py`, and the import fingerprint of the screening test, changed. Every affected boundary's own AST is unchanged, so the 65 reviews are kept, each with a 1.0.181 re-review sentence. The checker reports 0 review gaps.
 
 ### Left as is
@@ -105,5 +109,10 @@
 - `test_chat_error_response_sanitization.py`: 5 passed (4 before the change, with 1 failing).
 - `test_orchestration_failure_vocabulary_leaf.py`: 6 passed.
 - `test_unicode_table_conversion.py` passes, and `node --check` parses the generated page's script.
-- The targeted functional test files that read or import the changed modules ran one process per file (see the pull request for counts).
+- **Targeted functional tests.** 347 test files that read or import the changed modules, use the research harness or pin goldens ran one process per file, six at a time.
+  - Everything passes except files that fail the same way on the unchanged branch or only in this local checkout:
+    - `test_foundry_orchestration_polling_budget.py`, `test_orchestration_document_merge_capability.py`, `test_orchestration_external_configuration_capture.py` and `test_run21_provider_condition_policy.py` fail identically on the unchanged branch.
+    - `test_document_processing_status.py`, `test_orchestration_planner_step_shape_value.py` and `test_v2_group_workspace_context.py` need `application/v2_ui/node_modules`, which this checkout does not have.
+  - `test_group_document_collaboration.py`, `test_orchestration_harness_execution.py` and `test_orchestration_dependency_native_failure.py` failed only under parallel load (a timeout, a shared fixture and a shared temporary folder) and pass alone.
+  - `test_orchestration_prompt_instruction.py` failed until the research harness seeded the failure module, and the hand-off golden until it was recaptured; both pass now.
 - `scripts/check_cosmos_response_boundaries.py`: 1157 owners, 456 doubles, 0 review gaps.
