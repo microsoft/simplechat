@@ -2,8 +2,8 @@
 # test_workflow_schedule_question.py
 """
 Functional test for the typed workflow schedule question.
-Version: 1.0.173
-Implemented in: 1.0.173
+Version: 1.0.179
+Implemented in: 1.0.179
 
 This test ensures that a workflow proposal's schedule is asked with fields the server writes from
 the trigger schema, so every answer maps to a real trigger:
@@ -33,7 +33,7 @@ PLANNING = {"time_zone": "America/New_York", "limits": {"min_interval_seconds": 
 
 
 def test_version_includes_the_schedule_question():
-    assert_app_version_at_least("1.0.173")
+    assert_app_version_at_least("1.0.179")
 
 
 @pytest.fixture

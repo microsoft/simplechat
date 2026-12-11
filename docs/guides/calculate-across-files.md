@@ -4,12 +4,13 @@ title: "Calculate across selected files"
 description: "Match and calculate complete CSV or Excel records without confusing data with document layout."
 section: "Guides"
 audience: user
-version: "1.0.161"
+version: "1.0.176"
 ---
 
 Implemented in version: **0.261.437**, tracked in
 `application/single_app/config.py`. Follow-up figures and missing rules updated in
-version **1.0.161**.
+version **1.0.161**. Rules written in a file's cells and retries updated in version
+**1.0.176**.
 
 ## Select the related data and name the relationship
 
@@ -63,6 +64,11 @@ When a later question calculates over the same files, it keeps the figures an ea
 answer reported. A baseline total stays the same unless you ask for a different one. If a
 calculation needs a business rule the files do not define, such as a materiality threshold,
 the answer says which rule is missing and still calculates everything else.
+
+A rule written in a file, even a long paragraph in one cell, is given to the calculation.
+If a calculation fails and Orchestrate tries another way, the next attempt still calculates:
+it does not fall back to describing the rows. If the calculation keeps failing, the turn
+ends with a failure message instead of an answer without the calculation.
 
 ## Check the result before relying on it
 

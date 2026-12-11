@@ -83,7 +83,7 @@ PROPOSAL_CLAIM_SECONDS = 120
 DECISION_CREATING = 'creating'
 DECISION_CREATED = 'created'
 DECISION_DENIED = 'denied'
-# A later turn's proposal replaced this one before it was decided (from 1.0.173).
+# A later turn's proposal replaced this one before it was decided (from 1.0.179).
 DECISION_REPLACED = 'replaced'
 
 MODE_PAUSED = 'paused'
@@ -1014,7 +1014,7 @@ def proposal_draft(run, conversation, proposal_id, *, identity, settings, respon
 
 
 # ---------------------------------------------------------------------------
-# This conversation's proposals, for the planner of a later turn (from 1.0.173)
+# This conversation's proposals, for the planner of a later turn (from 1.0.179)
 # ---------------------------------------------------------------------------
 
 # How many of the conversation's latest proposals the planner is told about.

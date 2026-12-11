@@ -24,7 +24,7 @@ export const WORKFLOW_PROPOSAL_INVALID_RESPONSE = 'The workflow proposal returne
 
 export const WORKFLOW_PROPOSAL_STATES = [
     'pending', 'creating', 'created_enabled', 'created_paused', 'denied', 'deleted', 'expired', 'unavailable',
-    // A later proposal in this conversation took its place (from 1.0.173).
+    // A later proposal in this conversation took its place (from 1.0.179).
     'replaced',
 ] as const;
 export type WorkflowProposalState = typeof WORKFLOW_PROPOSAL_STATES[number];

@@ -1,12 +1,12 @@
 # functions_orchestration_workflow_schedule.py
 """The schedule question for a workflow proposal, written by the server from the trigger schema.
 
-Version: 1.0.173
-Implemented in: 1.0.173
+Version: 1.0.179
+Implemented in: 1.0.179
 
 A workflow's schedule is typed: a calendar trigger has a frequency (daily, weekdays, weekly or
 monthly), ``days_of_week`` for weekly, ``day_of_month`` for monthly and a ``time_of_day``; an
-interval trigger has a unit and a value; a manual trigger has neither. Before 1.0.173 the planner
+interval trigger has a unit and a value; a manual trigger has neither. Before 1.0.179 the planner
 wrote the question that asks for it as free text, and offered choices no trigger can express
 ("first business day"), then asked again (run 22, TRIB-10 and OIG-10).
 

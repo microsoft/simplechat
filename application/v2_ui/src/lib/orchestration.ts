@@ -756,7 +756,7 @@ export interface ElicitationFieldSchema {
     title?: string;
     description?: string;
     default?: unknown;
-    /** A time of day as HH:MM, shown as a time input (from 1.0.173). */
+    /** A time of day as HH:MM, shown as a time input (from 1.0.179). */
     format?: 'time';
     minimum?: number;
     maximum?: number;
@@ -786,7 +786,7 @@ export interface ElicitationUiHints {
         allow_custom?: boolean;
         /**
          * The field is shown, and required, only while another single-choice field holds one of
-         * these values; otherwise it is not part of the answer (from 1.0.173).
+         * these values; otherwise it is not part of the answer (from 1.0.179).
          */
         applies_when?: { field: string; in: unknown[] };
     }>;

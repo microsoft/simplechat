@@ -2,11 +2,11 @@
 # test_orchestration_workflow_propose_capability.py
 """
 Functional test for the workflow_propose orchestration capability.
-Version: 1.0.173
+Version: 1.0.179
 Implemented in: 0.261.207
 Shared schedule policy and clarification coverage implemented in: 0.261.317
 Merge tasks added in: 0.261.241
-Typed schedule question prompt from: 1.0.173
+Typed schedule question prompt from: 1.0.179
 A compiled plan runs its workflow proposal first: 1.0.10
 
 This test ensures that chat orchestration offers workflow_propose only when workflow proposals
@@ -588,7 +588,7 @@ def test_missing_recurring_timing_can_elicit_allowed_cadence_choices(monkeypatch
         "Every minute", "Every hour", "Daily", "Weekly",
     ]
     system = record.calls[0][0]["content"]
-    # From 1.0.173 the schedule is asked with the typed workflow_schedule question.
+    # From 1.0.179 the schedule is asked with the typed workflow_schedule question.
     assert "When the schedule is missing or incomplete, ask for it with\nthe schedule question" in system
     assert '"reason":\n"workflow_schedule"' in system
     assert "Ask it at most once a turn." in system

@@ -2,8 +2,8 @@
 # test_workflow_proposal_follow_ups.py
 """
 Functional test for workflow proposal follow-ups in one conversation.
-Version: 1.0.173
-Implemented in: 1.0.173
+Version: 1.0.179
+Implemented in: 1.0.179
 
 This test ensures that a follow-up turn knows the conversation's earlier proposals and says how a
 new proposal relates to them (run 22, OIG-10 turn 2 made a second proposal and both were accepted,
@@ -40,7 +40,7 @@ TURN_TWO = "turn-2"
 
 
 def test_version_includes_proposal_follow_ups():
-    assert_app_version_at_least("1.0.173")
+    assert_app_version_at_least("1.0.179")
 
 
 def _facts(h, turn_id=TURN_TWO):

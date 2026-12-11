@@ -2199,7 +2199,7 @@ def _sum_token_usage(*usages):
 
 
 def _workflow_schedule_answer_fields(spec, validated, settings):
-    """What an answered workflow schedule question adds to its answered record (from 1.0.173).
+    """What an answered workflow schedule question adds to its answered record (from 1.0.179).
 
     Every such record is marked, so the planner never asks the schedule twice in a turn. An
     accepted answer also carries ``workflow_schedule``: ``{'target', 'value'}``, the trigger (or
@@ -3756,7 +3756,7 @@ def _workflow_proposals():
 
 def _planning_with_turn_facts(workflow_planning, answered_questions, *, settings, retained_runs, user_id,
                               conversation_id, turn_id):
-    """The turn's workflow planning context with what this conversation adds to it (from 1.0.173).
+    """The turn's workflow planning context with what this conversation adds to it (from 1.0.179).
 
     * ``conversation_proposals``: the latest proposals of this conversation's earlier turns and
       their states, so a follow-up can say whether it replaces an open one. It is written into the
@@ -5426,6 +5426,7 @@ def register_route_backend_orchestration(bp):
                         outcome['document'] = validate_edited_plan(
                             outcome['document'], outcome['turn_context'], user_id,
                             get_settings(), identity,
+                            result_alias_facts=_result_alias_facts(conversation_id, user_id),
                             **result_options,
                         )
                     saved = complete_plan_revision(claim, **outcome)

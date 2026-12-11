@@ -1,8 +1,8 @@
 # test_v2_workflow_schedule_question.py
 """
 Functional test for the workflow schedule question card and the replaced proposal state.
-Version: 1.0.173
-Implemented in: 1.0.173
+Version: 1.0.179
+Implemented in: 1.0.179
 
 Run the real TypeScript answer builders and proposal parser using the existing V2 esbuild toolchain.
 No browser, signed-in account, or Azure service is required.
@@ -25,7 +25,7 @@ V2 = ROOT / "application" / "v2_ui"
 
 class WorkflowScheduleQuestionCardTest(unittest.TestCase):
     def test_implementation_version(self):
-        assert_app_version_at_least("1.0.173")
+        assert_app_version_at_least("1.0.179")
 
     def test_typescript_answer_builders(self):
         npx = shutil.which("npx")

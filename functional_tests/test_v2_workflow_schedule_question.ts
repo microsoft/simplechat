@@ -1,6 +1,6 @@
 // test_v2_workflow_schedule_question.ts
-// Version: 1.0.173
-// Implemented in: 1.0.173
+// Version: 1.0.179
+// Implemented in: 1.0.179
 // Validates the schedule question's card answers and the replaced proposal state without a browser.
 
 import assert from 'node:assert/strict';

@@ -1610,7 +1610,7 @@ def workflow_planner_projection(context):
     if model_kinds:
         # The Microsoft 365 a task on the default model can read, from Enterprise Connections.
         projection['default_model'] = {'action_kinds': list(model_kinds)}
-    # This conversation's latest proposals and their states (from 1.0.173). Absent when there are
+    # This conversation's latest proposals and their states (from 1.0.179). Absent when there are
     # none, so a conversation without proposals plans exactly as before.
     facts = context.get('conversation_proposals')
     entries = facts.get('entries') if isinstance(facts, dict) else None

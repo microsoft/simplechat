@@ -1,6 +1,6 @@
 # Workflow proposal schedule questions and follow-ups
 
-Implemented in version: **1.0.173**.
+Implemented in version: **1.0.179**.
 
 Application version tracking: `application\single_app\config.py`.
 

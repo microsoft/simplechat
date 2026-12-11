@@ -1,14 +1,14 @@
 # functions_orchestration_deliverables.py
 """What the user asked to receive, and whether the plan can actually deliver each part.
 
-Version: 1.0.173
+Version: 1.0.179
 Implemented in: 0.261.138
 Document merge recipes added in: 0.261.245
 One-sheet or sheet-per-file question for spreadsheet merges added in: 0.261.246
 Gathered results and charts must reach the answer or a file, with chart delivery notes, in: 0.261.293
 Explicit compose visual omission checks shared with final delivery in: 0.261.341
 An answer that reports a workflow proposal is told what its card shows in: 1.0.10
-A plan that proposes a workflow must select an answer in: 1.0.173
+A plan that proposes a workflow must select an answer in: 1.0.179
 
 The planner lists its plan's deliverables first: the answer, files, images, charts, and
 diagrams the user asked for (``requested: explicit``) and anything it adds on its own
@@ -101,7 +101,7 @@ REQUESTED_SUGGESTED = 'suggested'
 STATUS_PLANNED = 'planned'
 STATUS_UNAVAILABLE = 'unavailable'
 IMPLICIT_ANSWER_ID = 'answer'
-# The refusal of a plan that proposes a workflow and selects no answer (from 1.0.173).
+# The refusal of a plan that proposes a workflow and selects no answer (from 1.0.179).
 WORKFLOW_PROPOSAL_ANSWER_RULE = 'workflow_proposal_answer_required'
 # The step, and the answer it delivers, of a plan the server derives when a file cannot be made.
 COMPLETED_WORK_ANSWER_ID = 'answer_from_completed_work'
@@ -1206,7 +1206,7 @@ def compile_deliverables(
         )
     if strict and final_step is None and planned_workflows:
         # The proposal card is shown after the answer, so a plan that proposes a workflow
-        # selects an answer too (from 1.0.173; run 22, OIG-10 t1, whose only step was the
+        # selects an answer too (from 1.0.179; run 22, OIG-10 t1, whose only step was the
         # proposal and whose reply was the executor's "content is prepared" line).
         raise DeliverableError(
             'A workflow proposal is reviewed on a card shown after the answer, so this plan needs '

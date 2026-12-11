@@ -140,7 +140,7 @@ RULE_CONTEXT_UNAVAILABLE = 'workflow_context_unavailable'
 RULE_TASK_ACTIONS = 'task_actions_invalid'
 RULE_CAPABILITY_MISMATCH = 'agent_capability_mismatch'
 RULE_RUN_AS_REQUIRED = 'run_as_required'
-# From 1.0.173: a proposal that follows one of this conversation's open or accepted proposals says
+# From 1.0.179: a proposal that follows one of this conversation's open or accepted proposals says
 # how it relates to it, and a proposal keeps the schedule the user chose in this turn's question.
 RULE_RELATION_REQUIRED = 'workflow_relation_required'
 RULE_RELATION_INVALID = 'workflow_relation_invalid'
@@ -901,7 +901,7 @@ def _replace_earlier_proposal(step, context, sidecar, *, user_id):
     """Mark the open proposal this step replaces, once this one is ready. Returns its id, or None.
 
     The step's ``relation`` names it by the handle ``conversation_proposals`` gave the planner; the
-    stored planning context maps the handle to the proposal (from 1.0.173). A proposal that cannot
+    stored planning context maps the handle to the proposal (from 1.0.179). A proposal that cannot
     be created as planned replaces nothing, so the earlier card stays open.
     """
     arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}

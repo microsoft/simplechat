@@ -2,8 +2,8 @@
 # test_workflow_proposal_answer_required.py
 """
 Functional test for a plan that proposes a workflow selecting an answer.
-Version: 1.0.173
-Implemented in: 1.0.173
+Version: 1.0.179
+Implemented in: 1.0.179
 
 This test ensures that a plan with a ``workflow_propose`` step always selects a compose answer as
 ``final_response``: the proposal card is shown after the answer, so a plan with only the proposal
@@ -30,7 +30,7 @@ FINAL = {
 
 
 def test_version_includes_the_answer_rule():
-    assert_app_version_at_least("1.0.173")
+    assert_app_version_at_least("1.0.179")
 
 
 @pytest.fixture

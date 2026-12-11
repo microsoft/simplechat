@@ -2,7 +2,7 @@
 # test_orchestration_run18_calculation_rules.py
 """
 Functional test for run 18 finding 6: calculations that ended calculation_rule_undefined.
-Version: 1.0.161
+Version: 1.0.176
 Implemented in: 1.0.88
 Whether a rule statement stands is decided by whether its author holds a program, in: 1.0.161
 
@@ -21,6 +21,8 @@ This test ensures that the three causes found in run 18 are answered with typed 
   lacks to state the rule (its rule_fields gap). Only a statement the server cannot refute
   stands: from 1.0.161, one made by an author that holds no program, after it was told what
   a program can do.
+- From 1.0.176 a text value longer than the short lists take is listed too, apart, under
+  long_text_values (run 22, TRE-10 t2).
 
 And two findings of run 18A: a calculation failure is stated for any calculation, not as a
 financial one, and the ask for the rule is made only in the attempt's reply, never in the
@@ -104,7 +106,12 @@ def test_each_cut_of_a_text_columns_list_is_reported_by_a_closed_reason(monkeypa
     assert entry["text_values_not_listed"] == "more_distinct_values_than_listed" and "text_values" not in entry
     long_text = "note\n" + "x" * (merge.TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH + 1) + "\nshort\n"
     (entry,) = _profile(long_text.encode())["column_values"]
-    assert entry["text_longer_than_listed"] == 1 and entry["text_values"] == [{"value": "short", "count": 1}]
+    # From 1.0.176 a value longer than the short lists take is listed apart, under
+    # long_text_values, and is no longer only counted (run 22, TRE-10 t2).
+    assert entry["text_values"] == [{"value": "short", "count": 1}]
+    assert entry["long_text_values"] == [
+        {"value": "x" * (merge.TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH + 1), "count": 1},
+    ] and "text_longer_than_listed" not in entry
     # The table's budget goes to the text among numbers first, then to text columns, in
     # column order: the text column written first is the one cut.
     monkeypatch.setattr(merge, "TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES", 40)

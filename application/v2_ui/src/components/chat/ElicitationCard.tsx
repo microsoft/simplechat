@@ -122,7 +122,7 @@ export function ElicitationForm({
             lastAssistantMessage: lastAssistant ? messageToPlainText(lastAssistant) : '',
         };
     }, [activeConversationId, conversationId, messages, conversations, bootstrap?.user?.display_name]);
-    // A field that applies only to some answers of another field is shown only then (from 1.0.173).
+    // A field that applies only to some answers of another field is shown only then (from 1.0.179).
     const pages = useMemo(
         () => elicitation && draft ? elicitationVisiblePages(elicitation, draft) : [],
         [elicitation, draft],

@@ -215,7 +215,7 @@ Then choose one of these:
 From **0.261.317**, chat uses the same administrator minimum as the workflow editor.
 An explicit allowed request such as "every minute" should keep that cadence.
 
-From **1.0.173**, when you ask for recurring work without saying when, chat asks
+From **1.0.179**, when you ask for recurring work without saying when, chat asks
 for the schedule once, with choices every workflow schedule supports: how often
 (every day, every weekday, every week, every month, every few minutes or hours,
 or only when you start it), then only what that choice needs, such as the days of

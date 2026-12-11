@@ -2,7 +2,7 @@
 # test_orchestration_workflow_runs_off_golden.py
 """
 Functional test for the chat orchestration workflow runs setting-off golden.
-Version: 1.0.173
+Version: 1.0.179
 Implemented in: 0.261.212
 
 This test ensures that, with ``enable_chat_orchestration_workflow_runs`` off (the default) and
@@ -21,7 +21,7 @@ The fixture was captured on the unmodified base (0.261.209, before any workflow 
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
 
-Recaptured in 1.0.173 (run 22: the typed workflow schedule question, a required answer and
+Recaptured in 1.0.179 (run 22: the typed workflow schedule question, a required answer and
 replacing an open proposal). Every difference is the workflow proposal instructions in the planner
 prompt (the schedule question, conversation_proposals and the relation, and that a plan with a
 proposal selects an answer), the new optional relation input in the workflow_propose contract, or
