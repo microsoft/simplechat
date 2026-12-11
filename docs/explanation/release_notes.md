@@ -15,6 +15,37 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Test tripwires record each use and raise `AttributeError` from `__getattr__`, so a swallowed lookup still fails the test. Unused imports and locals are removed, and a test file is closed after reading.
     *   One cycle alert is left: the import of `agent_delegation_runtime` in `route_backend_chats.py` is the same alert Staging already has, renumbered when the line gained a name.
     *   (Ref: `functions_orchestration_failures.py`, `functions_execution_check_scope.py`, `functions_orchestration_schema.py`, `functions_provider_conditions.py`, `functions_orchestration_model_failures.py`, `functions_workflow_result_store.py`, `functions_orchestration_results.py`, `config.py`, `test_chat_error_response_sanitization.py`, `test_orchestration_failure_vocabulary_leaf.py`, `test_unicode_table_conversion.py`, `cosmos_response_boundaries.json`, `DEVELOPMENT_TO_STAGING_1_0_181_CI_AND_CODEQL_FIX.md`)
+### **(v1.0.180)**
+
+#### Bug Fixes
+
+*   **Native Inspection Answers Show Their Findings, Not Every Raw Record**
+    *   In the 22nd orchestration test run, answers to slide-deck, workbook and PDF inspections ended with every inspected fact as a table row whose value was raw JSON. A slide-deck answer was 149,217 characters for a 2,945-character explanation.
+    *   The answer now names the facts it relies on (at most 40). After it, the server writes a summary per file (records reviewed, coverage, facts by state) and a table of only those facts, with values written by type instead of JSON. The same slide-deck answer is about 5,000 characters.
+    *   Every inspected record is kept with the answer as its `native_evidence` records, with exact values that hash back to the source facts. It is data, not a file. When a user asks for the evidence as a CSV, the plan exports it through a normal render step, in the same turn or a later one.
+    *   A check saved mid-run under the earlier answer format has its answer written again from the same inputs, without reading the sources again.
+    *   (Ref: `functions_native_audit.py`, `functions_orchestration_composition.py`, `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_executor.py`, `functions_orchestration_registry.py`, `test_native_audit_evidence_records.py`, `NATIVE_INSPECTION_EVIDENCE_FIX.md`)
+
+### **(v1.0.179)**
+
+#### Bug Fixes
+
+*   **A Workflow's Schedule Is Asked Once, With Choices Every Schedule Supports**
+    *   In run 22 the planner wrote the schedule question for a proposed workflow as free text, offered a choice no workflow schedule can express ("first business day"), then asked a second form.
+    *   The planner now asks with the typed reason `workflow_schedule` and the trigger fields the user already gave. The server writes the fields from the trigger schema: how often, then only what that choice needs (days of the week, day of the month, a time picker, or an interval within the administrator's minimum). Fields that apply to one choice carry a typed `applies_when` hint, and the V2 card shows them only then.
+    *   The answer becomes the trigger, checked with the same rules as every proposed trigger; a refused answer is a field error on the same card. The question is asked once a turn, and a plan whose trigger isn't the answered one is refused (`schedule_answer_mismatch`).
+    *   (Ref: `functions_orchestration_workflow_schedule.py`, `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `elicitationAnswers.ts`, `ElicitationCard.tsx`, `WORKFLOW_PROPOSAL_FOLLOW_UPS.md`, `test_workflow_schedule_question.py`, `test_v2_workflow_schedule_question.py`)
+
+*   **A Plan That Proposes a Workflow Always Answers**
+    *   A plan with only a `workflow_propose` step left the turn with no reply, because the proposal card is shown after the answer (run 22).
+    *   While planning, such a plan is refused with `workflow_proposal_answer_required`, and the refusal goes back to the planner. Saved plans revalidate unchanged.
+    *   (Ref: `functions_orchestration_deliverables.py`, `functions_orchestration_planner.py`, `test_workflow_proposal_answer_required.py`)
+
+*   **A Follow-Up Replaces an Open Workflow Proposal**
+    *   In run 22 a follow-up turn made a second proposal while the first was still open, and accepting both saved two workflows.
+    *   The planner now gets this conversation's latest proposals and their states. While one is open or accepted, a new proposal must say how it relates: `{"kind": "replaces", "proposal": <handle>}` for an open one, or `{"kind": "new"}`.
+    *   A ready proposal that replaces one marks it **Replaced**: its card offers nothing, and accept and deny answer 409 `proposal_replaced`. A proposal the user already decided is never replaced. Revising an accepted workflow is left to the workflow editor.
+    *   (Ref: `functions_orchestration_workflow_proposals.py`, `functions_orchestration_workflows.py`, `functions_orchestration_registry.py`, `functions_orchestration_workflow_context.py`, `WorkflowProposalCard.tsx`, `workflowProposals.ts`, `test_workflow_proposal_follow_ups.py`)
 
 ### **(v1.0.178)**
 

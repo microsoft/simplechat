@@ -33,16 +33,18 @@ Two contracts live here:
     render through the very same card. Our own paging lives in a sibling ``ui_hints``
     field rather than inside the schema, which keeps the schema itself MCP-clean.
 
-Version: 0.261.437
+Version: 1.0.179
 Missing signed-in session reported as its own step failure in: 0.261.209
 Microsoft 365 step failures, with their sources, added in: 0.261.238
 Microsoft 365 approval stops carry their pending approval id in: 0.261.304
 Typed multi-file computation and document read purposes added in: 0.261.437
+Question fields with a time format, numeric bounds and an applies_when condition added in: 1.0.179
 """
 
 import hashlib
 import json
 import math
+import re
 import uuid
 from copy import deepcopy
 
@@ -57,6 +59,7 @@ import functions_orchestration_failures as orchestration_failures
 from functions_model_catalog import ModelCatalogError
 from functions_document_analysis_results import AnalysisOptionsError, normalize_analysis_options
 from functions_action_manifest import is_document_search_action
+from functions_native_audit import NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_KIND, NATIVE_EVIDENCE_OUTPUT
 from functions_web_iq import WebIQError, get_web_search_provider, resolve_web_iq_types
 from functions_schema_diagnostics import schema_error_location
 # The approval modes and states are defined with the rest of the approval record in
@@ -194,6 +197,9 @@ ELICITATION_ACTIONS = (
 ELICITATION_PRIMITIVE_TYPES = ('string', 'number', 'integer', 'boolean')
 ELICITATION_MAX_PROPERTIES = 12
 ELICITATION_MAX_ENUM_VALUES = 40
+# String formats a question field may declare (from 1.0.179): a time of day as HH:MM.
+ELICITATION_STRING_FORMATS = ('time',)
+ELICITATION_TIME_PATTERN = re.compile(r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
 ELICITATION_MAX_ARRAY_ITEMS = 100
 
 # Hard ceilings, independent of the administrator's own limits. These bound what the
@@ -422,6 +428,15 @@ def derive_plan_defaults(raw, *, result_producers=None, result_documents=None):
         if step.get('outputs') is None:
             step['outputs'] = [{'name': 'answer', 'kind': 'markdown-v1'}]
             derived.append('compose_outputs')
+        for output in step['outputs'] if type(step['outputs']) is list else ():
+            if (
+                type(output) is dict and output.get('name') == NATIVE_EVIDENCE_OUTPUT
+                and output.get('kind') == NATIVE_EVIDENCE_KIND and 'columns' not in output
+            ):
+                # The evidence records' columns are the server's; declared without them, they are
+                # filled in (from 1.0.180).
+                output['columns'] = deepcopy(list(NATIVE_EVIDENCE_COLUMNS))
+                derived.append('native_evidence_columns')
         arguments = step.get('arguments')
         if (
             type(arguments) is dict and type(arguments.get('tabular_requirement')) is dict
@@ -977,6 +992,43 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
     return plan
 
 
+def _validate_native_evidence_output(raw, outputs):
+    """A compose step's native_evidence output has the server's kind and columns (from 1.0.180).
+
+    The step keeps those records when it reads a native inspection; a plan declares the output
+    only to export them. The step still declares the answer its model writes.
+    """
+    if type(outputs) is not list:
+        return
+    declared = [item for item in outputs if isinstance(item, dict) and item.get('name') == NATIVE_EVIDENCE_OUTPUT]
+    if not declared:
+        return
+    expected = [dict(column) for column in NATIVE_EVIDENCE_COLUMNS]
+    item = declared[0]
+    shape_ok = (
+        set(item) == {'name', 'kind', 'columns'} and item.get('kind') == NATIVE_EVIDENCE_KIND
+        and type(item.get('columns')) is list
+        and [
+            {'name': column.get('name'), 'value_type': column.get('value_type'), 'nullable': column.get('nullable', False)}
+            if isinstance(column, dict) else None
+            for column in item['columns']
+        ] == expected
+    )
+    if not shape_ok or len(outputs) < 2:
+        raise _step_contract_error(
+            'The native evidence output is declared with a shape the server does not make.', raw,
+            code='plan_outputs_invalid', rule='native_evidence_output_invalid',
+            feedback={
+                'correction': (
+                    f'Declare {NATIVE_EVIDENCE_OUTPUT} as {{"name":"{NATIVE_EVIDENCE_OUTPUT}","kind":'
+                    f'"{NATIVE_EVIDENCE_KIND}"}} with no columns, schema or profile; the server fills '
+                    'its columns. Declare it only beside the answer this step writes, on a step that '
+                    'reads a native document inspection, and only to export it with render_file.'
+                ),
+            },
+        )
+
+
 def _dependency_outputs(raw, capability, composition_profiles, arguments):
     required, optional = get_capability_result_outputs(capability, arguments)
     fixed = [{'name': name, 'kind': kind} for name, kind in required.items()]
@@ -1013,13 +1065,19 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
                                        code='plan_outputs_invalid', rule='fixed_output_missing')
         return deepcopy(outputs)
     supported = capability['result_output_kinds']
+    _validate_native_evidence_output(raw, outputs)
+    # The outputs the step's model writes: a declared native_evidence output is the server's.
+    written = [
+        output for output in outputs
+        if not (isinstance(output, dict) and output.get('name') == NATIVE_EVIDENCE_OUTPUT)
+    ]
     tabular_requirement = arguments.get('tabular_requirement') or {}
     if (
         tabular_requirement.get('mode') == 'overview'
         and type(outputs) is list
         and not all(
             isinstance(output, dict) and is_narrative_output(output)
-            for output in outputs
+            for output in written
         )
     ):
         raise _step_contract_error(
@@ -1103,7 +1161,7 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
                 raise PlanValidationError('The prepared-content profile is unavailable.')
     if (
         arguments.get('response_policy') == AVAILABLE_INFORMATION_POLICY
-        and not all(is_narrative_output(item) for item in outputs)
+        and not all(is_narrative_output(item) for item in written)
     ):
         # Coded, so the planner is told and can correct it. Uncoded, this refusal ended a
         # turn on its first planning call (three turns in the 30 November 2026 run).
@@ -1114,7 +1172,7 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
                 'response_policy': AVAILABLE_INFORMATION_POLICY,
                 'outputs_that_are_not_narrative': [
                     {'name': item.get('name'), 'kind': item.get('kind')}
-                    for item in outputs if not is_narrative_output(item)
+                    for item in written if not is_narrative_output(item)
                 ],
                 'correction': (
                     'A step with this response_policy may declare narrative outputs only. Remove the '
@@ -3997,6 +4055,15 @@ def elicitation_schema_problems(requested_schema):
         for passthrough in ('title', 'description', 'default'):
             if passthrough in rules:
                 clean[passthrough] = rules[passthrough]
+        # A time of day (HH:MM) and numeric bounds, which the card shows as a time input and a
+        # bounded number input and the answer check enforces (from 1.0.179).
+        if not is_array and field_type == 'string' and rules.get('format') in ELICITATION_STRING_FORMATS:
+            clean['format'] = rules['format']
+        if not is_array and field_type in ('number', 'integer'):
+            for bound in ('minimum', 'maximum'):
+                value = rules.get(bound)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                    clean[bound] = value
 
         clean_properties[_text(name)] = clean
 
@@ -4012,6 +4079,46 @@ def elicitation_schema_problems(requested_schema):
         {'type': 'object', 'properties': clean_properties, 'required': required},
         errors,
     )
+
+
+def _applies_when_hints(schema, fields):
+    """Each field shown only for some answers of another field: ``{name: {'field', 'in'}}``.
+
+    ``applies_when`` names a single-choice field of the same question (one with an enum) and the
+    values of it that show this field. Such a field is required when it applies and is dropped
+    from the answer when it does not, so it is never listed in ``required`` (from 1.0.179). A
+    hint that does not fit is refused like any other question the planner wrote wrong.
+    """
+    properties = schema['properties']
+    names = list(properties)
+    conditions = {}
+    for name, hint in fields.items():
+        if name not in properties or not isinstance(hint, dict) or 'applies_when' not in hint:
+            continue
+        condition = hint['applies_when']
+        controller = condition.get('field') if isinstance(condition, dict) else None
+        values = condition.get('in') if isinstance(condition, dict) else None
+        allowed = (properties.get(controller) or {}).get('enum') if isinstance(controller, str) else None
+        if (
+            controller == name or not isinstance(allowed, list) or (properties[controller] or {}).get('type') == 'array'
+            or not isinstance(values, list) or not values or any(value not in allowed for value in values)
+            or name in schema['required']
+        ):
+            raise PlanValidationError(
+                'The planner supplied an invalid conditional question field.',
+                rule='applies_when_invalid', diagnostics={'field_index': names.index(name)},
+            )
+        conditions[name] = {'field': controller, 'in': list(values)}
+    return conditions
+
+
+def elicitation_field_applies(elicitation, name, content):
+    """Whether a question field applies to this answer: it has no condition, or its condition holds."""
+    hint = (((elicitation or {}).get('ui_hints') or {}).get('fields') or {}).get(name) or {}
+    condition = hint.get('applies_when') if isinstance(hint, dict) else None
+    if not isinstance(condition, dict):
+        return True
+    return (content or {}).get(condition.get('field')) in (condition.get('in') or ())
 
 
 def normalize_elicitation(elicitation, run_id, revision=0, candidate_references=None):
@@ -4096,6 +4203,8 @@ def normalize_elicitation(elicitation, run_id, revision=0, candidate_references=
                 if document_id in references
             ],
         }
+    for name, condition in _applies_when_hints(schema, fields).items():
+        resource_fields.setdefault(name, {})['applies_when'] = condition
     if resource_fields:
         ui_hints['fields'] = resource_fields
 
@@ -4181,7 +4290,26 @@ def validate_elicitation_response(elicitation, response):
         if allowed and value not in allowed:
             errors.append(f"'{name}' is not one of the offered choices.")
             continue
+        if rules.get('format') == 'time' and not ELICITATION_TIME_PATTERN.match(str(value)):
+            errors.append(f"'{name}' must be a time of day as HH:MM.")
+            continue
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and (
+            ('minimum' in rules and value < rules['minimum']) or ('maximum' in rules and value > rules['maximum'])
+        ):
+            errors.append(f"'{name}' must be between {rules.get('minimum')} and {rules.get('maximum')}.")
+            continue
         cleaned[name] = value
+
+    # A field shown only for some answers of another field is required when it applies and is
+    # not part of the answer when it does not (from 1.0.179).
+    for name in list(properties):
+        hint = (((elicitation or {}).get('ui_hints') or {}).get('fields') or {}).get(name) or {}
+        if not isinstance(hint, dict) or 'applies_when' not in hint:
+            continue
+        if elicitation_field_applies(elicitation, name, cleaned):
+            required.add(name)
+        else:
+            cleaned.pop(name, None)
 
     for name in required:
         if name not in cleaned or cleaned[name] == []:

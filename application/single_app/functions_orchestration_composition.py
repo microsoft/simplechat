@@ -66,7 +66,7 @@ from functions_orchestration_deliverables import (
 )
 from functions_orchestration_memory import OrchestrationMemoryError
 from functions_orchestration_registry import (
-    CAPABILITY_GENERATE_IMAGE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN, COMPOSE_WORKFLOWS_ARGUMENT,
+    CAPABILITY_COMPOSE, CAPABILITY_GENERATE_IMAGE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN, COMPOSE_WORKFLOWS_ARGUMENT,
     KNOWLEDGE_BASIS_GENERAL, KNOWLEDGE_BASIS_MIXED, KNOWLEDGE_BASIS_SOURCES, VISUAL_CHART, VISUAL_DIAGRAM,
     VISUAL_IMAGE_PROPOSAL, public_web_capability_ids,
 )
@@ -106,9 +106,10 @@ from functions_task_completeness import (
 )
 from functions_workflow_policy_errors import context_budget_log_fields
 from functions_native_audit import (
-    NATIVE_AUDIT_ANSWER_VERSION, NATIVE_AUDIT_REVIEW_POLICY, NativeAuditAnswerError,
-    decode_native_audit_answer, native_audit_contract, native_audit_model_inputs,
-    native_audit_policy, native_audit_response_format, render_native_audit,
+    NATIVE_AUDIT_ANSWER_VERSION, NATIVE_AUDIT_REVIEW_POLICY, NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_KIND,
+    NATIVE_EVIDENCE_OUTPUT, NativeAuditAnswerError, decode_native_audit_answer, native_audit_contract,
+    native_audit_model_inputs, native_audit_policy, native_audit_response_format, native_audit_server_texts,
+    native_evidence_records,
 )
 
 
@@ -1608,7 +1609,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     getattr(context, 'time_zone', None),
                 ),
             )
-        outputs = step['outputs']
+        # The outputs the model writes. A declared native_evidence output is the server's: it
+        # holds the inspection's evidence records, so a plan can export them (from 1.0.180).
+        outputs = [output for output in step['outputs'] if output['name'] != NATIVE_EVIDENCE_OUTPUT]
+        evidence_declared = len(outputs) != len(step['outputs'])
         transform_context = None
         transform_policy = ''
         if step['capability_id'] in ('document_create_from_reference', 'document_refresh'):
@@ -1626,6 +1630,11 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 citation for entry in inputs.values() for citation in entry['document_citations']
             ],
         ) if plain_text and not images else None
+        keeps_evidence = bool(audit_contract) and step['capability_id'] == CAPABILITY_COMPOSE
+        if evidence_declared and not keeps_evidence:
+            # The plan asked for the inspection's evidence records, and this step's inputs hold no
+            # native inspection: there is nothing to keep, and no empty set is made in its place.
+            raise ResultContractError('result_output_missing', rule='native_evidence_unavailable')
         unavailable = _missing_optional_inputs(step, context)
         missing_images = [item for item in unavailable if item['capability_id'] == CAPABILITY_GENERATE_IMAGE]
         missing = [item for item in unavailable if item not in missing_images]
@@ -2069,6 +2078,23 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         # The recovery is bounded by the ledger's rounds, so each admitted round
                         # may correct the answer again from what the check reported.
                         saved_completeness['corrections'] = 0
+        if audit_contract and saved_completeness and (
+            (saved_completeness.get('native_audit_preparation') or {}).get('version') != NATIVE_AUDIT_ANSWER_VERSION
+        ):
+            # A check saved under an earlier answer contract holds an answer rendered by that
+            # contract, which this server cannot render again or deliver (1.0.180 changed the
+            # evidence section). The answer is written again, as the retry path above does.
+            saved_completeness = None
+            log_event(
+                '[ORCHESTRATION_EXECUTOR] Native audit preparation renewed for a changed answer contract.',
+                extra={
+                    **workflow_log_context(
+                        run_id=context.run_id, conversation_id=context.conversation_id,
+                        step_id=step['step_id'],
+                    ),
+                    'stage': 'native_audit_retry', 'validation_code': 'native_audit_answer_contract_changed',
+                },
+            )
         if audit_contract and saved_completeness:
             preparation_state = saved_completeness.get('native_audit_preparation') or {}
             if preparation_state.get('version') == NATIVE_AUDIT_ANSWER_VERSION:
@@ -2303,7 +2329,8 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         'native_answer_version': NATIVE_AUDIT_ANSWER_VERSION,
                         'candidate_representation': (
                             'The candidate is the rendered customer Markdown answer, with a server-owned '
-                            'native evidence table appended. JSON is only the preparation/correction '
+                            'native evidence section appended: a summary per file and the facts the answer '
+                            'cites. Every fact is in evidence.native_audit_contract. JSON is only the preparation/correction '
                             'transport; do not require JSON in the rendered candidate. Native facts in '
                             'evidence.native_audit_contract take precedence over action-model notes. '
                             'Assess the requested explanation and honest limitations against those facts.'
@@ -2334,9 +2361,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # in one call or, where it can gather, in as many as they need (section 6.4; from
                 # 1.0.51, before which only a step that could gather acted, and only on items).
                 answer_again=answer_again,
-                # The evidence table the server appends to a native audit answer is the server's
-                # own text, which the claim check does not number or check.
-                server_owned=(render_native_audit(audit_contract),) if audit_contract else (),
+                # The evidence section the server appends to a native audit answer is the server's
+                # own text, which the claim check does not number or check. Its rows depend on
+                # the facts a candidate cites, so every row it could hold is given (from 1.0.180).
+                server_owned=native_audit_server_texts(audit_contract) if audit_contract else (),
                 # What the run delivers with the answer, and its own record (from 1.0.56). A
                 # statement about the run's work is also asked with the results the step reads,
                 # which the record names as the pieces they are (from 1.0.83).
@@ -2629,6 +2657,24 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     limitations,
                 ),
                 tuple(RecordColumn.from_dict(item) for item in specification.get('columns', [])),
+            ))
+        if keeps_evidence:
+            # Every fact and coverage record of the native inspection, kept beside the answer
+            # instead of printed after it (from 1.0.180). The answer shows the facts it cites; a
+            # later plan can export these records with an ordinary render step.
+            evidence = native_evidence_records(audit_contract)
+            named.append(NamedOutput(
+                NATIVE_EVIDENCE_OUTPUT, NATIVE_EVIDENCE_KIND, evidence,
+                Completeness(
+                    'partial' if partial else 'complete', len(evidence), len(evidence),
+                    Coverage(len(readers) or 1, sum(
+                        reader.completeness.status == 'complete' for reader in readers.values()
+                    ) if readers else 1, 'work_units'),
+                    'partial' if partial else 'valid',
+                    ('native_audit_contract_records', 'authoritative_input_reads'),
+                    limitations,
+                ),
+                tuple(RecordColumn.from_dict(item) for item in NATIVE_EVIDENCE_COLUMNS),
             ))
         recheck()
         task = service.persist_task_result(

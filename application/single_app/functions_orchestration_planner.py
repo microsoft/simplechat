@@ -454,16 +454,33 @@ workflow_propose step that lists it in "delivers". Nothing is created until the 
 proposal card shown after the answer, so never say that a workflow was created or scheduled.
 
 Honor an explicitly requested cadence when it meets limits.min_interval_seconds; never replace
-every-minute timing with hourly timing. When recurring timing is missing, use the existing
-elicitation shape to ask how often it should run, with relevant allowed choices such as every
-minute, every hour, daily, or weekly. Do not invent a cadence. If the requested interval is below
-the administrator's minimum, explain the minimum and ask for an allowed alternative; do not
-silently lengthen it. Do not add policy warnings when the requested schedule is allowed.
+every-minute timing with hourly timing. When the schedule is missing or incomplete, ask for it with
+the schedule question, which asks only the schedule:
+{"kind":"elicitation","message":"<why, one sentence>","clarification_context":{"reason":
+"workflow_schedule","document_ids":[],"known":{<only the trigger fields the user already gave:
+type, frequency, days_of_week, day_of_month, time_of_day, unit, value>}}}. The server writes its
+fields from the trigger schema, so every answer is a schedule a workflow can run; write no
+requested_schema for it. Ask it at most once a turn. Its answer is in clarifications as
+workflow_schedule.value: use that trigger exactly (for File Sync, that schedule). Do not invent a
+cadence. If the requested interval is below the administrator's minimum, explain the minimum and
+ask the schedule question; do not silently lengthen it. Do not add policy warnings when the
+requested schedule is allowed.
+
+workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals
+and their state: pending (its card is still open), created_enabled or created_paused (the user
+accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one
+is pending or accepted, the workflow_propose step states its "relation":
+{"kind":"replaces","proposal":"<handle>"} when the user is changing an open proposal, with the whole
+revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did
+not ask to change), or {"kind":"new"} for a separate workflow. A proposal cannot change an accepted
+workflow: when the user asks to change one, say that the change is made in the workflow editor, and
+propose a separate workflow only if the user wants another one.
 
 The workflow_propose step takes no "depends_on" and no "inputs", and no other step, input binding
 or final_response may name it or its output. When the request also wants a result now, answer it
-once with the usual steps and select that answer as final_response; otherwise a short compose answer
-can say that a workflow is proposed for the user's approval. A recurring request often implies a
+once with the usual steps and select that answer as final_response; otherwise plan a short compose
+answer that says what is proposed for the user's approval, and select it as final_response. A plan
+with a workflow_propose step always selects an answer: the card is shown after it. A recurring request often implies a
 result for the current period too, such as "every Monday, tell me what to focus on this week":
 answer the current period now as a preview of one run, and propose the workflow for the runs to
 come. Steps that gather the preview's data turn relative dates into explicit dates from
@@ -2926,6 +2943,37 @@ def plan_request(
                 refusals.append((exc.reason, None))
                 messages = [*messages, {'role': 'user', 'content': guidance}]
                 continue
+            schedule_spec = None
+            if (parsed.get('clarification_context') or {}).get('reason') == 'workflow_schedule':
+                # A workflow's schedule is asked by the server from the trigger schema, once a
+                # turn (from 1.0.179; run 22, TRIB-10 and OIG-10). Loaded only for that question.
+                from functions_orchestration_workflow_context import workflow_planning_ready
+                from functions_orchestration_workflow_schedule import (
+                    WorkflowScheduleQuestionError, workflow_schedule_question,
+                )
+
+                try:
+                    parsed, schedule_spec = workflow_schedule_question(
+                        parsed,
+                        workflow_planning=(
+                            workflow_planning if CAPABILITY_WORKFLOW_PROPOSE in available_ids
+                            and workflow_planning_ready(workflow_planning) else None
+                        ),
+                        answered_questions=context.get('clarifications') or (),
+                    )
+                except WorkflowScheduleQuestionError as exc:
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] Rejected a workflow schedule question.',
+                        level=logging.WARNING, extra={
+                            **correlation, 'stage': 'plan_clarification', 'reason': exc.reason, 'attempt': attempt,
+                        },
+                    )
+                    guidance = f'Validation reason: {exc.reason}. {exc.guidance}'
+                    if not _correctable(guidance, exc.reason):
+                        return _failure(exc.reason, exc, stage='plan_clarification', attempt=attempt)
+                    refusals.append((exc.reason, None))
+                    messages = [*messages, {'role': 'user', 'content': guidance}]
+                    continue
             try:
                 fields = (parsed.get('ui_hints') or {}).get('fields') or {}
                 candidates = []
@@ -2941,6 +2989,9 @@ def plan_request(
                     parsed, run_id=None, revision=revision, candidate_references=candidates,
                 )
                 elicitation['reasoning_adjustments'] = reasoning_metadata.get('reasoning_adjustments', [])
+                if schedule_spec is not None:
+                    # Server-set: the answer route turns this question's answer into a trigger.
+                    elicitation['workflow_schedule'] = schedule_spec
                 if usage_seen:
                     elicitation['token_usage'] = dict(token_usage)
                 _ended('question')

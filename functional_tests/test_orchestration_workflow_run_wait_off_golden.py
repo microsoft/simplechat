@@ -31,6 +31,10 @@ it from the upstream commit itself, without this feature:
 
     python functional_tests/test_orchestration_workflow_run_wait_off_golden.py --write-golden
 
+Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
+native_evidence records). Every difference is the compose capability's when_to_use text and
+the error_site line numbers of functions_orchestration_schema.py.
+
 Recaptured in 1.0.178 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
 difference is agent_invoke's ``max_per_plan``, from 1 to null, in the capability list the planner
 is given.

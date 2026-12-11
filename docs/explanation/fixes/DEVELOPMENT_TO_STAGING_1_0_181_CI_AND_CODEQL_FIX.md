@@ -54,6 +54,7 @@
 - `functional_tests/test_support/orchestration_research.py`
 - `functional_tests/test_orchestration_workflow_handoff_off_golden.py` and `functional_tests/test_support/orchestration_workflow_handoff_off_golden.json`
 - `functional_tests/cosmos_response_boundaries.json`
+- `docs/explanation/features/ORCHESTRATION_CHECKPOINT_RECOVERY.md` and `docs/explanation/features/ORCHESTRATION_WAITING_RUNS_AND_THEIR_RECORDS.md` (where the moved names now live)
 
 ### Code changes
 

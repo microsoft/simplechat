@@ -33,6 +33,16 @@ The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before wor
 Recaptured in 1.0.181 (the failure vocabulary moved out of the plan schema, CodeQL import
 cycles). Every difference is a line number in an error_site of the plan schema.
 
+Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
+native_evidence records). Every difference is the compose capability's when_to_use text and
+the error_site line numbers of functions_orchestration_schema.py.
+
+Recaptured in 1.0.179 (run 22: the typed workflow schedule question, a required answer and
+replacing an open proposal). Every difference is the workflow proposal instructions in the planner
+prompt (the schedule question, conversation_proposals and the relation, and that a plan with a
+proposal selects an answer), the new optional relation input in the workflow_propose contract, or
+a line number in a planner or workflow plan-check log site.
+
 Recaptured in 1.0.178 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
 difference is agent_invoke's ``max_per_plan``, from 1 to null, in the capability list the planner
 is given.

@@ -119,6 +119,7 @@ WORKFLOW_SCOPE_TYPES = ('personal', 'group', 'public')
 
 _HANDLE_PREFIXES = {
     'agents': 'agent', 'documents': 'doc', 'sources': 'source', 'workflows': 'workflow', 'scopes': 'scope',
+    'proposals': 'proposal',
 }
 _HANDLE_RE = re.compile(r'^[a-z][a-z0-9_-]{0,63}$')
 # Control, zero-width, line/paragraph separator and bidirectional formatting characters.
@@ -1609,6 +1610,12 @@ def workflow_planner_projection(context):
     if model_kinds:
         # The Microsoft 365 a task on the default model can read, from Enterprise Connections.
         projection['default_model'] = {'action_kinds': list(model_kinds)}
+    # This conversation's latest proposals and their states (from 1.0.179). Absent when there are
+    # none, so a conversation without proposals plans exactly as before.
+    facts = context.get('conversation_proposals')
+    entries = facts.get('entries') if isinstance(facts, dict) else None
+    if isinstance(entries, list) and entries:
+        projection['conversation_proposals'] = entries
     return deepcopy(projection)
 
 

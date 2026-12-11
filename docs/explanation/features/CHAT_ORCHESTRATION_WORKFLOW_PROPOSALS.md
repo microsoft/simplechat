@@ -10,6 +10,9 @@ Shared schedule policy and save-error visibility implemented in version: **0.261
 
 Existing workflows' documents read by the catalog query from version: **1.0.156**.
 
+Typed schedule question, a required answer and replacing an open proposal from version:
+**1.0.179**. See [Workflow proposal schedule questions and follow-ups](WORKFLOW_PROPOSAL_FOLLOW_UPS.md).
+
 Related issue: #1547, part of #1543. Builds on the
 [Workflow draft service](WORKFLOW_DRAFT_SERVICE.md) (#1545) and
 [Workflow calendar schedules](WORKFLOW_CALENDAR_SCHEDULES.md) (#1544). The
@@ -111,7 +114,10 @@ flowchart TD
     A[V2 plan request with the browser time zone] --> B{Workflow proposals offered?}
     B -- no --> P[Plan exactly as before]
     B -- yes --> C[Workflow planning context: handles and limits, stored with the turn]
-    C --> D[Planner: preview answer + workflow_propose step + workflow deliverable]
+    C --> Q{Schedule missing?}
+    Q -- yes --> S[Schedule question: fields written by the server from the trigger schema]
+    S --> D
+    Q -- no --> D[Planner: answer selected as final_response + workflow_propose step + workflow deliverable]
     D --> E{Blueprint passes plan checks?}
     E -- after one repair, no --> F[Drop the step and its bindings; the workflow deliverable is unavailable]
     E -- yes --> G[Executor: draft service dry run, nothing written]
@@ -120,6 +126,7 @@ flowchart TD
     I --> J[Accept: create once, paused or enabled]
     I --> K[Deny]
     I --> L[Edit: the draft route seeds the V2 editor; Save accepts]
+    H --> M[A later turn's proposal that replaces this one marks it Replaced]
 ```
 
 ### When proposals are offered
@@ -298,6 +305,7 @@ without one (since 0.261.229).
 | `deleted` | The requester deleted the workflow it created. | Create again, until it expires |
 | `expired` | 14 days passed without a decision. | none |
 | `unavailable` | It can't be created, or the requester can't act on it here. | Deny, until it expires, unless access itself is the reason |
+| `replaced` | A later proposal in this conversation took its place, before it was decided (from 1.0.179). | none |
 
 The workflow, point-read by the id derived from the proposal, is the authority:
 if it exists, the proposal was accepted, whatever the stored decision says.
@@ -332,7 +340,7 @@ compare-and-swap loop as other run updates. Running out of attempts returns 409
 | `invalid_request` | 400 |
 | `run_not_found`, `proposal_not_found` | 404 |
 | `workflow_proposals_disabled`, `workflow_role_required`, `workflow_shared_conversation` | 403 |
-| `proposal_unavailable`, `proposal_expired`, `proposal_denied`, `proposal_accepted`, `proposal_busy`, `workflow_deleted` | 409 |
+| `proposal_unavailable`, `proposal_expired`, `proposal_denied`, `proposal_accepted`, `proposal_busy`, `workflow_deleted`, `proposal_replaced` | 409 |
 | `service_unavailable` | 503 |
 
 A refusal from the draft service keeps its own code: 403 for
@@ -456,6 +464,7 @@ and the card's controls are listed in
 | `functional_tests/test_orchestration_workflow_proposal_imports.py` | The proposal module loads in fresh normal and optimized interpreters after the web bootstrap, the orchestration routes and the settings module, with every network socket blocked. |
 | `functional_tests/test_personal_workflow_file_sync_sources.py`, `ui_tests/test_v2_personal_workflow_file_sync.py` | Personal File Sync in V2. |
 | `ui_tests/test_v2_orchestration_workflow_proposal_card.py` | The card: its states and actions, inert instruction text, Edit, bounded polling and the Open workflow link. |
+| `functional_tests/test_workflow_schedule_question.py`, `functional_tests/test_workflow_proposal_answer_required.py`, `functional_tests/test_workflow_proposal_follow_ups.py`, `functional_tests/test_v2_workflow_schedule_question.py` | The typed schedule question, the required answer, and replacing an open proposal (1.0.179). |
 
 ### Performance
 

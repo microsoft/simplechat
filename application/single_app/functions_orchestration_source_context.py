@@ -26,6 +26,8 @@ MAX_CONTEXT_BYTES = 32 * 1024
 CLARIFICATION_REASONS = frozenset({
     "source_content", "source_selection", "worksheet_selection", "user_intent",
     "business_rule", "conversation_target",
+    # A workflow proposal's schedule, asked with fields the server writes (from 1.0.179).
+    "workflow_schedule",
 })
 
 
