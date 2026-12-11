@@ -183,7 +183,7 @@ are not globally rewritten. Older checked preparations are revalidated under the
 new contract during an explicitly admitted retry; this does not authorize
 repeating source acquisition or outgoing effects.
 
-From **1.0.174**, preparation uses `native-audit-answer-v6`: the model returns
+From **1.0.180**, preparation uses `native-audit-answer-v6`: the model returns
 `cited_facts`, the ids of at most 40 facts its answer relies on. After the answer
 the server writes a summary per file (records reviewed, coverage, and facts by
 state) and a table of only the cited facts, with values written by type (text in

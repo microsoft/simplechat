@@ -13,10 +13,10 @@ NATIVE_AUDIT_VERSION = "native-audit-v1"
 NATIVE_AUDIT_ANSWER_VERSION = "native-audit-answer-v6"
 MAX_AUDIT_FACTS = 1000
 MAX_AUDIT_BYTES = 100000
-# The most facts one answer may show as rows (from 1.0.174). The answer lists the facts it
+# The most facts one answer may show as rows (from 1.0.180). The answer lists the facts it
 # relies on by id; the full set is kept as the answer step's NATIVE_EVIDENCE_OUTPUT result.
 MAX_CITED_FACTS = 40
-# The answer step's kept result that holds every fact and coverage record (from 1.0.174). Its
+# The answer step's kept result that holds every fact and coverage record (from 1.0.180). Its
 # name, kind and columns are fixed by the server; a plan exports it with an ordinary render step.
 NATIVE_EVIDENCE_OUTPUT = "native_evidence"
 NATIVE_EVIDENCE_KIND = "records-v1"
@@ -786,7 +786,7 @@ def _cited_fact_ids(value, contract):
 def decode_native_audit_answer(response, contract, *, require_answer=False):
     """Validate immutable fact references separately from the checked explanation.
 
-    From 1.0.174 (answer v6) an answer lists the facts it rests on (``cited_facts``), and the
+    From 1.0.180 (answer v6) an answer lists the facts it rests on (``cited_facts``), and the
     server shows those facts after it, with a summary per file. Every fact stays in the kept
     ``native_evidence`` result; before, every fact was printed after the answer (run 22: up
     to 149,217 characters, of which the answer itself was 2,945).
@@ -836,7 +836,7 @@ _NATIVE_EVIDENCE_TABLE_HEADER = "| Location | Field | Source state | Value |\n| 
 
 
 def native_value_text(value, *, nested=False):
-    """A native value as text, by its type (from 1.0.174), never its JSON encoding.
+    """A native value as text, by its type (from 1.0.180), never its JSON encoding.
 
     A text value is the exact text, in quotation marks where it stands alone so an empty or
     space-only value stays visible. A missing value is "—"; the fact's state says why. Lists
@@ -938,7 +938,7 @@ def _native_kept_sentence(contract):
 def render_native_audit(contract, cited=()):
     """The server's evidence section: a summary per file and the facts the answer cites.
 
-    From 1.0.174. Before, every fact was a table row whose value was its JSON encoding.
+    From 1.0.180. Before, every fact was a table row whose value was its JSON encoding.
     """
     by_id = {fact["id"]: fact for fact in contract["facts"]}
     blocks = ["## Native file evidence", NATIVE_EVIDENCE_STATES]

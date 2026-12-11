@@ -63,6 +63,7 @@ from functions_orchestration_schema import (
     plan_document_ids,
     validate_plan_document_source_kinds,
     validate_plan_requirements,
+    retained_result_producers,
 )
 from functions_orchestration_workflow_context import workflow_planning_configured, workflow_planning_option
 from functions_orchestration_workflow_run_wait import with_headless_capability_ids
@@ -408,7 +409,7 @@ def validate_edited_plan(
     capture_external_source_configuration=None,
     document_transform_source_reader=None, document_transform_source_resolver=None,
     document_transform_candidate_reader=None,
-    selected_source_context_reader=None,
+    selected_source_context_reader=None, result_alias_facts=None,
 ):
     """Recheck a restored/generated plan using its saved contract and current access.
 
@@ -422,11 +423,25 @@ def validate_edited_plan(
     discovery, never executed or saved in admission context. The shared context helper
     validates the service instance and requires all four external callbacks to
     be callable together, without acquiring sources or reading configuration.
+
+    ``result_alias_facts`` describes the earlier results the plan may read, as for a revised
+    plan: the plan rules and the source coverage count the documents behind each (from
+    1.0.171). Before, an edited plan that read an earlier calculation was refused, or listed
+    the files that calculation was made from as unread.
     """
     contract_version = plan_revision_contract_version(plan, context)
     existing_results = resolve_revision_result_aliases(
         context, user_id, result_alias_resolver=result_alias_resolver,
     )
+    result_producers, result_documents = {}, {}
+    if callable(result_alias_facts) and existing_results:
+        facts = result_alias_facts(existing_results)
+        if isinstance(facts, dict):
+            result_producers = retained_result_producers(existing_results, facts.get('details'))
+            result_documents = {
+                alias: [item for item in value if isinstance(item, str)]
+                for alias, value in (facts.get('documents') or {}).items() if isinstance(value, list)
+            }
     admitted_catalog = resolve_revision_export_catalog(export_catalog)
     seeds = deepcopy(context.get('seeds') or {})
     resolve_elicitation_references(
@@ -490,7 +505,8 @@ def validate_edited_plan(
             item['document_id']: item['source_kind']
             for item in candidates if item.get('source_kind')
         }, selected_document_ids=(seeds or {}).get('document_ids'),
-           required_capabilities=required_capability_ids(seeds))
+           required_capabilities=required_capability_ids(seeds),
+           result_producers=result_producers, result_documents=result_documents)
     except PlanValidationError as exc:
         raise PlanRevisionError(
             'That version cannot be used with the current capabilities. Your current plan is unchanged.',
@@ -510,6 +526,7 @@ def validate_edited_plan(
         coverage_names={
             item['document_id']: item.get('file_name') for item in candidates
         } if sources_by_name_enabled(settings) else None,
+        result_documents=result_documents, result_producers=result_producers,
     )
     if seeds.get('model_routing') == 'auto':
         # normalize_plan strips server-owned bindings. Re-bind an Auto plan to the current

@@ -2,8 +2,8 @@
 # test_native_audit_evidence_records.py
 """
 Functional test for native inspection evidence kept as data, not dumped into the answer.
-Version: 1.0.174
-Implemented in: 1.0.174
+Version: 1.0.180
+Implemented in: 1.0.180
 
 This test ensures that a native inspection answer shows a summary per file and only the facts
 the answer cites, with readable values; that every inspected record is kept as the answer
@@ -79,7 +79,7 @@ def presentation_contract(count=533):
 
 
 def old_table_size(contract):
-    """The answer size before 1.0.174: every fact a row whose value was its JSON encoding."""
+    """The answer size before 1.0.180: every fact a row whose value was its JSON encoding."""
     return sum(
         len(f"| {fact['location']} | {fact['field']} | {fact['state']} | `{json.dumps(fact['value'])}` |") + 1
         for fact in contract["facts"]
@@ -87,7 +87,7 @@ def old_table_size(contract):
 
 
 def test_native_evidence_records_version():
-    assert_app_version_at_least("1.0.174")
+    assert_app_version_at_least("1.0.180")
 
 
 @pytest.mark.parametrize("value, expected", [

@@ -85,7 +85,7 @@ the checker assesses the rendered answer rather than mistakenly requiring its
 JSON transport format on screen. An explicit checking retry can reuse still-
 authorized retained facts without repeating native reads.
 
-From **1.0.174** the answer shows a summary per file and only the facts it cites
+From **1.0.180** the answer shows a summary per file and only the facts it cites
 (at most 40), not every fact. All of the facts stay with the answer as its
 `native_evidence` records, which a plan can export with a normal `render_file`
 step when a CSV is asked for. See

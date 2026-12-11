@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.174)**
+### **(v1.0.180)**
 
 #### Bug Fixes
 
@@ -12,6 +12,37 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Every inspected record is kept with the answer as its `native_evidence` records, with exact values that hash back to the source facts. It is data, not a file. When a user asks for the evidence as a CSV, the plan exports it through a normal render step, in the same turn or a later one.
     *   A check saved mid-run under the earlier answer format has its answer written again from the same inputs, without reading the sources again.
     *   (Ref: `functions_native_audit.py`, `functions_orchestration_composition.py`, `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_executor.py`, `functions_orchestration_registry.py`, `test_native_audit_evidence_records.py`, `NATIVE_INSPECTION_EVIDENCE_FIX.md`)
+
+### **(v1.0.177)**
+
+#### Bug Fixes
+
+*   **Results Kept From Earlier Turns Count As Sources In Every Plan Rule**
+    *   "Export the summary and the underlying exceptions" got no answer. Every plan was refused with `tabular_requirement_sources_invalid` because the tabular requirement rules looked only at the plan's own steps, so the table an earlier turn had already calculated did not count. The correction told the planner to read the table, which it believed it had done, and it returned the same plan.
+    *   One reading of where a step's inputs come from now covers the plan's own steps and the results earlier turns kept. Every tabular requirement rule reads it (sources, complete records, calculation, calculation answer, overview), as do the server's requirement narrowing and the source coverage note. An earlier calculation's records, lineage and coverage, an earlier preparation and earlier complete records count exactly where the run time already accepts them. A composed earlier answer is still its text, not the tables behind it.
+    *   A refusal now lists, for each named document, the earlier results that hold it. An edited plan is checked with the same facts about earlier results as a planned one. No plan that was accepted before is refused.
+    *   On the case's saved turns, every plan that fits the logged refusal (counts 1/1/0/1) is now accepted, except one that reads only the earlier composed answer, whose correction names the calculation results to bind.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `functions_orchestration_services.py`, `functions_orchestration_plan_editing.py`, `route_backend_orchestration.py`, `test_orchestration_earlier_result_sources.py`, `EARLIER_RESULTS_AS_SOURCES_FIX.md`)
+
+### **(v1.0.176)**
+
+#### Bug Fixes
+
+*   **A Retry Keeps the Calculation, and Long Rule Text Reaches Its Author**
+    *   In run 22 (TRE-10), after a calculation failed, the planner's revision dropped the calculation step and lowered the answer to an overview of the prepared rows, so the figures were the composing model's own. A plan that follows a failed attempt must now still require a calculation for every document the approved plan did. Otherwise it is refused `calculation_requirement_dropped`, and the planner is told which documents (`calculation_required_for`) before it writes. A calculation that keeps failing ends the turn failed at the round limit.
+    *   In the next turn, nine files wrote their rule in one cell of 535 to 814 characters. The preparation listed only values of 120 characters or fewer, so the calculation's author saw "1 value too long to list" and declared every classification undefined. Longer values are now listed apart (`long_text_values`), within the same count and table budget. They are the first to give way to the preparation's size limit, so a preparation that fit before keeps everything it had.
+    *   On TRE-10's real files, turn 2's preparation now carries all ten rules at 92,365 of 98,304 bytes (86,126 before), with nothing withdrawn. Turn 1's revision is refused on its saved plan.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_planner.py`, `functions_tabular_merge.py`, `test_orchestration_run22_retry_keeps_calculation.py`, `MULTI_FILE_TABULAR_CALCULATIONS.md`, `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`)
+
+### **(v1.0.175)**
+
+#### Bug Fixes
+
+*   **A Step Failure No Longer Offers Retry While the Server Gathers Again**
+    *   In test run 22 ten first attempts ended because their answer said part of the request was not in what was gathered, and the server then gathered again by itself. The step failure still ended "Retry delivers the answer as it stands", against the 1.0.88 rule that what the person can do is said only in the reply, shown only when no attempt follows.
+    *   That sentence, and "Retry runs the steps that make it again" for a chart or diagram that was not delivered, moved from the step failures to `FAILURE_NEXT_STEPS`. A reply of an attempt that ends the turn says the same as before.
+    *   A page watching the turn showed the first attempt's "I couldn't finish all of this request..." reply until the next attempt's answer replaced it. A held attempt's reply is now not shown while the next attempt is prepared, and is shown if no attempt follows.
+    *   (Ref: `functions_orchestration_schema.py`, `orchestrationController.ts` `holdFailedAttempt`, `GATHER_AGAIN_FAILURE_WORDING_FIX.md`, `test_orchestration_gather_again_failure_wording.py`, `test_v2_orchestration_held_attempt_reply.mjs`)
 
 ### **(v1.0.170)**
 

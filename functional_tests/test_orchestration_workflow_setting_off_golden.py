@@ -19,7 +19,7 @@ request (a shared conversation, or a missing WorkflowUser role), the planner's s
 prompt stays byte-identical and its context differs only in the documented keys that
 tell it the ``workflow`` deliverable is unavailable and why.
 
-Recaptured in 1.0.174 (run 22: native inspection evidence kept as the answer step's
+Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
 native_evidence records). Every difference is the compose capability's when_to_use text and
 the error_site line numbers of functions_orchestration_schema.py.
 

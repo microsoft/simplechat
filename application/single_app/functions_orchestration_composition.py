@@ -1610,7 +1610,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 ),
             )
         # The outputs the model writes. A declared native_evidence output is the server's: it
-        # holds the inspection's evidence records, so a plan can export them (from 1.0.174).
+        # holds the inspection's evidence records, so a plan can export them (from 1.0.180).
         outputs = [output for output in step['outputs'] if output['name'] != NATIVE_EVIDENCE_OUTPUT]
         evidence_declared = len(outputs) != len(step['outputs'])
         transform_context = None
@@ -2082,7 +2082,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             (saved_completeness.get('native_audit_preparation') or {}).get('version') != NATIVE_AUDIT_ANSWER_VERSION
         ):
             # A check saved under an earlier answer contract holds an answer rendered by that
-            # contract, which this server cannot render again or deliver (1.0.174 changed the
+            # contract, which this server cannot render again or deliver (1.0.180 changed the
             # evidence section). The answer is written again, as the retry path above does.
             saved_completeness = None
             log_event(
@@ -2363,7 +2363,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 answer_again=answer_again,
                 # The evidence section the server appends to a native audit answer is the server's
                 # own text, which the claim check does not number or check. Its rows depend on
-                # the facts a candidate cites, so every row it could hold is given (from 1.0.174).
+                # the facts a candidate cites, so every row it could hold is given (from 1.0.180).
                 server_owned=native_audit_server_texts(audit_contract) if audit_contract else (),
                 # What the run delivers with the answer, and its own record (from 1.0.56). A
                 # statement about the run's work is also asked with the results the step reads,
@@ -2660,7 +2660,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             ))
         if keeps_evidence:
             # Every fact and coverage record of the native inspection, kept beside the answer
-            # instead of printed after it (from 1.0.174). The answer shows the facts it cites; a
+            # instead of printed after it (from 1.0.180). The answer shows the facts it cites; a
             # later plan can export these records with an ordinary render step.
             evidence = native_evidence_records(audit_contract)
             named.append(NamedOutput(

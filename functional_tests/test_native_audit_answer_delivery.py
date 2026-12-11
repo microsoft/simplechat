@@ -1,8 +1,8 @@
 # test_native_audit_answer_delivery.py
 """Selected-file native audits through Auto routing, checked correction and delivery.
 
-Version: 1.0.174
-Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.174
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.425
 Multi-source citation authority added in: 0.261.428
 Only external storage/configuration and provider replies are isolated. Real
@@ -430,7 +430,7 @@ def test_selected_file_auto_audit_delivers_supported_answers_and_honest_limits(d
     assert "I couldn't finish all of this request" not in text
     assert "I couldn't complete this request" not in text
     assert text.count("## Native file evidence") == 1
-    # Every inspected record is kept as the answer step's records-v1 output (from 1.0.174).
+    # Every inspected record is kept as the answer step's records-v1 output (from 1.0.180).
     kept = {output["output_name"]: output for output in saved["task_results"]["answer"]["outputs"]}
     evidence = kept[NATIVE_EVIDENCE_OUTPUT]
     assert evidence["kind"] == "records-v1" and evidence["completeness"]["status"] == "complete"

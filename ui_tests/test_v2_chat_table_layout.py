@@ -1,8 +1,8 @@
 # test_v2_chat_table_layout.py
 """
 Real-component regressions for responsive V2 assistant tables.
-Version: 1.0.174
-Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.174
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.425
 Native-title serialization regression added in: 0.261.439
 

@@ -347,7 +347,7 @@ def plan_argument_feedback(raw_steps):
     return {'steps': reported} if reported else None
 
 
-def _narrow_tabular_requirement(step, steps):
+def _narrow_tabular_requirement(step, steps, result_producers=None, result_documents=None):
     """Leave out of a compose step's tabular requirement the documents nothing feeding it reads.
 
     The one valid reading of such a requirement: a step cannot use complete rows of a
@@ -355,6 +355,11 @@ def _narrow_tabular_requirement(step, steps):
     one test run. Nothing is changed when every named document is read, when none is (the
     validator says so), or when a search step upstream reads the selected sources by
     default, which this pass cannot name. Returns whether the requirement was narrowed.
+
+    What feeds the step is read with ``step_input_sources`` (from 1.0.171): a document an
+    earlier result bound to it was made from is read, and is kept. Before, the plan's own
+    steps alone were counted, so a requirement naming a table only an earlier calculation
+    held was cut or removed.
     """
     arguments = step.get('arguments')
     requirement = arguments.get('tabular_requirement') if type(arguments) is dict else None
@@ -366,27 +371,24 @@ def _narrow_tabular_requirement(step, steps):
             item['step_id']: item for item in steps
             if isinstance(item.get('step_id'), str) and item.get('enabled', True)
         }
-        upstream = _tabular_upstream_producers(step, steps_by_id)
+        upstream = _distinct_sources(step_input_sources(
+            step, steps_by_id, result_producers=result_producers, result_documents=result_documents,
+        ))
         if any(
-            producer.get('capability_id') == 'document_search' and not plan_document_ids({'steps': [producer]})
-            for producer, _output in upstream
+            source['origin'] == 'plan_step' and source.get('capability_id') == CAPABILITY_DOCUMENT_SEARCH
+            and not source['document_ids']
+            for source in upstream
         ):
             return False
-        read = {
-            document_id for producer, _output in upstream
-            for document_id in plan_document_ids({'steps': [producer]})
-        }
+        read = {document_id for source in upstream for document_id in _tabular_source_documents(source)}
     except Exception:
         # A proposal this pass cannot walk is reported by validation, not guessed around.
         return False
     kept = [document_id for document_id in named if document_id in read]
-    reads_an_earlier_result = any(
-        isinstance(named_input, dict) and isinstance(named_input.get('binding'), dict)
-        and isinstance(named_input['binding'].get('existing_result'), str)
-        for named_input in (step.get('inputs') or {}).values()
-    ) if isinstance(step.get('inputs'), dict) else False
-    if not kept and (upstream or reads_an_earlier_result) and all(
-        producer.get('capability_id') == CAPABILITY_COMPOSE for producer, _output in upstream
+    if not kept and upstream and all(
+        (source['origin'] == 'plan_step' and source.get('capability_id') == CAPABILITY_COMPOSE)
+        or (source['origin'] == 'earlier_result' and not _tabular_source_documents(source))
+        for source in upstream
     ):
         # Every input is a composed result: this step reads no table, so it has nothing
         # to declare about tables.
@@ -397,8 +399,7 @@ def _narrow_tabular_requirement(step, steps):
     requirement['document_ids'] = kept
     return True
 
-
-def derive_plan_defaults(raw):
+def derive_plan_defaults(raw, *, result_producers=None, result_documents=None):
     """Fill what the server can determine from a new proposal, before it is validated.
 
     Three things a planner used to be rejected for, each with exactly one valid value:
@@ -410,7 +411,9 @@ def derive_plan_defaults(raw):
       output that no step reads, that output is the answer;
     - a compose step's tabular requirement names only documents a step feeding it reads (from
       0.261.514). A document it named and no such step reads is left out; a selected source
-      the plan does not read is told to the planner by the selected-source check, once.
+      the plan does not read is told to the planner by the selected-source check, once. The
+      earlier results the turn holds (``result_producers``, ``result_documents``) count as
+      read, as in every plan rule (from 1.0.171).
 
     Returns the plan and the names of the derivations applied. Stored plans are not passed here.
     """
@@ -430,7 +433,7 @@ def derive_plan_defaults(raw):
                 and output.get('kind') == NATIVE_EVIDENCE_KIND and 'columns' not in output
             ):
                 # The evidence records' columns are the server's; declared without them, they are
-                # filled in (from 1.0.174).
+                # filled in (from 1.0.180).
                 output['columns'] = deepcopy(list(NATIVE_EVIDENCE_COLUMNS))
                 derived.append('native_evidence_columns')
         arguments = step.get('arguments')
@@ -441,7 +444,7 @@ def derive_plan_defaults(raw):
         ):
             del arguments['response_policy']
             derived.append('complete_tabular_policy')
-        if _narrow_tabular_requirement(step, steps):
+        if _narrow_tabular_requirement(step, steps, result_producers, result_documents):
             derived.append('tabular_requirement_sources')
     if plan.get('final_response') in (None, {}):
         consumed = set()
@@ -989,7 +992,7 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
 
 
 def _validate_native_evidence_output(raw, outputs):
-    """A compose step's native_evidence output has the server's kind and columns (from 1.0.174).
+    """A compose step's native_evidence output has the server's kind and columns (from 1.0.180).
 
     The step keeps those records when it reads a native inspection; a plan declares the output
     only to export them. The step still declares the answer its model writes.
@@ -2273,14 +2276,14 @@ def effective_plan_document_ids(plan, seeds=None, result_documents=None):
     """
     document_ids = plan_document_ids(plan)
     if isinstance(result_documents, dict):
+        # The same reading the tabular requirement rules use (from 1.0.171). Coverage counts
+        # every document behind an earlier result, a composed one included: the answer was
+        # written from it.
         for step in (plan or {}).get('steps') or ():
             if not isinstance(step, dict) or not step.get('enabled', True):
                 continue
-            for named in (step.get('inputs') or {}).values() if isinstance(step.get('inputs'), dict) else ():
-                binding = named.get('binding') if isinstance(named, dict) else None
-                alias = binding.get('existing_result') if isinstance(binding, dict) else None
-                if isinstance(alias, str):
-                    document_ids.extend(_string_list(result_documents.get(alias)))
+            for source in step_input_sources(step, {}, result_documents=result_documents):
+                document_ids.extend(source['document_ids'])
     if any(
         step.get('enabled', True) and step.get('capability_id') == 'document_search'
         and not (step.get('arguments') or {}).get('document_ids')
@@ -2661,12 +2664,157 @@ def input_producer_facts(declared, steps_by_id, result_producers=None):
         return {
             'origin': 'plan_step', 'capability_id': producer.get('capability_id'),
             'native_section': arguments.get('native_section'),
+            'native_operation': arguments.get('native_operation'),
             'output_name': binding.get('output_name'), 'complete': True,
+            'producer_key': f"plan_step:{producer['step_id']}",
         }
     earlier = (result_producers or {}).get(binding.get('existing_result'))
     if isinstance(earlier, dict):
         return {'origin': 'earlier_result', **earlier}
     return None
+
+
+def retained_result_producers(existing_results, result_details):
+    """What produced each result a turn holds, for the plan rules that ask what an input is.
+
+    Server-side only, from the admitted references and the server's own description of each
+    (``describe_result_aliases`` / ``discover_result_aliases``). ``producer_key`` names the
+    step attempt that made the result, so the records, lineage and coverage of one earlier
+    calculation are read as one calculation (from 1.0.171).
+    """
+    details = result_details if isinstance(result_details, dict) else {}
+    producers = {}
+    for alias, reference in (existing_results or {}).items():
+        detail = details.get(alias)
+        if not isinstance(detail, dict):
+            continue
+        producer = getattr(reference, 'producer', None)
+        completeness = getattr(reference, 'completeness', None)
+        producers[alias] = {
+            'capability_id': detail.get('produced_by'),
+            'native_section': detail.get('native_section'),
+            'native_operation': detail.get('native_operation'),
+            'output_name': detail.get('output_name'),
+            'complete': getattr(completeness, 'status', None) == 'complete',
+            'producer_key': (
+                f'earlier_result:{producer.run_id}:{producer.step_id}:{producer.attempt_index}'
+                if producer is not None else f'earlier_result:{alias}'
+            ),
+        }
+    return producers
+
+
+def _source_documents(binding, producer, *, result_documents, selected_document_ids):
+    """The documents one input source was made from, by the server's own facts."""
+    if producer is not None:
+        document_ids = plan_document_ids({'steps': [producer]})
+        if producer.get('capability_id') == CAPABILITY_DOCUMENT_SEARCH and not document_ids:
+            # A search that names no document reads the turn's selected sources.
+            document_ids = list(selected_document_ids)
+        return document_ids
+    return _string_list((result_documents or {}).get(binding.get('existing_result')))
+
+
+def step_input_sources(
+    step, steps_by_id, *, result_producers=None, result_documents=None, selected_document_ids=None,
+):
+    """Where the inputs of ``step`` come from: this plan's steps and results earlier turns kept.
+
+    One reading for every plan rule that asks which documents reach a step (from 1.0.171).
+    The tabular requirement rules read only this plan's steps, so a plan that exported what
+    an earlier turn calculated was told the table it named was not read (run 22, FAA-02),
+    though its source coverage, the run time and the planner's own context all counted the
+    earlier result. Returns one record per input binding, in plan order: those bound to
+    ``step`` itself (``direct``) and those of the plan steps it reads, followed through every
+    producer except a compose step, whose result is the composed text and not the sources
+    behind it (from 0.261.524). An earlier result is not followed: its ``document_ids`` are
+    already every document it was made from. Each record carries ``source_key`` (one per
+    producing step or earlier result), the producer facts of ``input_producer_facts``,
+    ``document_ids``, and for direct inputs ``input_name``, ``allow_partial`` and ``optional``.
+    """
+    selected_document_ids = _string_list(selected_document_ids)
+    sources, visited = [], set()
+    pending = [(step, True)]
+    while pending:
+        current, direct = pending.pop(0)
+        inputs = current.get('inputs') if isinstance(current.get('inputs'), dict) else {}
+        for name, declared in inputs.items():
+            binding = declared.get('binding') if isinstance(declared, dict) else None
+            if not isinstance(binding, dict):
+                continue
+            producer = steps_by_id.get(binding.get('step_id'))
+            if producer is None and not isinstance(binding.get('existing_result'), str):
+                continue
+            facts = input_producer_facts(declared, steps_by_id, result_producers)
+            if facts is None:
+                # An offered result the server has not described: its documents are still known.
+                facts = {
+                    'origin': 'earlier_result', 'capability_id': None,
+                    'output_name': binding.get('output_name'), 'complete': False,
+                    'producer_key': f"earlier_result:{binding['existing_result']}",
+                }
+            record = {
+                **facts,
+                'source_key': (
+                    f"plan_step:{producer['step_id']}" if producer is not None
+                    else f"earlier_result:{binding['existing_result']}"
+                ),
+                'direct': direct,
+                'step_id': producer['step_id'] if producer is not None else None,
+                'alias': binding['existing_result'] if producer is None else None,
+                'document_ids': _source_documents(
+                    binding, producer, result_documents=result_documents,
+                    selected_document_ids=selected_document_ids,
+                ),
+            }
+            if direct:
+                record.update(
+                    input_name=name, allow_partial=declared.get('allow_partial'),
+                    optional=declared.get('optional', False),
+                )
+            sources.append(record)
+            if producer is not None and producer['step_id'] not in visited:
+                visited.add(producer['step_id'])
+                if producer.get('capability_id') != CAPABILITY_COMPOSE:
+                    pending.append((producer, False))
+    return sources
+
+
+def _distinct_sources(sources):
+    """One record per producing step or earlier result, the first reading of each."""
+    found = {}
+    for source in sources:
+        found.setdefault(source['source_key'], source)
+    return list(found.values())
+
+
+def _tabular_source_documents(source):
+    """The documents a source gives a tabular requirement: none from composed text."""
+    if source.get('origin') == 'earlier_result' and source.get('capability_id') in (None, CAPABILITY_COMPOSE):
+        return []
+    return source['document_ids']
+
+
+TABULAR_NATIVE_CAPABILITIES = frozenset({
+    CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
+})
+
+
+def _earlier_results_holding(document_ids, result_producers, result_documents, accepts):
+    """For each listed document, the offered earlier results that hold it and that ``accepts``.
+
+    What a correction names so the planner can bind one (from 1.0.171): told only that a step
+    must read the document, the planner that had bound an earlier result returned the same plan.
+    """
+    held = {}
+    for document_id in document_ids:
+        aliases = sorted(
+            alias for alias, facts in (result_producers or {}).items()
+            if isinstance(facts, dict) and accepts(facts)
+            and document_id in _string_list((result_documents or {}).get(alias))
+        )
+        held[document_id] = aliases[:PLAN_FEEDBACK_MAX_STEPS]
+    return held
 
 
 # Server vocabulary only: safe to return to the planner and to log.
@@ -2765,35 +2913,30 @@ def _validate_tabular_composition_requirements(
                     },
                     binding_problem=problem,
                 )
-        upstream = _tabular_upstream_producers(step, steps_by_id)
+        # One reading of what reaches this step (from 1.0.171): this plan's steps and the
+        # results earlier turns kept, so "export what you already worked out" is judged by the
+        # same documents the run time checks (``validate_tabular_requirement_readers``).
+        sources = step_input_sources(
+            step, steps_by_id, result_producers=result_producers, result_documents=result_documents,
+            selected_document_ids=selected_document_ids,
+        )
+        upstream = _distinct_sources(sources)
+        direct = [source for source in sources if source['direct']]
         native_tabular = [
-            (producer, output_name) for producer, output_name in upstream
-            if producer.get('capability_id') in {
-                CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
-            }
+            source for source in upstream if source.get('capability_id') in TABULAR_NATIVE_CAPABILITIES
         ]
+        # Only this plan's own readers ask the step to declare a requirement: an earlier result
+        # is credited where a requirement is declared and adds no obligation of its own.
+        plan_native_tabular = [source for source in native_tabular if source['origin'] == 'plan_step']
+        earlier_upstream = [source for source in upstream if source['origin'] == 'earlier_result']
         upstream_ids = {
-            document_id for producer, _output in upstream
-            for document_id in plan_document_ids({'steps': [producer]})
+            document_id for source in upstream for document_id in _tabular_source_documents(source)
         }
-        for producer, _output in upstream:
-            if (
-                producer.get('capability_id') == 'document_search'
-                and not plan_document_ids({'steps': [producer]})
-            ):
-                upstream_ids.update(selected_document_ids)
         search_source_ids = {
-            document_id
-            for producer, _output in upstream
-            if producer.get('capability_id') == 'document_search'
-            for document_id in plan_document_ids({'steps': [producer]})
+            document_id for source in upstream
+            if source['origin'] == 'plan_step' and source.get('capability_id') == CAPABILITY_DOCUMENT_SEARCH
+            for document_id in source['document_ids']
         }
-        for producer, _output in upstream:
-            if (
-                producer.get('capability_id') == 'document_search'
-                and not plan_document_ids({'steps': [producer]})
-            ):
-                search_source_ids.update(selected_document_ids)
         selected_tabular_ids = {
             document_id for document_id in search_source_ids
             if document_source_kinds.get(document_id) == 'tabular'
@@ -2805,15 +2948,15 @@ def _validate_tabular_composition_requirements(
             continue
         requirement = (step.get('arguments') or {}).get('tabular_requirement')
         if requirement is None:
-            if has_tabular_evidence:
+            if plan_native_tabular or selected_tabular_ids:
                 raise _step_contract_error(
                     'Composed tabular content must declare how complete rows or calculations are used.',
                     step, code='plan_arguments_invalid', rule='tabular_requirement_required',
                     feedback={
                         'tabular_document_ids_read_upstream_of_this_step': sorted(
                             {*selected_tabular_ids, *(
-                                document_id for producer, _output in native_tabular
-                                for document_id in plan_document_ids({'steps': [producer]})
+                                document_id for source in native_tabular
+                                for document_id in _tabular_source_documents(source)
                             )}
                         )[:PLAN_FEEDBACK_MAX_STEPS],
                         'correction': (
@@ -2829,6 +2972,7 @@ def _validate_tabular_composition_requirements(
         if not required_ids <= upstream_ids:
             # Named, so the planner is told which ones. Told only the rule, it repeated the
             # plan (the most frequent planner correction in both 30 November 2026 runs).
+            missing = sorted(required_ids - upstream_ids)
             raise _step_contract_error(
                 'A tabular requirement may name only sources bound to this compose step.',
                 step, code='plan_arguments_invalid', rule='tabular_requirement_sources_invalid',
@@ -2837,18 +2981,28 @@ def _validate_tabular_composition_requirements(
                 # say which of its three cases each was.
                 named_document_count=len(required_ids), upstream_document_count=len(upstream_ids),
                 named_and_read_count=len(required_ids & upstream_ids),
-                upstream_producer_count=len(upstream),
+                upstream_producer_count=len(upstream) - len(earlier_upstream),
+                upstream_earlier_result_count=len(earlier_upstream),
                 upstream_search_without_documents=any(
-                    producer.get('capability_id') == 'document_search'
-                    and not plan_document_ids({'steps': [producer]}) for producer, _output in upstream
+                    source['origin'] == 'plan_step'
+                    and source.get('capability_id') == CAPABILITY_DOCUMENT_SEARCH
+                    and not plan_document_ids({'steps': [steps_by_id[source['step_id']]]})
+                    for source in upstream
                 ),
                 feedback={
-                    'tabular_requirement_document_ids_not_read_upstream': sorted(required_ids - upstream_ids),
+                    'tabular_requirement_document_ids_not_read_upstream': missing,
                     'document_ids_read_upstream_of_this_step': sorted(upstream_ids),
+                    # Where each one is held already (from 1.0.171).
+                    'earlier_results_holding_named_documents': _earlier_results_holding(
+                        missing[:PLAN_FEEDBACK_MAX_STEPS], result_producers, result_documents,
+                        lambda facts: facts.get('capability_id') not in (None, CAPABILITY_COMPOSE),
+                    ),
                     'correction': (
-                        'tabular_requirement.document_ids may name only documents that a step feeding '
-                        'this compose step reads. Bind a step that reads each document listed first, '
-                        'or remove it from the requirement.'
+                        'tabular_requirement.document_ids may name only documents that reach this '
+                        'compose step: read by a step feeding it, or made into an earlier result bound '
+                        'to it. For each document listed first, bind a step that reads it or one of the '
+                        'earlier results listed for it, or remove it from the requirement. A composed '
+                        'answer is its text, not the tables behind it.'
                     ),
                 },
             )
@@ -2865,53 +3019,34 @@ def _validate_tabular_composition_requirements(
                     ),
                 },
             )
-        direct = _input_producer_steps(step, steps_by_id)
         if requirement['mode'] == 'calculation_answer':
             if (
                 requirement.get('version') != 'tabular-calculation-answer-v1'
                 or not any(
-                    producer.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
-                    and (producer.get('arguments') or {}).get('native_operation') == 'prepare'
-                    and output_name == 'context'
-                    and (step.get('inputs') or {}).get(input_name, {}).get('optional', False) is False
-                    and (step.get('inputs') or {}).get(input_name, {}).get('allow_partial', False) is False
-                    for input_name, producer, output_name in (
-                        (
-                            name,
-                            steps_by_id.get((value.get('binding') or {}).get('step_id')),
-                            (value.get('binding') or {}).get('output_name'),
-                        )
-                        for name, value in (step.get('inputs') or {}).items()
-                        if isinstance(value, dict)
-                    )
-                    if isinstance(producer, dict)
+                    source.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
+                    and source.get('native_operation') == 'prepare'
+                    and source.get('output_name') == 'context'
+                    and source.get('complete') is True
+                    and source['optional'] is False
+                    and (source['allow_partial'] or False) is False
+                    for source in direct
                 )
             ):
                 raise _step_contract_error(
                     'A calculation answer requires one complete native preparation input.',
                     step, code='plan_arguments_invalid', rule='tabular_preparation_required',
                 )
-            calculation = {
-                producer['step_id'] for producer, output_name in direct
-                if producer.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
-                and (producer.get('arguments') or {}).get('native_operation') == 'relate'
-                and output_name in {'records', 'lineage', 'coverage'}
-            }
-            calculation_outputs = {
-                output_name for producer, output_name in direct
-                if producer['step_id'] in calculation
-            }
+            calculation_inputs = [
+                source for source in direct
+                if source.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
+                and source.get('native_operation') == 'relate'
+                and source.get('output_name') in {'records', 'lineage', 'coverage'}
+            ]
+            calculation = {source['producer_key'] for source in calculation_inputs}
+            calculation_outputs = {source['output_name'] for source in calculation_inputs}
             invalid_calculation_inputs = [
-                value for value in (step.get('inputs') or {}).values()
-                if isinstance(value, dict)
-                and (value.get('binding') or {}).get('step_id') in calculation
-                and (value.get('binding') or {}).get('output_name') in {
-                    'records', 'lineage', 'coverage',
-                }
-                and (
-                    value.get('optional') is not True
-                    or value.get('allow_partial') is not False
-                )
+                source for source in calculation_inputs
+                if source['optional'] is not True or source['allow_partial'] is not False
             ]
             if (
                 len(calculation) != 1
@@ -2939,56 +3074,58 @@ def _validate_tabular_composition_requirements(
                     step, code='plan_arguments_invalid', rule='tabular_complete_operation_required',
                 )
             continue
-        complete_producers = {
-            producer['step_id'] for producer, output_name in direct
-            if output_name == 'records' and producer.get('capability_id') in {
-                CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_MERGE,
-            }
-            and (next((
-                value for value in (step.get('inputs') or {}).values()
-                if isinstance(value, dict)
-                and isinstance(value.get('binding'), dict)
-                and value['binding'].get('step_id') == producer['step_id']
-                and value['binding'].get('output_name') == 'records'
-            ), {}) or {}).get('allow_partial') is False
-        }
+        complete_records = [
+            source for source in direct
+            if source.get('output_name') == 'records'
+            and source.get('capability_id') in {CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_MERGE}
+            and source.get('complete') is True
+            and source['allow_partial'] is False
+        ]
         record_coverage = {
-            document_id for producer, _output in direct
-            if producer['step_id'] in complete_producers
-            for document_id in plan_document_ids({'steps': [producer]})
+            document_id for source in complete_records for document_id in source['document_ids']
         }
         if not required_ids <= record_coverage:
+            missing = sorted(required_ids - record_coverage)
             raise _step_contract_error(
                 'Complete tabular work must bind complete records from every declared source.',
                 step, code='plan_arguments_invalid', rule='tabular_complete_records_required',
                 # Which documents, and what would satisfy it (from 0.261.514). A planner told
                 # only the rule moved between this rule and tabular_requirement_required.
                 feedback={
-                    'tabular_requirement_document_ids_without_complete_records': sorted(
-                        required_ids - record_coverage,
-                    )[:PLAN_FEEDBACK_MAX_STEPS],
+                    'tabular_requirement_document_ids_without_complete_records': missing[:PLAN_FEEDBACK_MAX_STEPS],
                     'document_ids_whose_complete_records_are_bound': sorted(record_coverage)[:PLAN_FEEDBACK_MAX_STEPS],
                     'tabular_requirement_mode': requirement.get('mode'),
+                    # The complete records earlier turns kept of each one (from 1.0.171).
+                    'earlier_results_holding_named_documents': _earlier_results_holding(
+                        missing[:PLAN_FEEDBACK_MAX_STEPS], result_producers, result_documents,
+                        lambda facts: (
+                            facts.get('output_name') == 'records' and facts.get('complete') is True
+                            and facts.get('capability_id') in {CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_MERGE}
+                        ),
+                    ),
                     'correction': (
                         'For this mode, every document in tabular_requirement.document_ids must '
                         'reach this compose step through an input bound directly to the records '
-                        'output of a tabular step that reads it, with allow_partial false. Bind '
+                        'output of a tabular step that reads it, or to the complete records an earlier '
+                        'turn kept of it (listed for each document), with allow_partial false. Bind '
                         'one for each document listed first, or name in tabular_requirement only '
                         'the documents whose complete records are bound. Keep tabular_requirement.'
                     ),
                 },
             )
         if requirement['mode'] == 'calculation':
-            calculations = {
-                producer['step_id'] for producer, output_name in direct
-                if producer.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
-                and (producer.get('arguments') or {}).get('native_operation') == 'relate'
-                and output_name in {'records', 'lineage', 'coverage'}
-            }
-            outputs = {
-                output_name for producer, output_name in direct
-                if producer['step_id'] in calculations
-            }
+            calculation_inputs = [
+                source for source in direct
+                if source.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
+                and source.get('native_operation') == 'relate'
+                and source.get('output_name') in {'records', 'lineage', 'coverage'}
+            ]
+            own = [source for source in calculation_inputs if source['origin'] == 'plan_step']
+            # This plan's calculation is the answer's when there is one; an earlier turn's
+            # calculation of the same sources answers alone (from 1.0.171), as at run time.
+            chosen = own or calculation_inputs
+            calculations = {source['producer_key'] for source in chosen}
+            outputs = {source['output_name'] for source in chosen}
             if len(calculations) != 1 or not {'records', 'lineage', 'coverage'} <= outputs:
                 raise _step_contract_error(
                     'A complete calculation must bind records, lineage and coverage from one '
@@ -2997,17 +3134,14 @@ def _validate_tabular_composition_requirements(
                 )
             earlier = earlier_calculation_record_inputs(
                 step, required_ids, result_producers, result_documents,
-            )
+            ) if own else []
             if earlier:
                 # The answer reads one calculation's records of these sources (from 1.0.86).
                 # A saved calculation of an earlier turn bound beside this plan's own is a
                 # second, and the answer step refuses it at run time (calculation_not_single).
                 # Run 18A, TRE-14 t4: two revised plans bound both and no answer was written.
                 calculation_inputs = sorted(
-                    name for name, value in (step.get('inputs') or {}).items()
-                    if isinstance(value, dict)
-                    and (value.get('binding') or {}).get('step_id') in calculations
-                    and (value.get('binding') or {}).get('output_name') == 'records'
+                    source['input_name'] for source in own if source['output_name'] == 'records'
                 )
                 raise _step_contract_error(
                     'A calculation answer reads the records of one calculation of its sources.',
@@ -3026,7 +3160,6 @@ def _validate_tabular_composition_requirements(
                         ),
                     },
                 )
-
 
 def workflow_run_catalog_entry(workflow_planning, handle):
     """The catalog entry the request offered for ``handle``, or None. Never raises.
@@ -3738,15 +3871,14 @@ FAILURE_MESSAGES = {
     ),
     ANSWER_STATES_GAP_CODE: (
         'The answer was prepared, and it says that part of what was asked is not in what was '
-        'gathered. Another search or read may find it. Retry delivers the answer as it stands.'
+        'gathered. Another search or read may find it.'
     ),
     'narrative_sources_required': (
         'This step reads documents as text, and some of the sources it was given are spreadsheets '
         'or files it cannot read as text, so it did not run. A calculation step reads spreadsheets.'
     ),
     'visual_not_delivered': (
-        'A chart or diagram you asked for could not be created or shown. Retry runs the steps that '
-        'make it again.'
+        'A chart or diagram you asked for could not be created or shown.'
     ),
     'input_partial_not_accepted': (
         'An earlier step returned only a partial result, and this step requires complete results, so it did not run.'
@@ -4092,6 +4224,9 @@ ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out'})
 # 18A, "Say which rule to use and ask again" showed on attempts the server then retried.
 FAILURE_NEXT_STEPS = {
     'calculation_rule_undefined': 'Say which rule to use and ask again.',
+    # From 1.0.175: run 22 showed these on attempts the server then gathered again for itself.
+    ANSWER_STATES_GAP_CODE: 'Retry delivers the answer as it stands.',
+    'visual_not_delivered': 'Retry runs the steps that make it again.',
 }
 
 

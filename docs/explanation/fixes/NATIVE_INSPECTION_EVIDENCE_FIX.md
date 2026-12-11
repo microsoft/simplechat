@@ -1,6 +1,6 @@
 # Native inspection evidence kept as data, not dumped into the answer
 
-Fixed/Implemented in version: **1.0.174**.
+Fixed/Implemented in version: **1.0.180**.
 Application version: `application/single_app/config.py`.
 Dependencies: the native audit contract, the orchestration results service (records-v1
 outputs), compose and render_file. No setting, route, browser asset, dependency or storage
@@ -112,6 +112,6 @@ record still kept, about 280 KB as a CSV.
 
 - The model chooses which facts to cite. A fact it does not cite is still in the kept records
   and in the summary counts, and the review policy says so.
-- An answer saved before 1.0.174 keeps its full table.
+- An answer saved before 1.0.180 keeps its full table.
 - Not verified on the deployed beta yet: one inspection turn, then a request to export the
   evidence as a CSV.

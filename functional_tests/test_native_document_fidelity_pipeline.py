@@ -1,8 +1,8 @@
 # test_native_document_fidelity_pipeline.py
 """Source-backed native evidence, paging, canonical capture and claim contracts.
 
-Version: 1.0.174
-Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.174
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.424
 Continuation bound to the document, its version and its bytes, not the record revision: 0.261.478
 Real parsers and capture/paging/claim code run offline against synthetic sources.
@@ -145,7 +145,7 @@ def test_final_claims_reference_source_values_not_model_paraphrases(native_sourc
     wrong_values[0]["state"] = "present_empty"
     with pytest.raises(ValueError):
         validate_native_audit_claims(json.dumps({"native_claims": wrong_values}), contract)
-    # The source values are kept with the answer as its evidence records (from 1.0.174), in
+    # The source values are kept with the answer as its evidence records (from 1.0.180), in
     # the contract's order; the answer shows only the facts it cites.
     kept = "\n".join(json.dumps(record, ensure_ascii=False) for record in native_evidence_records(contract))
     if "C04" in name:

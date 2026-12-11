@@ -1,8 +1,8 @@
 # test_orchestration_document_action_end_to_end.py
 """
 Authenticated native-document orchestration from HTTP submission to saved answer.
-Version: 1.0.174
-Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.174
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.419
 Production plugin discovery coverage added in: 0.261.421
 Source-aware native reader coexistence added in: 0.261.437
@@ -236,7 +236,7 @@ def test_native_auto_turn_reaches_a_saved_cited_answer(native_http, caplog, exte
         contract = payload.get("native_audit_contract")
         if contract is None:
             return answer
-        # The answer cites the facts it reports, within the server's limit (from 1.0.174).
+        # The answer cites the facts it reports, within the server's limit (from 1.0.180).
         cited = [fact["id"] for fact in contract["facts"]][:40]
         rendered_answer[0] = f"{answer}\n\n{render_native_audit(contract, cited)}"
         return json.dumps({

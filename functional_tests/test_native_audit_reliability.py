@@ -1,8 +1,8 @@
 # test_native_audit_reliability.py
 """Functional regressions for native-answer contracts and canonical field states.
 
-Version: 1.0.174
-Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.174
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.426
 Multi-source citation authority added in: 0.261.428
 Literal native table-value serialization covered in: 0.261.439

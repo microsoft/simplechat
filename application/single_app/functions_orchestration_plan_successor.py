@@ -24,6 +24,14 @@ Whoever wrote it, a successor that is not the approved plan passes ``check_succe
 - No step names a source outside the approved plan's sources and the person's selection.
 - Every deliverable of the approved plan is still planned, or is stated as not delivered.
   The reply then says so.
+- Every document the approved plan required a calculation for (a ``tabular_requirement`` in
+  mode ``calculation`` or ``calculation_answer``) is still required in one of those modes
+  (``calculation_requirement_dropped``; from 1.0.176). A calculation step that failed may be
+  written again, with another question; it is not left out. Until 1.0.176 a revision could
+  answer from the prepared rows instead: in run 21 (TRE-14) and run 22 (TRE-10 t1) a
+  calculation that ended ``calculation_rule_undefined`` was followed by a plan with no
+  calculation step and the requirement lowered to ``overview``, and the answer's figures were
+  the composing model's own.
 
 A plan that breaks one of these is refused with what broke it, by name. The planner is told
 through the same bounded correction as for a first plan.
@@ -124,6 +132,35 @@ def _planned_deliverables(plan):
         if isinstance(item, dict) and isinstance(item.get('id'), str)
         and item.get('status') == 'planned' and item.get('implicit') is not True
     }
+
+
+# The tabular requirement modes the plan validation binds to a calculation step's results.
+CALCULATION_REQUIREMENT_MODES = ('calculation', 'calculation_answer')
+
+
+def calculation_requirements(plan):
+    """The documents a plan's enabled steps require a calculation for, each with its mode (1.0.176)."""
+    found = {}
+    for step in _steps(plan):
+        arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+        requirement = arguments.get('tabular_requirement')
+        if (
+            not step.get('enabled', True) or not isinstance(requirement, dict)
+            or requirement.get('mode') not in CALCULATION_REQUIREMENT_MODES
+        ):
+            continue
+        for document_id in requirement.get('document_ids') or ():
+            if isinstance(document_id, str):
+                found.setdefault(document_id, requirement['mode'])
+    return found
+
+
+def _by_mode(requirements):
+    """``{document: mode}`` as the planner reads it: each mode with its documents, sorted."""
+    return [
+        {'mode': mode, 'document_ids': sorted(doc for doc, held in requirements.items() if held == mode)}
+        for mode in CALCULATION_REQUIREMENT_MODES if mode in requirements.values()
+    ]
 
 
 def stated_not_delivered(plan):
@@ -288,6 +325,18 @@ def check_successor_plan(approved, plan, kept, *, selected_document_ids=(), wide
             'deliverable_changed', 'A deliverable kept its id and changed its kind or format.',
             deliverables_whose_kind_or_format_changed=altered,
         )
+    required = calculation_requirements(approved)
+    dropped = sorted(set(required) - set(calculation_requirements(plan)))
+    if dropped:
+        raise _refused(
+            'calculation_requirement_dropped',
+            'A document the plan as approved required a calculation for is no longer required in one. '
+            'Keep a tabular_requirement of that mode for it, read from a calculation step. A '
+            'calculation step that failed may be written again with another question; it is not '
+            'left out.',
+            documents_no_longer_calculated=_by_mode({doc: required[doc] for doc in dropped}),
+            calculation_required_for=_by_mode(required),
+        )
 
 
 def _finding_shown(finding):
@@ -431,6 +480,9 @@ class PlanRevision:
                 }
                 for identifier, item in _planned_deliverables(self.approved).items()
             ],
+            # What the next plan must still calculate (from 1.0.176; ``check_successor_plan``).
+            **({'calculation_required_for': _by_mode(required)}
+               if (required := calculation_requirements(self.approved)) else {}),
         }
 
     def failed_step_count(self):

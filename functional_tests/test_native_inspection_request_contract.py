@@ -1,8 +1,8 @@
 # test_native_inspection_request_contract.py
 """Native inspection requests, bounded all-section paging and safe diagnostics.
 
-Version: 1.0.174
-Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.174
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.425
 Focused PPTX slide inspection added in: 0.261.444
 Continuation across a record revision change added in: 0.261.478

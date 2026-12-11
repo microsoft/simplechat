@@ -1,8 +1,8 @@
 # test_native_document_fidelity_http.py
 """Native source bytes through real HTTP/action/retention/composition/publication.
 
-Version: 1.0.174
-Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.174
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.424
 Only external blob/model I/O is replaced. SDK-default document storage, source
 authorization, real parsers, native claim validation and saved delivery execute.
@@ -25,7 +25,7 @@ from test_orchestration_document_action_end_to_end import (
 __all__ = ["native_source", "modules", "native_http", "real_http_harness", "source_runtime", "inventory_store"]
 
 # The source values each file's answer is checked for. The answer cites the facts that hold
-# them; the server shows only cited facts after an answer (from 1.0.174).
+# them; the server shows only cited facts after an answer (from 1.0.180).
 CITED_TOKENS = (
     "Step 1", "Step 2", "cedar-native-SC-C04", "CEDAR / SYNTHETIC / 1", "vector_groups",
     "PDF_NO_HEADINGS", "PDF_FONTS_NOT_EMBEDDED", "native_table", "Decorative teal ellipse",
@@ -101,7 +101,7 @@ def test_native_source_facts_reach_saved_http_answer(
             assert "Step 1 BEFORE Step 2" not in json.dumps(payload["inputs"])
             assert "action's paraphrase is not native evidence" in json.dumps(payload["inputs"])
         # The answer cites the facts that hold the values checked below, so the server shows
-        # exactly those facts after it, with their source values (from 1.0.174).
+        # exactly those facts after it, with their source values (from 1.0.180).
         # Each token's facts in turn, within the server's limit, then shown in the source order.
         chosen = []
         for token in CITED_TOKENS:

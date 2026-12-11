@@ -739,7 +739,7 @@ def _narrative_consumed_steps(steps, statuses, context, response_reference):
 
     A step's readiness is read from the outputs its plan step declares. An answer step that
     read a native inspection also keeps the inspection's evidence records, which the plan did
-    not ask for and which are never narrative (from 1.0.174).
+    not ask for and which are never narrative (from 1.0.180).
     """
     by_id = {step['step_id']: step for step in steps}
 

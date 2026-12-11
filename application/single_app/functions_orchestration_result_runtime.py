@@ -1015,7 +1015,7 @@ def _authorize_task_result(step, context, task, *, reused=False):
 def _allowed_task_outputs(step, capability):
     if capability['id'] == 'compose':
         # An answer step that read a native inspection also keeps its evidence records, under a
-        # name and kind the server fixes, whether or not the plan declares them (from 1.0.174).
+        # name and kind the server fixes, whether or not the plan declares them (from 1.0.180).
         return {
             **{output['name']: output['kind'] for output in step['outputs']},
             NATIVE_EVIDENCE_OUTPUT: NATIVE_EVIDENCE_KIND,
