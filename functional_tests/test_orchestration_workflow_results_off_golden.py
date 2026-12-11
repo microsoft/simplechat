@@ -21,6 +21,10 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
 
+Recaptured in 1.0.174 (run 22: native inspection evidence kept as the answer step's
+native_evidence records). Every difference is the compose capability's when_to_use text and
+the error_site line numbers of functions_orchestration_schema.py.
+
 Recaptured in 1.0.97 (run 19: an answer that states a saved workflow). Every difference is
 the end of the workflow proposal instructions in the planner prompt (a saved workflow that
 already does what the user asks is asked about through the elicitation shape, and an answer

@@ -30,6 +30,10 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
+Recaptured in 1.0.174 (run 22: native inspection evidence kept as the answer step's
+native_evidence records). Every difference is the compose capability's when_to_use text and
+the error_site line numbers of functions_orchestration_schema.py.
+
 Recaptured in 1.0.158 (every refusal of the planner's own plan goes back to the planner, run 21
 class 2). The document overflow case now gets one correction naming the step's document counts
 (documents_the_step_names 4, documents_the_step_may_name 3) and plans; every other difference is

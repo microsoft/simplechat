@@ -735,12 +735,22 @@ def _collect_plan_document_ids(steps):
 # --------------------------------------------------------------------------------------
 
 def _narrative_consumed_steps(steps, statuses, context, response_reference):
-    """Evidence may stay partial after its narrative consumer has fulfilled the request."""
+    """Evidence may stay partial after its narrative consumer has fulfilled the request.
+
+    A step's readiness is read from the outputs its plan step declares. An answer step that
+    read a native inspection also keeps the inspection's evidence records, which the plan did
+    not ask for and which are never narrative (from 1.0.174).
+    """
     by_id = {step['step_id']: step for step in steps}
+
+    def declared(step_id, task):
+        names = {output['name'] for output in (by_id.get(step_id) or {}).get('outputs') or ()}
+        return [reference for reference in task.outputs if reference.output_name in names]
+
     pending = [
         step_id for step_id, task in context.task_results.items()
         if uses_available_information(by_id.get(step_id))
-        and task.outputs and all(narrative_result_ready(reference) for reference in task.outputs)
+        and declared(step_id, task) and all(narrative_result_ready(reference) for reference in declared(step_id, task))
     ]
     if narrative_result_ready(response_reference):
         task = context.task_results.get(response_reference.producer.step_id)

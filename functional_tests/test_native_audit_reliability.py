@@ -1,7 +1,8 @@
 # test_native_audit_reliability.py
 """Functional regressions for native-answer contracts and canonical field states.
 
-Version: 0.261.439
+Version: 1.0.174
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.174
 Implemented in: 0.261.426
 Multi-source citation authority added in: 0.261.428
 Literal native table-value serialization covered in: 0.261.439
@@ -108,9 +109,10 @@ def native_inputs():
     }
 
 
-def preparation(contract, answer="Supported findings and precise inspection limits."):
+def preparation(contract, answer="Supported findings and precise inspection limits.", cited=()):
     return {
         "native_claims": {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]},
+        "cited_facts": list(cited),
         "answer": answer,
     }
 
@@ -159,13 +161,14 @@ def test_native_title_with_an_added_backslash_outside_a_table_is_restored_to_the
         f"```text\n{escaped}\n```\n"
         "Use `\\|` only to escape a delimiter inside a table cell.\n"
     )
+    cited = [fact["id"] for fact in contract["facts"] if fact["value"] == title]
     _, rendered = decode_native_audit_answer(
-        json.dumps(preparation(contract, answer)), contract, require_answer=True,
+        json.dumps(preparation(contract, answer, cited)), contract, require_answer=True,
     )
     assert f"Native title: `{title}`" in rendered
     assert f"- Checklist item: confirm `{title}` matches the cover slide." in rendered
     assert f"## Title `{title}`" in rendered
-    # The table cell keeps its required escape and the immutable evidence table is unchanged.
+    # The table cell keeps its required escape, and so does the cited fact's row the server adds.
     assert f"| Native title | `{escaped}` |" in rendered
     # Fenced text and an unrelated escape sequence are not native-value serialization.
     assert f"```text\n{escaped}\n```" in rendered
@@ -314,7 +317,8 @@ def test_native_pages_from_different_versions_cannot_share_a_fact_contract():
     ("[]", "native_answer_shape_invalid"),
     ('{"native_claims":{},"answer":"value","extra":true}', "native_answer_shape_invalid"),
     ('{"native_claims":{}}', "native_answer_missing"),
-    ('{"native_claims":{},"answer":"value"}', "native_answer_claims_mismatch"),
+    ('{"native_claims":{},"cited_facts":[],"answer":"value"}', "native_answer_claims_mismatch"),
+    ('{"native_claims":{},"answer":"value"}', "native_answer_shape_invalid"),
 ])
 def test_native_answer_validation_reports_specific_content_free_rules(response, code):
     contract = native_audit_contract(native_inputs())

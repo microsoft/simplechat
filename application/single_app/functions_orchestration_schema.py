@@ -58,6 +58,7 @@ from functions_m365_operations import M365_SOURCES
 from functions_model_catalog import ModelCatalogError
 from functions_document_analysis_results import AnalysisOptionsError, normalize_analysis_options
 from functions_action_manifest import is_document_search_action
+from functions_native_audit import NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_KIND, NATIVE_EVIDENCE_OUTPUT
 from functions_web_iq import WebIQError, get_web_search_provider, resolve_web_iq_types
 from functions_schema_diagnostics import schema_error_location
 # The approval modes and states are defined with the rest of the approval record in
@@ -423,6 +424,15 @@ def derive_plan_defaults(raw):
         if step.get('outputs') is None:
             step['outputs'] = [{'name': 'answer', 'kind': 'markdown-v1'}]
             derived.append('compose_outputs')
+        for output in step['outputs'] if type(step['outputs']) is list else ():
+            if (
+                type(output) is dict and output.get('name') == NATIVE_EVIDENCE_OUTPUT
+                and output.get('kind') == NATIVE_EVIDENCE_KIND and 'columns' not in output
+            ):
+                # The evidence records' columns are the server's; declared without them, they are
+                # filled in (from 1.0.174).
+                output['columns'] = deepcopy(list(NATIVE_EVIDENCE_COLUMNS))
+                derived.append('native_evidence_columns')
         arguments = step.get('arguments')
         if (
             type(arguments) is dict and type(arguments.get('tabular_requirement')) is dict
@@ -978,6 +988,43 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
     return plan
 
 
+def _validate_native_evidence_output(raw, outputs):
+    """A compose step's native_evidence output has the server's kind and columns (from 1.0.174).
+
+    The step keeps those records when it reads a native inspection; a plan declares the output
+    only to export them. The step still declares the answer its model writes.
+    """
+    if type(outputs) is not list:
+        return
+    declared = [item for item in outputs if isinstance(item, dict) and item.get('name') == NATIVE_EVIDENCE_OUTPUT]
+    if not declared:
+        return
+    expected = [dict(column) for column in NATIVE_EVIDENCE_COLUMNS]
+    item = declared[0]
+    shape_ok = (
+        set(item) == {'name', 'kind', 'columns'} and item.get('kind') == NATIVE_EVIDENCE_KIND
+        and type(item.get('columns')) is list
+        and [
+            {'name': column.get('name'), 'value_type': column.get('value_type'), 'nullable': column.get('nullable', False)}
+            if isinstance(column, dict) else None
+            for column in item['columns']
+        ] == expected
+    )
+    if not shape_ok or len(outputs) < 2:
+        raise _step_contract_error(
+            'The native evidence output is declared with a shape the server does not make.', raw,
+            code='plan_outputs_invalid', rule='native_evidence_output_invalid',
+            feedback={
+                'correction': (
+                    f'Declare {NATIVE_EVIDENCE_OUTPUT} as {{"name":"{NATIVE_EVIDENCE_OUTPUT}","kind":'
+                    f'"{NATIVE_EVIDENCE_KIND}"}} with no columns, schema or profile; the server fills '
+                    'its columns. Declare it only beside the answer this step writes, on a step that '
+                    'reads a native document inspection, and only to export it with render_file.'
+                ),
+            },
+        )
+
+
 def _dependency_outputs(raw, capability, composition_profiles, arguments):
     required, optional = get_capability_result_outputs(capability, arguments)
     fixed = [{'name': name, 'kind': kind} for name, kind in required.items()]
@@ -1014,13 +1061,19 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
                                        code='plan_outputs_invalid', rule='fixed_output_missing')
         return deepcopy(outputs)
     supported = capability['result_output_kinds']
+    _validate_native_evidence_output(raw, outputs)
+    # The outputs the step's model writes: a declared native_evidence output is the server's.
+    written = [
+        output for output in outputs
+        if not (isinstance(output, dict) and output.get('name') == NATIVE_EVIDENCE_OUTPUT)
+    ]
     tabular_requirement = arguments.get('tabular_requirement') or {}
     if (
         tabular_requirement.get('mode') == 'overview'
         and type(outputs) is list
         and not all(
             isinstance(output, dict) and is_narrative_output(output)
-            for output in outputs
+            for output in written
         )
     ):
         raise _step_contract_error(
@@ -1104,7 +1157,7 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
                 raise PlanValidationError('The prepared-content profile is unavailable.')
     if (
         arguments.get('response_policy') == AVAILABLE_INFORMATION_POLICY
-        and not all(is_narrative_output(item) for item in outputs)
+        and not all(is_narrative_output(item) for item in written)
     ):
         # Coded, so the planner is told and can correct it. Uncoded, this refusal ended a
         # turn on its first planning call (three turns in the 30 November 2026 run).
@@ -1115,7 +1168,7 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
                 'response_policy': AVAILABLE_INFORMATION_POLICY,
                 'outputs_that_are_not_narrative': [
                     {'name': item.get('name'), 'kind': item.get('kind')}
-                    for item in outputs if not is_narrative_output(item)
+                    for item in written if not is_narrative_output(item)
                 ],
                 'correction': (
                     'A step with this response_policy may declare narrative outputs only. Remove the '

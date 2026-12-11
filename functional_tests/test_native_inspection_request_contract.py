@@ -1,7 +1,8 @@
 # test_native_inspection_request_contract.py
 """Native inspection requests, bounded all-section paging and safe diagnostics.
 
-Version: 0.261.478
+Version: 1.0.174
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.174
 Implemented in: 0.261.425
 Focused PPTX slide inspection added in: 0.261.444
 Continuation across a record revision change added in: 0.261.478
@@ -424,11 +425,14 @@ def test_customer_answer_and_native_fields_have_separate_validated_roles():
     before = deepcopy(contract)
     claims = {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]}
     answer = "The title is not in the supplied data; the author is stored but empty. [#native-source]"
+    cited = [fact["id"] for fact in contract["facts"] if fact["field"] in ("title", "author")]
     preparation, rendered = decode_native_audit_answer(
-        json.dumps({"native_claims": claims, "answer": answer}), contract, require_answer=True,
+        json.dumps({"native_claims": claims, "cited_facts": cited, "answer": answer}), contract, require_answer=True,
     )
     assert preparation["answer"] == answer
-    assert rendered.startswith(answer) and "present_empty" in rendered and "absent" in rendered
+    # The cited facts are shown with their own states, which the summary per file counts.
+    assert rendered.startswith(answer) and "| present_empty |" in rendered and "| absent |" in rendered
+    assert "1 present but empty, 1 absent" in rendered
     assert contract == before
     legacy = validate_native_audit_claims(json.dumps({"native_claims": claims}), contract)
     assert legacy.startswith("## Native file evidence")
@@ -441,6 +445,7 @@ def test_native_answer_rejects_invalid_transport_or_source_references(mutation):
     contract = answer_contract()
     value = {
         "native_claims": {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]},
+        "cited_facts": [],
         "answer": "The provided data has no stored title. [#native-source]",
     }
     if mutation == "empty":

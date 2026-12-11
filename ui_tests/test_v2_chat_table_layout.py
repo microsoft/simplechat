@@ -1,7 +1,8 @@
 # test_v2_chat_table_layout.py
 """
 Real-component regressions for responsive V2 assistant tables.
-Version: 0.261.439
+Version: 1.0.174
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.174
 Implemented in: 0.261.425
 Native-title serialization regression added in: 0.261.439
 
@@ -145,6 +146,7 @@ def test_native_title_with_pipe_remains_in_one_finding_cell(scroll_ui, width):
     }}})
     response = {
         "native_claims": {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]},
+        "cited_facts": [],
         "answer": (
             f"| Property | Finding |\n| --- | --- |\n| Native title | `{title}` |\n"
             f"# Next: `{title}`"

@@ -183,6 +183,18 @@ are not globally rewritten. Older checked preparations are revalidated under the
 new contract during an explicitly admitted retry; this does not authorize
 repeating source acquisition or outgoing effects.
 
+From **1.0.174**, preparation uses `native-audit-answer-v6`: the model returns
+`cited_facts`, the ids of at most 40 facts its answer relies on. After the answer
+the server writes a summary per file (records reviewed, coverage, and facts by
+state) and a table of only the cited facts, with values written by type (text in
+quotation marks, yes/no, lists, `name: value` members) rather than as JSON. Every
+inspected record is kept with the answer as the step's `records-v1` output
+`native_evidence` (fact id, file, location, field, state, reason, readable value,
+exact value JSON and its SHA-256). It is not a file. When the user asks for the
+evidence as a file, the plan binds a normal `render_file` step to
+`native_evidence`, in the same plan or from a later turn's retained results. A
+check saved under the earlier answer contract has its answer written again.
+
 Fixed/Implemented in version: **0.261.426**
 (`application/single_app/config.py`).
 

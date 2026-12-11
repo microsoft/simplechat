@@ -10,9 +10,27 @@ from native_document_evidence import NATIVE_FIELD_STATES, inaccessible_field
 
 
 NATIVE_AUDIT_VERSION = "native-audit-v1"
-NATIVE_AUDIT_ANSWER_VERSION = "native-audit-answer-v5"
+NATIVE_AUDIT_ANSWER_VERSION = "native-audit-answer-v6"
 MAX_AUDIT_FACTS = 1000
 MAX_AUDIT_BYTES = 100000
+# The most facts one answer may show as rows (from 1.0.174). The answer lists the facts it
+# relies on by id; the full set is kept as the answer step's NATIVE_EVIDENCE_OUTPUT result.
+MAX_CITED_FACTS = 40
+# The answer step's kept result that holds every fact and coverage record (from 1.0.174). Its
+# name, kind and columns are fixed by the server; a plan exports it with an ordinary render step.
+NATIVE_EVIDENCE_OUTPUT = "native_evidence"
+NATIVE_EVIDENCE_KIND = "records-v1"
+NATIVE_EVIDENCE_COLUMNS = (
+    {"name": "fact_id", "value_type": "string", "nullable": True},
+    {"name": "file", "value_type": "string", "nullable": False},
+    {"name": "location", "value_type": "string", "nullable": False},
+    {"name": "field", "value_type": "string", "nullable": False},
+    {"name": "state", "value_type": "string", "nullable": False},
+    {"name": "reason", "value_type": "string", "nullable": True},
+    {"name": "value", "value_type": "string", "nullable": False},
+    {"name": "exact_value_json", "value_type": "string", "nullable": False},
+    {"name": "value_sha256", "value_type": "string", "nullable": True},
+)
 NATIVE_AUDIT_ANSWER_ERRORS = {
     "native_answer_json_invalid": (
         "Native audit output is not valid JSON.",
@@ -23,8 +41,22 @@ NATIVE_AUDIT_ANSWER_ERRORS = {
         "Include each JSON key exactly once.",
     ),
     "native_answer_shape_invalid": (
-        "Native audit output must contain native_claims and its answer.",
-        "Return exactly native_claims and answer; do not return a checking report or additional keys.",
+        "Native audit output must contain native_claims, cited_facts and its answer.",
+        "Return exactly native_claims, cited_facts and answer; do not return a checking report or additional keys.",
+    ),
+    "native_answer_cited_facts_invalid": (
+        "Native audit cited_facts must list the ids of facts the answer relies on.",
+        "cited_facts is an array of fact ids copied exactly from native_audit_contract.facts[].id, "
+        "each listed once.",
+    ),
+    "native_answer_cited_fact_unknown": (
+        "Native audit cited_facts names a fact id that is not in the returned facts.",
+        "Copy each id exactly from native_audit_contract.facts[].id; remove ids that are not there.",
+    ),
+    "native_answer_cited_facts_too_many": (
+        f"Native audit cited_facts lists more than {MAX_CITED_FACTS} facts.",
+        f"List at most {MAX_CITED_FACTS} facts: the ones the answer's findings rest on. The server "
+        "keeps every fact for export, so the answer does not need to show them all.",
     ),
     "native_answer_missing": (
         "Native audit output omitted the requested customer answer.",
@@ -60,6 +92,9 @@ NATIVE_AUDIT_REVIEW_POLICY = (
     "Check current inventory_coverage separately from historical page coverage facts. "
     "A previously incomplete returned chain and a later verified complete chain for the same "
     "source/section are progress, not conflicting source statements. "
+    "The server's evidence section shows a summary per file and only the facts the answer cites; "
+    "every fact is in evidence.native_audit_contract, and a fact missing from that section is not "
+    "missing from the evidence. "
     "The candidate is customer Markdown, not the preparation JSON. Return the requested assessment "
     "schema, not a native-answer envelope."
 )
@@ -600,9 +635,12 @@ def native_audit_response_format(contract):
                         "required": ["scope", "fact_set_sha256"],
                         "additionalProperties": False,
                     },
+                    # Checked against the contract on the server: an enum would put every fact
+                    # id, up to MAX_AUDIT_FACTS of them, in the schema.
+                    "cited_facts": {"type": "array", "items": {"type": "string"}},
                     "answer": {"type": "string"},
                 },
-                "required": ["native_claims", "answer"],
+                "required": ["native_claims", "cited_facts", "answer"],
                 "additionalProperties": False,
             },
         },
@@ -612,9 +650,11 @@ def native_audit_response_format(contract):
 def native_audit_policy(contract):
     return (
         "This is a source-specific native audit. Return one JSON object with exactly the keys "
-        "\"native_claims\" and \"answer\". native_claims must be an object with exactly "
+        "\"native_claims\", \"cited_facts\" and \"answer\". native_claims must be an object with exactly "
         "\"scope\":\"all_returned\" and \"fact_set_sha256\" copied from native_audit_contract.fact_set_sha256. "
-        "This references the returned fact set, not the source-file hash. answer must be a nonempty "
+        "This references the returned fact set, not the source-file hash. cited_facts lists the id "
+        "(native_audit_contract.facts[].id) of each fact the answer's findings rest on, each once, "
+        f"at most {MAX_CITED_FACTS}; the server shows exactly those facts after the answer. answer must be a nonempty "
         "Markdown string answering every requested question with supported findings or a precise "
         "explanation of what is not in the supplied data or cannot be inspected. Missing facts and "
         "unsupported checks are normal answer content, not execution errors. Keep useful findings. "
@@ -641,7 +681,8 @@ def native_audit_policy(contract):
         "Escape a literal vertical bar as \\| only inside a Markdown table row, including inline code in a "
         "table cell, so an exact native title stays in one cell. Outside a table row, in prose, lists, headings "
         "and inline code, write the exact native value with no added backslash. Do not change the native value itself. "
-        "The server appends its immutable factual evidence table; do not copy that table into answer. "
+        "The server appends a summary per file, the cited facts and the number of facts kept for "
+        "export; do not copy facts as a table into answer. "
         "The checker evaluates the rendered customer answer, not this JSON transport format."
     )
 
@@ -729,14 +770,33 @@ def _serialize_native_values(answer, contract):
     return "".join(lines)
 
 
+def _cited_fact_ids(value, contract):
+    """The fact ids an answer cites, in its order, each checked against the contract."""
+    cited = value.get("cited_facts")
+    if type(cited) is not list or any(type(item) is not str for item in cited) or len(set(cited)) != len(cited):
+        raise NativeAuditAnswerError("native_answer_cited_facts_invalid")
+    if len(cited) > MAX_CITED_FACTS:
+        raise NativeAuditAnswerError("native_answer_cited_facts_too_many")
+    known = {fact["id"] for fact in contract["facts"]}
+    if any(item not in known for item in cited):
+        raise NativeAuditAnswerError("native_answer_cited_fact_unknown")
+    return tuple(cited)
+
+
 def decode_native_audit_answer(response, contract, *, require_answer=False):
-    """Validate immutable fact references separately from the checked explanation."""
+    """Validate immutable fact references separately from the checked explanation.
+
+    From 1.0.174 (answer v6) an answer lists the facts it rests on (``cited_facts``), and the
+    server shows those facts after it, with a summary per file. Every fact stays in the kept
+    ``native_evidence`` result; before, every fact was printed after the answer (run 22: up
+    to 149,217 characters, of which the answer itself was 2,945).
+    """
     try:
         value = json.loads(response, object_pairs_hook=_unique_native_object)
     except (json.JSONDecodeError, TypeError, RecursionError) as error:
         raise NativeAuditAnswerError("native_answer_json_invalid") from error
     if type(value) is not dict or set(value) not in (
-        {"native_claims"}, {"native_claims", "answer"},
+        {"native_claims"}, {"native_claims", "cited_facts", "answer"},
     ):
         raise NativeAuditAnswerError("native_answer_shape_invalid")
     if require_answer and "answer" not in value:
@@ -744,50 +804,193 @@ def decode_native_audit_answer(response, contract, *, require_answer=False):
     compact = {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]}
     if value["native_claims"] not in (compact, [fact["id"] for fact in contract["facts"]]):
         raise NativeAuditAnswerError("native_answer_claims_mismatch")
-    rendered = render_native_audit(contract)
-    if "answer" in value:
-        answer = value["answer"]
-        if type(answer) is not str or not answer.strip():
-            raise NativeAuditAnswerError("native_answer_text_invalid")
-        allowed = {
-            match.group(0).rstrip() for citation in contract.get("answer_citations", contract["citations"])
-            if (match := re.search(r"\[#[^\[\]\r\n]+\]\s*$", citation)) is not None
-        }
-        if set(re.findall(r"\[#[^\[\]\r\n]+\]", answer)) - allowed:
-            raise NativeAuditAnswerError("native_answer_citation_unknown")
-        rendered = f"{_serialize_native_values(answer, contract).rstrip()}\n\n{rendered}"
-    return value, rendered
+    if "answer" not in value:
+        return value, render_native_audit(contract)
+    answer = value["answer"]
+    if type(answer) is not str or not answer.strip():
+        raise NativeAuditAnswerError("native_answer_text_invalid")
+    allowed = {
+        match.group(0).rstrip() for citation in contract.get("answer_citations", contract["citations"])
+        if (match := re.search(r"\[#[^\[\]\r\n]+\]\s*$", citation)) is not None
+    }
+    if set(re.findall(r"\[#[^\[\]\r\n]+\]", answer)) - allowed:
+        raise NativeAuditAnswerError("native_answer_citation_unknown")
+    rendered = render_native_audit(contract, _cited_fact_ids(value, contract))
+    return value, f"{_serialize_native_values(answer, contract).rstrip()}\n\n{rendered}"
 
 
 def validate_native_audit_claims(response, contract):
     return decode_native_audit_answer(response, contract)[1]
 
 
-def render_native_audit(contract):
-    def cell(value):
-        text = _encoded(value) if not isinstance(value, str) else value
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace(
-            "|", "\\|"
-        ).replace("`", "\\`").replace("\r", "\\r").replace("\n", "\\n")
-    lines = [
-        "## Native file evidence",
-        ("These are the inspected source records. Absent, present-empty and inaccessible are different states. "
-        "Absent means not stored; present-empty means stored as an empty string; inaccessible means "
-        "the inspection cannot establish the value. Graphics counts describe the returned native "
-        "coverage, not a rendered-page review or a conformance certificate."),
-        "| Location | Field | Source state | Exact value / supported record |",
-        "| --- | --- | --- | --- |",
-    ]
+_NATIVE_STATE_WORDS = {
+    "present_value": "present", "present_empty": "present but empty",
+    "absent": "absent", "inaccessible": "inaccessible",
+}
+NATIVE_EVIDENCE_STATES = (
+    "These are the inspected source records. Absent means not stored; present-empty means stored "
+    "as an empty string; inaccessible means the inspection cannot establish the value. Graphics "
+    "counts describe the returned native coverage, not a rendered-page review or a conformance certificate."
+)
+_NATIVE_EVIDENCE_TABLE_HEADER = "| Location | Field | Source state | Value |\n| --- | --- | --- | --- |"
+
+
+def native_value_text(value, *, nested=False):
+    """A native value as text, by its type (from 1.0.174), never its JSON encoding.
+
+    A text value is the exact text, in quotation marks where it stands alone so an empty or
+    space-only value stays visible. A missing value is "—"; the fact's state says why. Lists
+    are their items, an object its members as "name: value", nested objects in parentheses,
+    members without a value left out.
+    """
+    if value is None:
+        return "—"
+    if type(value) is str:
+        return value if nested else f'"{value}"'
+    if type(value) is bool:
+        return "yes" if value else "no"
+    if type(value) in (int, float):
+        return str(value)
+    if type(value) is list:
+        return ", ".join(native_value_text(item, nested=True) for item in value) or "none"
+    if type(value) is dict:
+        members = []
+        for key, item in value.items():
+            if item is None:
+                continue
+            text = native_value_text(item, nested=True)
+            members.append(f"{str(key).replace('_', ' ')}: {f'({text})' if type(item) is dict else text}")
+        return "; ".join(members) or "none"
+    return str(value)
+
+
+def native_coverage_text(coverage):
+    """An inventory coverage record as text: "94 of 94 records, complete"."""
+    returned, total = coverage.get("returned_records_from_start"), coverage.get("total_records")
+    text = f"{returned} of {total} records" if type(total) is int else f"{returned} records returned"
+    section = coverage.get("section")
+    if type(section) is str and section and section != "all":
+        text += f" ({section})"
+    if coverage.get("returned_chain_complete") is True:
+        text += ", complete"
+    else:
+        text += ", incomplete: only the returned records were reviewed"
+    if coverage.get("inventory_complete") is False:
+        text += "; the extraction did not finish"
+    return text
+
+
+def _native_fact_file(fact, files):
+    """The file a fact belongs to: its location starts with the file's name (build_native_audit)."""
+    matches = [name for name in files if fact["location"] == name or fact["location"].startswith(f"{name}; ")]
+    return max(matches, key=len) if matches else fact["location"].split("; ", 1)[0]
+
+
+def _native_cell(text):
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace(
+        "|", "\\|"
+    ).replace("`", "\\`").replace("\r", "\\r").replace("\n", "\\n")
+
+
+def _native_fact_row(fact):
+    return "| " + " | ".join([
+        _native_cell(fact["location"]), _native_cell(fact["field"]),
+        _native_cell(fact["state"] + (f" ({fact['reason']})" if fact.get("reason") else "")),
+        _native_cell(native_value_text(fact["value"])),
+    ]) + " |"
+
+
+def _native_file_summary(contract):
+    files = list(dict.fromkeys(contract.get("files") or []))
+    counts = {}
     for fact in contract["facts"]:
-        lines.append("| " + " | ".join([
-            cell(fact["location"]), cell(fact["field"]),
-            cell(fact["state"] + (f" ({fact['reason']})" if fact.get("reason") else "")),
-            cell(_encoded(fact["value"])),
-        ]) + " |")
-    for coverage in contract.get("inventory_coverage", []):
-        lines.append("| " + " | ".join([
-            cell(coverage["file_name"]), "inventory_coverage", "present_value", cell(_encoded(coverage)),
-        ]) + " |")
-    lines.extend(contract["citations"])
-    lines.extend(contract.get("limitations", []))
-    return "\n\n".join(lines[:2]) + "\n\n" + "\n".join(lines[2:])
+        name = _native_fact_file(fact, files)
+        counts.setdefault(name, {}).setdefault(fact["state"], 0)
+        counts[name][fact["state"]] += 1
+    lines = []
+    for name in list(dict.fromkeys([*files, *counts])):
+        parts = [
+            native_coverage_text(coverage) for coverage in contract.get("inventory_coverage", [])
+            if coverage.get("file_name") == name
+        ]
+        states = counts.get(name) or {}
+        total = sum(states.values())
+        if total:
+            parts.append(f"{total} fact{'s' if total != 1 else ''} (" + ", ".join(
+                f"{states[state]} {_NATIVE_STATE_WORDS.get(state, state)}"
+                # A fixed order: the summary is compared exactly when an answer is rendered again.
+                for state in (*_NATIVE_STATE_WORDS, *sorted(set(states) - set(_NATIVE_STATE_WORDS)))
+                if states.get(state)
+            ) + ")")
+        if parts:
+            lines.append(f"- **{_native_cell(name)}**: " + "; ".join(parts) + ".")
+    return "\n".join(lines)
+
+
+def _native_kept_sentence(contract):
+    count = len(contract["facts"]) + len(contract.get("inventory_coverage", []))
+    return (
+        f"All {count} evidence records are kept with this answer and can be exported as a CSV "
+        "file on request."
+    )
+
+
+def render_native_audit(contract, cited=()):
+    """The server's evidence section: a summary per file and the facts the answer cites.
+
+    From 1.0.174. Before, every fact was a table row whose value was its JSON encoding.
+    """
+    by_id = {fact["id"]: fact for fact in contract["facts"]}
+    blocks = ["## Native file evidence", NATIVE_EVIDENCE_STATES]
+    summary = _native_file_summary(contract)
+    if summary:
+        blocks.append(summary)
+    if cited:
+        blocks.append(_NATIVE_EVIDENCE_TABLE_HEADER + "\n" + "\n".join(
+            _native_fact_row(by_id[fact_id]) for fact_id in cited
+        ))
+    blocks.append(_native_kept_sentence(contract))
+    blocks.extend(contract["citations"])
+    blocks.extend(contract.get("limitations", []))
+    return "\n\n".join(blocks)
+
+
+def native_audit_server_texts(contract):
+    """Every text the server may write into an answer's evidence section, exactly.
+
+    The claim check masks these and checks none of them. Which rows a candidate shows depends
+    on its cited_facts, so each row the section could hold is listed on its own.
+    """
+    texts = [
+        "## Native file evidence", NATIVE_EVIDENCE_STATES, _NATIVE_EVIDENCE_TABLE_HEADER,
+        _native_kept_sentence(contract), *contract["citations"], *contract.get("limitations", []),
+    ]
+    summary = _native_file_summary(contract)
+    if summary:
+        texts.append(summary)
+    texts.extend(_native_fact_row(fact) for fact in contract["facts"])
+    return tuple(dict.fromkeys(text for text in texts if text))
+
+
+def native_evidence_records(contract):
+    """Every fact and coverage record of the contract, as NATIVE_EVIDENCE_COLUMNS records.
+
+    ``exact_value_json`` is the value's JSON; its canonical encoding hashes to ``value_sha256``.
+    """
+    files = list(dict.fromkeys(contract.get("files") or []))
+    records = [{
+        "fact_id": fact["id"], "file": _native_fact_file(fact, files), "location": fact["location"],
+        "field": fact["field"], "state": fact["state"], "reason": fact.get("reason"),
+        "value": fact["value"] if type(fact["value"]) is str else native_value_text(fact["value"]),
+        "exact_value_json": json.dumps(fact["value"], ensure_ascii=False, sort_keys=True),
+        "value_sha256": fact["value_sha256"],
+    } for fact in contract["facts"]]
+    records.extend({
+        "fact_id": None, "file": coverage["file_name"],
+        "location": f"{coverage['file_name']}; inventory {coverage.get('section') or 'all'}",
+        "field": "inventory_coverage", "state": "present_value", "reason": None,
+        "value": native_coverage_text(coverage),
+        "exact_value_json": json.dumps(coverage, ensure_ascii=False, sort_keys=True),
+        "value_sha256": None,
+    } for coverage in contract.get("inventory_coverage", []))
+    return records
