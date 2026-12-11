@@ -690,6 +690,8 @@ They MUST get members through the membership module:
 - **Above the cap:** they include stored members only and log that members from Entra groups were left out. API responses that return such a list add `entra_members_omitted: true`, and agent actions say so in their result.
 - **One person at a time:** checks about one person, such as whether someone may join a conversation, always use the access rule, whatever the workspace's size.
 - **Statistics** keep counting stored members in this release.
+- **Conversation list caches:** when a group conversation changes, the list of people whose conversation-list cache is cleared (`functions_conversation_cache.py`) comes from the same member list. Above the cap, people from Entra groups see the change when their cache expires (120 seconds by default).
+- **Audience fingerprints:** Microsoft 365 approvals record a fingerprint of who can read a conversation (`workflow_destination_access` and the history `audience` resolver in `functions_m365_runtime.py`). The fingerprint MUST change whenever the effective audience changes, including when people are admitted or removed through Entra groups, so an approval given for one audience doesn't carry over to another. It SHOULD NOT change when the audience doesn't, so routine sync runs don't invalidate approvals. What it includes is decision 16.
 
 ## Settings
 
@@ -1012,6 +1014,7 @@ Every record carries the workspace's `group_id`, when there is one, so Control C
 13. **Episodes:** rejoining an Entra group starts a new episode. People who still had access keep it; people who had lost it, or were never approved, wait for approval again.
 14. **Background work:** Leave in place, retirement, attachment cleanup, and workspace cleanup run as resumable maintenance jobs, and their requests return 202.
 15. **Applying a hold** removes only the people the hold showed. If the group changed further, a new hold replaces it.
+16. **Audience fingerprints:** what the Microsoft 365 audience fingerprint includes. Proposed: the stored membership fields, as today, plus `membership_sync.updated_at` and, for each attachment, a list version that the sync engine changes only when it admits, removes, or re-admits someone. A synced group's `last_run` doesn't qualify, because it changes on every run.
 
 ## References
 

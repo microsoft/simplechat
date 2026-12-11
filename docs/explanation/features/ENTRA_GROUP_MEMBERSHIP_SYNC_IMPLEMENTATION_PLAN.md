@@ -315,7 +315,31 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   5. Fail with the file, function, and line of any other hit, when an allowlisted function's count differs, and when an allowlisted pair has no hits, so the allowlist can't go stale.
   6. Test the scanner itself on in-memory source text: each flagged pattern is reported with its function and line, and a read in an allowlisted function changes its count.
 - **Validation:** the new test passes. In the PR, also describe the check that adding a direct read in a scratch file makes it fail; don't commit that file.
-- **Exit (Phase 1):** a security review confirms there are no direct reads outside the module, and behavior is unchanged.
+
+### WP 1.8: Security review follow-ups
+
+**Security**: yes. **Size**: M.
+
+The second-model security review of WP 1.7 found direct reads that the guard can't see because they use variable keys, ways around its rule, and that CI rarely selects it. WP 1.8 closes all of them before the Phase 1 pull request.
+
+- **Files:** `functions_workspace_membership.py`; `functions_m365_runtime.py`; `functions_conversation_cache.py`; `content_screening/permissions.py`; `route_backend_control_center.py` (the two group ownership executors); `functional_tests/test_workspace_membership_field_access.py`; `functional_tests/test_workspace_membership_module.py`; `scripts/select_tests.py`, and any test that pins its `ALWAYS_RUN`.
+- **Steps:**
+  1. Route these through module helpers, with parity tests first against frozen copies, as earlier WPs did. Behavior is unchanged.
+     - `functions_m365_runtime.py`: the `{key: group.get(key) for key in ("owner", "admins", "documentManagers", "users")}` snapshot in `workflow_destination_access` and in the history `audience` resolver becomes `audience_membership_snapshot(group)`, which returns the same dict. WP 3.4 extends it.
+     - `functions_conversation_cache.py`: `_add_group_member_user_ids`'s loop over admins, document managers and users becomes a helper that returns the same entries in the same order. WP 3.4 extends it.
+     - `content_screening/permissions.py`: in `reviewer_ids`, the group branch's owner and role candidates come from a module helper. The public workspace branch's loop moves into its own small function in that file, so `reviewer_ids` has no direct reads.
+     - `route_backend_control_center.py`: the group owner writes in `_execute_take_ownership`'s `apply_take` and `_execute_transfer_ownership`'s `apply_transfer` use `set_owner`.
+  2. Strengthen the guard's rule. Flag:
+     - every string constant equal to `users`, `admins`, `documentManagers` or `pendingUsers`, wherever it appears, except: a key of a dict literal without `**` unpacking (response payloads); an operand of `==` or `!=`; a parameter's default value; a docstring or bare string statement; and an argument of a call to a `workspace_membership` helper. This covers keys held in variables, loops and comprehensions over key tuples, `getattr`, `operator.itemgetter`, `dict.get(doc, "users")`, `"users" in doc`, and `{**doc, "users": ...}`;
+     - keyword arguments named after those keys, such as `doc.update(users=...)`;
+     - Cosmos SQL: strings that look like a query (`SELECT`, `FROM`, `WHERE`, `JOIN` or `ARRAY_CONTAINS`) and reference one of those fields through any alias, such as `g.admins`, or as `["users"]`;
+     - Cosmos patch operations: a dict literal with `op` and `path` keys whose path starts with `/users`, `/admins`, `/documentManagers`, `/pendingUsers` or `/owner`;
+     - writes of `owner`: a subscript assignment or deletion with the key `owner`, and `.setdefault("owner", ...)` or `.pop("owner", ...)`. Reads of `owner` stay outside the module by design: the owner is stored, and Entra sync never changes it.
+  3. Pin each allowlist entry's hits by `ast.unparse` of the flagged expression, compared as a multiset, instead of a count, so swapping a public read for a group read fails. Keep one-line reasons, add entries for the unrelated hits the new rule finds, and correct `api_public_workspace_activity`'s reason.
+  4. Exclude the module by its relative path, not its file name.
+  5. Self-tests: each new form is reported, each exception isn't, and a swapped pinned expression fails.
+  6. Add `test_workspace_membership_field_access.py` to `ALWAYS_RUN` in `scripts/select_tests.py`, with its comment updated, in its own commit. `select_tests.py` is in `FULL_SUITE_PATHS`, so the Phase 1 pull request runs every test once.
+- **Exit (Phase 1):** the second-model security review confirms the findings are closed: there are no direct reads outside the module, and behavior is unchanged.
 
 ## Phase 2: Containers, settings, and store
 
@@ -392,7 +416,7 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
 - **Steps:**
   1. Implement `resolve_workspace_access` in exactly the spec's order. Issue step 7's point reads concurrently, for example with a small thread pool, then evaluate the results in attachment order.
   2. Put the availability check behind `available(synced_group_id, workspace_id)`. It's a stub that returns true until WP 6.1.
-  3. Add a per-request memo (Flask `g`, in a request), and a process cache keyed by workspace, user, and `membership_sync.updated_at`. Add `invalidate_access_cache(workspace_id, user_id)`.
+  3. Add a per-request memo (Flask `g`, in a request), and a process cache keyed by workspace, user, and `membership_sync.updated_at`. Add `invalidate_access_cache(workspace_id, user_id)`. Stored owner and role changes are written in several places; clear the cache for a workspace wherever its document is written, in `update_group_document_with_etag_guard`, rather than in individual helpers.
   4. Switch `get_user_role_in_group` and `is_user_in_group` to the effective result. `assert_group_role`, `require_active_group`, and `get_optional_active_group` follow, because they call `get_user_role_in_group`.
   5. Classify every remaining call of `get_user_role_in_group` and `is_user_in_group` (52 at the end of Phase 1). Access checks keep the effective result; a check of whether the caller is Owner or Admin can too, because synced access is only ever `User`. A check that decides what to write to the stored arrays switches to `workspace_membership.stored_role`, as the spec's Effective and stored roles section requires:
      - in `route_backend_groups.py`: `request_to_join`'s check of the requester, which the native join request already makes on stored roles, and `update_member_role`'s check of the target;
@@ -479,12 +503,18 @@ No product code. Record the results in [Phase 0 results](#phase-0-results).
   - `functions_collaboration.py` (the participant lookup and the notification recipients);
   - `semantic_kernel_plugins/msgraph_plugin.py` (inviting all members);
   - `route_backend_workflows.py` (the group workflow user picker);
+  - `functions_conversation_cache.py` (`_add_group_member_user_ids`, the people whose conversation-list cache is cleared);
+  - `functions_m365_runtime.py` (`workflow_destination_access` and the history `audience` resolver, through `audience_membership_snapshot`);
   - tests.
 - **Steps:**
   1. Implement `list_all_members` as the spec describes: everyone the access rule admits when `workspace_member_total` is at most the bulk-action cap, otherwise stored members only, with `omitted: true`.
   2. Route each listed feature through it.
   3. When members were left out, add `entra_members_omitted: true` to the workflow user picker response, and say so in the meeting action's result.
-- **Tests:** under the cap, approved synced members are included; over the cap, only stored members, with the flag; a pending person is never included.
+  4. Extend `audience_membership_snapshot` as the spec's Audience fingerprints bullet and decision 16 describe. Confirm decision 16 with the lead first.
+- **Tests:**
+  - under the cap, approved synced members are included; over the cap, only stored members, with the flag; a pending person is never included;
+  - clearing a group conversation's caches reaches an approved synced member under the cap;
+  - the audience fingerprint changes when someone is admitted or removed through an attached group, and doesn't change for a sync run that changes nobody.
 
 ## Phase 4: Directory client, credential, and read modes
 
@@ -938,7 +968,7 @@ terraform -chdir=deployers/terraform validate
 | ID | Risk | Mitigation |
 |---|---|---|
 | R1 | The Phase 1 refactor changes behavior subtly | Parity tests, existing suites unchanged, and pinned query text kept byte-for-byte |
-| R2 | A missed direct reader leaves synced members only half recognized | The static guard in WP 1.7 |
+| R2 | A missed direct reader leaves synced members only half recognized | The static guard in WP 1.7, strengthened in WP 1.8, which runs on every pull request |
 | R3 | An access rule bug grants access | One authority, an index that can't grant, matrix tests, and a security review |
 | R4 | Access checks cost too much | At most six point reads (6 RU), issued concurrently, plus caching and no reads without attachments. Phase 0 measured about 20 ms of server time per read on a serverless account. |
 | R5 | Graph throttling, or permissions changing after setup | `Retry-After` handling, the connection test, run failures shown in Control Center, and stale alerts |
@@ -960,7 +990,7 @@ terraform -chdir=deployers/terraform validate
 
 ## Checkpoints
 
-- **After Phase 1:** security review of WP 1.7 and the parity results.
+- **After Phase 1:** the second-model security review of WPs 1.7 and 1.8, and the parity results.
 - **After WPs 3.1 and 3.2:** security review of the access rule, before any write path exists.
 - **After Phase 5:** run the engine locally against a recorded 5,000-member fixture, and check run time and idempotency.
 - **After Phase 7:** security review of exclusions and exits.
@@ -1020,3 +1050,4 @@ WPs that run in parallel from the same feature commit are combined by oversight,
 | 1.4 | #2181 | 1.0.153 | December 10 | Ran in parallel with WPs 1.5b and 1.6. The classic routes now use `classic_*` helpers that keep their exact behavior, including errors on malformed documents and first-match lookups. The one approved deviation: `discover_groups` and `api_group_stats` count a stored null `users` as 0. `_has_group_role` now checks stored roles, which is right for both callers: approval, which decides whether to add a stored entry, and the classic member list, which stays stored-only. The classic writers' other role checks still call `get_user_role_in_group`; WP 3.1 now names the ones to switch. `api_group_activity` and `api_group_stats` moved to owner-runtime evidence, and two existing tests were updated under the Phase 1 exceptions. |
 | 1.5b | #2179 | 1.0.154 | December 10 | Oversight merged WP 1.4 into it and renumbered it. All 58 owners in `route_backend_control_center.py` were re-reviewed; 7 had changed fingerprints. Its public workspace functions are unchanged; WP 1.7's guard counts what remains in them. |
 | 1.6 | #2180 | 1.0.155 | December 10 | Oversight merged WP 1.5b's branch into it and renumbered it. 58 owners were re-reviewed, and `read_group_activity` and `read_group_stats_rows` moved to owner-runtime evidence. The combined result of WPs 1.4 to 1.6 passed the CI selection against the feature commit: 743 of 746 files, with two that also fail at the base and one load timeout that passed alone. `cosmos-contracts` took 31 to 53 minutes on these pull requests, against its 60-minute timeout. |
+| 1.7 | #2182 | 1.0.156 | December 10 | The static guard: 35 allowlisted functions with exact hit counts, self-tests, and a module helper for the native ownership transfer's two view reads. CI selection: all 448 files passed. Oversight's second-model security review found no issue in the diff but found direct reads the guard can't see (variable keys in the Microsoft 365 audience fingerprint, conversation-cache clearing and content-screening reviewers), ways around its rule, a count-only allowlist, unguarded owner writes, and that CI rarely selects the guard. WP 1.8 fixes all of them, and WP 3.4 and the spec's decision 16 cover the Phase 3 side. |
