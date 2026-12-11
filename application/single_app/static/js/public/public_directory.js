@@ -20,6 +20,8 @@ $(document).ready(function () {
   let currentSearchQuery = "";
   let allWorkspaces = [];
   let userSettings = {};
+  let settingsLoaded = false;
+  let saveChain = Promise.resolve();
 
   function setDirectoryTableTextMessage(message, className = "text-center p-4 text-muted") {
     const row = document.createElement("tr");
@@ -61,7 +63,7 @@ function saveCurrentVisibleList(listName) {
   // Get all visible workspace IDs
   const visibleIds = allWorkspaces.filter(ws => getWorkspaceVisibility(ws.id)).map(ws => ws.id);
   userSettings.publicDirectorySavedLists[listName] = visibleIds;
-  saveUserSettings();
+  saveUserSettings().catch(function() {});
   currentLoadedList = listName;
   curatedListDirty = false;
   updateCuratedListStatus();
@@ -69,7 +71,7 @@ function saveCurrentVisibleList(listName) {
 function deleteVisibleList(listName) {
   if (!userSettings || !userSettings.publicDirectorySavedLists) return;
   delete userSettings.publicDirectorySavedLists[listName];
-  saveUserSettings();
+  saveUserSettings().catch(function() {});
   if (currentLoadedList === listName) {
     currentLoadedList = null;
     curatedListDirty = false;
@@ -78,13 +80,17 @@ function deleteVisibleList(listName) {
 }
 function applyVisibleList(listName) {
   const lists = getSavedLists();
-  if (!lists[listName]) return;
+  if (!lists[listName]) return Promise.resolve();
   // Set all to hidden, then set only those in the list to visible
-  allWorkspaces.forEach(ws => setWorkspaceVisibility(ws.id, false));
-  lists[listName].forEach(id => setWorkspaceVisibility(id, true));
-  currentLoadedList = listName;
-  curatedListDirty = false;
-  updateCuratedListStatus();
+  return materializeDefaultVisibility().then(function() {
+    allWorkspaces.forEach(ws => setWorkspaceVisibility(ws.id, false));
+    lists[listName].forEach(id => setWorkspaceVisibility(id, true));
+    currentLoadedList = listName;
+    curatedListDirty = false;
+    updateCuratedListStatus();
+    refreshVisibilityButtons();
+    return saveUserSettings();
+  });
 }
 function refreshVisibleListDropdown() {
   const $select = $("#loadVisibleListSelect");
@@ -136,6 +142,7 @@ function updateCuratedListStatus() {
           if (!userSettings.publicDirectorySettings) {
             userSettings.publicDirectorySettings = {};
           }
+          settingsLoaded = true;
         } catch (error) {
           console.error('Error processing user settings:', error);
           userSettings = { publicDirectorySettings: {} };
@@ -154,38 +161,95 @@ function updateCuratedListStatus() {
       });
   }
 
-  // Save user settings
+  // Save the two settings this page owns, one request at a time and in order.
+  // Posting every setting back would let an unrelated stale value reject the whole save.
   function saveUserSettings() {
-    // Only attempt to save if userSettings is properly initialized
     if (!userSettings) {
       console.warn('Cannot save user settings: userSettings not initialized');
-      return;
+      return Promise.reject(new Error('User settings are not loaded'));
     }
-    
-    $.ajax({
-      url: '/api/user/settings',
-      method: 'POST',
-      contentType: 'application/json',
-      data: JSON.stringify({ settings: userSettings }),
-      error: function(jqXHR) {
-        console.error('Failed to save user settings:', jqXHR.responseJSON?.error || jqXHR.statusText);
-        // If settings API is not available, continue without saving (graceful degradation)
-      }
+
+    const ownedSettings = { publicDirectorySettings: userSettings.publicDirectorySettings || {} };
+    if (userSettings.publicDirectorySavedLists) {
+      ownedSettings.publicDirectorySavedLists = userSettings.publicDirectorySavedLists;
+    }
+    const body = JSON.stringify({ settings: ownedSettings });
+
+    const request = saveChain.then(function() {
+      return new Promise(function(resolve, reject) {
+        $.ajax({
+          url: '/api/user/settings',
+          method: 'POST',
+          contentType: 'application/json',
+          data: body,
+          success: resolve,
+          error: reject
+        });
+      });
     });
+    saveChain = request.catch(handleSaveFailure);
+    return request;
+  }
+
+  // A save that failed is said so, and the page goes back to what is stored.
+  function handleSaveFailure(jqXHR) {
+    const reason = jqXHR?.responseJSON?.error || jqXHR?.statusText || 'Please try again.';
+    console.error('Failed to save user settings:', reason);
+    showToast(`Your ${publicWorkspaceLowerPlural} visibility was not saved. ${reason}`, 'danger');
+    return new Promise(function(resolve) {
+      loadUserSettings().always(function() {
+        refreshVisibilityButtons();
+        refreshVisibleListDropdown();
+        resolve();
+      });
+    });
+  }
+
+  function hasSavedVisibility() {
+    return Object.keys(userSettings?.publicDirectorySettings || {}).length > 0;
+  }
+
+  // With nothing saved, chat uses every workspace (or the older saved list), so show the same.
+  function getDefaultWorkspaceVisibility(workspaceId) {
+    const legacyVisibleIds = userSettings.visiblePublicWorkspaceIds;
+    return Array.isArray(legacyVisibleIds) ? legacyVisibleIds.includes(workspaceId) : true;
   }
 
   // Get workspace visibility setting
   function getWorkspaceVisibility(workspaceId) {
-    // Ensure userSettings and publicDirectorySettings exist
-    if (!userSettings || !userSettings.publicDirectorySettings) {
-      return false; // default to hidden if settings not loaded yet
+    if (!settingsLoaded || !userSettings || !userSettings.publicDirectorySettings) {
+      return false; // hidden until settings are known
     }
-    return userSettings.publicDirectorySettings[workspaceId] === true; // default to hidden
+    if (!hasSavedVisibility()) {
+      return getDefaultWorkspaceVisibility(workspaceId);
+    }
+    return userSettings.publicDirectorySettings[workspaceId] === true;
   }
 
-  // Set workspace visibility setting
+  // The first change writes the default out for every workspace, not only the ones in
+  // the current search, so a saved choice never hides the workspaces left untouched.
+  function materializeDefaultVisibility() {
+    if (!settingsLoaded || hasSavedVisibility()) {
+      return Promise.resolve();
+    }
+    return new Promise(function(resolve) {
+      $.get('/api/public_workspaces/discover')
+        .done(function(data) {
+          (data || []).forEach(function(ws) {
+            userSettings.publicDirectorySettings[ws.id] = getDefaultWorkspaceVisibility(ws.id);
+          });
+        })
+        .fail(function() {
+          allWorkspaces.forEach(function(ws) {
+            userSettings.publicDirectorySettings[ws.id] = getDefaultWorkspaceVisibility(ws.id);
+          });
+        })
+        .always(resolve);
+    });
+  }
+
+  // Set workspace visibility in memory; the caller saves once when it is done.
   function setWorkspaceVisibility(workspaceId, isVisible) {
-    // Ensure userSettings and publicDirectorySettings exist
     if (!userSettings) {
       userSettings = { publicDirectorySettings: {} };
     }
@@ -193,7 +257,30 @@ function updateCuratedListStatus() {
       userSettings.publicDirectorySettings = {};
     }
     userSettings.publicDirectorySettings[workspaceId] = isVisible;
-    saveUserSettings();
+  }
+
+  function paintVisibilityButton(btn, isVisible) {
+    const icon = btn.find('i');
+    btn.toggleClass('visible', isVisible).toggleClass('hidden', !isVisible);
+    btn.attr('title', isVisible ? 'Visible - Click to hide' : 'Hidden - Click to show');
+    btn.attr('aria-label', isVisible ? 'Hide workspace' : 'Show workspace');
+    icon.toggleClass('bi-eye', isVisible).toggleClass('bi-eye-slash', !isVisible);
+  }
+
+  function refreshVisibilityButtons() {
+    $('.visibility-btn').each(function() {
+      paintVisibilityButton($(this), getWorkspaceVisibility($(this).data('id')));
+    });
+  }
+
+  function setAllWorkspaceVisibility(isVisible) {
+    return materializeDefaultVisibility().then(function() {
+      allWorkspaces.forEach(function(ws) {
+        setWorkspaceVisibility(ws.id, isVisible);
+      });
+      refreshVisibilityButtons();
+      return saveUserSettings();
+    });
   }
 
   // Fetch all public workspaces
@@ -451,24 +538,12 @@ function updateCuratedListStatus() {
   // Visibility button click
   tableBody.on("click", ".visibility-btn", function() {
     const workspaceId = $(this).data("id");
-    const currentlyVisible = $(this).hasClass('visible');
-    const newVisibility = !currentlyVisible;
-    
-    // Update button appearance, icon, and tooltip
-    const icon = $(this).find('i');
-    if (newVisibility) {
-      $(this).removeClass('hidden').addClass('visible');
-      $(this).attr('title', 'Visible - Click to hide');
-      $(this).attr('aria-label', 'Hide workspace');
-      icon.removeClass('bi-eye-slash').addClass('bi-eye');
-    } else {
-      $(this).removeClass('visible').addClass('hidden');
-      $(this).attr('title', 'Hidden - Click to show');
-      $(this).attr('aria-label', 'Show workspace');
-      icon.removeClass('bi-eye').addClass('bi-eye-slash');
-    }
-    
-    setWorkspaceVisibility(workspaceId, newVisibility);
+    const newVisibility = !$(this).hasClass('visible');
+    paintVisibilityButton($(this), newVisibility);
+    materializeDefaultVisibility().then(function() {
+      setWorkspaceVisibility(workspaceId, newVisibility);
+      return saveUserSettings();
+    }).catch(function() {});
     // Mark curated list as dirty if a list was loaded
     if (currentLoadedList) {
       curatedListDirty = true;
@@ -488,31 +563,16 @@ function updateCuratedListStatus() {
       userSettings.publicDirectorySettings[key] = false;
     });
     userSettings.publicDirectorySettings[workspaceId] = true;
-    // Save settings, then redirect
-    $.ajax({
-      url: '/api/user/settings',
-      method: 'POST',
-      contentType: 'application/json',
-      data: JSON.stringify({ settings: userSettings }),
-      success: function() {
-        // Mark curated list as dirty if a list was loaded
-        if (currentLoadedList) {
-          curatedListDirty = true;
-          updateCuratedListStatus();
-        }
-        // Redirect to chat with params to open search and select public scope
-        window.location.href = `/chats?workspace=${workspaceId}&openSearch=1&scope=public`;
-      },
-      error: function() {
-        // Mark curated list as dirty if a list was loaded
-        if (currentLoadedList) {
-          curatedListDirty = true;
-          updateCuratedListStatus();
-        }
-        // Even if saving fails, proceed to chat page
-        window.location.href = `/chats?workspace=${workspaceId}&openSearch=1&scope=public`;
-      }
-    });
+    // Save, then open chat with search on and the public scope selected.
+    // Chat still opens when the save fails, as before.
+    const openChat = function() {
+      window.location.href = `/chats?workspace=${workspaceId}&openSearch=1&scope=public`;
+    };
+    if (currentLoadedList) {
+      curatedListDirty = true;
+      updateCuratedListStatus();
+    }
+    saveUserSettings().then(openChat, openChat);
   });
 
   // View workspace button
@@ -560,28 +620,12 @@ function updateCuratedListStatus() {
 
   // Bulk action: All Visible
   allVisibleBtn.on("click", function() {
-    allWorkspaces.forEach(function(ws) {
-      setWorkspaceVisibility(ws.id, true);
-      const btn = $(`.visibility-btn[data-id="${ws.id}"]`);
-      const icon = btn.find('i');
-      btn.removeClass('hidden').addClass('visible');
-      btn.attr('title', 'Visible - Click to hide');
-      btn.attr('aria-label', 'Hide workspace');
-      icon.removeClass('bi-eye-slash').addClass('bi-eye');
-    });
+    setAllWorkspaceVisibility(true).catch(function() {});
   });
 
   // Bulk action: All Hidden
   allHiddenBtn.on("click", function() {
-    allWorkspaces.forEach(function(ws) {
-      setWorkspaceVisibility(ws.id, false);
-      const btn = $(`.visibility-btn[data-id="${ws.id}"]`);
-      const icon = btn.find('i');
-      btn.removeClass('visible').addClass('hidden');
-      btn.attr('title', 'Hidden - Click to show');
-      btn.attr('aria-label', 'Show workspace');
-      icon.removeClass('bi-eye').addClass('bi-eye-slash');
-    });
+    setAllWorkspaceVisibility(false).catch(function() {});
   });
 
   // Chat with Visible button
@@ -592,20 +636,10 @@ function updateCuratedListStatus() {
 
   // Chat with All button
   $("#chatWithAllBtn").on("click", function() {
-    // Set all workspaces to visible, then go to chat page
-    allWorkspaces.forEach(function(ws) {
-      setWorkspaceVisibility(ws.id, true);
-      const btn = $(`.visibility-btn[data-id="${ws.id}"]`);
-      const icon = btn.find('i');
-      btn.removeClass('hidden').addClass('visible');
-      btn.attr('title', 'Visible - Click to hide');
-      btn.attr('aria-label', 'Hide workspace');
-      icon.removeClass('bi-eye-slash').addClass('bi-eye');
-    });
-    // Give a short delay to ensure settings are saved before redirect
-    setTimeout(function() {
+    // Set all workspaces to visible, then go to chat once that is saved.
+    setAllWorkspaceVisibility(true).then(function() {
       window.location.href = "/chats?openSearch=1&scope=public";
-    }, 200);
+    }).catch(function() {});
   });
 
   // Save current visible set as a curated list
@@ -629,26 +663,7 @@ function updateCuratedListStatus() {
       showToast("Please select a list to load.", 'warning');
       return;
     }
-    applyVisibleList(listName);
-    // Update UI to reflect new visibility
-    allWorkspaces.forEach(function(ws) {
-      const btn = $(`.visibility-btn[data-id="${ws.id}"]`);
-      const icon = btn.find('i');
-      if (getWorkspaceVisibility(ws.id)) {
-        btn.removeClass('hidden').addClass('visible');
-        btn.attr('title', 'Visible - Click to hide');
-        btn.attr('aria-label', 'Hide workspace');
-        icon.removeClass('bi-eye-slash').addClass('bi-eye');
-      } else {
-        btn.removeClass('visible').addClass('hidden');
-        btn.attr('title', 'Hidden - Click to show');
-        btn.attr('aria-label', 'Show workspace');
-        icon.removeClass('bi-eye').addClass('bi-eye-slash');
-      }
-      updateCuratedListStatus();
-    });
-    // Show loaded list name
-    updateCuratedListStatus();
+    applyVisibleList(listName).catch(function() {});
   });
 
   // Delete curated list
