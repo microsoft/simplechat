@@ -54,9 +54,8 @@ from jsonschema.exceptions import SchemaError
 from openai import APIConnectionError, APITimeoutError
 from elicitation_choices import normalize_choice_hint, choice_answer_errors
 
-from blob_container_readiness import STORAGE_FAILURE_CODE, STORAGE_FAILURE_MESSAGE
 from agent_execution_context import AgentDelegationTimeout
-from functions_m365_operations import M365_SOURCES
+import functions_orchestration_failures as orchestration_failures
 from functions_model_catalog import ModelCatalogError
 from functions_document_analysis_results import AnalysisOptionsError, normalize_analysis_options
 from functions_action_manifest import is_document_search_action
@@ -120,12 +119,9 @@ ORCHESTRATION_ELICITATION_CONTRACT_VERSION = 2
 PLAN_ARGUMENT_REPORTED_NAMES = 32
 
 # Shown wherever a saved plan from the removed legacy contract is opened, rerun, edited,
-# restored or continued. One stable sentence, so every surface says the same thing.
-LEGACY_PLAN_MESSAGE = (
-    "This plan was created by an earlier orchestration version and can't be opened or "
-    "rerun. Start a new request."
-)
-LEGACY_PLAN_CODE = 'legacy_plan'
+# restored or continued. Defined with the failure vocabulary (from 1.0.181).
+LEGACY_PLAN_MESSAGE = orchestration_failures.LEGACY_PLAN_MESSAGE
+LEGACY_PLAN_CODE = orchestration_failures.LEGACY_PLAN_CODE
 
 # Plan lifecycle.
 PLAN_STATUS_DRAFT = 'draft'
@@ -3695,409 +3691,25 @@ def summarize_plan(plan):
 # Step results
 # --------------------------------------------------------------------------------------
 
-FAILURE_CONTRACT_VERSION = 1
-# An answer held because its check says it states a gap in what was gathered (from 0.261.555).
-# Defined here, where every reader of failure codes already imports from (from 1.0.96).
-ANSWER_STATES_GAP_CODE = 'answer_states_gap'
-FAILURE_MESSAGES = {
-    'user_cancelled': 'You stopped this run. Already submitted external actions may still finish.',
-    'step_timeout': (
-        'This step did not finish before its time limit. An admin can raise the step timeout '
-        'under Admin Settings > Orchestration > Chat Orchestration > Limits.'
-    ),
-    'run_timeout': 'The run reached its total time limit before all work could finish.',
-    # A file step whose file nothing was working on any more (from 1.0.19).
-    'output_wait_limit': (
-        'This step waited for its file, and nothing was working on that file any more, so the '
-        'wait was ended.'
-    ),
-    'step_budget': 'The run reached its step limit before all work could finish.',
-    'delegation_timeout': 'The delegated agent did not finish before its time limit.',
-    'provider_timeout': 'The service used by this step timed out.',
-    'provider_http_error': 'The service used by this step returned an unsuccessful HTTP response.',
-    'provider_not_configured': 'The service used by this step is not configured for this deployment.',
-    'provider_failed': 'The service used by this step reported an error before returning results.',
-    'provider_rate_limited': 'The service used by this step is over its request limit for the moment.',
-    'provider_request_refused': 'The service used by this step would not run this request.',
-    # One of the step's requests was never answered and whether it started is unknown, so
-    # the step's other results were not used (from 1.0.23).
-    'provider_outcome_unknown': (
-        'The service used by this step did not answer one of its requests, so whether that '
-        "request started is unknown and this step's results were not used."
-    ),
-    'connection_failed': 'This step could not connect to the service it uses.',
-    'execution_interrupted': 'This step stopped unexpectedly. The underlying cause was not recorded.',
-    'execution_expired': 'The execution lease expired before the worker recorded a final outcome.',
-    'ownership_lost': 'This execution no longer owns the attempt and cannot publish further results.',
-    'context_unavailable': 'The original context or access changed. Review the request and create a new plan.',
-    'analysis_result_unavailable': 'The saved Analyze result is unavailable. No answer was generated from an incomplete preview.',
-    'analysis_result_not_saved': 'The analysis completed, but its final data could not be saved for reuse.',
-    'analysis_input_too_large': 'The complete saved analysis exceeds the selected model input budget. No data was truncated or re-analyzed. Select a larger model or use a supported complete-record reader.',
-    'result_unavailable': 'A required retained result is unavailable or changed. No preview was substituted.',
-    'integration_unavailable': (
-        "This step's agent or action isn't available to you right now, so it didn't run. Check "
-        'that it still exists, is enabled and is shared with you, then retry.'
-    ),
-    'action_initialization_failed': (
-        "The action's tools or model could not be initialized. Ask an admin to check the "
-        'action and model configuration, then retry.'
-    ),
-    'document_reader_identity_mismatch': (
-        "The document-reading tool did not match the application's expected tool. No "
-        'document-reading function ran. Ask an admin to repair or update the application, then retry.'
-    ),
-    'document_action_read_failed': (
-        'The action could not complete the selected document read. Check the file availability '
-        'and requested inspection, then retry.'
-    ),
-    'document_action_read_unsupported': (
-        'The requested native inspection is not supported for the selected source or task. '
-        "The file's content may still be readable."
-    ),
-    'action_results_missing': (
-        'The action returned no usable function results. No findings from this step were used. '
-        'Ask an admin to check the action and model tool support if it keeps failing.'
-    ),
-    'operation_recovery_required': (
-        'An operation may already have run, or its material changed. Check its saved outgoing '
-        'action and the external service before creating a new plan. It was not repeated.'
-    ),
-    'integration_input_unavailable': (
-        'The complete prepared input is unavailable, unauthorized, or exceeds the integration '
-        'input budget. No shortened content was substituted. Review the input or choose a larger model.'
-    ),
-    'external_session_required': (
-        'This step continued in the background, where your sign-in is not available to confirm '
-        'access to web search, web pages, deep research, agents or actions, or to start a saved '
-        'workflow. Send the request again to use them.'
-    ),
-    'm365_sign_in_required': (
-        'Microsoft 365 needs you to sign in or grant access before this step can use your account. '
-        'Select Connect Microsoft 365, then Retry from failed step.'
-    ),
-    'm365_approval_required': (
-        'This step needs your approval before it can use Microsoft 365. Review it in Approvals, '
-        'then select Retry from failed step.'
-    ),
-    'm365_unavailable': (
-        'Microsoft 365 access for this step could not be confirmed, so no Microsoft 365 data was '
-        "read. Check the action's settings and your access to it, then retry."
-    ),
-    'm365_shared_conversation': (
-        "Plans can't use Microsoft 365 in a shared conversation. Use Microsoft 365 actions and "
-        'agents from your own conversation.'
-    ),
-    'm365_read_only': (
-        "This step only gathers Microsoft 365 information, but the action only sends or changes "
-        'data. Ask the planner for an explicit operation step if that is what you want.'
-    ),
-    'm365_model_limits_required': (
-        "This step's model has no verified token limits, so SharePoint and OneDrive file content "
-        "couldn't be used safely. Ask an admin to set this model's token limits in Model Endpoints, "
-        'then ask again.'
-    ),
-    'm365_evidence_unavailable': (
-        "SharePoint or OneDrive file evidence couldn't be saved or read for this conversation, so "
-        'no file content was used. Select Retry from failed step. If it fails again, ask an admin '
-        "to check the app's chat storage."
-    ),
-    'workflow_runtime_unavailable': (
-        'Saved workflows were temporarily unavailable, so this workflow may not have started. '
-        "Retrying is safe: a workflow this plan already started won't start again."
-    ),
-    'workflow_run_failed': (
-        "The workflow this plan waited for didn't finish successfully, so its result wasn't used. "
-        'Open its run in Workflows to see what happened.'
-    ),
-    'workflow_run_cancelled': (
-        'The workflow this plan waited for was cancelled before it finished, so its result '
-        "wasn't used."
-    ),
-    'workflow_results_unavailable': "Your workflow results couldn't be read right now. Try again in a moment.",
-    'workflow_result_changed': (
-        'A workflow result this answer used changed or is no longer available, so the answer was not '
-        'saved. Ask again to read the current result.'
-    ),
-    'result_invalid': 'The operation did not produce the complete named results declared by the plan.',
-    # From 1.0.86: an answer given two calculations of the same sources, such as this
-    # request's and an earlier answer's, cannot tell which figures to answer from.
-    'calculation_inputs_not_single': (
-        'The answer was given more than one calculation of the same sources, so it could not '
-        'tell which figures to use.'
-    ),
-    # From 1.0.86, on a turn's last attempt: the answer used this request's own calculation
-    # and left out an earlier answer's calculation of the same sources.
-    'calculation_inputs_left_out': (
-        "This answer uses this request's own calculation. An earlier answer's calculation of "
-        'the same sources was also given to it and was left out.'
-    ),
-    'source_schema_mismatch': (
-        "The calculation's column assertion does not match the complete source header. "
-        'Review the source schema and calculation plan; no result was published.'
-    ),
-    # From 1.0.58: a step whose filters ask for values its columns do not hold, such as a
-    # day the data does not reach. Its record keeps the observation with each column's range.
-    'filter_outside_data_range': (
-        'The step selected values outside the range its data holds, so no row was kept. '
-        'No empty result was published.'
-    ),
-    STORAGE_FAILURE_CODE: STORAGE_FAILURE_MESSAGE,
-    'completeness_incomplete': 'Part of the response did not pass its final check and was held back.',
-    'completeness_unavailable': "I couldn't finish checking the prepared answer. Your progress is saved.",
-    'search_result_too_large': (
-        'The full search response exceeds the retained-result storage budget. No shortened result was '
-        'accepted. Narrow the search or select fewer sources and create a new plan.'
-    ),
-    'search_result_incomplete': (
-        'This saved search contains only a bounded or incomplete result. Its discarded content cannot '
-        'be recovered from the checkpoint. Review the source selection and create a new plan.'
-    ),
-    'result_input_too_large': 'The complete named inputs exceed the selected model budget. No input was truncated. Use a larger model or revise the plan.',
-    'result_not_ready': 'Required computation is still pending. Its result is not ready to consume.',
-    'result_commit_unconfirmed': 'The producer stopped before its retained completion checkpoint was confirmed. Its work will not be repeated automatically.',
-    'result_partial': 'Required work produced only an explicitly limited partial result.',
-    # A calculation of any kind, not only a financial one (from 1.0.88: run 18A showed
-    # "financial" on a gate turnaround-time calculation).
-    'calculation_program_invalid': (
-        'The complete calculation could not be expressed by a valid deterministic program, so no '
-        'calculated result was published.'
-    ),
-    'generation_incomplete': (
-        'The calculation program generation did not complete, so no unverified calculation was used.'
-    ),
-    # What the person can do is in FAILURE_NEXT_STEPS, said only in the reply (from 1.0.88).
-    'calculation_rule_undefined': (
-        "The selected sources don't define a rule this calculation needs, such as how to value an "
-        'item or which threshold applies, so no result was published.'
-    ),
-    'relationship_grain_invalid': (
-        'The declared relationship did not match the complete source grains. Valid split or '
-        'multi-line records were not treated as duplicate or fraudulent activity.'
-    ),
-    ANSWER_STATES_GAP_CODE: (
-        'The answer was prepared, and it says that part of what was asked is not in what was '
-        'gathered. Another search or read may find it.'
-    ),
-    'narrative_sources_required': (
-        'This step reads documents as text, and some of the sources it was given are spreadsheets '
-        'or files it cannot read as text, so it did not run. A calculation step reads spreadsheets.'
-    ),
-    'visual_not_delivered': (
-        'A chart or diagram you asked for could not be created or shown.'
-    ),
-    'input_partial_not_accepted': (
-        'An earlier step returned only a partial result, and this step requires complete results, so it did not run.'
-    ),
-    'input_partial_not_recoverable': (
-        'The saved analysis has unresolved findings despite complete source coverage. Retrying the same '
-        'dependent steps cannot complete this request. Review the unresolved findings and revise the request or sources.'
-    ),
-    'dependency_unavailable': 'A required dependency did not complete. This operation was not executed.',
-    'file_publication_not_allowed': 'Gathering and reasoning cannot create downloadable files.',
-    'checkpoint_unavailable': 'Progress could not be saved or verified. This attempt cannot safely resume.',
-    'checkpoint_storage_unavailable': 'Saved progress storage is temporarily unavailable. Verification can be retried without repeating completed work.',
-    'checkpoint_invalid': 'Saved progress could not be verified. Review the request and create a new plan.',
-    'recovery_changed': 'Saved step inputs changed. Previously completed work will not be repeated.',
-    'model_failed': 'The answering model could not complete the reply.',
-    'model_routing_changed': 'The approved model or its capabilities changed. Review a new plan before running.',
-    'image_content_refused': 'The image service declined this image prompt under its content policy.',
-    'image_generation_unavailable': 'Image generation is not available for this deployment right now.',
-    'image_request_invalid': 'The image model did not accept the planned image request.',
-    'retry_would_repeat': 'A retry would send the same request that was declined. Ask again with a different description instead.',
-    'merge_schema_mismatch': (
-        "The selected files don't all have the same columns, so nothing was merged. Ask to keep every "
-        'column, to line up columns that have different names, or to leave out the files that '
-        "don't match."
-    ),
-    'merge_nothing_to_merge': (
-        'None of the selected files had a sheet with column headers that fit the merge, so nothing '
-        'was merged.'
-    ),
-    'merge_columns_invalid': (
-        'A selected file has duplicate or overly long column headers, no header row, or too many '
-        'columns, so nothing was merged.'
-    ),
-    'merge_columns_not_found': (
-        "A column named for removing duplicates or sorting isn't in the merged files, so nothing "
-        'was merged.'
-    ),
-    'merge_rows_invalid': (
-        'A selected file has a row with more values than column headers, or a value longer than a '
-        'spreadsheet cell allows, so nothing was merged.'
-    ),
-    'merge_source_unreadable': (
-        "A selected file couldn't be read as a CSV or Excel file. It may be damaged or "
-        'password-protected.'
-    ),
-    'merge_sheet_not_found': "A selected workbook doesn't have the requested sheet, so nothing was merged.",
-    'merge_sources_invalid': 'Merging needs at least two different CSV or Excel files (.csv, .xlsx, .xlsm or .xls).',
-    'merge_options_invalid': "This merge's settings can't be used together, so nothing was merged.",
-    'merge_mapping_invalid': "The column mapping prepared for this merge isn't valid, so nothing was merged.",
-    'merge_limit_exceeded': (
-        'The merge is larger than chat allows. Merge fewer or smaller files, or ask for a workflow '
-        'to merge them.'
-    ),
-    'inspect_sources_invalid': 'Only CSV and Excel files (.csv, .xlsx, .xlsm or .xls) can be inspected.',
-    'inspect_limit_exceeded': (
-        'The selected files have too many sheets or columns to inspect here. Inspect fewer files at '
-        'a time.'
-    ),
-    'document_merge_sources_invalid': (
-        'Merging needs at least two different files of the kind being merged: PDFs (.pdf), Word '
-        'documents (.docx), PowerPoint decks (.pptx), or CSV and Excel files for a workbook.'
-    ),
-    'document_merge_source_unreadable': (
-        "A selected file couldn't be read. It may be damaged, password-protected or macro-enabled, so "
-        'nothing was merged.'
-    ),
-    'document_merge_active_content': (
-        'A selected Word document has fields that start other programs (DDE), so nothing was merged.'
-    ),
-    'document_merge_limit_exceeded': (
-        'The merged file would be larger than chat allows. Merge fewer or smaller files, or ask for a '
-        'workflow to merge them.'
-    ),
-    'document_merge_failed': "The selected files couldn't be merged into one file.",
-    'document_transform_unsafe': 'This reference contains active content that cannot be safely reused.',
-    'document_transform_limit': 'The reference document exceeds the available transformation limits.',
-    'document_transform_invalid': 'The reference is not a readable, supported Word or PowerPoint document.',
-    'document_transform_unavailable': 'The reference document could not be inspected right now.',
-    'step_failed': 'This operation could not complete.',
-    'file_sign_in_required': (
-        'A file could not be created because the results it uses can only be checked with your '
-        "sign-in, which wasn't available where the file was prepared. Select Retry from failed step "
-        'to create it again.'
-    ),
-    'message_not_saved': 'The explanation could not be saved. Reload this run to check its durable status.',
-    LEGACY_PLAN_CODE: LEGACY_PLAN_MESSAGE,
-}
-
-# Microsoft 365 refusals of an action or agent step. Each names what the user does next.
-M365_STEP_FAILURE_CODES = frozenset({
-    'm365_sign_in_required', 'm365_approval_required', 'm365_unavailable',
-    'm365_shared_conversation', 'm365_read_only',
-    'm365_model_limits_required', 'm365_evidence_unavailable',
-})
-# Failures an exception may carry by code, through its ``orchestration_failure_code``.
-EXCEPTION_FAILURE_CODES = M365_STEP_FAILURE_CODES | {
-    'external_session_required', 'operation_recovery_required', 'integration_input_unavailable',
-    'action_initialization_failed', 'document_reader_identity_mismatch',
-    'document_action_read_failed', 'document_action_read_unsupported', 'action_results_missing',
-    STORAGE_FAILURE_CODE,
-}
-# Steps that hand work to an integration; input-reading failures have their own code.
-INTEGRATION_CAPABILITIES = frozenset({'action_invoke', 'agent_invoke'})
-
-
-# Why a calculation step ended, as its failure states it. ``calculation_rule_undefined`` (from
-# 1.0.55): the program's author stated that the selected sources do not define a business rule
-# the calculation needs. Another attempt over the same sources meets the same gap, so it is not
-# started by itself; the person is asked for the rule.
-CALCULATION_CAUSES = frozenset({
-    'generation_incomplete', 'relationship_grain_invalid', 'calculation_program_invalid',
-    'calculation_rule_undefined',
-})
-
-
-_M365_APPROVAL_ID_PREFIX = 'm365-'
-_M365_APPROVAL_ID_DIGITS = frozenset('0123456789abcdef')
-
-
-def _m365_approval_id(value):
-    """An application-minted Microsoft 365 approval id (``m365-`` and a SHA-256 hex digest), or None."""
-    if type(value) is not str or len(value) != len(_M365_APPROVAL_ID_PREFIX) + 64:
-        return None
-    if not value.startswith(_M365_APPROVAL_ID_PREFIX):
-        return None
-    digest = value[len(_M365_APPROVAL_ID_PREFIX):]
-    return value if set(digest) <= _M365_APPROVAL_ID_DIGITS else None
-
-
-def build_failure(
-    code='step_failed', *, step_id=None, capability_id=None, provider_status=None, m365_sources=None,
-    approval_id=None, calculation_cause=None, calculation_revisable=None, repeats_on_retry=None,
-    render_refusal=None, retry_after_seconds=None,
-):
-    """Only application-owned text may cross a failure boundary.
-
-    ``retry_after_seconds`` is the wait a provider asked for before the request is made again,
-    in whole seconds (from 1.0.89). It is kept only on a failure that passes.
-    """
-    code = code if code in FAILURE_MESSAGES else 'step_failed'
-    result = {'code': code, 'message': FAILURE_MESSAGES[code]}
-    if step_id:
-        result['step_id'] = _text(step_id, 200)
-    if capability_id:
-        result['capability_id'] = _text(capability_id, 100)
-    if isinstance(provider_status, int) and not isinstance(provider_status, bool) and 400 <= provider_status <= 599:
-        result['provider_status'] = provider_status
-        if code == 'provider_http_error':
-            result['message'] = f'The service used by this step returned HTTP {provider_status}.'
-    if code in M365_STEP_FAILURE_CODES and isinstance(m365_sources, (list, tuple, set, frozenset)):
-        # The browser connects exactly these sources; anything else is dropped, never echoed.
-        sources = sorted({source for source in m365_sources if source in M365_SOURCES})
-        if sources:
-            result['m365_sources'] = sources
-    if code == 'm365_approval_required':
-        # The chat offers this pending approval inline. The approvals API still checks that
-        # the signed-in user is its subject before showing or deciding it.
-        approval = _m365_approval_id(approval_id)
-        if approval:
-            result['approval_id'] = approval
-    if calculation_cause in CALCULATION_CAUSES:
-        result['calculation_cause'] = calculation_cause
-        if calculation_revisable is True:
-            # The attempt ended on a finding its author is given: see failure_repeats_on_retry.
-            result['calculation_revisable'] = True
-    if repeats_on_retry is True:
-        # The step's own statement that the same inputs fail the same way.
-        result['repeats_on_retry'] = True
-    refusal = _render_refusal(render_refusal)
-    if refusal:
-        # The rule a renderer refused a file's content for: names and counts only.
-        result['render_refusal'] = refusal
-    if (
-        type(retry_after_seconds) is int and 0 < retry_after_seconds <= MAX_PROVIDER_RETRY_AFTER_SECONDS
-        and failure_is_transient(result)
-    ):
-        result['retry_after_seconds'] = retry_after_seconds
-    return result
-
-
-def _render_refusal(value):
-    """A renderer's refusal as a failure may carry it, or None. Bounded here once more."""
-    def plain(item):
-        return type(item) in (int, bool) or (isinstance(item, str) and 0 < len(item) <= 80)
-
-    if not isinstance(value, dict) or not plain(value.get('rule')) or not isinstance(value['rule'], str):
-        return None
-    kept = {}
-    for name, item in list(value.items())[:16]:
-        if not isinstance(name, str) or not 0 < len(name) <= 80:
-            continue
-        if plain(item):
-            kept[name] = item
-        elif isinstance(item, list) and len(item) <= 40 and all(plain(entry) for entry in item):
-            kept[name] = list(item)
-    return kept
-
-
-def safe_failure(value, *, step_id=None, capability_id=None):
-    value = value if isinstance(value, dict) else {}
-    calculation_cause = value.get('calculation_cause')
-    public_code = calculation_cause if calculation_cause in CALCULATION_CAUSES else value.get('code')
-    return build_failure(
-        public_code, step_id=step_id or value.get('step_id'),
-        capability_id=capability_id or value.get('capability_id'),
-        provider_status=value.get('provider_status'),
-        m365_sources=value.get('m365_sources'),
-        approval_id=value.get('approval_id'),
-        calculation_cause=calculation_cause,
-        calculation_revisable=value.get('calculation_revisable'),
-        repeats_on_retry=value.get('repeats_on_retry'),
-        render_refusal=value.get('render_refusal'),
-        retry_after_seconds=value.get('retry_after_seconds'),
-    )
+# The failure vocabulary is defined in functions_orchestration_failures (from 1.0.181), which
+# does not import the orchestration modules, so the provider-condition policy can read it
+# without importing this schema. These names stay bound here for their readers.
+FAILURE_CONTRACT_VERSION = orchestration_failures.FAILURE_CONTRACT_VERSION
+ANSWER_STATES_GAP_CODE = orchestration_failures.ANSWER_STATES_GAP_CODE
+FAILURE_MESSAGES = orchestration_failures.FAILURE_MESSAGES
+M365_STEP_FAILURE_CODES = orchestration_failures.M365_STEP_FAILURE_CODES
+EXCEPTION_FAILURE_CODES = orchestration_failures.EXCEPTION_FAILURE_CODES
+INTEGRATION_CAPABILITIES = orchestration_failures.INTEGRATION_CAPABILITIES
+CALCULATION_CAUSES = orchestration_failures.CALCULATION_CAUSES
+build_failure = orchestration_failures.build_failure
+safe_failure = orchestration_failures.safe_failure
+TRANSIENT_FAILURE_CODES = orchestration_failures.TRANSIENT_FAILURE_CODES
+RATE_LIMIT_FAILURE_CODES = orchestration_failures.RATE_LIMIT_FAILURE_CODES
+RATE_LIMIT_RETRY_WAIT_SECONDS = orchestration_failures.RATE_LIMIT_RETRY_WAIT_SECONDS
+TRANSIENT_PROVIDER_STATUSES = orchestration_failures.TRANSIENT_PROVIDER_STATUSES
+MAX_PROVIDER_RETRY_AFTER_SECONDS = orchestration_failures.MAX_PROVIDER_RETRY_AFTER_SECONDS
+failure_is_transient = orchestration_failures.failure_is_transient
+transient_retry_wait_seconds = orchestration_failures.transient_retry_wait_seconds
 
 
 def failure_from_exception(exc, *, answering=False, _depth=0):
@@ -4146,48 +3758,6 @@ def access_failure(exc, *, capability_id=None, _depth=0):
     if capability_id in INTEGRATION_CAPABILITIES:
         return build_failure('integration_unavailable')
     return build_failure('result_unavailable')
-
-
-# Failures one bounded retry of a read-only step could plausibly outlast. Configuration,
-# authorization and validation failures are never retried; they would fail the same way.
-TRANSIENT_FAILURE_CODES = frozenset({
-    'provider_timeout', 'connection_failed', 'provider_failed', 'workflow_results_unavailable',
-    'provider_rate_limited', 'provider_outcome_unknown',
-})
-# A request limit is counted over a minute. A step that met one waits that long before its
-# one retry in place: three attempts of one turn were made inside four minutes of a limit
-# and each failed (from 1.0.2).
-RATE_LIMIT_FAILURE_CODES = frozenset({'provider_rate_limited'})
-RATE_LIMIT_RETRY_WAIT_SECONDS = 60
-TRANSIENT_PROVIDER_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
-# The longest provider Retry-After a failure keeps (from 1.0.89). It is the same bound the
-# model endpoint diagnostics read it with.
-MAX_PROVIDER_RETRY_AFTER_SECONDS = 300
-
-
-def failure_is_transient(failure):
-    """Whether an application-owned failure describes a transient provider condition."""
-    failure = failure if isinstance(failure, dict) else {}
-    code = failure.get('code')
-    if code in TRANSIENT_FAILURE_CODES:
-        return True
-    return code == 'provider_http_error' and failure.get('provider_status') in TRANSIENT_PROVIDER_STATUSES
-
-
-def transient_retry_wait_seconds(failure, default):
-    """How long a step waits before its retry in place.
-
-    The wait the provider asked for, where it gave one (from 1.0.89); otherwise a minute for a
-    request limit, and ``default`` for any other failure.
-    """
-    failure = failure if isinstance(failure, dict) else {}
-    asked = failure.get('retry_after_seconds')
-    if type(asked) is int and 0 < asked <= MAX_PROVIDER_RETRY_AFTER_SECONDS and failure_is_transient(failure):
-        return asked
-    limited = failure.get('code') in RATE_LIMIT_FAILURE_CODES or (
-        failure.get('code') == 'provider_http_error' and failure.get('provider_status') == 429
-    )
-    return RATE_LIMIT_RETRY_WAIT_SECONDS if limited else default
 
 
 # Failures in which a service declined or rejected the planned request itself. A checkpoint

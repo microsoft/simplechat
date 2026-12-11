@@ -33,8 +33,6 @@ import ffmpeg_binaries as ffmpeg_bin
 ffmpeg_bin.init()
 import ffmpeg as ffmpeg_py
 import glob
-import jwt
-import pandas
 from blob_container_readiness import APPLICATION_BLOB_CONTAINERS
 from content_screening.contracts import screening_active
 from functions_latest_features_nav import is_development_env_enabled

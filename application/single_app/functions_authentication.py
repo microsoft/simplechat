@@ -6,6 +6,7 @@ import re
 import time
 from urllib.parse import unquote, urlparse
 
+import jwt
 from flask import has_request_context
 
 from chat_link_contract import (

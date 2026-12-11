@@ -47,7 +47,7 @@ from functions_orchestration_export_sources import open_orchestration_export_sou
 from native_document_evidence import NativeInspectionRequestError
 
 
-__all__ = ["modules", "real_http_harness", "runtime", "inventory_store", "review_workbook"]
+__all__ = ["setUpModule", "tearDownModule", "modules", "real_http_harness", "runtime", "inventory_store", "review_workbook"]
 
 
 @pytest.fixture(scope="module", autouse=True)

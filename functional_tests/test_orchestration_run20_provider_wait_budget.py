@@ -210,7 +210,7 @@ def _plan_request(planner, **options):
 
 def test_planning_that_met_a_limit_twice_still_plans_and_says_it_is_waiting(harness, monkeypatch):
     planner = harness.planner
-    failures = _failures()
+    _failures()  # the model-failure helpers are loaded before the patches below
     waits = []
     monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", waits.append)
     monkeypatch.setattr(planner, "resolve_planner_client", lambda *args, **kwargs: (object(), "planner"))
@@ -226,7 +226,7 @@ def test_planning_that_met_a_limit_twice_still_plans_and_says_it_is_waiting(harn
 def test_planning_stops_when_the_person_cancels_during_the_wait(harness, monkeypatch):
     planner = harness.planner
     monkeypatch.setattr(planner, "resolve_planner_client", lambda *args, **kwargs: (object(), "planner"))
-    failures = _failures()
+    _failures()  # the model-failure helpers are loaded before the patches below
     monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", lambda seconds: pytest.fail("a probed wait sleeps in slices"))
     calls = Mock(side_effect=[_provider_error(429, "30"), "never"])
     monkeypatch.setattr(planner, "_call_planner", calls)
@@ -293,7 +293,7 @@ def test_a_step_wait_the_time_left_cannot_hold_ends_the_step_at_its_deadline(har
 
 
 def test_the_answer_checks_model_calls_wait_under_the_same_budget(monkeypatch):
-    failures = _failures()
+    _failures()  # the model-failure helpers are loaded before the patches below
     completeness = importlib.import_module("functions_task_completeness")
     waits = []
     monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", waits.append)

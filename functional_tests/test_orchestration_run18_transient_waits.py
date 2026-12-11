@@ -151,7 +151,7 @@ def test_a_rate_limit_that_stays_settles_the_step_failed_and_transient(harness, 
 
 def test_the_planner_waits_out_a_rate_limit_once_and_calls_again(harness, monkeypatch):
     planner = harness.planner
-    failures = importlib.import_module("functions_orchestration_model_failures")
+    importlib.import_module("functions_orchestration_model_failures")  # loaded before the patches below
     waits = []
     monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", waits.append)
     monkeypatch.setattr(planner, "resolve_planner_client", lambda *args, **kwargs: (object(), "planner"))

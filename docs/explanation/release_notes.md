@@ -13,6 +13,19 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Users who were already narrowed to one workspace keep that choice until they change it; **All Visible** now saves.
     *   (Ref: `public_directory.js`, `route_frontend_chats.py`, `functions_public_workspaces.py`, `test_public_directory_visibility_save.py`, `CLASSIC_PUBLIC_DIRECTORY_VISIBILITY_SAVE_FIX.md`)
 
+### **(v1.0.181)**
+
+#### Bug Fixes
+
+*   **CI and CodeQL Findings From The Development To Staging Merge**
+    *   The chat error sanitization test expected the stream failure message as a two-way choice. From 1.0.162 a model provider outage that outlasted the wait is stated by one of the provider-condition policy's fixed sentences, so the test now expects that third branch. A new check gives the policy failures that carry raw text and confirms that none of it reaches the message.
+    *   The step failure vocabulary (`build_failure`, `failure_is_transient`, `transient_retry_wait_seconds`, the failure messages and codes) moved from `functions_orchestration_schema.py` into a new `functions_orchestration_failures.py`, which imports no orchestration module. The provider-condition policy, the model-failure helpers and the answer check no longer sit in the application's large import cycle. The schema module still binds every moved name, so its readers are unchanged.
+    *   The shared execution-check scope moved from the result store into a new `functions_execution_check_scope.py`, so the orchestration results module no longer imports the store.
+    *   `config.py` no longer imports `jwt` and `pandas`. The three modules that used them through `from config import *` import them directly.
+    *   The generated Unicode table test page is no longer committed. Its generator writes the cases as JSON, which a case with double quotes had broken. The page is still written beside its generator and `.gitignore` lists it.
+    *   Test tripwires record each use and raise `AttributeError` from `__getattr__`, so a swallowed lookup still fails the test. Unused imports and locals are removed, and a test file is closed after reading.
+    *   One cycle alert is left: the import of `agent_delegation_runtime` in `route_backend_chats.py` is the same alert Staging already has, renumbered when the line gained a name.
+    *   (Ref: `functions_orchestration_failures.py`, `functions_execution_check_scope.py`, `functions_orchestration_schema.py`, `functions_provider_conditions.py`, `functions_orchestration_model_failures.py`, `functions_workflow_result_store.py`, `functions_orchestration_results.py`, `config.py`, `test_chat_error_response_sanitization.py`, `test_orchestration_failure_vocabulary_leaf.py`, `test_unicode_table_conversion.py`, `cosmos_response_boundaries.json`, `DEVELOPMENT_TO_STAGING_1_0_181_CI_AND_CODEQL_FIX.md`)
 ### **(v1.0.180)**
 
 #### Bug Fixes

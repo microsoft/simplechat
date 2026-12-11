@@ -32,7 +32,7 @@ from test_support.orchestration_harness_execution import render_step
 from test_support.orchestration_revisions import AtomicMemoryContainer
 
 
-__all__ = ["modules", "real_http_harness"]
+__all__ = ["setUpModule", "tearDownModule", "modules", "real_http_harness"]
 
 ACTOR = "PRIVATE_ACTOR"
 DOCUMENT_ID = "PRIVATE_DOCUMENT"

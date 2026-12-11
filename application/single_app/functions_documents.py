@@ -7,6 +7,7 @@ import time
 import traceback
 import zipfile
 import hashlib
+import pandas
 from functools import partial
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
