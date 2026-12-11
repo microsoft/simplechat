@@ -34528,19 +34528,19 @@
     "application/single_app/route_backend_workflows.py::_load_group_workflow_conversation": {
       "boundary": {
         "batches": [],
-        "module_sha256": "ea753855df3ad977f3f29fd156a3948781529dfe9461789eecf7c7dad451f3b7",
+        "module_sha256": "37e09aaa22c36acf0ec3a6cb6fdc30bbda08f2e84f98220a4998c90ac9d4b4de",
         "points": [
           {
             "method": "read_item",
-            "receiver": "cosmos_conversations_container",
+            "receiver": "config.cosmos_conversations_container",
             "response": "consumed"
           }
         ],
         "queries": [],
-        "sha256": "49dd50eb7edc99ff086cd515db6c7d79d97fcf7a959286a93ee33098e1c4d8dd"
+        "sha256": "d52f7c8b6c675e01549f841abb80e5cadc3a028541b6b06702e9b7dbe41e2cad"
       },
       "classification": "sdk-compatible",
-      "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
+      "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_activity_route_owners_project_and_check_sdk_conversations"
@@ -34549,19 +34549,19 @@
     "application/single_app/route_backend_workflows.py::_load_workflow_conversation": {
       "boundary": {
         "batches": [],
-        "module_sha256": "ea753855df3ad977f3f29fd156a3948781529dfe9461789eecf7c7dad451f3b7",
+        "module_sha256": "37e09aaa22c36acf0ec3a6cb6fdc30bbda08f2e84f98220a4998c90ac9d4b4de",
         "points": [
           {
             "method": "read_item",
-            "receiver": "cosmos_conversations_container",
+            "receiver": "config.cosmos_conversations_container",
             "response": "consumed"
           }
         ],
         "queries": [],
-        "sha256": "6fb2ae3c4ba3ab91130c34c22411394e28ce70753efca09f3946334181d4bcfb"
+        "sha256": "22e9571d008966cdc9d55a1d7475ac4bb000c70abb4800a50eb3fea6b4b0b3e4"
       },
       "classification": "sdk-compatible",
-      "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
+      "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_activity_route_owners_project_and_check_sdk_conversations"

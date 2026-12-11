@@ -12,10 +12,10 @@ from datetime import datetime, timezone
 
 from flask import Response, current_app, jsonify, request, session, stream_with_context
 from azure.core.exceptions import AzureError
-
-from background_tasks import acquire_distributed_task_lock, release_distributed_task_lock
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
-from config import cosmos_conversations_container
+
+import config
+from background_tasks import acquire_distributed_task_lock, release_distributed_task_lock
 from functions_activity_logging import (
     log_workflow_creation,
     log_workflow_deletion,
@@ -1097,7 +1097,7 @@ def _load_workflow_conversation(user_id, conversation_id):
         return None
 
     try:
-        conversation = cosmos_conversations_container.read_item(
+        conversation = config.cosmos_conversations_container.read_item(
             item=conversation_id,
             partition_key=conversation_id,
         )
@@ -1116,7 +1116,7 @@ def _load_group_workflow_conversation(group_id, conversation_id):
         return None
 
     try:
-        conversation = cosmos_conversations_container.read_item(
+        conversation = config.cosmos_conversations_container.read_item(
             item=conversation_id,
             partition_key=conversation_id,
         )
