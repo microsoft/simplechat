@@ -16,6 +16,7 @@ from functions_shared_cache import (
     get_shared_cache_entry,
     set_shared_cache_entry,
 )
+import functions_workspace_membership as workspace_membership
 
 
 CONVERSATION_CACHE_NAMESPACE = "conversation_cache"
@@ -401,13 +402,17 @@ def _add_group_member_user_ids(user_ids: set[str], group_id: Any) -> None:
     if not isinstance(group_doc, dict):
         return
 
-    owner_doc = group_doc.get("owner") if isinstance(group_doc.get("owner"), dict) else {}
-    _add_user_id(user_ids, owner_doc.get("id") or owner_doc.get("userId"))
-    for collection_name in ("admins", "documentManagers", "users"):
-        for member in group_doc.get(collection_name, []) or []:
-            if not isinstance(member, dict):
-                continue
-            _add_user_id(user_ids, member.get("userId") or member.get("id"))
+    for index, member in enumerate(
+        workspace_membership.conversation_cache_member_entries(group_doc)
+    ):
+        if not isinstance(member, dict):
+            continue
+        member_id = (
+            member.get("id") or member.get("userId")
+            if index == 0
+            else member.get("userId") or member.get("id")
+        )
+        _add_user_id(user_ids, member_id)
 
 
 def get_conversation_cache_user_ids(conversation_item: Dict[str, Any]) -> set[str]:

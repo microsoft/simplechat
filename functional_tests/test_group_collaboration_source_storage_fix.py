@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for group conversation source storage.
-Version: 0.261.505
+Version: 1.0.157
 Implemented in: 0.261.024
 Ported to the React branch in: 0.261.106
 Soft-delete helper seeded in the harness in: 0.261.257
@@ -265,14 +265,37 @@ def load_history_runtime_callbacks(namespace):
         node for node in (setup.body if setup else [])
         if isinstance(node, ast.FunctionDef) and node.name in HISTORY_RUNTIME_CALLBACKS
     ]
+    membership_imports = [
+        node for node in tree.body
+        if isinstance(node, ast.Import)
+        and any(
+            alias.name == "functions_workspace_membership"
+            and alias.asname == "workspace_membership"
+            for alias in node.names
+        )
+    ]
     found = sorted(node.name for node in callbacks)
     if found != sorted(HISTORY_RUNTIME_CALLBACKS):
         raise AssertionError(
             f'configure_m365_history_runtime should define {sorted(HISTORY_RUNTIME_CALLBACKS)}; found {found}.'
         )
+    if len(membership_imports) != 1:
+        raise AssertionError(
+            "functions_m365_runtime.py should import functions_workspace_membership."
+        )
     loaded_namespace = dict(namespace)
     loaded_namespace.setdefault('__builtins__', __builtins__)
-    exec(compile(ast.Module(body=callbacks, type_ignores=[]), str(RUNTIME_FILE), 'exec'), loaded_namespace)
+    exec(
+        compile(
+            ast.Module(
+                body=[*membership_imports, *callbacks],
+                type_ignores=[],
+            ),
+            str(RUNTIME_FILE),
+            'exec',
+        ),
+        loaded_namespace,
+    )
     return loaded_namespace
 
 

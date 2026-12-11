@@ -8296,11 +8296,11 @@ def register_route_backend_control_center(bp):
                     raise _GroupChangeAnswer({'success': False, 'message': GROUP_OWNERSHIP_CHANGED_MESSAGE})
                 
                 # Update owner to requester (the admin who requested)
-                group['owner'] = {
+                workspace_membership.set_owner(group, {
                     'id': requester_id,
                     'email': requester_email,
                     'displayName': approval['requester_name']
-                }
+                })
                 
                 # Remove requester from special roles if present
                 workspace_membership.control_center_route_remove_group_special_roles(
@@ -8583,11 +8583,11 @@ def register_route_backend_control_center(bp):
                     raise _GroupChangeAnswer({'success': False, 'message': 'New owner not found in group members'})
                 
                 # Update owner
-                group['owner'] = {
+                workspace_membership.set_owner(group, {
                     'id': new_owner_id,
                     'email': new_owner_member.get('email'),
                     'displayName': new_owner_member.get('displayName')
-                }
+                })
                 
                 # Remove new owner from special roles
                 workspace_membership.control_center_route_remove_group_special_roles(

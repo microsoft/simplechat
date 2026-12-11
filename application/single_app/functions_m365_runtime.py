@@ -54,6 +54,7 @@ from functions_m365_workflow_binding import (
 )
 from functions_workflow_alert_safety import sanitize_workflow_alert_record
 from functions_workflow_definitions import workflow_definition_for_editor
+import functions_workspace_membership as workspace_membership
 from m365_interaction import M365_AUTH_INTERACTION_CODES
 
 
@@ -155,9 +156,7 @@ def workflow_destination_access(actor, workflow, conversation_id):
         shared = {
             "id": f"workflow-{workflow['id']}",
             "scope": {"type": "group", "group_id": group_id},
-            "participants": {
-                key: group.get(key) for key in ("owner", "admins", "documentManagers", "users")
-            },
+            "participants": workspace_membership.audience_membership_snapshot(group),
             "status": group.get("status", "active"),
         }
     elif shared is None and workflow.get("m365_run_as_user_id") != workflow["user_id"]:
@@ -1269,9 +1268,10 @@ def configure_m365_history_runtime():
         })
         return material_fingerprint({
             "owner": user_id, "participants": participant_ids, "group_id": group_id,
-            "group_members": {
-                key: group.get(key) for key in ("owner", "admins", "documentManagers", "users")
-            } if group else None,
+            "group_members": (
+                workspace_membership.audience_membership_snapshot(group)
+                if group else None
+            ),
         })
 
     def has_active_request(conversation_id):
