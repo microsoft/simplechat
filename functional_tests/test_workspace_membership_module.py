@@ -15,6 +15,7 @@ import importlib.util
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -2048,21 +2049,6 @@ def _legacy_add_group_cache_user_ids(user_ids, group):
                 user_ids.add(user_id)
 
 
-def _module_add_group_cache_user_ids(membership, user_ids, group):
-    for index, member in enumerate(
-        membership.conversation_cache_member_entries(group)
-    ):
-        if not isinstance(member, dict):
-            continue
-        if index == 0:
-            user_id = member.get("id") or member.get("userId")
-        else:
-            user_id = member.get("userId") or member.get("id")
-        normalized_user_id = str(user_id or "").strip()
-        if normalized_user_id:
-            user_ids.add(normalized_user_id)
-
-
 def _wp18_result(call):
     try:
         return "result", call()
@@ -2152,19 +2138,27 @@ def test_wp18_reader_helpers_match_frozen_legacy_contracts(membership, group):
     ],
 )
 def test_wp18_conversation_cache_helper_preserves_partial_changes(
-    membership,
     group,
 ):
     legacy_user_ids = set()
     module_user_ids = set()
+    namespace = {
+        "Any": Any,
+        "find_group_by_id": lambda group_id: copy.deepcopy(group),
+        "log_event": lambda *args, **kwargs: None,
+    }
+    execute_functions(
+        "functions_conversation_cache.py",
+        {"_add_user_id", "_add_group_member_user_ids"},
+        namespace,
+    )
     legacy = _wp18_result(
         lambda: _legacy_add_group_cache_user_ids(legacy_user_ids, group)
     )
     module = _wp18_result(
-        lambda: _module_add_group_cache_user_ids(
-            membership,
+        lambda: namespace["_add_group_member_user_ids"](
             module_user_ids,
-            group,
+            "group-1",
         )
     )
 
