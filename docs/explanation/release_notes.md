@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.187)**
+
+#### Bug Fixes
+
+*   **Flask 3 Markup Test Checks Where Markup Is Used**
+    *   The Flask 3 compatibility test looked for `from markupsafe import Markup` in `config.py`. 1.0.186 removed that import because `config.py` never used it, so the test failed on the Development to Staging pull request.
+    *   The only two modules that use `Markup`, `app.py` and `functions_landing_layout.py`, already import it from `markupsafe`. The application did not change.
+    *   The test now checks every application module: none may import `Markup` from `flask`, and every module that uses `Markup` must import it from `markupsafe` itself.
+    *   (Ref: `test_flask_markup_import_fix.py`, `MARKUP_IMPORT_TEST_AFTER_CONFIG_SWEEP_FIX.md`)
+
 ### **(v1.0.186)**
 
 #### Bug Fixes
