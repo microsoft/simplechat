@@ -3,6 +3,7 @@
 from datetime import datetime
 from collaboration_models import is_shared_conversation_backing
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from functions_settings import get_settings
 from functions_authentication import get_current_user_info
 from functions_group import find_group_by_id

@@ -14,7 +14,8 @@ from flask import Response, current_app, jsonify, request, session, stream_with_
 from azure.core.exceptions import AzureError
 
 from background_tasks import acquire_distributed_task_lock, release_distributed_task_lock
-from config import CosmosResourceNotFoundError, cosmos_conversations_container
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from config import cosmos_conversations_container
 from functions_activity_logging import (
     log_workflow_creation,
     log_workflow_deletion,

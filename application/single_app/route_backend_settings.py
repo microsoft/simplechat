@@ -1,6 +1,15 @@
 # route_backend_settings.py
 
 from config import *
+from azure.ai.contentsafety.models import AnalyzeTextOptions
+from azure.core.exceptions import ResourceNotFoundError
+from azure.identity import get_bearer_token_provider
+from azure.search.documents.indexes import SearchIndexClient
+from azure.search.documents.indexes.models import SearchField
+from datetime import datetime, timezone
+from flask import current_app, jsonify, request, session
+from openai import AzureOpenAI
+from werkzeug.utils import secure_filename
 from blob_container_readiness import BlobContainerUnavailableError, create_missing_blob_container
 from functions_documents import *
 from functions_authentication import *

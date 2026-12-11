@@ -10,6 +10,8 @@ from azure.cosmos.exceptions import CosmosAccessConditionFailedError, CosmosReso
 from flask import make_response
 
 from config import *
+from datetime import datetime, timedelta
+from flask import jsonify, request, session
 from functions_appinsights import log_event
 from functions_chat_content_checks import strip_private_chat_checks
 from functions_chat_content_review import (

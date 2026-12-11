@@ -17,6 +17,7 @@ Updated in: 0.261.272 - Chats grounded in a public workspace follow that workspa
 """
 
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from functions_settings import get_settings, update_settings, cosmos_user_settings_container
 from functions_group import cosmos_groups_container
 from functions_public_workspaces import cosmos_public_workspaces_container

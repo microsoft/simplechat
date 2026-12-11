@@ -7,6 +7,7 @@ import re
 from azure.core.exceptions import AzureError
 
 from config import *
+from flask import flash, redirect, render_template, session, url_for
 from functions_documents import *
 from functions_authentication import *
 from flask import current_app, jsonify, request
