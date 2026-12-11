@@ -2,8 +2,8 @@
 # test_orchestration_earlier_result_sources.py
 """
 Functional test for earlier kept results counted as sources in every plan rule.
-Version: 1.0.171
-Implemented in: 1.0.171
+Version: 1.0.177
+Implemented in: 1.0.177
 
 This test ensures that a compose step's tabular requirement is judged by one reading of where
 its inputs come from: this plan's steps and the results earlier turns kept (run 22, FAA-02 t3,

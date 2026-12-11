@@ -3818,15 +3818,14 @@ FAILURE_MESSAGES = {
     ),
     ANSWER_STATES_GAP_CODE: (
         'The answer was prepared, and it says that part of what was asked is not in what was '
-        'gathered. Another search or read may find it. Retry delivers the answer as it stands.'
+        'gathered. Another search or read may find it.'
     ),
     'narrative_sources_required': (
         'This step reads documents as text, and some of the sources it was given are spreadsheets '
         'or files it cannot read as text, so it did not run. A calculation step reads spreadsheets.'
     ),
     'visual_not_delivered': (
-        'A chart or diagram you asked for could not be created or shown. Retry runs the steps that '
-        'make it again.'
+        'A chart or diagram you asked for could not be created or shown.'
     ),
     'input_partial_not_accepted': (
         'An earlier step returned only a partial result, and this step requires complete results, so it did not run.'
@@ -4172,6 +4171,9 @@ ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out'})
 # 18A, "Say which rule to use and ask again" showed on attempts the server then retried.
 FAILURE_NEXT_STEPS = {
     'calculation_rule_undefined': 'Say which rule to use and ask again.',
+    # From 1.0.175: run 22 showed these on attempts the server then gathered again for itself.
+    ANSWER_STATES_GAP_CODE: 'Retry delivers the answer as it stands.',
+    'visual_not_delivered': 'Retry runs the steps that make it again.',
 }
 
 

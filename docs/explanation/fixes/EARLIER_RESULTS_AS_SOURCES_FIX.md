@@ -1,7 +1,7 @@
 # An Earlier Turn's Kept Result Counts as a Source in Every Plan Rule
 
-Version: 1.0.171
-Fixed in: 1.0.171
+Version: 1.0.177
+Fixed in: 1.0.177
 
 Class A of the run 22 broad fixes (build 1.0.170). A follow-up turn that asked to export what
 the conversation had already worked out got no answer: every plan the planner wrote was
@@ -125,7 +125,7 @@ judged like a planned one.
 - `application/single_app/functions_orchestration_services.py`
 - `application/single_app/functions_orchestration_plan_editing.py`
 - `application/single_app/route_backend_orchestration.py`
-- `application/single_app/config.py` (1.0.171)
+- `application/single_app/config.py` (1.0.177)
 - `functional_tests/test_orchestration_earlier_result_sources.py` (new)
 
 ## Validation
@@ -137,7 +137,7 @@ each offered result's documents were derived with the server's own function. The
 turn-3 plan that fits the logged counts was run through the planner's derivation and both plan
 checks:
 
-| Turn 3 plan | 1.0.170 | 1.0.171 |
+| Turn 3 plan | 1.0.170 | 1.0.177 |
 |---|---|---|
 | Export binds turn 2's calculation (records, lineage, coverage), mode `complete_records` | Refused, counts 1/1/0/1 | Accepted |
 | The same, mode `calculation` | Refused, counts 1/1/0/1 | Accepted |

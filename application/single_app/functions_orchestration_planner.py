@@ -416,6 +416,10 @@ deliverables. The request, the sources and the offered capabilities are unchange
   format, planned and delivered by a step, unless you list its id in "not_delivered": an
   array of the deliverable ids this plan does not deliver. The server then states in the
   reply that each was not delivered.
+- plan_revision.calculation_required_for, where present, lists by mode the documents the
+  approved plan required a calculation for. Each stays in a tabular_requirement of that mode,
+  read from a calculation step. A calculation step that failed may be written again with
+  another question; it is not left out.
 - An answer states only what a step result it reads establishes. Where a result the answer
   was to rest on does not exist, the answer says so.
 - Return one JSON plan, or the cannot_be_filled reply where plan_revision.gap allows it. Do

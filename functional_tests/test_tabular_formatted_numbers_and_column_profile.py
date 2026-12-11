@@ -2,11 +2,12 @@
 # test_tabular_formatted_numbers_and_column_profile.py
 """
 Functional test for formatted numbers in tabular calculations and the per-column value profile.
-Version: 1.0.88
+Version: 1.0.176
 Implemented in: 0.261.470
 ISO currency codes, declared comma-decimal columns and listed text values added in: 0.261.471
 A decimal comma declared over a column a point reads is a finding with both readings, in: 1.0.11
 The distinct values of a column of text alone listed too, in: 1.0.88
+Text longer than the short lists take listed apart (long_text_values), in: 1.0.176
 
 This test ensures that a number written with presentation marks is calculated as a number,
 that text which writes no number is still refused, that the preparation tells the author of a
@@ -244,10 +245,12 @@ def test_the_text_among_a_columns_numbers_is_listed_with_how_often_it_occurs():
     rows = ["100"] * 40 + ["N/A"] * 5 + ["pending"] * 2 + ["TBD"] + ["x" * 121] * 3
     context = _profile(("amount\n" + "\n".join(rows) + "\n").encode())
     assert context["column_values"] == [{
-        "column": "amount", "numeric_text": 40, "text": 11, "text_longer_than_listed": 3, "reads_as": "mixed",
+        "column": "amount", "numeric_text": 40, "text": 11, "reads_as": "mixed",
         "text_values": [
             {"value": "N/A", "count": 5}, {"value": "pending", "count": 2}, {"value": "TBD", "count": 1},
         ],
+        # From 1.0.176 the longer text is listed apart instead of only counted.
+        "long_text_values": [{"value": "x" * 121, "count": 3}],
     }]
     # With the values named, a calculation can set them aside by name and sum the rest.
     spec = _total_spec()
