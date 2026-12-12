@@ -134,14 +134,14 @@ def finish_chat_turn_wait(item, user_id, end_state, event=None):
     typed wait and the waiting frame. The alert for the ended wait is removed. Never raises:
     the saved answer is not undone by a status write.
     """
-    # Storage and the chat route are composed only after runtime initialization, as in the
-    # continuations below.
-    from config import cosmos_conversation_handoffs_container, cosmos_messages_container
-    from functions_chat_retry import end_chat_turn_wait
-    from route_backend_chats import _authorize_personal_conversation_access
-
     waiting = None
     try:
+        # Storage and the chat route are composed only after runtime initialization, as in the
+        # continuations below. Inside the guard: a missing one is logged like any other failure.
+        from config import cosmos_conversation_handoffs_container, cosmos_messages_container
+        from functions_chat_retry import end_chat_turn_wait
+        from route_backend_chats import _authorize_personal_conversation_access
+
         context = request_conversation(item)
         visible_id = context.get("credential_visible_conversation_id", item["conversation_id"])
         _record, waiting = end_chat_turn_wait(
