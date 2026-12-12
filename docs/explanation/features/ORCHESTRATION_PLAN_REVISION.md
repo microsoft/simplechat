@@ -1,6 +1,6 @@
 # Orchestration Plan Revision After A Failed Attempt
 
-Version: 0.261.552
+Version: 1.0.176
 Implemented in: 0.261.552
 
 ## Overview
@@ -58,6 +58,7 @@ The planner's request carries a `plan_revision` object, built by `PlanRevision.c
 | `failed_steps` | Each failed step with its failure in the application's words, and the finding its author was last given |
 | `steps_not_run` | Steps that did not start, or that run again in a new attempt (a file is rendered anew) |
 | `deliverables` | Every deliverable the approved plan undertook |
+| `calculation_required_for` | From 1.0.176, when the approved plan required one: the documents it required a calculation for, by mode |
 
 The finding of a failed step is the code and rule the turn ledger holds for it. For a
 calculation it is also the finding itself, read from the step's own authoring record. A
@@ -79,6 +80,24 @@ plan. Two things are the server's:
 
 The planner lists in `not_delivered` the deliverables its plan does not deliver.
 
+### At a gap the answer states (from 1.0.145)
+
+The same revision decides whether another gather can fill a gap an answer states
+(`docs/explanation/features/ORCHESTRATION_GATHER_AGAIN.md`). It is asked while the answer step
+waits, not after the attempt ends, and `plan_revision` then also has `gap`: the answer step,
+each requirement the answer met only by stating what was not found with the check's reason,
+the round, and the reasons a `cannot_be_filled` reply may give. Each completed step also shows
+how many sources it returned.
+
+The planner replies with one of:
+
+- a plan whose steps to run now include a gather step that is not a completed step again.
+  A plan without one is refused inside the correction (`no_new_gather_step`), with the
+  completed gather steps and the other reply named;
+- `{"kind": "cannot_be_filled", "reason": ...}`, with `sources_read_in_full`,
+  `not_in_reachable_sources` or `needs_the_person`. Any other reason is corrected
+  (`cannot_be_filled_reason_invalid`). The prepared answer is then delivered as it stands.
+
 ### The one check
 
 `check_successor_plan` is passed by every successor plan that is not the approved plan,
@@ -92,6 +111,7 @@ whoever wrote it. The server's own plans are checked by it too.
 | `source_outside_approved_plan` | A step names a source that is neither in the approved plan nor selected for the request |
 | `deliverable_dropped` | A deliverable is neither planned nor listed in `not_delivered` |
 | `deliverable_changed`, `not_delivered_is_planned` | A deliverable changed kind or format, or is listed both ways |
+| `calculation_requirement_dropped` | From 1.0.176: a document the approved plan required a calculation for (`calculation` or `calculation_answer`) is no longer required in one |
 
 The planner's own reply is also checked for `not_delivered_unknown`, `not_delivered_invalid`,
 `nothing_to_run` and `completed_results_not_reusable` (a completed step that preparing the
@@ -130,7 +150,8 @@ turn as going on.
   (`chat_orchestration_max_recovery_rounds`) and the turn's call budget.
 - A failed step that acts outside the conversation is never followed, and neither is an
   attempt that needs the person's confirmation.
-- The planner does not ask a question in a revision.
+- The planner does not ask a question in a revision. At a gap it may say that no gather can
+  fill it (from 1.0.145); that is a typed reply, not a question.
 
 ### Records
 
@@ -139,6 +160,7 @@ turn as going on.
 | Turn ledger | An `attempt_outcome` observation when the planner is asked, the planner's calls and each refusal with its rule, and a `revise_plan` recovery entry that says accepted or not accepted |
 | Log | `[ORCHESTRATION_RUNS] The planner was asked to revise a failed attempt's plan.` with the outcome, the refusing code and rule, counts of kept, new and not delivered, and the time taken |
 | Log | `[ORCHESTRATION_PROGRESS] Progress recorded.` with recovery `revise_plan` for the attempt that follows |
+| Log | From 1.0.145, at a gap: `[ORCHESTRATION_RUNS] The planner decided about a gap the answer states.` with the outcome, the round and counts; the turn ledger has a recovery entry on the answer phase |
 
 All are codes and counts. No part of a plan or a finding is logged.
 
@@ -151,7 +173,8 @@ All are codes and counts. No part of a plan or a finding is logged.
 | `functions_orchestration_recovery.py` | The saved revision as the plan that follows; `recovery_projection` fields `can_revise_plan` and `revised_plan_ready` |
 | `functions_orchestration_planner.py` | The revision input, its instructions, the check inside the correction loop |
 | `functions_orchestration_plan_editing.py` | The planner's context, built as for a plan edit |
-| `route_backend_orchestration.py` | `_revise_failed_plan`, called when the server follows a failed attempt |
+| `route_backend_orchestration.py` | `_revise_failed_plan`, called when the server follows a failed attempt; from 1.0.145 `_decide_gap`, called by the answer step at a gap |
+| `functions_gap_loop.py` | From 1.0.145: the replies at a gap, their reasons, and the rounds of the gap loop |
 | `functions_orchestration_deliverables.py` | The "Not delivered" line |
 
 ## Usage Instructions
@@ -171,10 +194,15 @@ An example. A plan searches a policy, calculates overpayments from two tables, w
 answer and renders a workbook. The calculation fails twice on the same finding.
 
 - Before: the turn ends with "I couldn't complete this request."
-- Now: the planner is given the finding. It may plan the calculation another way over the
-  same tables, in which case every deliverable stays. Or it may plan an answer from the
-  policy search that says the total could not be established, and list the workbook in
-  `not_delivered`. The search is not run again in either case.
+- Now: the planner is given the finding. It plans the calculation another way over the
+  same tables, and every deliverable stays. The search is not run again.
+- From 1.0.176, when the approved answer required a calculation over those tables (a
+  `tabular_requirement` in mode `calculation` or `calculation_answer`), it may not instead
+  answer from the policy search or the prepared rows: that requirement stays
+  (`calculation_requirement_dropped`). Until then a
+  revision could, and in run 22 (TRE-10) one answered from the prepared rows with figures of
+  the composing model's own. If the calculation keeps failing, the turn ends failed at the
+  round limit. See `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`.
 
 ## Testing and Validation
 

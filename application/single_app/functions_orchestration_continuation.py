@@ -347,8 +347,11 @@ class ContinuationExecutionLease(ExecutionLease):
             if record.get(key) is not None
         }
 
-    def read(self):
-        record = super().read()
+    def _require_owned(self, record):
+        # The lease's ownership rule, which both a read made now and a confirmation pass
+        # (from 1.0.165): a record this continuation does not own is never kept as a
+        # confirmation, and a kept one is held to the same rule each time it is accepted.
+        record = super()._require_owned(record)
         _saved_v2(record)
         if any(record.get(key) != value for key, value in self.original.items()) or any(
             record.get(key) != value for key, value in self.message_identity.items()
@@ -534,8 +537,11 @@ class ContinuationCheckpoints(ExecutionCheckpoints):
             )
         context.execution_deadline_at = self.record["execution_deadline_at"]
         context.credential_wait_seconds = self.record.get("credential_wait_seconds", 0)
-        self.store = checkpoint_store(self.record, lease.read, token=lease.token, claim_id=lease.claim_id)
-        source = self.record if self.initializing else reconcile_checkpoints(self.record, lease.read)
+        self.store = checkpoint_store(
+            self.record, lease.confirmed, token=lease.token, claim_id=lease.claim_id,
+            authorize_write=lease.read,
+        )
+        source = self.record if self.initializing else reconcile_checkpoints(self.record, lease.confirmed)
         self.records = _execution_steps(source)
         self.continuing = True
         self.reused, self.waiting = {}, {}
@@ -544,7 +550,7 @@ class ContinuationCheckpoints(ExecutionCheckpoints):
             if saved.get("status") in _COMPLETE and (
                 step_id in (source.get("inherited_checkpoints") or {}) or self.store.has_manifest(step_id)
             ):
-                self.reused[step_id] = _completed_checkpoint(source, step_id, lease.read)
+                self.reused[step_id] = _completed_checkpoint(source, step_id, lease.confirmed)
             elif saved.get("status") == "waiting" and self.store.has_manifest(step_id, waiting=True):
                 self.waiting[step_id] = self.store.load(step_id, waiting=True)
         self.terminal_results = {
@@ -590,7 +596,7 @@ class ContinuationCheckpoints(ExecutionCheckpoints):
             })
 
     def _validate_payload(self, step, payload):
-        self.lease.read()
+        self.lease.confirmed()
         if (
             payload.get("binding") != self.binding
             or payload.get("step_id") != step["step_id"]

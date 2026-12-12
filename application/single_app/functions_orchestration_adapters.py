@@ -128,6 +128,7 @@ from functions_orchestration_schema import (
     failure_is_transient,
     transient_retry_wait_seconds,
 )
+from functions_provider_conditions import provider_condition_of_run, provider_run_condition_of
 from functions_orchestration_visuals import (
     agent_visual_note,
     image_proposals_available,
@@ -483,7 +484,13 @@ def _failure_site(error):
 
 
 def _failed_result(summary, error, replan_hint=None):
-    failure = failure_from_exception(error) if isinstance(error, Exception) else build_failure()
+    # A failed provider run says why in its own record, as a code the error carries beside
+    # its sentence: a request limit or a refused request is typed by the one
+    # provider-condition policy (from 1.0.162). Any other error is typed as before.
+    failure = (
+        (provider_run_condition_of(error) or failure_from_exception(error))
+        if isinstance(error, Exception) else build_failure()
+    )
     result = build_step_result(
         status=STEP_STATUS_FAILED,
         summary=failure['message'],
@@ -1672,33 +1679,17 @@ def run_tabular_analyze(step, context, *, settings, user_id, emit, cancel_reques
 # web_search -> route_backend_chats.perform_web_search (lazy: circular import otherwise)
 # --------------------------------------------------------------------------------------
 
-# The run error codes the agent service documents: a limit that passes, and a request it
-# will not run. Read as names; no message is read.
-PROVIDER_RATE_LIMIT_CODES = frozenset({'rate_limit_exceeded'})
-PROVIDER_REQUEST_REFUSED_CODES = frozenset({'invalid_prompt'})
-
-
 def _web_search_failure(run):
-    """An application-owned failure for a web search run, from its structured facts only."""
-    run = run if isinstance(run, dict) else {}
-    if run.get('status') == 'agent_not_configured':
-        return build_failure('provider_not_configured')
-    provider_status = run.get('provider_status')
-    if isinstance(provider_status, int) and not isinstance(provider_status, bool) and 400 <= provider_status <= 599:
-        return build_failure('provider_http_error', provider_status=provider_status)
-    if run.get('provider_timeout'):
-        return build_failure('provider_timeout')
-    if run.get('provider_connection'):
-        return build_failure('connection_failed')
-    # The provider's own code for why its run ended (from 1.0.2). A limit passes and the
-    # step waits for it; a refused request is the same request the next time, so the plan
-    # is revised. Any other code, or none, is a provider failure as before.
-    provider_code = run.get('provider_code')
-    if provider_code in PROVIDER_RATE_LIMIT_CODES:
-        return build_failure('provider_rate_limited')
-    if provider_code in PROVIDER_REQUEST_REFUSED_CODES:
-        return build_failure('provider_request_refused', repeats_on_retry=True)
-    return build_failure('provider_failed')
+    """An application-owned failure for a web search run, from its structured facts only.
+
+    Typed by the one provider-condition policy (``provider_condition_of_run``, from
+    1.0.162), as a search classic chat makes directly is: an HTTP status, a timeout, a lost
+    connection, then the provider's own code for why its run ended (from 1.0.2). A limit
+    passes and the step waits for it, by the wait the provider asked for when it named one;
+    a refused request is the same request the next time, so the plan is revised. Any other
+    code, or none, is a provider failure.
+    """
+    return provider_condition_of_run(run)
 
 
 # A research step whose searches did not all return results (from 1.0.19). Before, the first

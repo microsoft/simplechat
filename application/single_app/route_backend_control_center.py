@@ -11,6 +11,8 @@ from flask import Response, make_response, stream_with_context
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
 from config import *
+import uuid
+from flask import jsonify, request, session
 from flask import make_response
 from functions_authentication import *
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version

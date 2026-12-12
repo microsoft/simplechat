@@ -7,6 +7,7 @@ import re
 from azure.core.exceptions import AzureError
 
 from config import *
+from flask import flash, redirect, render_template, session, url_for
 from functions_documents import *
 from functions_authentication import *
 from flask import current_app, jsonify, request
@@ -511,6 +512,7 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
 
     return {
         'enable_chat_orchestration': form_data.get('enable_chat_orchestration') == 'on',
+        'require_member_of_orchestration_user': form_data.get('require_member_of_orchestration_user') == 'on',
         'enable_chat_orchestration_completeness_check': form_data.get('enable_chat_orchestration_completeness_check') == 'on',
         'enable_chat_orchestration_reactive_loop': form_data.get('enable_chat_orchestration_reactive_loop') == 'on',
         'chat_orchestration_max_recovery_rounds': _clamped('chat_orchestration_max_recovery_rounds', 2, 0, 5),

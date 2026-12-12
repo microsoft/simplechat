@@ -20,65 +20,104 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.116 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.106 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.105 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.104 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.102 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.101 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.100 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.99 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.98 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.97 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.96 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.95 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.93 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.92 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.90 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.89 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.88 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.87 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.86 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.85 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.83 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.82 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.78 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.76 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.75 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.74 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.72 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.69 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.67 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.64 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.62 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.61 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.57 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.56 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.55 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.51 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.50 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.48 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.47 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.46 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.42 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.38 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.28 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.27 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.26 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.23 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.19 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.18 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.16 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.11 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.9 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.8 | [Release notes 1.0.93 – 1.0.8]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.7 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.6 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.4 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.3 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.2 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.1 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.0 | [Release notes 1.0.7 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.187 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.186 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.185 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.184 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.183 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.182 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.181 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.180 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.179 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.178 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.177 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.176 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.175 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.170 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.169 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.168 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.167 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.166 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.165 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.164 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.162 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.161 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.160 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.159 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.158 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.156 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.147 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.145 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.142 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.139 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.135 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.133 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.132 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.131 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.130 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.129 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.128 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.127 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.126 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.116 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.106 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.105 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.104 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.102 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.101 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.100 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.99 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.98 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.97 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.96 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.95 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.93 | [Release notes 1.0.175 – 1.0.93]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.92 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.90 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.89 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.88 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.87 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.86 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.85 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.83 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.82 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.78 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.76 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.75 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.74 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.72 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.69 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.67 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.64 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.62 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.61 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.57 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.56 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.55 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.51 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.50 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.48 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.47 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.46 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.42 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.38 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.28 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.27 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.26 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.23 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.19 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.18 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.16 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.11 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.9 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.8 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.7 | [Release notes 1.0.92 – 1.0.7]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.6 | [Release notes 1.0.6 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.4 | [Release notes 1.0.6 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.3 | [Release notes 1.0.6 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.2 | [Release notes 1.0.6 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.1 | [Release notes 1.0.6 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.0 | [Release notes 1.0.6 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.556 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -489,174 +528,137 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.116)**
+### **(v1.0.187)**
 
 #### Bug Fixes
 
-*   **The Staging Smoke Test Drives The Modern Interface**
-    *   The Staging UI smoke test failed on every run since 1.0 made the Modern interface the default. It looked for the Terms of Use only at `/terms-of-use`, once, while the Modern interface opens them at `/v2/terms-of-use` after it loads, and its chat selectors exist only in the classic interface.
-    *   The test now opens the Modern chat page, waits for the terms or the composer, accepts the pinned terms on either interface's page, sends its prompt and waits for the model's unique marker as the whole reply.
-    *   The terms pin still guards consent: the Modern pages show the terms as plain text rather than rendered Markdown, so the pin may need to be recomputed from the Modern text.
-    *   (Ref: `staging-auth.js`, `staging-chat-smoke.spec.js`, `test_staging_terms_onboarding.mjs`, `test_staging_ui_cicd_workflow.py`, `STAGING_SMOKE_TEST_MODERN_INTERFACE_FIX.md`)
+*   **Flask 3 Markup Test Checks Where Markup Is Used**
+    *   The Flask 3 compatibility test looked for `from markupsafe import Markup` in `config.py`. 1.0.186 removed that import because `config.py` never used it, so the test failed on the Development to Staging pull request.
+    *   The only two modules that use `Markup`, `app.py` and `functions_landing_layout.py`, already import it from `markupsafe`. The application did not change.
+    *   The test now checks every application module: none may import `Markup` from `flask`, and every module that uses `Markup` must import it from `markupsafe` itself.
+    *   (Ref: `test_flask_markup_import_fix.py`, `MARKUP_IMPORT_TEST_AFTER_CONFIG_SWEEP_FIX.md`)
 
-### **(v1.0.106)**
-
-#### Bug Fixes
-
-*   **Code Scanning Quality Notes and Warnings Cleared**
-    *   About 1,100 quality alerts are fixed in the code: unused imports, variables, globals and JavaScript functions removed, empty exception handlers explained, files closed with `with` blocks, explicit returns, side effects moved out of asserts, and unreachable code and repeated dictionary keys removed.
-    *   A few of these hid real problems. A `return` inside a `finally` block could swallow an error when a chat destination lease is released. A failed upload save could leave its temporary file behind. A Cosmos query in the Control Center ran on every public workspace and its results were never used.
-    *   The remaining alerts outside the import-structure rules are dismissed in GitHub with a reason on each. Cyclic and polluting imports stay open for separate work.
-    *   (Ref: `route_backend_chats.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_external_public_documents.py`, `route_backend_control_center.py`, `CODE_SCANNING_QUALITY_NOTES_FIX.md`, `test_code_scanning_quality_cleanup.py`)
-
-### **(v1.0.105)**
+### **(v1.0.186)**
 
 #### Bug Fixes
 
-*   **Fixes For Medium-Severity Code Scanning Alerts**
-    *   Routes that catch an unexpected error no longer send its text to the browser. That text can carry Cosmos DB and Azure SDK error bodies, resource names, endpoint URLs and file paths. About 70 routes now log the error with its traceback through `log_route_exception` and return a fixed message such as "Error deleting document." Messages the code writes on purpose for validation, permission and not-found errors are unchanged.
-    *   Bulk document actions (upload, metadata extraction, reprocessing, tagging and bulk delete) report a fixed message for each document that fails, instead of that document's exception text. The same holds for Control Center bulk workspace actions and approval actions, the default-model agent migration, manual retention runs, workspace identities and bearer token validation.
-    *   Admin connection tests and plugin health checks still show the service's own error, so an administrator can see why a connection failed.
-    *   The chat page's fetch URLs encode the conversation ID, the V2 draft rebase refuses a field path that names an object prototype, and nine GitHub workflows now set their token permissions: read-only, except that the release notes check can also comment on pull requests.
-    *   (Ref: `functions_route_errors.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_enhanced_citations.py`, `route_backend_control_center.py`, `chat-conversations.js`, `chat-collaboration.js`, `rebaseDraft.ts`, `CODE_SCANNING_MEDIUM_SEVERITY_FIX.md`)
+*   **Config No Longer Imports Anything It Does Not Use**
+    *   `config.py` had become a shared import list. It imported 64 names it never used, and other modules picked them up through `from config import *`. CodeQL reports each of those imports as unused, a few at a time, so every change to `config.py` brought up new alerts on the Development to Staging pull request.
+    *   Every module that used one of those names now imports it directly. The 15 names nothing used are dropped, and `config.py` keeps only the imports it uses itself. `ffmpeg_bin.init()` still runs when `config.py` is imported.
+    *   The sweep is scope-aware, and it checked that each name resolves to the same object as before in every module. Apart from import lines, no code changed.
+    *   (Ref: `config.py`, 53 `functions_*`/`route_*` modules and `app.py`, `test_retention_policy_notfound_handling.py`, `test_public_workspace_statistics.py`, `cosmos_response_boundaries.json`, `CONFIG_UNUSED_IMPORTS_SWEEP_FIX.md`)
 
-### **(v1.0.104)**
-
-#### Bug Fixes
-
-*   **Without Redis, Answers Stream As Fast As The Model Writes Them**
-    *   Without Redis, every streamed piece of an answer was saved to Cosmos before the browser received it: one write per piece for a chat model answer and two for an agent answer, each returning the whole growing replay item. From a laptop connected to an Azure Government deployment, answers arrived about one word a second. In Azure the writes nearly kept up for one user, but a long answer needed more RU/s than a container's default 1,000.
-    *   The browser now receives each piece at once. A background writer saves each stream's waiting text to Cosmos every half second as one merged entry, one save at a time per stream. Reconnects on other workers read that copy, which trails the browser by about half a second; the worker that writes a stream serves its own reconnects from its local copy.
-    *   Status events, the final answer, errors and Stop first save the waiting text, so the saved replay keeps the order the browser saw. A failed save still stops a chat model answer, as a failed write did.
-    *   In a benchmark of a 1,000-word answer from a laptop, the last word arrived after 183 s (chat model) and 324 s (agent) before the fix, and at the model's own speed, 26 s, after it. Cosmos writes per answer fell from 1,306 (chat model) and 2,605 (agent) to 57, and estimated RU from about 43,000 to 50,000 to about 410. There is no setting; deployments with Redis are unchanged.
-    *   (Ref: `functions_stream_replay_writer.py`, `route_backend_chats.py`, `app_settings_cache.py`, `scripts/benchmark_stream_replay.py`, `test_chat_stream_replay_batching.py`, `STREAM_REPLAY_BATCHED_COSMOS_SAVES_FIX.md`)
-
-### **(v1.0.102)**
+### **(v1.0.185)**
 
 #### Bug Fixes
 
-*   **An Agent Gets One More Round After A Call It Could Have Corrected**
-    *   In run 19 (AGT-02), an agent named a Yamcs parameter in words. The refusal listed the qualified names, including the one it needed, but the agent answered without calling again, so the value was never read.
-    *   Now, when the results of the agent's last round of calls include a call refused for its arguments and the agent replies without another call, the reply is held. The agent is given the typed finding `argument_refusal_not_acted_on` with the refused call, its arguments and the correction the action gave, and continues the same thread. Whatever it writes next stands, whether it calls again or writes the same reply.
-    *   Given at most once per agent turn, also across a form. A streamed reply that is held is never shown. A reply after a call that was not refused is delivered as before.
-    *   Applies to classic chat agents, orchestration agent steps and delegated agents. It is recorded in the turn ledger, in telemetry (codes and counts only) and in the chat message's `agent_runtime` metadata.
-    *   (Ref: `functions_agent_refusal_round.py`, `functions_action_credential_continuation.py`, `agent_delegation_runtime.py`, `AGENT_ARGUMENT_REFUSAL_ROUND_FIX.md`, `test_agent_argument_refusal_round.py`)
+*   **Config No Longer Imports `glob` and `ffmpeg` For Other Modules**
+    *   `config.py` imported `glob` and `ffmpeg` (as `ffmpeg_py`) without using them. Only `functions_documents.py` used them, through `from config import *`, to split audio into WAV segments. CodeQL reported both as unused imports on the Development to Staging pull request, after 1.0.181 changed `config.py`.
+    *   `functions_documents.py` now imports both directly, and `config.py` drops them. `config.py` still runs `ffmpeg_bin.init()` at import, so the bundled ffmpeg binaries are set up as before.
+    *   (Ref: `config.py`, `functions_documents.py`, `test_audio_ffmpeg_fallback.py`, `test_document_chunk_bookkeeping.py`, `CONFIG_UNUSED_GLOB_FFMPEG_IMPORTS_FIX.md`)
 
-*   **Actions Say What Is Valid When They Refuse A Call's Arguments**
-    *   One shared shape for a call an action refused because of its arguments: `error_type: invalid_argument`, the argument, the check's code, and what is valid (allowed values, qualified names, the expected format or the tool's input schema), taken from the action's own configuration and checks.
-    *   Yamcs uses it with the same answer as before. Databricks, Snowflake, Tableau, MCP and SQL query now answer the argument checks they already made in this shape, before any outside call, instead of `error_type: validation` (or, for SQL query, a raised error).
-    *   (Ref: `functions_argument_refusal.py`, `databricks_plugin.py`, `snowflake_plugin.py`, `tableau_plugin.py`, `mcp_plugin.py`, `sql_query_plugin.py`, `yamcs_plugin.py`, `test_action_argument_refusals.py`)
-
-### **(v1.0.101)**
+### **(v1.0.184)**
 
 #### Bug Fixes
 
-*   **Web Search Uses The User's Own Date**
-    *   Web searches, Source Review, Deep Research planning and the research ledger now state the current date and time in the user's own time zone, with UTC beside it. Before, they gave the UTC date only.
-    *   Example: at 01:03 UTC on 8 December, a user in Chicago is still on 7 December, so "tomorrow" is 8 December. Before this fix, they were told "tomorrow, December 9".
-    *   Without a valid time zone in the request, the dates are UTC, and the prompt says the user's own date may differ.
-    *   Classic chat, orchestration steps and workflow URL Access all pass the request's zone.
-    *   (Ref: `functions_source_review.py`, `route_backend_chats.py`, `functions_orchestration_adapters.py`, `functions_workflow_runner.py`, `CLASSIC_WEB_SEARCH_LOCAL_DATES_AND_COVERAGE_FIX.md`, `test_web_search_local_dates_and_coverage.py`)
-*   **Classic Chat Searches Again When Its Sources Do Not Answer The Question**
-    *   After a normal web search, one check asks whether the results answer the question. If they do not, classic chat makes one targeted follow-up search.
-    *   If the follow-up search also does not answer it, the model writing the reply is told, as a typed fact, what no source states and which searches were made, so it can say so plainly.
-    *   Deep Research and orchestration keep their own checks.
-    *   (Ref: `functions_web_search_coverage.py`, `route_backend_chats.py`, `CLASSIC_WEB_SEARCH_LOCAL_DATES_AND_COVERAGE_FIX.md`)
+*   **Test Selection Follows the Server Code That Node Probes Read**
+    *   Pull requests into Development run only the tests a change can affect. A test that runs a Node probe from `functional_tests/test_support` was linked only to what its own Python text named, never to the server modules the probe reads. So #2192 changed the plan schema's constants without running the hand-off client test that reads them, and the failure first showed on the Development to Staging pull request.
+    *   The selector now reads a probe a test names, and any probe that probe names, as part of the test. The test is selected when a module the probe reads changes a name the probe uses. Replayed on #2192's changes, it adds that one test and drops none.
+    *   (Ref: `select_tests.py`, `test_functional_suite_ci_runner.py`, `FUNCTIONAL_TEST_SELECTION_NODE_PROBES_FIX.md`)
 
-### **(v1.0.100)**
+### **(v1.0.183)**
 
 #### Bug Fixes
 
-*   **A Request Can Name A Selected File By What It Is**
-    *   In run 19 a user with 16 files selected asked for "the structure from the reference briefing" (FEMA-08). The briefing was `fc1-ics-201.pdf`, but the request resolver and the planner saw each selected file by its name only, so the planner's "which item did you mean" question offered only the earlier report.
-    *   The resolver and the planner now see each selected file's own stored title and abstract, from the document's record. No extra model call is made. A file without them is shown by its name, as before.
-    *   In a large selection, descriptions and then titles are left out of the last files first, before any table structure, so the planning context stays within its limit.
-    *   A "which item did you mean" question offers the selected files the planner names as choices, beside the items from the conversation. The server writes those choices from the files' records, labelled with their titles. A question that names files but not the field to put them in goes back to the planner with a typed reason.
-    *   (Ref: `functions_orchestration_source_context.py`, `functions_mixed_source_orchestration.py`, `functions_orchestration_planner.py`, `functions_orchestration_context.py`, `test_orchestration_selected_source_titles.py`, `ORCHESTRATION_SELECTED_SOURCE_TITLES_FIX.md`)
+*   **The Workflow Hand-off Client Test Reads The Failure Vocabulary Where It Now Lives**
+    *   On the Development to Staging pull request, `test_v2_orchestration_workflow_handoff_client.py` failed: its probe could not read `LEGACY_PLAN_CODE` from `functions_orchestration_schema.py`. The probe reads server constants from the Python source, and from 1.0.181 the schema module binds that name from `functions_orchestration_failures.py`, which the probe's reader does not follow.
+    *   The probe now reads `LEGACY_PLAN_CODE` and `LEGACY_PLAN_MESSAGE` from `functions_orchestration_failures.py`, where they are defined. No application code changed.
+    *   (Ref: `workflow_handoff_client_probe.mjs`, `test_v2_orchestration_workflow_handoff_client.py`, `WORKFLOW_HANDOFF_CLIENT_PROBE_FAILURE_VOCABULARY_FIX.md`)
 
-### **(v1.0.99)**
+### **(v1.0.182)**
 
 #### Bug Fixes
 
-*   **A Planner Is Shown the Step It Wrote as a String**
-    *   When a plan step is not an object, the correction sent back to the planner now includes the value it wrote in that place, up to 600 characters (it says so when the value was cut), and the shape a step needs: an object with `step_id` and `capability_id`, and the kind of each field.
-    *   Before, the planner was told only the kind of value and its length. In a test run it wrote the same string step again, and planning stopped at its second attempt.
-    *   The value goes only to the planner that wrote it and is never logged.
-    *   (Ref: `functions_orchestration_schema.py`, `step_value_feedback`, `PLANNER_STEP_SHAPE_CORRECTION_FIX.md`, `test_orchestration_planner_step_shape_value.py`)
+*   **Classic Public Workspace Visibility Saves Again After an Upgrade**
+    *   In the classic **Public Directory**, choosing which public workspaces chat uses could silently not save. The directory sent back every stored setting with each change, and the settings route refuses the whole update when one value fails its check. After an upgrade, a Latest Features link hidden on an earlier version is such a value. The eye icons changed but nothing was saved, so chat kept the old choice (issue #1803).
+    *   The directory now saves only its own visibility map and saved lists. **All Visible**, **All Hidden**, loading a list and **Chat with All** each save once, and **Chat with All** opens chat only after the save. A failed save shows an error and the page goes back to what is stored.
+    *   With nothing chosen yet, classic chat uses every public workspace. The directory now shows that, and the first change saves the choice for all of them. Opening chat from a public workspace's documents no longer replaces that default with a choice of one workspace.
+    *   Users who were already narrowed to one workspace keep that choice until they change it; **All Visible** now saves.
+    *   (Ref: `public_directory.js`, `route_frontend_chats.py`, `functions_public_workspaces.py`, `test_public_directory_visibility_save.py`, `CLASSIC_PUBLIC_DIRECTORY_VISIBILITY_SAVE_FIX.md`)
 
-#### User Interface Enhancements
-
-*   **A Failed Planning Shows Its Error Code**
-    *   In V2, the alert under a question whose planning failed keeps its plain sentence and adds a small line with the error's code and rule, for example "Error code: plan_structure_invalid (step_shape_invalid)". Retry is unchanged.
-    *   (Ref: `functions_orchestration_planning.py`, `chatRetryAttempts.ts`, `MessageList.tsx`, `orchestrationController.ts`, `test_orchestration_planning_failure_detail_logic.ts`)
-
-### **(v1.0.98)**
+### **(v1.0.181)**
 
 #### Bug Fixes
 
-*   **A Document Search Step That Met A Rate Limit Runs Again Without Confirmation**
-    *   In run 19 an orchestration step that ran a Document Search action got an HTTP 429 (FAA-11). Recovery waited for the person to confirm the step, because Document Search was not on the list of action types that only read. So the turn had no answer.
-    *   All four Document Search functions were read: search, chunk retrieval, the accessibility report and the summary. Each only reads. The accessibility report can also rebuild a missing Excel inventory cache from the workbook itself.
-    *   Document Search, under every type name the app already accepts for it, is now on that list. A failed step of it runs again as a Yamcs step does.
-    *   A test fails if the plugin ever gains a function, until that function has been read.
-    *   (Ref: `functions_action_manifest.py`, `document_search_plugin.py`, `test_run19_provider_throttling.py`, `PROVIDER_THROTTLING_AND_YAMCS_QUALIFIED_NAMES_FIX.md`)
-*   **Classic Chat Waits Out A Rate Limit Once Before Giving Up**
-    *   In run 19 the model deployment was over its quota for about seven minutes (WEB-01). Classic chat retried for only a few seconds, as the SDK does, so it saved no reply.
-    *   When the provider says to come back later, classic chat now waits once and then makes the request again. The wait is the provider's Retry-After, or a minute for a rate limit that gives none. Orchestration already waited this way.
-    *   During the wait the page shows "The model service asked to wait; trying again in N seconds." The stream's keep-alive holds the connection. Cancelling ends the wait.
-    *   The rate-limit message is shown only if the second request also fails.
-    *   A rate limit on a message with images no longer makes classic chat drop the images and retry.
-    *   (Ref: `route_backend_chats.py`, `functions_orchestration_model_failures.py`, `test_run19_provider_throttling.py`)
-*   **Yamcs Functions Say Up Front That Parameter Names Must Be Qualified**
-    *   In run 19 a Yamcs refusal listed the qualified name the agent needed, and the agent still answered without calling again (AGT-02).
-    *   `get_parameter_values`, `describe_parameter` and `list_parameter_history` now say in their own descriptions that a parameter is named by its qualified name, never in words, and that `list_parameters` returns those names. Each function's name argument says the same.
-    *   The refusal now says to make the call again with the qualified names. The plugin does not guess or match names, and agent configurations are unchanged.
-    *   (Ref: `yamcs_plugin.py`, `test_run19_provider_throttling.py`)
+*   **CI and CodeQL Findings From The Development To Staging Merge**
+    *   The chat error sanitization test expected the stream failure message as a two-way choice. From 1.0.162 a model provider outage that outlasted the wait is stated by one of the provider-condition policy's fixed sentences, so the test now expects that third branch. A new check gives the policy failures that carry raw text and confirms that none of it reaches the message.
+    *   The step failure vocabulary (`build_failure`, `failure_is_transient`, `transient_retry_wait_seconds`, the failure messages and codes) moved from `functions_orchestration_schema.py` into a new `functions_orchestration_failures.py`, which imports no orchestration module. The provider-condition policy, the model-failure helpers and the answer check no longer sit in the application's large import cycle. The schema module still binds every moved name, so its readers are unchanged.
+    *   The shared execution-check scope moved from the result store into a new `functions_execution_check_scope.py`, so the orchestration results module no longer imports the store.
+    *   `config.py` no longer imports `jwt` and `pandas`. The three modules that used them through `from config import *` import them directly.
+    *   The generated Unicode table test page is no longer committed. Its generator writes the cases as JSON, which a case with double quotes had broken. The page is still written beside its generator and `.gitignore` lists it.
+    *   Test tripwires record each use and raise `AttributeError` from `__getattr__`, so a swallowed lookup still fails the test. Unused imports and locals are removed, and a test file is closed after reading.
+    *   One cycle alert is left: the import of `agent_delegation_runtime` in `route_backend_chats.py` is the same alert Staging already has, renumbered when the line gained a name.
+    *   (Ref: `functions_orchestration_failures.py`, `functions_execution_check_scope.py`, `functions_orchestration_schema.py`, `functions_provider_conditions.py`, `functions_orchestration_model_failures.py`, `functions_workflow_result_store.py`, `functions_orchestration_results.py`, `config.py`, `test_chat_error_response_sanitization.py`, `test_orchestration_failure_vocabulary_leaf.py`, `test_unicode_table_conversion.py`, `cosmos_response_boundaries.json`, `DEVELOPMENT_TO_STAGING_1_0_181_CI_AND_CODEQL_FIX.md`)
 
-### **(v1.0.97)**
+### **(v1.0.180)**
 
 #### Bug Fixes
 
-*   **An Answer Is Given The Saved Workflow It States**
-    *   In run 19 (FAA-10) the user asked for a repeatable daily briefing while a saved workflow already did that. The planner was told to say so in the answer, so it planned one answer step with no inputs. That step was given nothing of the workflow and wrote that its inputs did not establish that the workflow existed. The selected files were not read.
-    *   A compose step now names the saved workflows it states in a new `workflows` argument, by their catalog handles. The planner sees that argument only when its workflows catalog lists one, so other requests plan exactly as before.
-    *   When the step runs, each named workflow is read as it is saved now. The answer is given its name, schedule, whether it is turned on, and its tasks' names and instructions, with no ids. The answer check reads the same values as a source.
-    *   The plan check refuses a handle the catalog did not offer (`compose_workflow_unknown`). It also refuses a step whose knowledge basis is general knowledge, under which a stated source needs no support (`compose_workflows_general_knowledge`). Both go back to the planner to correct.
-    *   When a saved workflow already does what the user asks and they have not said which they want, the planner now asks: use that workflow, or create a new one. Either way, a recurring request still gets its preview of the current period.
-    *   A compose step that names no saved workflow keeps the checkpoint fingerprint an earlier version saved, so a run waiting across the upgrade still resumes.
-    *   (Ref: `functions_orchestration_registry.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_composition.py`, `functions_orchestration_checkpoints.py`, `ORCHESTRATION_EXISTING_WORKFLOW_ANSWER_FIX.md`, `test_orchestration_existing_workflow_answer.py`)
+*   **Native Inspection Answers Show Their Findings, Not Every Raw Record**
+    *   In the 22nd orchestration test run, answers to slide-deck, workbook and PDF inspections ended with every inspected fact as a table row whose value was raw JSON. A slide-deck answer was 149,217 characters for a 2,945-character explanation.
+    *   The answer now names the facts it relies on (at most 40). After it, the server writes a summary per file (records reviewed, coverage, facts by state) and a table of only those facts, with values written by type instead of JSON. The same slide-deck answer is about 5,000 characters.
+    *   Every inspected record is kept with the answer as its `native_evidence` records, with exact values that hash back to the source facts. It is data, not a file. When a user asks for the evidence as a CSV, the plan exports it through a normal render step, in the same turn or a later one.
+    *   A check saved mid-run under the earlier answer format has its answer written again from the same inputs, without reading the sources again.
+    *   (Ref: `functions_native_audit.py`, `functions_orchestration_composition.py`, `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_executor.py`, `functions_orchestration_registry.py`, `test_native_audit_evidence_records.py`, `NATIVE_INSPECTION_EVIDENCE_FIX.md`)
 
-### **(v1.0.96)**
+### **(v1.0.179)**
 
 #### Bug Fixes
 
-*   **Gathering Again After a Held Answer Now Has to Gather Something New**
-    *   When an answer says that what was gathered leaves a gap, the attempt holds that answer and the planner is asked once for a plan that gathers more. That plan is now accepted only if it runs a gather step the attempt did not already complete: a search, a page fetch, a document read or another gather capability with different arguments or inputs. A completed step written again under a new step ID does not count.
-    *   A plan that only writes the answer again does not run. The held answer is delivered as it stands, from its saved check, with no further model call.
-    *   In test run 19, 11 of 13 revisions after a held answer gathered nothing new, and 10 of the 13 answers stated the same gap again, 3 to 24 minutes later.
-    *   The planner is told the rule before it writes. A plan that gathers nothing new is saved on the attempt as not accepted, with rule `no_new_gather_step`, and the turn's record and log say so.
-    *   (Ref: `functions_orchestration_plan_successor.py`, `route_backend_orchestration.py`, `ORCHESTRATION_GATHER_AGAIN_NEW_GATHER_FIX.md`, `test_orchestration_gather_again_new_gather.py`)
+*   **A Workflow's Schedule Is Asked Once, With Choices Every Schedule Supports**
+    *   In run 22 the planner wrote the schedule question for a proposed workflow as free text, offered a choice no workflow schedule can express ("first business day"), then asked a second form.
+    *   The planner now asks with the typed reason `workflow_schedule` and the trigger fields the user already gave. The server writes the fields from the trigger schema: how often, then only what that choice needs (days of the week, day of the month, a time picker, or an interval within the administrator's minimum). Fields that apply to one choice carry a typed `applies_when` hint, and the V2 card shows them only then.
+    *   The answer becomes the trigger, checked with the same rules as every proposed trigger; a refused answer is a field error on the same card. The question is asked once a turn, and a plan whose trigger isn't the answered one is refused (`schedule_answer_mismatch`).
+    *   (Ref: `functions_orchestration_workflow_schedule.py`, `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `elicitationAnswers.ts`, `ElicitationCard.tsx`, `WORKFLOW_PROPOSAL_FOLLOW_UPS.md`, `test_workflow_schedule_question.py`, `test_v2_workflow_schedule_question.py`)
 
-*   **The Gather-Again Decision Is Recorded With Its Reason**
-    *   Every answer whose check says it states a gap now records `gather_again: held` or `gather_again: delivered` on its check report.
-    *   A delivered one names the condition that was not met: `setting_off`, `not_followed`, `not_first_attempt`, `no_rounds`, `acting_step` or `no_gather_step`. Before, all of these were recorded as `attempt_not_admitted`. Most answers in run 19 that were not held came from plans whose only reads were analyses, which now shows as `no_gather_step`.
-    *   The turn's record carries the same reason.
-    *   (Ref: `functions_orchestration_progress.py`, `functions_orchestration_executor.py`, `functions_orchestration_composition.py`, `ORCHESTRATION_GATHER_AGAIN.md`)
+*   **A Plan That Proposes a Workflow Always Answers**
+    *   A plan with only a `workflow_propose` step left the turn with no reply, because the proposal card is shown after the answer (run 22).
+    *   While planning, such a plan is refused with `workflow_proposal_answer_required`, and the refusal goes back to the planner. Saved plans revalidate unchanged.
+    *   (Ref: `functions_orchestration_deliverables.py`, `functions_orchestration_planner.py`, `test_workflow_proposal_answer_required.py`)
 
-*   **A Web Page About Something Else No Longer Supports a Claim About the User's Own Subject**
-    *   The answer check now tells apart evidence from the public web (web search, URL fetch and Deep Research results), by the capability that produced it.
-    *   For each claim such a page supports or contradicts, the check asks whether the page says it about the place, organization, person, event or thing the claim names, or which other evidence links the two.
-    *   A page about something else, with nothing linking it to the claim's subject, no longer supports the claim. The claim is reported as unsupported, and when the answer is written again, the answer step is told which pages were about something else.
-    *   In run 19 a forecast page for a town was taken as the forecast for an exercise area that only the user's documents located.
-    *   Answers with no web evidence are checked exactly as before. Checks saved by earlier versions are not reused.
-    *   (Ref: `functions_claim_check.py`, `functions_task_completeness.py`, `functions_answer_gathering.py`, `functions_orchestration_registry.py`, `ORCHESTRATION_CLAIM_CHECK.md`)
+*   **A Follow-Up Replaces an Open Workflow Proposal**
+    *   In run 22 a follow-up turn made a second proposal while the first was still open, and accepting both saved two workflows.
+    *   The planner now gets this conversation's latest proposals and their states. While one is open or accepted, a new proposal must say how it relates: `{"kind": "replaces", "proposal": <handle>}` for an open one, or `{"kind": "new"}`.
+    *   A ready proposal that replaces one marks it **Replaced**: its card offers nothing, and accept and deny answer 409 `proposal_replaced`. A proposal the user already decided is never replaced. Revising an accepted workflow is left to the workflow editor.
+    *   (Ref: `functions_orchestration_workflow_proposals.py`, `functions_orchestration_workflows.py`, `functions_orchestration_registry.py`, `functions_orchestration_workflow_context.py`, `WorkflowProposalCard.tsx`, `workflowProposals.ts`, `test_workflow_proposal_follow_ups.py`)
 
-### **(v1.0.95)**
+### **(v1.0.178)**
 
 #### Bug Fixes
 
-*   **Calculations No Longer Stall on a Rule They Already Declared**
-    *   When a calculation's program had already declared a missing business rule and was returned for a different problem (for example, overlapping exchange-rate date ranges), the step could state the same rule again until it failed. Each refusal now includes the problem the last program was returned for: its category, check and details.
-    *   An overlapping date-range finding now names the colliding rows: their key values, start and end dates, and row positions, for up to five pairs. It also says how many pairs it left out. Before, it gave counts only.
-    *   When a calculation is retried after ending this way, the retry starts from the last program and the problem it was returned for, instead of the repeated rule statement.
-    *   (Ref: `functions_orchestration_native_results.py`, `functions_tabular_relational.py`, `RUN19_CALCULATION_AUTHOR_DECLARED_RULE_LOOP_FIX.md`, `test_orchestration_run19_calculation_author.py`)
+*   **A Plan May Ask More Than One Agent**
+    *   In test run 22, a request to have two named agents each review a plan, then compare their reviews, got no review. A plan could hold only one agent step (`agent_invoke` had its own `max_per_plan: 1`), so the planner planned none and answered with an explanation of the limit.
+    *   Agent steps are now bounded only by the plan's step limit (**Maximum steps in a plan**, default 8, at most 30). The planner is shown no agent limit, and the two-reviewer plan validates.
+    *   Each agent kernel build is now logged as `[AGENT_DELEGATION] Agent kernel built.` with `build_seconds`, `core_plugin_seconds`, the construction profile, the plugin count and the delegation depth. It has no names or ids. Run 22's own records put the agent load at a median of 1.0 s (at most 3.3 s), against agent steps of tens of seconds. That record decides whether caching a loaded agent is worth it.
+    *   (Ref: `functions_orchestration_registry.py`, `agent_delegation_runtime.py`, `test_orchestration_agent_steps_bounded_by_plan_limit.py`, planner golden fixtures, `AGENT_STEPS_BOUNDED_BY_PLAN_LIMIT_FIX.md`)
+
+### **(v1.0.177)**
+
+#### Bug Fixes
+
+*   **Results Kept From Earlier Turns Count As Sources In Every Plan Rule**
+    *   "Export the summary and the underlying exceptions" got no answer. Every plan was refused with `tabular_requirement_sources_invalid` because the tabular requirement rules looked only at the plan's own steps, so the table an earlier turn had already calculated did not count. The correction told the planner to read the table, which it believed it had done, and it returned the same plan.
+    *   One reading of where a step's inputs come from now covers the plan's own steps and the results earlier turns kept. Every tabular requirement rule reads it (sources, complete records, calculation, calculation answer, overview), as do the server's requirement narrowing and the source coverage note. An earlier calculation's records, lineage and coverage, an earlier preparation and earlier complete records count exactly where the run time already accepts them. A composed earlier answer is still its text, not the tables behind it.
+    *   A refusal now lists, for each named document, the earlier results that hold it. An edited plan is checked with the same facts about earlier results as a planned one. No plan that was accepted before is refused.
+    *   On the case's saved turns, every plan that fits the logged refusal (counts 1/1/0/1) is now accepted, except one that reads only the earlier composed answer, whose correction names the calculation results to bind.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `functions_orchestration_services.py`, `functions_orchestration_plan_editing.py`, `route_backend_orchestration.py`, `test_orchestration_earlier_result_sources.py`, `EARLIER_RESULTS_AS_SOURCES_FIX.md`)
+
+### **(v1.0.176)**
+
+#### Bug Fixes
+
+*   **A Retry Keeps the Calculation, and Long Rule Text Reaches Its Author**
+    *   In run 22 (TRE-10), after a calculation failed, the planner's revision dropped the calculation step and lowered the answer to an overview of the prepared rows, so the figures were the composing model's own. A plan that follows a failed attempt must now still require a calculation for every document the approved plan did. Otherwise it is refused `calculation_requirement_dropped`, and the planner is told which documents (`calculation_required_for`) before it writes. A calculation that keeps failing ends the turn failed at the round limit.
+    *   In the next turn, nine files wrote their rule in one cell of 535 to 814 characters. The preparation listed only values of 120 characters or fewer, so the calculation's author saw "1 value too long to list" and declared every classification undefined. Longer values are now listed apart (`long_text_values`), within the same count and table budget. They are the first to give way to the preparation's size limit, so a preparation that fit before keeps everything it had.
+    *   On TRE-10's real files, turn 2's preparation now carries all ten rules at 92,365 of 98,304 bytes (86,126 before), with nothing withdrawn. Turn 1's revision is refused on its saved plan.
+    *   (Ref: `functions_orchestration_plan_successor.py`, `functions_orchestration_planner.py`, `functions_tabular_merge.py`, `test_orchestration_run22_retry_keeps_calculation.py`, `MULTI_FILE_TABULAR_CALCULATIONS.md`, `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`)

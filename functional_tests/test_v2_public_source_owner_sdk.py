@@ -168,7 +168,8 @@ def test_workflow_context_owner_reads_plain_partitioned_query_rows(monkeypatch):
         setattr(config, f"cosmos_{name}_container", container)
     monkeypatch.setitem(sys.modules, "config", config)
     owner = _source_owner("functions_orchestration_workflow_context.py", {
-        "_AGENT_FIELDS", "WORKFLOW_SCAN_LIMIT", "_read_personal_agents", "_read_global_agents",
+        "_AGENT_FIELDS", "WORKFLOW_SCAN_LIMIT", "WORKFLOW_CATALOG_COLUMNS", "WORKFLOW_CATALOG_QUERY",
+        "_read_personal_agents", "_read_global_agents",
         "_read_workflows", "_read_wait_workflows",
     }, {})
     personal = owner["_read_personal_agents"]("reader")

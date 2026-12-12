@@ -224,6 +224,8 @@ tying up worker capacity:
 | Disconnected Stream Grace Period | How long an in-flight stream continues after browser disconnect to allow `/reattach` before auto-cancelling (`0` cancels immediately; 0 to 300 seconds). | 60 seconds | `stream_disconnect_grace_seconds` |
 | Model Call Max Retries | Automatic SDK retry attempts per model call on transient connection or rate-limit errors (0 to 3 retries). | 1 retry | `model_call_max_retries` |
 
+After the SDK's own retries, every outside call (model requests, agents' model requests and web searches) waits out a request limit or an outage by one rule: the wait the provider asks for, or a minute for a limit, for up to three minutes per call site. A turn's web searches share one three-minute budget. When a call still fails, the reply states the cause, for example that the service is busy, instead of a generic error.
+
 ## Cosmos {#cosmos}
 
 ### DAI Metrics {#document-access-index-section}

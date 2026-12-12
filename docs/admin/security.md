@@ -211,6 +211,8 @@ before you delete it.
 
 ## Content Screening {#content-screening}
 
+> **Withheld from 1.0:** Content Screening is not part of the 1.0 release and does nothing in it. Upgrading to 1.0 released every document held for screening and emptied screening's data, and content review is not available. This section describes the capability for when it returns.
+
 {% include media.html id="slide-safety-and-screening" %}
 
 This illustration combines distinct, optional controls. Configure the

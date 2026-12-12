@@ -2,7 +2,8 @@
 # test_public_document_publication.py
 """
 Functional tests for immutable-target public workspace generated-artifact decisions.
-Version: 0.261.230
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.134
 Decision link opens the V2 public workspace route: 0.261.148
 A pending artifact is visible only to the hosting workspace's managers; a reader's review or cancel
@@ -24,6 +25,11 @@ from the destination's own screening state, and the read projector's inline
 collaboration actions. The shared engine's own internals are exhaustively
 covered by the group publication suite and are not re-tested here.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from copy import deepcopy
 import hashlib

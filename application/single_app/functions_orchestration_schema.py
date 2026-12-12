@@ -33,16 +33,18 @@ Two contracts live here:
     render through the very same card. Our own paging lives in a sibling ``ui_hints``
     field rather than inside the schema, which keeps the schema itself MCP-clean.
 
-Version: 0.261.437
+Version: 1.0.179
 Missing signed-in session reported as its own step failure in: 0.261.209
 Microsoft 365 step failures, with their sources, added in: 0.261.238
 Microsoft 365 approval stops carry their pending approval id in: 0.261.304
 Typed multi-file computation and document read purposes added in: 0.261.437
+Question fields with a time format, numeric bounds and an applies_when condition added in: 1.0.179
 """
 
 import hashlib
 import json
 import math
+import re
 import uuid
 from copy import deepcopy
 
@@ -52,12 +54,12 @@ from jsonschema.exceptions import SchemaError
 from openai import APIConnectionError, APITimeoutError
 from elicitation_choices import normalize_choice_hint, choice_answer_errors
 
-from blob_container_readiness import STORAGE_FAILURE_CODE, STORAGE_FAILURE_MESSAGE
 from agent_execution_context import AgentDelegationTimeout
-from functions_m365_operations import M365_SOURCES
+import functions_orchestration_failures as orchestration_failures
 from functions_model_catalog import ModelCatalogError
 from functions_document_analysis_results import AnalysisOptionsError, normalize_analysis_options
 from functions_action_manifest import is_document_search_action
+from functions_native_audit import NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_KIND, NATIVE_EVIDENCE_OUTPUT
 from functions_web_iq import WebIQError, get_web_search_provider, resolve_web_iq_types
 from functions_schema_diagnostics import schema_error_location
 # The approval modes and states are defined with the rest of the approval record in
@@ -117,12 +119,9 @@ ORCHESTRATION_ELICITATION_CONTRACT_VERSION = 2
 PLAN_ARGUMENT_REPORTED_NAMES = 32
 
 # Shown wherever a saved plan from the removed legacy contract is opened, rerun, edited,
-# restored or continued. One stable sentence, so every surface says the same thing.
-LEGACY_PLAN_MESSAGE = (
-    "This plan was created by an earlier orchestration version and can't be opened or "
-    "rerun. Start a new request."
-)
-LEGACY_PLAN_CODE = 'legacy_plan'
+# restored or continued. Defined with the failure vocabulary (from 1.0.181).
+LEGACY_PLAN_MESSAGE = orchestration_failures.LEGACY_PLAN_MESSAGE
+LEGACY_PLAN_CODE = orchestration_failures.LEGACY_PLAN_CODE
 
 # Plan lifecycle.
 PLAN_STATUS_DRAFT = 'draft'
@@ -198,6 +197,9 @@ ELICITATION_ACTIONS = (
 ELICITATION_PRIMITIVE_TYPES = ('string', 'number', 'integer', 'boolean')
 ELICITATION_MAX_PROPERTIES = 12
 ELICITATION_MAX_ENUM_VALUES = 40
+# String formats a question field may declare (from 1.0.179): a time of day as HH:MM.
+ELICITATION_STRING_FORMATS = ('time',)
+ELICITATION_TIME_PATTERN = re.compile(r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
 ELICITATION_MAX_ARRAY_ITEMS = 100
 
 # Hard ceilings, independent of the administrator's own limits. These bound what the
@@ -346,7 +348,7 @@ def plan_argument_feedback(raw_steps):
     return {'steps': reported} if reported else None
 
 
-def _narrow_tabular_requirement(step, steps):
+def _narrow_tabular_requirement(step, steps, result_producers=None, result_documents=None):
     """Leave out of a compose step's tabular requirement the documents nothing feeding it reads.
 
     The one valid reading of such a requirement: a step cannot use complete rows of a
@@ -354,6 +356,11 @@ def _narrow_tabular_requirement(step, steps):
     one test run. Nothing is changed when every named document is read, when none is (the
     validator says so), or when a search step upstream reads the selected sources by
     default, which this pass cannot name. Returns whether the requirement was narrowed.
+
+    What feeds the step is read with ``step_input_sources`` (from 1.0.171): a document an
+    earlier result bound to it was made from is read, and is kept. Before, the plan's own
+    steps alone were counted, so a requirement naming a table only an earlier calculation
+    held was cut or removed.
     """
     arguments = step.get('arguments')
     requirement = arguments.get('tabular_requirement') if type(arguments) is dict else None
@@ -365,27 +372,24 @@ def _narrow_tabular_requirement(step, steps):
             item['step_id']: item for item in steps
             if isinstance(item.get('step_id'), str) and item.get('enabled', True)
         }
-        upstream = _tabular_upstream_producers(step, steps_by_id)
+        upstream = _distinct_sources(step_input_sources(
+            step, steps_by_id, result_producers=result_producers, result_documents=result_documents,
+        ))
         if any(
-            producer.get('capability_id') == 'document_search' and not plan_document_ids({'steps': [producer]})
-            for producer, _output in upstream
+            source['origin'] == 'plan_step' and source.get('capability_id') == CAPABILITY_DOCUMENT_SEARCH
+            and not source['document_ids']
+            for source in upstream
         ):
             return False
-        read = {
-            document_id for producer, _output in upstream
-            for document_id in plan_document_ids({'steps': [producer]})
-        }
+        read = {document_id for source in upstream for document_id in _tabular_source_documents(source)}
     except Exception:
         # A proposal this pass cannot walk is reported by validation, not guessed around.
         return False
     kept = [document_id for document_id in named if document_id in read]
-    reads_an_earlier_result = any(
-        isinstance(named_input, dict) and isinstance(named_input.get('binding'), dict)
-        and isinstance(named_input['binding'].get('existing_result'), str)
-        for named_input in (step.get('inputs') or {}).values()
-    ) if isinstance(step.get('inputs'), dict) else False
-    if not kept and (upstream or reads_an_earlier_result) and all(
-        producer.get('capability_id') == CAPABILITY_COMPOSE for producer, _output in upstream
+    if not kept and upstream and all(
+        (source['origin'] == 'plan_step' and source.get('capability_id') == CAPABILITY_COMPOSE)
+        or (source['origin'] == 'earlier_result' and not _tabular_source_documents(source))
+        for source in upstream
     ):
         # Every input is a composed result: this step reads no table, so it has nothing
         # to declare about tables.
@@ -396,8 +400,7 @@ def _narrow_tabular_requirement(step, steps):
     requirement['document_ids'] = kept
     return True
 
-
-def derive_plan_defaults(raw):
+def derive_plan_defaults(raw, *, result_producers=None, result_documents=None):
     """Fill what the server can determine from a new proposal, before it is validated.
 
     Three things a planner used to be rejected for, each with exactly one valid value:
@@ -409,7 +412,9 @@ def derive_plan_defaults(raw):
       output that no step reads, that output is the answer;
     - a compose step's tabular requirement names only documents a step feeding it reads (from
       0.261.514). A document it named and no such step reads is left out; a selected source
-      the plan does not read is told to the planner by the selected-source check, once.
+      the plan does not read is told to the planner by the selected-source check, once. The
+      earlier results the turn holds (``result_producers``, ``result_documents``) count as
+      read, as in every plan rule (from 1.0.171).
 
     Returns the plan and the names of the derivations applied. Stored plans are not passed here.
     """
@@ -423,6 +428,15 @@ def derive_plan_defaults(raw):
         if step.get('outputs') is None:
             step['outputs'] = [{'name': 'answer', 'kind': 'markdown-v1'}]
             derived.append('compose_outputs')
+        for output in step['outputs'] if type(step['outputs']) is list else ():
+            if (
+                type(output) is dict and output.get('name') == NATIVE_EVIDENCE_OUTPUT
+                and output.get('kind') == NATIVE_EVIDENCE_KIND and 'columns' not in output
+            ):
+                # The evidence records' columns are the server's; declared without them, they are
+                # filled in (from 1.0.180).
+                output['columns'] = deepcopy(list(NATIVE_EVIDENCE_COLUMNS))
+                derived.append('native_evidence_columns')
         arguments = step.get('arguments')
         if (
             type(arguments) is dict and type(arguments.get('tabular_requirement')) is dict
@@ -431,7 +445,7 @@ def derive_plan_defaults(raw):
         ):
             del arguments['response_policy']
             derived.append('complete_tabular_policy')
-        if _narrow_tabular_requirement(step, steps):
+        if _narrow_tabular_requirement(step, steps, result_producers, result_documents):
             derived.append('tabular_requirement_sources')
     if plan.get('final_response') in (None, {}):
         consumed = set()
@@ -978,6 +992,43 @@ def unavailable_gather_answer_plan(raw, *, retained, unavailable):
     return plan
 
 
+def _validate_native_evidence_output(raw, outputs):
+    """A compose step's native_evidence output has the server's kind and columns (from 1.0.180).
+
+    The step keeps those records when it reads a native inspection; a plan declares the output
+    only to export them. The step still declares the answer its model writes.
+    """
+    if type(outputs) is not list:
+        return
+    declared = [item for item in outputs if isinstance(item, dict) and item.get('name') == NATIVE_EVIDENCE_OUTPUT]
+    if not declared:
+        return
+    expected = [dict(column) for column in NATIVE_EVIDENCE_COLUMNS]
+    item = declared[0]
+    shape_ok = (
+        set(item) == {'name', 'kind', 'columns'} and item.get('kind') == NATIVE_EVIDENCE_KIND
+        and type(item.get('columns')) is list
+        and [
+            {'name': column.get('name'), 'value_type': column.get('value_type'), 'nullable': column.get('nullable', False)}
+            if isinstance(column, dict) else None
+            for column in item['columns']
+        ] == expected
+    )
+    if not shape_ok or len(outputs) < 2:
+        raise _step_contract_error(
+            'The native evidence output is declared with a shape the server does not make.', raw,
+            code='plan_outputs_invalid', rule='native_evidence_output_invalid',
+            feedback={
+                'correction': (
+                    f'Declare {NATIVE_EVIDENCE_OUTPUT} as {{"name":"{NATIVE_EVIDENCE_OUTPUT}","kind":'
+                    f'"{NATIVE_EVIDENCE_KIND}"}} with no columns, schema or profile; the server fills '
+                    'its columns. Declare it only beside the answer this step writes, on a step that '
+                    'reads a native document inspection, and only to export it with render_file.'
+                ),
+            },
+        )
+
+
 def _dependency_outputs(raw, capability, composition_profiles, arguments):
     required, optional = get_capability_result_outputs(capability, arguments)
     fixed = [{'name': name, 'kind': kind} for name, kind in required.items()]
@@ -1014,13 +1065,19 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
                                        code='plan_outputs_invalid', rule='fixed_output_missing')
         return deepcopy(outputs)
     supported = capability['result_output_kinds']
+    _validate_native_evidence_output(raw, outputs)
+    # The outputs the step's model writes: a declared native_evidence output is the server's.
+    written = [
+        output for output in outputs
+        if not (isinstance(output, dict) and output.get('name') == NATIVE_EVIDENCE_OUTPUT)
+    ]
     tabular_requirement = arguments.get('tabular_requirement') or {}
     if (
         tabular_requirement.get('mode') == 'overview'
         and type(outputs) is list
         and not all(
             isinstance(output, dict) and is_narrative_output(output)
-            for output in outputs
+            for output in written
         )
     ):
         raise _step_contract_error(
@@ -1104,7 +1161,7 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
                 raise PlanValidationError('The prepared-content profile is unavailable.')
     if (
         arguments.get('response_policy') == AVAILABLE_INFORMATION_POLICY
-        and not all(is_narrative_output(item) for item in outputs)
+        and not all(is_narrative_output(item) for item in written)
     ):
         # Coded, so the planner is told and can correct it. Uncoded, this refusal ended a
         # turn on its first planning call (three turns in the 30 November 2026 run).
@@ -1115,7 +1172,7 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
                 'response_policy': AVAILABLE_INFORMATION_POLICY,
                 'outputs_that_are_not_narrative': [
                     {'name': item.get('name'), 'kind': item.get('kind')}
-                    for item in outputs if not is_narrative_output(item)
+                    for item in written if not is_narrative_output(item)
                 ],
                 'correction': (
                     'A step with this response_policy may declare narrative outputs only. Remove the '
@@ -1625,7 +1682,16 @@ def validate_dependency_plan(
                 ) from exc
             capability = get_capability(raw.get('capability_id'), contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION)
             if capability is None or capability['id'] not in available or capability.get('runtime_unavailable_reason'):
-                raise PlanValidationError('A required capability is unknown or disabled.', code='capability_unavailable')
+                # What the step named and what this request offers, which the planner was
+                # shown. From 1.0.158 this refusal goes back to the planner, so it is told which
+                # step and which name.
+                raise PlanValidationError(
+                    'A required capability is unknown or disabled.', code='capability_unavailable',
+                    feedback={
+                        'step': raw.get('step_id'), 'capability_the_step_names': raw.get('capability_id'),
+                        'capabilities_this_request_offers': sorted(available),
+                    },
+                )
             capability_id = capability['id']
             if 'role' in raw and raw['role'] != capability['role']:
                 raise _step_contract_error('Capability purpose is server-owned.', raw,
@@ -1818,29 +1884,77 @@ def validate_dependency_plan(
             for name, rule in capability['inputs']['properties'].items():
                 if name not in arguments and 'default' in rule:
                     arguments[name] = deepcopy(rule['default'])
+            # The agent or action a step names is the planner's own choice from the request's
+            # catalog. The name it wrote and the names it was offered go back only to it.
             if 'agent_name' in arguments and arguments['agent_name'] not in (agent_names or ()):
-                raise PlanValidationError('The selected agent is unavailable.',
-                                          code='capability_unavailable', rule='agent_unavailable')
+                raise PlanValidationError(
+                    'The selected agent is unavailable.',
+                    code='capability_unavailable', rule='agent_unavailable',
+                    feedback={
+                        'step': raw.get('step_id'), 'agent_the_step_names': arguments['agent_name'],
+                        'agents_this_request_offers': [
+                            name for name in agent_names or () if isinstance(name, str)
+                        ][:PLAN_FEEDBACK_MAX_STEPS],
+                    },
+                )
             if 'action_ref' in arguments and arguments['action_ref'] not in (action_refs or ()):
-                raise PlanValidationError('The selected action is unavailable.',
-                                          code='capability_unavailable', rule='action_unavailable')
-            if capability_id == CAPABILITY_ACTION_INVOKE and 'document_ids' in arguments:
+                raise PlanValidationError(
+                    'The selected action is unavailable.',
+                    code='capability_unavailable', rule='action_unavailable',
+                    feedback={
+                        'step': raw.get('step_id'), 'action_ref_the_step_names': arguments['action_ref'],
+                        'action_refs_this_request_offers': [
+                            ref for ref in action_refs or () if isinstance(ref, str)
+                        ][:PLAN_FEEDBACK_MAX_STEPS],
+                    },
+                )
+            if capability_id == CAPABILITY_ACTION_INVOKE and (
+                'document_ids' in arguments or 'document_read_mode' in arguments
+            ):
                 action = next((
                     item for item in actions or ()
                     if isinstance(item, dict) and item.get('action_ref') == arguments['action_ref']
                 ), None)
-                if action is None or not is_document_search_action(action):
+                # Whether the named action reads workspace documents is the catalog's own
+                # fact (document_binding_supported), so the planner is told it with the
+                # arguments it has to change (from 1.0.158; run 21, USFS-03: a map action given
+                # a document read purpose and no documents).
+                binds_documents = action is not None and is_document_search_action(action)
+                binding_facts = {
+                    'step': raw.get('step_id'),
+                    'action_reads_workspace_documents': binds_documents,
+                    'document_arguments_the_step_has': sorted(
+                        name for name in ('document_ids', 'document_read_mode') if name in arguments
+                    ),
+                }
+                if 'document_ids' in arguments and not binds_documents:
                     raise _step_contract_error(
                         'The selected action cannot bind workspace documents.', raw,
                         code='source_binding_invalid', rule='action_document_reader_required',
+                        feedback={
+                            **binding_facts,
+                            'correction': (
+                                'This action does not read workspace documents. Remove document_ids and '
+                                'document_read_mode from the step, and read the documents with a '
+                                'capability or action that does.'
+                            ),
+                        },
                     )
-            if capability_id == CAPABILITY_ACTION_INVOKE and (
-                'document_read_mode' in arguments and 'document_ids' not in arguments
-            ):
-                raise _step_contract_error(
-                    'A document read purpose requires an exact document source binding.', raw,
-                    code='source_binding_invalid', rule='source_binding_required',
-                )
+                if 'document_ids' not in arguments:
+                    raise _step_contract_error(
+                        'A document read purpose requires an exact document source binding.', raw,
+                        code='source_binding_invalid', rule='source_binding_required',
+                        feedback={
+                            **binding_facts,
+                            'correction': (
+                                'document_read_mode applies only with document_ids. Add the exact '
+                                'document IDs the step reads.'
+                                if binds_documents else
+                                'This action does not read workspace documents, so document_read_mode '
+                                'does not apply to it. Remove document_read_mode from the step.'
+                            ),
+                        },
+                    )
             limit = get_capability_document_limit(capability, settings=settings)
             for name in ('document_ids', 'right_document_ids'):
                 if name in arguments:
@@ -1866,9 +1980,17 @@ def validate_dependency_plan(
                                     'documents_the_step_may_name': limit,
                                 },
                             )
+                        # The same measure as with hand-off offered, so the planner knows how
+                        # far over the step is, and a smaller step that is still over is a new
+                        # finding (from 1.0.158, when this refusal goes back to the planner).
                         raise _step_contract_error(
                             'The complete source selection exceeds the document limit.', raw,
                             code='source_binding_invalid', rule='document_limit_exceeded', argument_field=name,
+                            feedback={
+                                'step': raw.get('step_id'), 'argument': name,
+                                'documents_the_step_names': len(arguments[name]),
+                                'documents_the_step_may_name': limit,
+                            },
                         )
                     if authorized_document_ids is not None and set(arguments[name]) - set(authorized_document_ids):
                         # The IDs go back only to the planner that wrote them, so it can name
@@ -2155,14 +2277,14 @@ def effective_plan_document_ids(plan, seeds=None, result_documents=None):
     """
     document_ids = plan_document_ids(plan)
     if isinstance(result_documents, dict):
+        # The same reading the tabular requirement rules use (from 1.0.171). Coverage counts
+        # every document behind an earlier result, a composed one included: the answer was
+        # written from it.
         for step in (plan or {}).get('steps') or ():
             if not isinstance(step, dict) or not step.get('enabled', True):
                 continue
-            for named in (step.get('inputs') or {}).values() if isinstance(step.get('inputs'), dict) else ():
-                binding = named.get('binding') if isinstance(named, dict) else None
-                alias = binding.get('existing_result') if isinstance(binding, dict) else None
-                if isinstance(alias, str):
-                    document_ids.extend(_string_list(result_documents.get(alias)))
+            for source in step_input_sources(step, {}, result_documents=result_documents):
+                document_ids.extend(source['document_ids'])
     if any(
         step.get('enabled', True) and step.get('capability_id') == 'document_search'
         and not (step.get('arguments') or {}).get('document_ids')
@@ -2340,9 +2462,73 @@ def validate_plan_native_source_schemas(plan, selected_sources):
             ) from exc
 
 
+def _step_ancestors(step, steps_by_id):
+    """The enabled steps whose results ``step`` reads, directly or through other steps."""
+    found = {}
+    pending = [step]
+    while pending:
+        current = pending.pop()
+        producers = list(current.get('depends_on') or ())
+        for named in (current.get('inputs') or {}).values() if isinstance(current.get('inputs'), dict) else ():
+            binding = named.get('binding') if isinstance(named, dict) else None
+            if isinstance(binding, dict) and isinstance(binding.get('step_id'), str):
+                producers.append(binding['step_id'])
+        for step_id in producers:
+            producer = steps_by_id.get(step_id)
+            if producer is not None and step_id not in found:
+                found[step_id] = producer
+                pending.append(producer)
+    return list(found.values())
+
+
+def named_workflow_unread_sources(plan, seeds=None, workflow_planning=None, result_documents=None):
+    """Selected sources a saved workflow the answer names reads, that the answer is not given.
+
+    A compose step that names a saved workflow in ``workflows`` answers from what that workflow
+    does. When the workflow reads documents this turn selected, the answer shows them only if the
+    step, or a step whose result it reads, reads them too (from 1.0.133). Before, the person chose
+    their saved daily briefing and was told what it does, without the briefing read from the
+    eight sources it uses (run 20, FAA-10). The workflow's documents come from the server-side
+    handle record, never from the plan. Returns ``[{'step', 'workflow', 'document_ids'}]`` in
+    plan order, one per compose step and workflow with sources left unread.
+    """
+    selected = set(_string_list((seeds or {}).get('document_ids')))
+    if not selected or not isinstance(workflow_planning, dict):
+        return []
+    steps = [
+        step for step in (plan or {}).get('steps') or ()
+        if isinstance(step, dict) and step.get('enabled', True) and isinstance(step.get('step_id'), str)
+    ]
+    steps_by_id = {step['step_id']: step for step in steps}
+    handles = workflow_planning.get('handles')
+    records = handles.get('workflows') if isinstance(handles, dict) else None
+    records = records if isinstance(records, dict) else {}
+    findings = []
+    for step in steps:
+        if step.get('capability_id') != CAPABILITY_COMPOSE:
+            continue
+        named = (step.get('arguments') or {}).get(COMPOSE_WORKFLOWS_ARGUMENT) or ()
+        if not named:
+            continue
+        given = set(effective_plan_document_ids(
+            {'steps': [*_step_ancestors(step, steps_by_id), step]}, seeds, result_documents,
+        ))
+        for position, handle in enumerate(named):
+            if workflow_run_catalog_entry(workflow_planning, handle) is None:
+                continue
+            record = records.get(handle) or {}
+            unread = [
+                document_id for document_id in _string_list(record.get('document_ids'))
+                if document_id in selected and document_id not in given
+            ]
+            if unread:
+                findings.append({'step': step['step_id'], 'workflow': position, 'document_ids': unread})
+    return findings
+
+
 def validate_plan_requirements(
     plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
-    result_documents=None, result_producers=None,
+    result_documents=None, result_producers=None, workflow_planning=None,
 ):
     """Do not silently lose selected operations or sources during normalization.
 
@@ -2353,8 +2539,38 @@ def validate_plan_requirements(
     planner was told which. A selected operation the plan does not use is still refused.
     ``coverage_names`` are file names by document ID. When given, a plan accepted with
     selected documents unread carries ``source_coverage`` and says so for review.
+
+    ``workflow_planning`` is the request's server-side workflow planning context. With it, an
+    answer that names a saved workflow must be given the selected sources that workflow reads
+    (``named_workflow_sources_unread``), whether or not unused sources otherwise stand: they are
+    what the answer is about, not an optional extra read (from 1.0.133).
     """
     seeds = seeds or {}
+    if not allow_changes:
+        unread = named_workflow_unread_sources(plan, seeds, workflow_planning, result_documents)
+        if unread:
+            raise PlanValidationError(
+                'An answer that names a saved workflow is not given the selected sources that '
+                'workflow reads.',
+                code='selected_requirements_missing', rule='named_workflow_sources_unread',
+                feedback={
+                    'answer_steps_missing_workflow_sources': [
+                        {
+                            'step': finding['step'],
+                            'workflows_position': finding['workflow'],
+                            'unread_selected_document_ids': finding['document_ids'][:PLAN_FEEDBACK_MAX_PROBLEMS],
+                        }
+                        for finding in unread[:PLAN_FEEDBACK_MAX_PROBLEMS]
+                    ],
+                    'correction': (
+                        'Each listed compose step names a saved workflow in "workflows" that reads '
+                        'these selected documents. Read them now, with the source-reading steps '
+                        'the workflow\'s tasks need, and bind their results to that compose step, '
+                        'so the answer gives what the workflow produces from today\'s data. Do not '
+                        'start, create or change the workflow to do this.'
+                    ),
+                },
+            )
     # Server-owned: stated again below for the plan as it now stands.
     plan.pop('source_coverage', None)
     steps = [step for step in plan.get('steps') or () if step.get('enabled', True)]
@@ -2449,12 +2665,157 @@ def input_producer_facts(declared, steps_by_id, result_producers=None):
         return {
             'origin': 'plan_step', 'capability_id': producer.get('capability_id'),
             'native_section': arguments.get('native_section'),
+            'native_operation': arguments.get('native_operation'),
             'output_name': binding.get('output_name'), 'complete': True,
+            'producer_key': f"plan_step:{producer['step_id']}",
         }
     earlier = (result_producers or {}).get(binding.get('existing_result'))
     if isinstance(earlier, dict):
         return {'origin': 'earlier_result', **earlier}
     return None
+
+
+def retained_result_producers(existing_results, result_details):
+    """What produced each result a turn holds, for the plan rules that ask what an input is.
+
+    Server-side only, from the admitted references and the server's own description of each
+    (``describe_result_aliases`` / ``discover_result_aliases``). ``producer_key`` names the
+    step attempt that made the result, so the records, lineage and coverage of one earlier
+    calculation are read as one calculation (from 1.0.171).
+    """
+    details = result_details if isinstance(result_details, dict) else {}
+    producers = {}
+    for alias, reference in (existing_results or {}).items():
+        detail = details.get(alias)
+        if not isinstance(detail, dict):
+            continue
+        producer = getattr(reference, 'producer', None)
+        completeness = getattr(reference, 'completeness', None)
+        producers[alias] = {
+            'capability_id': detail.get('produced_by'),
+            'native_section': detail.get('native_section'),
+            'native_operation': detail.get('native_operation'),
+            'output_name': detail.get('output_name'),
+            'complete': getattr(completeness, 'status', None) == 'complete',
+            'producer_key': (
+                f'earlier_result:{producer.run_id}:{producer.step_id}:{producer.attempt_index}'
+                if producer is not None else f'earlier_result:{alias}'
+            ),
+        }
+    return producers
+
+
+def _source_documents(binding, producer, *, result_documents, selected_document_ids):
+    """The documents one input source was made from, by the server's own facts."""
+    if producer is not None:
+        document_ids = plan_document_ids({'steps': [producer]})
+        if producer.get('capability_id') == CAPABILITY_DOCUMENT_SEARCH and not document_ids:
+            # A search that names no document reads the turn's selected sources.
+            document_ids = list(selected_document_ids)
+        return document_ids
+    return _string_list((result_documents or {}).get(binding.get('existing_result')))
+
+
+def step_input_sources(
+    step, steps_by_id, *, result_producers=None, result_documents=None, selected_document_ids=None,
+):
+    """Where the inputs of ``step`` come from: this plan's steps and results earlier turns kept.
+
+    One reading for every plan rule that asks which documents reach a step (from 1.0.171).
+    The tabular requirement rules read only this plan's steps, so a plan that exported what
+    an earlier turn calculated was told the table it named was not read (run 22, FAA-02),
+    though its source coverage, the run time and the planner's own context all counted the
+    earlier result. Returns one record per input binding, in plan order: those bound to
+    ``step`` itself (``direct``) and those of the plan steps it reads, followed through every
+    producer except a compose step, whose result is the composed text and not the sources
+    behind it (from 0.261.524). An earlier result is not followed: its ``document_ids`` are
+    already every document it was made from. Each record carries ``source_key`` (one per
+    producing step or earlier result), the producer facts of ``input_producer_facts``,
+    ``document_ids``, and for direct inputs ``input_name``, ``allow_partial`` and ``optional``.
+    """
+    selected_document_ids = _string_list(selected_document_ids)
+    sources, visited = [], set()
+    pending = [(step, True)]
+    while pending:
+        current, direct = pending.pop(0)
+        inputs = current.get('inputs') if isinstance(current.get('inputs'), dict) else {}
+        for name, declared in inputs.items():
+            binding = declared.get('binding') if isinstance(declared, dict) else None
+            if not isinstance(binding, dict):
+                continue
+            producer = steps_by_id.get(binding.get('step_id'))
+            if producer is None and not isinstance(binding.get('existing_result'), str):
+                continue
+            facts = input_producer_facts(declared, steps_by_id, result_producers)
+            if facts is None:
+                # An offered result the server has not described: its documents are still known.
+                facts = {
+                    'origin': 'earlier_result', 'capability_id': None,
+                    'output_name': binding.get('output_name'), 'complete': False,
+                    'producer_key': f"earlier_result:{binding['existing_result']}",
+                }
+            record = {
+                **facts,
+                'source_key': (
+                    f"plan_step:{producer['step_id']}" if producer is not None
+                    else f"earlier_result:{binding['existing_result']}"
+                ),
+                'direct': direct,
+                'step_id': producer['step_id'] if producer is not None else None,
+                'alias': binding['existing_result'] if producer is None else None,
+                'document_ids': _source_documents(
+                    binding, producer, result_documents=result_documents,
+                    selected_document_ids=selected_document_ids,
+                ),
+            }
+            if direct:
+                record.update(
+                    input_name=name, allow_partial=declared.get('allow_partial'),
+                    optional=declared.get('optional', False),
+                )
+            sources.append(record)
+            if producer is not None and producer['step_id'] not in visited:
+                visited.add(producer['step_id'])
+                if producer.get('capability_id') != CAPABILITY_COMPOSE:
+                    pending.append((producer, False))
+    return sources
+
+
+def _distinct_sources(sources):
+    """One record per producing step or earlier result, the first reading of each."""
+    found = {}
+    for source in sources:
+        found.setdefault(source['source_key'], source)
+    return list(found.values())
+
+
+def _tabular_source_documents(source):
+    """The documents a source gives a tabular requirement: none from composed text."""
+    if source.get('origin') == 'earlier_result' and source.get('capability_id') in (None, CAPABILITY_COMPOSE):
+        return []
+    return source['document_ids']
+
+
+TABULAR_NATIVE_CAPABILITIES = frozenset({
+    CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
+})
+
+
+def _earlier_results_holding(document_ids, result_producers, result_documents, accepts):
+    """For each listed document, the offered earlier results that hold it and that ``accepts``.
+
+    What a correction names so the planner can bind one (from 1.0.171): told only that a step
+    must read the document, the planner that had bound an earlier result returned the same plan.
+    """
+    held = {}
+    for document_id in document_ids:
+        aliases = sorted(
+            alias for alias, facts in (result_producers or {}).items()
+            if isinstance(facts, dict) and accepts(facts)
+            and document_id in _string_list((result_documents or {}).get(alias))
+        )
+        held[document_id] = aliases[:PLAN_FEEDBACK_MAX_STEPS]
+    return held
 
 
 # Server vocabulary only: safe to return to the planner and to log.
@@ -2553,35 +2914,30 @@ def _validate_tabular_composition_requirements(
                     },
                     binding_problem=problem,
                 )
-        upstream = _tabular_upstream_producers(step, steps_by_id)
+        # One reading of what reaches this step (from 1.0.171): this plan's steps and the
+        # results earlier turns kept, so "export what you already worked out" is judged by the
+        # same documents the run time checks (``validate_tabular_requirement_readers``).
+        sources = step_input_sources(
+            step, steps_by_id, result_producers=result_producers, result_documents=result_documents,
+            selected_document_ids=selected_document_ids,
+        )
+        upstream = _distinct_sources(sources)
+        direct = [source for source in sources if source['direct']]
         native_tabular = [
-            (producer, output_name) for producer, output_name in upstream
-            if producer.get('capability_id') in {
-                CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
-            }
+            source for source in upstream if source.get('capability_id') in TABULAR_NATIVE_CAPABILITIES
         ]
+        # Only this plan's own readers ask the step to declare a requirement: an earlier result
+        # is credited where a requirement is declared and adds no obligation of its own.
+        plan_native_tabular = [source for source in native_tabular if source['origin'] == 'plan_step']
+        earlier_upstream = [source for source in upstream if source['origin'] == 'earlier_result']
         upstream_ids = {
-            document_id for producer, _output in upstream
-            for document_id in plan_document_ids({'steps': [producer]})
+            document_id for source in upstream for document_id in _tabular_source_documents(source)
         }
-        for producer, _output in upstream:
-            if (
-                producer.get('capability_id') == 'document_search'
-                and not plan_document_ids({'steps': [producer]})
-            ):
-                upstream_ids.update(selected_document_ids)
         search_source_ids = {
-            document_id
-            for producer, _output in upstream
-            if producer.get('capability_id') == 'document_search'
-            for document_id in plan_document_ids({'steps': [producer]})
+            document_id for source in upstream
+            if source['origin'] == 'plan_step' and source.get('capability_id') == CAPABILITY_DOCUMENT_SEARCH
+            for document_id in source['document_ids']
         }
-        for producer, _output in upstream:
-            if (
-                producer.get('capability_id') == 'document_search'
-                and not plan_document_ids({'steps': [producer]})
-            ):
-                search_source_ids.update(selected_document_ids)
         selected_tabular_ids = {
             document_id for document_id in search_source_ids
             if document_source_kinds.get(document_id) == 'tabular'
@@ -2593,15 +2949,15 @@ def _validate_tabular_composition_requirements(
             continue
         requirement = (step.get('arguments') or {}).get('tabular_requirement')
         if requirement is None:
-            if has_tabular_evidence:
+            if plan_native_tabular or selected_tabular_ids:
                 raise _step_contract_error(
                     'Composed tabular content must declare how complete rows or calculations are used.',
                     step, code='plan_arguments_invalid', rule='tabular_requirement_required',
                     feedback={
                         'tabular_document_ids_read_upstream_of_this_step': sorted(
                             {*selected_tabular_ids, *(
-                                document_id for producer, _output in native_tabular
-                                for document_id in plan_document_ids({'steps': [producer]})
+                                document_id for source in native_tabular
+                                for document_id in _tabular_source_documents(source)
                             )}
                         )[:PLAN_FEEDBACK_MAX_STEPS],
                         'correction': (
@@ -2617,6 +2973,7 @@ def _validate_tabular_composition_requirements(
         if not required_ids <= upstream_ids:
             # Named, so the planner is told which ones. Told only the rule, it repeated the
             # plan (the most frequent planner correction in both 30 November 2026 runs).
+            missing = sorted(required_ids - upstream_ids)
             raise _step_contract_error(
                 'A tabular requirement may name only sources bound to this compose step.',
                 step, code='plan_arguments_invalid', rule='tabular_requirement_sources_invalid',
@@ -2625,18 +2982,28 @@ def _validate_tabular_composition_requirements(
                 # say which of its three cases each was.
                 named_document_count=len(required_ids), upstream_document_count=len(upstream_ids),
                 named_and_read_count=len(required_ids & upstream_ids),
-                upstream_producer_count=len(upstream),
+                upstream_producer_count=len(upstream) - len(earlier_upstream),
+                upstream_earlier_result_count=len(earlier_upstream),
                 upstream_search_without_documents=any(
-                    producer.get('capability_id') == 'document_search'
-                    and not plan_document_ids({'steps': [producer]}) for producer, _output in upstream
+                    source['origin'] == 'plan_step'
+                    and source.get('capability_id') == CAPABILITY_DOCUMENT_SEARCH
+                    and not plan_document_ids({'steps': [steps_by_id[source['step_id']]]})
+                    for source in upstream
                 ),
                 feedback={
-                    'tabular_requirement_document_ids_not_read_upstream': sorted(required_ids - upstream_ids),
+                    'tabular_requirement_document_ids_not_read_upstream': missing,
                     'document_ids_read_upstream_of_this_step': sorted(upstream_ids),
+                    # Where each one is held already (from 1.0.171).
+                    'earlier_results_holding_named_documents': _earlier_results_holding(
+                        missing[:PLAN_FEEDBACK_MAX_STEPS], result_producers, result_documents,
+                        lambda facts: facts.get('capability_id') not in (None, CAPABILITY_COMPOSE),
+                    ),
                     'correction': (
-                        'tabular_requirement.document_ids may name only documents that a step feeding '
-                        'this compose step reads. Bind a step that reads each document listed first, '
-                        'or remove it from the requirement.'
+                        'tabular_requirement.document_ids may name only documents that reach this '
+                        'compose step: read by a step feeding it, or made into an earlier result bound '
+                        'to it. For each document listed first, bind a step that reads it or one of the '
+                        'earlier results listed for it, or remove it from the requirement. A composed '
+                        'answer is its text, not the tables behind it.'
                     ),
                 },
             )
@@ -2653,53 +3020,34 @@ def _validate_tabular_composition_requirements(
                     ),
                 },
             )
-        direct = _input_producer_steps(step, steps_by_id)
         if requirement['mode'] == 'calculation_answer':
             if (
                 requirement.get('version') != 'tabular-calculation-answer-v1'
                 or not any(
-                    producer.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
-                    and (producer.get('arguments') or {}).get('native_operation') == 'prepare'
-                    and output_name == 'context'
-                    and (step.get('inputs') or {}).get(input_name, {}).get('optional', False) is False
-                    and (step.get('inputs') or {}).get(input_name, {}).get('allow_partial', False) is False
-                    for input_name, producer, output_name in (
-                        (
-                            name,
-                            steps_by_id.get((value.get('binding') or {}).get('step_id')),
-                            (value.get('binding') or {}).get('output_name'),
-                        )
-                        for name, value in (step.get('inputs') or {}).items()
-                        if isinstance(value, dict)
-                    )
-                    if isinstance(producer, dict)
+                    source.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
+                    and source.get('native_operation') == 'prepare'
+                    and source.get('output_name') == 'context'
+                    and source.get('complete') is True
+                    and source['optional'] is False
+                    and (source['allow_partial'] or False) is False
+                    for source in direct
                 )
             ):
                 raise _step_contract_error(
                     'A calculation answer requires one complete native preparation input.',
                     step, code='plan_arguments_invalid', rule='tabular_preparation_required',
                 )
-            calculation = {
-                producer['step_id'] for producer, output_name in direct
-                if producer.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
-                and (producer.get('arguments') or {}).get('native_operation') == 'relate'
-                and output_name in {'records', 'lineage', 'coverage'}
-            }
-            calculation_outputs = {
-                output_name for producer, output_name in direct
-                if producer['step_id'] in calculation
-            }
+            calculation_inputs = [
+                source for source in direct
+                if source.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
+                and source.get('native_operation') == 'relate'
+                and source.get('output_name') in {'records', 'lineage', 'coverage'}
+            ]
+            calculation = {source['producer_key'] for source in calculation_inputs}
+            calculation_outputs = {source['output_name'] for source in calculation_inputs}
             invalid_calculation_inputs = [
-                value for value in (step.get('inputs') or {}).values()
-                if isinstance(value, dict)
-                and (value.get('binding') or {}).get('step_id') in calculation
-                and (value.get('binding') or {}).get('output_name') in {
-                    'records', 'lineage', 'coverage',
-                }
-                and (
-                    value.get('optional') is not True
-                    or value.get('allow_partial') is not False
-                )
+                source for source in calculation_inputs
+                if source['optional'] is not True or source['allow_partial'] is not False
             ]
             if (
                 len(calculation) != 1
@@ -2727,56 +3075,58 @@ def _validate_tabular_composition_requirements(
                     step, code='plan_arguments_invalid', rule='tabular_complete_operation_required',
                 )
             continue
-        complete_producers = {
-            producer['step_id'] for producer, output_name in direct
-            if output_name == 'records' and producer.get('capability_id') in {
-                CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_MERGE,
-            }
-            and (next((
-                value for value in (step.get('inputs') or {}).values()
-                if isinstance(value, dict)
-                and isinstance(value.get('binding'), dict)
-                and value['binding'].get('step_id') == producer['step_id']
-                and value['binding'].get('output_name') == 'records'
-            ), {}) or {}).get('allow_partial') is False
-        }
+        complete_records = [
+            source for source in direct
+            if source.get('output_name') == 'records'
+            and source.get('capability_id') in {CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_MERGE}
+            and source.get('complete') is True
+            and source['allow_partial'] is False
+        ]
         record_coverage = {
-            document_id for producer, _output in direct
-            if producer['step_id'] in complete_producers
-            for document_id in plan_document_ids({'steps': [producer]})
+            document_id for source in complete_records for document_id in source['document_ids']
         }
         if not required_ids <= record_coverage:
+            missing = sorted(required_ids - record_coverage)
             raise _step_contract_error(
                 'Complete tabular work must bind complete records from every declared source.',
                 step, code='plan_arguments_invalid', rule='tabular_complete_records_required',
                 # Which documents, and what would satisfy it (from 0.261.514). A planner told
                 # only the rule moved between this rule and tabular_requirement_required.
                 feedback={
-                    'tabular_requirement_document_ids_without_complete_records': sorted(
-                        required_ids - record_coverage,
-                    )[:PLAN_FEEDBACK_MAX_STEPS],
+                    'tabular_requirement_document_ids_without_complete_records': missing[:PLAN_FEEDBACK_MAX_STEPS],
                     'document_ids_whose_complete_records_are_bound': sorted(record_coverage)[:PLAN_FEEDBACK_MAX_STEPS],
                     'tabular_requirement_mode': requirement.get('mode'),
+                    # The complete records earlier turns kept of each one (from 1.0.171).
+                    'earlier_results_holding_named_documents': _earlier_results_holding(
+                        missing[:PLAN_FEEDBACK_MAX_STEPS], result_producers, result_documents,
+                        lambda facts: (
+                            facts.get('output_name') == 'records' and facts.get('complete') is True
+                            and facts.get('capability_id') in {CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_MERGE}
+                        ),
+                    ),
                     'correction': (
                         'For this mode, every document in tabular_requirement.document_ids must '
                         'reach this compose step through an input bound directly to the records '
-                        'output of a tabular step that reads it, with allow_partial false. Bind '
+                        'output of a tabular step that reads it, or to the complete records an earlier '
+                        'turn kept of it (listed for each document), with allow_partial false. Bind '
                         'one for each document listed first, or name in tabular_requirement only '
                         'the documents whose complete records are bound. Keep tabular_requirement.'
                     ),
                 },
             )
         if requirement['mode'] == 'calculation':
-            calculations = {
-                producer['step_id'] for producer, output_name in direct
-                if producer.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
-                and (producer.get('arguments') or {}).get('native_operation') == 'relate'
-                and output_name in {'records', 'lineage', 'coverage'}
-            }
-            outputs = {
-                output_name for producer, output_name in direct
-                if producer['step_id'] in calculations
-            }
+            calculation_inputs = [
+                source for source in direct
+                if source.get('capability_id') == CAPABILITY_TABULAR_ANALYZE
+                and source.get('native_operation') == 'relate'
+                and source.get('output_name') in {'records', 'lineage', 'coverage'}
+            ]
+            own = [source for source in calculation_inputs if source['origin'] == 'plan_step']
+            # This plan's calculation is the answer's when there is one; an earlier turn's
+            # calculation of the same sources answers alone (from 1.0.171), as at run time.
+            chosen = own or calculation_inputs
+            calculations = {source['producer_key'] for source in chosen}
+            outputs = {source['output_name'] for source in chosen}
             if len(calculations) != 1 or not {'records', 'lineage', 'coverage'} <= outputs:
                 raise _step_contract_error(
                     'A complete calculation must bind records, lineage and coverage from one '
@@ -2785,17 +3135,14 @@ def _validate_tabular_composition_requirements(
                 )
             earlier = earlier_calculation_record_inputs(
                 step, required_ids, result_producers, result_documents,
-            )
+            ) if own else []
             if earlier:
                 # The answer reads one calculation's records of these sources (from 1.0.86).
                 # A saved calculation of an earlier turn bound beside this plan's own is a
                 # second, and the answer step refuses it at run time (calculation_not_single).
                 # Run 18A, TRE-14 t4: two revised plans bound both and no answer was written.
                 calculation_inputs = sorted(
-                    name for name, value in (step.get('inputs') or {}).items()
-                    if isinstance(value, dict)
-                    and (value.get('binding') or {}).get('step_id') in calculations
-                    and (value.get('binding') or {}).get('output_name') == 'records'
+                    source['input_name'] for source in own if source['output_name'] == 'records'
                 )
                 raise _step_contract_error(
                     'A calculation answer reads the records of one calculation of its sources.',
@@ -2814,7 +3161,6 @@ def _validate_tabular_composition_requirements(
                         ),
                     },
                 )
-
 
 def workflow_run_catalog_entry(workflow_planning, handle):
     """The catalog entry the request offered for ``handle``, or None. Never raises.
@@ -3345,410 +3691,25 @@ def summarize_plan(plan):
 # Step results
 # --------------------------------------------------------------------------------------
 
-FAILURE_CONTRACT_VERSION = 1
-# An answer held because its check says it states a gap in what was gathered (from 0.261.555).
-# Defined here, where every reader of failure codes already imports from (from 1.0.96).
-ANSWER_STATES_GAP_CODE = 'answer_states_gap'
-FAILURE_MESSAGES = {
-    'user_cancelled': 'You stopped this run. Already submitted external actions may still finish.',
-    'step_timeout': (
-        'This step did not finish before its time limit. An admin can raise the step timeout '
-        'under Admin Settings > Orchestration > Chat Orchestration > Limits.'
-    ),
-    'run_timeout': 'The run reached its total time limit before all work could finish.',
-    # A file step whose file nothing was working on any more (from 1.0.19).
-    'output_wait_limit': (
-        'This step waited for its file, and nothing was working on that file any more, so the '
-        'wait was ended.'
-    ),
-    'step_budget': 'The run reached its step limit before all work could finish.',
-    'delegation_timeout': 'The delegated agent did not finish before its time limit.',
-    'provider_timeout': 'The service used by this step timed out.',
-    'provider_http_error': 'The service used by this step returned an unsuccessful HTTP response.',
-    'provider_not_configured': 'The service used by this step is not configured for this deployment.',
-    'provider_failed': 'The service used by this step reported an error before returning results.',
-    'provider_rate_limited': 'The service used by this step is over its request limit for the moment.',
-    'provider_request_refused': 'The service used by this step would not run this request.',
-    # One of the step's requests was never answered and whether it started is unknown, so
-    # the step's other results were not used (from 1.0.23).
-    'provider_outcome_unknown': (
-        'The service used by this step did not answer one of its requests, so whether that '
-        "request started is unknown and this step's results were not used."
-    ),
-    'connection_failed': 'This step could not connect to the service it uses.',
-    'execution_interrupted': 'This step stopped unexpectedly. The underlying cause was not recorded.',
-    'execution_expired': 'The execution lease expired before the worker recorded a final outcome.',
-    'ownership_lost': 'This execution no longer owns the attempt and cannot publish further results.',
-    'context_unavailable': 'The original context or access changed. Review the request and create a new plan.',
-    'analysis_result_unavailable': 'The saved Analyze result is unavailable. No answer was generated from an incomplete preview.',
-    'analysis_result_not_saved': 'The analysis completed, but its final data could not be saved for reuse.',
-    'analysis_input_too_large': 'The complete saved analysis exceeds the selected model input budget. No data was truncated or re-analyzed. Select a larger model or use a supported complete-record reader.',
-    'result_unavailable': 'A required retained result is unavailable or changed. No preview was substituted.',
-    'integration_unavailable': (
-        "This step's agent or action isn't available to you right now, so it didn't run. Check "
-        'that it still exists, is enabled and is shared with you, then retry.'
-    ),
-    'action_initialization_failed': (
-        "The action's tools or model could not be initialized. Ask an admin to check the "
-        'action and model configuration, then retry.'
-    ),
-    'document_reader_identity_mismatch': (
-        "The document-reading tool did not match the application's expected tool. No "
-        'document-reading function ran. Ask an admin to repair or update the application, then retry.'
-    ),
-    'document_action_read_failed': (
-        'The action could not complete the selected document read. Check the file availability '
-        'and requested inspection, then retry.'
-    ),
-    'document_action_read_unsupported': (
-        'The requested native inspection is not supported for the selected source or task. '
-        "The file's content may still be readable."
-    ),
-    'action_results_missing': (
-        'The action returned no usable function results. No findings from this step were used. '
-        'Ask an admin to check the action and model tool support if it keeps failing.'
-    ),
-    'operation_recovery_required': (
-        'An operation may already have run, or its material changed. Check its saved outgoing '
-        'action and the external service before creating a new plan. It was not repeated.'
-    ),
-    'integration_input_unavailable': (
-        'The complete prepared input is unavailable, unauthorized, or exceeds the integration '
-        'input budget. No shortened content was substituted. Review the input or choose a larger model.'
-    ),
-    'external_session_required': (
-        'This step continued in the background, where your sign-in is not available to confirm '
-        'access to web search, web pages, deep research, agents or actions, or to start a saved '
-        'workflow. Send the request again to use them.'
-    ),
-    'm365_sign_in_required': (
-        'Microsoft 365 needs you to sign in or grant access before this step can use your account. '
-        'Select Connect Microsoft 365, then Retry from failed step.'
-    ),
-    'm365_approval_required': (
-        'This step needs your approval before it can use Microsoft 365. Review it in Approvals, '
-        'then select Retry from failed step.'
-    ),
-    'm365_unavailable': (
-        'Microsoft 365 access for this step could not be confirmed, so no Microsoft 365 data was '
-        "read. Check the action's settings and your access to it, then retry."
-    ),
-    'm365_shared_conversation': (
-        "Plans can't use Microsoft 365 in a shared conversation. Use Microsoft 365 actions and "
-        'agents from your own conversation.'
-    ),
-    'm365_read_only': (
-        "This step only gathers Microsoft 365 information, but the action only sends or changes "
-        'data. Ask the planner for an explicit operation step if that is what you want.'
-    ),
-    'm365_model_limits_required': (
-        "This step's model has no verified token limits, so SharePoint and OneDrive file content "
-        "couldn't be used safely. Ask an admin to set this model's token limits in Model Endpoints, "
-        'then ask again.'
-    ),
-    'm365_evidence_unavailable': (
-        "SharePoint or OneDrive file evidence couldn't be saved or read for this conversation, so "
-        'no file content was used. Select Retry from failed step. If it fails again, ask an admin '
-        "to check the app's chat storage."
-    ),
-    'workflow_runtime_unavailable': (
-        'Saved workflows were temporarily unavailable, so this workflow may not have started. '
-        "Retrying is safe: a workflow this plan already started won't start again."
-    ),
-    'workflow_run_failed': (
-        "The workflow this plan waited for didn't finish successfully, so its result wasn't used. "
-        'Open its run in Workflows to see what happened.'
-    ),
-    'workflow_run_cancelled': (
-        'The workflow this plan waited for was cancelled before it finished, so its result '
-        "wasn't used."
-    ),
-    'workflow_results_unavailable': "Your workflow results couldn't be read right now. Try again in a moment.",
-    'workflow_result_changed': (
-        'A workflow result this answer used changed or is no longer available, so the answer was not '
-        'saved. Ask again to read the current result.'
-    ),
-    'result_invalid': 'The operation did not produce the complete named results declared by the plan.',
-    # From 1.0.86: an answer given two calculations of the same sources, such as this
-    # request's and an earlier answer's, cannot tell which figures to answer from.
-    'calculation_inputs_not_single': (
-        'The answer was given more than one calculation of the same sources, so it could not '
-        'tell which figures to use.'
-    ),
-    # From 1.0.86, on a turn's last attempt: the answer used this request's own calculation
-    # and left out an earlier answer's calculation of the same sources.
-    'calculation_inputs_left_out': (
-        "This answer uses this request's own calculation. An earlier answer's calculation of "
-        'the same sources was also given to it and was left out.'
-    ),
-    'source_schema_mismatch': (
-        "The calculation's column assertion does not match the complete source header. "
-        'Review the source schema and calculation plan; no result was published.'
-    ),
-    # From 1.0.58: a step whose filters ask for values its columns do not hold, such as a
-    # day the data does not reach. Its record keeps the observation with each column's range.
-    'filter_outside_data_range': (
-        'The step selected values outside the range its data holds, so no row was kept. '
-        'No empty result was published.'
-    ),
-    STORAGE_FAILURE_CODE: STORAGE_FAILURE_MESSAGE,
-    'completeness_incomplete': 'Part of the response did not pass its final check and was held back.',
-    'completeness_unavailable': "I couldn't finish checking the prepared answer. Your progress is saved.",
-    'search_result_too_large': (
-        'The full search response exceeds the retained-result storage budget. No shortened result was '
-        'accepted. Narrow the search or select fewer sources and create a new plan.'
-    ),
-    'search_result_incomplete': (
-        'This saved search contains only a bounded or incomplete result. Its discarded content cannot '
-        'be recovered from the checkpoint. Review the source selection and create a new plan.'
-    ),
-    'result_input_too_large': 'The complete named inputs exceed the selected model budget. No input was truncated. Use a larger model or revise the plan.',
-    'result_not_ready': 'Required computation is still pending. Its result is not ready to consume.',
-    'result_commit_unconfirmed': 'The producer stopped before its retained completion checkpoint was confirmed. Its work will not be repeated automatically.',
-    'result_partial': 'Required work produced only an explicitly limited partial result.',
-    # A calculation of any kind, not only a financial one (from 1.0.88: run 18A showed
-    # "financial" on a gate turnaround-time calculation).
-    'calculation_program_invalid': (
-        'The complete calculation could not be expressed by a valid deterministic program, so no '
-        'calculated result was published.'
-    ),
-    'generation_incomplete': (
-        'The calculation program generation did not complete, so no unverified calculation was used.'
-    ),
-    # What the person can do is in FAILURE_NEXT_STEPS, said only in the reply (from 1.0.88).
-    'calculation_rule_undefined': (
-        "The selected sources don't define a rule this calculation needs, such as how to value an "
-        'item or which threshold applies, so no result was published.'
-    ),
-    'relationship_grain_invalid': (
-        'The declared relationship did not match the complete source grains. Valid split or '
-        'multi-line records were not treated as duplicate or fraudulent activity.'
-    ),
-    ANSWER_STATES_GAP_CODE: (
-        'The answer was prepared, and it says that part of what was asked is not in what was '
-        'gathered. Another search or read may find it. Retry delivers the answer as it stands.'
-    ),
-    'narrative_sources_required': (
-        'This step reads documents as text, and some of the sources it was given are spreadsheets '
-        'or files it cannot read as text, so it did not run. A calculation step reads spreadsheets.'
-    ),
-    'visual_not_delivered': (
-        'A chart or diagram you asked for could not be created or shown. Retry runs the steps that '
-        'make it again.'
-    ),
-    'input_partial_not_accepted': (
-        'An earlier step returned only a partial result, and this step requires complete results, so it did not run.'
-    ),
-    'input_partial_not_recoverable': (
-        'The saved analysis has unresolved findings despite complete source coverage. Retrying the same '
-        'dependent steps cannot complete this request. Review the unresolved findings and revise the request or sources.'
-    ),
-    'dependency_unavailable': 'A required dependency did not complete. This operation was not executed.',
-    'file_publication_not_allowed': 'Gathering and reasoning cannot create downloadable files.',
-    'checkpoint_unavailable': 'Progress could not be saved or verified. This attempt cannot safely resume.',
-    'checkpoint_storage_unavailable': 'Saved progress storage is temporarily unavailable. Verification can be retried without repeating completed work.',
-    'checkpoint_invalid': 'Saved progress could not be verified. Review the request and create a new plan.',
-    'recovery_changed': 'Saved step inputs changed. Previously completed work will not be repeated.',
-    'model_failed': 'The answering model could not complete the reply.',
-    'model_routing_changed': 'The approved model or its capabilities changed. Review a new plan before running.',
-    'image_content_refused': 'The image service declined this image prompt under its content policy.',
-    'image_generation_unavailable': 'Image generation is not available for this deployment right now.',
-    'image_request_invalid': 'The image model did not accept the planned image request.',
-    'retry_would_repeat': 'A retry would send the same request that was declined. Ask again with a different description instead.',
-    'merge_schema_mismatch': (
-        "The selected files don't all have the same columns, so nothing was merged. Ask to keep every "
-        'column, to line up columns that have different names, or to leave out the files that '
-        "don't match."
-    ),
-    'merge_nothing_to_merge': (
-        'None of the selected files had a sheet with column headers that fit the merge, so nothing '
-        'was merged.'
-    ),
-    'merge_columns_invalid': (
-        'A selected file has duplicate or overly long column headers, no header row, or too many '
-        'columns, so nothing was merged.'
-    ),
-    'merge_columns_not_found': (
-        "A column named for removing duplicates or sorting isn't in the merged files, so nothing "
-        'was merged.'
-    ),
-    'merge_rows_invalid': (
-        'A selected file has a row with more values than column headers, or a value longer than a '
-        'spreadsheet cell allows, so nothing was merged.'
-    ),
-    'merge_source_unreadable': (
-        "A selected file couldn't be read as a CSV or Excel file. It may be damaged or "
-        'password-protected.'
-    ),
-    'merge_sheet_not_found': "A selected workbook doesn't have the requested sheet, so nothing was merged.",
-    'merge_sources_invalid': 'Merging needs at least two different CSV or Excel files (.csv, .xlsx, .xlsm or .xls).',
-    'merge_options_invalid': "This merge's settings can't be used together, so nothing was merged.",
-    'merge_mapping_invalid': "The column mapping prepared for this merge isn't valid, so nothing was merged.",
-    'merge_limit_exceeded': (
-        'The merge is larger than chat allows. Merge fewer or smaller files, or ask for a workflow '
-        'to merge them.'
-    ),
-    'inspect_sources_invalid': 'Only CSV and Excel files (.csv, .xlsx, .xlsm or .xls) can be inspected.',
-    'inspect_limit_exceeded': (
-        'The selected files have too many sheets or columns to inspect here. Inspect fewer files at '
-        'a time.'
-    ),
-    'document_merge_sources_invalid': (
-        'Merging needs at least two different files of the kind being merged: PDFs (.pdf), Word '
-        'documents (.docx), PowerPoint decks (.pptx), or CSV and Excel files for a workbook.'
-    ),
-    'document_merge_source_unreadable': (
-        "A selected file couldn't be read. It may be damaged, password-protected or macro-enabled, so "
-        'nothing was merged.'
-    ),
-    'document_merge_active_content': (
-        'A selected Word document has fields that start other programs (DDE), so nothing was merged.'
-    ),
-    'document_merge_limit_exceeded': (
-        'The merged file would be larger than chat allows. Merge fewer or smaller files, or ask for a '
-        'workflow to merge them.'
-    ),
-    'document_merge_failed': "The selected files couldn't be merged into one file.",
-    'document_transform_unsafe': 'This reference contains active content that cannot be safely reused.',
-    'document_transform_limit': 'The reference document exceeds the available transformation limits.',
-    'document_transform_invalid': 'The reference is not a readable, supported Word or PowerPoint document.',
-    'document_transform_unavailable': 'The reference document could not be inspected right now.',
-    'step_failed': 'This operation could not complete.',
-    'file_sign_in_required': (
-        'A file could not be created because the results it uses can only be checked with your '
-        "sign-in, which wasn't available where the file was prepared. Select Retry from failed step "
-        'to create it again.'
-    ),
-    'message_not_saved': 'The explanation could not be saved. Reload this run to check its durable status.',
-    LEGACY_PLAN_CODE: LEGACY_PLAN_MESSAGE,
-}
-
-# Microsoft 365 refusals of an action or agent step. Each names what the user does next.
-M365_STEP_FAILURE_CODES = frozenset({
-    'm365_sign_in_required', 'm365_approval_required', 'm365_unavailable',
-    'm365_shared_conversation', 'm365_read_only',
-    'm365_model_limits_required', 'm365_evidence_unavailable',
-})
-# Failures an exception may carry by code, through its ``orchestration_failure_code``.
-EXCEPTION_FAILURE_CODES = M365_STEP_FAILURE_CODES | {
-    'external_session_required', 'operation_recovery_required', 'integration_input_unavailable',
-    'action_initialization_failed', 'document_reader_identity_mismatch',
-    'document_action_read_failed', 'document_action_read_unsupported', 'action_results_missing',
-    STORAGE_FAILURE_CODE,
-}
-# Steps that hand work to an integration; input-reading failures have their own code.
-INTEGRATION_CAPABILITIES = frozenset({'action_invoke', 'agent_invoke'})
-
-
-# Why a calculation step ended, as its failure states it. ``calculation_rule_undefined`` (from
-# 1.0.55): the program's author stated that the selected sources do not define a business rule
-# the calculation needs. Another attempt over the same sources meets the same gap, so it is not
-# started by itself; the person is asked for the rule.
-CALCULATION_CAUSES = frozenset({
-    'generation_incomplete', 'relationship_grain_invalid', 'calculation_program_invalid',
-    'calculation_rule_undefined',
-})
-
-
-_M365_APPROVAL_ID_PREFIX = 'm365-'
-_M365_APPROVAL_ID_DIGITS = frozenset('0123456789abcdef')
-
-
-def _m365_approval_id(value):
-    """An application-minted Microsoft 365 approval id (``m365-`` and a SHA-256 hex digest), or None."""
-    if type(value) is not str or len(value) != len(_M365_APPROVAL_ID_PREFIX) + 64:
-        return None
-    if not value.startswith(_M365_APPROVAL_ID_PREFIX):
-        return None
-    digest = value[len(_M365_APPROVAL_ID_PREFIX):]
-    return value if set(digest) <= _M365_APPROVAL_ID_DIGITS else None
-
-
-def build_failure(
-    code='step_failed', *, step_id=None, capability_id=None, provider_status=None, m365_sources=None,
-    approval_id=None, calculation_cause=None, calculation_revisable=None, repeats_on_retry=None,
-    render_refusal=None, retry_after_seconds=None,
-):
-    """Only application-owned text may cross a failure boundary.
-
-    ``retry_after_seconds`` is the wait a provider asked for before the request is made again,
-    in whole seconds (from 1.0.89). It is kept only on a failure that passes.
-    """
-    code = code if code in FAILURE_MESSAGES else 'step_failed'
-    result = {'code': code, 'message': FAILURE_MESSAGES[code]}
-    if step_id:
-        result['step_id'] = _text(step_id, 200)
-    if capability_id:
-        result['capability_id'] = _text(capability_id, 100)
-    if isinstance(provider_status, int) and not isinstance(provider_status, bool) and 400 <= provider_status <= 599:
-        result['provider_status'] = provider_status
-        if code == 'provider_http_error':
-            result['message'] = f'The service used by this step returned HTTP {provider_status}.'
-    if code in M365_STEP_FAILURE_CODES and isinstance(m365_sources, (list, tuple, set, frozenset)):
-        # The browser connects exactly these sources; anything else is dropped, never echoed.
-        sources = sorted({source for source in m365_sources if source in M365_SOURCES})
-        if sources:
-            result['m365_sources'] = sources
-    if code == 'm365_approval_required':
-        # The chat offers this pending approval inline. The approvals API still checks that
-        # the signed-in user is its subject before showing or deciding it.
-        approval = _m365_approval_id(approval_id)
-        if approval:
-            result['approval_id'] = approval
-    if calculation_cause in CALCULATION_CAUSES:
-        result['calculation_cause'] = calculation_cause
-        if calculation_revisable is True:
-            # The attempt ended on a finding its author is given: see failure_repeats_on_retry.
-            result['calculation_revisable'] = True
-    if repeats_on_retry is True:
-        # The step's own statement that the same inputs fail the same way.
-        result['repeats_on_retry'] = True
-    refusal = _render_refusal(render_refusal)
-    if refusal:
-        # The rule a renderer refused a file's content for: names and counts only.
-        result['render_refusal'] = refusal
-    if (
-        type(retry_after_seconds) is int and 0 < retry_after_seconds <= MAX_PROVIDER_RETRY_AFTER_SECONDS
-        and failure_is_transient(result)
-    ):
-        result['retry_after_seconds'] = retry_after_seconds
-    return result
-
-
-def _render_refusal(value):
-    """A renderer's refusal as a failure may carry it, or None. Bounded here once more."""
-    def plain(item):
-        return type(item) in (int, bool) or (isinstance(item, str) and 0 < len(item) <= 80)
-
-    if not isinstance(value, dict) or not plain(value.get('rule')) or not isinstance(value['rule'], str):
-        return None
-    kept = {}
-    for name, item in list(value.items())[:16]:
-        if not isinstance(name, str) or not 0 < len(name) <= 80:
-            continue
-        if plain(item):
-            kept[name] = item
-        elif isinstance(item, list) and len(item) <= 40 and all(plain(entry) for entry in item):
-            kept[name] = list(item)
-    return kept
-
-
-def safe_failure(value, *, step_id=None, capability_id=None):
-    value = value if isinstance(value, dict) else {}
-    calculation_cause = value.get('calculation_cause')
-    public_code = calculation_cause if calculation_cause in CALCULATION_CAUSES else value.get('code')
-    return build_failure(
-        public_code, step_id=step_id or value.get('step_id'),
-        capability_id=capability_id or value.get('capability_id'),
-        provider_status=value.get('provider_status'),
-        m365_sources=value.get('m365_sources'),
-        approval_id=value.get('approval_id'),
-        calculation_cause=calculation_cause,
-        calculation_revisable=value.get('calculation_revisable'),
-        repeats_on_retry=value.get('repeats_on_retry'),
-        render_refusal=value.get('render_refusal'),
-        retry_after_seconds=value.get('retry_after_seconds'),
-    )
+# The failure vocabulary is defined in functions_orchestration_failures (from 1.0.181), which
+# does not import the orchestration modules, so the provider-condition policy can read it
+# without importing this schema. These names stay bound here for their readers.
+FAILURE_CONTRACT_VERSION = orchestration_failures.FAILURE_CONTRACT_VERSION
+ANSWER_STATES_GAP_CODE = orchestration_failures.ANSWER_STATES_GAP_CODE
+FAILURE_MESSAGES = orchestration_failures.FAILURE_MESSAGES
+M365_STEP_FAILURE_CODES = orchestration_failures.M365_STEP_FAILURE_CODES
+EXCEPTION_FAILURE_CODES = orchestration_failures.EXCEPTION_FAILURE_CODES
+INTEGRATION_CAPABILITIES = orchestration_failures.INTEGRATION_CAPABILITIES
+CALCULATION_CAUSES = orchestration_failures.CALCULATION_CAUSES
+build_failure = orchestration_failures.build_failure
+safe_failure = orchestration_failures.safe_failure
+TRANSIENT_FAILURE_CODES = orchestration_failures.TRANSIENT_FAILURE_CODES
+RATE_LIMIT_FAILURE_CODES = orchestration_failures.RATE_LIMIT_FAILURE_CODES
+RATE_LIMIT_RETRY_WAIT_SECONDS = orchestration_failures.RATE_LIMIT_RETRY_WAIT_SECONDS
+TRANSIENT_PROVIDER_STATUSES = orchestration_failures.TRANSIENT_PROVIDER_STATUSES
+MAX_PROVIDER_RETRY_AFTER_SECONDS = orchestration_failures.MAX_PROVIDER_RETRY_AFTER_SECONDS
+failure_is_transient = orchestration_failures.failure_is_transient
+transient_retry_wait_seconds = orchestration_failures.transient_retry_wait_seconds
 
 
 def failure_from_exception(exc, *, answering=False, _depth=0):
@@ -3799,48 +3760,6 @@ def access_failure(exc, *, capability_id=None, _depth=0):
     return build_failure('result_unavailable')
 
 
-# Failures one bounded retry of a read-only step could plausibly outlast. Configuration,
-# authorization and validation failures are never retried; they would fail the same way.
-TRANSIENT_FAILURE_CODES = frozenset({
-    'provider_timeout', 'connection_failed', 'provider_failed', 'workflow_results_unavailable',
-    'provider_rate_limited', 'provider_outcome_unknown',
-})
-# A request limit is counted over a minute. A step that met one waits that long before its
-# one retry in place: three attempts of one turn were made inside four minutes of a limit
-# and each failed (from 1.0.2).
-RATE_LIMIT_FAILURE_CODES = frozenset({'provider_rate_limited'})
-RATE_LIMIT_RETRY_WAIT_SECONDS = 60
-TRANSIENT_PROVIDER_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
-# The longest provider Retry-After a failure keeps (from 1.0.89). It is the same bound the
-# model endpoint diagnostics read it with.
-MAX_PROVIDER_RETRY_AFTER_SECONDS = 300
-
-
-def failure_is_transient(failure):
-    """Whether an application-owned failure describes a transient provider condition."""
-    failure = failure if isinstance(failure, dict) else {}
-    code = failure.get('code')
-    if code in TRANSIENT_FAILURE_CODES:
-        return True
-    return code == 'provider_http_error' and failure.get('provider_status') in TRANSIENT_PROVIDER_STATUSES
-
-
-def transient_retry_wait_seconds(failure, default):
-    """How long a step waits before its retry in place.
-
-    The wait the provider asked for, where it gave one (from 1.0.89); otherwise a minute for a
-    request limit, and ``default`` for any other failure.
-    """
-    failure = failure if isinstance(failure, dict) else {}
-    asked = failure.get('retry_after_seconds')
-    if type(asked) is int and 0 < asked <= MAX_PROVIDER_RETRY_AFTER_SECONDS and failure_is_transient(failure):
-        return asked
-    limited = failure.get('code') in RATE_LIMIT_FAILURE_CODES or (
-        failure.get('code') == 'provider_http_error' and failure.get('provider_status') == 429
-    )
-    return RATE_LIMIT_RETRY_WAIT_SECONDS if limited else default
-
-
 # Failures in which a service declined or rejected the planned request itself. A checkpoint
 # retry resends exactly the same request, so it would reproduce them.
 REQUEST_REFUSAL_FAILURE_CODES = frozenset({
@@ -3880,6 +3799,9 @@ ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out'})
 # 18A, "Say which rule to use and ask again" showed on attempts the server then retried.
 FAILURE_NEXT_STEPS = {
     'calculation_rule_undefined': 'Say which rule to use and ask again.',
+    # From 1.0.175: run 22 showed these on attempts the server then gathered again for itself.
+    ANSWER_STATES_GAP_CODE: 'Retry delivers the answer as it stands.',
+    'visual_not_delivered': 'Retry runs the steps that make it again.',
 }
 
 
@@ -4133,6 +4055,15 @@ def elicitation_schema_problems(requested_schema):
         for passthrough in ('title', 'description', 'default'):
             if passthrough in rules:
                 clean[passthrough] = rules[passthrough]
+        # A time of day (HH:MM) and numeric bounds, which the card shows as a time input and a
+        # bounded number input and the answer check enforces (from 1.0.179).
+        if not is_array and field_type == 'string' and rules.get('format') in ELICITATION_STRING_FORMATS:
+            clean['format'] = rules['format']
+        if not is_array and field_type in ('number', 'integer'):
+            for bound in ('minimum', 'maximum'):
+                value = rules.get(bound)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                    clean[bound] = value
 
         clean_properties[_text(name)] = clean
 
@@ -4148,6 +4079,46 @@ def elicitation_schema_problems(requested_schema):
         {'type': 'object', 'properties': clean_properties, 'required': required},
         errors,
     )
+
+
+def _applies_when_hints(schema, fields):
+    """Each field shown only for some answers of another field: ``{name: {'field', 'in'}}``.
+
+    ``applies_when`` names a single-choice field of the same question (one with an enum) and the
+    values of it that show this field. Such a field is required when it applies and is dropped
+    from the answer when it does not, so it is never listed in ``required`` (from 1.0.179). A
+    hint that does not fit is refused like any other question the planner wrote wrong.
+    """
+    properties = schema['properties']
+    names = list(properties)
+    conditions = {}
+    for name, hint in fields.items():
+        if name not in properties or not isinstance(hint, dict) or 'applies_when' not in hint:
+            continue
+        condition = hint['applies_when']
+        controller = condition.get('field') if isinstance(condition, dict) else None
+        values = condition.get('in') if isinstance(condition, dict) else None
+        allowed = (properties.get(controller) or {}).get('enum') if isinstance(controller, str) else None
+        if (
+            controller == name or not isinstance(allowed, list) or (properties[controller] or {}).get('type') == 'array'
+            or not isinstance(values, list) or not values or any(value not in allowed for value in values)
+            or name in schema['required']
+        ):
+            raise PlanValidationError(
+                'The planner supplied an invalid conditional question field.',
+                rule='applies_when_invalid', diagnostics={'field_index': names.index(name)},
+            )
+        conditions[name] = {'field': controller, 'in': list(values)}
+    return conditions
+
+
+def elicitation_field_applies(elicitation, name, content):
+    """Whether a question field applies to this answer: it has no condition, or its condition holds."""
+    hint = (((elicitation or {}).get('ui_hints') or {}).get('fields') or {}).get(name) or {}
+    condition = hint.get('applies_when') if isinstance(hint, dict) else None
+    if not isinstance(condition, dict):
+        return True
+    return (content or {}).get(condition.get('field')) in (condition.get('in') or ())
 
 
 def normalize_elicitation(elicitation, run_id, revision=0, candidate_references=None):
@@ -4232,6 +4203,8 @@ def normalize_elicitation(elicitation, run_id, revision=0, candidate_references=
                 if document_id in references
             ],
         }
+    for name, condition in _applies_when_hints(schema, fields).items():
+        resource_fields.setdefault(name, {})['applies_when'] = condition
     if resource_fields:
         ui_hints['fields'] = resource_fields
 
@@ -4317,7 +4290,26 @@ def validate_elicitation_response(elicitation, response):
         if allowed and value not in allowed:
             errors.append(f"'{name}' is not one of the offered choices.")
             continue
+        if rules.get('format') == 'time' and not ELICITATION_TIME_PATTERN.match(str(value)):
+            errors.append(f"'{name}' must be a time of day as HH:MM.")
+            continue
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and (
+            ('minimum' in rules and value < rules['minimum']) or ('maximum' in rules and value > rules['maximum'])
+        ):
+            errors.append(f"'{name}' must be between {rules.get('minimum')} and {rules.get('maximum')}.")
+            continue
         cleaned[name] = value
+
+    # A field shown only for some answers of another field is required when it applies and is
+    # not part of the answer when it does not (from 1.0.179).
+    for name in list(properties):
+        hint = (((elicitation or {}).get('ui_hints') or {}).get('fields') or {}).get(name) or {}
+        if not isinstance(hint, dict) or 'applies_when' not in hint:
+            continue
+        if elicitation_field_applies(elicitation, name, cleaned):
+            required.add(name)
+        else:
+            cleaned.pop(name, None)
 
     for name in required:
         if name not in cleaned or cleaned[name] == []:

@@ -6,6 +6,7 @@ import re
 import time
 from urllib.parse import unquote, urlparse
 
+import jwt
 from flask import has_request_context
 
 from chat_link_contract import (
@@ -15,6 +16,11 @@ from chat_link_contract import (
     normalize_chat_link_reference,
 )
 from config import *
+import requests
+from datetime import datetime, timezone
+from flask import jsonify, redirect, request, session, url_for
+from functools import wraps
+from msal import ConfidentialClientApplication, SerializableTokenCache
 from functions_access_restriction import (
     ACCESS_RESTRICTED_ERROR,
     ACCESS_STATE_EXPIRED,

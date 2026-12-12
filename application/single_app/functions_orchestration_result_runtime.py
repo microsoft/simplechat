@@ -16,6 +16,7 @@ from functions_action_manifest import is_document_search_action
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_analysis_access import analysis_source_snapshot
 from functions_evidence_status import STATUS_SUGGESTIONS, evidence_status_from_sources
+from functions_native_audit import NATIVE_EVIDENCE_KIND, NATIVE_EVIDENCE_OUTPUT
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCancelledError, OrchestrationInvocationControlError, OrchestrationInvocationServiceError,
 )
@@ -1013,7 +1014,12 @@ def _authorize_task_result(step, context, task, *, reused=False):
 
 def _allowed_task_outputs(step, capability):
     if capability['id'] == 'compose':
-        return {output['name']: output['kind'] for output in step['outputs']}
+        # An answer step that read a native inspection also keeps its evidence records, under a
+        # name and kind the server fixes, whether or not the plan declares them (from 1.0.180).
+        return {
+            **{output['name']: output['kind'] for output in step['outputs']},
+            NATIVE_EVIDENCE_OUTPUT: NATIVE_EVIDENCE_KIND,
+        }
     required, optional = get_capability_result_outputs(capability, step.get('arguments') or {})
     return {**required, **optional}
 

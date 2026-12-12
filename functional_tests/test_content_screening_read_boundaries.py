@@ -1,7 +1,8 @@
 # test_content_screening_read_boundaries.py
 """
 Behavioral tests for search, native caches, and resumed source consumption.
-Version: 0.261.512
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Upload-only export checks covered in: 0.261.232
 Streams check sources at start and end, not per item, from: 1.0.38
@@ -11,6 +12,11 @@ Azure Search, Cosmos, Blob Storage, and model providers are never contacted.
 A running export still checks the source file it reads; a finished export and
 the request provenance stored with it are not rechecked.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import asyncio

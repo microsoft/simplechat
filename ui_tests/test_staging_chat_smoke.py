@@ -1,22 +1,26 @@
 # test_staging_chat_smoke.py
 """
 UI smoke test for staging chat deployment.
-Version: 0.261.402
+Version: 1.0.126
 Implemented in: 0.241.014; 0.241.018
+Modern interface in: 1.0.126
 
 This test ensures that a deployed staging SimpleChat environment can load the
-chat UI with authenticated browser state, create a conversation, submit a
-message, receive an assistant response, and clean up the created conversation.
+Modern chat page (the default since 1.0) with authenticated browser state,
+accept the pinned Terms of Use if they are shown, create a conversation,
+submit a message, receive the model's unique marker as the reply, and clean
+up the created conversation.
 """
 
 import os
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 import uuid
 
 import pytest
 from playwright.sync_api import expect
 
-from staging_auth import complete_staging_terms_onboarding, prepare_staging_browser
+from staging_auth import complete_staging_terms_onboarding, is_staging_terms_path, prepare_staging_browser
 
 
 BASE_URL = os.getenv("SIMPLECHAT_UI_BASE_URL", "").rstrip("/")
@@ -31,6 +35,7 @@ CUSTOM_PROMPT = os.getenv("SIMPLECHAT_UI_SMOKE_PROMPT", "")
 EXPECTED_RESPONSE = "" if CUSTOM_PROMPT else f"SIMPLECHAT_CI_{uuid.uuid4().hex}"
 SMOKE_PROMPT = CUSTOM_PROMPT or f"CI smoke test. Reply with exactly this text: {EXPECTED_RESPONSE}"
 RESPONSE_TIMEOUT_MS = int(os.getenv("SIMPLECHAT_UI_SMOKE_RESPONSE_TIMEOUT_MS", "180000"))
+CHAT_PATH = "/v2/chat"
 
 
 def _require_staging_settings():
@@ -39,6 +44,10 @@ def _require_staging_settings():
         pytest.skip("Set SIMPLECHAT_UI_BASE_URL to run this staging UI smoke test.")
     if not ACCESS_TOKEN and (not STORAGE_STATE or not Path(STORAGE_STATE).exists()):
         pytest.skip("Set SIMPLECHAT_UI_ACCESS_TOKEN or a valid SIMPLECHAT_UI_STORAGE_STATE/SIMPLECHAT_UI_ADMIN_STORAGE_STATE file.")
+
+
+def _conversation_id(url):
+    return (parse_qs(urlsplit(url).query).get("conversationId") or [""])[0]
 
 
 @pytest.mark.ui
@@ -63,68 +72,52 @@ def test_staging_chat_can_create_conversation_and_receive_response(playwright):
     context.tracing.start(screenshots=True, snapshots=True, sources=True)
     page = context.new_page()
     conversation_id = None
+    composer = page.get_by_role("textbox", name="Message", exact=True)
+    # The Modern app opens its terms page in the browser after it loads, so the test waits for
+    # whichever comes first, the terms or the composer, instead of reading the address once.
+    terms_text = page.locator('[data-testid="v2-terms-of-use-message"], .terms-message, .ms-terms-message')
 
     try:
         if ACCESS_TOKEN:
             session_response = context.request.post(f"{BASE_URL}/ci-auth/session", headers=auth_headers, timeout=30000)
             assert session_response.ok, f"Expected CI bearer session setup to succeed, got HTTP {session_response.status}."
 
-        response = page.goto(f"{BASE_URL}/chats", wait_until="networkidle", timeout=60000)
-        assert response is not None, "Expected a navigation response when loading /chats."
+        response = page.goto(f"{BASE_URL}{CHAT_PATH}", wait_until="load", timeout=60000)
+        assert response is not None, f"Expected a navigation response when loading {CHAT_PATH}."
         if response.status in (401, 403):
             pytest.fail("Authenticated storage state was rejected by the staging chat page.")
-        assert response.ok, f"Expected /chats to load successfully, got HTTP {response.status}."
+        assert response.ok, f"Expected {CHAT_PATH} to load successfully, got HTTP {response.status}."
 
-        complete_staging_terms_onboarding(
-            page, BASE_URL, access_token=ACCESS_TOKEN, terms_sha256=TERMS_SHA256,
-        )
-        expect(page.locator("#user-input")).to_be_visible(timeout=30000)
-        expect(page.locator("#send-btn")).to_be_attached(timeout=30000)
+        expect(composer.or_(terms_text).first).to_be_visible(timeout=60000)
+        if is_staging_terms_path(urlsplit(page.url).path):
+            complete_staging_terms_onboarding(
+                page, BASE_URL, access_token=ACCESS_TOKEN, terms_sha256=TERMS_SHA256,
+            )
+            if urlsplit(page.url).path != CHAT_PATH:
+                page.goto(f"{BASE_URL}{CHAT_PATH}", wait_until="load", timeout=60000)
+        expect(composer).to_be_visible(timeout=30000)
 
-        new_chat = page.locator("#new-conversation-btn:visible, #sidebar-new-chat-btn:visible").first
-        expect(new_chat).to_be_visible(timeout=30000)
-        new_chat.click()
-        page.locator("#user-input").fill(SMOKE_PROMPT)
-        page.locator("#send-btn").click()
+        # A chat page opened from elsewhere starts empty; New chat makes sure of it.
+        new_chat = page.get_by_title("Start a new chat", exact=True)
+        if new_chat.is_visible():
+            new_chat.click()
 
-        expect(page.locator(".user-message .message-text").filter(has_text=SMOKE_PROMPT)).to_be_visible(timeout=15000)
+        composer.fill(SMOKE_PROMPT)
+        page.get_by_role("button", name="Send message", exact=True).click()
 
-        conversation_id = page.evaluate(
-            """
-            () => window.chatConversations?.getCurrentConversationId?.()
-                || window.currentConversationId
-                || null
-            """
-        )
-        assert conversation_id, "Expected the staging smoke test to create or select a conversation."
+        messages = page.locator('[aria-label="Conversation messages"]')
+        expect(messages.get_by_text(SMOKE_PROMPT, exact=True)).to_be_visible(timeout=15000)
 
-        page.wait_for_function(
-            """
-            (expectedResponseText) => Array.from(document.querySelectorAll('.ai-message .message-text')).some(element => {
-                const text = (element.textContent || '').trim();
-                const messageElement = element.closest('.ai-message');
-                return Boolean(
-                    text
-                    && (!expectedResponseText || text.includes(expectedResponseText))
-                    && text !== 'Thinking'
-                    && !text.includes('Streaming...')
-                    && !text.includes('Reconnecting')
-                    && messageElement
-                    && !messageElement.querySelector('.streaming-cursor, .spinner-border')
-                );
-            })
-            """,
-            arg=EXPECTED_RESPONSE,
-            timeout=RESPONSE_TIMEOUT_MS,
-        )
+        # The page writes the new conversation's id into the address bar once it exists.
+        page.wait_for_url(lambda value: bool(_conversation_id(value)), timeout=30000)
+        conversation_id = _conversation_id(page.url)
+        assert conversation_id, "Expected the staging smoke test to create a conversation."
 
-        assistant_message = page.locator(".ai-message .message-text").last
-        assistant_text = (assistant_message.text_content() or "").strip()
-        assert assistant_text, "Expected the assistant response to contain text."
         if EXPECTED_RESPONSE:
-            assert EXPECTED_RESPONSE in assistant_text, "Expected the model to return the unique CI response marker."
-
-        assert page.locator(".toast.show .text-bg-danger, .toast.show.bg-danger, .toast.show .alert-danger").count() == 0
+            # The prompt holds the marker too, but only the reply is exactly the marker.
+            expect(messages.get_by_text(EXPECTED_RESPONSE, exact=True).first).to_be_visible(timeout=RESPONSE_TIMEOUT_MS)
+        expect(page.get_by_role("button", name="Stop generating", exact=True)).to_have_count(0, timeout=RESPONSE_TIMEOUT_MS)
+        expect(messages.get_by_role("alert")).to_have_count(0)
     except Exception:
         page.screenshot(path=screenshot_path, full_page=True)
         raise

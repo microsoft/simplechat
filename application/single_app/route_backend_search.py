@@ -3,6 +3,7 @@
 from content_screening.access import register_document_api_guards
 from content_screening.contracts import ScreeningError
 from config import *
+from flask import jsonify, request
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, login_required, user_required
 from functions_search_service import (

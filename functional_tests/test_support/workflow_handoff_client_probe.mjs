@@ -1,5 +1,5 @@
 // workflow_handoff_client_probe.mjs
-// Version: 0.261.526
+// Version: 1.0.183
 // Implemented in: 0.261.295
 // Executes V2's client for Phase 7 workflow hand-offs (7b) against a fetch that records every
 // request: the list parser (fail closed, with actions as the server's strings), Accept in both
@@ -351,6 +351,7 @@ const MODULES = {
     m365: 'functions_m365_workflow_binding',
     registry: 'functions_orchestration_registry',
     schema: 'functions_orchestration_schema',
+    failures: 'functions_orchestration_failures',
     builder: 'functions_workflow_handoff_builder',
     notifications: 'functions_notifications',
 };
@@ -374,7 +375,8 @@ const REQUEST = {
         'CAPABILITY_WORKFLOW_HANDOFF', 'CAPABILITY_WORKFLOW_PROPOSE', 'CAPABILITY_WORKFLOW_RUN',
         'APPROVAL_FLOOR_MANUAL', 'WORKFLOW_HANDOFF_SETTING',
     ],
-    [MODULES.schema]: ['LEGACY_PLAN_MESSAGE', 'LEGACY_PLAN_CODE'],
+    // The schema binds these by name; from 1.0.181 they are defined in the failure vocabulary.
+    [MODULES.failures]: ['LEGACY_PLAN_MESSAGE', 'LEGACY_PLAN_CODE'],
     [MODULES.builder]: [
         'HANDOFF_PAUSE_NOTE', 'HANDOFF_ALERTS', 'HANDOFF_LOOP_SOURCE_DOCUMENTS', 'HANDOFF_LOOP_SOURCE_QUERY',
         'HANDOFF_SELECTION_ALL', 'HANDOFF_SELECTION_BEST', 'HANDOFF_MAX_DOCUMENTS', 'HANDOFF_MAX_SCOPES',
@@ -790,8 +792,8 @@ function routeHelper(moduleSource, name) {
 }
 
 test('every refusal code reads as V2\'s copy of the server\'s sentence, never the response\'s own', () => {
-    const legacyCode = server('schema', 'LEGACY_PLAN_CODE');
-    const legacyMessage = server('schema', 'LEGACY_PLAN_MESSAGE');
+    const legacyCode = server('failures', 'LEGACY_PLAN_CODE');
+    const legacyMessage = server('failures', 'LEGACY_PLAN_MESSAGE');
     assert.equal(legacyCode, 'legacy_plan');
     assert.deepEqual(CLIENT_ERROR_TEXT, { ...ERROR_MESSAGES, [legacyCode]: legacyMessage });
     assert.deepEqual(Object.keys(ERROR_STATUS).sort(), Object.keys(ERROR_MESSAGES).sort());

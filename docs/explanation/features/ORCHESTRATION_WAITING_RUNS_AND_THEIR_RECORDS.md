@@ -270,7 +270,8 @@ These changes are small and sit in code that other work owns:
 - `functions_orchestration_rendering.py`: `_read_record_state` checks the wait limit, and
   `_fail_unattended` fails the file. `render_failure_code` maps the new code.
 - `functions_orchestration_output_store.py`: a message for `output_wait_limit`.
-- `functions_orchestration_schema.py`: `FAILURE_MESSAGES['output_wait_limit']`.
+- `functions_orchestration_schema.py`: `FAILURE_MESSAGES['output_wait_limit']` (in
+  `functions_orchestration_failures.py` from 1.0.181).
 - `functions_orchestration_executor.py`: records when a file step starts waiting, and keeps a
   research step's observation on its saved step.
 - `functions_orchestration_planner.py`: the accepted-plan record.

@@ -161,6 +161,7 @@ from functions_settings import (
     is_admin_settings_redacted_secret,
     is_agent_assistant_enabled,
     is_chat_file_upload_enabled_for_user,
+    is_chat_orchestration_enabled_for_user,
     is_chat_workflow_results_enabled_for_user,
     is_content_understanding_supported_environment,
     is_user_workflows_enabled_for_user,
@@ -619,7 +620,7 @@ def _build_capabilities(settings):
     }
 
 
-def _build_orchestration(settings, public_settings):
+def _build_orchestration(settings, public_settings, enabled_for_user=None):
     """Describe the chat orchestration surface the SPA has to render.
 
     ``features`` forwards every ``enable_*`` boolean, so ``enable_chat_orchestration``
@@ -635,6 +636,10 @@ def _build_orchestration(settings, public_settings):
     classes so the plan card can name a step it did not choose.
     """
     enabled = bool(public_settings.get('enable_chat_orchestration'))
+    # The caller's answer, when the bootstrap has it: the OrchestrationUser app role may
+    # narrow a deployment-wide switch to a named audience.
+    if enabled_for_user is not None:
+        enabled = enabled and bool(enabled_for_user)
 
     # Resolved from raw settings: the document action gate reads a nested record that
     # sanitization leaves alone but which the public view is not guaranteed to carry.
@@ -1155,6 +1160,13 @@ def register_route_backend_v2(bp):
                     settings,
                     user_roles=current_user_roles,
                 ),
+                # Hides the Orchestrate mode; every orchestration route re-checks the role.
+                "enable_chat_orchestration": measure(
+                    "chat_orchestration",
+                    is_chat_orchestration_enabled_for_user,
+                    settings,
+                    user_roles=current_user_roles,
+                ),
                 "enable_workflow_alert_sounds": (
                     settings.get("enable_workflow_alert_sounds", True) is not False
                 ),
@@ -1314,7 +1326,11 @@ def register_route_backend_v2(bp):
             timer.mark("capabilities")
             control_center = get_control_center_capabilities(session_user, settings)
             timer.mark("control_center")
-            orchestration = _build_orchestration(settings, public_settings)
+            orchestration = _build_orchestration(
+                settings,
+                public_settings,
+                enabled_for_user=per_user_overrides.get("enable_chat_orchestration"),
+            )
             timer.mark("orchestration")
             notices = _build_notices(public_settings, user_settings_dict)
             timer.mark("notices")

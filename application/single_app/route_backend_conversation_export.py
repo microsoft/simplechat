@@ -18,6 +18,9 @@ from collaboration_models import is_shared_conversation_backing
 from content_screening.access import public_history_messages
 from content_screening.contracts import DocumentHeldError
 from config import *
+import fitz
+from azure.identity import ClientSecretCredential, get_bearer_token_provider
+from openai import AzureOpenAI
 from flask import jsonify, make_response, request
 from functions_appinsights import log_event
 from functions_evidence_status import append_export_evidence_notice

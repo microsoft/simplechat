@@ -1,0 +1,203 @@
+name: Refresh Azure Linux base images
+
+# Keeps the container base images and their RPM closure from falling behind.
+# Weekly, it selects the newest Azure Linux 3.0 release that has been published
+# for at least 14 days (docs/contributing/dependency-pinning.md), rewrites the
+# pins, regenerates the RPM lock inside the new builder image, checks and builds
+# the image with Chromium on and off, and opens a pull request against
+# Development. It also retires an emergency security_exception once its release
+# is 14 days old. See docs/explanation/features/AZURE_LINUX_BASE_IMAGE_REFRESH.md.
+
+on:
+  schedule:
+    - cron: "37 6 * * 2"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report what would change without writing, building or opening a pull request."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-azurelinux-base-images
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'microsoft/simplechat' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      REFRESH_BRANCH: automation/azurelinux-base-image-refresh
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - name: Check out Development
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: Development
+          fetch-depth: 0
+          # A personal or app token lets the pull request start its own checks;
+          # pull requests opened with the default token do not trigger workflows.
+          token: ${{ secrets.DEPENDENCY_REFRESH_TOKEN || github.token }}
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.12'
+
+      - name: Record the pin audit before the refresh
+        run: |
+          python scripts/check_dependency_pins.py --json > "$RUNNER_TEMP/audit-before.json" || true
+
+      - name: Select releases
+        id: plan
+        run: |
+          mode=--apply
+          if [ "$DRY_RUN" = "true" ]; then mode=--dry-run; fi
+          cp docker-customization/azurelinux-packages.lock.json "$RUNNER_TEMP/rpm-lock-before.json"
+          python scripts/refresh_azurelinux_base_images.py "$mode" \
+            --summary "$RUNNER_TEMP/plan.md" --github-output "$GITHUB_OUTPUT"
+          {
+            echo "## Azure Linux base image refresh"
+            if [ "$DRY_RUN" = "true" ]; then echo "_Dry run: nothing was written._"; fi
+            echo
+            cat "$RUNNER_TEMP/plan.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Regenerate the RPM closure lock inside the builder image
+        id: rpm
+        if: env.DRY_RUN != 'true' && steps.plan.outputs.regenerate_rpm_lock == 'true'
+        env:
+          BUILDER_IMAGE: ${{ steps.plan.outputs.builder_image }}
+        run: |
+          # packages.microsoft.com occasionally drops connections; retry the whole resolution.
+          for attempt in 1 2 3 4; do
+            if docker run --rm -v "$PWD:/workspace" -w /workspace "$BUILDER_IMAGE" \
+                python3 scripts/lock_azurelinux_packages.py; then
+              break
+            fi
+            if [ "$attempt" = 4 ]; then exit 1; fi
+            sleep $((attempt * 30))
+          done
+          sudo chown "$(id -u):$(id -g)" docker-customization/azurelinux-packages.lock.json
+          python scripts/refresh_azurelinux_base_images.py rpm-lock-changed \
+            "$RUNNER_TEMP/rpm-lock-before.json" docker-customization/azurelinux-packages.lock.json \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Decide whether there is anything to propose
+        id: decide
+        env:
+          IMAGES_CHANGED: ${{ steps.plan.outputs.changed }}
+          RPM_LOCK_CHANGED: ${{ steps.rpm.outputs.rpm_lock_changed }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "propose=false" >> "$GITHUB_OUTPUT"
+          elif [ "$IMAGES_CHANGED" = "true" ] || [ "$RPM_LOCK_CHANGED" = "true" ]; then
+            if [ "$RPM_LOCK_CHANGED" != "true" ]; then
+              # Only the resolution time moved; keep the committed lock.
+              git checkout -- docker-customization/azurelinux-packages.lock.json
+            fi
+            echo "propose=true" >> "$GITHUB_OUTPUT"
+          else
+            git checkout -- docker-customization/azurelinux-packages.lock.json
+            echo "Nothing to refresh."
+            echo "propose=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install test dependencies
+        if: steps.decide.outputs.propose == 'true'
+        run: |
+          python -m pip install pip==26.0.1
+          python -m pip install --build-constraint docker-customization/requirements-build.lock.txt -r requirements-dev.txt
+
+      - name: Run the pin audit
+        if: steps.decide.outputs.propose == 'true'
+        run: |
+          python scripts/check_dependency_pins.py --json > "$RUNNER_TEMP/audit-after.json" || true
+          python scripts/check_dependency_pins.py || true
+          # The audit deliberately reports known unresolved surfaces (the devcontainer
+          # lock); the refresh must not add any finding of its own.
+          jq -r '.findings[] | "\(.path) [\(.rule)] \(.detail)"' "$RUNNER_TEMP/audit-before.json" | sort > "$RUNNER_TEMP/before.txt"
+          jq -r '.findings[] | "\(.path) [\(.rule)] \(.detail)"' "$RUNNER_TEMP/audit-after.json" | sort > "$RUNNER_TEMP/after.txt"
+          new_findings=$(comm -13 "$RUNNER_TEMP/before.txt" "$RUNNER_TEMP/after.txt")
+          if [ -n "$new_findings" ]; then
+            echo "::error ::The refresh introduced pin audit findings:"
+            echo "$new_findings"
+            exit 1
+          fi
+
+      - name: Run the pin tests
+        if: steps.decide.outputs.propose == 'true'
+        run: |
+          python -m pytest -q -p no:cacheprovider \
+            functional_tests/test_dependency_pin_audit.py \
+            functional_tests/test_azurelinux_base_image_refresh.py
+
+      - name: Build the image with Chromium
+        if: steps.decide.outputs.propose == 'true'
+        run: |
+          for attempt in 1 2 3; do
+            docker build -f application/single_app/Dockerfile \
+              --build-arg INSTALL_PLAYWRIGHT_CHROMIUM=true -t simplechat-refresh:chromium . && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep $((attempt * 30))
+          done
+
+      - name: Build the image without Chromium
+        if: steps.decide.outputs.propose == 'true'
+        run: |
+          for attempt in 1 2 3; do
+            docker build -f application/single_app/Dockerfile \
+              --build-arg INSTALL_PLAYWRIGHT_CHROMIUM=false -t simplechat-refresh:no-chromium . && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep $((attempt * 30))
+          done
+
+      - name: Build the map server image
+        if: steps.decide.outputs.propose == 'true'
+        run: |
+          for attempt in 1 2 3; do
+            docker build -f application/external_apps/map_server/Dockerfile -t simplechat-refresh:map-server . && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep $((attempt * 30))
+          done
+
+      - name: Open or update the pull request
+        if: steps.decide.outputs.propose == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDENCY_REFRESH_TOKEN || github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$REFRESH_BRANCH"
+          git add application/single_app/Dockerfile application/external_apps/map_server/Dockerfile \
+            scripts/lock_azurelinux_packages.py scripts/dependency-selections.json \
+            docker-customization/azurelinux-packages.lock.json
+          git commit -m "Refresh Azure Linux base images and RPM closure"
+          git push --force origin "$REFRESH_BRANCH"
+          {
+            echo "Automated refresh of the Azure Linux 3.0 base images and RPM closure ([run]($RUN_URL))."
+            echo
+            cat "$RUNNER_TEMP/plan.md"
+            echo
+            echo "Checked by the run: pin audit (no new findings), \`test_dependency_pin_audit.py\`,"
+            echo "\`test_azurelinux_base_image_refresh.py\`, and image builds with Chromium on and off."
+            echo
+            echo "Before merging: bump \`VERSION\` in \`application/single_app/config.py\` and add a"
+            echo "release notes entry, as for any change to Development."
+          } > "$RUNNER_TEMP/body.md"
+          existing=$(gh pr list --base Development --head "$REFRESH_BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base Development --head "$REFRESH_BRANCH" \
+              --title "Refresh Azure Linux base images and RPM closure" \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi

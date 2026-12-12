@@ -1,14 +1,37 @@
 # staging_auth.py
 """Pinned, CI-identity-only onboarding for staging browser tests.
 
-Version: 0.261.402
+Version: 1.0.126
 Implemented in: 0.261.401
+Modern interface terms pages added in: 1.0.126
 """
 
 import hashlib
 import json
 import re
 from urllib.parse import urlsplit
+
+
+# The terms pages a signed-in browser can be sent to. The server renders /terms-of-use with the
+# classic or the Modern template, depending on the interface the user is on; the Modern
+# interface's own app shows it at /v2/terms-of-use. The accept button's text is an admin
+# setting, so the Modern app's button is found by its test id rather than by its words.
+# Kept identical to the Node helper, ui_tests/playwright-workspaces/staging-auth.js.
+TERMS_PAGES = {
+    "/terms-of-use": {
+        "message": lambda page: page.locator(".terms-message, .ms-terms-message"),
+        "accept": lambda page: page.get_by_role("button", name="Accept and continue", exact=True),
+    },
+    "/v2/terms-of-use": {
+        "message": lambda page: page.get_by_test_id("v2-terms-of-use-message"),
+        "accept": lambda page: page.get_by_test_id("v2-terms-accept"),
+    },
+}
+
+
+def is_staging_terms_path(path):
+    """Whether a page path is one of the terms pages above."""
+    return path in TERMS_PAGES
 
 
 def _origin(value):
@@ -36,8 +59,9 @@ def prepare_staging_browser(context, base_url):
 def complete_staging_terms_onboarding(page, base_url, *, access_token="", terms_sha256=""):
     """Accept only explicitly pinned content in an authenticated CI session."""
     current = urlsplit(page.url)
-    if current.path != "/terms-of-use":
+    if not is_staging_terms_path(current.path):
         return False
+    terms_page = TERMS_PAGES[current.path]
 
     target_origin = _origin(base_url)
     if _origin(page.url) != target_origin:
@@ -49,7 +73,7 @@ def complete_staging_terms_onboarding(page, base_url, *, access_token="", terms_
     if not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
         raise AssertionError("The CI identity needs a reviewed SIMPLECHAT_UI_TERMS_SHA256 before onboarding.")
 
-    message = page.locator(".terms-message")
+    message = terms_page["message"](page)
     message.wait_for(state="visible", timeout=30000)
     # Keep the canonicalization identical to the Node smoke helper.
     text = re.sub(r"[ \t\r\n\f\v]+", " ", message.inner_text()).strip(" ")
@@ -60,8 +84,8 @@ def complete_staging_terms_onboarding(page, base_url, *, access_token="", terms_
     if active_content_count:
         raise AssertionError("Terms with links or active content require manual review.")
 
-    page.get_by_role("button", name="Accept and continue", exact=True).click()
-    page.wait_for_url(lambda value: urlsplit(value).path != "/terms-of-use", timeout=30000)
+    terms_page["accept"](page).click()
+    page.wait_for_url(lambda value: not is_staging_terms_path(urlsplit(value).path), timeout=30000)
     if _origin(page.url) != target_origin:
         raise AssertionError("Terms onboarding returned outside the configured staging origin.")
     return True

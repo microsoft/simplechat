@@ -11,7 +11,7 @@ from azure.cosmos.exceptions import CosmosHttpResponseError
 
 from content_screening.access import assert_document_available
 from content_screening.contracts import (
-    AVAILABLE_STATES, HELD_STATES, SCREENING_FIELD, DocumentHeldError,
+    AVAILABLE_STATES, HELD_STATES, SCREENING_FIELD, DocumentHeldError, screening_active,
 )
 
 
@@ -172,10 +172,15 @@ def publication_processing_observation(receipt, document):
     return evidence.get("state") if evidence.get("state") in {"running", "complete", "failed"} else "unavailable"
 
 
+def _screening_marker(document):
+    """A stored screening marker counts only while screening is active."""
+    return document.get(SCREENING_FIELD) if screening_active() else None
+
+
 def publication_handoff_observed(receipt, document):
     if publication_processing_observation(receipt, document) in {"running", "complete", "failed"}:
         return True
-    if (document or {}).get(SCREENING_FIELD):
+    if screening_active() and (document or {}).get(SCREENING_FIELD):
         observed = inspect_publication_readiness(receipt, document, check_index=False)
         return (
             observed["processing"] == "complete" and observed["screening"] == "available"
@@ -220,7 +225,7 @@ def inspect_publication_readiness(receipt, document, *, available_reader=None, i
         return {**observation, "reason_code": "publication_revision_changed"}
     if (document.get(PUBLICATION_PROCESSING) or {}).get("reason_code") == "publication_content_changed":
         return {**observation, "reason_code": "publication_content_changed"}
-    marker = document.get(SCREENING_FIELD)
+    marker = _screening_marker(document)
     expected_count = (document.get(PUBLICATION_PROCESSING) or {}).get("indexed_chunks")
     if marker is not None:
         if not isinstance(marker, dict):
@@ -260,7 +265,7 @@ def inspect_publication_readiness(receipt, document, *, available_reader=None, i
         )
     except DocumentHeldError:
         return {**observation, "screening": "unavailable", "reason_code": "publication_screening_unavailable"}
-    if not _same_document(current, document) or not _current_revision(current) or current.get(SCREENING_FIELD) != marker:
+    if not _same_document(current, document) or not _current_revision(current) or _screening_marker(current) != marker:
         return {**observation, "reason_code": "publication_revision_changed"}
     if not check_index:
         return observation
@@ -270,7 +275,7 @@ def inspect_publication_readiness(receipt, document, *, available_reader=None, i
         document["id"], user_id=receipt["actor_user_id"], **scope_args,
     )
     if (
-        not _same_document(refreshed, current) or not _current_revision(refreshed) or refreshed.get(SCREENING_FIELD) != marker
+        not _same_document(refreshed, current) or not _current_revision(refreshed) or _screening_marker(refreshed) != marker
         or refreshed.get(PUBLICATION_PROCESSING) != current.get(PUBLICATION_PROCESSING)
         or refreshed.get("num_chunks") != current.get("num_chunks")
     ):

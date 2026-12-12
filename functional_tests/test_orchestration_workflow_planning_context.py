@@ -491,7 +491,8 @@ def test_the_ready_context_is_bounded_handle_only_and_keeps_its_records_on_the_s
         {"document_id": PUBLIC_DOCUMENT_ID, "scope_type": "public", "scope_id": PUBLIC_WORKSPACE_ID},
     ]
     assert list(context["handles"]["workflows"].values()) == [
-        {"id": WATCHER_WORKFLOW_ID}, {"id": WEEKLY_WORKFLOW_ID}, {"id": MANUAL_WORKFLOW_ID},
+        {"id": WATCHER_WORKFLOW_ID, "document_ids": []}, {"id": WEEKLY_WORKFLOW_ID, "document_ids": []},
+        {"id": MANUAL_WORKFLOW_ID, "document_ids": []},
     ]
     draft_handles = wf.workflow_draft_handles(context)
     assert set(draft_handles) == {"agents", "documents", "sources"}

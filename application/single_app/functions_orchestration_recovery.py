@@ -1,7 +1,7 @@
 # functions_orchestration_recovery.py
 """Execution leases and explicitly requested, checkpoint-only retry attempts.
 
-Version: 0.261.380
+Version: 1.0.145
 Retry publication is one transactional parent CAS + child create. It never
 replans, invokes an adapter, or changes plan-revision lineage.
 Terminal publication preserves an administrator's reply retraction; its probe
@@ -29,6 +29,7 @@ import json
 import logging
 import re
 import threading
+import time
 import uuid
 from contextlib import contextmanager
 from copy import deepcopy
@@ -42,6 +43,7 @@ from cosmos_document_utils import normalize_cosmos_document
 from content_screening.contracts import ScreeningError
 import functions_orchestration_runs as run_store
 from functions_appinsights import log_event, workflow_log_context
+from functions_orchestration_confirmation import CONFIRMATION_SECONDS, read_now
 from functions_orchestration_approval import (
     automatic_continuation_approval, inherited_approval, retry_approval,
 )
@@ -376,12 +378,13 @@ def _replace(record, updates):
     return normalize_cosmos_document(saved)
 
 
-def checkpoint_store(record, authorize, *, token=None, claim_id=None):
+def checkpoint_store(record, authorize, *, token=None, claim_id=None, authorize_write=None):
     return CheckpointStore(
         run_store.cosmos_orchestration_run_steps_container,
         run_id=record['id'], user_id=record['user_id'], conversation_id=record['conversation_id'],
         turn_id=record.get('turn_id') or record['plan'].get('turn_id'), authorize=authorize,
         token=token, claim_id=claim_id, prior_run_id=record.get('retry_of_run_id'),
+        authorize_write=authorize_write,
     )
 
 
@@ -728,17 +731,20 @@ def revised_plan_needs_approval(record):
     return wider_scope(revision.get('wider')) or None
 
 
-def accepted_plan_revision(plan, *, wider=None):
+def accepted_plan_revision(plan, *, wider=None, gap=None):
     """What is saved on a failed attempt when the planner's revision of its plan is accepted.
 
     ``wider`` is what the plan adds to the approved one. A plan that adds anything is
-    saved for the person's approval.
+    saved for the person's approval. ``gap`` is the round of the gap loop the plan runs, when
+    it was written for the gaps a held answer stated (``functions_gap_loop.gap_round_facts``;
+    from 1.0.145): the attempt that runs the plan carries it as ``gap_round``.
     """
     added = wider_scope(wider)
     return {
         'status': PLAN_REVISION_ACCEPTED, 'written_by': WRITTEN_BY_PLANNER, 'plan': deepcopy(plan),
         'plan_digest': fingerprint(effective_plan(plan)), 'at': _now().isoformat(),
         **({'wider': added} if added else {}),
+        **({'gap': deepcopy(gap)} if isinstance(gap, dict) else {}),
     }
 
 
@@ -1197,6 +1203,8 @@ class ExecutionLease:
         self.thread = None
         self.lock = threading.RLock()
         self.message_container = message_container
+        # (monotonic time of the read, the run as it was read or as this attempt last wrote it)
+        self._confirmation = None
 
     def publish_message(self, document):
         """Fence and message are in the same container/partition: no stale publish.
@@ -1424,10 +1432,7 @@ class ExecutionLease:
         self.read()
         return matches
 
-    def read(self):
-        if self.failed:
-            raise self.failed
-        record = _owned(self.run_id, self.user_id, self.conversation_id, self.authorize)
+    def _require_owned(self, record):
         if (
             not self.token or (record.get('execution_lease') or {}).get('token') != self.token
             or (record.get('execution_lease') or {}).get('claim_id') != self.claim_id
@@ -1436,6 +1441,64 @@ class ExecutionLease:
             raise CheckpointError('ownership_lost')
         return record
 
+    def read(self):
+        """Read the run and its conversation now, and confirm this attempt still owns them."""
+        return self._read_now()[0]
+
+    def _read_now(self):
+        if self.failed:
+            raise self.failed
+        confirmed_at = time.monotonic()
+        seen = []
+
+        def authorize():
+            conversation = self.authorize() if callable(self.authorize) else False
+            seen.append(conversation)
+            return conversation
+
+        try:
+            record = self._require_owned(_owned(self.run_id, self.user_id, self.conversation_id, authorize))
+        except Exception:
+            with self.lock:
+                self._confirmation = None
+            raise
+        kept = deepcopy(record)
+        with self.lock:
+            self._confirmation = (confirmed_at, kept, seen[-1])
+        return record, kept, seen[-1]
+
+    def _confirmed(self):
+        if self.failed:
+            raise self.failed
+        with self.lock:
+            confirmation = self._confirmation
+        if confirmation is not None and time.monotonic() - confirmation[0] < CONFIRMATION_SECONDS:
+            self._require_owned(confirmation[1])
+            return confirmation[1:]
+        return self._read_now()[1:]
+
+    def confirmed(self):
+        """The run as this attempt last confirmed it, if that was less than
+        ``CONFIRMATION_SECONDS`` ago; otherwise read now (from 1.0.165).
+
+        For the lease's checks that only read: whether the attempt may go on reading its own
+        checkpoints and steps. Each such check read the conversation and the run again,
+        hundreds of times a step. A retained result's checks do not use it: they read now
+        (``lease.read``). A cancellation, a deletion or another owner is still seen within
+        the interval, the lease's expiry is checked against the clock each time, and every
+        write is still fenced by its own conditional write. The record returned is shared:
+        read it, never change it.
+        """
+        return self._confirmed()[0]
+
+    def authorized(self):
+        """The conversation as this attempt last confirmed it with its run (``confirmed``).
+
+        The authorization a proof of retained work gives each checkpoint it reads, in place of
+        a read of the conversation per checkpoint document.
+        """
+        return self._confirmed()[1]
+
     def update(self, updates, *, precondition=None):
         with self.lock:
             for _ in range(8):
@@ -1443,7 +1506,7 @@ class ExecutionLease:
                 if precondition is not None:
                     precondition(record)
                 try:
-                    return _replace(record, updates)
+                    saved = _replace(record, updates)
                 except exceptions.CosmosAccessConditionFailedError:
                     continue
                 except Exception:
@@ -1466,6 +1529,12 @@ class ExecutionLease:
                     if owned and all(saved.get(key) == value for key, value in updates.items()):
                         return saved
                     raise
+                with self.lock:
+                    if self._confirmation is not None:
+                        # The write confirmed the run as saved; the conversation was confirmed
+                        # by the read that preceded it.
+                        self._confirmation = (self._confirmation[0], deepcopy(saved), self._confirmation[2])
+                return saved
             raise CheckpointError('ownership_lost')
 
     def initialize_checkpoint_state(self, updates, *, precondition=None):
@@ -1480,7 +1549,7 @@ class ExecutionLease:
         }})
 
     def cancel_requested(self):
-        return bool(self.read().get('cancellation_requested_at'))
+        return bool(self.confirmed().get('cancellation_requested_at'))
 
     def ensure_publication_guard(self):
         record = self.read()
@@ -2150,9 +2219,14 @@ def prepare_retry(
 
     # Fence the steps partition first. If the later parent CAS loses, the old
     # attempt remains safely fenced and the winning successor is authoritative.
-    checkpoint_store(record, authorize).fence(allow_missing=bool(record.get('inherited_checkpoints')))
+    # The checks before these writes read the conversation now, also when ``authorize``
+    # accepts a confirmation for the proof above (from 1.0.165).
+    authorize_now = read_now(authorize)
+    checkpoint_store(record, authorize, authorize_write=authorize_now).fence(
+        allow_missing=bool(record.get('inherited_checkpoints')),
+    )
     fence_publication(record, message_container)
-    current = _owned(run_id, user_id, conversation_id, authorize)
+    current = _owned(run_id, user_id, conversation_id, authorize_now)
     if current.get('_etag') != record.get('_etag'):
         raise RecoveryError('The recovery state changed. Reload this run.', code='recovery_changed')
     child_id = f'run_{uuid.uuid4().hex}'
@@ -2209,6 +2283,23 @@ def prepare_retry(
         },
     })
     child['plan'] = deepcopy(continuation_plan if use_available else record['plan'])
+    # The round of the gap loop this attempt runs (from 1.0.145; functions_gap_loop). The same
+    # plan again runs the round its parent ran. Another plan runs none, unless it is the
+    # planner's plan that gathers again for the gaps a held answer stated: it begins the next.
+    revision = record.get('plan_revision') if isinstance(record.get('plan_revision'), dict) else {}
+    if use_available:
+        child.pop('gap_round', None)
+        if (
+            isinstance(revision.get('gap'), dict)
+            and revision.get('plan_digest') == fingerprint(effective_plan(continuation_plan))
+        ):
+            child['gap_round'] = deepcopy(revision['gap'])
+    if isinstance(child.get('gap_round'), dict):
+        # What each gather step of the parent returned, which a step this attempt reuses keeps.
+        evidence = child['gap_round'].setdefault('evidence', {})
+        for row in record.get('execution_steps') or ():
+            if isinstance(row, dict) and isinstance(row.get('step_id'), str) and isinstance(row.get('gathered'), dict):
+                evidence.setdefault(row['step_id'], deepcopy(row['gathered']))
     if use_available:
         child.update(
             available_information_continuation=True,
@@ -2368,9 +2459,11 @@ class ExecutionCheckpoints:
         if record.get('execution_deadline_at'):
             context.execution_deadline_at = record['execution_deadline_at']
         self.binding = context_binding(context, record['plan'], settings)
-        self.store = checkpoint_store(record, lease.read, token=lease.token, claim_id=claim_id)
+        self.store = checkpoint_store(
+            record, lease.confirmed, token=lease.token, claim_id=claim_id, authorize_write=lease.read,
+        )
         self.reused = validate_resume(
-            record, context, settings, lease.authorize, allow_waiting=self.continuing,
+            record, context, settings, lease.authorized, allow_waiting=self.continuing,
         ) if record.get('retry_of_run_id') or record.get('execution_binding') else {}
         self.records = _execution_steps(record)
         self.terminal_results = {
@@ -2394,7 +2487,7 @@ class ExecutionCheckpoints:
         self.store.initialize()
 
     def before_step(self, step):
-        self.lease.read()
+        self.lease.confirmed()
         revalidate = getattr(self.context, 'revalidate_conversation_context', None)
         if callable(revalidate):
             revalidate()
@@ -2408,14 +2501,14 @@ class ExecutionCheckpoints:
         return value
 
     def previous_terminal_result(self, step):
-        self.lease.read()
+        self.lease.confirmed()
         result = deepcopy(self.terminal_results.get(step['step_id']))
         if result and result.get('task_result') is not None:
             validate_task_diagnostics(step, self.context, result['task_result'])
         return result
 
     def begin_step(self, step, input_fingerprint):
-        self.lease.read()
+        self.lease.confirmed()
         self.store.commit_input(
             step, self.context, input_fingerprint=input_fingerprint, binding=self.binding,
         )
@@ -2447,7 +2540,7 @@ class ExecutionCheckpoints:
         })
 
     def commit(self, step, result, input_fingerprint, *, reused=None):
-        self.lease.read()
+        self.lease.confirmed()
         if reused and self.store.has_manifest(step['step_id']):
             existing = self.store.load(step['step_id'])
             if fingerprint(existing) != fingerprint(reused):

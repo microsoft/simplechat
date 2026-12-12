@@ -322,9 +322,15 @@ def create_orchestration_run(
         'memory_audience', 'memory_scope',
         'result_aliases', 'time_zone', 'workflow_planning',
         'regeneration_of_run_id', 'requires_fresh_review', 'web_search_request',
+        # The person's display name, which the answer check is given (from 1.0.132).
+        'user_display_name',
     ):
         if isinstance(turn_context, dict) and key in turn_context:
             record[key] = deepcopy(turn_context[key])
+    # When the turn began: the first attempt's creation, kept by every later attempt and revision
+    # of the turn, so the answer check is given the same turn context on each (from 1.0.132).
+    started = turn_context.get('turn_started_at') if isinstance(turn_context, dict) else None
+    record['turn_started_at'] = started if isinstance(started, str) and started else now
     protected = {
         'id', 'record_type', 'run_id', 'conversation_id', 'user_id', 'created_at',
         'planner_contract_version', 'result_aliases', 'generated_plan_admission',
@@ -426,6 +432,7 @@ def _publish_replanned_run(record, expected_previous_run, *, idempotent=False):
     for key in (
         'user_message', 'user_message_id', 'user_message_fingerprint', 'turn_id',
         'original_seeds', 'conversation_context', 'snapshot', 'request_fingerprint',
+        'turn_started_at',
     ):
         if key in previous:
             record[key] = deepcopy(previous[key])

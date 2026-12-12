@@ -1,5 +1,6 @@
 # functions_documents.py that has some changes I need to merge into Development
 
+import glob
 import re
 import shutil
 import subprocess
@@ -7,6 +8,8 @@ import time
 import traceback
 import zipfile
 import hashlib
+import pandas
+import ffmpeg as ffmpeg_py
 from functools import partial
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
@@ -27,6 +30,7 @@ from content_screening.contracts import (
     document_is_available,
     is_generated_screening_exempt,
     require_document_available,
+    screening_active,
     subject_from_document,
 )
 from content_screening.access import (
@@ -50,6 +54,24 @@ from content_screening.service import (
     validate_screened_metadata_update,
 )
 from config import *
+import fitz
+import math
+import requests
+import uuid
+from azure.ai.contentsafety.models import AnalyzeTextOptions
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from azure.identity import get_bearer_token_provider
+from bs4 import BeautifulSoup
+from datetime import datetime, timedelta, timezone
+from flask import current_app, jsonify
+from langchain_text_splitters import (
+    MarkdownHeaderTextSplitter,
+    RecursiveCharacterTextSplitter,
+    RecursiveJsonSplitter,
+)
+from openai import AzureOpenAI
+from typing import List
+from werkzeug.utils import secure_filename
 from functions_appinsights import log_event
 from functions_document_status import (
     is_document_processing_complete,
@@ -2111,6 +2133,13 @@ def _upsert_document_and_sync_access_index(cosmos_container, document_item, oper
         )
     except CosmosResourceNotFoundError:
         current_document = None
+    if (
+        SCREENING_FIELD in document_item and not screening_active()
+        and not (current_document and SCREENING_FIELD in current_document)
+    ):
+        # While screening is withheld a write never brings back a marker that the
+        # release cleanup removed (a stale read written after the cleanup).
+        document_item = {key: value for key, value in document_item.items() if key != SCREENING_FIELD}
     coordinated_group = bool(document_item.get("group_id")) and not document_item.get("public_workspace_id")
     if current_document and coordinated_group:
         assert_group_document_source_writable(current_document)
@@ -4193,7 +4222,7 @@ def update_document(**kwargs):
         raise # Re-raise the original exception
 
 def _require_screening_chunk_write(metadata):
-    if metadata and SCREENING_FIELD in metadata:
+    if metadata and screening_active() and SCREENING_FIELD in metadata:
         marker = metadata.get(SCREENING_FIELD) or {}
         if (
             marker.get("state") != "publishing"
@@ -6509,7 +6538,7 @@ def delete_document(
         # Then delete from Cosmos DB
         if operation_guard is not None:
             operation_guard(document_id=document_id)
-        if SCREENING_FIELD in document_item:
+        if screening_active() and SCREENING_FIELD in document_item:
             current_document = cosmos_container.read_item(item=document_id, partition_key=document_id)
             if (
                 subject_from_document(current_document) != subject_from_document(document_item)
@@ -7273,6 +7302,8 @@ def extract_document_metadata(
         _update_document_for_job, operation_guard=operation_guard, safe_errors=safe_errors,
     )
     screening_document = get_document_metadata(document_id, user_id, group_id, public_workspace_id)
+    if not screening_active():
+        screening_document = None
     if screening_document and SCREENING_FIELD in screening_document:
         require_document_available(screening_document)
     settings = get_settings()
@@ -14969,7 +15000,7 @@ def propagate_tags_to_blob_metadata(document_id, tags, user_id, group_id=None, p
             or (public_workspace_id is not None and doc_item.get("public_workspace_id") != public_workspace_id)
         ):
             return False
-        if SCREENING_FIELD in doc_item:
+        if screening_active() and SCREENING_FIELD in doc_item:
             # A screened release pins its blob by ETag and content hash. Rewriting the blob's
             # metadata would make the released file unreadable, so tags stay in Cosmos and Search.
             return False

@@ -2,7 +2,7 @@
 # test_orchestration_revise_failed_plan_step.py
 """
 Functional test for the server step that asks the planner to revise a failed plan.
-Version: 1.0.96
+Version: 1.0.145
 Implemented in: 1.0.3
 
 This test ensures that the step saves an accepted plan on the failed attempt, saves a
@@ -30,9 +30,6 @@ class _Successor:
     kept = {"find"}
     # What the checked plan adds to the approved one: nothing, in these cases.
     wider = {}
-    # No answer of the failed attempt is held, so no new gather step is required.
-    held = []
-    new_gather = None
 
     def __init__(self, checked):
         self.checked = checked
@@ -44,9 +41,6 @@ class _Successor:
         if isinstance(self.checked, Exception):
             raise self.checked
         return self.checked
-
-    def require_gather(self, plan):
-        return None
 
 
 def _revise(route, monkeypatch, *, checked, ready=True, save_fails=False):

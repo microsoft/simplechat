@@ -36,6 +36,23 @@ def release_age_error(released_at, selected_at):
     return None
 
 
+SECURITY_EXCEPTION_FIELDS = ("advisory", "approved_by", "approved_at", "reason")
+
+
+def security_exception_error(exception):
+    """Validate a recorded emergency security override of the 14-day release-age rule."""
+    if not isinstance(exception, dict) or any(
+        not isinstance(exception.get(field), str) or not exception[field].strip()
+        for field in SECURITY_EXCEPTION_FIELDS
+    ):
+        return "Security exceptions must record " + ", ".join(SECURITY_EXCEPTION_FIELDS) + "."
+    try:
+        datetime.strptime(exception["approved_at"], "%Y-%m-%d")
+    except ValueError:
+        return "Security exception approved_at must be a YYYY-MM-DD date."
+    return None
+
+
 def audit_requirements(path, source, root):
     errors = []
     requirements = [
@@ -229,6 +246,13 @@ def audit_selections(root):
             if baseline.returncode or inherited["reference"] not in baseline.stdout:
                 errors.append(finding(selection["file"], "inherited-pin", "Existing pin is not present in the recorded baseline."))
             continue
+        if "security_exception" in selection:
+            # An emergency security patch may be adopted before it is 14 days old,
+            # but only with the advisory and approval recorded alongside it.
+            error = security_exception_error(selection["security_exception"])
+            if error:
+                errors.append(finding(selection["file"], "security-exception", error))
+            continue
         error = release_age_error(selection["released_at"], evidence["selected_at"])
         if error:
             errors.append(finding(selection["file"], "release-age", error))
@@ -242,6 +266,12 @@ def audit_rpm_lock(root):
     dockerfile = (root / "application/single_app/Dockerfile").read_text(encoding="utf-8")
     if manifest["base_image"] not in dockerfile:
         errors.append(finding(path, "rpm-base-image", "Regenerate the RPM closure for the selected builder image."))
+    exempt = "security_exception" in manifest
+    if exempt:
+        error = security_exception_error(manifest["security_exception"])
+        if error:
+            errors.append(finding(path, "security-exception", error))
+            exempt = False
     for profile in ("common", "chromium"):
         records = manifest["profiles"][profile]
         if not records:
@@ -253,6 +283,8 @@ def audit_rpm_lock(root):
                 or not origin.path.endswith(".rpm") or not re.fullmatch(r"[a-f0-9]{64}", record["sha256"])
             ):
                 errors.append(finding(path, "rpm-integrity", f"Invalid artifact identity in {profile}."))
+            if exempt:
+                continue
             released = datetime.fromtimestamp(record["published_at"], timezone.utc).isoformat()
             error = release_age_error(released, manifest["selected_at"])
             if error:

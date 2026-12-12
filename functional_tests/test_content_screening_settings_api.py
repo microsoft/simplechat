@@ -1,7 +1,8 @@
 # test_content_screening_settings_api.py
 """
 Functional tests for content screening settings and authenticated API contracts.
-Version: 0.261.497
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Embedding settings concurrency and sanitization merge coverage: 0.261.113
 Enabled-empty policies implemented in: 0.261.114
@@ -9,6 +10,11 @@ Enabled-empty policies implemented in: 0.261.114
 Uses the existing unittest/Flask runners with isolated application service mocks.
 No Azure configuration, credentials, model requests or storage accounts are used.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy

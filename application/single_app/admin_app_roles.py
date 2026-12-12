@@ -118,6 +118,15 @@ APP_ROLE_REQUIREMENTS = [
         "depends_on": "allow_user_workflows",
     },
     {
+        "key": "require_member_of_orchestration_user",
+        "role": "OrchestrationUser",
+        "label": "Chat Orchestration",
+        "section_id": "chat-orchestration-section",
+        "grants": "Using chat orchestration: planning, running and revising orchestrated turns.",
+        "when_off": "Any signed-in user can use chat orchestration.",
+        "depends_on": "enable_chat_orchestration",
+    },
+    {
         "key": "require_member_of_url_access_user",
         "role": "UrlAccessUser",
         "label": "URL Access",

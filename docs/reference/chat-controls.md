@@ -1304,6 +1304,12 @@ the answer's files, and nothing is created until you choose. See
 | Check again | Reads the proposal's status again after automatic checking stops. | Confirm the result when creating the workflow takes longer than expected. | The proposal is still being created |
 | Try again | Reloads the proposals after a failed read. | Recover the card after a network or server error. | The proposals couldn't be loaded |
 
+From **1.0.179**, a proposal that a later proposal in the same conversation
+replaced reads **Replaced** and offers no actions. When chat needs the schedule,
+it asks with a question card whose fields come from the workflow schedule:
+choose how often, and the card then shows only the fields that choice needs, such
+as a time picker for the time of day.
+
 While a proposal is being created, the card checks its status every few seconds
 for up to two minutes, and waits while the browser tab is hidden. When
 Microsoft 365 isn't connected for workflows, the card links to the connection in

@@ -2,8 +2,9 @@
 # test_orchestration_run18_calculation_rules.py
 """
 Functional test for run 18 finding 6: calculations that ended calculation_rule_undefined.
-Version: 1.0.88
+Version: 1.0.176
 Implemented in: 1.0.88
+Whether a rule statement stands is decided by whether its author holds a program, in: 1.0.161
 
 This test ensures that the three causes found in run 18 are answered with typed facts:
 
@@ -15,9 +16,13 @@ This test ensures that the three causes found in run 18 are answered with typed 
   holds names the prefixes the input holds, what that prefix names (a dataset, or a step and
   the prefixes its output keeps) and the input's columns of the same name. One pass reports
   every such column, before the run and during it alike.
-- TRIB-04 a1: a rule the server refuted as declarable does not stand when it is stated again
-  unchanged. The refusal is returned again with what the author's last program lacks to state
-  the rule (its rule_fields gap). Only a statement the server cannot refute stands.
+- TRIB-04 a1: a rule the server refuted as declarable does not stand when its author, which
+  holds a program, states it again. The refusal is returned again with what that program
+  lacks to state the rule (its rule_fields gap). Only a statement the server cannot refute
+  stands: from 1.0.161, one made by an author that holds no program, after it was told what
+  a program can do.
+- From 1.0.176 a text value longer than the short lists take is listed too, apart, under
+  long_text_values (run 22, TRE-10 t2).
 
 And two findings of run 18A: a calculation failure is stated for any calculation, not as a
 financial one, and the ask for the rule is made only in the attempt's reply, never in the
@@ -101,7 +106,12 @@ def test_each_cut_of_a_text_columns_list_is_reported_by_a_closed_reason(monkeypa
     assert entry["text_values_not_listed"] == "more_distinct_values_than_listed" and "text_values" not in entry
     long_text = "note\n" + "x" * (merge.TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH + 1) + "\nshort\n"
     (entry,) = _profile(long_text.encode())["column_values"]
-    assert entry["text_longer_than_listed"] == 1 and entry["text_values"] == [{"value": "short", "count": 1}]
+    # From 1.0.176 a value longer than the short lists take is listed apart, under
+    # long_text_values, and is no longer only counted (run 22, TRE-10 t2).
+    assert entry["text_values"] == [{"value": "short", "count": 1}]
+    assert entry["long_text_values"] == [
+        {"value": "x" * (merge.TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH + 1), "count": 1},
+    ] and "text_longer_than_listed" not in entry
     # The table's budget goes to the text among numbers first, then to text columns, in
     # column order: the text column written first is the one cut.
     monkeypatch.setattr(merge, "TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES", 40)
@@ -349,7 +359,8 @@ def test_a_rule_refuted_as_declarable_is_refused_again_with_its_programs_rule_fi
     # Call 1: the rule is stated, and answered with the program part that states it.
     first = _refused(_statement(RULE), headers)
     assert first.detail == {"check": "statement_rule_declarable"}
-    assert first.feedback["statement_stands_when_made_again"] is False
+    # 1.0.161: an author that holds no program is taken at its word the next time.
+    assert first.feedback["statement_stands_when_made_again"] is True
     told = [_told(first)]
     # Call 2: a program states the rule and names fields its output does not write.
     program = _declaring([], named)
@@ -364,6 +375,8 @@ def test_a_rule_refuted_as_declarable_is_refused_again_with_its_programs_rule_fi
     again = _refused(_statement(RULE), headers, told, last_program=program)
     assert again.detail == {"check": "statement_rule_declarable"}
     assert again.feedback["statement_made_again"] is True
+    # It holds a program now, so the statement does not stand however often it is made.
+    assert again.feedback["statement_stands_when_made_again"] is False
     gap = again.feedback["last_program"]
     assert gap["written"] is True and gap["rules_not_defined"] == [RULE]
     assert gap["fields_the_output_writes"] == ["program"]
@@ -407,11 +420,15 @@ def test_only_a_statement_the_server_cannot_refute_is_calculation_rule_undefined
     failure = native._failure({"step_id": "calculate"}, standing, "execution")["failure"]
     assert failure["calculation_cause"] == "calculation_rule_undefined"
     assert schema.safe_failure(failure)["code"] == "calculation_rule_undefined"
-    # A refused statement is a finding for its author, never that outcome.
-    again = _refused(_statement(RULE), {}, told)
-    assert native._failure({"step_id": "calculate"}, again, "execution")["failure"]["calculation_cause"] != (
-        "calculation_rule_undefined"
-    )
+    # 1.0.161: the name plays no part. With no program, the same rule made again stands too.
+    assert native._judge_author_statement(_statement(RULE), {}, told) == {"missing": "rule", "name": RULE}
+    # A refused statement is a finding for its author, never that outcome: any rule stated by
+    # an author that holds a program, under whatever name.
+    for name in (RULE, "materiality threshold"):
+        again = _refused(_statement(name), {}, told, last_program=_declaring([], []))
+        assert native._failure({"step_id": "calculate"}, again, "execution")["failure"]["calculation_cause"] != (
+            "calculation_rule_undefined"
+        )
 
 
 # --- Run 18A: what a calculation failure says, and where -------------------------------------

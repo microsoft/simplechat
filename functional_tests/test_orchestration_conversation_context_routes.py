@@ -206,6 +206,10 @@ class ConversationRouteTests(unittest.TestCase):
                 "functions_settings", get_settings=lambda: dict(self.settings),
                 get_user_settings=lambda user_id: {"settings": {}},
                 enabled_required=lambda *args: identity, workflow_user_required=identity,
+                # The deployment switch alone: these tests set no role requirement (1.0.142).
+                is_chat_orchestration_enabled_for_user=lambda settings, user_roles=None: bool(
+                    (settings or {}).get("enable_chat_orchestration")
+                ),
             ),
             "functions_public_workspaces": fake_module(
                 "functions_public_workspaces",

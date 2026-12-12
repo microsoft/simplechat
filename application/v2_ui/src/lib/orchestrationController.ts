@@ -1641,6 +1641,11 @@ function holdFailedAttempt(
     const key = scopeKey(conversationId, runId);
     if (heldAttempts.has(key)) return;
     heldAttempts.add(key);
+    // The server streams the attempt's reply before its last frame says the turn goes on, so
+    // the reply area holds "I couldn't finish..." here. It is not shown while the turn goes on
+    // (from 1.0.175: run 22 showed it until the next attempt's answer replaced it). The reply
+    // stays with `settleFailed`, which shows it if no attempt follows.
+    if (turnId) useChatStore.getState().pushOrchestrationContent(conversationId, '', turnId);
     if (turnId) {
         const { round, round_limit: limit } = continuation;
         useChatStore.getState().pushOrchestrationThought(conversationId, {

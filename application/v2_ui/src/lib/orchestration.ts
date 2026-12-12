@@ -756,6 +756,10 @@ export interface ElicitationFieldSchema {
     title?: string;
     description?: string;
     default?: unknown;
+    /** A time of day as HH:MM, shown as a time input (from 1.0.179). */
+    format?: 'time';
+    minimum?: number;
+    maximum?: number;
 }
 
 /** The MCP-clean schema the card renders a form from, from `validate_elicitation_schema`. */
@@ -776,10 +780,15 @@ export interface ElicitationUiHints {
     order: string[];
     pages: string[][];
     fields?: Record<string, {
-        input: 'files' | 'choices';
+        input?: 'files' | 'choices';
         candidates?: ComposerReference[];
         choices?: { value: string; label: string; description?: string }[];
         allow_custom?: boolean;
+        /**
+         * The field is shown, and required, only while another single-choice field holds one of
+         * these values; otherwise it is not part of the answer (from 1.0.179).
+         */
+        applies_when?: { field: string; in: unknown[] };
     }>;
 }
 

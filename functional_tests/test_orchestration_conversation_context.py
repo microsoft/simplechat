@@ -463,12 +463,13 @@ class ResolutionTests(unittest.TestCase):
 
     def test_provider_failures_are_not_retried_as_json_format_or_schema_failures(self):
         planner = self.modules.planner
-        # A rate limit is waited out once and the call made again (from 1.0.89; run 18). That
-        # one retry is the provider's wait, never a format or schema correction. The wait is
-        # injected, so the test does not sleep.
+        # A rate limit is waited out and the call made again while the waits fit in the budget
+        # every model call shares (from 1.0.128; once from 1.0.89): three waits of a minute, then
+        # the limit ends resolution. Those retries are the provider's wait, never a format or
+        # schema correction. The wait is injected, so the test does not sleep.
         waits = []
         for error_type, status, calls in (
-            (AuthenticationError, 401, 1), (RateLimitError, 429, 2), (BadRequestError, 400, 1),
+            (AuthenticationError, 401, 1), (RateLimitError, 429, 4), (BadRequestError, 400, 1),
         ):
             with self.subTest(status=status):
                 client = Mock()
@@ -479,14 +480,14 @@ class ResolutionTests(unittest.TestCase):
                 )
                 with patch.object(planner, 'resolve_planner_client', return_value=(client, 'planner')), \
                         patch.object(planner, 'log_event') as log, \
-                        patch('functions_orchestration_model_failures._wait', waits.append):
+                        patch('functions_provider_conditions._wait', waits.append):
                     with self.assertRaises(planner.ConversationResolutionError) as failure:
                         planner.resolve_conversation_request(LATEST, self.snapshot)
                 self.assertEqual(client.chat.completions.create.call_count, calls)
                 self.assertEqual(failure.exception.reason, 'model_request_failed')
                 self.assertNotIn('PRIVATE_PROVIDER_DETAIL', repr(log.call_args_list))
                 self.assertNotIn('PRIVATE_PROVIDER_DETAIL', str(failure.exception))
-        self.assertEqual(waits, [60])
+        self.assertEqual(waits, [60, 60, 60])
 
     def test_unsupported_json_format_keeps_the_compatible_fallback(self):
         planner = self.modules.planner

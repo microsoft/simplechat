@@ -21,6 +21,7 @@ from content_screening.access import (
     filter_available_results,
 )
 from config import *
+from azure.search.documents.models import VectorizedQuery
 from functions_content import *
 from functions_embedding_compatibility import (
     REMOTE_OPTIONS,

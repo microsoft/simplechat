@@ -1,6 +1,7 @@
 # route_frontend_notifications.py
 
 from config import *
+from flask import render_template
 from functions_authentication import *
 from functions_settings import *
 from swagger_wrapper import swagger_route, get_auth_security

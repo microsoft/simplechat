@@ -202,11 +202,16 @@ def configure_action_credential_runtime():
             raise UserInputError("input_invalid", 400) from error
 
     def capture_citations(frame):
+        """This turn's records, as citations: what the chat gathered for the agent before it
+        ran (kept on the turn's budget, from 1.0.160), then the calls made in the agent's run."""
         from functions_orchestration_adapters import _agent_citations
 
-        return _agent_citations(
-            None, frame.identity.user_id, frame.identity.conversation_id, set(),
-            root_id=frame.budget.root_id, scoped_invocations=frame.budget.invocations(),
-        )
+        return [
+            *frame.budget.turn_citations(),
+            *_agent_citations(
+                None, frame.identity.user_id, frame.identity.conversation_id, set(),
+                root_id=frame.budget.root_id, scoped_invocations=frame.budget.invocations(),
+            ),
+        ]
 
     configure_user_input(UserInputServices(normalize_question, normalize_answer, capture_citations))

@@ -1,13 +1,20 @@
 # test_workflow_loop_inputs.py
 """
 Closed production-backed tests for workflow document/query loop inputs.
-Version: 0.261.497
+Version: 1.0.186
+VectorizedQuery stubbed on its SDK module, not on config, from: 1.0.186
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.117
 
 Runs the real loop adapter, paged Cosmos/Search readers, metadata filtering, and
 content-screening access against closed service doubles. No app startup, Azure
 credentials, network requests, source normalization, or persistent writes occur.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from contextlib import contextmanager
 from copy import deepcopy
@@ -203,7 +210,6 @@ class LoopInputTests(unittest.TestCase):
                 "search_client_group": self.search_clients["group"],
                 "search_client_public": self.search_clients["public"],
             },
-            VectorizedQuery=SimpleNamespace,
             cosmos_document_access_index_container=self.index,
             cosmos_settings_container=self.settings_store,
             cosmos_user_documents_container=self.personal,
@@ -275,6 +281,9 @@ class LoopInputTests(unittest.TestCase):
                 ScreeningStorage=lambda: SimpleNamespace(read_json=self.read_units),
             ),
             "azure.core": module("azure.core", MatchConditions=SimpleNamespace(IfNotModified="etag")),
+            # functions_search imports VectorizedQuery from the SDK itself (1.0.186), not through
+            # config; the query shape is recorded as a plain namespace, as before.
+            "azure.search.documents.models": module("azure.search.documents.models", VectorizedQuery=SimpleNamespace),
         }
         self.module_patch = patch.dict(sys.modules, modules)
         self.module_patch.start()

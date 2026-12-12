@@ -1,6 +1,7 @@
 # route_backend_tts.py
 
 from config import *
+from flask import jsonify, request, send_file
 from functions_authentication import *
 from functions_appinsights import log_event
 from functions_documents import get_speech_synthesis_config

@@ -40,7 +40,7 @@ from content_screening.access import (
     read_available_document_bytes,
     resolve_available_blob_location,
 )
-from content_screening.contracts import SCREENING_FIELD, ScreeningConflictError, ScreeningError
+from content_screening.contracts import SCREENING_FIELD, ScreeningConflictError, ScreeningError, screening_active
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id
 from functions_tabular_csv_query import (
@@ -561,7 +561,7 @@ class TabularProcessingPlugin:
             blob_size = blob_size if blob_size is not None else blob_properties.get('size')
         if not blob_etag:
             raise ValueError('Tabular source version could not be determined')
-        if document is not None and SCREENING_FIELD in document:
+        if document is not None and screening_active() and SCREENING_FIELD in document:
             if str(blob_etag) != str(document[SCREENING_FIELD]["active_blob"]["etag"]):
                 self._evict_screened_blob_cache(container_name, blob_name)
                 raise ScreeningConflictError()

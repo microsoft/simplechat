@@ -448,6 +448,21 @@ reporting token usage) is logged with its type and the step's stage, the next st
 and the run is reported to its client with the outcome its saved record holds. It was found by
 reading the code, not in a run.
 
+Built on 9 December 2026 in 1.0.161, from run 21's calculation failures (class 6 of its broad
+fixes). The correction rule of `functions_orchestration_correction.py` is unchanged. What the
+calculation author is told changed:
+
+- A finding given before, or one with no detail, goes back once more with a closer look at
+  the place it names. The step ends when that same closer look comes back.
+- A finding's identity leaves out the author's own words.
+- A rule statement stands only for an author that holds no program, and a rule the program
+  that ran already states keeps its result.
+- A figure an earlier turn published over the same sources is given to the author and checked.
+
+Described in
+[RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md](../fixes/RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md).
+Not measured until the next run.
+
 ### 5.2 Closed
 
 | Item | Closed in | Confirmed by |
@@ -851,7 +866,7 @@ building it:
 | Item | As built |
 | --- | --- |
 | 5 | Built, and not as a third sibling. A failed attempt has one kind of successor: a plan, and the completed steps it keeps. The plan has one of three writers: the approved plan again, the server where it can write the plan from the failed attempt alone, and the planner. `automatic_continuation` is the one place that chooses. It takes the approved plan again while that can make progress, the server's plan where there is one (it costs no model call), and asks the planner otherwise. The planner is given the approved plan, how each step ended (the failure in the application's words, the code and rule of the last finding from the ledger, and for a calculation the finding itself), and the deliverables. Its plan goes through the same planning call, checks and bounded correction as a first plan |
-| 6 | Built, with a narrower scope than written. Whoever wrote it, a successor plan passes one check (`check_successor_plan`): a completed step is kept exactly as it ran; a new step uses a capability the approved plan uses, or writes from results; no step acts outside the conversation or needs approval to run; no step names a source outside the approved plan's sources and the person's selection; every deliverable is still planned or stated as not delivered. A plan outside that is refused and told to the planner, with the names. Pausing for the person's approval of a wider plan is not built |
+| 6 | Built, with a narrower scope than written. Whoever wrote it, a successor plan passes one check (`check_successor_plan`): a completed step is kept exactly as it ran; a new step uses a capability the approved plan uses, or writes from results; no step acts outside the conversation or needs approval to run; no step names a source outside the approved plan's sources and the person's selection; every deliverable is still planned or stated as not delivered; from 1.0.176, every document the approved plan required a calculation for is still required in a calculation mode (`calculation_requirement_dropped`, see `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`). A plan outside that is refused and told to the planner, with the names. Pausing for the person's approval of a wider plan is not built |
 | 7 | Not built as a new outcome. A failed step already carries a typed failure and, where its author was corrected, a typed finding. Those are what the planner is given |
 
 What else was settled:
@@ -870,6 +885,14 @@ What else was settled:
   reply states each one that is listed.
 - **A reply states only what a step established.** The revised plan's answer reads step
   results, and the answer check runs on it as on any answer.
+- **A calculation is not dropped** (1.0.176). Until then a revision could answer from the
+  prepared rows in place of a calculation that ended `calculation_rule_undefined`: run 21
+  (TRE-14) and run 22 (TRE-10 turn 1) did, and the answer's figures were the composing
+  model's own. Now a document the approved plan required a calculation for stays in a
+  `calculation` or `calculation_answer` requirement, read from a calculation step, and the
+  planner is told which (`calculation_required_for`). A calculation step that failed may be
+  written again with another question. A calculation that keeps failing ends the turn failed
+  at the round limit.
 - **Bounded as before.** A revision is one of the turn's attempts, inside the round limit
   and the turn's call budget. A failed step that acts outside the conversation, or an
   attempt that needs confirmation, is never followed.

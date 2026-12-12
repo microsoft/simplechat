@@ -449,6 +449,17 @@ def resolve_model_reasoning_policy(model_name):
     }
 
 
+REASONING_EFFORT_ORDER = ("none", "minimal", "low", "medium", "high", "xhigh")
+
+
+def lowest_reasoning_effort(model_name):
+    """Return the lowest effort the model's allowlisted policy accepts, or None if unknown."""
+    policy = resolve_model_reasoning_policy(model_name)
+    if policy["status"] != "supported":
+        return None
+    return next(effort for effort in REASONING_EFFORT_ORDER if effort in policy["efforts"])
+
+
 def resolve_model_reasoning_effort(model_name, requested_effort):
     """Keep absent, explicit ``none``, and a corrected unsupported choice distinct."""
     requested = requested_effort.strip().lower() if isinstance(requested_effort, str) else None

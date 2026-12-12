@@ -13,7 +13,7 @@ The test was written for the classic interface, and 1.0 made the Modern interfac
 
 ## Version
 
-Fixed in 1.0.116.
+Fixed in 1.0.116 (Node smoke test) and 1.0.126 (Python smoke test).
 
 ## Technical Details
 
@@ -42,3 +42,20 @@ The classic page renders the terms as Markdown; the Modern pages show them as pl
 | Terms page found | Only `/terms-of-use`, checked once | `/terms-of-use` and `/v2/terms-of-use`, waited for |
 | Chat page | Classic `/chats` selectors | Modern `/v2/chat` composer, send button and message list |
 | Reply check | Classic `.ai-message` text | Exact unique marker in the Modern message list |
+
+## Follow-up in 1.0.126: The Python Smoke Test
+
+The workflow runs two smoke tests in turn: the Node Playwright test, then `ui_tests/test_staging_chat_smoke.py`. Once the terms pin was recomputed from the Modern page's text, the Node test passed end to end (terms accepted, prompt sent, marker returned) in 16 seconds. The Python test, which had never been reached before, then failed the same way: it opened `/chats` and waited for `#user-input`.
+
+- `ui_tests/staging_auth.py` mirrors `staging-auth.js`: `TERMS_PAGES` maps `/terms-of-use` and `/v2/terms-of-use` to their message and accept locators, and `is_staging_terms_path()` is exported. The guards are unchanged.
+- `ui_tests/test_staging_chat_smoke.py` follows the same Modern steps as the Node test, and keeps its trace and failure screenshot.
+- `functional_tests/test_staging_terms_onboarding.py` gains the Modern terms cases, and the workflow contract rejects classic-only selectors in the Python test too.
+
+### The pin
+
+`SIMPLECHAT_UI_TERMS_SHA256` in the Staging-Validation environment was recomputed from the stage terms text as the Modern page shows it: whitespace runs collapsed to one space, ends trimmed, then SHA-256.
+
+### Validation
+
+- `test_staging_terms_onboarding.py` and `test_staging_ui_cicd_workflow.py`: 31 passed.
+- The smoke test imports and skips cleanly without a staging URL. Its first real run is the next Staging pull request or push.

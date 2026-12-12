@@ -788,7 +788,7 @@ def test_chat_metadata_owners_consume_installed_sdk_points(stop_world):
     assert type(saved) is CosmosDict and saved["_etag"]
     info, thread, _previous = world.chats._get_user_message_image_context("chat", "question-a")
     assert info == {"user_id": "owner"} and thread == "thread-a"
-    response = world.chats._load_user_message_response_context("chat", "question-a")
+    response = world.chats._user_message_response_context(world.messages.read_item("question-a", "chat"))
     assert response["thread_id"] == "thread-a" and response["user_info"]["user_id"] == "owner"
     world.messages.create_item(world.reply)
     originating = world.retry.retry_source_user(

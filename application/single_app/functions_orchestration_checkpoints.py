@@ -617,7 +617,7 @@ def restore_context(context, payload):
 class CheckpointStore:
     def __init__(
         self, container, *, run_id, user_id, conversation_id, turn_id, authorize,
-        token=None, claim_id=None, plan_contract_version=2, prior_run_id=None,
+        token=None, claim_id=None, plan_contract_version=2, prior_run_id=None, authorize_write=None,
     ):
         if type(plan_contract_version) is not int or plan_contract_version != 2:
             raise CheckpointError('checkpoint_invalid')
@@ -630,12 +630,17 @@ class CheckpointStore:
             'turn_id': turn_id, 'schema_version': CHECKPOINT_VERSION,
         }
         self.authorize = authorize
+        # The check before a write (from 1.0.165). An attempt's ``authorize`` may accept a
+        # confirmation of the last second (``ExecutionLease.confirmed``); a write is checked by
+        # a read made now (``ExecutionLease.read``). Without one, writes use ``authorize``.
+        self.authorize_write = authorize if authorize_write is None else authorize_write
         self.token = token
         self.claim_id = claim_id
         self._storage_error_code = 'checkpoint_storage_unavailable'
 
-    def _authorized(self):
-        if not callable(self.authorize) or self.authorize() is False:
+    def _authorized(self, *, writable=False):
+        authorize = self.authorize_write if writable else self.authorize
+        if not callable(authorize) or authorize() is False:
             raise CheckpointError('context_unavailable')
 
     def _verify(self, document):
@@ -655,7 +660,7 @@ class CheckpointStore:
             raise CheckpointError(self._storage_error_code) from exc
 
     def initialize(self):
-        self._authorized()
+        self._authorized(writable=True)
         if not self.token:
             raise CheckpointError('ownership_lost')
         document = {
@@ -680,7 +685,7 @@ class CheckpointStore:
         if not self.token or not self.claim_id:
             raise CheckpointError('ownership_lost')
         for _ in range(8):
-            self._authorized()
+            self._authorized(writable=True)
             guard = self._read(LIFECYCLE_ID)
             if guard.get('deleted') or guard.get('token') != self.token:
                 raise CheckpointError('ownership_lost')
@@ -702,11 +707,13 @@ class CheckpointStore:
         raise CheckpointError('ownership_lost')
 
     def _write(self, document, *, immutable=True):
-        self._authorized()
         document = {**document, **self.identity}
         if len(json_bytes(document)) > MAX_DOCUMENT_BYTES:
             raise CheckpointError('checkpoint_invalid')
         for _ in range(8):
+            # Each attempt at the batch is a write, so each is checked on a read made now: the
+            # lifecycle's etag guards the checkpoint, not the conversation's access.
+            self._authorized(writable=True)
             guard = self._read(LIFECYCLE_ID)
             if (
                 guard.get('deleted') or guard.get('token') != self.token or not self.token
@@ -1101,7 +1108,7 @@ class CheckpointStore:
     def fence(self, *, deleted=False, allow_missing=False):
         """Revoke the partition writer before recovery publication or cleanup."""
         for _ in range(8):
-            self._authorized()
+            self._authorized(writable=True)
             try:
                 guard = self._verify(self.container.read_item(
                     item=LIFECYCLE_ID, partition_key=self.identity['run_id'],

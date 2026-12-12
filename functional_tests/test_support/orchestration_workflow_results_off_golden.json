@@ -255,64 +255,84 @@
      },
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -688,64 +708,84 @@
     "handles": {
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -930,64 +970,84 @@
     "handles": {
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -1213,64 +1273,84 @@
     "handles": {
      "workflows": {
       "workflow-manual-one-524b81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000004",
+       "document_ids": []
       },
       "workflow-weekly-mail-review-94b95d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000001",
+       "document_ids": []
       },
       "workflow-filler-workflow-18-83a730": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000118",
+       "document_ids": []
       },
       "workflow-filler-workflow-16-68de74": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000116",
+       "document_ids": []
       },
       "workflow-filler-workflow-14-5f075d": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000114",
+       "document_ids": []
       },
       "workflow-filler-workflow-12-e0042b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000112",
+       "document_ids": []
       },
       "workflow-filler-workflow-10-578766": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000110",
+       "document_ids": []
       },
       "workflow-filler-workflow-08-6c1187": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000108",
+       "document_ids": []
       },
       "workflow-filler-workflow-06-c2eb6b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000106",
+       "document_ids": []
       },
       "workflow-filler-workflow-04-8c362b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000104",
+       "document_ids": []
       },
       "workflow-filler-workflow-02-7f3f81": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000102",
+       "document_ids": []
       },
       "workflow-contract-watcher-cc1235": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000002",
+       "document_ids": []
       },
       "workflow-filler-workflow-17-0b6aa5": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000117",
+       "document_ids": []
       },
       "workflow-filler-workflow-15-b31efa": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000115",
+       "document_ids": []
       },
       "workflow-filler-workflow-13-358178": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000113",
+       "document_ids": []
       },
       "workflow-filler-workflow-11-1d444f": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000111",
+       "document_ids": []
       },
       "workflow-filler-workflow-09-5c9836": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000109",
+       "document_ids": []
       },
       "workflow-filler-workflow-07-336a1b": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000107",
+       "document_ids": []
       },
       "workflow-filler-workflow-05-d3fb7c": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000105",
+       "document_ids": []
       },
       "workflow-filler-workflow-03-26bc12": {
-       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103"
+       "id": "5c1e7b1f-2d3e-4f60-9bac-000000000103",
+       "document_ids": []
       }
      }
     },
@@ -1676,16 +1756,33 @@
    "proposal card shown after the answer, so never say that a workflow was created or scheduled.",
    "",
    "Honor an explicitly requested cadence when it meets limits.min_interval_seconds; never replace",
-   "every-minute timing with hourly timing. When recurring timing is missing, use the existing",
-   "elicitation shape to ask how often it should run, with relevant allowed choices such as every",
-   "minute, every hour, daily, or weekly. Do not invent a cadence. If the requested interval is below",
-   "the administrator's minimum, explain the minimum and ask for an allowed alternative; do not",
-   "silently lengthen it. Do not add policy warnings when the requested schedule is allowed.",
+   "every-minute timing with hourly timing. When the schedule is missing or incomplete, ask for it with",
+   "the schedule question, which asks only the schedule:",
+   "{\"kind\":\"elicitation\",\"message\":\"<why, one sentence>\",\"clarification_context\":{\"reason\":",
+   "\"workflow_schedule\",\"document_ids\":[],\"known\":{<only the trigger fields the user already gave:",
+   "type, frequency, days_of_week, day_of_month, time_of_day, unit, value>}}}. The server writes its",
+   "fields from the trigger schema, so every answer is a schedule a workflow can run; write no",
+   "requested_schema for it. Ask it at most once a turn. Its answer is in clarifications as",
+   "workflow_schedule.value: use that trigger exactly (for File Sync, that schedule). Do not invent a",
+   "cadence. If the requested interval is below the administrator's minimum, explain the minimum and",
+   "ask the schedule question; do not silently lengthen it. Do not add policy warnings when the",
+   "requested schedule is allowed.",
+   "",
+   "workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals",
+   "and their state: pending (its card is still open), created_enabled or created_paused (the user",
+   "accepted it and the workflow exists), or denied, expired, replaced, deleted or unavailable. When one",
+   "is pending or accepted, the workflow_propose step states its \"relation\":",
+   "{\"kind\":\"replaces\",\"proposal\":\"<handle>\"} when the user is changing an open proposal, with the whole",
+   "revised blueprint (the newest open or accepted entry carries its blueprint: keep what the user did",
+   "not ask to change), or {\"kind\":\"new\"} for a separate workflow. A proposal cannot change an accepted",
+   "workflow: when the user asks to change one, say that the change is made in the workflow editor, and",
+   "propose a separate workflow only if the user wants another one.",
    "",
    "The workflow_propose step takes no \"depends_on\" and no \"inputs\", and no other step, input binding",
    "or final_response may name it or its output. When the request also wants a result now, answer it",
-   "once with the usual steps and select that answer as final_response; otherwise a short compose answer",
-   "can say that a workflow is proposed for the user's approval. A recurring request often implies a",
+   "once with the usual steps and select that answer as final_response; otherwise plan a short compose",
+   "answer that says what is proposed for the user's approval, and select it as final_response. A plan",
+   "with a workflow_propose step always selects an answer: the card is shown after it. A recurring request often implies a",
    "result for the current period too, such as \"every Monday, tell me what to focus on this week\":",
    "answer the current period now as a preview of one run, and propose the workflow for the runs to",
    "come. Steps that gather the preview's data turn relative dates into explicit dates from",
@@ -5922,7 +6019,7 @@
       "produces": [
        "retained_results"
       ],
-      "max_per_plan": 1,
+      "max_per_plan": null,
       "plan_contract_version": 2,
       "result_contract_version": "orchestration-gathered-content-v1",
       "result_input_kinds": {
@@ -5944,7 +6041,7 @@
       "label": "Prepare content",
       "role": "reason",
       "summary": "Compose reusable text, Markdown, records, or structured content.",
-      "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category.",
+      "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category. A compose step whose inputs hold a native document inspection also keeps every inspected evidence record as its records-v1 output native_evidence, with columns the server fixes; its answer shows only the records it cites. To export that table in the same plan, declare {\"name\":\"native_evidence\",\"kind\":\"records-v1\"} beside the answer and bind a render_file step to it. A later turn finds it among retained_results.",
       "inputs": {
        "type": "object",
        "properties": {
@@ -6097,6 +6194,25 @@
        "properties": {
         "blueprint": {
          "type": "object"
+        },
+        "relation": {
+         "type": "object",
+         "properties": {
+          "kind": {
+           "type": "string",
+           "enum": [
+            "replaces",
+            "new"
+           ]
+          },
+          "proposal": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "kind"
+         ],
+         "additionalProperties": false
         },
         "task_actions": {
          "type": "array",
@@ -10924,7 +11040,7 @@
       "produces": [
        "retained_results"
       ],
-      "max_per_plan": 1,
+      "max_per_plan": null,
       "plan_contract_version": 2,
       "result_contract_version": "orchestration-gathered-content-v1",
       "result_input_kinds": {
@@ -10946,7 +11062,7 @@
       "label": "Prepare content",
       "role": "reason",
       "summary": "Compose reusable text, Markdown, records, or structured content.",
-      "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category.",
+      "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category. A compose step whose inputs hold a native document inspection also keeps every inspected evidence record as its records-v1 output native_evidence, with columns the server fixes; its answer shows only the records it cites. To export that table in the same plan, declare {\"name\":\"native_evidence\",\"kind\":\"records-v1\"} beside the answer and bind a render_file step to it. A later turn finds it among retained_results.",
       "inputs": {
        "type": "object",
        "properties": {
@@ -15807,7 +15923,7 @@
       "produces": [
        "retained_results"
       ],
-      "max_per_plan": 1,
+      "max_per_plan": null,
       "plan_contract_version": 2,
       "result_contract_version": "orchestration-gathered-content-v1",
       "result_input_kinds": {
@@ -15829,7 +15945,7 @@
       "label": "Prepare content",
       "role": "reason",
       "summary": "Compose reusable text, Markdown, records, or structured content.",
-      "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category.",
+      "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category. A compose step whose inputs hold a native document inspection also keeps every inspected evidence record as its records-v1 output native_evidence, with columns the server fixes; its answer shows only the records it cites. To export that table in the same plan, declare {\"name\":\"native_evidence\",\"kind\":\"records-v1\"} beside the answer and bind a render_file step to it. A later turn finds it among retained_results.",
       "inputs": {
        "type": "object",
        "properties": {
@@ -20473,7 +20589,7 @@
       "produces": [
        "retained_results"
       ],
-      "max_per_plan": 1,
+      "max_per_plan": null,
       "plan_contract_version": 2,
       "result_contract_version": "orchestration-gathered-content-v1",
       "result_input_kinds": {
@@ -20495,7 +20611,7 @@
       "label": "Prepare content",
       "role": "reason",
       "summary": "Compose reusable text, Markdown, records, or structured content.",
-      "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category.",
+      "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category. A compose step whose inputs hold a native document inspection also keeps every inspected evidence record as its records-v1 output native_evidence, with columns the server fixes; its answer shows only the records it cites. To export that table in the same plan, declare {\"name\":\"native_evidence\",\"kind\":\"records-v1\"} beside the answer and bind a render_file step to it. A later turn finds it among retained_results.",
       "inputs": {
        "type": "object",
        "properties": {

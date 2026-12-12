@@ -1,6 +1,7 @@
 # route_backend_user_agreement.py
 
 from config import *
+from flask import jsonify, request
 from functions_authentication import *
 from functions_settings import get_settings
 from functions_public_workspaces import find_public_workspace_by_id
