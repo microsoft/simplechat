@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.100
+Version: 1.0.181
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -29,6 +29,43 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 ``workflow_propose``; that one entry is checked, then left out of the comparison.
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
+
+Recaptured in 1.0.181 (the failure vocabulary moved out of the plan schema, CodeQL import
+cycles). Every difference is a line number in an error_site of the plan schema.
+
+Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
+native_evidence records). Every difference is the compose capability's when_to_use text and
+the error_site line numbers of functions_orchestration_schema.py.
+
+Recaptured in 1.0.179 (run 22: the typed workflow schedule question, a required answer and
+replacing an open proposal). Every difference is the workflow proposal instructions in the planner
+prompt (the schedule question, conversation_proposals and the relation, and that a plan with a
+proposal selects an answer), the new optional relation input in the workflow_propose contract, or
+a line number in a planner or workflow plan-check log site.
+
+Recaptured in 1.0.178 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
+difference is agent_invoke's ``max_per_plan``, from 1 to null, in the capability list the planner
+is given.
+
+Recaptured in 1.0.177 (earlier kept results count as sources in every plan rule, run 22 class
+A). Every difference is a line number in an error_site of the plan schema or planner.
+
+Recaptured in 1.0.176 (a revised plan keeps the calculation, run 22 TRE-10). Every difference
+is the planner's ``_normalize`` and ``plan_request`` lines in an ``error_site``, which moved by
+four when PLAN_REVISION_INSTRUCTIONS gained the calculation_required_for bullet.
+
+Recaptured in 1.0.158 (every refusal of the planner's own plan goes back to the planner, run 21
+class 2). The document overflow case now gets one correction naming the step's document counts
+(documents_the_step_names 4, documents_the_step_may_name 3) and plans; every other difference is
+a line number in a planner log site.
+
+Recaptured in 1.0.139 (the selection as the answer to a which-source question, run 20 TRIB-08
+and ARMY-10). Every difference is the planner's ``_normalize`` and ``plan_request`` lines in an
+``error_site``, which moved when the planner gained the selected-source reference.
+
+Recaptured in 1.0.128 (one provider wait budget for every model call, run 20). Every difference
+is a line number in a planner ``error_site``: ``_normalize`` and ``plan_request`` moved down by
+the planner's wait notice and cancellation arguments. Nothing the planner is shown changed.
 
 Recaptured in 1.0.100 (selected sources described by their stored titles, run 19 FEMA-08).
 Every difference is the planner's ``plan_request`` line in an ``error_site``, which moved when
@@ -806,9 +843,9 @@ def test_the_fixture_covers_the_cases_that_matter():
         ("source_binding_invalid", "document_limit_exceeded"),
     ]:
         raise AssertionError(document_overflow["normalize_errors"])
-    # A plan over the document limit still fails without a repair round. Since f2d47fee1
-    # (0.261.445) a plan over the step budget gets one correction, with hand-off unavailable.
-    if document_overflow["call_count"] != 1 or "planner_error" not in document_overflow["outcome"]:
+    # Since f2d47fee1 (0.261.445) a plan over the step budget gets one correction, with hand-off
+    # unavailable. From 1.0.158 a plan over the document limit gets one too.
+    if document_overflow["call_count"] != 2 or document_overflow["outcome"].get("kind") != "plan":
         raise AssertionError(document_overflow)
     if step_overflow["call_count"] != 2 or step_overflow["outcome"].get("kind") != "plan":
         raise AssertionError(step_overflow)

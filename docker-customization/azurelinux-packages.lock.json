@@ -1,13 +1,13 @@
 {
-  "base_image": "mcr.microsoft.com/azurelinux/base/python:3.12.16-1-azl3.0.20261028@sha256:71a1f5a1821f4c56e45aff52e792ed6c0500631e201cfc140c4c9d22886b29f9",
-  "selected_at": "2026-11-19T15:28:02.352294+00:00",
+  "base_image": "mcr.microsoft.com/azurelinux/base/python:3.12.16-2-azl3.0.20261207@sha256:1c2474330800aa8e2d29a823d4efbf55100360284a5823dd5fd74a14c10d6c37",
+  "selected_at": "2026-12-09T21:17:18.631868+00:00",
   "minimum_age_days": 14,
   "profiles": {
     "common": [
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/c/ca-certificates-3.0.0-19.azl3.noarch.rpm",
-        "sha256": "230c46aef2514de0ba49670a8f3eecdee16debcb9304877b387ca5189b890914",
-        "published_at": 1792674742
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/c/ca-certificates-3.0.0-20.azl3.noarch.rpm",
+        "sha256": "f8f6444bff306fcdb0cf317e9fc8ea14de53fe8a9b5f8779b88eda746331df26",
+        "published_at": 1794879395
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/g/glibc-iconv-2.38-21.azl3.x86_64.rpm",
@@ -15,9 +15,9 @@
         "published_at": 1789171497
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libgcc-atomic-13.2.0-7.azl3.x86_64.rpm",
-        "sha256": "5a5766be71a7110c6f16f8f361d02f375ba5bdeaa47f6026eeb47da4e360ad64",
-        "published_at": 1721755121
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libgcc-atomic-13.2.0-8.azl3.x86_64.rpm",
+        "sha256": "0bc9c9a7dbc1ddf45900a3fab1cce71c509039bde99dd67c9e7149d3616db1f1",
+        "published_at": 1796831973
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libltdl-2.4.7-2.azl3.x86_64.rpm",
@@ -30,9 +30,9 @@
         "published_at": 1721755121
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/ms-non-oss/x86_64/Packages/m/msodbcsql18-18.7.1.1-1.x86_64.rpm",
-        "sha256": "e5480a62cdacbe66b457cd1fd9a35796f19285d7eef72996cc6696fab187e8fd",
-        "published_at": 1788974114
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/ms-non-oss/x86_64/Packages/m/msodbcsql18-18.7.2.1-1.x86_64.rpm",
+        "sha256": "03ed90b826303afa67e65986e64628e74f79d6b24707f289bcb3b233d84415e5",
+        "published_at": 1795627587
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/pkgconf-2.0.2-1.azl3.x86_64.rpm",
@@ -72,9 +72,9 @@
         "published_at": 1721690390
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/a/alsa-lib-1.2.16.1-1.azl3.x86_64.rpm",
-        "sha256": "b7250e600486dd84d695351cff0fcbde51098cfb087e2aa0fa705d8890880f5b",
-        "published_at": 1783526939
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/a/alsa-lib-1.2.16.1-3.azl3.x86_64.rpm",
+        "sha256": "33bc8fde925c19d3430da46361a0fa64ba590fbf34d5069a6cfb1d24ed907075",
+        "published_at": 1794003151
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/a/at-spi2-atk-2.34.2-4.azl3.x86_64.rpm",
@@ -97,9 +97,9 @@
         "published_at": 1721690390
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/a/avahi-libs-0.8-8.azl3.x86_64.rpm",
-        "sha256": "0fb19cf2651ab2cc000def919072932a39ab2cb107a47a104461963d80c986fa",
-        "published_at": 1778297547
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/a/avahi-libs-0.8-10.azl3.x86_64.rpm",
+        "sha256": "39b547dde95965dd4304e79213caad9a1fbbfc391f9396152db40c6058b51541",
+        "published_at": 1796831973
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/a/azurelinux-rpm-macros-3.0-7.azl3.noarch.rpm",
@@ -197,14 +197,14 @@
         "published_at": 1775519319
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/f/freetype-2.13.2-2.azl3.x86_64.rpm",
-        "sha256": "4d581cf73a718b30bee99e505eb8e60b3d326414868d8eba76a6dd1b8cb4fb68",
-        "published_at": 1775519319
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/f/freetype-2.13.2-3.azl3.x86_64.rpm",
+        "sha256": "5562742c5e65364ec742660d84fb314fc5eb525d7114f6b326cb3f715e08c649",
+        "published_at": 1794003151
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/f/freetype-devel-2.13.2-2.azl3.x86_64.rpm",
-        "sha256": "39f028ee02a93013bd13891756e4bce0f62334a1b0b3c6cc2e414444a662c98e",
-        "published_at": 1775519319
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/f/freetype-devel-2.13.2-3.azl3.x86_64.rpm",
+        "sha256": "3f7edf7946e80186441f587d97d9a527cd3976fb842dee1f945909a9fae991a2",
+        "published_at": 1794003151
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/f/fribidi-1.0.13-1.azl3.x86_64.rpm",
@@ -212,14 +212,14 @@
         "published_at": 1721690390
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/g/gcc-13.2.0-7.azl3.x86_64.rpm",
-        "sha256": "5648de51e803a9b09a0dae9ab0cdc3efa4b2548adbcac8df374a43ed7ca2b6c0",
-        "published_at": 1721690390
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/g/gcc-13.2.0-8.azl3.x86_64.rpm",
+        "sha256": "0a30483dc4e8b960f181d807a568c58f9e17c6db03229e6e435f81d03a8dcf01",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/g/gcc-c++-13.2.0-7.azl3.x86_64.rpm",
-        "sha256": "8c9e25ba140f71a38326b0ef7570d2c5103dd15ddec2135cfcac27bcb6063075",
-        "published_at": 1721690390
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/g/gcc-c++-13.2.0-8.azl3.x86_64.rpm",
+        "sha256": "6bb515efcd3b4264ed901b24ad7f51b1549275193305e334f13c63bf9bda09b5",
+        "published_at": 1796831973
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/g/gdk-pixbuf2-2.42.10-6.azl3.x86_64.rpm",
@@ -402,19 +402,19 @@
         "published_at": 1721755121
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libgcc-devel-13.2.0-7.azl3.x86_64.rpm",
-        "sha256": "d79c0fea175a4e922cb577145d198210de5439f1074ca2f74a32475f2ca02770",
-        "published_at": 1721755121
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libgcc-devel-13.2.0-8.azl3.x86_64.rpm",
+        "sha256": "8443c4e08f5e447a24e3a967647e8b8dc2786ed3fed71b4206e560325a7fba7a",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libgomp-13.2.0-7.azl3.x86_64.rpm",
-        "sha256": "a3134ca34de72d13544b013efaf2bf60f8b0e091d00e7b7b9e9bb3c3c462ebec",
-        "published_at": 1721755121
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libgomp-13.2.0-8.azl3.x86_64.rpm",
+        "sha256": "5540d858f191ac116c8e40d573ce80e432315ca4ac9a1da2fc82b34d9bc3f44c",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libgomp-devel-13.2.0-7.azl3.x86_64.rpm",
-        "sha256": "75ba8a60d67340dd195f231a88ee0acd93ea4032eb8a42bb4edec75f6dd41e1c",
-        "published_at": 1721755121
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libgomp-devel-13.2.0-8.azl3.x86_64.rpm",
+        "sha256": "ef044c5da4f75607dec65865f409e44768e675bbeb7ecd28224f974034a86822",
+        "published_at": 1796831973
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libgusb-0.3.5-3.azl3.x86_64.rpm",
@@ -472,9 +472,9 @@
         "published_at": 1746456311
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libstdc++-devel-13.2.0-7.azl3.x86_64.rpm",
-        "sha256": "fa0aee9f0c817cb4073aa50a0a69b16f5f269c3d80b719a65fe1ca3badf659d4",
-        "published_at": 1721755121
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libstdc++-devel-13.2.0-8.azl3.x86_64.rpm",
+        "sha256": "e0cf5e3efd8372bc10e0e42634d3b4b18b8301f457239ff1ce8c3db544c25b8d",
+        "published_at": 1796831973
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/l/libtiff-4.6.0-14.azl3.x86_64.rpm",
@@ -582,14 +582,14 @@
         "published_at": 1721767986
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/n/nss-3.96.1-4.azl3.x86_64.rpm",
-        "sha256": "e899f35cfc6c2f629ee745a34fef40ad41bf075c9cc6d2c2c75c973beb11629d",
-        "published_at": 1793043904
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/n/nss-3.96.1-5.azl3.x86_64.rpm",
+        "sha256": "5805c086eeed04b86f9d9add906ee452b789ef30bae813f7af0e54865dd7afaf",
+        "published_at": 1794879395
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/n/nss-libs-3.96.1-4.azl3.x86_64.rpm",
-        "sha256": "cd59c58630a20270534084eed06c488338c667b634e630390e939511da283cae",
-        "published_at": 1793043904
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/n/nss-libs-3.96.1-5.azl3.x86_64.rpm",
+        "sha256": "e6f2933acc9f142461c382813adba1dd42e86cd466c0550e9f1f55889296385a",
+        "published_at": 1794879395
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/pam-1.5.3-5.azl3.x86_64.rpm",
@@ -607,939 +607,939 @@
         "published_at": 1789743204
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-5.38.2-516.azl3.x86_64.rpm",
-        "sha256": "3c4bafe9b82632e6898719c834e2168eccb650e7fb0a51033d30c43c8d9452b8",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-5.38.2-519.azl3.x86_64.rpm",
+        "sha256": "b0c4ceb707aebb3959577b00a0756736c69dd15280023c742ce2d90366fcd1c2",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Archive-Tar-2.40-516.azl3.noarch.rpm",
-        "sha256": "260334580dd82d859bc509ca46b531f56e90e2738a93eb0457dc63cd40c10e3f",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Archive-Tar-2.40-519.azl3.noarch.rpm",
+        "sha256": "cf61475f6a3d6099d2140f6fd3674185a300af894fca22cf2bc8c7ffe9d82ed0",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Attribute-Handlers-1.03-516.azl3.noarch.rpm",
-        "sha256": "b42024eb3fb6dd9baab59500062c0f479c5ff65c40645e2a1aa193e172e7ae29",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Attribute-Handlers-1.03-519.azl3.noarch.rpm",
+        "sha256": "e53723b7ce0aeb8693599db38aa5b13bf6703739600b9b601c1095c356fd77c2",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-AutoLoader-5.74-516.azl3.noarch.rpm",
-        "sha256": "914a1ce69ca6a36f8318c4335a0eb7f863dd7635dcebc56808c2d642cefc39ee",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-AutoLoader-5.74-519.azl3.noarch.rpm",
+        "sha256": "e255b652819a4cc5bfbc7a722a54d7ee3fa1fec65ab9e6c96b409e5625488713",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-AutoSplit-5.74-516.azl3.noarch.rpm",
-        "sha256": "48875aa9726c1c24889ca94539fb5c2cedb6a6be7ccfc83c7bcdcb3ba61a1e73",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-AutoSplit-5.74-519.azl3.noarch.rpm",
+        "sha256": "c99cc5642f7300aaabab1fcb8791c1c348629f12c70d8d1f49f886721cfd1db0",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-B-1.88-516.azl3.x86_64.rpm",
-        "sha256": "2d382834bded7dc01d164a36f66633617d52c8d134e9351b410db53bf78a94bb",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-B-1.88-519.azl3.x86_64.rpm",
+        "sha256": "5dbb0f4e0ed04cd168249977ca514cd378592468edacb9cea1e552db575eef16",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Benchmark-1.24-516.azl3.noarch.rpm",
-        "sha256": "3b986b71dcf64a4751dcd0ecd1a76d886d8f01bb5e18e1f71f3eb3caa6bb41ef",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Benchmark-1.24-519.azl3.noarch.rpm",
+        "sha256": "dfb2ff7582a510a5b6cf3ad5ba4fb5cbec3edd9e41f48bafd19aa797c38469a6",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-CPAN-2.36-516.azl3.noarch.rpm",
-        "sha256": "30e84bab6da1ed229b1c039a370ae0e7fd5621664a921c8ef62708879e3e731f",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-CPAN-2.36-519.azl3.noarch.rpm",
+        "sha256": "43a06a47b72e86c6f478c9fdd4af8e899548e891745d9798608e502a1d427eac",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-CPAN-Meta-2.150010-516.azl3.noarch.rpm",
-        "sha256": "417d0e13a9495f2ee8bb9082e18e7c5b24675ebc30678d214b8e1b2563734b59",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-CPAN-Meta-2.150010-519.azl3.noarch.rpm",
+        "sha256": "368df00561890ccd9fb2038384981d4a88a2f42100dd77855c8a7b13ffb28020",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-CPAN-Meta-Requirements-2.140-516.azl3.noarch.rpm",
-        "sha256": "a7c19d0b74eb2865cbad83af6ebb612a69352c02ca2d532bc6c4bff0fcc00bc2",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-CPAN-Meta-Requirements-2.140-519.azl3.noarch.rpm",
+        "sha256": "24b1e69fdf11af246550ada7246ff04427f65123700b4ca9949211627fe14803",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-CPAN-Meta-YAML-0.018-516.azl3.noarch.rpm",
-        "sha256": "1c408095e340922a49a6f6029ef4ed63623759bbf9dfefa820068f8adf6b35ba",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-CPAN-Meta-YAML-0.018-519.azl3.noarch.rpm",
+        "sha256": "05f5646c5748836076eca5ce4cbfcfbd001a7fe9dc75e1685503a8ca1c30b792",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Carp-1.54-516.azl3.noarch.rpm",
-        "sha256": "f831c9f033e14ee9916293b23ee14c7c59d0c244c3533bc87cb9a5596164b16f",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Carp-1.54-519.azl3.noarch.rpm",
+        "sha256": "c3eed6748a8d22a440bceda80b408a46c3ab0871d6ed78f6c4bb057819cb7295",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Class-Struct-0.68-516.azl3.noarch.rpm",
-        "sha256": "81d5c8fd6248d7c9c11e94abdb825c7071e411085e7d810b2dc67e3724d55d0b",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Class-Struct-0.68-519.azl3.noarch.rpm",
+        "sha256": "b27da6d9a936de1650ad429e4543675778f14e266a50fdd979ac9aa47b151961",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Compress-Raw-Bzip2-2.204-516.azl3.x86_64.rpm",
-        "sha256": "543bddda135db9ae0f25da052710beb9841ae784e70fbba5f76c4bd8ef0e981e",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Compress-Raw-Bzip2-2.204-519.azl3.x86_64.rpm",
+        "sha256": "44fc4ae6aa1a148ea070ec89584730ff45c554e5e27b95fc4be0af935eb704d2",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Compress-Raw-Zlib-2.204-516.azl3.x86_64.rpm",
-        "sha256": "271711e95fedfe577e1b67c3fba3f4220156b84f9efca8157fc17eaa553c338b",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Compress-Raw-Zlib-2.204-519.azl3.x86_64.rpm",
+        "sha256": "ffc2a5c75d18d40ff8d487c56c760e81b55a2b2ab6a2a3fcdec11065ac430176",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Config-Extensions-0.03-516.azl3.noarch.rpm",
-        "sha256": "b3d5053096e2ba4021bbe42074004f3e6140e1a80f8da3fe1216fb7f8ae1862b",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Config-Extensions-0.03-519.azl3.noarch.rpm",
+        "sha256": "755d493008711aca058efad7ff5871c5ba919c2ab2d033e1bd9c0b1123c997d3",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Config-Perl-V-0.36-516.azl3.noarch.rpm",
-        "sha256": "9ea9bb2c4ff81f55439824de4aa073cd7fffc03938e92a37a91c0beb615bcd56",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Config-Perl-V-0.36-519.azl3.noarch.rpm",
+        "sha256": "ce5a8d7885d0c50564f2950795c828ecea8fa6476e89b370ecb4d76229aee417",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-DBM_Filter-0.06-516.azl3.noarch.rpm",
-        "sha256": "a7dc45de60eca0f3c8a7051ac78ab5ecb610288d007f715e4136ba04f10a9697",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-DBM_Filter-0.06-519.azl3.noarch.rpm",
+        "sha256": "d7314375a7121113df8d7b5c75876c12d320d215807fcab46901ad9f0f29304f",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Data-Dumper-2.188-516.azl3.x86_64.rpm",
-        "sha256": "d7b8b6b22fcca5bc05381d77ad56012f1fe61c56119e65b4c986a6ecdcfd4e24",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Data-Dumper-2.188-519.azl3.x86_64.rpm",
+        "sha256": "ad70f919fe03c148df409d423272a84a3a67a6046c8acbfb1d31fdfb8a411bb3",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Devel-PPPort-3.71-516.azl3.x86_64.rpm",
-        "sha256": "cb0cf99d3d048a22eb5d5ce4191f4c4fd8f2528b7bc845e10799b17316dd6b7a",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Devel-PPPort-3.71-519.azl3.x86_64.rpm",
+        "sha256": "b1d642e2f6a3a51b6278f2b32130113da224028a5cd698e788070a00ce338fbb",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Devel-Peek-1.33-516.azl3.x86_64.rpm",
-        "sha256": "b92e4c30d8a0ad8f178b5d7ddd5e1d2ebbbc56bfe20907dc26b03706858d9804",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Devel-Peek-1.33-519.azl3.x86_64.rpm",
+        "sha256": "11bba5035e7048e358e4c80479476cb382ab28d145ebb63eedf6609b0db78bc6",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Devel-SelfStubber-1.06-516.azl3.noarch.rpm",
-        "sha256": "f2f96c4b6bbb0e41a28509ca8b3681dd7d7c8d595005a67b1a77c256925baf15",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Devel-SelfStubber-1.06-519.azl3.noarch.rpm",
+        "sha256": "1fe8938b93fa11a31760cb540f26b89d87ec87989cdfa57edeff953d5acaa12e",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Digest-1.20-516.azl3.noarch.rpm",
-        "sha256": "16ce74cd470be084998e98e6cf8078089ca881e483b8d56ec76273412fe76412",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Digest-1.20-519.azl3.noarch.rpm",
+        "sha256": "261f03202024930ee8e6dc31c6b74b31db97c09cdc86c51f1c0964ed7ed389dc",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Digest-MD5-2.58-516.azl3.x86_64.rpm",
-        "sha256": "b7487739c2f80c038a22b9787ce119eef0b2df8bd499af2a7a336507fbbc2abd",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Digest-MD5-2.58-519.azl3.x86_64.rpm",
+        "sha256": "f0fb98dd1943401c4b73cd72fe1f6521efe47d9983dcbeb96618b53c5548f9a7",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Digest-SHA-6.04-516.azl3.x86_64.rpm",
-        "sha256": "1984375195b08fe89b4cff86d59e97746dd67c1251e9581207861c17822b4545",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Digest-SHA-6.04-519.azl3.x86_64.rpm",
+        "sha256": "1706b5a49e0d6b836c26d8857078e8844f952abc08daa483f45a6ae3380a35b6",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-DirHandle-1.05-516.azl3.noarch.rpm",
-        "sha256": "3d64666e7b10d086b7746a52754865188b911b92dd35989d3fdd79c50426a93e",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-DirHandle-1.05-519.azl3.noarch.rpm",
+        "sha256": "7ae7d15805e0a1340063d161f27bc96400adb216a473403d38268062bc54ad26",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Dumpvalue-2.27-516.azl3.noarch.rpm",
-        "sha256": "c720c720265998485081a6efe49e5c5fbc63cbb6597dd42d489e5c10f49c9956",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Dumpvalue-2.27-519.azl3.noarch.rpm",
+        "sha256": "99724dd49f55901aae3bd9116b4155ed51af9d4dbc2abc6ba6f0984ed2ee6c00",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-DynaLoader-1.54-516.azl3.x86_64.rpm",
-        "sha256": "84cd83428b6c6081aa660afe7bfcc55d4284e33b31f2d7fe76807d4258814b6c",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-DynaLoader-1.54-519.azl3.x86_64.rpm",
+        "sha256": "fca295d7c29ded07e5c4ad1e81d6fd0bc629f83fddace08e716685145e927ac8",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Encode-3.19-516.azl3.x86_64.rpm",
-        "sha256": "3773ebef273991e6930e5d2b085b63941352b2b37659c1b9607782a1ada60597",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Encode-3.19-519.azl3.x86_64.rpm",
+        "sha256": "048569b3375aec462c5e1c004414fe87b1e04cf9a95943ea5e757ca20a226c95",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Encode-devel-3.19-516.azl3.noarch.rpm",
-        "sha256": "2aa4f7341070f4a3e4943b418e4f82065d7f8f47286038e104bbf3080a6250f6",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Encode-devel-3.19-519.azl3.noarch.rpm",
+        "sha256": "278013bca532b295ab92dd9bc0427f6ff751f69554656f75b6e272820f6b4e99",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-English-1.11-516.azl3.noarch.rpm",
-        "sha256": "4dd6f240b50f065eba76972a28f48986eb42eda2470fa8b251492dd7b5ed8bc5",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-English-1.11-519.azl3.noarch.rpm",
+        "sha256": "4a97f4907ffeb62002250030f150cfc8c23a9f23a5c20b17cd636e22f4ea876d",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Env-1.06-516.azl3.noarch.rpm",
-        "sha256": "1a122118839135c511f68e92badacd30230f9dfa6e6602403be189a59120b379",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Env-1.06-519.azl3.noarch.rpm",
+        "sha256": "da302d8872412d6ee588e36558d9176875004ce7e1dd8658a7d5353db9e60507",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Errno-1.37-516.azl3.x86_64.rpm",
-        "sha256": "9e7b5cf2cad8625cfd40508a908eebcbde8822fa0dac29c4dbe69f4ac6686c7b",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Errno-1.37-519.azl3.x86_64.rpm",
+        "sha256": "2b70d52d682eeb887fe55b8c91ddfb9432e52e7e46c37c14f92eaf5e403bae80",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Exporter-5.77-516.azl3.noarch.rpm",
-        "sha256": "7ffb64bf79871acb67a4a4dc5877f7f4b6b37debda7a61d2970cb9c4fdbe7477",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Exporter-5.77-519.azl3.noarch.rpm",
+        "sha256": "8c603607fb2c0e6ee8512dfc378a342939f08590837d9b7a188ec03d40523cde",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-CBuilder-0.280238-516.azl3.noarch.rpm",
-        "sha256": "2c36fcbaa9954a67c069023b6cc05b9e21d1e5684b338a6ff3a2dea8d95f4c5d",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-CBuilder-0.280238-519.azl3.noarch.rpm",
+        "sha256": "4a09efc08c9b42574d2a14553e45de376b3587c0eba2de95f16c01c9066b3ca6",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Command-7.70-516.azl3.noarch.rpm",
-        "sha256": "9799f6455cb37283f3d4839bc03e0e8c0c222065884e05460f264a3352a1c86c",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Command-7.70-519.azl3.noarch.rpm",
+        "sha256": "4a741dc2087cc18f4637c2d55f8a57901d979f0c0a12048b9fb2db2497bb414c",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Constant-0.25-516.azl3.noarch.rpm",
-        "sha256": "1573047029b7a1bc6addc45b621bae9e4c801e0ef16993d48c993f84265581a8",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Constant-0.25-519.azl3.noarch.rpm",
+        "sha256": "a635fe23bd04e4a7e33d33f106ac01e68305c55759d5f35553b3a03e8d17a079",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Embed-1.35-516.azl3.noarch.rpm",
-        "sha256": "5bbfed0744271884ce1ab785d6396f27e7936bc2d2e5956dfb35d7a87700a3a9",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Embed-1.35-519.azl3.noarch.rpm",
+        "sha256": "61b98dbad156bfe50cc03a9711c0098ce95ec61f551dfade4d057a573a003898",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Install-2.22-516.azl3.noarch.rpm",
-        "sha256": "6dee160ceb172fc1519082d22228c591f9011eaa26ed690da0fa4ddfae4650e3",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Install-2.22-519.azl3.noarch.rpm",
+        "sha256": "9abb47a79600cbfaccd16029ab42b96e5f70464db93504004fc1f7d718b7502e",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-MM-Utils-7.44-516.azl3.noarch.rpm",
-        "sha256": "86be15b4d6a91ec18c6a08449e71da180923115f00c2695e14814bd8fd0dc966",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-MM-Utils-7.44-519.azl3.noarch.rpm",
+        "sha256": "1cd785248db83d316a9f89cd722ea04e38413b81c74b9e10001b40e2229c55fa",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-MakeMaker-7.70-516.azl3.noarch.rpm",
-        "sha256": "0275728aecb9dbe8c5f6100c03d295fd75a2bff244953b0b63bd480c242edd78",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-MakeMaker-7.70-519.azl3.noarch.rpm",
+        "sha256": "11fb70aa97a53cac21c22435489e39b087c6f2d5bb93a3903d19b47c9fe58bfb",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Manifest-1.73-516.azl3.noarch.rpm",
-        "sha256": "ea8c6a4b97d10c0d54fd848cf7835c85a6ac57bd85d616be9875cc5cfd7ee361",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Manifest-1.73-519.azl3.noarch.rpm",
+        "sha256": "ced09d1fc5ce2e801afb430a823d76691c876a68da679de28701c6a37f49c3b2",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Miniperl-1.13-516.azl3.noarch.rpm",
-        "sha256": "d02c2ec713c6f6ad39d064ce6a29295ef38a86fab7e2d7fdf3e9bab5592c8645",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-Miniperl-1.13-519.azl3.noarch.rpm",
+        "sha256": "049d57726ec453115e5073d8419295428c943a06b766a02dc7aed4eb1d484ca2",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-ParseXS-3.51-516.azl3.noarch.rpm",
-        "sha256": "e541e0643933fc59d3b30bf6887c4df5af273190ef609281435be71b4138c94d",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ExtUtils-ParseXS-3.51-519.azl3.noarch.rpm",
+        "sha256": "686219d8b27cbb156276ae70f8901d33c623e5c145f3cb05f84e1886e8867e44",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Fcntl-1.15-516.azl3.x86_64.rpm",
-        "sha256": "e790d9623af0cf6125ade1fec3ed799b421d747e231c937a8e560ca554ad4790",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Fcntl-1.15-519.azl3.x86_64.rpm",
+        "sha256": "8258a49d70e26f9ec3aced6ab9849662a0a8551d053caf4512cb83a69417bf13",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Basename-2.86-516.azl3.noarch.rpm",
-        "sha256": "3243e21d6765bc2fcd40690a52b711a668b7093e9b1ea0e7899466d5bd62c3cf",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Basename-2.86-519.azl3.noarch.rpm",
+        "sha256": "a9ab33adcb3352ee493a61c0dab0ad692d1b9b57832131cb92e55d277161b547",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Compare-1.100.700-516.azl3.noarch.rpm",
-        "sha256": "a33a10a29d5890edd88910c8b580d0e5177cc3b95d9b8ba391b96712db1cfb1c",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Compare-1.100.700-519.azl3.noarch.rpm",
+        "sha256": "627c0540ae5ab5d7d2e8a1716818439dff856898ab86531fa117480febff8ca4",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Copy-2.41-516.azl3.noarch.rpm",
-        "sha256": "97d3c7d394dbeddde4e6aea8a3b518b5872c4c53e994504fa92d6867da90a6f3",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Copy-2.41-519.azl3.noarch.rpm",
+        "sha256": "19a98e074141f30cb3d93436c202456f095fcd576f650adbf5556733635d07cd",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-DosGlob-1.12-516.azl3.x86_64.rpm",
-        "sha256": "0d0ac1a2f3c9f23b7ca5ef0af8307315e84301d504504da23ab17144ad955361",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-DosGlob-1.12-519.azl3.x86_64.rpm",
+        "sha256": "a95e85eb1455235db2e7e45dc8f52380d1d3f5dd4e9783abca6f21d7c6833aa5",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Fetch-1.04-516.azl3.noarch.rpm",
-        "sha256": "610d3b0e845796de74b3c12e65f8c228908813be6af0e3b63f88160d8c975e84",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Fetch-1.04-519.azl3.noarch.rpm",
+        "sha256": "9b62fb31221f09a08e7b95e4edce27332e47a13f31d510df0d4d36e2ff88457e",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Find-1.43-516.azl3.noarch.rpm",
-        "sha256": "443917d9de50aeda5b61273be803d985809f005d15a92bc6e07cc78264390dc8",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Find-1.43-519.azl3.noarch.rpm",
+        "sha256": "2808f3c78f2194a60bf37354f3546b2b0a858cf5dc700298515d2b53ee557c96",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Path-2.18-516.azl3.noarch.rpm",
-        "sha256": "3588971b9dcc05f1ea55f834a36197683f803f42513052ee6fa9e686b2ed673e",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Path-2.18-519.azl3.noarch.rpm",
+        "sha256": "1e238af9849a1be73ad315539480232a552d884b74c5d1755ac33c2b6f2e5517",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Temp-0.231.100-516.azl3.noarch.rpm",
-        "sha256": "5560bc9e360633937e1f05a57882eadd1e9d4b57ba7f04440f35a5aae43b4ed3",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-Temp-0.231.100-519.azl3.noarch.rpm",
+        "sha256": "3da152021f0b8cd1653342685eb8014f5630e85259e2524158fa103d438df353",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-stat-1.13-516.azl3.noarch.rpm",
-        "sha256": "b4a79bfc4f8f161e3d9872f97b1bf3d138625357fc7f00a47e7915a55b5afb1e",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-File-stat-1.13-519.azl3.noarch.rpm",
+        "sha256": "3944e6ff088a66ed3192d7579e14726908b77eaf9df32ff23a095f6b424875d7",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-FileCache-1.10-516.azl3.noarch.rpm",
-        "sha256": "79b770c1eb2f56a55d09ee75e36850d9b5cb2f21bbcd2516f5cb2775e1e58ae6",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-FileCache-1.10-519.azl3.noarch.rpm",
+        "sha256": "fa93d4aeb232e39e86605f7d9701804608fb9bf04f5e320a47bf5914df962cce",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-FileHandle-2.05-516.azl3.noarch.rpm",
-        "sha256": "821689f043c08861cf03c0fd23e923e41e38c3c79a3360d111aae26b98c97dcc",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-FileHandle-2.05-519.azl3.noarch.rpm",
+        "sha256": "1b68a06e6d9a1bbc2c18685e9c3d6c4975f0fd8cb25927f3ee72dd6ba82ef647",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Filter-1.64-516.azl3.x86_64.rpm",
-        "sha256": "2d644a3c9d6b2b2fce6b14c5578406d7f958758ea328f3633ed7dd1d4c204439",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Filter-1.64-519.azl3.x86_64.rpm",
+        "sha256": "317270d22fc5e3e5d46b4c6ea71e8f3125695ccbdb74e7bc2e250e1075592aff",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Filter-Simple-0.96-516.azl3.noarch.rpm",
-        "sha256": "90cec9a6ad3595db4a3c18f9dcc77a50bbfbd4a48e07b8a00c61b9f4cc70ef4d",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Filter-Simple-0.96-519.azl3.noarch.rpm",
+        "sha256": "8b38455c712a326bbce0ad7122ca35a730b19f949503f6cb9af1f013888e88ad",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-FindBin-1.53-516.azl3.noarch.rpm",
-        "sha256": "0a07f3d5a41b00ad7d843af39a11aefd83bf4c945996362ef32bc69c4cca3b65",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-FindBin-1.53-519.azl3.noarch.rpm",
+        "sha256": "9d01463e13f026537dfde98ee2873664e8767e20c0305d3490aeb8dc36dd4f87",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-GDBM_File-1.24-516.azl3.x86_64.rpm",
-        "sha256": "9e73790a0ac325bc62ccb7eb2b9b690e75808973236137433f2b3756063aadf2",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-GDBM_File-1.24-519.azl3.x86_64.rpm",
+        "sha256": "43564409ace3cbde09ec93fb4558bad96125a9b8e843ee6ee8392d4d7f89078d",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Getopt-Long-2.54-516.azl3.noarch.rpm",
-        "sha256": "8c294d79d43ccdca8b5d913dbcb481cbb61c5313f113326d65fee79fcb4dc8fa",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Getopt-Long-2.54-519.azl3.noarch.rpm",
+        "sha256": "d6d2104345c3f1ddb8e83104edd3b24dee6c0278750a9afa56e65df5680ce0af",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Getopt-Std-1.13-516.azl3.noarch.rpm",
-        "sha256": "828d0b3d2fa608234a2d690c0f4fc2a4dcf8e991f709e6baa6dea28040582a62",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Getopt-Std-1.13-519.azl3.noarch.rpm",
+        "sha256": "e9002cf02a1c548e1eeebdbbe2c053fe6284ffbc000595caa990587762b42599",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-HTTP-Tiny-0.086-516.azl3.noarch.rpm",
-        "sha256": "1ade9396b044c5e22bdd705ced4e0110311b18d082799d49e76ad217c1920901",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-HTTP-Tiny-0.086-519.azl3.noarch.rpm",
+        "sha256": "3859091c0d4108468928e5121bfb09ff712cd13154b623fcb3f4572fb8e35534",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Hash-Util-0.30-516.azl3.x86_64.rpm",
-        "sha256": "2ade86fe2339543e918290ef3b1a00d201b8390d3362d51accedc157a705fd28",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Hash-Util-0.30-519.azl3.x86_64.rpm",
+        "sha256": "177925aceee2e8a418f29ce56fbd53f281aadc64ff750cdaf8aad35af8781e0b",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Hash-Util-FieldHash-1.26-516.azl3.x86_64.rpm",
-        "sha256": "95982e775639325ce88d2db74ee7be379317ea287e6742033b93e45d73b5e0f1",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Hash-Util-FieldHash-1.26-519.azl3.x86_64.rpm",
+        "sha256": "4b0c2fc0a6a73393648b8328487a6f1c134e823c623c61729f0aee13f717b8fe",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-I18N-Collate-1.02-516.azl3.noarch.rpm",
-        "sha256": "9ba5607c562f1fa4714095211ba483fdc5be2976cc12fc8dac612fc0419a09cd",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-I18N-Collate-1.02-519.azl3.noarch.rpm",
+        "sha256": "50affcf959160c67cd66c27148abe2a4435f1a435e16ab5b7f7fda060a0755db",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-I18N-LangTags-0.45-516.azl3.noarch.rpm",
-        "sha256": "f06fdfa4795d60eb0d8d7dd3fe47e593873e1ceaa172a4f7d87df992ce51929c",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-I18N-LangTags-0.45-519.azl3.noarch.rpm",
+        "sha256": "704cb1f2184bcf2760b95f45badd9c8e7cb25390db085d4550bbb4090c07398a",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-I18N-Langinfo-0.22-516.azl3.x86_64.rpm",
-        "sha256": "2e571e29757bd1d789a2efa415a83738322485fa242604a2d8a8e3e61d5189d4",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-I18N-Langinfo-0.22-519.azl3.x86_64.rpm",
+        "sha256": "127c4937b001f183ac026f02472546f7f91ce4060f7096273046d7f99a253774",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IO-1.52-516.azl3.x86_64.rpm",
-        "sha256": "0ca8ca2c22546ae93d5d80e3ae91e765868665b28f94f38ba78b8a040fb9790a",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IO-1.52-519.azl3.x86_64.rpm",
+        "sha256": "fdeccfe9997e0f4614624deca3c249b194808738f68d44627949a8ad43110eae",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IO-Compress-2.204-516.azl3.noarch.rpm",
-        "sha256": "3f9c3861d60d1b082fc03f8e8e308e563a9b19ebeef3506f8f1b056af032ac1c",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IO-Compress-2.204-519.azl3.noarch.rpm",
+        "sha256": "690f4482fc1417906a10beebc6215b79688cf4117accc08ee8c0810880dae522",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IO-Socket-IP-0.41-516.azl3.noarch.rpm",
-        "sha256": "cb8dea59877776256a15413ac72cd4155ec5622338b0952345c364bc3a622948",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IO-Socket-IP-0.41-519.azl3.noarch.rpm",
+        "sha256": "0ebe952fcd0d8ead02b5c332a8ec09e8b2e97d9fb558b43831c3665e8ad1f025",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IO-Zlib-1.14-516.azl3.noarch.rpm",
-        "sha256": "efec47c18e004628735fa114d04a8330f0ce6c2876d41eb61f67dd991be95714",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IO-Zlib-1.14-519.azl3.noarch.rpm",
+        "sha256": "f52fa1207b3f50242d9b4f767ef72abacc88d0cbf4cec097ce2a12cade58589b",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IPC-Cmd-1.04-516.azl3.noarch.rpm",
-        "sha256": "25c86c4d5cae78f5dd5aea5ac76dbc0a2ac92a1bfd7df2d227babbbc2ac41ad5",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IPC-Cmd-1.04-519.azl3.noarch.rpm",
+        "sha256": "de5e0452502cb2f03e09fb728ae7a95b12251a6a32a299377e035bde3764529e",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IPC-Open3-1.22-516.azl3.noarch.rpm",
-        "sha256": "c371d00d4de18e5369db4ba50ee06bd3b3a93403ec929fdb6fb39cb0abec061c",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IPC-Open3-1.22-519.azl3.noarch.rpm",
+        "sha256": "c38de1d53c7b219a24ad069d5fd746edbe9c5dfcbb3737ff8aead79a9cedbfc6",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IPC-SysV-2.09-516.azl3.x86_64.rpm",
-        "sha256": "ce66ab00e89df7fdc1cb73fa5917828c4923f2db23c836e4b1345e08c9e66bed",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-IPC-SysV-2.09-519.azl3.x86_64.rpm",
+        "sha256": "cef488ad82824167aa5108a9c5a1957c9e5f6176d6a19b04017912dc42879994",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-JSON-PP-4.16-516.azl3.noarch.rpm",
-        "sha256": "875830fe07dc164130ef3bc4c5928f570e4d6c2d2837db61f64fc5d83ce215ec",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-JSON-PP-4.16-519.azl3.noarch.rpm",
+        "sha256": "3576c201401635533af6cda1d9abb2d5be49a263ace92644add94ed35333736d",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Locale-Maketext-1.33-516.azl3.noarch.rpm",
-        "sha256": "4e8713a20a4ba007c4c6d9b54a33bf02aca11a31f740e43a55a275fdfb80908f",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Locale-Maketext-1.33-519.azl3.noarch.rpm",
+        "sha256": "e7f095c93d670e32bb3bfb6298c6f4c70ae83f65010dd9021cc91fda7a66b3d6",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Locale-Maketext-Simple-0.21-516.azl3.noarch.rpm",
-        "sha256": "955ee72a192399b41e1c1308b3ee5d40ced573e89460919567e33f4dca0655d8",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Locale-Maketext-Simple-0.21-519.azl3.noarch.rpm",
+        "sha256": "bb5652562736860613e838f8326d8eb282c41aae49a3de5a3abd8b153f3b1636",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-MIME-Base64-3.16-516.azl3.x86_64.rpm",
-        "sha256": "65e28f2449f88a4c1b8fc3fcb3789f56018154822e15abef8537cf561dd2ee88",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-MIME-Base64-3.16-519.azl3.x86_64.rpm",
+        "sha256": "8d0373c1bd504110f21adf625741ecc93ad253d06d9b34bd8af6f2644c46ff08",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Math-BigInt-1.9998.37-516.azl3.noarch.rpm",
-        "sha256": "3ff48ae44ca5793b4a62872233beb77c35aa0d6ccd013fdf3ad1f3546e72e2ac",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Math-BigInt-1.9998.37-519.azl3.noarch.rpm",
+        "sha256": "998216b377ef50167b200d639ef0a247f28617039a6bb15b2d8bf1c864700c81",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Math-BigInt-FastCalc-0.501.300-516.azl3.x86_64.rpm",
-        "sha256": "bd4b4c23219517981fc0b6401fc56252b8f7301f628fd59d4cf2fb7f0eb8bcf3",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Math-BigInt-FastCalc-0.501.300-519.azl3.x86_64.rpm",
+        "sha256": "239b24cc24daedd9fb569dd39156bbda6a23b3b7a4358a7c59e0b92da1f4a3b5",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Math-BigRat-0.2624-516.azl3.noarch.rpm",
-        "sha256": "ea0d85c54336a4135770713093cee8387d160b5cc5aa036691214ec628af577d",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Math-BigRat-0.2624-519.azl3.noarch.rpm",
+        "sha256": "4af1977f88547ffde7e4acc6fb41390664f58fdcc5d9541b384aa89a3b4a938f",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Math-Complex-1.62-516.azl3.noarch.rpm",
-        "sha256": "eb2f416becce83ea6dbe25050acf91573994c1a341961bbaf32c8a6f185f508c",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Math-Complex-1.62-519.azl3.noarch.rpm",
+        "sha256": "b67498152fe8fbbf5a1d1e16b47dd4b59f1d030d3b6613ba3372559ec63854e1",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Memoize-1.16-516.azl3.noarch.rpm",
-        "sha256": "c0b8fbdbe90625a4bb2fee8a2d8e5854a52adbdbb1456823e3cc2d8b4bfcafe1",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Memoize-1.16-519.azl3.noarch.rpm",
+        "sha256": "e6c2a5ebc16675ba424eb3ac2847cd939838fee7b485a47ab326695bf7eca2b8",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-CoreList-5.20231129-516.azl3.noarch.rpm",
-        "sha256": "e68af6582c26fdc0f973a31c4ef0c698371b98e8fb36f7c837399092fe36ebaf",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-CoreList-5.20231129-519.azl3.noarch.rpm",
+        "sha256": "bd2623a121799410dbb350800a8d13998550b8f2cd12f070627aa7165a9a8487",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-CoreList-tools-5.20231129-516.azl3.noarch.rpm",
-        "sha256": "4a2d49bd7d02ecf92b102ef69fc0ed4e2389e0b3581c1c4a642ca60a06a7fac5",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-CoreList-tools-5.20231129-519.azl3.noarch.rpm",
+        "sha256": "9663b934c158577a04e330a0184c9e2d68144ef4023d1955186943c5e5c65111",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-Load-0.36-516.azl3.noarch.rpm",
-        "sha256": "e6a012cad7ee69020667a444a1e028382a1a562c1b650e3d763558abff656325",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-Load-0.36-519.azl3.noarch.rpm",
+        "sha256": "0756bccf6fdbd7e92a05e87cabe752fd82113a063c7221ae2f8f7ac789d4d039",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-Load-Conditional-0.74-516.azl3.noarch.rpm",
-        "sha256": "3ca744f5a3106252cb56e479c672ad389ea622c71a4ee5eef32b562dfb678297",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-Load-Conditional-0.74-519.azl3.noarch.rpm",
+        "sha256": "f43e391ce11e7b975272a9e5b637e06bf7a971cef549257ffce27150bd2a89d9",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-Loaded-0.08-516.azl3.noarch.rpm",
-        "sha256": "0758d0bd606fa046263b777f2e7139d8e4b326819f65c8a3d95cc813a62baabc",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-Loaded-0.08-519.azl3.noarch.rpm",
+        "sha256": "82d53732b898aacc670ef54c7ceb327bad332c28babb398b1ffa9ebf9835f903",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-Metadata-1.000037-516.azl3.noarch.rpm",
-        "sha256": "364d50f2577a7e6e8f901dda0069d3eb11606f6dfc1a9247ecc97e2e68d6da09",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Module-Metadata-1.000037-519.azl3.noarch.rpm",
+        "sha256": "89a31a3eae71816f78daa830336a66d4391a81658c3892f9d52a1b34c94895da",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-NDBM_File-1.16-516.azl3.x86_64.rpm",
-        "sha256": "7bbef4ead0126d011fde2a0e818aedd094573b925e889367e2ceffde5be53274",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-NDBM_File-1.16-519.azl3.x86_64.rpm",
+        "sha256": "6ed9ae18756ad7fa470ea594f68bdd318eb8c9b1e26b2a073aaff71b67b5a002",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-NEXT-0.69-516.azl3.noarch.rpm",
-        "sha256": "19b95eb2cdaf0a4c1fb7029394ecdf91287b7254efb74aad5401cfbc8945d609",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-NEXT-0.69-519.azl3.noarch.rpm",
+        "sha256": "77f95dc7e26b4d0ac7c25f498be78e250bf2d08ec44339fe7714ed6b49a5b99d",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Net-1.03-516.azl3.noarch.rpm",
-        "sha256": "9957c4a4caab3e15b412989a11b38069a7e7c13fb95fac37649ce6daac6ec987",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Net-1.03-519.azl3.noarch.rpm",
+        "sha256": "d17d46f29f8289c01d2e474d4b1df358b04966b5d6135402b8c77fc371a137cd",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Net-Ping-2.76-516.azl3.noarch.rpm",
-        "sha256": "5355e92ccce21caf918b4857393290cfa5594cdd8d83c8a53c8da3e70f60ab9b",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Net-Ping-2.76-519.azl3.noarch.rpm",
+        "sha256": "2a6521acd115a5eb90e07ff7cc75d5f9b6c1b8bca7eea744b73688df791b36dd",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ODBM_File-1.18-516.azl3.x86_64.rpm",
-        "sha256": "74808692e605fcf9b4cddb5475600ada7387898c0920315d65d54439c61dbfb7",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ODBM_File-1.18-519.azl3.x86_64.rpm",
+        "sha256": "12ffd9860a0522196ee5fba0c09d966825a478013f49e851d80b4bdcc3cda127",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Opcode-1.64-516.azl3.x86_64.rpm",
-        "sha256": "99876731650154f4bd93ddf08b9cbee41a830e625bb5715a78c684eaebff9b1a",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Opcode-1.64-519.azl3.x86_64.rpm",
+        "sha256": "88ebab551170d8c99ba487aa2198ac13ad83c123a82dc3bf29baa47114ca1a71",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-POSIX-2.13-516.azl3.x86_64.rpm",
-        "sha256": "42a41e11e921906c49ae73b7a8b39676fbd801af2180b43e37ee7f9376d6d71d",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-POSIX-2.13-519.azl3.x86_64.rpm",
+        "sha256": "94665ae49af06dae41865829a739ef7882bc96db3cffb3e219e7851f89fe0d03",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Params-Check-0.38-516.azl3.noarch.rpm",
-        "sha256": "2e8e54c8d4dd90ddf7702277173d956f7a028d7c644a14e5485b04beb8535066",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Params-Check-0.38-519.azl3.noarch.rpm",
+        "sha256": "d0e4535c5fcaeedd7be8e0292c2e724f3307f2c312c730411371b93ffd62f899",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-PathTools-3.89-516.azl3.x86_64.rpm",
-        "sha256": "9debd0bf49d696f995b838ca97623cf1b588f2ad84983b92b5fdb49cefa0fc5d",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-PathTools-3.89-519.azl3.x86_64.rpm",
+        "sha256": "103459440d0f1328f54fc7e6ebfd28ad780c705476852b527b42f7fcafeeac4e",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Perl-OSType-1.010-516.azl3.noarch.rpm",
-        "sha256": "9e2f46c88d8e6237dbf09a7d40d2d5b1cbe020e59d458d23a7b63b06ac1ebefc",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Perl-OSType-1.010-519.azl3.noarch.rpm",
+        "sha256": "fd377390b350f9d784e47f300ff5d019a07b9748c4ac9cd6b865e16cf083749c",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-PerlIO-via-QuotedPrint-0.10-516.azl3.noarch.rpm",
-        "sha256": "caf1d6d7f733267da0a53643f1006f473b731b6129df06c635a2f3fc4cdd320d",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-PerlIO-via-QuotedPrint-0.10-519.azl3.noarch.rpm",
+        "sha256": "718fe84812bf8dc6a8b624deb9e6d70c83e31e4f0a80049356d98079f0285545",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Checker-1.75-516.azl3.noarch.rpm",
-        "sha256": "f746ea09b619b43c3710dcd145dc07ef9c1c1bf123ccd5924108a1da58875420",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Checker-1.75-519.azl3.noarch.rpm",
+        "sha256": "228c024fffb01d7ade147bebea5cf84ef1b07e5f5844f491392c944495f0605e",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Escapes-1.07-516.azl3.noarch.rpm",
-        "sha256": "40cc888338cc67e811d6642f2e5500dcdc35d8a0f3b59cc4f9b6984fda3e2fd7",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Escapes-1.07-519.azl3.noarch.rpm",
+        "sha256": "71f275fcfb82608b22b35db0a0649dd0fcd33275c7517491320050b1fe6287f7",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Functions-1.14-516.azl3.noarch.rpm",
-        "sha256": "a1d2e0b03defcadebfa4795c342bcb5ef1d2a0cf733d092b4a3a31a06247c9f0",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Functions-1.14-519.azl3.noarch.rpm",
+        "sha256": "f01551bab47dc47dbdd10123033f891976e17487f531154b9076a2043721086b",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Html-1.34-516.azl3.noarch.rpm",
-        "sha256": "fcfdecfd8460eaf2988849ee32e6c686e1fbf8351c883efd1feb8f3d01c29190",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Html-1.34-519.azl3.noarch.rpm",
+        "sha256": "3d07e7324fe88ba1c85ffa6f3fac159ee4479311b6ea7904f6326a18b3796fc3",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Perldoc-3.28.01-516.azl3.noarch.rpm",
-        "sha256": "c65330b896fdac2217547e0ece6a33e43df0b40841e7bff64acc8e7eacfea4b3",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Perldoc-3.28.01-519.azl3.noarch.rpm",
+        "sha256": "1c1fc025779aa782113fab2419d50fc7104b70b2451ab0579fc93a668e9ba3a1",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Simple-3.43-516.azl3.noarch.rpm",
-        "sha256": "7a49a1039965cc11a06f692ee9cbb05823de80c82ad01ab8ad954bbbbf5e5ac0",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Simple-3.43-519.azl3.noarch.rpm",
+        "sha256": "93c8937bd8735c8d2a2640335e473bcb99088679b559f125cbdc77c23ff2a3d3",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Usage-2.03-516.azl3.noarch.rpm",
-        "sha256": "9566c43dcab44121c0d9a0921678c6c21da36d256c6a1ed590d652040309f25c",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Pod-Usage-2.03-519.azl3.noarch.rpm",
+        "sha256": "c6f2543045afe697d38c61f237894fedddd2a68ba797b9d150d916d0be56b836",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Safe-2.44-516.azl3.noarch.rpm",
-        "sha256": "efc7a7ad8ab5e31a6a563cec31c1878091bb8990280785cf901509137fcf3f4c",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Safe-2.44-519.azl3.noarch.rpm",
+        "sha256": "418327e962bc080b75f7d1cd39b4ba0335f641a0cca1bf80ce13a55dedc3eb0b",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Scalar-List-Utils-1.63-516.azl3.x86_64.rpm",
-        "sha256": "de0e9b73c61206f8d4dc2aaa56e7b466f9da147adbbf7d371dc2aa5ff358dc31",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Scalar-List-Utils-1.63-519.azl3.x86_64.rpm",
+        "sha256": "30026c4b1b1057a9f6760511e3928fce2eb86b2bdb4248a191b705b5fe1f4e6b",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Search-Dict-1.07-516.azl3.noarch.rpm",
-        "sha256": "6fe95966dcd8bd397532f0d86c8e953c3ac17a42f1d55a9566af5d0913e8f9eb",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Search-Dict-1.07-519.azl3.noarch.rpm",
+        "sha256": "f66e0b39a5906747d83798bbd05c49c191cf8fa6da158be685997a72acdf5028",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-SelectSaver-1.02-516.azl3.noarch.rpm",
-        "sha256": "6faa66aee6c97008bd2e7a89f5b3579810b98ebbe38323397b94212dcd586f92",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-SelectSaver-1.02-519.azl3.noarch.rpm",
+        "sha256": "6d43d067dc4316bf530e8544c05d140075c9a086e03af7f3decb683574771483",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-SelfLoader-1.26-516.azl3.noarch.rpm",
-        "sha256": "83357d701e48d49c435dac9147f45d648f467b83b9864400ebd5ce887ab5e69e",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-SelfLoader-1.26-519.azl3.noarch.rpm",
+        "sha256": "68cfd5a97ff2215ca08e05897e3c59301562b699228670c5eab2048ee0576964",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Socket-2.036-516.azl3.x86_64.rpm",
-        "sha256": "3216c7079357af02ed31475b147c9d2634a2478eb977b9b0793fc5f27d469d2a",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Socket-2.036-519.azl3.x86_64.rpm",
+        "sha256": "5d14e5ee985885f2570764190c4c2714f272cb0b491aae9094b4b0da3c922e24",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Storable-3.32-516.azl3.x86_64.rpm",
-        "sha256": "d1c3fd732004b8cf96fd69d2296687bbd25e5ff13347e61d73dda18e8037c47f",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Storable-3.32-519.azl3.x86_64.rpm",
+        "sha256": "6b12216996bd37461275fd6849220d947edaed26858b5279f30a500ca1da83c1",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Symbol-1.09-516.azl3.noarch.rpm",
-        "sha256": "bc84750da5ab007af8921d1477f24756dcf83e67b03d3acc9e2826244df5aac1",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Symbol-1.09-519.azl3.noarch.rpm",
+        "sha256": "54c80e3d743e258c2fa53eb440774d4deb75fc21c0cecb2587179683398c88b2",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Sys-Hostname-1.25-516.azl3.x86_64.rpm",
-        "sha256": "5d77e79c179e00661962f4a55365fa3121b68c512a0ffdc1cb3607fd023d1ed6",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Sys-Hostname-1.25-519.azl3.x86_64.rpm",
+        "sha256": "9767fb8b9256354d87daf638de3333e3a80cc039bf275e02abb7c8d662295964",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Sys-Syslog-0.36-516.azl3.x86_64.rpm",
-        "sha256": "e6a418871c435b652169bd72133839189fa5e828f4202b84652674917e96f390",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Sys-Syslog-0.36-519.azl3.x86_64.rpm",
+        "sha256": "8ee273ee3d4f96bf0f94a72a75df2d62577c4ee63556bfd00d90ca819edc43de",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Term-ANSIColor-5.01-516.azl3.noarch.rpm",
-        "sha256": "9b0fbddd22e02c60f7fa0cdd9e33ddbea92cfd5db1736d9744efcc337e7bbaa6",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Term-ANSIColor-5.01-519.azl3.noarch.rpm",
+        "sha256": "c56af2b2adcb5b253c76e95b308c3fd0faae24791bc325056146fb6dddda2017",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Term-Cap-1.18-516.azl3.noarch.rpm",
-        "sha256": "8225686f7c60304420706bd2ef98f228cc8f431f998d22709d7fb64050f7a4a5",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Term-Cap-1.18-519.azl3.noarch.rpm",
+        "sha256": "cd34027acc548b673699eb71ea3d6d84b53e4b1ff20464ec2abd8ed665155f7b",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Term-Complete-1.403-516.azl3.noarch.rpm",
-        "sha256": "9906f29088e66cbf2d23b692520e9b4f881b14a0997bde7fee796e621baf7e2b",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Term-Complete-1.403-519.azl3.noarch.rpm",
+        "sha256": "21148ffab698bda6a2ad9802c88bfc5892bc431581cb98f2183046a6e30c63ea",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Term-ReadLine-1.17-516.azl3.noarch.rpm",
-        "sha256": "ba02deb94493496d9eda01d990af1033223e7e9f4518b2696ea4c81affa9d03f",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Term-ReadLine-1.17-519.azl3.noarch.rpm",
+        "sha256": "240fb8b66dfc6d703671524e63b5a0c080db2a8c702b8ac517a770b943c85942",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Test-1.31-516.azl3.noarch.rpm",
-        "sha256": "8464602796d616b3b33c158e77ada9039d59af4aec131952cdf273af9f91045f",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Test-1.31-519.azl3.noarch.rpm",
+        "sha256": "9ca933f538911d0ff53b0d0a12e4ec232954f59e848b1421f2fc90cf718b91b2",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Test-Harness-3.44-516.azl3.noarch.rpm",
-        "sha256": "ab1c23662020e4f326ec530a4bf1c05b73b2a81af1755e86328f8d42d9d1ab1f",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Test-Harness-3.44-519.azl3.noarch.rpm",
+        "sha256": "95f099a99e5baf8a349d2035ef72b5be6b788294cf3c02d3f9fd2d7f5d8f3d53",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Test-Simple-1.302194-516.azl3.noarch.rpm",
-        "sha256": "7e5b0c7f455d04df275c9db36984cab7b14fecf882297e2c64f594e220ae7d5a",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Test-Simple-1.302194-519.azl3.noarch.rpm",
+        "sha256": "8ea4d82e4cedd1c5fc8d4686c89dc75184fb9846a92dd9b2eed51352f8e31958",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Text-Abbrev-1.02-516.azl3.noarch.rpm",
-        "sha256": "f959cf46d74e7bfbc88c402e94c5f20250b78ad5cc7b6dce8eabc6ecda78120f",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Text-Abbrev-1.02-519.azl3.noarch.rpm",
+        "sha256": "0fd8de16ee2530d58d5986cdbe46b37a301b265ef579fb3c4b8caf29020655b7",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Text-Balanced-2.06-516.azl3.noarch.rpm",
-        "sha256": "e7c51261899b1838a9df3ae0213099274228cbbfc57ea99469af9d42a8e21e06",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Text-Balanced-2.06-519.azl3.noarch.rpm",
+        "sha256": "493f6250c68ee99125ae03fdc3144a134ed1f35ea02cf32dd4ea103d5be916e5",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Text-ParseWords-3.31-516.azl3.noarch.rpm",
-        "sha256": "562066df2d79a6906c54bc53211ab39fa4847656927923b9d3df153682f8b69b",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Text-ParseWords-3.31-519.azl3.noarch.rpm",
+        "sha256": "2b6104bc72cc805ec0eb1790ebd7e66ed3320ce35b61d04f9653f038563a8562",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Text-Tabs+Wrap-2021.0814-516.azl3.noarch.rpm",
-        "sha256": "e3b225310a7fd7b666b8178139582ff2deb80cf4beef2122d0bc5db716841f2e",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Text-Tabs+Wrap-2021.0814-519.azl3.noarch.rpm",
+        "sha256": "423afb50a6ae30d72b966c95e6ee3a60ba97255bf16ca31c22898ec9ca7a67e8",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Thread-3.05-516.azl3.noarch.rpm",
-        "sha256": "77ad884fe6968b22a69eaa3a2faa5166db58cea87d493e6c655ef5c0244f0f96",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Thread-3.05-519.azl3.noarch.rpm",
+        "sha256": "68aeace236f2d2319576c60811868b66314da650c173e9e5de1c959e24a5d593",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Thread-Queue-3.14-516.azl3.noarch.rpm",
-        "sha256": "64efbbad1b4ada58123209b5ef66ff98cca5bd6605af6a165046773370dd41e3",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Thread-Queue-3.14-519.azl3.noarch.rpm",
+        "sha256": "3365f46c4970c6ea1148cf58fbced1400150394301f2cfaf89abd76db7619d5f",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Thread-Semaphore-2.13-516.azl3.noarch.rpm",
-        "sha256": "79dbc87d81a796a322b9c9730fc2c467fd8fc21b47bbdedf4d31bbb3cacc9795",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Thread-Semaphore-2.13-519.azl3.noarch.rpm",
+        "sha256": "4f1a1669ee6e6db6ea43a6ef5a6db96ed4d5dcf3087144d084c03e4fdc4fb3d3",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Tie-4.6-516.azl3.noarch.rpm",
-        "sha256": "6aaf436b72bf21de0d04635c2555a2595ad8490c966671842b6ee7a1d539411b",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Tie-4.6-519.azl3.noarch.rpm",
+        "sha256": "f7dc0b8790a024857281013623d631a7c1479c957d3e35bda082b746dedb4bb2",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Tie-File-1.07-516.azl3.noarch.rpm",
-        "sha256": "e72837565f80fc0f26968e559b6224bad2fa3b2e9d40d9b2f95788eba58c05e6",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Tie-File-1.07-519.azl3.noarch.rpm",
+        "sha256": "793da5adfd07a0ecc79bb407a402a61aacd4402b82c0075f4394e68c39e88e48",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Tie-Memoize-1.1-516.azl3.noarch.rpm",
-        "sha256": "ee07366baae82339f9bee9a7a601dc23f51bad335ec09e6bb2090f79e6209984",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Tie-Memoize-1.1-519.azl3.noarch.rpm",
+        "sha256": "706af4c66d7c08e7dc660eb96c86597d0c60d328f713db64f612d2b02a21c978",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Tie-RefHash-1.40-516.azl3.noarch.rpm",
-        "sha256": "0ab09549ba05c5871e4f1cfa2116e6291412857e399f11d97e647af80a4e96d9",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Tie-RefHash-1.40-519.azl3.noarch.rpm",
+        "sha256": "aa1f75c79ea18fb63a16f93d89e8cd8e87f23e626d9c1473947a132e39d8b6f2",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Time-1.03-516.azl3.noarch.rpm",
-        "sha256": "f06e6911994d2829d7061791c2279a3737f8598a551195de57a91db89dac29c9",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Time-1.03-519.azl3.noarch.rpm",
+        "sha256": "f2efcbdb7bdd167ddda060f8f80af99b0498bd99b7ae2ac7fec63ec55116ef1b",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Time-HiRes-1.9775-516.azl3.x86_64.rpm",
-        "sha256": "e36f4a048b8abd3b0896e08f2d02ed38c32dbd6e0108df4e9ee08bb6b88a4de7",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Time-HiRes-1.9775-519.azl3.x86_64.rpm",
+        "sha256": "08bbce8812205f1cdd272328b9a59be4d2ad61bed30aa50faec0ada14bf52767",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Time-Local-1.300-516.azl3.noarch.rpm",
-        "sha256": "566c6342116833d221910a268664b3a2427a8cb6d4a41ae18d555716581b0413",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Time-Local-1.300-519.azl3.noarch.rpm",
+        "sha256": "b220bb7a33d547d08e0e105833fbd5930cc284d27c8645d31178b6d5bdd5c137",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Time-Piece-1.3401-516.azl3.x86_64.rpm",
-        "sha256": "8210f7a87dc34adb4e02251399a3407d4c2bea40d4158778983dbf5f3d8cd60a",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Time-Piece-1.3401-519.azl3.x86_64.rpm",
+        "sha256": "707841fb9028eedd5010a1f33f3083b25ea9a650ed519fa5eb6c1361279bed53",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Unicode-Collate-1.31-516.azl3.x86_64.rpm",
-        "sha256": "d859a43c5f06bdfec8250d1d27597d561b4f924950f6ba2389d598b88c036663",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Unicode-Collate-1.31-519.azl3.x86_64.rpm",
+        "sha256": "7f2721b2a5d10d167597f367d86b91d1dfe98e840065cf6a725c6df367349a72",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Unicode-Normalize-1.32-516.azl3.x86_64.rpm",
-        "sha256": "704c545efc0b59b4b92fafd73883afb6577501c1bc0420fd63d4a9d87981e2d4",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Unicode-Normalize-1.32-519.azl3.x86_64.rpm",
+        "sha256": "bc0350693d264cd522538a8df6369022ef6bf8d982b5f2ac3293734cf1794c06",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Unicode-UCD-0.78-516.azl3.noarch.rpm",
-        "sha256": "a424ef892767717d1808f14c1cdbcf7b31b98d6b22ea4fd0bc564efc38680b45",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-Unicode-UCD-0.78-519.azl3.noarch.rpm",
+        "sha256": "bedbc3ffb98a6bcbed85b156e0c209f96ec9912d17c3a2f093d19ff361e3d879",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-User-pwent-1.04-516.azl3.noarch.rpm",
-        "sha256": "13a5e50a76e3634366a251e1e80b7fc4db1a33381f65acc444e0fb4eabe71e04",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-User-pwent-1.04-519.azl3.noarch.rpm",
+        "sha256": "312f06c31a13efbc906fc77a7024a28d4b18f81cd7401e2973a3a595a2ac4a02",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-autodie-2.36-516.azl3.noarch.rpm",
-        "sha256": "eaa0cc18e6b0e90acdc9b824869a67ecbb29ce2bb945398e6018ef1c560e44f1",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-autodie-2.36-519.azl3.noarch.rpm",
+        "sha256": "5d6c6db2b17009f7f14435bf2fac97358624b75de20ff8ed913624dba2d7508c",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-autouse-1.11-516.azl3.noarch.rpm",
-        "sha256": "f443f53d292709cd26a5a0e248bee24f8b89fc47c1603519a16e7ea66befa789",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-autouse-1.11-519.azl3.noarch.rpm",
+        "sha256": "920d12f6f8ffe0301f053f1118a0987a85e2aded1943eaee735e008744e12497",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-base-2.27-516.azl3.noarch.rpm",
-        "sha256": "58557630607403412d2ed013e59d333ab85906c89c048d0c8c3f646a33ad5f5a",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-base-2.27-519.azl3.noarch.rpm",
+        "sha256": "3a9b076083fb6e353572588d62b340d8da122b9549cb2a9fc929b0a7dab9c5fb",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-bignum-0.66-516.azl3.noarch.rpm",
-        "sha256": "ff24c4f40e22174a21f3dfb29369a56a10f435a88d449a65479dba9d401db6f4",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-bignum-0.66-519.azl3.noarch.rpm",
+        "sha256": "9a8c9b53611e4f9063b306c1583904552cceae126f79c4002b75d02c58eb3893",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-blib-1.07-516.azl3.noarch.rpm",
-        "sha256": "12fec8efc3e66d84939c0772366346c3e4fdd3e1e4b1a1b38843a5ed38afcdc7",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-blib-1.07-519.azl3.noarch.rpm",
+        "sha256": "898c9d3e46a2c9a27117847cfc847d088a0b29efab926f2bcc93ab578dc88636",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-constant-1.33-516.azl3.noarch.rpm",
-        "sha256": "19f4be81a8742301a9bd5c924c5c860c63bc1d0521934f9f8242448c0e231f3b",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-constant-1.33-519.azl3.noarch.rpm",
+        "sha256": "0d2a63d84b92548be73000e6172036a845b6886e15f4ecc80d39d8b77483b9c1",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-debugger-1.60-516.azl3.noarch.rpm",
-        "sha256": "cb6bc1ff538b8067bdee89b59f3afc660ea972ae43028dcd27822f89ad418592",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-debugger-1.60-519.azl3.noarch.rpm",
+        "sha256": "696474477079eea3531d67a8cbe40433fb224bd369f8b408ac7a628bbc27d796",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-deprecate-0.04-516.azl3.noarch.rpm",
-        "sha256": "54a0823dceb41034d46d1c4ba07e5493d31535bf00f833bdcc319b8dfad8ae19",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-deprecate-0.04-519.azl3.noarch.rpm",
+        "sha256": "b5b214fc65c0db2c852e9aa859df0f00f93138b0ba86fe9b3a7639f11ba2901b",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-devel-5.38.2-516.azl3.x86_64.rpm",
-        "sha256": "815533e6d68591ffd690607baa2969b4119cc043b907042f7c729c694e4e6334",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-devel-5.38.2-519.azl3.x86_64.rpm",
+        "sha256": "01d50815f31cba64cec759bda1586e1eec244617585fd68284504f9b0defae2b",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-diagnostics-1.39-516.azl3.noarch.rpm",
-        "sha256": "57789e5fd5d9ef2a310d5970787668f3b46d0e2ecc1475e010c4533c9d701374",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-diagnostics-1.39-519.azl3.noarch.rpm",
+        "sha256": "920fbbcbfd720a757d4f8922286374910600f5cc2e846a49a6ffdcf8a1b91331",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-doc-5.38.2-516.azl3.noarch.rpm",
-        "sha256": "3d4e2a43da413f8cb3546a699190f595f41289c10b76994a101f707d0bcec272",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-doc-5.38.2-519.azl3.noarch.rpm",
+        "sha256": "fd8c78793143092d66ab5a47f48affecc3348ed3d2eefb394cf1a24609f76797",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-encoding-3.00-516.azl3.x86_64.rpm",
-        "sha256": "d07bdd277914efbc270b0efdb09e36f9a6a82f7c162a51a4867b61bf1fc3e6eb",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-encoding-3.00-519.azl3.x86_64.rpm",
+        "sha256": "48edc2c9b1f2e2620d218ccbdef80496bd2135db0a822a34d6ced2a053034a1d",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-encoding-warnings-0.14-516.azl3.noarch.rpm",
-        "sha256": "0079737ecc66f650eb92c3b3dddbe9b5d30649479ff801b2fe34cfc332e76d0a",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-encoding-warnings-0.14-519.azl3.noarch.rpm",
+        "sha256": "0b4ca7de84e08b8ac6b8f401728b603745f83542a8b881d087fa1617c7ec3c3e",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-experimental-0.031-516.azl3.noarch.rpm",
-        "sha256": "c93a032b2e68aac41e4b2da5bad7c4ba73915b530cbd69f737983f2c1e24637d",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-experimental-0.031-519.azl3.noarch.rpm",
+        "sha256": "608c968047d684ab362958709388f8b7373f8b3a8d200f739a24ec5cb33581ee",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-fields-2.27-516.azl3.noarch.rpm",
-        "sha256": "62544fa8fb95e78792a7801991ed44106eec0db5ea6ad0691d379116ed85b4be",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-fields-2.27-519.azl3.noarch.rpm",
+        "sha256": "94a4e5b35788d40ff28d7c1d82ffa14c954b87c399b3480245e98be19aa89596",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-filetest-1.03-516.azl3.noarch.rpm",
-        "sha256": "e525fa3d472850de07b9b5cdd144ab5c88bbbcbd64871466c0bc7ee8e849372f",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-filetest-1.03-519.azl3.noarch.rpm",
+        "sha256": "2d7d792c75f4ae92270a5e436f3cf952938a42a9d77f509428a15c0dd48089af",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-if-0.61.000-516.azl3.noarch.rpm",
-        "sha256": "8bea822533c7bb236f9010262e07807ab3841f6a5292410b235ad219527038e0",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-if-0.61.000-519.azl3.noarch.rpm",
+        "sha256": "0ef5fe29cff2fb7e77d160851a2dfaf34580f48955397cb2a80d23065b23b0ee",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-interpreter-5.38.2-516.azl3.x86_64.rpm",
-        "sha256": "82ea3b4b0cd4e07d50da0ac1318d2d5e963fa30042bf138ec79a98d647dbafd3",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-interpreter-5.38.2-519.azl3.x86_64.rpm",
+        "sha256": "5fce95074bdd88732539729643b9865d9659c60a764f5d6482a2328c4cab0d01",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-less-0.03-516.azl3.noarch.rpm",
-        "sha256": "7339a9993515b135740aac1a192f38fc6193b0c115d2126828cb555aa2d3b549",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-less-0.03-519.azl3.noarch.rpm",
+        "sha256": "904577908e88c681d90d45eedbe4d686300a2558fd541e1368f4bf545b28fdb4",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-lib-0.65-516.azl3.x86_64.rpm",
-        "sha256": "2f38b72b796ee5f5e1d94d217c8248882ac821dff8c6de4dca031e58afaac6b1",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-lib-0.65-519.azl3.x86_64.rpm",
+        "sha256": "ce92a86df94c262c7c76f33926aa9ec39e2b90ca1f212ed38333660e9be63ef6",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-libnet-3.15-516.azl3.noarch.rpm",
-        "sha256": "41c902e92134ae057edc87ef7a3683949852038d0f6895644ec6a6a82365e5c2",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-libnet-3.15-519.azl3.noarch.rpm",
+        "sha256": "9bacd631f223ddaf4a514a2a7598ad723a75935d1e4d5986492c60cecedc5174",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-libnetcfg-5.38.2-516.azl3.noarch.rpm",
-        "sha256": "3a321b45ac6439b18d3ecfe0c776df75b31b346a9a104e43c2b15acd5d2e9e25",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-libnetcfg-5.38.2-519.azl3.noarch.rpm",
+        "sha256": "0335454d537d4cfc821989713a9b87ffd0641b2d278f9c60c8dc645371db403c",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-libs-5.38.2-516.azl3.x86_64.rpm",
-        "sha256": "61c52d2680dfcb76224ec14eee5584c32781fb98e77654220e720f25ade689f4",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-libs-5.38.2-519.azl3.x86_64.rpm",
+        "sha256": "2cc01659a48e7fce7464ff8b19342b591dc444833daa17f3928e75d79754611e",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-locale-1.10-516.azl3.noarch.rpm",
-        "sha256": "257c0cd7fc4a61c2379196af681cf4f416e0683308b6c3e210730e1562829602",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-locale-1.10-519.azl3.noarch.rpm",
+        "sha256": "a9ed6299767cf934b0c47057252d54b126d579607241fc1c89082f76a4d70e70",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-macros-5.38.2-516.azl3.noarch.rpm",
-        "sha256": "9ca533649cc22a1463946ecc7559e5b273b8ceaa6679bfa4b615415f4e5a0c9e",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-macros-5.38.2-519.azl3.noarch.rpm",
+        "sha256": "447bf45131ac5d54cb023ab3bb5308b9ee624aaca56cf9e99e553cf45e87fca9",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-meta-notation-5.38.2-516.azl3.noarch.rpm",
-        "sha256": "97716bb1f743014500e4063fe3bd87474dc6efd8543b24c0e53863237081a430",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-meta-notation-5.38.2-519.azl3.noarch.rpm",
+        "sha256": "1123927bf0c2638bdc037f88b3146f138d3e1806a471c77a74bbade35edf6e26",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-mro-1.28-516.azl3.x86_64.rpm",
-        "sha256": "bf1edf4f7d6ab01cf931fced61fc4071a3551b4ad9e7d4ead3ffe0baa945ba55",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-mro-1.28-519.azl3.x86_64.rpm",
+        "sha256": "45d6a6de33f2fbebfd7881a46309ac47abd89c357c1781ddea7cc6cb968dd8b9",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-open-1.13-516.azl3.noarch.rpm",
-        "sha256": "75f485e6d75f15afb5734846c3ad8c218b54c1740f1c414a054ab71cd643b709",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-open-1.13-519.azl3.noarch.rpm",
+        "sha256": "c26a4ad5daa2d98e50772092ea197fc482dbacf99be3b8074ba2660c4246f8e1",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-overload-1.37-516.azl3.noarch.rpm",
-        "sha256": "16351bf39e46a82822331d871d22e88a331727b9948b93d9af99875df90817e4",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-overload-1.37-519.azl3.noarch.rpm",
+        "sha256": "020026dac2e817a3f3160610dc8edb4ce380fbc1a96084f6e136d3e6f6221cb7",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-overloading-0.02-516.azl3.noarch.rpm",
-        "sha256": "282303c58e687bc8ade98e920658687525b85fe52e7399813c555bb944f91b5a",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-overloading-0.02-519.azl3.noarch.rpm",
+        "sha256": "4cc33ee44743157bdd81a73ae62293022cf3e47650cc48e116d2a9d703bde442",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-parent-0.241-516.azl3.noarch.rpm",
-        "sha256": "eba13cbd4c9e1170d0f7b7790b385e17e8e09eed20e66f6226e042d8cb631d73",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-parent-0.241-519.azl3.noarch.rpm",
+        "sha256": "efbb1d0a8ac7eab765d2699e264a54e003494dcfd77b014d28d67210b2d91a4f",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-perlfaq-5.20210520-516.azl3.noarch.rpm",
-        "sha256": "820bad35e01a937230ae521ccc965e591cc68ab44463c4cdda37338ec41736fa",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-perlfaq-5.20210520-519.azl3.noarch.rpm",
+        "sha256": "ce2647621058f8f23c7ae08f136097d7f0e6b083062e7beb7f496135570261ca",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ph-5.38.2-516.azl3.x86_64.rpm",
-        "sha256": "837eab94aaf7aafdc5e53f8a76eb3f021c4a9ee50dbf030d04be40a0d67cd932",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-ph-5.38.2-519.azl3.x86_64.rpm",
+        "sha256": "da7879b2d0210d40db3bda7f3b2b5f03b2dfa08ff12d5094a78116695bb0b048",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-podlators-5.01-516.azl3.noarch.rpm",
-        "sha256": "cefe897d034d7050aed5a2d9245b8f6e9bb828cbbd25f72740f30ee56d1108c8",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-podlators-5.01-519.azl3.noarch.rpm",
+        "sha256": "06a46551e3c99ca7e40a09bc7ff6f39ca52c3558d90bf9d4eac055fa6f73c2a8",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-sigtrap-1.10-516.azl3.noarch.rpm",
-        "sha256": "d6580d16d09accde6488c35bbc7cb15bc229af75de98c47331a161cd4b999fb7",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-sigtrap-1.10-519.azl3.noarch.rpm",
+        "sha256": "5ed3631e748a81ccec907942bbc6f97181cd7b810f306a8eebe2c875a54a001c",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-sort-2.05-516.azl3.noarch.rpm",
-        "sha256": "81e0894d4c00651a63c8aa39efe4ad00b9145ab1ab1373f527ec2b9d5dce1d40",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-sort-2.05-519.azl3.noarch.rpm",
+        "sha256": "9a6b339e6a3aea1f8d6970856fa30ae7b3a23816d49530b749aa91c1198f8ace",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-subs-1.04-516.azl3.noarch.rpm",
-        "sha256": "fbf1f038ed4fe8b03ce7cac936aeaccd5e5ec42a97f35178196a8c178aaa94a1",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-subs-1.04-519.azl3.noarch.rpm",
+        "sha256": "9955d91eb1f3661c1dbc195c74182e5d351d4eaab5c8ed60a0d18d8a8aa0335b",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-threads-2.36-516.azl3.x86_64.rpm",
-        "sha256": "8a39c94295f21d46f3f276607d3ccbc3f4112bcd7bcbbd5529988b41d36a07b8",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-threads-2.36-519.azl3.x86_64.rpm",
+        "sha256": "82d3202865f03892cd3b9f1599fd17a75df55c576e2035722273b7011c260144",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-threads-shared-1.68-516.azl3.x86_64.rpm",
-        "sha256": "94bdd884522acfbdd682a50ae6fcd21db298c1171fa72751ebd236ab5f642e39",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-threads-shared-1.68-519.azl3.x86_64.rpm",
+        "sha256": "9647d25241b2d2b136bad244204919b4e3153a891cc0f5e2fa4796aed6bf92fa",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-utils-5.38.2-516.azl3.noarch.rpm",
-        "sha256": "a122f0001c7d3d1905598d7a22fb27663df478f44331c316814aceac736e1bff",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-utils-5.38.2-519.azl3.noarch.rpm",
+        "sha256": "8d2423c4db9ba9d943f20bf542e36b01f4e1184bd5fa7b880151a5faedfcca1c",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-vars-1.05-516.azl3.noarch.rpm",
-        "sha256": "8410f122b013e1b4ff400cc2d862e823aeaea4fdf7a8aebffc98454c291e6ec3",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-vars-1.05-519.azl3.noarch.rpm",
+        "sha256": "aed34abaa49e732927d3cb49ba5e03959cc420904af79466aa5fd393af597c19",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-version-0.99.29-516.azl3.noarch.rpm",
-        "sha256": "8651d5959ffcf9e7050efe5294664088fe7e66ba520150747611e8e4a42b9ff3",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-version-0.99.29-519.azl3.noarch.rpm",
+        "sha256": "7dc8c9fdd9381065f5c2a5a11d80e779fa8907be3d018dc1a3ca101cb2b3ae6a",
+        "published_at": 1796831973
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-vmsish-1.04-516.azl3.noarch.rpm",
-        "sha256": "0ab6c400e22a1fff9b5b96d514b8bbec75f28cb8d577748b9c84ab86d1f62604",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/perl-vmsish-1.04-519.azl3.noarch.rpm",
+        "sha256": "c78eec79017e7a0333243ecfaf4c1f5212beabff214c81d606571f63bcdc5ace",
+        "published_at": 1796831973
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/p/pixman-0.43.2-1.azl3.x86_64.rpm",
@@ -1552,44 +1552,44 @@
         "published_at": 1729017206
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-255-34.azl3.x86_64.rpm",
-        "sha256": "b1a8a40106bdc3cf076c5b509cfc1c2c92221fe15b6ad7dd4ce1aef8e6c9fc39",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-255-37.azl3.x86_64.rpm",
+        "sha256": "8bed8806158887d43ed53f23f36123661518f95e9c0505f398ece90fa479e01b",
+        "published_at": 1794879395
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-libs-255-34.azl3.x86_64.rpm",
-        "sha256": "63c8467bd98cad8656eac98dac3fce11f8e630263e4afc457c9ff03cc88df721",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-libs-255-37.azl3.x86_64.rpm",
+        "sha256": "ecd5dfa8816f3a40c4787e3e5e02d1148eb8f73f1700ef0fbe61af35c4abcd90",
+        "published_at": 1794879395
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-networkd-255-34.azl3.x86_64.rpm",
-        "sha256": "a3acbd11b4662707bf5c266ba940051d20910be44b2bee960a6400cfc4f00df8",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-networkd-255-37.azl3.x86_64.rpm",
+        "sha256": "de744d2e5300fd09cc3a3e2a08aa2a34cd7ce8b203dd05ae9db484f50b5e6e87",
+        "published_at": 1794879395
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-pam-255-34.azl3.x86_64.rpm",
-        "sha256": "786a2ebc9ee901ee5eb14d6de6bb7c9d4602e4a92196d3b558fcbf8d812f3ac5",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-pam-255-37.azl3.x86_64.rpm",
+        "sha256": "beb9c3a14d61b2cbd444f84d3f2b5b872b67844bd58b10c7572e6b53e1b6b815",
+        "published_at": 1794879395
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-resolved-255-34.azl3.x86_64.rpm",
-        "sha256": "f08ec021e2745563184b5aa7fed2d57031d52b71d61b34c990918eddcf5700ee",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-resolved-255-37.azl3.x86_64.rpm",
+        "sha256": "6338d903f49971f3d778f509da9bb8c9f4edc77d12031ab8a24b4e47b4cb0140",
+        "published_at": 1794879395
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-rpm-macros-255-34.azl3.noarch.rpm",
-        "sha256": "6bfc927eee4c0b3276cb455b7072777e5eae8760ca2f3e04ca9e1114c07eee54",
-        "published_at": 1789171497
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/s/systemd-rpm-macros-255-37.azl3.noarch.rpm",
+        "sha256": "4d805d2038ac7ca6e21074e39f808207549f23fbcd96cb90f5832c304ed1531d",
+        "published_at": 1794879395
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/u/util-linux-2.40.2-6.azl3.x86_64.rpm",
-        "sha256": "1ffbe83ccc12dccb01b1f166b1dab6dd76ad64856c3c608a5bbb7b85cac2e688",
-        "published_at": 1789743204
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/u/util-linux-2.40.2-7.azl3.x86_64.rpm",
+        "sha256": "8b1893d3f461531218b98f24443f9251f366fd27c6c7fc777a78093e11530a44",
+        "published_at": 1793836683
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/u/util-linux-devel-2.40.2-6.azl3.x86_64.rpm",
-        "sha256": "89453c2939fbb7e9c867fda67f1d691efb608eb627c66b439c89f26cd22c8206",
-        "published_at": 1789743204
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/u/util-linux-devel-2.40.2-7.azl3.x86_64.rpm",
+        "sha256": "ea460a99a025a7af12cfb740353a1cfca315c72041bbfc2b01332159c43bedf3",
+        "published_at": 1793836683
       },
       {
         "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/x/xkeyboard-config-2.40-1.azl3.noarch.rpm",
@@ -1597,10 +1597,16 @@
         "published_at": 1721663411
       },
       {
-        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/z/zlib-devel-1.3.2-1.azl3.x86_64.rpm",
-        "sha256": "c66a89fc223b48935aedd4363dcb146bf153be20549ec43f455e7e97cdea582a",
-        "published_at": 1773183726
+        "url": "https://packages.microsoft.com/azurelinux/3.0/prod/base/x86_64/Packages/z/zlib-devel-1.3.2-2.azl3.x86_64.rpm",
+        "sha256": "ea6f22d486287821b0d9b742f5b2178f0ec847edb99ddd659eca5f13c3d597e2",
+        "published_at": 1794003151
       }
     ]
+  },
+  "security_exception": {
+    "advisory": "AzRel Red Flag WinterChimes / Phantom Keepsake 2 (OS image and package remediation)",
+    "approved_by": "Repository owner",
+    "approved_at": "2026-12-09",
+    "reason": "Flagged SimpleChat images face forced deletion; current Azure Linux 3.0 packages are adopted before the 14-day minimum."
   }
 }

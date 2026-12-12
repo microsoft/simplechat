@@ -1,12 +1,17 @@
 # functions_orchestration_composition.py
 """Explicit content preparation from named authorized result readers.
 
-Version: 1.0.96
+Version: 1.0.147
 Qualified preparation-only calculation answers added in: 0.261.446
 Proposed workflows reach the answer and its check as what their cards show in: 1.0.10
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
+The claim check is given the files the plan's later steps make, and the run's record names
+those steps as running before delivery, in: 1.0.147
 Charts drawn upstream reach the model as their placement tokens in: 0.261.293
 Every claim-check finding returns to the answer step, with its reply as {"candidate": text}, in: 1.0.51
+An answer stating a gap is held only when gathering could fill it, and the claim check is given
+the turn's own context and the server's citation markers, in: 1.0.132
+The planner decides about a gap another gather could fill, while the answer waits, in: 1.0.145
 No retrieval, file-format inference, upload, publication, or implicit sibling inputs.
 
 Answer-writing steps receive saved memory, the resolved conversation references, the
@@ -29,7 +34,10 @@ import hashlib
 import json
 import logging
 import re
+import time
 from copy import deepcopy
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from jsonschema import Draft202012Validator
 
@@ -40,8 +48,13 @@ from functions_answer_gathering import (
 )
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE, normalize_inline_chart_markdown
+from functions_claim_check import STATE_BEFORE_DELIVERY, TURN_PIECE
 from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
 from functions_document_citations import build_inline_citation_marker
+from functions_gap_loop import (
+    GAP_DECISION_UNAVAILABLE, GAP_GATHER, GAP_NO_NEW_EVIDENCE, GAP_OUTCOMES, gap_anchors, gap_closure,
+    gap_decision, information_gaps, returned_new_evidence,
+)
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_mixed_source_orchestration import MixedSourceCancellationError
 from functions_orchestration_context import (
@@ -53,7 +66,7 @@ from functions_orchestration_deliverables import (
 )
 from functions_orchestration_memory import OrchestrationMemoryError
 from functions_orchestration_registry import (
-    CAPABILITY_GENERATE_IMAGE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN, COMPOSE_WORKFLOWS_ARGUMENT,
+    CAPABILITY_COMPOSE, CAPABILITY_GENERATE_IMAGE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN, COMPOSE_WORKFLOWS_ARGUMENT,
     KNOWLEDGE_BASIS_GENERAL, KNOWLEDGE_BASIS_MIXED, KNOWLEDGE_BASIS_SOURCES, VISUAL_CHART, VISUAL_DIAGRAM,
     VISUAL_IMAGE_PROPOSAL, public_web_capability_ids,
 )
@@ -72,7 +85,7 @@ from functions_orchestration_result_runtime import (
 from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, ResultUnavailableError
 from functions_orchestration_usage import ANSWER_COMPOSE_STAGE
 from functions_orchestration_final_attempt import deliver_on_final_attempt
-from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_is_held
+from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_is_held, gap_not_held_reason
 from functions_orchestration_turn_ledger import ledger_of
 from functions_orchestration_schema import (
     STEP_STATUS_COMPLETED, STEP_STATUS_FAILED, STEP_STATUS_PARTIAL, access_failure, build_failure,
@@ -93,9 +106,10 @@ from functions_task_completeness import (
 )
 from functions_workflow_policy_errors import context_budget_log_fields
 from functions_native_audit import (
-    NATIVE_AUDIT_ANSWER_VERSION, NATIVE_AUDIT_REVIEW_POLICY, NativeAuditAnswerError,
-    decode_native_audit_answer, native_audit_contract, native_audit_model_inputs,
-    native_audit_policy, native_audit_response_format, render_native_audit,
+    NATIVE_AUDIT_ANSWER_VERSION, NATIVE_AUDIT_REVIEW_POLICY, NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_KIND,
+    NATIVE_EVIDENCE_OUTPUT, NativeAuditAnswerError, decode_native_audit_answer, native_audit_contract,
+    native_audit_model_inputs, native_audit_policy, native_audit_response_format, native_audit_server_texts,
+    native_evidence_records,
 )
 
 
@@ -630,7 +644,58 @@ def _run_files(context):
     return list(files) if isinstance(files, list) else []
 
 
-def _delivered_outputs(context, *, images=(), charts=()):
+def _plan_step_state(entry, step, context):
+    """The state of one step of the approved plan, as the answer step ``step`` sees it.
+
+    ``this_step``, ``disabled``, ``failed``, ``completed``, or ``STATE_BEFORE_DELIVERY`` for a
+    step that runs after the answer step and before the answer is delivered (from 1.0.147;
+    before, ``not_run_yet``).
+    """
+    completed = set(getattr(context, '_completed_result_step_ids', None) or ()) | set(
+        getattr(context, 'task_results', None) or {}
+    )
+    failed = {
+        failure.get('step_id') for failure in getattr(context, 'failures', None) or () if isinstance(failure, dict)
+    } | set(getattr(context, '_failed_result_step_ids', None) or ())
+    return (
+        'this_step' if entry['step_id'] == step['step_id']
+        else 'disabled' if entry.get('enabled') is False
+        else 'failed' if entry['step_id'] in failed
+        else 'completed' if entry['step_id'] in completed
+        else STATE_BEFORE_DELIVERY
+    )
+
+
+def _planned_files(step, context):
+    """The files the approved plan's render steps make after this answer step (from 1.0.147).
+
+    Typed from the plan: each enabled render step that has not run, with the file name and
+    format its arguments give. ``[{"step_id", "file_name", "output_format"}]``. A file a step
+    has made is among the run's files (``_run_files``), and a step that failed makes none.
+    """
+    made = {
+        artifact.get('file_name') for artifact in _run_files(context) if isinstance(artifact, dict)
+    }
+    planned = []
+    for entry in getattr(context, 'plan_steps', None) or ():
+        if not isinstance(entry, dict) or not isinstance(entry.get('step_id'), str):
+            continue
+        arguments = entry.get('arguments') if isinstance(entry.get('arguments'), dict) else {}
+        if (
+            entry.get('role') != 'render' or not isinstance(arguments.get('file_name'), str)
+            or not arguments['file_name'] or arguments['file_name'] in made
+            or _plan_step_state(entry, step, context) != STATE_BEFORE_DELIVERY
+        ):
+            continue
+        planned.append({
+            'step_id': entry['step_id'], 'file_name': arguments['file_name'],
+            **({'output_format': arguments['output_format']}
+               if isinstance(arguments.get('output_format'), str) else {}),
+        })
+    return planned
+
+
+def _delivered_outputs(context, *, images=(), charts=(), step=None):
     """What the run delivers with this answer whatever its text says (from 1.0.56).
 
     Each image given to the step, which the server places at its token or adds after the
@@ -639,6 +704,12 @@ def _delivered_outputs(context, *, images=(), charts=()):
     claim check's items stage reads them, so an item one of them provides is not shown as not
     covered: before, an illustration the person asked for was delivered and the answer still
     ended saying the request may not be covered.
+
+    From 1.0.147 also each file a render step of the plan makes after the answer step ``step``
+    (``_planned_files``), with the step that makes it (``awaits``). The answer is delivered with
+    those files, so an item one of them provides is that step's, settled once it has run. In
+    run 21 (ARMY-08) the list was empty while the step exporting the report was still to run,
+    and the answer ended saying the export may not be covered.
     """
     delivered = [
         {'kind': 'image', 'description': image['title']}
@@ -654,6 +725,12 @@ def _delivered_outputs(context, *, images=(), charts=()):
         )}
         for artifact in _run_files(context)
         if isinstance(artifact, dict) and isinstance(artifact.get('file_name'), str)
+    )
+    delivered.extend(
+        {'kind': 'file', 'description': ' '.join(
+            str(part) for part in (planned['file_name'], planned.get('output_format')) if part
+        ), 'awaits': planned['step_id'], 'file_name': planned['file_name']}
+        for planned in (_planned_files(step, context) if isinstance(step, dict) else ())
     )
     return delivered
 
@@ -737,7 +814,12 @@ def _difference_count(report):
 # answer an earlier step made, which is never written again. From 1.0.96 an attempt that was not
 # admitted is recorded with the condition it did not meet (``gather_again_decision``:
 # ``setting_off``, ``not_followed``, ``not_first_attempt``, ``no_rounds``, ``acting_step`` or
-# ``no_gather_step``), in place of the single ``attempt_not_admitted`` of 1.0.83.
+# ``no_gather_step``), in place of the single ``attempt_not_admitted`` of 1.0.83. From 1.0.132 an
+# admitted attempt delivers it too when what would fill its gaps is not another gather
+# (``gap_not_held_reason``: ``person_only`` or ``deliverable_made_by_its_step``). From 1.0.145 a
+# gap another gather could fill is the planner's decision, and an answer delivered on it names
+# the decision's outcome (functions_gap_loop.GAP_OUTCOMES); ``step_after_answer`` joins the
+# conditions of ``gather_again_decision``.
 GAP_NOT_HELD_NOT_THE_TURNS_ANSWER = 'not_the_turns_answer'
 GAP_NOT_HELD_RETAINED = 'retained_final_answer'
 # The gather-again decision on an answer that states a gap, as its report records it beside the
@@ -745,6 +827,11 @@ GAP_NOT_HELD_RETAINED = 'retained_final_answer'
 # reason in ``gather_again_skipped``. The turn's ledger records the same outcome.
 GATHER_AGAIN_HELD = 'held'
 GATHER_AGAIN_DELIVERED = 'delivered'
+
+
+def _gap_kinds(stated_gaps):
+    """What would fill the gaps an answer states, each kind once (from 1.0.132). Closed codes."""
+    return sorted({kind for gap in stated_gaps or () for kind in gap.get('gap_kinds') or ()})
 
 
 def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_gaps, reason=None):
@@ -761,6 +848,10 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
     executor recorded before the answer step ran (``gather_again_reason``), and the report says
     ``gather_again: delivered``. In run 19 most such answers came from plans whose only reads
     were analyses, and the record could not say so.
+
+    From 1.0.132 the log names what would fill the gaps (``gap_kinds``), and an admitted attempt
+    gives the reason ``gap_not_held_reason`` found. From 1.0.145 an admitted attempt with a gap
+    another gather could fill gives the planner's decision (``_gap_step``).
     """
     reason = reason or (
         GAP_NOT_HELD_NOT_THE_TURNS_ANSWER
@@ -783,12 +874,212 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
             ),
             'stage': 'gather_again', 'gather_again_skipped': reason,
             'stated_gap_requirement_count': len(stated_gaps),
+            'gap_kinds': _gap_kinds(stated_gaps),
             'attempt_index': getattr(context, 'attempt_index', 1),
             'failure_followed': getattr(context, 'failure_followed', False) is True,
             'check_status': state.get('status'), 'delivered_with_gaps': delivered_with_gaps,
         },
     )
     return reason
+
+
+# What the person reads on the answer step while the planner decides about a gap its answer
+# states (from 1.0.145). The decision takes the planner's context and one or two of its calls.
+GAP_DECISION_SUMMARY = 'Answer prepared; checking whether another search can find what it could not.'
+
+
+def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, emit=None):
+    """The planner's decision about the gaps an answer states (from 1.0.145; functions_gap_loop).
+
+    Asked through the attempt's ``gap_decider``, which the server that follows the attempt
+    attaches. The time it takes is not the answer step's own: the step's budget waits for it
+    (``step_budget_paused``), and the run's deadline does not. A decider that is missing, raises
+    or answers out of vocabulary gives ``decision_unavailable``.
+
+    The person is told on the answer step that it waits for this decision (``GAP_DECISION_SUMMARY``),
+    and the decider is given what each gap that is a claim item covers (``gap_anchors``), which
+    the round saves so the next check's items can be matched to it.
+    """
+    decider = getattr(context, 'gap_decider', None)
+    if not callable(decider):
+        return gap_decision(GAP_DECISION_UNAVAILABLE)
+    request = {
+        'step_id': step['step_id'], 'gaps': deepcopy(gaps), 'gathered': deepcopy(gathered),
+        'round': int(gap_round.get('round') or 0) + 1 if isinstance(gap_round, dict) else 1,
+        'earlier': deepcopy(gap_round) if isinstance(gap_round, dict) else None,
+        'anchors': gap_anchors([gap.get('id') for gap in gaps], state.get('claim_items')),
+    }
+    if callable(emit):
+        emit({
+            'type': 'step', 'step_id': step['step_id'], 'phase': 'running', 'summary': GAP_DECISION_SUMMARY,
+            'task_completeness': public_completeness_report(state),
+        })
+    started = time.monotonic()
+    try:
+        decision = decider(request)
+    except Exception as error:
+        log_event(
+            '[ORCHESTRATION_EXECUTOR] The planner could not be asked about a gap the answer states.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(
+                    run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                    turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+                ),
+                'stage': 'gap_loop', 'error_type': type(error).__name__,
+            },
+        )
+        decision = None
+    finally:
+        paused = getattr(context, 'step_budget_paused', None)
+        if isinstance(paused, list) and paused and isinstance(paused[0], (int, float)):
+            paused[0] += time.monotonic() - started
+    if not isinstance(decision, dict) or decision.get('outcome') not in GAP_OUTCOMES:
+        return gap_decision(GAP_DECISION_UNAVAILABLE)
+    return decision
+
+
+def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps, emit=None):
+    """The gap loop at the answer step (from 1.0.145; functions_gap_loop). The held result, or None.
+
+    An attempt that runs a round of the loop first records, on the report, whether the gaps
+    that round set out to fill closed (``gap_closure``), matching a gap that was a claim item
+    to this check's claim items by what they cover. Then, for an answer that states a gap:
+
+    - not admitted to hold it (``gather_again_decision``), or a gap no gather fills
+      (``person_only``, ``deliverable_made_by_its_step``): delivered now, as before;
+    - a later round whose gather returned nothing no earlier gather of the turn returned:
+      delivered now (``no_new_evidence``);
+    - otherwise the planner decides (``_ask_about_gap``). Its plan that gathers again, accepted
+      and saved on the run by the decider, holds the answer for the next attempt; any other
+      outcome delivers it now and is the reason its record names.
+
+    Before 1.0.145 the server decided instead: it held the answer while a selected document or
+    a web capability was left unused, and the planner was asked only after the attempt ended.
+    """
+    final = step['step_id'] == getattr(context, 'completeness_final_step', None)
+    gap_round = getattr(context, 'gap_round', None) if final else None
+    trace = workflow_log_context(
+        run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+        turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
+    )
+    if isinstance(gap_round, dict):
+        closure = gap_closure(gap_round, state.get('requirements'), state.get('claim_items'))
+        report['gap_closure'] = {'round': gap_round.get('round'), 'gaps': closure}
+        log_event(
+            '[ORCHESTRATION_EXECUTOR] A round of the gap loop was checked.',
+            extra={
+                **trace, 'stage': 'gap_loop', 'gap_round': gap_round.get('round'),
+                **{
+                    f'gap_{outcome}_count': sum(1 for item in closure if item['outcome'] == outcome)
+                    for outcome in ('closed', 'open', 'not_checked')
+                },
+                'stated_gap_requirement_count': len(stated_gaps or ()),
+            },
+        )
+    if not stated_gaps:
+        return None
+    reason = gap_not_held_reason(stated_gaps) if answer_is_held(context, step) else None
+    if not answer_is_held(context, step) or reason is not None:
+        _gap_not_held(
+            step, context, state, report, stated_gaps, delivered_with_gaps=delivered_with_gaps, reason=reason,
+        )
+        return None
+    gaps = information_gaps(stated_gaps)
+    gathered = getattr(context, 'gather_evidence', None)
+    gathered = gathered if isinstance(gathered, dict) else {}
+    if isinstance(gap_round, dict) and not returned_new_evidence(gap_round, gathered):
+        decision = gap_decision(GAP_NO_NEW_EVIDENCE)
+    else:
+        decision = _ask_about_gap(step, context, gaps, gathered, gap_round, state=state, emit=emit)
+    # The decision, as the run keeps it with the step: codes and counts.
+    report['gap_decision'] = {
+        'outcome': decision['outcome'],
+        'round': int(gap_round.get('round') or 0) + 1 if isinstance(gap_round, dict) else 1,
+        **{name: decision[name] for name in ('reason', 'code', 'rule') if isinstance(decision.get(name), str)},
+        **({'gather_step_count': len(decision['gather_step_ids'])}
+           if isinstance(decision.get('gather_step_ids'), list) else {}),
+        **({'needs_approval': True} if decision.get('needs_approval') is True else {}),
+    }
+    if decision['outcome'] != GAP_GATHER:
+        _gap_not_held(
+            step, context, state, report, stated_gaps, delivered_with_gaps=delivered_with_gaps,
+            reason=decision['outcome'],
+        )
+        return None
+    # The planner's plan that gathers again is saved on the run, and the next attempt runs it.
+    # The answer is kept with its check, so an attempt that does not run that plan delivers it
+    # from the saved check without another model call (0.261.555).
+    failure = build_failure(ANSWER_STATES_GAP_CODE)
+    report['gather_again'] = GATHER_AGAIN_HELD
+    ledger_of(context).append(
+        'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
+        capability_id=step['capability_id'], code=ANSWER_STATES_GAP_CODE, count=len(stated_gaps),
+        outcome=GATHER_AGAIN_HELD, round=report['gap_decision']['round'],
+    )
+    log_event(
+        '[ORCHESTRATION_EXECUTOR] Answer held: the planner\'s plan gathers again for the gap it states.',
+        extra={
+            **trace, 'stage': 'gather_again', 'failure_code': failure['code'],
+            'stated_gap_requirement_count': len(stated_gaps), 'information_gap_count': len(gaps),
+            'gap_kinds': _gap_kinds(stated_gaps), 'gap_round': report['gap_decision']['round'],
+            'gather_step_count': report['gap_decision'].get('gather_step_count'),
+            'needs_approval': report['gap_decision'].get('needs_approval', False),
+            'requirement_count': len(report.get('requirements') or ()),
+            'check_status': state.get('status'),
+            'unmet_requirement_count': sum(
+                1 for item in report.get('requirements') or () if item.get('status') != 'satisfied'
+            ),
+            'corrections': state.get('corrections'), 'checks': state.get('checks'),
+        },
+    )
+    result = build_step_result(
+        status=STEP_STATUS_FAILED, failure=failure, summary=failure['message'], error=failure['message'],
+    )
+    result['task_completeness'] = report
+    result['observation'] = {'preparation_status': report.get('preparation_status')}
+    return result
+
+
+def _turn_context_piece(context):
+    """The turn's own context, a source the answer check is given (from 1.0.132).
+
+    The person the answer is written for, by their display name, and the local date, weekday,
+    time and time zone of when the turn began (its first attempt's creation, which every later
+    attempt keeps), so the piece is the same every time the turn's answer is checked, and a later
+    attempt can resume the check an earlier one saved. In run 20 (USFS-08) a line naming who an answer
+    was prepared for was checked against the sources, which know nothing of the person, and was
+    reported as not supported. Empty when the run holds neither.
+    """
+    piece = {}
+    name = getattr(context, 'user_display_name', None)
+    if isinstance(name, str) and name:
+        piece['person'] = name
+    created = getattr(context, 'turn_started_at', None)
+    try:
+        moment = datetime.fromisoformat(created.replace('Z', '+00:00')) if isinstance(created, str) else None
+    except ValueError:
+        moment = None
+    if moment is not None:
+        zone = resolve_turn_time_zone(getattr(context, 'time_zone', None))
+        local = (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).astimezone(ZoneInfo(zone))
+        piece.update(
+            local_date=local.date().isoformat(), weekday=local.strftime('%A'),
+            local_time=local.strftime('%H:%M'), time_zone=zone,
+        )
+    return piece
+
+
+def _citation_markers(inputs):
+    """The citation markers the server wrote into the answer's inputs, each exactly as written.
+
+    The answer copies them where it cites a source. The claim check takes them out of the parts
+    it labels and checks (from 1.0.132): in run 20 (OIG-08) a marker was checked as a claim.
+    """
+    return tuple(dict.fromkeys(
+        citation['citation'] for entry in (inputs or {}).values() if isinstance(entry, dict)
+        for citation in entry.get('document_citations') or ()
+        if isinstance(citation, dict) and isinstance(citation.get('citation'), str) and citation['citation']
+    ))
 
 
 def _run_record(step, context, pieces=None):
@@ -805,25 +1096,21 @@ def _run_record(step, context, pieces=None):
     that piece. A render step names the file it makes whether or not it has run: the list of
     files holds only those already made, and before, "Reconciliation CSV: a 20-record register"
     was checked against an empty list while the step exporting it was still to run.
+
+    From 1.0.147 the record is of what the turn delivers. A step that runs after the answer
+    step has the state ``STATE_BEFORE_DELIVERY`` (before, ``not_run_yet``), and ``files`` lists
+    the files the run delivers with the answer: those it has made and, with ``made_by``, those
+    such a step makes (``_planned_files``). The answer is read when the run has ended, and the
+    server confirms each such file once its step has run. In run 21 (FAA-10) "Word briefing
+    made" was contradicted by ``not_run_yet`` and shown to the person as a difference, although
+    the next step made the file.
     """
     pieces = pieces or {}
-    completed = set(getattr(context, '_completed_result_step_ids', None) or ()) | set(
-        getattr(context, 'task_results', None) or {}
-    )
-    failed = {
-        failure.get('step_id') for failure in getattr(context, 'failures', None) or () if isinstance(failure, dict)
-    }
     steps = []
     for entry in getattr(context, 'plan_steps', None) or ():
         if not isinstance(entry, dict) or not isinstance(entry.get('step_id'), str):
             continue
-        state = (
-            'this_step' if entry['step_id'] == step['step_id']
-            else 'disabled' if entry.get('enabled') is False
-            else 'failed' if entry['step_id'] in failed
-            else 'completed' if entry['step_id'] in completed
-            else 'not_run_yet'
-        )
+        state = _plan_step_state(entry, step, context)
         reads = _step_reads(entry, pieces)
         arguments = entry.get('arguments') if isinstance(entry.get('arguments'), dict) else {}
         makes = {
@@ -847,10 +1134,16 @@ def _run_record(step, context, pieces=None):
         for artifact in _run_files(context)
         if isinstance(artifact, dict) and isinstance(artifact.get('file_name'), str)
     ]
+    files.extend(
+        {key: planned[key] for key in ('file_name', 'output_format') if key in planned}
+        | {'made_by': planned['step_id']}
+        for planned in _planned_files(step, context)
+    )
     return {
         'record': (
             "Every step of this run's approved plan, in order, with its state, what it reads and the "
-            "file it makes; and the files the run has made so far."
+            "file it makes; and the files the run delivers with the answer: those it has made and, "
+            "with made_by, those a step that runs before delivery makes."
         ),
         'steps': steps, 'files': files,
     }
@@ -1051,6 +1344,11 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
         }
         legacy_evidence = dict(evidence)
         evidence['user_provided_content'] = context.user_request
+        # The person and their local date and time, a source of the answer's claims about them
+        # (from 1.0.132).
+        turn = _turn_context_piece(context)
+        if turn:
+            evidence[TURN_PIECE] = turn
         store = getattr(context, 'completeness_store', None)
         binding = getattr(context, 'completeness_binding', None)
         saved = store.load_completeness(step['step_id'], binding=binding) if store is not None else None
@@ -1101,7 +1399,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                          if reference.completeness.status == 'partial' and narrative_result_ready(reference) else {})},
             evidence=evidence, policy=policy, invoke=invoke_check,
             validate=lambda value: [], checkpoint=checkpoint, saved_state=saved, recheck=recheck,
-            owner_step_id=step['step_id'],
+            owner_step_id=step['step_id'], cancel_requested=cancel_requested,
             evidence_basis='mixed' if legacy_evidence else 'request', legacy_evidence=legacy_evidence,
             on_diagnostic=lambda diagnostic: _log_completeness_diagnostic(
                 step, context, diagnostic,
@@ -1109,7 +1407,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
             ),
             # The step's other outputs are the run's own results: a statement about the run's work
             # is asked with them and the run's record, which names them (from 1.0.83).
-            delivered=_delivered_outputs(context),
+            delivered=_delivered_outputs(context, step=step),
             run_record=_run_record(step, context, pieces={
                 ('step', step['step_id'], name): name for name in legacy_evidence
             }),
@@ -1311,7 +1609,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     getattr(context, 'time_zone', None),
                 ),
             )
-        outputs = step['outputs']
+        # The outputs the model writes. A declared native_evidence output is the server's: it
+        # holds the inspection's evidence records, so a plan can export them (from 1.0.180).
+        outputs = [output for output in step['outputs'] if output['name'] != NATIVE_EVIDENCE_OUTPUT]
+        evidence_declared = len(outputs) != len(step['outputs'])
         transform_context = None
         transform_policy = ''
         if step['capability_id'] in ('document_create_from_reference', 'document_refresh'):
@@ -1329,6 +1630,11 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 citation for entry in inputs.values() for citation in entry['document_citations']
             ],
         ) if plain_text and not images else None
+        keeps_evidence = bool(audit_contract) and step['capability_id'] == CAPABILITY_COMPOSE
+        if evidence_declared and not keeps_evidence:
+            # The plan asked for the inspection's evidence records, and this step's inputs hold no
+            # native inspection: there is nothing to keep, and no empty set is made in its place.
+            raise ResultContractError('result_output_missing', rule='native_evidence_unavailable')
         unavailable = _missing_optional_inputs(step, context)
         missing_images = [item for item in unavailable if item['capability_id'] == CAPABILITY_GENERATE_IMAGE]
         missing = [item for item in unavailable if item not in missing_images]
@@ -1772,6 +2078,23 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         # The recovery is bounded by the ledger's rounds, so each admitted round
                         # may correct the answer again from what the check reported.
                         saved_completeness['corrections'] = 0
+        if audit_contract and saved_completeness and (
+            (saved_completeness.get('native_audit_preparation') or {}).get('version') != NATIVE_AUDIT_ANSWER_VERSION
+        ):
+            # A check saved under an earlier answer contract holds an answer rendered by that
+            # contract, which this server cannot render again or deliver (1.0.180 changed the
+            # evidence section). The answer is written again, as the retry path above does.
+            saved_completeness = None
+            log_event(
+                '[ORCHESTRATION_EXECUTOR] Native audit preparation renewed for a changed answer contract.',
+                extra={
+                    **workflow_log_context(
+                        run_id=context.run_id, conversation_id=context.conversation_id,
+                        step_id=step['step_id'],
+                    ),
+                    'stage': 'native_audit_retry', 'validation_code': 'native_audit_answer_contract_changed',
+                },
+            )
         if audit_contract and saved_completeness:
             preparation_state = saved_completeness.get('native_audit_preparation') or {}
             if preparation_state.get('version') == NATIVE_AUDIT_ANSWER_VERSION:
@@ -1963,6 +2286,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 *deliverable_guidance,
                 *visual_guidance,
             ) if part)
+            turn_piece = _turn_context_piece(context)
             completeness_evidence = {
                 **model_inputs,
                 **({'images': images} if images else {}),
@@ -1975,6 +2299,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 **({'saved_memory': memory['context_messages']} if memory.get('context_messages') else {}),
                 **({'conversation_history': history} if history else {}),
                 **({'native_audit_contract': audit_contract} if audit_contract else {}),
+                # The person and their local date and time, a source of the answer's claims
+                # about them and about when they asked (from 1.0.132).
+                **({TURN_PIECE: turn_piece} if turn_piece else {}),
             }
             legacy_evidence = dict(completeness_evidence)
             completeness_evidence['user_provided_content'] = context.user_request
@@ -2002,7 +2329,8 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         'native_answer_version': NATIVE_AUDIT_ANSWER_VERSION,
                         'candidate_representation': (
                             'The candidate is the rendered customer Markdown answer, with a server-owned '
-                            'native evidence table appended. JSON is only the preparation/correction '
+                            'native evidence section appended: a summary per file and the facts the answer '
+                            'cites. Every fact is in evidence.native_audit_contract. JSON is only the preparation/correction '
                             'transport; do not require JSON in the rendered candidate. Native facts in '
                             'evidence.native_audit_contract take precedence over action-model notes. '
                             'Assess the requested explanation and honest limitations against those facts.'
@@ -2015,6 +2343,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 },
                 evidence=completeness_evidence,
                 policy=check_policy, invoke=invoke_check, validate=validate_candidate,
+                cancel_requested=cancel_requested,
                 checkpoint=save_completeness, saved_state=saved_completeness, recheck=recheck,
                 owner_step_id=step['step_id'],
                 evidence_basis=(
@@ -2032,17 +2361,21 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # in one call or, where it can gather, in as many as they need (section 6.4; from
                 # 1.0.51, before which only a step that could gather acted, and only on items).
                 answer_again=answer_again,
-                # The evidence table the server appends to a native audit answer is the server's
-                # own text, which the claim check does not number or check.
-                server_owned=(render_native_audit(audit_contract),) if audit_contract else (),
+                # The evidence section the server appends to a native audit answer is the server's
+                # own text, which the claim check does not number or check. Its rows depend on
+                # the facts a candidate cites, so every row it could hold is given (from 1.0.180).
+                server_owned=native_audit_server_texts(audit_contract) if audit_contract else (),
                 # What the run delivers with the answer, and its own record (from 1.0.56). A
                 # statement about the run's work is also asked with the results the step reads,
                 # which the record names as the pieces they are (from 1.0.83).
-                delivered=_delivered_outputs(context, images=images, charts=_input_charts(inputs)),
+                delivered=_delivered_outputs(context, images=images, charts=_input_charts(inputs), step=step),
                 run_record=_run_record(step, context, pieces=_input_pieces(step, model_inputs)),
                 results=tuple(model_inputs),
                 # The inputs that are pages of the public web (from 1.0.96).
                 public_results=_public_web_inputs(readers, model_inputs),
+                # The citation markers the server wrote into the inputs, which the answer copies:
+                # they are not claims, and the check takes them out of what it checks (1.0.132).
+                citation_markers=_citation_markers(inputs),
             )
             # The measures of section 6.6 for every checked answer: calls by stage, corrections
             # by who made them, requirements by status, findings by kind, and what writing the
@@ -2137,55 +2470,18 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 result['observation'] = {'preparation_status': completeness_report.get('preparation_status')}
                 return result
             stated_gaps = stated_gap_requirements(completeness_state)
-            if stated_gaps and answer_is_held(context, step):
-                # The answer may be delivered as it stands, and its check says it met a
-                # requirement by stating that what was gathered does not hold it (from
-                # 0.261.555). The answer is kept with its check and the attempt ends here, so the
-                # planner can be asked for a plan that gathers more. If none follows, the next
-                # attempt delivers this answer as it stands, from the saved check, without
-                # another model call. From 1.0.83 that includes an answer delivered with what
-                # the check could not confirm or a difference stated: before, the hold came
-                # after that exit and such an answer never gathered again (run 18A: FDA-10).
-                failure = build_failure(ANSWER_STATES_GAP_CODE)
-                # The decision is on the report the run keeps with the step (from 1.0.96).
-                completeness_report['gather_again'] = GATHER_AGAIN_HELD
-                ledger_of(context).append(
-                    'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
-                    capability_id=step['capability_id'], code=ANSWER_STATES_GAP_CODE, count=len(stated_gaps),
-                    outcome=GATHER_AGAIN_HELD,
-                )
-                log_event(
-                    '[ORCHESTRATION_EXECUTOR] Answer held: its check says it states a gap in what was gathered.',
-                    extra={
-                        **workflow_log_context(
-                            run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
-                            turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
-                        ),
-                        'stage': 'gather_again', 'failure_code': failure['code'],
-                        'stated_gap_requirement_count': len(stated_gaps),
-                        'requirement_count': len(completeness_report.get('requirements') or ()),
-                        # Whether the check passed or left what the answer is delivered with
-                        # (from 1.0.83), and how many requirements it left unmet.
-                        'check_status': completeness_state.get('status'),
-                        'unmet_requirement_count': sum(
-                            1 for item in completeness_report.get('requirements') or ()
-                            if item.get('status') != 'satisfied'
-                        ),
-                        'corrections': completeness_state.get('corrections'),
-                        'checks': completeness_state.get('checks'),
-                    },
-                )
-                result = build_step_result(
-                    status=STEP_STATUS_FAILED, failure=failure, summary=failure['message'], error=failure['message'],
-                )
-                result['task_completeness'] = completeness_report
-                result['observation'] = {'preparation_status': completeness_report.get('preparation_status')}
-                return result
-            if stated_gaps:
-                _gap_not_held(
-                    step, context, completeness_state, completeness_report, stated_gaps,
-                    delivered_with_gaps=delivered_with_gaps,
-                )
+            # An answer that states a gap in what was gathered is the gap loop's (from 0.261.555;
+            # from 1.0.145 the planner decides about a gap another gather could fill, while the
+            # answer waits). The answer is held only for the planner's plan that gathers again,
+            # and the attempt ends here. From 1.0.83 that includes an answer delivered with what
+            # the check could not confirm or a difference stated: before, the hold came after
+            # that exit and such an answer never gathered again (run 18A: FDA-10).
+            held = _gap_step(
+                step, context, completeness_state, completeness_report, stated_gaps,
+                delivered_with_gaps=delivered_with_gaps, emit=emit,
+            )
+            if held is not None:
+                return held
             if delivered_with_gaps:
                 completeness_report['delivered_with_gaps'] = True
                 log_event(
@@ -2361,6 +2657,24 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     limitations,
                 ),
                 tuple(RecordColumn.from_dict(item) for item in specification.get('columns', [])),
+            ))
+        if keeps_evidence:
+            # Every fact and coverage record of the native inspection, kept beside the answer
+            # instead of printed after it (from 1.0.180). The answer shows the facts it cites; a
+            # later plan can export these records with an ordinary render step.
+            evidence = native_evidence_records(audit_contract)
+            named.append(NamedOutput(
+                NATIVE_EVIDENCE_OUTPUT, NATIVE_EVIDENCE_KIND, evidence,
+                Completeness(
+                    'partial' if partial else 'complete', len(evidence), len(evidence),
+                    Coverage(len(readers) or 1, sum(
+                        reader.completeness.status == 'complete' for reader in readers.values()
+                    ) if readers else 1, 'work_units'),
+                    'partial' if partial else 'valid',
+                    ('native_audit_contract_records', 'authoritative_input_reads'),
+                    limitations,
+                ),
+                tuple(RecordColumn.from_dict(item) for item in NATIVE_EVIDENCE_COLUMNS),
             ))
         recheck()
         task = service.persist_task_result(

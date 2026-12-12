@@ -1,7 +1,8 @@
 # test_content_screening_history.py
 """
 Functional regressions for public history and native evidence quarantine.
-Version: 0.261.257
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Upload-only history checks covered in: 0.261.232
 Soft-deleted message filter seeded in the history route in: 0.261.257
@@ -13,6 +14,11 @@ metadata edited after a release keeps the document available. Stored replies and
 their citations are conversation content and are not rechecked; a workspace
 attachment shown in history is an input read and is.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 from collections import Counter, defaultdict

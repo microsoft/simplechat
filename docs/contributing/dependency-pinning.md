@@ -20,6 +20,21 @@ and record its immutable baseline commit in `inherited_from` selection evidence.
 The audit checks the baseline content and exact reference rather than inventing
 an older publication timestamp.
 
+### Emergency security exceptions
+
+When a security advisory requires a patch newer than 14 days, the repository
+owner may approve adopting it early. Record the approval rather than editing
+timestamps: add a `security_exception` object with `advisory`, `approved_by`,
+`approved_at` (`YYYY-MM-DD`) and `reason` to the selection in
+`scripts/dependency-selections.json`. For the RPM closure, run the lock
+generator with `--security-advisory`, `--approved-by` and `--reason`, which
+resolves current packages and writes the same record into the lock. The audit
+skips only the age rule for these entries; digest, URL and checksum checks still
+apply. Drop the record at the next ordinary refresh, once the release is 14 days
+old. See the
+[WinterChimes fix](../explanation/fixes/WINTERCHIMES_AZURE_LINUX_IMAGE_REFRESH_FIX.md)
+for the first use.
+
 Only SimpleChat's own application image in its Azure Container Registry may
 use `latest`. Third-party images, devcontainer features, installed tools, and
 other dependencies must not use that alias. Preserve the application's
@@ -103,6 +118,16 @@ the exact builder image recorded in the lock**, with the repository mounted as
 against tdnf's 14-day snapshot, verifies signed-repository metadata and package
 checksums, and models common packages before Chromium. Review the closure and
 rebuild both enabled/disabled browser configurations.
+
+The weekly **Refresh Azure Linux base images** workflow does this routinely. It
+selects the newest Azure Linux 3.0 release on each pinned version line that has
+been published for 14 full days, rewrites the Dockerfiles, `BASE_IMAGE` and the
+selection evidence, regenerates the RPM lock inside the new builder image, runs
+the audit and both image builds, and opens a pull request against Development.
+It never moves a newer pin back, and it removes a `security_exception` once the
+release is 14 days old. Preview it with
+`python scripts/refresh_azurelinux_base_images.py --dry-run`; see
+[Azure Linux Base Image Refresh](../explanation/features/AZURE_LINUX_BASE_IMAGE_REFRESH.md).
 
 The devcontainer base and Databricks customization use Ubuntu/Debian snapshots
 at `20261104T000000Z`. Only expired snapshot `Valid-Until` checks are disabled;

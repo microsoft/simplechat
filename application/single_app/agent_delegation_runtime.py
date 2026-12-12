@@ -1,9 +1,10 @@
 # agent_delegation_runtime.py
 """Isolated asynchronous agent calls.
 
-Version: 0.261.270
+Version: 1.0.178
 Implemented in: 0.261.093
 Optional step scope entered inside the agent's bridge in: 0.261.270
+Kernel build timing record (`Agent kernel built.`) in: 1.0.178
 
 Provider and loader imports are deliberately lazy: plugin discovery imports the
 Call agent class before the application's Semantic Kernel loader is initialized.
@@ -260,8 +261,10 @@ def _build_local_agent(target, settings, *, construction_profile="agent-core"):
 
     frame = current_agent_execution()
     capture_kwargs = {"invocation_capture": frame.invocation_capture} if frame.invocation_capture is not None else {}
+    started = time.perf_counter()
     kernel = Kernel()
     load_agent_core_plugins(kernel, settings, construction_profile=construction_profile, **capture_kwargs)
+    core_seconds = time.perf_counter() - started
     kernel, agents = load_single_agent_for_kernel(
         kernel, deepcopy(target), settings, SimpleNamespace(),
         mode_label="group" if target.get("is_group") else "global" if target.get("is_global") else "per-user",
@@ -273,7 +276,25 @@ def _build_local_agent(target, settings, *, construction_profile="agent-core"):
     agent = (agents or {}).get(target.get("name"))
     if kernel is None or agent is None:
         raise AgentDelegationError("The configured agent could not be initialized.")
+    _log_kernel_built(kernel, construction_profile, frame, core_seconds, time.perf_counter() - started)
     return kernel, agent
+
+
+def _log_kernel_built(kernel, construction_profile, frame, core_seconds, build_seconds):
+    """One record per kernel an agent call builds, with how long the build took (from 1.0.178).
+
+    Every agent call builds its kernel from scratch; there is no cache of a loaded agent. This
+    record is how that cost is measured through the application: ``build_seconds`` is the
+    whole build, ``core_plugin_seconds`` the shared core plugins inside it. It carries no
+    agent name, user or conversation id.
+    """
+    log_event("[AGENT_DELEGATION] Agent kernel built.", extra={
+        "build_seconds": round(build_seconds, 3),
+        "core_plugin_seconds": round(core_seconds, 3),
+        "construction_profile": construction_profile,
+        "plugin_count": len(getattr(kernel, "plugins", None) or {}),
+        "delegation_depth": getattr(frame, "depth", 0),
+    })
 
 
 def _prepare_captured_agent(reference, settings, identity, capture):
@@ -324,6 +345,34 @@ def _observed_usage(result=None, kernel=None):
     if "total_tokens" not in observed and "prompt_tokens" in observed and "completion_tokens" in observed:
         observed["total_tokens"] = observed["prompt_tokens"] + observed["completion_tokens"]
     return observed or None
+
+
+def finish_reason(result):
+    """The provider's closed code for how a model response ended, or ``None`` (from 1.0.160).
+
+    ``stop``, ``length``, ``content_filter`` and the like, read from the response's typed field.
+    In run 21 (NASA-02 turn 3) a form's continuation made one model call that returned no text
+    and no tool call, and the records could not say why: the finish reason was not kept.
+    """
+    reason = getattr(result, "finish_reason", None)
+    reason = getattr(reason, "value", reason)
+    return reason if isinstance(reason, str) and reason else None
+
+
+def reply_end_facts(result=None, usage=None, reason=None):
+    """How the model's last response ended, for the record of a reply with no text.
+
+    Typed values only: the finish reason, the size of what the model generated (hidden reasoning
+    included, in the provider's units) and how many content items the response held. ``None``
+    where the response did not carry one.
+    """
+    observed = usage if isinstance(usage, dict) else _observed_usage(result) or {}
+    items = getattr(result, "items", None)
+    return {
+        "finish_reason": reason or finish_reason(result),
+        "reply_completion_size": observed.get("completion_tokens"),
+        "reply_item_count": len(items) if isinstance(items, list) else None,
+    }
 
 
 def delegation_usage(budget, excluded_ids=()):
@@ -633,7 +682,8 @@ class AgentExecution:
     """Request-owned facade, preserving the visible parent agent and retry budget."""
 
     def __init__(self, agent, reference, *, identity, settings, cancel_requested=None, budget=None, prevent_replay=False,
-                 web_result_count=None, owed_file_format=None, knowledge_result_count=None):
+                 web_result_count=None, owed_file_format=None, knowledge_result_count=None,
+                 turn_request=None, turn_citations=None):
         self.agent = agent
         self.reference = deepcopy(reference)
         self.identity = identity
@@ -647,7 +697,18 @@ class AgentExecution:
         self.web_result_count = web_result_count if type(web_result_count) is int else None
         self.owed_file_format = str(owed_file_format or "").strip().lower() or None
         self.knowledge_result_count = knowledge_result_count if type(knowledge_result_count) is int else None
+        # The request the person's turn makes, as the page sent it (from 1.0.160): the agent's
+        # own Document Search action is run for it before the agent answers, when the chat's
+        # search gave the agent no document results (functions_agent_source_search).
+        self.turn_request = turn_request if isinstance(turn_request, str) and turn_request.strip() else None
+        # What the turn gathered before the agent ran, as citations (from 1.0.160): kept on the
+        # turn's budget, so a question the agent asks keeps them for its continuation.
+        if turn_citations:
+            self.budget.keep_turn_citations(turn_citations)
         self.last_usage = None
+        # The provider's finish reason for the model's last response in the last run, when a
+        # response carried one (from 1.0.160): recorded with a reply that has no text.
+        self.last_finish_reason = None
         # The record of the extra round given after a refused call in the last run (from
         # 1.0.102); the chat turn stores last_run_metadata in its message's agent_runtime.
         self._refusal_round_records = []
@@ -697,6 +758,7 @@ class AgentExecution:
             raise AgentDelegationError("This agent turn cannot be replayed after a delegated action.")
         self._invocations += 1
         self.last_usage = None
+        self.last_finish_reason = None
         self._refusal_round_records = []
         frame = self._frame()
         kernel = None
@@ -754,6 +816,8 @@ class AgentExecution:
                     descriptor["owed_file_format"] = self.owed_file_format
                 if self.knowledge_result_count is not None:
                     descriptor["knowledge_result_count"] = self.knowledge_result_count
+                if self.turn_request is not None:
+                    descriptor["turn_request"] = self.turn_request
             if frame.identity.supports_user_input:
                 descriptor = {**descriptor, "user_input_enabled": True}
             if streaming:
@@ -774,6 +838,7 @@ class AgentExecution:
                     observed_usage = _observed_usage(result)
                     if observed_usage is not None:
                         self.last_usage = observed_usage
+                    self.last_finish_reason = finish_reason(result) or self.last_finish_reason
                     # Callers may resume this generator from a different asyncio
                     # Task for each token. Never retain this frame's ContextVar
                     # token across the yield; the inner stream keeps stream_context.
@@ -784,6 +849,7 @@ class AgentExecution:
                 ):
                     result = await await_agent_operation(invoke_credential_agent(selected, messages, **kwargs), frame)
                     self.last_usage = _observed_usage(result, kernel or getattr(selected, "kernel", None))
+                    self.last_finish_reason = finish_reason(result)
                 yield result
         finally:
             with agent_execution(frame):
@@ -873,7 +939,7 @@ def conversation_usage_workspace(conversation):
 def prepare_agent_execution(agent, reference, *, user_id, settings, conversation_id=None,
                             cancel_requested=None, budget=None, identity=None, prevent_replay=False,
                             usage_workspace=None, web_result_count=None, owed_file_format=None,
-                            knowledge_result_count=None):
+                            knowledge_result_count=None, turn_request=None, turn_citations=None):
     from functions_workflow_loop_runners import assert_workflow_loop_agent_type
 
     assert_workflow_loop_agent_type(getattr(agent, "agent_type", "local"))
@@ -884,7 +950,8 @@ def prepare_agent_execution(agent, reference, *, user_id, settings, conversation
     return AgentExecution(agent, reference, identity=identity, settings=settings,
                           cancel_requested=cancel_requested, budget=budget, prevent_replay=prevent_replay,
                           web_result_count=web_result_count, owed_file_format=owed_file_format,
-                          knowledge_result_count=knowledge_result_count)
+                          knowledge_result_count=knowledge_result_count,
+                          turn_request=turn_request, turn_citations=turn_citations)
 
 
 async def invoke_scoped_agent(

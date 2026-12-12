@@ -1633,11 +1633,11 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_HIGH,
-        # One per plan. Every agent step loads a kernel from scratch -- resolving Key Vault
-        # secrets, hydrating each plugin the agent declares, introspecting SQL and Cosmos
-        # schemas -- and there is no live kernel cache to amortise it. Two agent steps means
-        # paying all of that twice.
-        'max_per_plan': 1,
+        # No limit of its own (from 1.0.178): agent steps are bounded by the plan's step limit,
+        # like compose. Each agent step still builds its own kernel (Key Vault secrets, the
+        # agent's plugins, SQL and Cosmos schemas); `[AGENT_DELEGATION] Agent kernel built.`
+        # records how long that takes, which decides whether a loaded agent is worth caching.
+        'max_per_plan': None,
         'adapter': CAPABILITY_AGENT_INVOKE,
         # An agent runs its own tools, which can change something in an external service.
         'external_effects': True,
@@ -1670,7 +1670,12 @@ CAPABILITY_REGISTRY = (
             'reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft '
             'using only the user-provided account. Neither permits added knowledge, calculations, '
             'recommendations or analysis. Other work is substantive. This classification describes '
-            'the actual task, independently of the selected model and model-routing category.'
+            'the actual task, independently of the selected model and model-routing category. '
+            'A compose step whose inputs hold a native document inspection also keeps every inspected '
+            'evidence record as its records-v1 output native_evidence, with columns the server fixes; '
+            'its answer shows only the records it cites. To export that table in the same plan, '
+            'declare {"name":"native_evidence","kind":"records-v1"} beside the answer and bind a '
+            'render_file step to it. A later turn finds it among retained_results.'
         ),
         'settings_gates': (),
         'settings_gates_any': (),
@@ -1824,6 +1829,17 @@ CAPABILITY_REGISTRY = (
             'type': 'object',
             'properties': {
                 'blueprint': {'type': 'object'},
+                # How this proposal relates to an open or accepted proposal of this conversation
+                # (from 1.0.179): {"kind":"replaces","proposal":<handle>} or {"kind":"new"}.
+                'relation': {
+                    'type': 'object',
+                    'properties': {
+                        'kind': {'type': 'string', 'enum': ['replaces', 'new']},
+                        'proposal': {'type': 'string'},
+                    },
+                    'required': ['kind'],
+                    'additionalProperties': False,
+                },
                 'task_actions': {
                     'type': 'array', 'maxItems': WORKFLOW_PROPOSAL_MAX_TASKS,
                     'items': {

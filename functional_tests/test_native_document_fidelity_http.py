@@ -1,7 +1,8 @@
 # test_native_document_fidelity_http.py
 """Native source bytes through real HTTP/action/retention/composition/publication.
 
-Version: 0.261.426
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.424
 Only external blob/model I/O is replaced. SDK-default document storage, source
 authorization, real parsers, native claim validation and saved delivery execute.
@@ -22,6 +23,15 @@ from test_orchestration_document_action_end_to_end import (
 
 
 __all__ = ["native_source", "modules", "native_http", "real_http_harness", "source_runtime", "inventory_store"]
+
+# The source values each file's answer is checked for. The answer cites the facts that hold
+# them; the server shows only cited facts after an answer (from 1.0.180).
+CITED_TOKENS = (
+    "Step 1", "Step 2", "cedar-native-SC-C04", "CEDAR / SYNTHETIC / 1", "vector_groups",
+    "PDF_NO_HEADINGS", "PDF_FONTS_NOT_EMBEDDED", "native_table", "Decorative teal ellipse",
+    '"state": "present_empty"', '"state": "absent"', "#E8E8E8", "PPTX_LOW_TEXT_CONTRAST",
+    "Budget!D3", "Budget!B4", "Arial",
+)
 
 
 @pytest.mark.parametrize("name", ["SC-C04.pdf", "SC-C10-R3.pptx", "SC-C11.xlsx"])
@@ -90,9 +100,20 @@ def test_native_source_facts_reach_saved_http_answer(
         if bad_claims:
             assert "Step 1 BEFORE Step 2" not in json.dumps(payload["inputs"])
             assert "action's paraphrase is not native evidence" in json.dumps(payload["inputs"])
+        # The answer cites the facts that hold the values checked below, so the server shows
+        # exactly those facts after it, with their source values (from 1.0.180).
+        # Each token's facts in turn, within the server's limit, then shown in the source order.
+        chosen = []
+        for token in CITED_TOKENS:
+            chosen.extend(
+                fact["id"] for fact in contract["facts"]
+                if token in json.dumps(fact, ensure_ascii=False) and fact["id"] not in chosen
+            )
+        chosen = set(chosen[:40])
+        cited = [fact["id"] for fact in contract["facts"] if fact["id"] in chosen]
         return json.dumps({"native_claims": {
             "scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"],
-        }, "answer": (
+        }, "cited_facts": cited, "answer": (
             "The supported native facts and source locations are below. Missing fields are not "
             "stored blanks, and unavailable structures do not establish conformance."
         )})
@@ -134,7 +155,7 @@ def test_native_source_facts_reach_saved_http_answer(
     if path.suffix == ".pdf":
         assert text.index("Step 2: release") < text.index("Step 1: approve")
         assert "cedar-native-SC-C04, lantern-917" in text
-        assert "CEDAR / SYNTHETIC / 1" in text and "vector_groups" in text
+        assert "CEDAR / SYNTHETIC / 1" in text and "vector groups" in text
         assert "PDF_NO_HEADINGS" in text and "PDF_FONTS_NOT_EMBEDDED" in text
         assert "Column" in text and "native_table" in text
     elif path.suffix == ".pptx":

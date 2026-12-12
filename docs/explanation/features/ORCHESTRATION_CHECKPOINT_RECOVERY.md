@@ -1,9 +1,15 @@
 # Orchestration Checkpoint Recovery
 
-**Version: 0.261.415**
+**Version: 1.0.168**
 
 Implemented in version: **0.261.105**, recorded in
 `application/single_app/config.py`.
+
+A lease's checks that only read accept a confirmation of the last second: **1.0.165** (see
+[Checks that only read](#checks-that-only-read)).
+
+A later open of a result already verified reads only its guard again: **1.0.166** (see
+[Opening a retained result](#opening-a-retained-result)).
 
 Partial-producer recovery implemented in version: **0.261.309**. A manual retry
 revisits malformed Analyze outputs required by complete-only consumers, repairing
@@ -916,6 +922,90 @@ blocking an otherwise valid retry merely because the write response was lost.
 These safeguards do not promise exactly-once execution in an external service.
 Already submitted remote work may continue after a local timeout or Stop, which
 is why uncertain agent/action retries require confirmation.
+
+### Checks that only read
+
+An attempt checks that its conversation is still the person's and that its run is
+still its own before nearly every read of its checkpoints. Until 1.0.165 each
+check read the conversation and the run again. In runs 20 and 21 reads of
+conversations and runs were about two thirds of all the server's Cosmos calls; most
+of them are a retained result's checks, which keep reading now (below).
+
+The lease now has two checks:
+
+| Call | Reads | Used by |
+| --- | --- | --- |
+| `lease.read()` | The run and the conversation, now | Every check that comes before a write: `lease.update`, each attempt at a checkpoint write (the checkpoint store's `authorize_write`), publication. The result store bound to the attempt: every check before a write, every check outside a bounded read, and the first check of the attempt within one |
+| `lease.confirmed()`, `lease.authorized()` | Nothing, when the same lease confirmed both less than `CONFIRMATION_SECONDS` (1 second) ago; otherwise they read now | Checks that only read: `validate_resume`, `before_step`, `previous_terminal_result`, the checkpoint store's read checks, cancellation probes |
+
+A cancellation, a deletion, a lost access or another owner is seen within the
+interval by a check that only reads, and at once by a check before a write. The
+lease's expiry is checked against the clock every time. A failed read is never
+kept. A write the lease makes refreshes its confirmation with the saved record.
+Every write is still fenced by its own conditional write, so nothing is written on
+a confirmation.
+
+A lease that adds its own ownership rule, as `ContinuationExecutionLease` does for
+its claimed continuation, adds it in `_require_owned`. A read made now and a
+confirmation both pass through it, so a lease never keeps a record its own rule
+refuses.
+
+The conversation authorization of a hand-over's proof of retained work, a
+planner's gap decision and its plan revision follow the same rule (`Confirmation`,
+in `functions_orchestration_confirmation.py`), within that one call.
+
+A retained result's checks keep their own rule. Outside one bounded read or single
+check, each check of a result (`OrchestrationResultAccess`, and the result store
+bound to the attempt) reads its producer's run and the conversation now. A bounded
+read shares those reads among its parts and checks them live again before it
+returns. So a revocation is refused by the next check of a result, in any thread or
+copied context, and never accepted from a confirmation.
+
+From 1.0.168 the result store's checks of the attempt it is bound to are shared the
+same way (`shared_execution_checks`, in `functions_execution_check_scope.py` from 1.0.181,
+earlier in `functions_workflow_result_store.py`). The
+store checks the attempt before and after each guard and control read of a result,
+several times for one check of a result. Within one single check or read
+operation, in its own thread, the first of those checks that only reads reads the
+run and the conversation now and the others reuse that read:
+
+| Check of the attempt | Reads |
+| --- | --- |
+| Outside a bounded read | Now, every time |
+| Within a single check | Now, once; the others in the same check reuse it |
+| Within a read operation | Now, once; the others reuse it until its final validation. The final validation reads now with no reuse, then checks each attempt the read operation checked once more, now |
+| Before a write (`writable=True`), within a bounded read or not | Now, every time |
+| From another thread, an independent context, or a context copied from a bounded read that has ended | Now |
+
+Each bounded read keeps its own reads: one entered inside another reads the attempt
+now. A bounded read spans no write, wait or provider call, so a claim replaced or a
+run superseded while one is under way is refused before it returns (a read
+operation) or by the next check (a single check).
+
+### Opening a retained result
+
+An attempt opens the same few retained results about a hundred times: to compose,
+to check its inputs, for citations, at finalization and in each proof of retained
+work. Until 1.0.166 each open read the result's analysis guard about three times,
+and its commit row, its manifest record and its descriptor again. From 1.0.166 a
+result store that has read and verified a committed result answers its later opens
+of that result from what it verified, after reading the guard now:
+
+| Record | Can change | Read at a later open by the store that verified it |
+| --- | --- | --- |
+| Analysis guard (the result's lifecycle) | Yes: its token, claim, stop and deletion | Now, at every open. The read checks the bound execution (the run and the conversation): now, or within a bounded read on that bounded read's first read of it (from 1.0.168). Every write path and compare-and-swap loop reads it now, as before. |
+| Commit row and receipt | No: created once, never replaced, removed only after the guard is tombstoned | Not again. A commit or receipt not found is read again each time. |
+| Manifest record of a fenced descriptor | No: the same | Not again. |
+| Descriptor (at most 128 KB) | No: addressed by its SHA-256 | Not again. |
+| Data sections and their manifest records | No | Each time, as before. |
+
+Each open is still a check made now: the result access reads the producer's run
+and the conversation, and the guard read checks the bound execution. A deleted,
+revoked, disabled or reclaimed result is refused at its next open, by any store. A
+missing or deleted guard sends the open through every read again, so it is refused
+with the error a first open gives. A store lives for one attempt or one request
+(`build_orchestration_services`), and the execution views copied from it share
+what it verified (`WorkflowResultStore._verified_open`).
 
 ## API and file structure
 

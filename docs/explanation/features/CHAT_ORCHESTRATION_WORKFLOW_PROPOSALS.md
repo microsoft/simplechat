@@ -8,6 +8,11 @@ Native alert authoring implemented in version: **0.261.315**.
 
 Shared schedule policy and save-error visibility implemented in version: **0.261.317**.
 
+Existing workflows' documents read by the catalog query from version: **1.0.156**.
+
+Typed schedule question, a required answer and replacing an open proposal from version:
+**1.0.179**. See [Workflow proposal schedule questions and follow-ups](WORKFLOW_PROPOSAL_FOLLOW_UPS.md).
+
 Related issue: #1547, part of #1543. Builds on the
 [Workflow draft service](WORKFLOW_DRAFT_SERVICE.md) (#1545) and
 [Workflow calendar schedules](WORKFLOW_CALENDAR_SCHEDULES.md) (#1544). The
@@ -109,7 +114,10 @@ flowchart TD
     A[V2 plan request with the browser time zone] --> B{Workflow proposals offered?}
     B -- no --> P[Plan exactly as before]
     B -- yes --> C[Workflow planning context: handles and limits, stored with the turn]
-    C --> D[Planner: preview answer + workflow_propose step + workflow deliverable]
+    C --> Q{Schedule missing?}
+    Q -- yes --> S[Schedule question: fields written by the server from the trigger schema]
+    S --> D
+    Q -- no --> D[Planner: answer selected as final_response + workflow_propose step + workflow deliverable]
     D --> E{Blueprint passes plan checks?}
     E -- after one repair, no --> F[Drop the step and its bindings; the workflow deliverable is unavailable]
     E -- yes --> G[Executor: draft service dry run, nothing written]
@@ -118,6 +126,7 @@ flowchart TD
     I --> J[Accept: create once, paused or enabled]
     I --> K[Deny]
     I --> L[Edit: the draft route seeds the V2 editor; Save accepts]
+    H --> M[A later turn's proposal that replaces this one marks it Replaced]
 ```
 
 ### When proposals are offered
@@ -164,7 +173,7 @@ plan editor revision and a retry all use the same one.
 | Agents | The requester's personal agents and the global agents they may select, each with the action kinds it can use: email, calendar, OneDrive, SharePoint, directory, API calls, MCP tools and other tools. | 25 agents, 8 action kinds each |
 | File Sync sources | The sources the requester may use in a personal workflow, as in the V2 editor. | 25 |
 | Documents | Only documents the user named in this request: the documents picked in the composer and accepted `#` references. Documents the pipeline found by searching are never offered, and there is never a workspace search or listing. A personal document must be the requester's own. | 25 |
-| Existing workflows | The requester's most recently changed personal workflows, with their triggers, so the planner and the card can point out similar ones. | 20, from a scan of at most 500 |
+| Existing workflows | The requester's most recently changed personal workflows, with their triggers, so the planner and the card can point out similar ones. On the server only, each one's record also keeps the documents it reads: its shared references and its tasks' document actions. An answer that names a saved workflow must read the selected sources among them (from 1.0.133). | 20, from a scan of at most 500 |
 
 Every entry is named by a handle such as `agent-mail-helper-3f2a1c`: the kind
 (`agent`, `doc`, `source` or `workflow`), a slug of the name of up to 40
@@ -179,7 +188,16 @@ larger, the least useful entries go first: existing workflows beyond the five
 most recent, then documents, then sources, then agents. A failed read of any
 catalog makes the capability unavailable for that turn with
 `workflow_context_unavailable`. The context build is timed, and its log carries
-counts, codes and the duration only.
+counts, codes and the duration only. One count, `workflows_reading_documents`, says
+how many catalog workflows read named documents (from 1.0.156).
+
+The existing workflows are read with one query, `WORKFLOW_CATALOG_QUERY`, which
+selects only the columns the catalog uses (`WORKFLOW_CATALOG_COLUMNS`). Each
+workflow's documents come from two of those columns: the document ids of its
+shared references and its tasks' document actions. The catalog is built only
+from those columns, so it holds exactly what the query returns. Before 1.0.156 the
+query did not select these fields, so no record named a document and the check
+on answers that name a saved workflow never fired.
 
 ### Time zone
 
@@ -287,6 +305,7 @@ without one (since 0.261.229).
 | `deleted` | The requester deleted the workflow it created. | Create again, until it expires |
 | `expired` | 14 days passed without a decision. | none |
 | `unavailable` | It can't be created, or the requester can't act on it here. | Deny, until it expires, unless access itself is the reason |
+| `replaced` | A later proposal in this conversation took its place, before it was decided (from 1.0.179). | none |
 
 The workflow, point-read by the id derived from the proposal, is the authority:
 if it exists, the proposal was accepted, whatever the stored decision says.
@@ -321,7 +340,7 @@ compare-and-swap loop as other run updates. Running out of attempts returns 409
 | `invalid_request` | 400 |
 | `run_not_found`, `proposal_not_found` | 404 |
 | `workflow_proposals_disabled`, `workflow_role_required`, `workflow_shared_conversation` | 403 |
-| `proposal_unavailable`, `proposal_expired`, `proposal_denied`, `proposal_accepted`, `proposal_busy`, `workflow_deleted` | 409 |
+| `proposal_unavailable`, `proposal_expired`, `proposal_denied`, `proposal_accepted`, `proposal_busy`, `workflow_deleted`, `proposal_replaced` | 409 |
 | `service_unavailable` | 503 |
 
 A refusal from the draft service keeps its own code: 403 for
@@ -445,6 +464,7 @@ and the card's controls are listed in
 | `functional_tests/test_orchestration_workflow_proposal_imports.py` | The proposal module loads in fresh normal and optimized interpreters after the web bootstrap, the orchestration routes and the settings module, with every network socket blocked. |
 | `functional_tests/test_personal_workflow_file_sync_sources.py`, `ui_tests/test_v2_personal_workflow_file_sync.py` | Personal File Sync in V2. |
 | `ui_tests/test_v2_orchestration_workflow_proposal_card.py` | The card: its states and actions, inert instruction text, Edit, bounded polling and the Open workflow link. |
+| `functional_tests/test_workflow_schedule_question.py`, `functional_tests/test_workflow_proposal_answer_required.py`, `functional_tests/test_workflow_proposal_follow_ups.py`, `functional_tests/test_v2_workflow_schedule_question.py` | The typed schedule question, the required answer, and replacing an open proposal (1.0.179). |
 
 ### Performance
 

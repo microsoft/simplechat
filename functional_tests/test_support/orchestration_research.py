@@ -2,7 +2,7 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 1.0.89
+Version: 1.0.181
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
@@ -12,6 +12,8 @@ Section-built planner prompt and source matches seeded in: 0.261.497
 Accepted-plan record seeded (as disabled telemetry) in: 1.0.19
 Approval modes and states seeded from the approval module in: 1.0.50
 Provider wait around the planner's call seeded (as a single call) in: 1.0.89
+Native evidence output constants seeded in: 1.0.180
+Failure vocabulary module seeded for the schema in: 1.0.181
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -165,8 +167,14 @@ def _definitions(filename, seed=None, names=None):
         run_wait = _definitions(
             "functions_orchestration_workflow_run_wait.py", seed={"datetime": datetime, "timedelta": timedelta},
         )
+        # The failure vocabulary is its own module (from 1.0.181); the schema binds its names
+        # from it. Loaded from source with the storage code it reads, like the schema itself.
+        failures = _definitions("functions_orchestration_failures.py", seed=storage)
+        failures_module = types.ModuleType("functions_orchestration_failures")
+        failures_module.__dict__.update(failures)
         seed = {
-            **contracts, **storage, **web_iq, **analysis,
+            **contracts, **storage, **web_iq, **analysis, **failures,
+            "orchestration_failures": failures_module,
             # The plan's check states which selected sources a plan does not read. Pure
             # functions of the standard library, so the real ones are loaded.
             **{
@@ -180,6 +188,11 @@ def _definitions(filename, seed=None, names=None):
                     "APPROVAL_MODE_AUTO", "APPROVAL_MODE_MANUAL", "APPROVAL_MODE_TIMED", "APPROVAL_MODES",
                     "APPROVAL_STATE_APPROVED", "APPROVAL_STATE_PENDING",
                 },
+            ),
+            # The native evidence output's name, kind and columns are constants (from 1.0.180).
+            **_definitions(
+                "functions_native_audit.py",
+                names={"NATIVE_EVIDENCE_COLUMNS", "NATIVE_EVIDENCE_KIND", "NATIVE_EVIDENCE_OUTPUT"},
             ),
             "compute_workflow_run_waits": run_wait["compute_workflow_run_waits"],
             "stored_workflow_run_waits": run_wait["stored_workflow_run_waits"],
@@ -243,6 +256,12 @@ def _definitions(filename, seed=None, names=None):
                     "SOURCE_COVERAGE_OBSERVATION", "ActionNames", "BoundaryNames", "SourceNames",
                     "sources_by_name_enabled",
                 )
+            },
+            # The reply the planner may give about a gap an answer states (from 1.0.145). The
+            # gap loop reads nothing but the standard library, so its names are loaded real.
+            **{
+                name: value for name, value in _definitions("functions_gap_loop.py").items()
+                if name in ("CANNOT_BE_FILLED_REASONS", "GAP_REPLY_CANNOT_BE_FILLED")
             },
             # The planner's calls and findings go through an exchange of the turn's ledger.
             # With no store it records in memory, so the real class is loaded, not doubled.

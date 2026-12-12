@@ -1,19 +1,12 @@
 # config.py
 import logging
 import os
-import requests
-import uuid
 import tempfile
 import json
 import time
 import threading
-import random
 import base64
-import markdown2
 import re
-import docx
-import fitz # PyMuPDF
-import math
 import mimetypes
 # Register font MIME types so Flask serves them correctly (required for
 # X-Content-Type-Options: nosniff to not block Bootstrap Icons)
@@ -25,17 +18,10 @@ mimetypes.add_type('application/vnd.ms-outlook', '.msg')
 mimetypes.add_type('application/onenote', '.one')
 mimetypes.add_type('application/onenote', '.onepkg')
 mimetypes.add_type('application/xml', '.xsd')
-import openpyxl
-import xlrd
-import traceback
-import subprocess
 import ffmpeg_binaries as ffmpeg_bin
 ffmpeg_bin.init()
-import ffmpeg as ffmpeg_py
-import glob
-import jwt
-import pandas
 from blob_container_readiness import APPLICATION_BLOB_CONTAINERS
+from content_screening.contracts import screening_active
 from functions_latest_features_nav import is_development_env_enabled
 from functions_appinsights import log_event
 from functions_cosmos_container_provisioning import (
@@ -47,58 +33,17 @@ from functions_azure_endpoint_validation import validate_configured_chat_blob_en
 from csp_media_sources import build_media_src_directive, parse_csp_media_origins
 
 from functions_environment import load_simplechat_dotenv
-from flask import (
-    Flask, 
-    flash, 
-    request, 
-    jsonify, 
-    render_template, 
-    redirect, 
-    url_for, 
-    session, 
-    send_from_directory, 
-    send_file, 
-    current_app
-)
-from markupsafe import Markup
-from werkzeug.utils import secure_filename
-from datetime import datetime, timezone, timedelta
-from functools import wraps
-from msal import ConfidentialClientApplication, SerializableTokenCache
-from flask_session import Session
-from uuid import uuid4
-from threading import Thread
-from openai import AzureOpenAI, RateLimitError
-from cryptography.fernet import Fernet, InvalidToken
-from urllib.parse import quote
-from flask_executor import Executor
-from bs4 import BeautifulSoup
-from langchain_text_splitters import (
-    RecursiveCharacterTextSplitter,
-    MarkdownHeaderTextSplitter,
-    RecursiveJsonSplitter
-)
 from PIL import Image
 from io import BytesIO
-from typing import List
 
 import azure.cosmos as azure_cosmos
 from azure.cosmos import PartitionKey, exceptions
-from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.core.credentials import AzureKeyCredential
 from azure.ai.documentintelligence import DocumentIntelligenceClient
-from azure.ai.formrecognizer import DocumentAnalysisClient
-from azure.search.documents import SearchClient, IndexDocumentsBatch
-from azure.search.documents.models import VectorizedQuery
-from azure.search.documents.indexes import SearchIndexClient
-from azure.search.documents.indexes.models import SearchIndex, SearchField, SearchFieldDataType
-from azure.core.exceptions import AzureError, ResourceNotFoundError, HttpResponseError, ServiceRequestError
-from azure.core.polling import LROPoller
-from azure.mgmt.cognitiveservices import CognitiveServicesManagementClient
-from azure.identity import ClientSecretCredential, DefaultAzureCredential, get_bearer_token_provider, AzureAuthorityHosts
+from azure.search.documents import SearchClient
+from azure.identity import DefaultAzureCredential, AzureAuthorityHosts
 from azure.ai.contentsafety import ContentSafetyClient
-from azure.ai.contentsafety.models import AnalyzeTextOptions, TextCategory
-from azure.storage.blob import BlobServiceClient, generate_blob_sas, BlobSasPermissions
+from azure.storage.blob import BlobServiceClient
 
 # Load environment variables from a selected dotenv profile or the default .env file.
 DOTENV_LOAD_RESULT = load_simplechat_dotenv()
@@ -108,7 +53,7 @@ EXECUTOR_TYPE = 'thread'
 EXECUTOR_MAX_WORKERS = 30
 CHAT_STREAM_EXECUTOR_MAX_WORKERS = max(8, int(os.getenv('SIMPLECHAT_CHAT_STREAM_WORKERS', '32') or '32'))
 SESSION_TYPE = 'filesystem'
-VERSION = "1.0.116"
+VERSION = "1.0.187"
 IS_DEVELOPMENT = is_development_env_enabled()
 
 # Opt-out for deployments where App Service Easy Auth is active but the platform
@@ -915,9 +860,14 @@ cosmos_document_access_index_container = cosmos_database.create_container_if_not
 )
 
 cosmos_content_screening_container_name = "content_screening"
-cosmos_content_screening_container = cosmos_database.create_container_if_not_exists(
-    id=cosmos_content_screening_container_name,
-    partition_key=PartitionKey(path="/partition_key")
+# Content Screening is withheld from 1.0: its container is neither created nor
+# opened. The one-time release cleanup reaches an existing one by name.
+cosmos_content_screening_container = (
+    cosmos_database.create_container_if_not_exists(
+        id=cosmos_content_screening_container_name,
+        partition_key=PartitionKey(path="/partition_key")
+    )
+    if screening_active() else None
 )
 
 cosmos_key_vault_secret_reminders_container_name = "key_vault_secret_reminders"

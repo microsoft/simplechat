@@ -1,7 +1,7 @@
 # test_image_chat_route_integration.py
 """
 Functional test for the actual /api/chat Image-mode request path.
-Version: 1.0.75
+Version: 1.0.159
 Implemented in: 0.261.105
 Route wrappers, chat helpers, and replay-builder contracts updated in: 0.261.485
 
@@ -317,6 +317,10 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
         namespace["withhold_unavailable_document_request"] = __import__(
             "functions_document_readiness",
         ).withhold_unavailable_document_request
+        # The real empty read (1.0.135): image turns read no reply length.
+        namespace["RequestedLengthRead"] = __import__(
+            "functions_requested_length",
+        ).RequestedLengthRead
         load_route_functions("route_backend_chats.py", (
             "_metadata_item_count", "_safe_metadata_int", "_normalize_capability_action",
             "_normalize_conversation_task_document_ids", "_normalize_chat_document_context_contract",
@@ -326,7 +330,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "_resolve_canonical_chat_agent", "_get_chat_agent_selection_name", "_has_chat_agent_selection",
             "_is_explicit_external_retrieval_requested", "_should_auto_merge_chat_upload_workspace_context",
             "_build_agent_selection_metadata", "_normalize_prior_grounded_document_refs",
-            "_load_user_message_response_context", "_initialize_assistant_response_tracking",
+            "_user_message_response_context", "_initialize_assistant_response_tracking",
             "_get_user_message_image_context", "_resolve_generated_image_bytes",
             "_normalize_default_reasoning_effort", "_apply_admin_new_conversation_model_defaults",
             "_save_chat_user_metadata",

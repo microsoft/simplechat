@@ -1,6 +1,8 @@
 # functions_public_workspaces.py
 
 from config import *
+import uuid
+from datetime import datetime
 import functions_authentication
 import functions_settings
 from functions_group import *
@@ -575,10 +577,16 @@ def add_visible_public_workspace(user_id: str, ws_id: str) -> None:
     user_settings = get_user_settings(user_id)
     settings_dict = user_settings.get("settings", {})
     
-    # Initialize publicDirectorySettings if it doesn't exist
-    if "publicDirectorySettings" not in settings_dict:
-        settings_dict["publicDirectorySettings"] = {}
-    
+    # No saved map means the default applies: every workspace, or the older saved list.
+    # A map with one entry would hide all the others, so the default is kept or carried over.
+    if not settings_dict.get("publicDirectorySettings"):
+        legacy_visible_ids = settings_dict.get("visiblePublicWorkspaceIds")
+        if legacy_visible_ids is None or ws_id in legacy_visible_ids:
+            return
+        settings_dict["publicDirectorySettings"] = {
+            visible_id: True for visible_id in legacy_visible_ids
+        }
+
     # Set the workspace as visible
     settings_dict["publicDirectorySettings"][ws_id] = True
     

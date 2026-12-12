@@ -7,10 +7,16 @@ import zipfile
 from xml.etree import ElementTree
 
 import olefile
+import pandas
 from bs4 import BeautifulSoup
 
 from functions_debug import debug_print
 from config import *
+import docx
+import fitz
+import random
+from azure.core.exceptions import HttpResponseError
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from azure.ai.documentintelligence.models import DocumentAnalysisFeature
 from functions_office_media import (
     OFFICE_COMMENT_ANCHOR_MAX_CHARS,

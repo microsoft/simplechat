@@ -15,6 +15,7 @@ from azure.cosmos.exceptions import CosmosAccessConditionFailedError
 from flask import Response, current_app, jsonify, redirect, request, session, stream_with_context
 
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from collaboration_models import (
     COLLABORATION_KIND, MEMBERSHIP_STATUS_PENDING, MESSAGE_KIND_AI_REQUEST,
     add_seconds_to_iso, build_collaboration_message_doc_from_legacy,

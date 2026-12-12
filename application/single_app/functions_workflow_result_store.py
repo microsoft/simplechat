@@ -40,6 +40,15 @@ envelope contract), sha256, size_bytes, and chunk_count. Paths are reconstructed
 from hashed identities. JSON is canonical ASCII, so page offsets count serialized
 bytes and page content may split a JSON token or Unicode escape. A partial page
 does not claim to verify the full-result digest. No local persistence is used.
+
+Opening a committed orchestration result (from 1.0.166): its commit row or receipt,
+its manifest record and the descriptor they address are created once, never replaced,
+and removed only after the result's lifecycle guard is tombstoned. Once a store has
+read and verified them, its later opens of that result (one attempt or one request,
+and the execution views copied from it) read the guard now, which checks the bound
+execution now, and answer from what it verified. A missing or deleted guard sends the
+open through every read again, so it is refused exactly as a first open is. Writes,
+data sections and every other read are unchanged.
 """
 
 import hashlib
@@ -47,8 +56,9 @@ import json
 import re
 import uuid
 from collections.abc import Mapping
-from copy import copy
+from copy import copy, deepcopy
 from dataclasses import dataclass
+from threading import Lock
 from typing import Callable
 
 from azure.core import MatchConditions
@@ -59,11 +69,13 @@ from azure.storage.blob import ContentSettings
 
 from blob_container_readiness import write_blob_with_container_recovery
 from functions_orchestration_result_contracts import (
+    MAX_DESCRIPTOR_BYTES,
     RESULT_MANIFEST_VERSION,
     RESULT_RECEIPT_VERSION,
     canonical_digest,
     result_receipt_binding,
 )
+from functions_execution_check_scope import current_execution_checks
 from functions_workflow_runtime_store import WorkflowRuntimeConflict
 from functions_workflow_identity import workflow_execution_id, workflow_node_identity
 
@@ -391,7 +403,14 @@ class _OrchestrationResultExecution:
     def check(self, identity, *, writable=False):
         if identity.get("scope_type") != "orchestration":
             return False
-        current = self.read()
+        # Within a bounded read a check that only reads shares the first read of this attempt;
+        # a check before a write reads now (from 1.0.168).
+        shared = None if writable else current_execution_checks()
+        current = None if shared is None else shared.reads.get(self)
+        if current is None:
+            current = self.read()
+            if shared is not None:
+                shared.reads[self] = current
         if (
             type(current) is not dict
             or any(current.get(key) != value for key, value in (
@@ -420,6 +439,8 @@ class _OrchestrationResultExecution:
             )
         ):
             raise AnalysisWorkUnitConflictError()
+        if shared is not None:
+            shared.checked.setdefault(self, dict(identity))
         return identity.get("run_id") == self.run_id
 
 
@@ -458,6 +479,36 @@ class WorkflowResultStore:
         self.chunk_size_bytes = _positive_integer(chunk_size_bytes, "Cosmos chunk size")
         if self.chunk_size_bytes > MAX_COSMOS_CHUNK_BYTES:
             raise ValueError("Workflow result chunks exceed the Cosmos payload bound.")
+        # Opens of committed orchestration results this store verified (from 1.0.166), by
+        # their commit or receipt row. Shared with the execution views copied from it.
+        self._verified_opens = {}
+        self._verified_opens_lock = Lock()
+
+    def _verified_open(self, identity, row_id):
+        """What this store verified when it first opened a committed result, if its guard
+        stands now.
+
+        The guard is read now, and that read checks the bound execution now, as the first
+        check of every open does. None when nothing was verified, or when the guard is missing
+        or deleted: the caller then reads everything again and refuses as a first open does.
+        """
+        with self._verified_opens_lock:
+            verified = self._verified_opens.get(row_id)
+        if verified is None:
+            return None
+        guard = self._analysis_guard(identity)
+        if guard is None or guard.get("deleted"):
+            return None
+        return deepcopy(verified)
+
+    def _keep_verified_open(self, row_id, reference, manifest, verified):
+        """Keep a verified open of a committed result: its commit or receipt row, manifest
+        record and descriptor are created once, never replaced, and removed only after the
+        guard is tombstoned. Only a fenced descriptor within MAX_DESCRIPTOR_BYTES is kept."""
+        if manifest.get("analysis_fenced") is not True or reference["size_bytes"] > MAX_DESCRIPTOR_BYTES:
+            return
+        with self._verified_opens_lock:
+            self._verified_opens[row_id] = deepcopy(verified)
 
     def for_orchestration_execution(
         self, user_id, conversation_id, run_id, *, guard_token, check_execution,
@@ -778,15 +829,23 @@ class WorkflowResultStore:
         )
 
     def load_orchestration_result_receipt(self, producer, input_fingerprint):
-        """Read one exact producer/input commit; only a missing receipt returns None."""
+        """Read one exact producer/input commit; only a missing receipt returns None.
+
+        A receipt this store already verified is answered after a read of the guard made now
+        (``_verified_open``, from 1.0.166). A missing receipt is read again each time.
+        """
         binding = result_receipt_binding(producer, input_fingerprint)
         identity = _orchestration_identity(
             producer.user_id, producer.conversation_id, producer.run_id, producer.step_id,
         )
+        key = f"{RESULT_RECEIPT_VERSION}:{canonical_digest(binding)}"
+        row_id = _analysis_control_id(identity, "final", key)
+        verified = self._verified_open(identity, row_id)
+        if verified is not None:
+            return tuple(verified)
         guard = self._analysis_guard(identity)
         if guard is not None and guard.get("deleted"):
             raise AnalysisWorkUnitConflictError("analysis_work_deleted")
-        key = f"{RESULT_RECEIPT_VERSION}:{canonical_digest(binding)}"
         row = self._analysis_control(identity, "final", key)
         if row is None:
             guard = self._analysis_guard(identity)
@@ -800,28 +859,43 @@ class WorkflowResultStore:
         commit_key = f"{ORCHESTRATION_RESULT_COMMIT_KEY}:{reference['sha256']}"
         committed = self.read_analysis_checkpoint(identity, "final", commit_key)
         _require_fields(committed, {"reference": reference})
-        manifest = self._load(identity, reference)
+        reference, stored = self._read_manifest(identity, reference)
+        manifest = self._read_payload(identity, reference, stored)
         _require_fields(manifest, {
             "version": RESULT_MANIFEST_VERSION,
             "producer": binding["producer"], "input_fingerprint": input_fingerprint,
         })
         if self._orchestration_execution is not None:
             self._analysis_guard(identity, required=True)
+        self._keep_verified_open(row_id, reference, stored, (reference["sha256"], manifest))
         return reference["sha256"], manifest
 
     def load_committed_orchestration_result(self, user_id, conversation_id, run_id, step_id, manifest_sha256):
-        """Resolve storage only from a producer-bound immutable server commit."""
+        """Resolve storage only from a producer-bound immutable server commit.
+
+        Each open of a retained result calls this, about a hundred times an attempt for the
+        same few results. A commit this store already verified is answered after a read of
+        the guard made now (``_verified_open``, from 1.0.166). A commit not found is read
+        again each time, so a later commit is seen at once.
+        """
         if not isinstance(manifest_sha256, str) or not _DIGEST_PATTERN.fullmatch(manifest_sha256):
             raise WorkflowResultIntegrityError("The orchestration result digest is invalid.")
         identity = _orchestration_identity(user_id, conversation_id, run_id, step_id)
         key = f"{ORCHESTRATION_RESULT_COMMIT_KEY}:{manifest_sha256}"
+        row_id = _analysis_control_id(identity, "final", key)
+        verified = self._verified_open(identity, row_id)
+        if verified is not None:
+            return verified
         row = self.read_analysis_checkpoint(identity, "final", key)
         if row is None:
             raise WorkflowResultIntegrityError("The orchestration result has not been committed.")
         reference = _validate_reference(row.get("reference"))
         if reference["sha256"] != manifest_sha256:
             raise WorkflowResultIntegrityError("The orchestration result commit does not match.")
-        return self._load(identity, reference)
+        reference, stored = self._read_manifest(identity, reference)
+        result = self._read_payload(identity, reference, stored)
+        self._keep_verified_open(row_id, reference, stored, result)
+        return result
 
     def _save(self, identity, result, *, guard_token=None, require_analysis_guard=False):
         """Persist using a validated result binding, with identical I/O."""
@@ -1443,6 +1517,10 @@ class WorkflowResultStore:
 
     def _load(self, identity, reference):
         reference, manifest = self._read_manifest(identity, reference)
+        return self._read_payload(identity, reference, manifest)
+
+    def _read_payload(self, identity, reference, manifest):
+        """Read and verify the bytes of a result whose manifest record was just read."""
         if reference["storage"] == "blob":
             chunks = self._blob_chunks(identity, reference)
         else:

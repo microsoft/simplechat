@@ -1,6 +1,6 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.96
+Version: 1.0.147
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
@@ -11,7 +11,10 @@ written for the reader as providing items); 1.0.83 (a contradiction is delivered
 difference stated, a proposal is not asked of the evidence, a statement about the run's own work
 is asked with the results the step reads, a cell is named by its column and row, and an item
 stated as not found in part is met by a stated gap); 1.0.96 (a page of the public web stands for
-a claim only when it states it of what the claim names, or a piece links the two)
+a claim only when it states it of what the claim names, or a piece links the two); 1.0.132 (the
+server's own citation markers are found as the exact strings it built, each stated gap has a
+kind, and the turn's context is a piece of evidence); 1.0.147 (what a later step of the turn
+owns is judged when that step has run)
 
 ## Overview
 
@@ -67,6 +70,14 @@ History:
   person's documents named, and nothing linked the two. A verdict that rests on a page of the
   public web now says whether the page states it of what the claim names, or which piece links
   them.
+- 1.0.132 acted on test run 20
+  ([ORCHESTRATION_GAP_KINDS_FIX.md](../fixes/ORCHESTRATION_GAP_KINDS_FIX.md)). A citation
+  marker that closed one sentence began the next part and was checked as a claim. The line saying
+  who an answer was prepared for was checked against the sources. Now:
+  - the server's citation markers are the exact strings it built, never found by a pattern;
+  - the turn's context (the person's display name, and their local date, time and time zone) is
+    a piece of evidence;
+  - each stated gap has a kind, from which Gather Again decides what follows.
 
 Dependencies: the answer check (`enable_chat_orchestration_completeness_check`).
 
@@ -102,8 +113,13 @@ questions about them. Nothing is copied by a model.
   column: the first declared column whose values are present, scalar and distinct in every row.
   A cell of the key column, and every cell of rows that have no key column, is named by its
   row's number.
-- The server's own citation markers (`(Source: ...) [#...]`, `[#...]`) and HTML tags are not
-  parts. Text the server wrote into the answer, such as a native audit table, holds no part.
+- The server's own citation markers and HTML tags are not parts. Text the server wrote into the
+  answer, such as a native audit table, holds no part. From 1.0.180 that section shows a summary
+  per file and only the facts the answer cites; each row it could hold is masked on its own. From 1.0.132 a marker is found as the
+  exact string the server built for the answer step's inputs (`markers`, from each input's
+  `document_citations`), never by a pattern. A part never starts or ends with a marker, and
+  neither a part's text nor the marked answer holds one. Before, a pattern found them, and a
+  marker that closed one sentence began the next part.
 
 Every other letter and digit lies in one part. At most 800 parts are checked in one answer; an
 answer with more ends the check as one that could not be made (rule `unit_limit`).
@@ -123,14 +139,75 @@ reply that leaves one out does not match the format. A conclusion or a proposal 
 claims that hold the parts it names; a part that is no claim's is left out and counted
 (`rests_on_dropped_count`).
 
+From 1.0.132 the labels reply also has `person_only`. It lists the parts labeled absence whose
+missing information only the person can supply, such as their own location, plans or
+preferences, and is empty when there are none. Only a part labeled absence, or the rest of one,
+is kept. A reply without the list is asked again (`reply_rule: person_only_invalid`).
+
+A requested item met by a stated gap has a kind (`gap_of`):
+
+- `deliverable_missing`, with the deliverables' IDs, when the item comes only from deliverables
+  that are not the text answer;
+- `person_only` when an absence claim that states it holds such a part;
+- `information_missing` otherwise.
+
+A requirement with a `person_only` item also has `person_only_shown`, the line the reply's note
+asks the person with: the requested item and the answer's own words that say what is missing
+(`SHOWN_PERSON_ONLY`).
+
+Gather Again reads the kind
+([ORCHESTRATION_GATHER_AGAIN.md](ORCHESTRATION_GATHER_AGAIN.md)).
+
 **Who is asked what.** A proposal is not asked of the evidence (from 1.0.83): no source states
 the answer's own recommendation, and none states otherwise. A `work` statement is asked with the
 run's record and the results the answer step reads, which are the run's own outputs (from 1.0.83;
 from 1.0.56 with the record alone). The record lists every step of the approved plan in order,
 with its state, what it reads (a result by the name of its piece, another step's output, or a
 result an earlier turn made) and the file a render step makes, whether or not it has run; and the
-files the run has made so far. Every other claim is asked with the evidence, which does not hold
-the run's record.
+files the run delivers with the answer. Every other claim is asked with the evidence, which does
+not hold the run's record.
+
+### What the turn delivers (from 1.0.147)
+
+The check runs when the answer step runs, and some of what it judges belongs to a step that runs
+afterwards. Each such judgment is typed when the check is made and settled once the run's steps
+have run. In run 21 the note said part of the request might be missing while the next step made
+the file (ARMY-08), and stated as a difference that the record showed a file's step had not run
+(FAA-10). See [ORCHESTRATION_DELIVERED_CHECK_FIX.md](../fixes/ORCHESTRATION_DELIVERED_CHECK_FIX.md).
+
+- **Files a later render step makes.** The outputs the run delivers with the answer include each
+  file an enabled render step of the plan makes and has not made yet (`_planned_files`), with the
+  step (`awaits`). The items call sees the file's kind and description. An item a delivered file
+  provides is provided by it, and an item whose file a later step makes keeps that step.
+- **The run's record.** A step after the answer step is `runs_before_delivery`, and `files` lists
+  the files the run delivers, with `made_by` for those a later step makes. A call that holds the
+  record while such steps exist asks `awaits` of each verdict, a closed choice of their IDs. A
+  `work` statement whose support rests on such a step holds, and waits for it.
+- **On the requirement.** `awaits` lists what waits: the step, `item` or `claim`, the file the
+  step makes, and the words a note would use.
+- **Settled after the steps.** Before the reply's notes are built, `settle_answer_checks` reads
+  which steps made their files (the output service's completed, available, committed outputs)
+  and which completed. What a step did is recorded as `settled: made`. What it did not do
+  becomes a missing item in the person's words, or a difference ("this run's record shows "the
+  step that makes <file> did not complete""), and the answer is delivered with it stated. The
+  settled step records are saved with the reply.
+
+An answer held to gather again keeps its check as it was made: only a reply that carries the
+answer settles it.
+
+From 1.0.132 every claim is also asked with the turn's context, the piece `turn_context`. It
+holds:
+
+- the person's display name;
+- the local date, weekday and time when the turn began (its first attempt's creation, which
+  every later attempt keeps, so a later attempt resumes the check an earlier one saved), in the
+  turn's time zone;
+- the time zone.
+
+A statement about the person or about when they asked is supported or contradicted by it. The
+display name is never logged. The piece is not a source the answer was written from, so an answer
+written only from the person's message keeps the rule that delivers it when its check cannot
+finish.
 
 **The evidence.** All the evidence is given to one call. A call whose input does not fit the
 model is divided in two and asked again, down to one piece. A single piece that does not fit is
@@ -302,9 +379,10 @@ evidence, which removed what it could not confirm and left empty tables, charts 
   again.
 - A proposal, which has no verdicts, keeps its judgment while it and the claims it rests on are
   unchanged (from 1.0.83).
-- A check record saved under an earlier version of the check (before 1.0.96, version 5 or
-  lower) is neither resumed nor carried, and items listed by an earlier version are listed again
-  from the request.
+- A check record saved under an earlier version of the check is neither resumed nor carried,
+  and items listed by an earlier version are listed again from the request. That is version 5 or
+  lower before 1.0.96, version 6 or lower from 1.0.129, and version 7 or lower from 1.0.132
+  (`CLAIM_CHECK_VERSION` 8).
 
 ### The answer step in as many calls as its inputs need
 
@@ -393,6 +471,7 @@ a harness detail record: it reaches telemetry only while
 | `emptied_structure_count`, `emptied_returned` | Structures a correction left without content, and whether they went back to its author (1.0.51) |
 | `<kind>_finding_count` | Claim by claim: the last check's findings by kind |
 | `unit_count`, `item_count`, `claim_count`, `<kind>_claim_count`, `part_count`, `placed_count`, `continuation_count`, `label_call_count`, `carried_claim_count`, `asked_claim_count`, `rests_on_dropped_count`, `item_unreferenced_count`, `divided_piece_count` | Claim by claim: the last check's parts, labels and what it asked (1.0.51) |
+| `marker_count`, `person_only_claim_count` | Claim by claim: the server's citation markers left out of the parts, and absence claims that name what only the person can supply (1.0.132) |
 | `answer_write_count`, `gather_round_count`, `gather_call_count`, `gather_asked_again_count`, `divided_input_count`, `gathered_statement_count`, `candidate_reply_asked_again_count` | Writing the answer: writings (the first and each writing again), gathering rounds and calls, replies asked again, inputs divided, the statements of the last round, and replies that were not `{"candidate": text}` |
 
 Added to records that are always sent:
@@ -456,6 +535,10 @@ the correction and the answer step that existed before.
   absent, emptied structures, every finding to the answer step, that no finding of the check
   made claim by claim withholds an answer while the whole-answer check still does, an emptied
   structure returned once and then set aside, the reply object, and the setting.
+- `functional_tests/test_orchestration_delivered_check.py` (14 tests, 1.0.147): ARMY-08 t3 and
+  FAA-10 t2 from their saved plans, checks and outputs, before and after; a render step that does
+  not make its file, four ways; the typed fields; and two full turns, one whose render step makes
+  the file and one whose render step fails.
 - `functional_tests/test_orchestration_contradictions_delivered.py` (10 tests, 1.0.83): a full
   turn whose only finding is a contradiction, delivered in the same attempt with the difference
   stated after one correction round; a full turn whose statement about the file a later step
@@ -472,6 +555,12 @@ the correction and the answer step that existed before.
   public web that states a claim of something else with nothing linking it, a linked page, a page
   of the same subject, a contradiction from an unlinked page, evidence with no page of the web,
   the strict reading of the new fields, and which inputs are pages of the web, by producer.
+- `functional_tests/test_orchestration_gap_kinds.py` (1.0.132):
+  - the kind of each stated gap from items, deliverables and the labels' `person_only`;
+  - the line the reply's note shows for a gap only the person can fill;
+  - the server's citation markers left out of the parts, and kept as text without them;
+  - a statement about the person supported by the turn's context;
+  - the display name kept on the turn for every attempt.
 - `functional_tests/test_orchestration_answer_redesign.py` (20 tests): what the answer step is
   given for each kind of finding, a missing item, a finding that comes back unchanged, a
   retained final answer, a broken format, every part numbered and labeled, a labels reply that

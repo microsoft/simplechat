@@ -1,8 +1,9 @@
 # functions_orchestration_model_failures.py
 """A model request that met a provider condition that passes, as a typed failure.
 
-Version: 1.0.98
-Implemented in: 1.0.89; the streamed wait in 1.0.98
+Version: 1.0.162
+Implemented in: 1.0.89; the streamed wait in 1.0.98; the wait budget in 1.0.128; the one
+provider-condition policy in 1.0.162
 
 A rate limit (HTTP 429), a provider outage (5xx), a timeout or a lost connection on a model
 call is not a judgment of the request: the same request may succeed a minute later. Before
@@ -10,30 +11,32 @@ call is not a judgment of the request: the same request may succeed a minute lat
 that made the call was left ``running``, so its recovery read "result commit unconfirmed" and
 nothing followed (run 18: FDA-11). The planner's own call ended planning the same way.
 
-Here such a failure is typed once, from the error's types and structured status only, never
-from its text:
+From 1.0.162 the condition, the wait and the cause a call reports are decided in one place
+for every outside call, ``functions_provider_conditions``: a model request, a Foundry agent
+invocation, a web search and an agent's own model request share its rule. This module is
+what a model request adds to it:
 
-- ``provider_rate_limited`` for a 429,
-- ``provider_http_error`` with the status for a 5xx,
-- ``provider_timeout`` and ``connection_failed`` for the rest,
-
-each with the provider's Retry-After in whole seconds when it gave one.
-
-``ModelProviderUnavailableError`` carries that failure. It is an invocation control error, so
-the code between the model call and the step that made it passes it on unchanged; the
-executor settles the step as failed with it, and the step's one retry in place waits what the
-provider asked, or a minute for a limit (``transient_retry_wait_seconds``).
-
-``call_after_provider_wait`` is the rule for a caller with no step around it, such as the
-planner. Where the provider said to come back later (a limit or an outage,
-``PROVIDER_WAIT_CODES``) it waits once, then makes the call once more. A timeout or a lost
-connection is raised as it came: the SDK's own retry already made that request again at
-once, and a planner call that timed out has used its whole time budget.
-
-``call_after_provider_wait_with_notice`` is the same rule for a caller that streams to the
-page, such as classic chat's answer (from 1.0.98; run 19 WEB-01): it yields one notice
-before the wait, so the page can say it is waiting, and stops the wait when the person
-cancels.
+- ``model_provider_failure`` says which model errors are a provider condition at all (the
+  model endpoint's own rule, ``is_transient_model_error``) and gives their typed facts to
+  ``provider_condition``: ``provider_rate_limited`` for a 429, ``provider_http_error`` with
+  the status for a 5xx, ``provider_timeout`` and ``connection_failed`` for the rest, each
+  with the provider's Retry-After in whole seconds when it gave one. Never from its text.
+- ``ModelProviderUnavailableError`` carries that failure. It is an invocation control error,
+  so the code between the model call and the step that made it passes it on unchanged; the
+  executor settles the step as failed with it, and the step's retry in place waits by the
+  one rule (``ProviderWaitBudget``).
+- ``call_after_provider_wait`` and ``call_after_provider_wait_with_notice`` are the policy's
+  loops for a model call. Where the provider said to come back later (a limit or an outage,
+  ``PROVIDER_WAIT_CODES``) the call waits and is made again, as often as the waits fit in
+  one budget per call site (from 1.0.128, before which it waited once: run 20 lost a plan,
+  a check and an attempt to one burst of limits). A timeout or a lost connection is raised
+  as it came: the SDK's own retry already made that request again at once, and a planner
+  call that timed out has used its whole time budget. The second is for a caller that
+  streams to the page, such as classic chat's answer (from 1.0.98; run 19 WEB-01): it
+  yields a notice before each wait and stops the wait when the person cancels.
+- ``call_after_provider_wait_async`` is the same loop for an agent's own model request,
+  which runs on an event loop (from 1.0.162): before, an agent whose model request met a
+  limit ended its reply at once.
 
 The SDK's own retry (``model_call_max_retries``, default 1) already waits the provider's
 Retry-After, when it is at most 60 seconds, before its one retry. The wait here comes after
@@ -41,24 +44,26 @@ that retry failed too, so the two never retry back to back.
 """
 
 import logging
-import time
 
 from openai import APITimeoutError
 
 from functions_appinsights import log_event
 from functions_model_endpoint_diagnostics import SanitizedModelEndpointError, retry_after_seconds_of
+from functions_orchestration_failures import RATE_LIMIT_RETRY_WAIT_SECONDS, build_failure, failure_is_transient
 from functions_orchestration_invocation_capture import OrchestrationInvocationControlError
-from functions_orchestration_schema import (
-    RATE_LIMIT_RETRY_WAIT_SECONDS, build_failure, failure_is_transient, transient_retry_wait_seconds,
+# The policy's own loops keep a policy_ prefix here: this module wraps each one under its name.
+from functions_provider_conditions import (
+    PROVIDER_WAIT_BUDGET_SECONDS, PROVIDER_WAIT_CANCELLED, PROVIDER_WAIT_CODES, TRANSIENT_RETRY_WAIT_SECONDS,
+    ProviderWaitBudget, ProviderWaitStopped, provider_condition, provider_facts, provider_wait_seconds,
+    call_after_provider_wait as policy_call_after_provider_wait,
+    call_after_provider_wait_async as policy_call_after_provider_wait_async,
+    call_after_provider_wait_with_notice as policy_call_after_provider_wait_with_notice,
 )
 
 _LOG_PREFIX = '[ORCHESTRATION_MODEL]'
 # A model request that timed out or lost its connection is made again after this wait, as a
 # read-only step's retry in place is.
-TRANSIENT_MODEL_RETRY_WAIT_SECONDS = 1.5
-# The failures in which the provider said to come back later: a caller with no step around
-# it waits these out once. A timeout or a lost connection is not one of them.
-PROVIDER_WAIT_CODES = frozenset({'provider_rate_limited', 'provider_http_error'})
+TRANSIENT_MODEL_RETRY_WAIT_SECONDS = TRANSIENT_RETRY_WAIT_SECONDS
 _TIMEOUT_ERROR_TYPES = frozenset({'APITimeoutError', 'ConnectTimeout', 'ReadTimeout', 'WriteTimeout', 'PoolTimeout'})
 
 
@@ -128,14 +133,11 @@ def model_provider_failure(error):
     if error is None or not is_transient_model_error(error):
         return None
     status = _status_of(error)
-    retry_after = retry_after_seconds_of(error)
-    if status == 429:
-        return build_failure('provider_rate_limited', provider_status=429, retry_after_seconds=retry_after)
-    if status is not None:
-        return build_failure('provider_http_error', provider_status=status, retry_after_seconds=retry_after)
-    if _timed_out(error):
-        return build_failure('provider_timeout', retry_after_seconds=retry_after)
-    return build_failure('connection_failed', retry_after_seconds=retry_after)
+    timed_out = status is None and _timed_out(error)
+    return provider_condition(provider_facts(
+        status=status, retry_after_seconds=retry_after_seconds_of(error),
+        timeout=timed_out, connection=status is None and not timed_out,
+    ))
 
 
 def provider_wait_failure(error):
@@ -144,13 +146,19 @@ def provider_wait_failure(error):
     A limit or an outage (``PROVIDER_WAIT_CODES``); a timeout, a lost connection or any other
     failure is None.
     """
-    failure = model_provider_failure(error)
+    failure = None
+    seen = set()
+    current = error
+    # A request a step or a check made may already have been typed on its way here, and a
+    # caller may have raised its own error from it.
+    while current is not None and failure is None and id(current) not in seen and len(seen) < 4:
+        seen.add(id(current))
+        failure = (
+            current.failure if isinstance(current, ModelProviderUnavailableError)
+            else model_provider_failure(current)
+        )
+        current = current.__cause__
     return failure if failure is not None and failure.get('code') in PROVIDER_WAIT_CODES else None
-
-
-def provider_wait_seconds(failure):
-    """How long a model request waits before it is made again after ``failure``."""
-    return transient_retry_wait_seconds(failure, TRANSIENT_MODEL_RETRY_WAIT_SECONDS)
 
 
 def log_model_provider_failure(failure, *, stage, waiting_seconds=None, extra=None):
@@ -170,76 +178,53 @@ def log_model_provider_failure(failure, *, stage, waiting_seconds=None, extra=No
     )
 
 
-def call_after_provider_wait(call, *, stage, sleep=None, extra=None):
-    """Make a model call; where the provider said to come back later, wait and make it once more.
+def call_after_provider_wait(
+    call, *, stage, sleep=None, extra=None, notice=None, cancel_requested=None, budget=None, clock=None,
+):
+    """Make a model call; where the provider said to come back later, wait and make it again.
 
-    Only a limit or an outage waits (``PROVIDER_WAIT_CODES``). The wait is the provider's
-    Retry-After where it gave one, a minute for a limit, and
-    ``TRANSIENT_MODEL_RETRY_WAIT_SECONDS`` otherwise. Any other failure, and a second
-    failure, is raised as it came. ``sleep`` is the clock the wait uses; tests pass their own.
+    The policy's loop (``functions_provider_conditions.call_after_provider_wait``) with a
+    model request's own typing: only a limit or an outage waits (``provider_wait_failure``).
+    Any other failure, and the failure that outlasts the budget, is raised as it came.
     """
-    try:
-        return call()
-    except Exception as error:
-        failure = provider_wait_failure(error)
-        if failure is None:
-            raise
-        seconds = provider_wait_seconds(failure)
-        log_model_provider_failure(failure, stage=stage, waiting_seconds=seconds, extra=extra)
-    (sleep or _wait)(seconds)
-    return call()
-
-
-# What ``call_after_provider_wait_with_notice`` returns when the person cancelled during the wait.
-PROVIDER_WAIT_CANCELLED = object()
+    return policy_call_after_provider_wait(
+        call, failure_of=provider_wait_failure, stage=stage, sleep=sleep, extra=extra, notice=notice,
+        cancel_requested=cancel_requested, budget=budget, clock=clock, log=log_model_provider_failure,
+    )
 
 
 def call_after_provider_wait_with_notice(
-    call, *, notice, cancel_requested, stage, extra=None, clock=None, sleep=None,
+    call, *, notice, cancel_requested, stage, extra=None, clock=None, sleep=None, budget=None,
 ):
     """``call_after_provider_wait`` for a caller that streams to the page (from 1.0.98).
 
-    A generator, used with ``yield from``. Where the provider said to come back later, it logs
-    the failure, yields ``notice(seconds)`` once, waits in slices of at most a second, and
-    makes the call once more. It returns the call's result, or ``PROVIDER_WAIT_CANCELLED``
-    when ``cancel_requested()`` turned true during the wait. Any other failure, and a second
-    failure, is raised as it came. ``clock`` and ``sleep`` are what the wait reads and waits
-    on; tests pass their own.
+    A generator, used with ``yield from``. It returns the call's result, or
+    ``PROVIDER_WAIT_CANCELLED`` when ``cancel_requested()`` turned true during a wait.
     """
-    try:
-        return call()
-    except Exception as error:
-        failure = provider_wait_failure(error)
-        if failure is None:
-            raise
-        seconds = provider_wait_seconds(failure)
-        log_model_provider_failure(failure, stage=stage, waiting_seconds=seconds, extra=extra)
-    yield notice(seconds)
-    if not _wait_unless_cancelled(seconds, cancel_requested, clock=clock, sleep=sleep):
-        return PROVIDER_WAIT_CANCELLED
-    return call()
+    return (yield from policy_call_after_provider_wait_with_notice(
+        call, failure_of=provider_wait_failure, notice=notice, cancel_requested=cancel_requested,
+        stage=stage, extra=extra, clock=clock, sleep=sleep, budget=budget, log=log_model_provider_failure,
+    ))
 
 
-def _wait_unless_cancelled(seconds, cancel_requested, *, clock=None, sleep=None):
-    """Wait ``seconds`` in slices of at most a second; False when ``cancel_requested()`` turned true."""
-    clock = clock or time.monotonic
-    sleep = sleep or _wait
-    ends = clock() + seconds
-    while clock() < ends:
-        if cancel_requested():
-            return False
-        sleep(min(1.0, max(ends - clock(), 0)))
-    return True
+async def call_after_provider_wait_async(
+    call, *, stage, extra=None, notice=None, cancel_requested=None, budget=None, sleep=None,
+):
+    """``call_after_provider_wait`` for a model request made on an event loop (from 1.0.162).
 
-
-def _wait(seconds):
-    """The clock ``call_after_provider_wait`` waits on unless its caller gives one."""
-    time.sleep(seconds)
+    An agent's own model request: ``call`` is awaited, and the wait is awaited in slices so
+    the loop keeps running. The same typing and the same budget as every model call.
+    """
+    return await policy_call_after_provider_wait_async(
+        call, failure_of=provider_wait_failure, stage=stage, extra=extra, notice=notice,
+        cancel_requested=cancel_requested, budget=budget, sleep=sleep, log=log_model_provider_failure,
+    )
 
 
 __all__ = [
-    'ModelProviderUnavailableError', 'PROVIDER_WAIT_CANCELLED', 'PROVIDER_WAIT_CODES',
+    'ModelProviderUnavailableError', 'PROVIDER_WAIT_BUDGET_SECONDS', 'PROVIDER_WAIT_CANCELLED',
+    'PROVIDER_WAIT_CODES', 'ProviderWaitBudget', 'ProviderWaitStopped',
     'RATE_LIMIT_RETRY_WAIT_SECONDS', 'TRANSIENT_MODEL_RETRY_WAIT_SECONDS',
-    'call_after_provider_wait', 'call_after_provider_wait_with_notice', 'log_model_provider_failure',
-    'model_provider_failure', 'provider_wait_failure', 'provider_wait_seconds',
+    'call_after_provider_wait', 'call_after_provider_wait_async', 'call_after_provider_wait_with_notice',
+    'log_model_provider_failure', 'model_provider_failure', 'provider_wait_failure', 'provider_wait_seconds',
 ]

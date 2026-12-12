@@ -23,6 +23,9 @@ from app_settings_store import (
 from model_catalog_runtime import configure_catalog_provider
 from model_catalog_updates import CatalogUpdates
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from bs4 import BeautifulSoup
+from cryptography.fernet import Fernet, InvalidToken
 from content_screening.contracts import (
     CONTENT_SCREENING_AVAILABLE,
     ScreeningCitationsRequiredError,
@@ -859,6 +862,7 @@ def _apply_mixed_source_env_kill_switch(settings_payload):
 
 CHAT_FILE_UPLOAD_APP_ROLE = "ChatFileUploadUser"
 WORKFLOW_USER_APP_ROLE = "WorkflowUser"
+ORCHESTRATION_USER_APP_ROLE = "OrchestrationUser"
 DOCUMENT_INTELLIGENCE_PDF_IMAGE_EXTRACTION_MODES = {"read", "layout", "auto"}
 DOCUMENT_INTELLIGENCE_MANUAL_EXTRACTION_MODES = {"read", "layout"}
 DOCUMENT_INTELLIGENCE_AUTO_SAMPLE_PAGES_DEFAULT = 3
@@ -1230,6 +1234,12 @@ def has_workflow_user_app_role(user_roles):
     return WORKFLOW_USER_APP_ROLE.lower() in normalized_roles
 
 
+def has_orchestration_user_app_role(user_roles):
+    """Return True when authenticated claims include the chat orchestration app role."""
+    normalized_roles = {role.lower() for role in normalize_app_role_claims(user_roles)}
+    return ORCHESTRATION_USER_APP_ROLE.lower() in normalized_roles
+
+
 def normalize_group_workflow_assignment_settings(settings):
     """Normalize persisted group workflow assignment settings in-place."""
     if not isinstance(settings, dict):
@@ -1396,6 +1406,23 @@ def is_chat_file_upload_enabled_for_user(settings, user_roles=None, authorizatio
         source_settings.get('require_member_of_chat_file_upload_user', False)
         and not authorization_prechecked
         and not has_chat_file_upload_app_role(user_roles)
+    ):
+        return False
+    return True
+
+
+def is_chat_orchestration_enabled_for_user(settings, user_roles=None):
+    """Return True when chat orchestration is on and the optional app role policy admits the user.
+
+    Orchestration is a deployment-wide switch; ``require_member_of_orchestration_user`` narrows
+    who may use it to holders of the OrchestrationUser app role.
+    """
+    source_settings = settings or {}
+    if not source_settings.get('enable_chat_orchestration'):
+        return False
+    if (
+        source_settings.get('require_member_of_orchestration_user', False)
+        and not has_orchestration_user_app_role(user_roles)
     ):
         return False
     return True
@@ -1819,6 +1846,8 @@ def get_settings(use_cosmos=False, include_source=False):
         # This is the plan/approve/execute layer over chat, and an administrator reading
         # the settings document should not have to guess which is which.
         'enable_chat_orchestration': False,
+        # Narrows chat orchestration to holders of the OrchestrationUser app role (from 1.0.142).
+        'require_member_of_orchestration_user': False,
         'enable_chat_orchestration_completeness_check': True,
         # The next four are part of orchestration and on by default from 0.261.506. Each
         # switch remains so one can be turned off while its effect is measured.
@@ -1836,9 +1865,9 @@ def get_settings(use_cosmos=False, include_source=False):
         # the project owner's decision; no test run had measured it. Needs the reactive loop.
         'enable_chat_orchestration_plan_revision': True,
         # An answer whose check says it could only state that something was not found is
-        # held, and the planner is asked once for a plan that gathers more (from
-        # 0.261.555). On from 1.0.4 by the project owner's decision; no test run had measured
-        # it. Needs the two settings above.
+        # put to the planner, which decides whether another gather can fill it; the answer
+        # is held for its plan that does (from 0.261.555; the planner decides from 1.0.145).
+        # On from 1.0.4 by the project owner's decision. Needs the two settings above.
         'enable_chat_orchestration_gather_again': True,
         # The answer check asks about each claim of the answer in turn (loop proposal,
         # section 6.3), corrections act on its findings (6.4) and the answer step writes from

@@ -1,7 +1,8 @@
 # test_orchestration_attachment_native_evidence.py
 """Real planning, inventory paging, retained evidence and composition regressions.
 
-Version: 1.0.51
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.416
 Word-native comment routing and evidence delivery: 0.261.422
 Complete empty native inventory evidence status: 0.261.424
@@ -9,6 +10,11 @@ Word disposition provenance export round-trip: 0.261.444
 Correction replies as {"candidate": text}: 1.0.51
 Only external storage/model I/O is replaced; no provider calls are made.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import importlib
 import csv
@@ -41,7 +47,7 @@ from functions_orchestration_export_sources import open_orchestration_export_sou
 from native_document_evidence import NativeInspectionRequestError
 
 
-__all__ = ["modules", "real_http_harness", "runtime", "inventory_store", "review_workbook"]
+__all__ = ["setUpModule", "tearDownModule", "modules", "real_http_harness", "runtime", "inventory_store", "review_workbook"]
 
 
 @pytest.fixture(scope="module", autouse=True)

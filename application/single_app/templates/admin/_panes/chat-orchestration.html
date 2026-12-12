@@ -22,6 +22,18 @@
                         </label>
                         <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Adds an orchestration mode to the V2 chat composer. The classic interface is unaffected."></i>
                     </div>
+                    <div class="form-group form-check form-switch mb-3">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            id="require_member_of_orchestration_user"
+                            name="require_member_of_orchestration_user"
+                            {% if settings.require_member_of_orchestration_user %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="require_member_of_orchestration_user">
+                            Require OrchestrationUser App Role
+                        </label>
+                        <div class="form-text">Required app role value: <code>OrchestrationUser</code>. Assign this role to users or groups in the Enterprise App before enabling the requirement. When enabled, only assigned users can use chat orchestration; everyone else keeps the ordinary chat composer.</div>
+                    </div>
                     <div class="alert alert-info small mb-0">
                         <i class="bi bi-info-circle me-1"></i>
                         Available in the V2 interface only.
@@ -53,7 +65,7 @@
                         <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_gather_again" name="enable_chat_orchestration_gather_again" aria-describedby="orchestration-gather-again-help" {% if settings.get('enable_chat_orchestration_gather_again', false) %}checked{% endif %} />
                         <label class="form-check-label" for="enable_chat_orchestration_gather_again">Gather again when the answer states a gap</label>
                     </div>
-                    <p class="form-text" id="orchestration-gather-again-help">When the check of an answer reports that the answer could only say that something asked for was not in what was gathered, the answer is held and the planner is asked once for a plan that gathers more. If it has none, the held answer is delivered as it stands. Adds planner calls and time to those turns. Has no effect unless Recover from step failures and Revise the plan after a failed step are on.</p>
+                    <p class="form-text" id="orchestration-gather-again-help">When the check of an answer reports that the answer could only say that something asked for was not in what was gathered, the planner is asked, while the answer waits, whether another search or read can find it. If it plans one, the answer is held and the next attempt gathers again; if it says none can, the answer is delivered at once with the gap stated. Adds a planner decision to those turns, and an attempt where it gathers again. Has no effect unless Recover from step failures and Revise the plan after a failed step are on.</p>
                     <div class="form-check form-switch mb-2">
                         <input type="checkbox" class="form-check-input" id="enable_chat_orchestration_claim_check" name="enable_chat_orchestration_claim_check" aria-describedby="orchestration-claim-check-help" {% if settings.get('enable_chat_orchestration_claim_check', true) %}checked{% endif %} />
                         <label class="form-check-label" for="enable_chat_orchestration_claim_check">Check answers claim by claim</label>

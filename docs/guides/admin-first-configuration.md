@@ -23,7 +23,7 @@ Some Admin Settings tabs unlock experiences that depend on earlier tabs. Workspa
 
 - Finish deployment and verify an administrator can open Admin Settings.
 - Have endpoint names, deployment names, authentication choices, and keys or managed identity assignments for the Azure resources that were deployed.
-- Create required Entra app roles before enforcing role-gated features such as `CreateGroups`, `WorkflowUser`, `ChatFileUploadUser`, `SafetyViolationAdmin`, `FeedbackAdmin`, `UrlAccessUser`, or `DeepResearchUser`.
+- Create required Entra app roles before enforcing role-gated features such as `CreateGroups`, `WorkflowUser`, `ChatFileUploadUser`, `SafetyViolationAdmin`, `FeedbackAdmin`, `UrlAccessUser`, `DeepResearchUser`, or `OrchestrationUser`.
 - Keep a non-admin test account available so you can verify what normal users see after each major change.
 
 ## Step 1: Set tenant identity, notices, and visible app behavior

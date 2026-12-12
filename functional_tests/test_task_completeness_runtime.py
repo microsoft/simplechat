@@ -1,13 +1,14 @@
 # test_task_completeness_runtime.py
 """Real-module verification, correction, result eligibility and durable storage.
 
-Version: 1.0.51
+Version: 1.0.128
 Implemented in: 0.261.382; 0.261.384; 0.261.416; 0.261.418
 Same-route capability-aware JSON verification added in: 0.261.430
 Responses transport timeout regression added in: 0.261.434
 Incomplete-correction retention coverage added in: 0.261.445
 Corrections reply as {"candidate": text}, and a retained final report the check leaves with
 deliverable findings is delivered with its caveat: 1.0.51
+The check waits out a provider limit within the shared wait budget: 1.0.128
 """
 
 import importlib
@@ -349,9 +350,6 @@ def create_context_draft(harness, replies, *, review="auto", intent="transform_s
 @pytest.mark.parametrize("checker_reply", [
     "Not JSON", '{"requirements":{"personalized_check":{}}}', "",
     APIConnectionError(request=httpx.Request("POST", "https://offline.invalid")),
-    RateLimitError("Unavailable", response=httpx.Response(
-        429, request=httpx.Request("POST", "https://offline.invalid"),
-    ), body=None),
 ])
 def test_real_context_only_auto_delivers_retained_draft_after_checker_error(harness, checker_reply):
     create_context_draft(harness, [PREPARED_DRAFT, checker_reply])
@@ -388,6 +386,49 @@ def test_real_context_only_auto_delivers_retained_draft_after_checker_error(harn
     rows_after_reload = stored_steps(harness)
     assert reloaded["status"] == "completed" and rows_after_reload[0]["task_completeness"] == checked
     assert len(harness.model_calls) == calls
+
+
+def rate_limited():
+    return RateLimitError("Unavailable", response=httpx.Response(
+        429, request=httpx.Request("POST", "https://offline.invalid"),
+    ), body=None)
+
+
+def test_real_context_only_check_waits_out_a_limit_before_delivering_retained_draft(harness, monkeypatch):
+    # The check waits for a limit like every model call (from 1.0.128; before, the first 429
+    # skipped it): a minute per limit while the waits fit in the budget. A limit that outlasts
+    # the budget skips the check, and the retained draft is delivered as before.
+    waits = []
+    monkeypatch.setattr(
+        "functions_provider_conditions._wait_unless_cancelled",
+        lambda seconds, cancel_requested, **_: waits.append(seconds) or True,
+    )
+    create_context_draft(harness, [PREPARED_DRAFT, rate_limited(), rate_limited(), rate_limited(), rate_limited()])
+    frames = harness.prepare().execute()
+    saved = harness.read()
+    checked = stored_steps(harness)[0]["task_completeness"]
+    assert saved["status"] == "completed", saved.get("failure")
+    assert decoded_frames(frames)[-1]["full_content"] == PREPARED_DRAFT
+    assert waits == [60, 60, 60] and len(harness.model_calls) == 5 and harness.replies == []
+    assert checked["status"] == "complete" and checked["stages"][-1]["status"] == "skipped"
+    assert checked["semantic_skip_reason"].startswith("completeness_")
+
+
+def test_real_context_only_check_runs_after_a_limit_clears(harness, monkeypatch):
+    waits = []
+    monkeypatch.setattr(
+        "functions_provider_conditions._wait_unless_cancelled",
+        lambda seconds, cancel_requested, **_: waits.append(seconds) or True,
+    )
+    create_context_draft(harness, [PREPARED_DRAFT, rate_limited(), draft_assessment()])
+    harness.prepare().execute()
+    saved = harness.read()
+    checked = stored_steps(harness)[0]["task_completeness"]
+    assert saved["status"] == "completed", saved.get("failure")
+    assert waits == [60] and len(harness.model_calls) == 3 and harness.replies == []
+    assert checked["status"] == "complete" and checked["stages"][-1]["status"] != "skipped"
+    assert "semantic_skip_reason" not in checked
+    assert harness.model_calls[1]["messages"] == harness.model_calls[2]["messages"]
 
 
 @pytest.mark.parametrize("review,intent", [
