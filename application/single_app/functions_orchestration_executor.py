@@ -2324,6 +2324,8 @@ def _execute_dependency_plan(
     elif (cancelled or not complete) and not answer_qualified:
         if not context.failures:
             context.failures.append(build_failure('result_partial' if partial else 'result_invalid'))
+        # Facts only: who acts next is decided when the attempt is closed, and the reply's
+        # closing is written there (``failed_reply_closing``; from 1.0.190).
         facts = failure_explanation(
             context.failures, partial=partial, cancelled=cancelled, answered=bool(message),
         )

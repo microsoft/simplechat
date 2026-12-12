@@ -207,7 +207,8 @@ FAILURE_MESSAGES = {
     'generation_incomplete': (
         'The calculation program generation did not complete, so no unverified calculation was used.'
     ),
-    # What the person can do is in FAILURE_NEXT_STEPS, said only in the reply (from 1.0.88).
+    # What the person can do is in FAILURE_NEXT_STEPS, said only in the reply where they can
+    # take it (from 1.0.88; from 1.0.190 written from who acts next).
     'calculation_rule_undefined': (
         "The selected sources don't define a rule this calculation needs, such as how to value an "
         'item or which threshold applies, so no result was published.'

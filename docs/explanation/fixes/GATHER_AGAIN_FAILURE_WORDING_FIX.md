@@ -3,6 +3,11 @@
 Version: 1.0.175
 Fixed in: 1.0.175
 
+> From 1.0.190 the rule "said only in the reply of the attempt that failed" is "said only in the
+> reply of the attempt where the person can take it": the reply's last paragraph is written from
+> who acts next ([fix](FAILED_ATTEMPT_REPLY_DISPOSITION_FIX.md)). Run 23 showed the reply below
+> still saved on 9 of 9 followed gap attempts.
+
 ## Issue
 
 Test run 22 ran 80 cases on build 1.0.170. On ten turns the first attempt ended

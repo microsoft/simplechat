@@ -3792,17 +3792,96 @@ ANSWERED_PARTIAL_NOTE = 'Part of this request could not be completed, so this an
 # Failures that say what a delivered answer left out: its note states them (from 1.0.86).
 ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out'})
 
-# What the person can do about a failure, by code. It is said only in the reply of the attempt
-# that failed (``failure_causes``), never in the step's own failure (from 1.0.88). A step's
-# failure is shown in the step list as it happens, before the server decides whether another
-# attempt follows by itself. The reply is held back when one does (``turn_continues``). In run
-# 18A, "Say which rule to use and ask again" showed on attempts the server then retried.
+# How the person takes a next step: through the run's Retry control, or by asking again.
+NEXT_STEP_THROUGH_RETRY = 'retry'
+NEXT_STEP_THROUGH_NEW_REQUEST = 'new_request'
+
+# What the person can do about a failure, by code, and how they do it. It is said only in the
+# reply of a failed attempt, never in the step's own failure (from 1.0.88), and only where the
+# person can take it (``failed_reply_closing``; from 1.0.190). A step's failure is shown in the
+# step list as it happens, before the server decides whether another attempt follows by itself.
+# Run 23 saved "Retry delivers the answer as it stands." on 9 of 9 gap attempts the server then
+# followed itself, where the person had no Retry to select.
 FAILURE_NEXT_STEPS = {
-    'calculation_rule_undefined': 'Say which rule to use and ask again.',
-    # From 1.0.175: run 22 showed these on attempts the server then gathered again for itself.
-    ANSWER_STATES_GAP_CODE: 'Retry delivers the answer as it stands.',
-    'visual_not_delivered': 'Retry runs the steps that make it again.',
+    'calculation_rule_undefined': {
+        'through': NEXT_STEP_THROUGH_NEW_REQUEST, 'text': 'Say which rule to use and ask again.',
+    },
+    ANSWER_STATES_GAP_CODE: {
+        'through': NEXT_STEP_THROUGH_RETRY, 'text': 'Retry delivers the answer as it stands.',
+    },
+    'visual_not_delivered': {
+        'through': NEXT_STEP_THROUGH_RETRY, 'text': 'Retry runs the steps that make it again.',
+    },
 }
+
+# Who acts next after a failed attempt (from 1.0.190). Saved on the run and on its message as
+# ``turn_disposition``; the reply's last paragraph is written from it and from nothing else.
+TURN_SERVER_CONTINUES = 'server_continues'
+TURN_PERSON_MAY_ACT = 'person_may_act'
+TURN_NOTHING_TO_DO = 'nothing_to_do'
+TURN_DISPOSITIONS = (TURN_SERVER_CONTINUES, TURN_PERSON_MAY_ACT, TURN_NOTHING_TO_DO)
+SERVER_CONTINUES_CLOSING = 'The next attempt follows on its own.'
+
+
+def _stated_causes(failures):
+    """The failures a reply states: a step skipped because an earlier one failed is left out."""
+    stated = [safe_failure(value) for value in failures or []]
+    return [failure for failure in stated if failure.get('code') != 'dependency_unavailable'] or stated
+
+
+def failure_next_steps(failures, recovery):
+    """The next steps the person can take now, in the order their failures are stated.
+
+    A step taken through Retry is offered only while the attempt's recovery says Retry is
+    available (``recovery.eligible``). A step taken by asking again is always open once the
+    turn has ended.
+    """
+    retry_offered = isinstance(recovery, dict) and recovery.get('eligible') is True
+    steps = []
+    for failure in _stated_causes(failures):
+        step = FAILURE_NEXT_STEPS.get(failure.get('code'))
+        if step is None or step['through'] == NEXT_STEP_THROUGH_RETRY and not retry_offered:
+            continue
+        steps.append(step['text'])
+    return list(dict.fromkeys(steps))
+
+
+def turn_disposition(decision, recovery, failures):
+    """Who acts next after this failed attempt: one of ``TURN_DISPOSITIONS``.
+
+    ``decision`` is the server's own decision to follow the attempt (``_automatic_continuation``)
+    or ``None``. Without one, the attempt offers the person something when its recovery offers
+    Retry, continuing with what was completed, or a revised plan to approve, or when one of its
+    failures names a step the person takes by asking again.
+    """
+    if decision is not None:
+        return TURN_SERVER_CONTINUES
+    recovery = recovery if isinstance(recovery, dict) else {}
+    offered = (
+        recovery.get('eligible') is True
+        or recovery.get('can_use_available_information') is True
+        or recovery.get('revised_plan_needs_approval') is True
+        or any(
+            (FAILURE_NEXT_STEPS.get(failure.get('code')) or {}).get('through') == NEXT_STEP_THROUGH_NEW_REQUEST
+            for failure in _stated_causes(failures)
+        )
+    )
+    return TURN_PERSON_MAY_ACT if offered else TURN_NOTHING_TO_DO
+
+
+def failed_reply_closing(failures, disposition, recovery):
+    """The last paragraph of a failed attempt's reply, written from who acts next. Pure.
+
+    ``server_continues`` closes with one fixed sentence and states no next step: the person has
+    nothing to do. ``person_may_act`` closes with the next steps that apply now, which may be
+    none (the run's notice holds the controls). ``nothing_to_do`` and no disposition close with
+    nothing.
+    """
+    if disposition == TURN_SERVER_CONTINUES:
+        return SERVER_CONTINUES_CLOSING
+    if disposition == TURN_PERSON_MAY_ACT:
+        return ' '.join(failure_next_steps(failures, recovery))
+    return ''
 
 
 def failure_heading(*, partial=False, cancelled=False):
@@ -3816,18 +3895,15 @@ def failure_causes(failures):
     """What stopped the run, one line each, for the reply.
 
     A step that did not run because an earlier one failed is a consequence of that failure,
-    not another cause, so it is left out wherever a cause is stated (from 0.261.549).
+    not another cause, so it is left out wherever a cause is stated (from 0.261.549). Facts
+    only: what the person can do is the reply's closing (``failed_reply_closing``; from 1.0.190).
     """
-    stated = [safe_failure(value) for value in failures or []]
-    causes = [failure for failure in stated if failure.get('code') != 'dependency_unavailable'] or stated
-    return list(dict.fromkeys(
-        f"{failure['message']} {FAILURE_NEXT_STEPS[failure['code']]}" if failure['code'] in FAILURE_NEXT_STEPS
-        else failure['message']
-        for failure in causes
-    ))
+    return list(dict.fromkeys(failure['message'] for failure in _stated_causes(failures)))
 
 
-def failure_explanation(failures, *, partial=False, cancelled=False, answered=False):
+def failure_explanation(
+    failures, *, partial=False, cancelled=False, answered=False, disposition=None, recovery=None,
+):
     """The fixed text a reply carries when its run did not complete.
 
     A reply that already holds an answer gets one plain sentence: the details and the retry
@@ -3837,16 +3913,24 @@ def failure_explanation(failures, *, partial=False, cancelled=False, answered=Fa
     the reader to the run details, list a skipped step beside the failure that skipped it,
     and say "partially completed" in the harness's own words. The run's notice, shown under
     the reply, holds the retry control and the details.
+
+    From 1.0.190 a failed attempt's text ends with its closing as its own paragraph, written
+    from ``disposition`` (who acts next) and ``recovery`` (``failed_reply_closing``). With no
+    disposition (a stopped run, the executor's provisional summary) there is no closing.
     """
+    closing = '' if cancelled else failed_reply_closing(failures, disposition, recovery)
     if answered and partial and not cancelled:
         # A cause that names what the delivered answer left out is stated with it (from 1.0.86).
         stated = [
             failure['message'] for failure in (safe_failure(value) for value in failures or [])
             if failure.get('code') in ANSWER_STATED_FAILURE_CODES
         ]
-        return '\n'.join([ANSWERED_PARTIAL_NOTE, *dict.fromkeys(stated)])
+        text = '\n'.join([ANSWERED_PARTIAL_NOTE, *dict.fromkeys(stated)])
+        return text + ('\n\n' + closing if closing else '')
     facts = failure_causes(failures)
-    return failure_heading(partial=partial, cancelled=cancelled) + ('\n\n' + '\n'.join(facts) if facts else '')
+    return failure_heading(partial=partial, cancelled=cancelled) + ''.join(
+        '\n\n' + paragraph for paragraph in ('\n'.join(facts), closing) if paragraph
+    )
 
 
 def build_step_result(
