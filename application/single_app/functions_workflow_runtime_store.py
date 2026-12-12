@@ -88,6 +88,8 @@ GATE_ALLOWED_KEYS = frozenset({
     "error", "error_code", "failure_phase", "effect_certainty", "terminal_failure",
     "correlation_reference", "provider_status", "provider_error_type",
     "model_protocol", "request_stage", "missing_capability", "request_outcome",
+    # The failing exception's class name, from 1.0.188 (functions_workflow_policy_errors).
+    "exception_type",
 })
 GATE_KIND_BY_STATE = {
     **{state: "pause" for state in M365_WAITING_STATES},

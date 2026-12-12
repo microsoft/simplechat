@@ -35,7 +35,21 @@ WORKFLOW_FAILURE_FIELDS = (
     "error", "error_code", "failure_phase", "effect_certainty", "terminal_failure",
     "correlation_reference", "provider_status", "provider_error_type",
     "model_protocol", "request_stage", "missing_capability", "request_outcome",
+    "exception_type",
 )
+# The code of a task failure no application family names (from 1.0.188). Until then such a
+# failure was recorded with no facts at all (run 23, TRIB-10).
+WORKFLOW_TASK_EXCEPTION_CODE = "workflow_task_exception"
+WORKFLOW_TASK_EXCEPTION_MESSAGE = (
+    "The task stopped on an unexpected error before it finished. The run's activity log records it."
+)
+# Runtime-store refusals of the record a task wrote: the same task writes the same record again,
+# so they repeat on the same inputs. Ownership and concurrency conflicts are not here: they pass.
+WORKFLOW_RECORD_CONFLICT_CODES = frozenset({
+    "identity_mismatch", "invalid_identity", "invalid_payload", "payload_too_large",
+})
+_CLOSED_CODE_RE = re.compile(r"[a-z][a-z0-9_]{0,79}")
+_EXCEPTION_TYPE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,79}")
 
 
 def safe_workflow_failure_summary(value):
@@ -204,6 +218,45 @@ def workflow_policy_failure(error):
     if getattr(error, "operation_effect_certainty", None) in ("possible", "committed"):
         failure.update(effect_certainty=error.operation_effect_certainty, terminal_failure=False)
     return safe_workflow_failure_summary(failure)
+
+
+def _repeats_on_same_inputs(error):
+    """Whether an exception no policy names is one the same task meets again on the same inputs."""
+    from functions_analysis_access import AnalysisResultUnavailable
+    from functions_workflow_runtime_store import WorkflowRuntimeConflict
+
+    if isinstance(error, WorkflowRuntimeConflict):
+        return getattr(error, "code", None) in WORKFLOW_RECORD_CONFLICT_CODES
+    return isinstance(error, AnalysisResultUnavailable)
+
+
+def workflow_task_failure(error, *, task_effect, recorded_effect=None):
+    """Typed facts for any exception a task unit raised, never an empty record (from 1.0.188).
+
+    A policy or model-endpoint failure keeps its own facts. Any other exception is recorded with
+    its own closed code (``workflow_task_exception`` when it has none), its class name, the phase,
+    whether it repeats on the same inputs, and ``task_effect`` as its effect certainty: ``none``
+    for a task that cannot act outside its checkpoints, ``possible`` otherwise. Whatever the
+    failure, an effect the journal recorded (``recorded_effect`` possible or committed) wins.
+    """
+    failure = workflow_policy_failure(error) or {}
+    resolved = {**failure, **workflow_failure_diagnostics(error)}
+    if not resolved:
+        code = getattr(error, "code", None)
+        public_message = getattr(error, "public_message", None)
+        resolved = {
+            "error_code": code if isinstance(code, str) and _CLOSED_CODE_RE.fullmatch(code) else WORKFLOW_TASK_EXCEPTION_CODE,
+            "error": public_message if isinstance(public_message, str) and public_message.strip() else WORKFLOW_TASK_EXCEPTION_MESSAGE,
+            "failure_phase": "execution",
+            "effect_certainty": task_effect,
+            "terminal_failure": _repeats_on_same_inputs(error),
+        }
+    exception_type = type(error).__name__
+    if _EXCEPTION_TYPE_RE.fullmatch(exception_type):
+        resolved.setdefault("exception_type", exception_type)
+    if recorded_effect in ("possible", "committed") and resolved.get("effect_certainty") not in ("possible", "committed"):
+        resolved.update(effect_certainty=recorded_effect, terminal_failure=False)
+    return safe_workflow_failure_summary(resolved)
 
 
 def workflow_failure_diagnostics(error):

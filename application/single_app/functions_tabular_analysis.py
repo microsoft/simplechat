@@ -67,6 +67,16 @@ def orchestrate_tabular_request(*args, **kwargs):
     return _load_orchestration_helper('orchestrate_tabular_request')(*args, **kwargs)
 
 
+def direct_tabular_plan_queues_output(plan):
+    """Whether an accepted plan queues a background generated-output run (the one rule)."""
+    return (
+        isinstance(plan, dict)
+        and plan.get('execution_contract') != 'foreground_aggregate'
+        and plan.get('reason_code') == 'durable_intent'
+        and bool(plan.get('durable_task_type'))
+    )
+
+
 def queue_direct_tabular_generated_output_from_plan(
     plan,
     user_question,
@@ -81,11 +91,7 @@ def queue_direct_tabular_generated_output_from_plan(
     request_correlation_id=None,
 ):
     """Invoke the existing source-backed durable preflight for an accepted plan."""
-    if not isinstance(plan, dict):
-        return None
-    if plan.get('execution_contract') == 'foreground_aggregate':
-        return None
-    if plan.get('reason_code') != 'durable_intent' or not plan.get('durable_task_type'):
+    if not direct_tabular_plan_queues_output(plan):
         return None
 
     helper = _load_chat_helper('maybe_queue_direct_tabular_generated_output')

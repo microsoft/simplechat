@@ -5,16 +5,20 @@ from collections import OrderedDict
 from copy import deepcopy
 
 from functions_analysis_access import AnalysisResultUnavailable
-from functions_workflow_execution import DurableWorkflowExecution, WorkflowSuspended, execution_fingerprint
+from functions_workflow_execution import (
+    DurableWorkflowExecution,
+    WorkflowSuspended,
+    execution_fingerprint,
+    log_workflow_unit_failure,
+)
 from functions_m365_approvals import M365ApprovalRequired
 from m365_interaction import M365SignInRequired
 from functions_workflow_identity import workflow_execution_id
 from functions_workflow_runtime_store import WorkflowRuntimeConflict
 from functions_workflow_policy_errors import (
     WorkflowTaskPolicyError,
-    workflow_failure_diagnostics,
-    workflow_policy_failure,
     safe_workflow_failure_summary,
+    workflow_task_failure,
 )
 from functions_workflow_result_store import load_workflow_node_result, save_workflow_node_result
 
@@ -105,6 +109,16 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
         if row and row["payload"].get("state") == "running":
             self.store.journal_commit(
                 self.lease.token, "unit", key, {**row["payload"], "effect_certainty": "possible"},
+            )
+
+    def note_unit_acted(self, key):
+        """The running unit is about to start work the run does not own: never replay it blindly."""
+        self.check()
+        row = self.store.journal_read("unit", key)
+        if row and row["payload"].get("state") == "running":
+            self.store.journal_commit(
+                self.lease.token, "unit", key,
+                {**row["payload"], "effect_certainty": "possible", "replay_safe": False},
             )
 
     def selectors(self, *, attempt=None):
@@ -286,14 +300,20 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
         except Exception as exc:
             self.check()
             self.authorize_iteration()
-            effect = self.unit(key).get("effect_certainty")
-            if effect in ("possible", "committed"):
-                exc.operation_effect_certainty = effect
-            failure = workflow_policy_failure(exc)
-            diagnostics = workflow_failure_diagnostics(exc)
-            resolved_failure = {**(failure or {}), **diagnostics}
+            # Every failure gets typed facts and a log record before any gate (from 1.0.188). A
+            # task that cannot act outside its checkpoints (``replay_safe``) has effect certainty
+            # ``none`` unless the journal recorded an effect; any other task's is ``possible``.
+            # A unit that started work the run does not own is no longer replay-safe, whatever its
+            # task's class (``note_workflow_effect``).
+            recorded = self.unit(key)
+            replay_safe = bool(recorded.get("replay_safe", replay_safe))
+            resolved_failure = workflow_task_failure(
+                exc, task_effect="none" if replay_safe else "possible",
+                recorded_effect=recorded.get("effect_certainty"),
+            )
+            gated = not replay_safe and resolved_failure.get("effect_certainty") in ("possible", "committed")
             self.store.journal_commit(self.lease.token, "unit", self._key(key), {
-                **unit,
+                **unit, **{name: recorded[name] for name in ("effect_certainty",) if name in recorded},
                 "state": "failed",
                 **resolved_failure,
                 "replay_safe": bool(
@@ -311,9 +331,11 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
                 self._attempt(
                     attempt, state="failed", **resolved_failure,
                 )
-            if not replay_safe and (
-                failure is None or resolved_failure.get("effect_certainty") in ("possible", "committed")
-            ):
+            log_workflow_unit_failure(
+                self.run_id, key, attempt, resolved_failure,
+                decision="gate" if gated else "fail" if resolved_failure.get("terminal_failure") else "retry",
+            )
+            if gated:
                 self._gate(
                     key, digest, attempt, "recovery",
                     "Review any external effects before retrying this failed attempt.",

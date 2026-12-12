@@ -976,8 +976,13 @@ def _build_resume_failed_workflow(workflow, failed_items):
             task_documents = document_ids_by_task.setdefault(task_id, [])
             if document_id not in task_documents:
                 task_documents.append(document_id)
-        scope_type = _normalize_identifier(item.get('scope_type')).lower()
-        scope_id = _normalize_identifier(item.get('scope_id'))
+        # The workspace File Sync read the document from: its own fields from 1.0.188, and
+        # ``scope_type`` / ``scope_id`` on items saved before.
+        saved_before = 'file_sync_scope_type' not in item
+        scope_type = _normalize_identifier(
+            item.get('scope_type' if saved_before else 'file_sync_scope_type'),
+        ).lower()
+        scope_id = _normalize_identifier(item.get('scope_id' if saved_before else 'file_sync_scope_id'))
         if scope_type == FILE_SYNC_SCOPE_GROUP and scope_id and scope_id not in group_ids:
             group_ids.append(scope_id)
         elif scope_type == FILE_SYNC_SCOPE_PUBLIC and scope_id and scope_id not in public_workspace_ids:
