@@ -2,7 +2,7 @@
 # test_orchestration_action_chart_delivery.py
 """
 Functional test for orchestration charts that an action draws reaching the user.
-Version: 0.261.341
+Version: 1.0.189
 Implemented in: 0.261.293
 Carried charts satisfy compose visual correction checks in: 0.261.341
 
@@ -547,11 +547,14 @@ def test_visual_delivery_reports_charts_and_diagrams_meant_for_the_answer():
 
     states, redraw = module.visual_delivery(plan, statuses, "Text only.", {})
     assert states == [
-        {"id": "battery_chart", "state": "not_delivered",
+        {"id": "battery_chart", "state": "not_delivered", "reason": "chart_not_created",
          "message": "The chart could not be created from the retrieved data."},
-        {"id": "flow", "state": "not_delivered", "message": "The answer did not include it."},
+        {"id": "flow", "state": "not_delivered", "reason": "not_in_answer",
+         "message": "The answer did not include it."},
     ]
-    assert redraw == ["retrieve", "answer"]
+    # The answer step was told in place which diagram it owed; only the gather step's chart is
+    # drawn again (from 1.0.189).
+    assert redraw == ["retrieve"]
 
     states, redraw = module.visual_delivery(plan, {"retrieve": "failed", "answer": "skipped"}, "", {})
     assert {state["message"] for state in states} == {"The step that makes it did not finish."}

@@ -1,7 +1,7 @@
 # functions_orchestration_deliverables.py
 """What the user asked to receive, and whether the plan can actually deliver each part.
 
-Version: 1.0.179
+Version: 1.0.189
 Implemented in: 0.261.138
 Document merge recipes added in: 0.261.245
 One-sheet or sheet-per-file question for spreadsheet merges added in: 0.261.246
@@ -214,6 +214,12 @@ VISUAL_DELIVERY_MESSAGES = {
     'not_in_answer': 'The answer did not include it.',
     'step_not_completed': 'The step that makes it did not finish.',
 }
+# Why a chart or diagram an answer step owed is missing although that step finished (from
+# 1.0.189). The step was told in place, while it wrote, which visual it owed and that a chart
+# it wrote held no values, or that correction did not fit its context, which another attempt
+# meets again; what it then wrote is its answer. Running it again repeats that exchange: in run 23 (NASA-09 t3) four attempts each wrote the answer again without the chart,
+# because the calculation had matched no rows. Such an answer is delivered with the app's note.
+VISUAL_REASONS_OF_A_FINISHED_ANSWER = frozenset({'not_in_answer', 'chart_without_values'})
 # The reply of a saved plan that gathered information but had no step to write an answer from it.
 UNREAD_GATHER_MESSAGE = (
     'The information was gathered, but this plan had no step that writes an answer from it. '
@@ -1908,6 +1914,11 @@ def visual_delivery(plan, statuses, answer, charts, *, without_values=None):
     them, again. ``charts`` is ``gathered_charts``' result and ``answer`` the published text.
     ``without_values`` are the steps whose chart was left out because it held no number; a
     chart missing for that reason is reported as that.
+
+    A state that is not delivered carries its ``reason`` for finalization, which decides the
+    attempt's outcome from it and saves the state without it. A chart or diagram an answer step that
+    finished did not include (``VISUAL_REASONS_OF_A_FINISHED_ANSWER``) is not in ``redraw``: that
+    step was told in place and answered (from 1.0.189).
     """
     without_values = set(without_values or ())
     steps = [step for step in plan.get('steps') or () if step.get('enabled', True)]
@@ -1945,12 +1956,12 @@ def visual_delivery(plan, statuses, answer, charts, *, without_values=None):
                         'chart_without_values'
                         if kind == KIND_CHART and step['step_id'] in without_values else 'not_in_answer'
                     )
-                    again.append(step['step_id'])
         if shown:
             states.append({'id': deliverable['id'], 'state': 'delivered'})
         elif reasons:
             states.append({
-                'id': deliverable['id'], 'state': 'not_delivered', 'message': VISUAL_DELIVERY_MESSAGES[reasons[0]],
+                'id': deliverable['id'], 'state': 'not_delivered', 'reason': reasons[0],
+                'message': VISUAL_DELIVERY_MESSAGES[reasons[0]],
             })
             redraw.extend(again)
     return states, list(dict.fromkeys(redraw))
