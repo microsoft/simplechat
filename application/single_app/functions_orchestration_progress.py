@@ -22,7 +22,7 @@ turn in one place.
 
 The loop is off unless ``enable_chat_orchestration_reactive_loop`` is set.
 
-Version: 1.0.145
+Version: 1.0.189
 Implemented in: 0.261.457
 """
 
@@ -31,6 +31,7 @@ from datetime import datetime, timezone
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_claim_check import GAP_INFORMATION, GAP_PERSON
+from functions_orchestration_failures import failure_signature
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, ROLE_GATHER, approval_floor_capability_ids,
     external_effect_capability_ids, get_capability,
@@ -236,7 +237,8 @@ def answer_is_held(context, step):
 # - ``person_only``: only the person can supply what is missing, such as their own location.
 # - ``deliverable_made_by_its_step``: what is missing is a chart, diagram, image or file. The
 #   step that makes it does: a render step runs once the answer is delivered (holding the answer
-#   skipped it), and a missing chart is drawn again by the answer's own finalization.
+#   skipped it). A chart the answer step was told it owed and still did not show is delivered
+#   as the app's note, and nothing runs again for it (from 1.0.189).
 # A gap another gather could fill is the planner's to decide (functions_gap_loop; from 1.0.145).
 # From 1.0.132 until 1.0.145 the server decided it instead: ``nothing_new_to_gather`` when the
 # attempt had left no selected document and no web capability unused.
@@ -329,6 +331,39 @@ def _failed_steps(record):
         for step in (record or {}).get('execution_steps') or []
         if isinstance(step, dict) and step.get('status') == 'failed'
     )
+
+
+# An answer step's check is judged again from the answer it writes on each attempt; its code
+# does not say which requirement was unmet. Its failures are compared on the step, as before
+# 1.0.189, so the answer check's own recovery and the gather-again loop are unchanged.
+_COMPARED_ON_THE_STEP = frozenset({ANSWER_STATES_GAP_CODE, 'completeness_incomplete', 'completeness_unavailable'})
+
+
+def _failed_signatures(record):
+    """What failed in an attempt, without the names of the steps that failed (from 1.0.189).
+
+    Each failed step's ``failure_signature``: capability, code, cause, engine code and subject. A
+    step that only waited on a failed one is not counted. An attempt that failed with no failed
+    step, such as a file its steps did not deliver, is one signature of its own failure. Until
+    1.0.189 attempts were compared by step ID and code, and a revised plan that renamed its steps
+    and failed the same way was followed by the same plan again (run 23, NASA-09 t2).
+    """
+    capabilities = {
+        step.get('step_id'): step.get('capability_id')
+        for step in ((record or {}).get('plan') or {}).get('steps') or () if isinstance(step, dict)
+    }
+    found = set()
+    for step in (record or {}).get('execution_steps') or ():
+        if not isinstance(step, dict) or step.get('status') != 'failed':
+            continue
+        failure = step['failure'] if isinstance(step.get('failure'), dict) else {}
+        if failure.get('code') == 'dependency_unavailable':
+            continue
+        signature = failure_signature(step.get('capability_id') or capabilities.get(step.get('step_id')), failure)
+        found.add((step.get('step_id'), *signature) if failure.get('code') in _COMPARED_ON_THE_STEP else signature)
+    if not found and isinstance((record or {}).get('failure'), dict):
+        found.add(('attempt', *failure_signature(None, record['failure'])))
+    return frozenset(found)
 
 
 def _failed_transiently(record):
@@ -461,7 +496,11 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
             return None, OUTCOME_STALLED
         failed = _failed_steps(record)
         before = _failed_steps(parent)
-        if failed and failed == before and not _failed_transiently(record):
+        signatures = _failed_signatures(record)
+        if signatures and signatures == _failed_signatures(parent) and not _failed_transiently(record):
+            # The attempt failed the way the one before it did, whatever its steps are called
+            # (from 1.0.189). The same plan does not follow a third time; another plan follows
+            # where there is one.
             return answer_instead(OUTCOME_STALLED)
         if (
             kind == 'retry' and failed and _failed_transiently(record)

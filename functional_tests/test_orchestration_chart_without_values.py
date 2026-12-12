@@ -2,7 +2,7 @@
 # test_orchestration_chart_without_values.py
 """
 Functional test for a chart that holds no values.
-Version: 0.261.552
+Version: 1.0.189
 Implemented in: 0.261.552
 
 This test ensures that a chart block whose datasets hold no number is found by its shape;
@@ -118,8 +118,12 @@ def test_a_chart_missing_for_want_of_values_is_reported_as_that():
     }
     statuses = {"answer": "completed"}
     states, redraw = deliverables.visual_delivery(plan, statuses, PROSE, {}, without_values={"answer"})
-    assert states == [{"id": "chart", "state": "not_delivered", "message": "The results held no values to chart."}]
-    assert redraw == ["answer"]
+    assert states == [{
+        "id": "chart", "state": "not_delivered", "reason": "chart_without_values",
+        "message": "The results held no values to chart.",
+    }]
+    # The answer step was told in place; it is not run again for the chart (from 1.0.189).
+    assert redraw == []
     states, _redraw = deliverables.visual_delivery(plan, statuses, PROSE, {})
     assert states[0]["message"] == "The answer did not include it."
     states, redraw = deliverables.visual_delivery(plan, statuses, DRAWN, {}, without_values={"answer"})
@@ -147,8 +151,10 @@ def test_a_chart_with_no_values_is_told_once_and_then_not_drawn(harness):
         "id": "visual", "state": "not_delivered", "message": "The results held no values to chart.",
     }]
     assert "The results held no values to chart." in answer["content"]
-    assert saved["outcome"] == "partial" and saved["failure"]["code"] == "visual_not_delivered"
-    assert saved["redraw_step_ids"] == ["schedule"]
+    # The answer step answered for the chart; the answer is delivered with the note and nothing
+    # runs again (from 1.0.189). Before, the attempt failed and the same plan ran again.
+    assert saved["outcome"] == "completed" and saved.get("failure") is None
+    assert saved["redraw_step_ids"] == []
 
 
 def test_a_chart_given_its_numbers_after_the_finding_is_delivered(harness):

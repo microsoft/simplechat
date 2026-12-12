@@ -1,7 +1,7 @@
 # functions_orchestration_document_merge.py
 """Deterministic document merging for Gather / Reason / Render orchestration.
 
-Version: 0.261.245
+Version: 1.0.189
 Implemented in: 0.261.245
 
 ``document_merge`` is a Reason capability. Its adapter in ``functions_orchestration_adapters``
@@ -79,6 +79,18 @@ DOCUMENT_MERGE_FAILURE_CODES = {
     "range_invalid": "merge_options_invalid",
     "merge_failed": "document_merge_failed",
 }
+
+
+# Engine codes whose request may pass when it is made again (from 1.0.189): a source that could
+# not be read this time, and an assembly the engine did not explain. Every other code mapped here
+# is about the request, the documents or a limit on them (``repeats_on_retry``).
+DOCUMENT_MERGE_ENGINE_CODES_MAY_PASS = frozenset({"source_unavailable", "merge_failed"})
+
+
+def document_merge_failure_repeats(error):
+    """Whether the same document merge request fails this way again (from 1.0.189)."""
+    code = getattr(error, "code", None)
+    return code in DOCUMENT_MERGE_FAILURE_CODES and code not in DOCUMENT_MERGE_ENGINE_CODES_MAY_PASS
 
 
 def document_merge_failure_code(error):
@@ -172,6 +184,8 @@ __all__ = [
     "DOCUMENT_MERGE_CAPABILITY_ID",
     "DOCUMENT_MERGE_CHECKS",
     "DOCUMENT_MERGE_FAILURE_CODES",
+    "DOCUMENT_MERGE_ENGINE_CODES_MAY_PASS",
+    "document_merge_failure_repeats",
     "DOCUMENT_MERGE_KINDS",
     "document_merge_failure_code",
     "document_merge_limits",

@@ -2,7 +2,7 @@
 # test_orchestration_gap_kinds.py
 """
 Functional test for what would fill a gap an answer states, and for what the answer check checks.
-Version: 1.0.145
+Version: 1.0.189
 Implemented in: 1.0.132
 
 This test ensures that:
@@ -305,9 +305,10 @@ def test_a_missing_chart_is_drawn_again_by_the_answer_step_not_gathered_for():
     # Held, the answer step has not completed, so nothing draws the chart: it waits for a gather.
     states, redraw = deliverables.visual_delivery(plan, {"find_deficits": "completed", "draft_answer": "failed"}, "", {})
     assert states[0]["state"] == "not_delivered" and redraw == []
-    # Delivered, the step that makes the chart is the one a retry runs again.
+    # Delivered, the answer step was told in place which chart it owed: the chart is reported
+    # with the answer, and nothing runs again (from 1.0.189; run 23, NASA-09 t3).
     states, redraw = deliverables.visual_delivery(plan, {"find_deficits": "completed", "draft_answer": "completed"}, prose, {})
-    assert states[0]["state"] == "not_delivered" and redraw == ["draft_answer"]
+    assert states[0]["state"] == "not_delivered" and states[0]["reason"] == "not_in_answer" and redraw == []
     assert progress.gap_not_held_reason([_gap("deliverable_missing")]) == "deliverable_made_by_its_step"
     print("Test passed!")
 
