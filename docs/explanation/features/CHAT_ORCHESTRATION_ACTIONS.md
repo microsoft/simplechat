@@ -15,6 +15,7 @@ Canonical plugin discovery and action-stage diagnostics implemented in version: 
 Source defaults and shared corrections fixed/implemented in version: **0.261.422**
 
 Source-aware reading and failed-turn source continuation fixed/implemented in version: **0.261.437**
+(continuation replaced by the source scope record in **1.0.193**)
 
 Application version tracking remains in `application/single_app/config.py`.
 
