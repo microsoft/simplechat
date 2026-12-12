@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "1.0.194"
+version: "1.0.195"
 ---
 
 ## Give the facts that change the answer
@@ -65,6 +65,13 @@ Sometimes an agent's reply is sent back to it to correct, for example after a ca
 it made with a wrong argument. If the agent then ends without writing anything,
 you get the reply it wrote before, not an empty answer. The same holds when it asks
 you a question in between.
+
+When your administrator has set chat to check replies before showing them, the
+question's own text is checked the same way first (from 1.0.195). A question that
+does not pass is not shown: the agent is told and can ask differently or carry on.
+If it can't, you get the notice a removed reply shows. If a waiting question no
+longer passes because the content settings changed, you see that notice in its
+place and can only cancel it.
 
 ## Decide not to answer
 

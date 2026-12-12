@@ -9,10 +9,12 @@ from typing import Callable
 
 from azure.cosmos.exceptions import CosmosHttpResponseError
 
-from agent_interaction_contracts import UserInputRequired, UserInputError
+from agent_interaction_contracts import QuestionWithheld, UserInputRequired, UserInputError
 from agent_execution_context import current_agent_execution, current_workflow_identity
 from functions_action_credentials import _continuation, request_conversation
 import functions_action_credential_state as state
+from action_credential_contracts import ActionCredentialError
+from functions_chat_content_checks import CHECK_METADATA, check_display_text, public_display_check
 
 
 @dataclass(frozen=True)
@@ -37,13 +39,18 @@ def services():
 
 
 def safe_request(item):
+    """The one projection of a saved question. A question whose text the content check
+    withheld is served without it: ``display`` says so, with the notice (from 1.0.195)."""
     context = request_conversation(item)
+    display = public_display_check(item.get("display_check"))
     return {
         "id": item["id"], "revision": 1,
         "actor_id": item["user_id"],
         "conversation_id": context.get("credential_visible_conversation_id", item["conversation_id"]),
         "conversation_kind": context.get("credential_conversation_kind", "personal"),
-        "question": deepcopy(item["question"]), "status": item["status"],
+        **({"question": deepcopy(item["question"])} if not question_withheld(item) else {}),
+        **({"display": display} if display else {}),
+        "status": item["status"],
         "cancel_requested": bool(item.get("cancel_requested")),
         "agent_name": item["agent_name"],
         **({"submission_id": item["submission_id"], "response": deepcopy(item["response"])}
@@ -51,6 +58,39 @@ def safe_request(item):
         **{key: item["continuation"][key] for key in ("run_id", "turn_id", "step_id")
            if item["continuation"].get(key)},
     }
+
+
+def question_withheld(item):
+    """Whether the content check withheld this saved question's text from the person."""
+    return (public_display_check(item.get("display_check")) or {}).get("state") == "withheld"
+
+
+def checked_request(user_id, item):
+    """The saved question with its content check as it stands now, for serving it.
+
+    The decision saved with the question is used as is when its text and the content settings
+    are unchanged. Otherwise the question is checked once more and the new decision saved; a
+    record changed by another read at the same time keeps that read's decision. Outside
+    check-before-display mode the question is served as it was saved (from 1.0.195).
+    """
+    decision = check_display_text(
+        "agent_question", item["question"], user_id=user_id, stamp=item.get("display_check"),
+    )
+    if decision.state == "not_required":
+        return {key: value for key, value in item.items() if key != "display_check"}
+    if not decision.checked:
+        return item
+    if decision.state == "withheld" and decision.reason == "findings":
+        from functions_chat_content_review import record_chat_content_incident
+
+        record_chat_content_incident({
+            "conversation_id": item["conversation_id"],
+            "metadata": {CHECK_METADATA: decision.stamp[CHECK_METADATA]},
+        }, user_id)
+    try:
+        return state.replace(user_id, item, {"display_check": decision.stamp}, item["_etag"])
+    except ActionCredentialError:
+        return {**item, "display_check": decision.stamp}
 
 
 def read_request(user_id, request_id):
@@ -72,7 +112,7 @@ def pending_requests(user_id, conversation_ids):
             ], partition_key=user_id,
         )
         for row in rows:
-            result.append(safe_request(read_request(user_id, row["id"])))
+            result.append(safe_request(checked_request(user_id, read_request(user_id, row["id"]))))
     return result
 
 
@@ -156,6 +196,11 @@ def request_user_input(specification, call_id):
     except LookupError:
         question = services().normalize_question(spec, descriptor["checkpoint_id"])
         question.update(elicitation_id=item_id, turn_id=descriptor.get("turn_id", item_id), revision=1)
+        # The question's text is the agent's; in check-before-display mode it passes the reply's
+        # check before it is saved. Withheld, nothing is saved and the agent is told why.
+        display = check_display_text("agent_question", question, user_id=user_id)
+        if display.state == "withheld":
+            raise QuestionWithheld(display)
         now = time.time()
         item = {
             "id": item_id, "record_type": "user_input_request",
@@ -171,6 +216,7 @@ def request_user_input(specification, call_id):
                 *(services().capture_citations(frame) if services().capture_citations else []),
             ],
             "created_at": now, "expires_at": now + state.REQUEST_TTL, "ttl": state.REQUEST_TTL,
+            **({"display_check": display.stamp} if display.stamp else {}),
         }
         try:
             item = state.create(user_id, item)
@@ -201,6 +247,11 @@ def answer_request(user_id, request_id, body):
         or not isinstance(body["submission_id"], str) or not 1 <= len(body["submission_id"]) <= 200
     ):
         raise UserInputError("input_invalid", 400)
+    if question_withheld(item) and (
+        type(body["response"]) is not dict or body["response"].get("action") != "cancel"
+    ):
+        # A question the person could not read is cancelled, never answered.
+        raise UserInputError("input_changed", rule="question_withheld")
     response, context = services().normalize_answer(
         item["question"], body["response"], body["context"], user_id, item["conversation_id"],
     )

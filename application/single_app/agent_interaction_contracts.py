@@ -55,7 +55,7 @@ class UserInputError(ValueError):
     """``rule`` names the one condition that refused the question; it is for logs, never shown.
 
     ``in_specification`` marks a fault in the specification the question's author wrote, which
-    that author can correct. ``detail`` then says where, in indexes, counts, limits and closed
+    that author can correct, its text withheld by the content check included. ``detail`` then says where, in indexes, counts, limits and closed
     codes, so it can be logged and returned to the author without any of the question's text.
     """
 
@@ -64,3 +64,23 @@ class UserInputError(ValueError):
         self.detail = dict(detail) if isinstance(detail, dict) else {}
         self.in_specification = bool(in_specification)
         super().__init__("This question could not be continued. Refresh the conversation.")
+
+
+class QuestionWithheld(UserInputError):
+    """The question's own text did not pass the content check a reply passes (from 1.0.195).
+
+    A fault in what the question's author wrote, so it goes back to that author as a finding
+    while the finding limit allows: ``rule`` says why (``content_check_findings`` or
+    ``content_check_incomplete``), never what. ``decision`` is the check, kept private: the
+    route that ends the turn after the limit saves the reply's withheld notice from it.
+    """
+
+    orchestration_failure_code = "display_text_withheld"
+
+    def __init__(self, decision):
+        super().__init__(
+            "input_withheld", 400,
+            rule="content_check_findings" if decision.reason == "findings" else "content_check_incomplete",
+            in_specification=True,
+        )
+        self.decision = decision
