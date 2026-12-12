@@ -2,11 +2,14 @@
 #!/usr/bin/env python3
 """
 Functional test for Flask 3 Markup import compatibility.
-Version: 0.240.016
+Version: 1.0.187
 Implemented in: 0.240.016
 
-This test ensures config.py imports Markup from markupsafe instead of flask so
-the application can start correctly on Flask 3.x.
+This test ensures the application imports Markup from markupsafe instead of
+flask so it can start correctly on Flask 3.x. Since 1.0.186 config.py no longer
+imports Markup for other modules; each module that uses Markup imports it
+itself, so the check covers every application module that names Markup
+(updated in 1.0.187).
 """
 
 import ast
@@ -14,7 +17,7 @@ import os
 
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-CONFIG_FILE = os.path.join(REPO_ROOT, 'application', 'single_app', 'config.py')
+APP_DIR = os.path.join(REPO_ROOT, 'application', 'single_app')
 FIX_DOC = os.path.join(REPO_ROOT, 'docs', 'explanation', 'fixes', 'v0.241.001', 'FLASK_31_MARKUP_IMPORT_FIX.md')
 
 
@@ -33,23 +36,56 @@ def get_imported_names(module_ast, module_name):
     return imported_names
 
 
+def uses_name(module_ast, name):
+    """True when the module reads the bare name anywhere."""
+    return any(
+        isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Load)
+        for node in ast.walk(module_ast)
+    )
+
+
+def iter_application_modules():
+    for root, dirs, files in os.walk(APP_DIR):
+        dirs[:] = [d for d in dirs if d not in ('__pycache__', 'node_modules', 'static', 'templates')]
+        for file_name in sorted(files):
+            if file_name.endswith('.py'):
+                file_path = os.path.join(root, file_name)
+                yield file_path, ast.parse(read_file_text(file_path), filename=file_path)
+
+
 def test_config_uses_markupsafe_markup_for_flask_3():
-    """Ensure config.py imports Markup from markupsafe instead of flask."""
+    """Ensure every module that uses Markup imports it from markupsafe, never from flask."""
     print('🔍 Validating Flask 3 Markup import compatibility...')
 
-    config_content = read_file_text(CONFIG_FILE)
-    config_ast = ast.parse(config_content, filename=CONFIG_FILE)
-    flask_imports = get_imported_names(config_ast, 'flask')
-    markupsafe_imports = get_imported_names(config_ast, 'markupsafe')
+    flask_markup_modules = []
+    unimported_users = []
+    markupsafe_users = []
 
-    assert 'Markup' not in flask_imports, (
-        'config.py must not import Markup from flask on Flask 3.x.'
+    for file_path, module_ast in iter_application_modules():
+        relative_path = os.path.relpath(file_path, REPO_ROOT)
+        if 'Markup' in get_imported_names(module_ast, 'flask'):
+            flask_markup_modules.append(relative_path)
+        if uses_name(module_ast, 'Markup'):
+            if 'Markup' in get_imported_names(module_ast, 'markupsafe'):
+                markupsafe_users.append(relative_path)
+            else:
+                unimported_users.append(relative_path)
+
+    assert not flask_markup_modules, (
+        f'Markup must not be imported from flask on Flask 3.x: {flask_markup_modules}'
     )
-    assert 'Markup' in markupsafe_imports, (
-        'config.py should import Markup from markupsafe for Flask 3.x compatibility.'
+    assert not unimported_users, (
+        'These modules use Markup without importing it from markupsafe themselves '
+        f'(config.py no longer provides it): {unimported_users}'
+    )
+    assert markupsafe_users, (
+        'Expected at least one application module (app.py renders Markup) to import Markup from markupsafe.'
+    )
+    assert os.path.join('application', 'single_app', 'app.py') in markupsafe_users, (
+        'app.py should import Markup from markupsafe for Flask 3.x compatibility.'
     )
 
-    print('✅ config.py uses the supported Markup import path')
+    print(f'✅ Markup comes from markupsafe in {len(markupsafe_users)} module(s): {markupsafe_users}')
 
 
 def test_flask_markup_fix_documentation_exists():
