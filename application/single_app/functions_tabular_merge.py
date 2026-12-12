@@ -995,6 +995,20 @@ def _column_values(
     return described
 
 
+def prepared_table_parts(dataset, measure):
+    """What one prepared table's size is made of, in bytes, and its rows (from 1.0.192).
+
+    The parts the preparation request controls: the whole cells of its context columns, the
+    description of every column (with its listed text values), and its key profiles. ``measure`` counts a JSON value.
+    """
+    return {
+        "rows": dataset.get("physical_row_count"),
+        "context_column_bytes": measure(dataset.get("context_columns") or []),
+        "column_values_bytes": measure(dataset.get("column_values") or []),
+        "key_profile_bytes": measure(dataset.get("key_profiles") or []),
+    }
+
+
 def withdraw_text_column_listings(datasets, total, limit, measure):
     """Withdraw the text values listed for text columns, last first, while ``total`` exceeds ``limit``.
 
@@ -1210,10 +1224,17 @@ def prepare_tabular_source_context(
                         "calculation_context_work_limit",
                         "The complete profile statistics exceed the tabular working limit.",
                     )
-            if retained_bytes > 96 * 1024:
+            if retained_bytes > TABULAR_CALCULATION_CONTEXT_MAX_BYTES:
                 raise TabularMergeError(
                     "calculation_context_too_large",
                     "The complete calculation context exceeds its retained-value limit.",
+                    # The bound, its limit and the measure, so the request's author can ask for
+                    # fewer context columns (from 1.0.192). Counts and closed names only.
+                    details={
+                        "bound": "table_context_values_bytes",
+                        "limit": TABULAR_CALCULATION_CONTEXT_MAX_BYTES, "measure": retained_bytes,
+                        "rows_read": row_count, "context_columns": len(context_columns),
+                    },
                 )
         profiles = []
         for profile in key_profiles:
@@ -1262,6 +1283,11 @@ def prepare_tabular_source_context(
             raise TabularMergeError(
                 "calculation_context_too_large",
                 "The complete calculation context exceeds its retained-value limit.",
+                details={
+                    "bound": "table_preparation_bytes",
+                    "limit": TABULAR_CALCULATION_CONTEXT_MAX_BYTES, "measure": encoded_size(result),
+                    **prepared_table_parts(result, encoded_size),
+                },
             )
         return result
 

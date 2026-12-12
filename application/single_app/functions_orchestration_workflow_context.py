@@ -60,6 +60,7 @@ from functions_orchestration_registry import (
     WORKFLOW_TASK_ACTION_KINDS as WORKFLOW_ACTION_KINDS,
     WORKSPACE_SCOPE_SETTINGS,
 )
+from functions_tabular_merge import tabular_merge_format_for_file_name
 from functions_workflow_limits import (
     get_chat_orchestration_max_workflows_per_user,
     get_orchestration_workflow_min_interval_seconds,
@@ -943,6 +944,10 @@ def _document_entries(user_id, documents, taken):
         entries.append({
             'entry': {'handle': workflow_handle('documents', key, name, taken), 'name': name},
             'record': {'document_id': document_id, 'scope_type': scope_type, 'scope_id': scope_id},
+            # What the hand-off admission counts against chat's own limits (from 1.0.192): the
+            # server's own rule for a table it can calculate over. Kept beside the record, which
+            # the draft service accepts with its own fields only.
+            'source_kind': 'tabular' if tabular_merge_format_for_file_name(document.get('name')) else 'narrative',
         })
         if len(entries) >= CATALOG_MAX_DOCUMENTS:
             break
@@ -1545,6 +1550,7 @@ def _with_handoff_marker(context, *, settings, user_id, readers, documents, scop
             kind: {item['entry']['handle']: item['record'] for item in items} for kind, items in groups.items()
         },
         'agent_local': {item['entry']['handle']: item['entry']['local'] for item in groups['agents']},
+        'document_kinds': {item['entry']['handle']: item['source_kind'] for item in groups['documents']},
     }
     _log_context(
         'Workflow hand-off planning context built.', logging.INFO,

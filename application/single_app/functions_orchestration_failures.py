@@ -183,6 +183,12 @@ FAILURE_MESSAGES = {
         'The step selected values outside the range its data holds, so no row was kept. '
         'No empty result was published.'
     ),
+    # From 1.0.192: a calculation's preparation passed its byte bound. Its record keeps the
+    # bound, its limit, the measure and the parts of the largest tables, for the planner.
+    'calculation_bound_passed': (
+        "The calculation's preparation is larger than one calculation can carry, so it was not "
+        'run. No shortened result was used.'
+    ),
     STORAGE_FAILURE_CODE: STORAGE_FAILURE_MESSAGE,
     'completeness_incomplete': 'Part of the response did not pass its final check and was held back.',
     'completeness_unavailable': "I couldn't finish checking the prepared answer. Your progress is saved.",

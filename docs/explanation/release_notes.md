@@ -2,6 +2,20 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.192)**
+
+#### Bug Fixes
+
+*   **A Calculation Is Bounded by What It Uses, Not by How Many Tables It Reads**
+    *   A chat calculation reused the administrator's Merge document limit (10) as a count of its tables. Measured on test run 23's own tables, 41 tables prepare and calculate in 0.04 seconds against 0.02 for 10, so the count protected nothing. It is gone: a calculation is bounded by its rows, bytes, 96 KB preparation, memory and time. The Merge document action, merge and inspect steps keep their document limit.
+    *   A preparation over its bound now fails as `calculation_bound_passed` with typed facts for the planner: the bound, its limit, the measure and the parts of the largest tables. A plan may hold more than one calculation (`tabular_analyze` has no per-plan step limit).
+    *   A step over its own document limit is refused with its measure and no longer names hand-off as the way out. A capability's per-plan limit names the capability, its count and its limit.
+    *   (Ref: `functions_orchestration_merge.py`, `functions_orchestration_native_results.py`, `functions_tabular_merge.py`, `functions_orchestration_schema.py`, `functions_orchestration_registry.py`, `CALCULATION_RESOURCE_BOUNDS_AND_HANDOFF_ADMISSION_FIX.md`)
+*   **Hand-off Is Admitted on Facts, and Says What It Delivers**
+    *   A `workflow_handoff` step is accepted only when the plan's intent says the work is for later or unattended (`intent.delivery`), when its documents are more than one chat plan can read by the server's own limits, or when the turn already passed the plan-wide step budget. Otherwise it is refused with those numbers and planned in chat. In run 23, a request for four files over 19 documents was handed off to a workflow that makes no files.
+    *   A ready hand-off's reply says how many documents it reviews and that it posts one written report in the chat and makes no files.
+    *   (Ref: `functions_orchestration_workflow_handoffs.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `test_orchestration_calculation_bounds_and_handoff_admission.py`, `CHAT_ORCHESTRATION_WORKFLOW_HANDOFF.md`, `MULTI_FILE_TABULAR_CALCULATIONS.md`)
+
 ### **(v1.0.187)**
 
 #### Bug Fixes

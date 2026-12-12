@@ -2,7 +2,7 @@
 # test_orchestration_run21_plan_refusals_returned.py
 """
 Functional test for returning every refusal of the planner's own plan to the planner.
-Version: 1.0.158
+Version: 1.0.192
 Implemented in: 1.0.158
 
 This test ensures that a plan the server refuses goes back to the planner whatever the
@@ -477,17 +477,19 @@ def test_a_name_the_request_does_not_offer_is_told_with_the_names_it_does(module
 
 def test_a_plan_over_a_budget_is_told_to_hand_off_only_when_hand_off_is_offered(modules):
     planner, schema = modules.planner, modules.schema
+    # The plan-wide step budget is the one budget that names hand-off (from 1.0.192 the
+    # calculation document rule is gone).
     error = schema.PlanValidationError(
-        'The complete calculation source selection exceeds the document limit.',
-        code=schema.PLAN_BUDGET_EXCEEDED_CODE, rule='plan_document_budget',
-        feedback={'step': 'calculate', 'documents_the_step_names': 12, 'documents_one_calculation_may_read': 10},
+        'The complete plan exceeds the available step budget.',
+        code=schema.PLAN_BUDGET_EXCEEDED_CODE, rule='plan_step_budget',
+        feedback={'steps_in_the_plan': 12, 'steps_a_plan_may_have': 8},
     )
     offered = planner.plan_repair_message(error)
     assert 'workflow_handoff' in offered and offered == planner.plan_repair_message(error, handoff_offered=True)
     not_offered = planner.plan_repair_message(error, handoff_offered=False)
     assert 'workflow_handoff' not in not_offered
     assert 'Hand-off is not available for this request.' in not_offered
-    assert '"documents_one_calculation_may_read": 10' in not_offered
+    assert '"steps_a_plan_may_have": 8' in not_offered
 
 
 if __name__ == '__main__':

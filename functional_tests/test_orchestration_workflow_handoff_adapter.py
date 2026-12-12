@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_adapter.py
 """
 Functional test for the chat orchestration workflow_handoff step.
-Version: 0.261.517
+Version: 1.0.192
 Implemented in: 0.261.250
 
 This test ensures that the ``workflow_handoff`` step only dry-runs the one-time workflow it
@@ -808,7 +808,8 @@ def test_the_reply_notes_a_ready_hand_off_and_says_why_another_was_not_handed_of
 
     not_handed_off = ho.NO_WORKFLOW_HANDED_OFF
     cases = (
-        (plan(), record(workflow_handoff={"status": "ready"}), ho.WORKFLOW_HANDOFF_NOTE),
+        # From 1.0.192 a ready hand-off says what it delivers; this record has no disclosure.
+        (plan(), record(workflow_handoff={"status": "ready"}), ho.workflow_handoff_ready_note(None)),
         (plan(), record(workflow_handoff={"status": "invalid", "reason": "handoff_agent_unsupported"}),
          f"{not_handed_off} {ho.workflow_handoff_reason_text('handoff_agent_unsupported')}"),
         (plan(), record(), f"{not_handed_off} {ho.workflow_handoff_reason_text('handoff_prepare_failed')}"),
@@ -861,8 +862,10 @@ def test_the_module_imports_no_flask_store_or_runtime():
          "WORKFLOW_ORIGIN_SOURCE_ORCHESTRATION", "WorkflowLoopLimitError", "dry_run_handoff_workflow"},
         "draft service names",
     )
+    # From 1.0.192 the admission reads the loop's bound with the builder's own pure helpers.
     _same(names.get("functions_workflow_handoff_builder"),
-          {"HANDOFF_HANDLE_KINDS", "handoff_handle_uses", "HANDOFF_ALERTS"}, "builder names")
+          {"HANDOFF_HANDLE_KINDS", "handoff_handle_uses", "HANDOFF_ALERTS", "HANDOFF_LOOP_SOURCE_DOCUMENTS",
+           "handoff_effective_loop_limit", "handoff_loop_bound"}, "builder names")
     source = path.read_text(encoding="utf-8")
     for text in ("create_personal", "cosmos_", "queue_durable"):
         _require(text not in source, f"The module must not use {text!r}.")
@@ -923,6 +926,9 @@ def _harness(monkeypatch, planning, steps, replies):
         if capability_ids is not None and HANDOFF_CAPABILITY not in capability_ids:
             kwargs["available_capability_ids"] = [*capability_ids, HANDOFF_CAPABILITY]
         kwargs.setdefault("workflow_planning", planning)
+        # The harness's plans hand work off, so they say it is for later or unattended: from
+        # 1.0.192 a hand-off is admitted only on such a fact.
+        raw = {**raw, "intent": {**(raw.get("intent") or {}), "delivery": "later_or_unattended"}}
         return real_normalize(raw, *args, **kwargs)
 
     monkeypatch.setattr(env.schema, "normalize_plan", normalize)
@@ -977,7 +983,7 @@ def test_the_step_keeps_its_sidecar_on_the_server_and_retains_only_the_card(modu
     messages = env.assistant_messages()
     _assert_nothing_disclosed((frames, streamed, public, messages), sidecar)
     _require(
-        any(ho.WORKFLOW_HANDOFF_NOTE in str(message.get("content") or "") for message in messages),
+        any(ho.WORKFLOW_HANDOFF_DELIVERS in str(message.get("content") or "") for message in messages),
         "The reply must say nothing runs until the card is approved.",
     )
 

@@ -75,6 +75,10 @@ _MESSAGES = {
         "The step selected values outside the range its columns hold, so no row was kept. "
         "No empty result was published."
     ),
+    "native_calculation_bound": (
+        "The calculation's preparation is larger than one calculation can carry. No shortened "
+        "result was used."
+    ),
     "native_storage_unavailable": STORAGE_FAILURE_MESSAGE,
     "native_retention_failed": "The complete native output could not be retained. No preview was substituted.",
     "native_cancelled": "Native computation was canceled.",
@@ -132,6 +136,43 @@ class FilterOutsideDataRangeError(NativeOrchestrationBridgeError):
     def __init__(self, observation):
         super().__init__("native_filter_outside_data_range")
         self.observation = observation
+
+
+# How many tables a bound's facts list, largest first.
+CALCULATION_BOUND_TABLES_LISTED = 20
+
+
+class CalculationBoundError(NativeOrchestrationBridgeError):
+    """A calculation passed a resource bound: which bound, its limit and the measure (from 1.0.192).
+
+    ``observation`` is typed (``calculation_bound``): ``bound``, ``limit``, ``measure``, the
+    table count, and for the preparation the parts of the largest tables, so the planner can
+    ask for less of each table or give the tables to more than one calculation. Until 1.0.192
+    the step said only "exceeds its processing limits", and a calculation over 10 tables was
+    refused by a count that protected nothing; its correction named hand-off as the way out
+    (run 23, TRIB-10).
+    """
+
+    def __init__(self, observation):
+        super().__init__("native_calculation_bound")
+        self.observation = observation
+
+
+def calculation_bound_observation(bound, limit, measure, *, tables, by_table=None):
+    """The typed facts of one passed calculation bound, largest tables first."""
+    listed = sorted(
+        (dict(item) for item in by_table or () if isinstance(item, dict)),
+        key=lambda item: -int(item.get("bytes") or 0),
+    )
+    observation = {
+        "code": "calculation_bound", "bound": bound, "limit": int(limit), "measure": int(measure),
+        "tables": int(tables),
+    }
+    if listed:
+        observation["by_table"] = listed[:CALCULATION_BOUND_TABLES_LISTED]
+        if len(listed) > CALCULATION_BOUND_TABLES_LISTED:
+            observation["tables_not_listed"] = len(listed) - CALCULATION_BOUND_TABLES_LISTED
+    return observation
 
 
 @dataclass(frozen=True)
@@ -625,6 +666,7 @@ def _failure(step, exc, stage, context=None):
         else "analysis_result_not_saved" if code == "native_retention_failed"
         else "source_schema_mismatch" if code == "native_source_schema_mismatch"
         else "filter_outside_data_range" if code == "native_filter_outside_data_range"
+        else "calculation_bound_passed" if code == "native_calculation_bound"
         else STORAGE_FAILURE_CODE if code == "native_storage_unavailable"
         else "result_invalid"
     )
@@ -667,6 +709,11 @@ def _failure(step, exc, stage, context=None):
         # which the step record keeps (from 1.0.58).
         result["failure"]["repeats_on_retry"] = True
         result = _with_step_observation(result, exc.observation, step, context)
+    if code == "native_calculation_bound":
+        # The bound is passed by what the plan asked of these tables: the same plan passes it
+        # again. The planner's revision is given the bound, its limit and the measure.
+        result["failure"]["repeats_on_retry"] = True
+        result = _with_bound_observation(result, exc.observation, step, context)
     calculation_cause = None
     if _failure_rule(exc) in {"lowering_call_limit", "lowering_call_uncertain", *_REPLY_INCOMPLETE_RULES}:
         calculation_cause = "generation_incomplete"
@@ -986,7 +1033,7 @@ def _zero_rows_observer(step, context, manifest, settings, producer, binding, ca
         return None
 
     def observe():
-        from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+        from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
         from functions_tabular_csv_query import tabular_csv_query_conditions
         from functions_tabular_merge import TabularMergeError, read_tabular_source_records
         from functions_tabular_relational import RelationalRow, filter_conditions_observation
@@ -996,7 +1043,7 @@ def _zero_rows_observer(step, context, manifest, settings, producer, binding, ca
                 manifest, producer.user_id, byte_reader=getattr(context, "merge_source_reader", None),
             )
             with read_tabular_source_records(
-                sources[0], sheet=arguments.get("selected_sheet"), limits=tabular_merge_limits(settings),
+                sources[0], sheet=arguments.get("selected_sheet"), limits=tabular_calculation_limits(settings),
                 cancel_requested=cancel_requested,
             ) as (columns, records, _selected):
                 condition = tabular_csv_query_conditions(expression, columns)
@@ -1026,14 +1073,12 @@ def _zero_rows_observer(step, context, manifest, settings, producer, binding, ca
 
 def _execute_relational(step, context, service, producer, manifest, snapshots, binding, settings, cancel_requested):
     """Run the bounded deterministic extension without a provider or native job."""
-    from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
     from functions_tabular_merge import read_tabular_source_records
     from functions_tabular_relational import calculate_relational_sources
 
     arguments = validate_native_orchestration_arguments(step["arguments"])
-    limits = tabular_merge_limits(settings)
-    if len(manifest) > limits.max_sources:
-        raise NativeOrchestrationBridgeError("native_relational_limit")
+    limits = tabular_calculation_limits(settings)
     fingerprint = _input_fingerprint(step, context, binding)
     sources = build_tabular_merge_sources(
         manifest, producer.user_id, byte_reader=getattr(context, "merge_source_reader", None),
@@ -1394,6 +1439,32 @@ def _refuse_outside_data_range(observation, record_count):
 
     if record_count == 0 and isinstance(observation, dict) and observation.get("code") == FILTER_OUTSIDE_DATA_RANGE:
         raise FilterOutsideDataRangeError(observation)
+
+
+def _with_bound_observation(result, observation, step, context):
+    """``result`` with a passed bound's typed facts, logged and in the ledger (from 1.0.192)."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    log_event(
+        "[ORCHESTRATION_NATIVE] A calculation passed a resource bound.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step["step_id"],
+            ),
+            "stage": "tabular_calculation", "observation_code": observation["code"],
+            "bound": observation["bound"], "bound_limit": observation["limit"],
+            "bound_measure": observation["measure"], "table_count": observation["tables"],
+        },
+        level=logging.WARNING,
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step["step_id"], capability_id=step.get("capability_id"),
+        code=observation["code"], count=observation["tables"],
+    )
+    return {**result, "observation": observation}
 
 
 def _with_step_observation(result, observation, step, context):
@@ -2534,7 +2605,7 @@ def _execute_prepared_relational(
 ):
     """Lower one prepared calculation, with a durable call ceiling and no tools."""
     from functions_orchestration_checkpoints import CheckpointError, CheckpointStore
-    from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
     from functions_orchestration_source_names import SourceNames, sources_by_name_enabled
     from functions_orchestration_turn_ledger import Exchange, finding_has_detail, ledger_of
     from functions_orchestration_result_runtime import read_complete_input, resolve_step_inputs
@@ -2644,7 +2715,7 @@ def _execute_prepared_relational(
         raise NativeOrchestrationBridgeError("native_inputs_unsupported")
     fingerprint = _input_fingerprint(step, context, binding)
     state = _prepared_state(store, step["step_id"], checkpoint_binding, fingerprint)
-    limits = tabular_merge_limits(settings)
+    limits = tabular_calculation_limits(settings)
     if fingerprint is None:
         raise NativeOrchestrationBridgeError("native_runtime_invalid")
     source_headers = {
@@ -3398,17 +3469,16 @@ def _execute_preparation(
     step, context, service, producer, manifest, snapshots, binding, settings, cancel_requested,
 ):
     """Commit complete, exact analytical context before any model authors a program."""
-    from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
     from functions_tabular_merge import (
-        TABULAR_CALCULATION_CONTEXT_MAX_BYTES, prepare_tabular_source_context, withdraw_text_column_listings,
+        TABULAR_CALCULATION_CONTEXT_MAX_BYTES, TabularMergeError, prepare_tabular_source_context,
+        prepared_table_parts, withdraw_text_column_listings,
     )
 
     arguments = validate_native_orchestration_arguments(step["arguments"])
     request = arguments["preparation_request"]
-    limits = tabular_merge_limits(settings)
+    limits = tabular_calculation_limits(settings)
     fingerprint = _input_fingerprint(step, context, binding)
-    if len(manifest) > limits.max_sources:
-        raise NativeOrchestrationBridgeError("native_relational_limit")
     sources = build_tabular_merge_sources(
         manifest, producer.user_id, byte_reader=getattr(context, "merge_source_reader", None),
     )
@@ -3416,9 +3486,25 @@ def _execute_preparation(
     with orchestration_file_policy(allow_generated_files=False):
         for source, requested in zip(sources, request["datasets"]):
             _check_cancel(cancel_requested)
-            datasets.append(prepare_tabular_source_context(
-                source, requested, limits=limits, cancel_requested=cancel_requested,
-            ))
+            try:
+                datasets.append(prepare_tabular_source_context(
+                    source, requested, limits=limits, cancel_requested=cancel_requested,
+                ))
+            except TabularMergeError as exc:
+                details = exc.details if isinstance(getattr(exc, "details", None), dict) else {}
+                if exc.code != "calculation_context_too_large" or "bound" not in details:
+                    raise
+                # One table's own preparation passed its bound (from 1.0.192).
+                raise CalculationBoundError(calculation_bound_observation(
+                    details["bound"], details["limit"], details["measure"], tables=len(request["datasets"]),
+                    by_table=[{
+                        "dataset": requested.get("alias"), "bytes": details["measure"],
+                        **{name: details[name] for name in (
+                            "rows", "rows_read", "context_columns", "context_column_bytes",
+                            "column_values_bytes", "key_profile_bytes",
+                        ) if name in details},
+                    }],
+                )) from exc
     service.access.authorize_input_sources(snapshots, require_snapshot=True)
     request_digest = _approved_preparation_request_digest(
         context, request, question=arguments["question"],
@@ -3447,8 +3533,20 @@ def _execute_preparation(
             "analytical_request_sha256": request_digest,
         })
     ).hexdigest()
-    if len(canonical_bytes(context_value)) > TABULAR_CALCULATION_CONTEXT_MAX_BYTES:
-        raise NativeOrchestrationBridgeError("native_relational_limit")
+    measured = len(canonical_bytes(context_value))
+    if measured > TABULAR_CALCULATION_CONTEXT_MAX_BYTES:
+        # The tables together passed the preparation's bound once every value list that may
+        # give way had given way (from 1.0.192: with its measure and each table's parts).
+        def size(value):
+            return len(canonical_bytes(value))
+
+        raise CalculationBoundError(calculation_bound_observation(
+            "preparation_bytes", TABULAR_CALCULATION_CONTEXT_MAX_BYTES, measured, tables=len(datasets),
+            by_table=[
+                {"dataset": item["alias"], "bytes": size(item), **prepared_table_parts(item, size)}
+                for item in datasets
+            ],
+        ))
     coverage = {
         "version": "structured-v1",
         "source_snapshots": deepcopy(source_snapshots),

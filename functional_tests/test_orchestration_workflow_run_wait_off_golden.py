@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 1.0.178
+Version: 1.0.192
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -98,6 +98,11 @@ number in a planner log site.
 Recaptured in 0.261.549 (findings of the eighth orchestration test run). Every difference is
 the calculation column rules in the capability contracts: the values allocation_status and
 cumulative_status hold.
+
+Recaptured in 1.0.192 (calculation resource bounds and hand-off admission). Every difference is
+the plan shape's intent.delivery and its definition in the planner prompt, tabular_analyze's
+per-plan step limit (null), the normalized intent's delivery, the per-step document refusal's
+text and feedback, or a line number in a planner log site.
 
 Recaptured in 0.261.540 (findings of the sixth orchestration test run). Every difference is
 the calculation grammar's text in the capability contracts (an empty effective date, and one

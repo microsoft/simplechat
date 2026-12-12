@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_capability.py
 """
 Functional test for the workflow_handoff capability's registry entry, gates and plan rules.
-Version: 0.261.517
+Version: 1.0.192
 Implemented in: 0.261.250
 
 This test ensures that ``workflow_handoff``:
@@ -440,7 +440,7 @@ def test_the_exclusive_rule_reads_only_plans_with_a_hand_off(modules):
         {"step_id": "run", "capability_id": "workflow_run", "arguments": {}, "inputs": {}},
     ]
 
-    error = _rejection(settings, context, {"kind": "plan", "intent": {"summary": "Two workflows."}, "steps": steps})
+    error = _rejection(settings, context, {"kind": "plan", "intent": {"summary": "Two workflows.", "delivery": "later_or_unattended"}, "steps": steps})
     _require(error.rule != "workflow_handoff_exclusive", "A plan without a hand-off must not get the hand-off rule.")
 
 
@@ -480,7 +480,7 @@ def test_no_other_step_or_answer_may_read_a_hand_off(modules, wiring):
     else:
         final = input_binding("handoff", "handoff")
     plan = {
-        "kind": "plan", "intent": {"summary": "Review every contract."},
+        "kind": "plan", "intent": {"summary": "Review every contract.", "delivery": "later_or_unattended"},
         "steps": [_handoff_step(_documents_loop(context)), answer], "final_response": final,
     }
 
@@ -494,7 +494,7 @@ def test_a_plan_hands_off_at_most_once(modules):
     second = _handoff_step(_query_loop(context), step_id="handoff_again")
 
     error = _rejection(settings, context, {**_handoff_plan(first), "steps": [first, second]})
-    _same((error.code, error.rule), ("result_step_limit", None), "the rule for a second hand-off")
+    _same((error.code, error.rule), ("result_step_limit", "capability_step_limit"), "the rule for a second hand-off")
 
 
 @pytest.mark.parametrize("arguments", ["extra_argument", "text_blueprint", "no_blueprint"])
