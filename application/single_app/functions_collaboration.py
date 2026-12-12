@@ -6,6 +6,7 @@ from copy import deepcopy
 import uuid
 from azure.cosmos.exceptions import CosmosResourceExistsError
 
+import logging
 from config import *
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from datetime import datetime, timezone

@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from content_screening.access import register_document_api_guards
 from content_screening.contracts import ScreeningError
+import tempfile
 from config import *
 import uuid
 from flask import jsonify, request
