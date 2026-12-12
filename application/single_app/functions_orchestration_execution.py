@@ -1463,8 +1463,18 @@ class HarnessExecution:
     def _progress(self, event):
         if type(event) is dict and event.get("type") in {"action_credentials_required", "user_input_required"}:
             from functions_orchestration_events import serialize_sse
+            from functions_person_wait import alert_person_wait, interaction_person_wait
 
-            self._send(serialize_sse(event))
+            # The frame carries the run's typed wait, so the content check lets it through, and
+            # the person is told once, under the reply-complete notice's rule (from 1.0.194).
+            waiting = interaction_person_wait(event, subject_type="orchestration_run", subject_id=self.record["id"])
+            request = event.get("input_request") or event.get("credential_request") or {}
+            if request.get("conversation_kind", "personal") == "personal":
+                alert_person_wait(
+                    self.record["user_id"], waiting,
+                    link_url=f"/chats?conversationId={request.get('conversation_id') or self.record['conversation_id']}",
+                )
+            self._send(serialize_sse({**event, "waiting": waiting}))
             return
         if type(event) is dict and event.get("type") == "m365_pending_action_reference":
             self._pending_action_created(event)

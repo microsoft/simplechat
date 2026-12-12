@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.194)**
+
+#### Bug Fixes
+
+*   **Work That Stops For You Now Says So**
+    *   Test run 23 found three cases of one fault. An agent's question never reached the page when chat checked replies before showing them, and the page said the response ended unexpectedly. After the answer, the reply said no CSV was made although the turn had already made it. A workflow whose task failed and waited for a retry or cancel decision read as "Running" for hours.
+    *   Every wait on the person is now one typed record (kind, subject, request, choices). A chat turn that stops for the person ends its stream on a `waiting_on_person` frame that is never held back, its stream status reads `waiting_on_person` live and after a reload, and its outcome is logged as waiting. The turn's attempt record moves to its real end state when the continuation ends.
+    *   The continuation carries the files the turn made or queued before the question, so the reply after the answer names the file instead of saying none was made.
+    *   A failed task's recovery gate reads as **Needs your decision** with a **Review and decide** link to the run; **Cancel run** stays, and nothing is retried from the card.
+    *   A new **Waiting on you** notification: always for workflow runs, and for chat turns and plans in personal conversations. It is removed when the wait ends.
+    *   The classic interaction frames are still sent, now carrying the wait, so the classic page keeps working. They can go once the classic page reads the new frame.
+    *   (Ref: `functions_person_wait.py`, `route_backend_chats.py`, `functions_chat_content_checks.py`, `functions_chat_retry.py`, `functions_workflow_chat_delivery_status.py`, `functions_workflow_runtime.py`, `WorkflowRunCard.tsx`, `WAITING_ON_PERSON_STATE_FIX.md`)
+
 ### **(v1.0.187)**
 
 #### Bug Fixes

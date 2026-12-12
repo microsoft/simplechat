@@ -1,7 +1,7 @@
 # test_chat_content_streaming.py
 """
 Functional regressions for content-check streaming and processing-note visibility.
-Version: 1.0.104
+Version: 1.0.194
 Implemented in: 0.261.127
 Semantic outcome and cancellation diagnostics implemented in: 0.261.341
 Atomic Redis publication coverage implemented in: 0.261.467
@@ -9,6 +9,7 @@ Cosmos discovery pointer coverage implemented in: 0.261.468
 Cosmos single-write content coverage implemented in: 0.261.469
 Request-scoped settings reuse implemented in: 0.261.471
 Batched Cosmos replay saves implemented in: 1.0.104
+The session reads the typed wait that ends a turn waiting on the person from: 1.0.194
 
 Execute the shipped stream session/bridge classes against an isolated cache.
 Cold-import probes use real modules with network access blocked.
@@ -47,6 +48,7 @@ sys.path.insert(0, str(APP))
 
 from app_settings_cache import StreamDiscoveryUnavailable, StreamReplayProgress, StreamReplayUnconfirmed
 from functions_chat_content_checks import CHECK_METADATA, should_withhold_chat_event, strip_private_chat_checks
+from functions_person_wait import is_waiting_frame
 from functions_stream_timing import StreamTiming
 
 
@@ -147,7 +149,7 @@ def stream_classes(cache, authoritative):
     namespace = {
         "queue": queue, "threading": threading, "time": time, "json": json,
         "logging": logging, "datetime": datetime, "app_settings_cache": cache,
-        "StreamTiming": StreamTiming,
+        "StreamTiming": StreamTiming, "is_waiting_frame": is_waiting_frame,
         "log_event": Mock(), "strip_private_chat_checks": strip_private_chat_checks,
         "log_chat_execution_outcome": Mock(), "VERSION": "0.261.341",
         "retracted_stream_payload": authoritative,
@@ -198,6 +200,7 @@ class ChatContentStreamTests(unittest.TestCase):
             "should_withhold_chat_event": should_withhold_chat_event, "public_chat_payload": lambda payload: payload,
             "_persist_retry_terminal_payload": Mock(return_value=False), "debug_print": worker_errors,
             "log_event": Mock(), "logging": logging, "M365ApprovalRequired": LookupError,
+            "is_waiting_frame": is_waiting_frame,
         }
         exec(compile(ast.Module(body=[builder], type_ignores=[]), str(source), "exec"), namespace)
         app = Flask(__name__)

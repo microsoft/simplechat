@@ -19,6 +19,7 @@ from datetime import datetime, timedelta
 from typing import Any, Callable
 
 from functions_m365_workflow_binding import M365_WAITING_STATES
+from functions_person_wait import workflow_person_wait
 from functions_workflow_alert_safety import sanitize_workflow_alert_record
 from functions_workflow_chat_delivery import (
     CHAT_TRIGGER_SOURCE,
@@ -107,6 +108,8 @@ RETRY_BLOCKED_CODES = frozenset({
 WAITING_ACTION_APPROVE = 'approve'
 WAITING_ACTION_RECONNECT = 'reconnect'
 WAITING_ACTION_OPEN_RUN = 'open_run'
+# A failed task waits on the person's decision, made on the run page (from 1.0.194).
+WAITING_ACTION_DECIDE = 'decide'
 
 _KNOWN_STATES = RUNTIME_ACTIVE_STATES | RUNTIME_WAITING_STATES | RUNTIME_TERMINAL_STATES | frozenset({'canceled'})
 _CANCELLED_STATES = frozenset({'cancelled', 'canceled'})
@@ -357,7 +360,8 @@ class _RequestReads:
         return projection if isinstance(projection, Mapping) else None
 
 
-def _view(*, version, state, phase, progress, can_resume, deleted, deadline_at, gate_id, gate_reason_code):
+def _view(*, version, state, phase, progress, can_resume, deleted, deadline_at, gate_id, gate_reason_code,
+          gate_choices=None):
     return {
         'version': _count(version),
         'state': _known_state(state),
@@ -368,6 +372,10 @@ def _view(*, version, state, phase, progress, can_resume, deleted, deadline_at, 
         'deadline_at': deadline_at,
         'gate_id': _identifier(gate_id),
         'gate_reason_code': _code(gate_reason_code),
+        # The gate's own choices, read live; a stored row has none and takes its kind's.
+        'gate_choices': [
+            choice for choice in gate_choices if isinstance(choice, str)
+        ] if isinstance(gate_choices, (list, tuple)) else None,
     }
 
 
@@ -398,6 +406,7 @@ def _live_view(projection):
         deadline_at=limits.get('deadline_at'),
         gate_id=gate.get('id'),
         gate_reason_code=gate.get('reason_code'),
+        gate_choices=gate.get('choices'),
     )
 
 
@@ -416,13 +425,15 @@ def _status_and_phase(state, *, expired):
         return 'failed', 'failed'
     if state in _CANCELLED_STATES:
         return 'cancelled', 'cancelled'
-    if state in RUNTIME_WAITING_STATES and state != 'waiting_recovery':
+    if state in RUNTIME_WAITING_STATES:
+        # A failed task's recovery gate waits on the person's decision too (from 1.0.194; in
+        # run 23 a run blocked on one read as running).
         return 'waiting', 'needs_you'
-    # cancelling, waiting_recovery, and any state this module doesn't know yet.
+    # cancelling, and any state this module doesn't know yet.
     return 'running', 'running'
 
 
-def _waiting(state, view):
+def _waiting(state, view, run_id):
     if state == 'waiting_approval':
         reason, action = 'approval', WAITING_ACTION_APPROVE
     elif state == 'awaiting_sign_in':
@@ -432,13 +443,20 @@ def _waiting(state, view):
     elif state == 'waiting_output':
         reason, action = 'output_review', WAITING_ACTION_OPEN_RUN
     elif state == 'waiting_recovery':
-        reason, action = 'recovery', WAITING_ACTION_OPEN_RUN
+        reason, action = 'recovery', WAITING_ACTION_DECIDE
     elif state == 'paused':
         reason = REASON_DEADLINE_EXCEEDED if _deadline_paused(state, view) else 'paused'
         action = WAITING_ACTION_OPEN_RUN
     else:
         return None
-    return {'reason': reason, 'action': action, 'gate_id': view['gate_id']}
+    # The typed wait's choices: what the person can do about it (from 1.0.194).
+    waiting = workflow_person_wait(
+        state, run_id=run_id, gate={'id': view['gate_id'], 'choices': view.get('gate_choices')},
+    )
+    return {
+        'reason': reason, 'action': action, 'gate_id': view['gate_id'],
+        'choices': waiting['choices'] if waiting else [],
+    }
 
 
 def _steps(*candidates):
@@ -565,7 +583,7 @@ def _status_row(item, reads, now):
     raw_delivery_status = item.get('delivery_status')
     expired = not terminal and (raw_delivery_status == STATUS_EXPIRED or _deadline_paused(state, view))
     status, phase = _status_and_phase(state, expired=expired)
-    waiting = _waiting(state, view)
+    waiting = _waiting(state, view, run_id)
     error, error_code = _failure(status, state, view)
 
     retry_blocked = None

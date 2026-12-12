@@ -2,13 +2,14 @@
 # test_orchestration_run15_findings.py
 """
 Functional test for the findings of the eleventh orchestration test run.
-Version: 1.0.55
+Version: 1.0.194
 Implemented in: 1.0.2
 Where a refusal is in the report added in: 1.0.9
 A failed search that does not end its step added in: 1.0.19
 A thread that could not be read is told from a thread with no run in: 1.0.23
 An operation the schema does not name is first given every operation's contract in: 1.0.46
 The operation it names is one the schema still lacks (pivot is one from 1.0.55) in: 1.0.55
+A waiting turn's mark is the typed wait for every chat-turn wait from: 1.0.194
 
 This test ensures that a calculation author's statement that no program can be written is
 checked against the schema and the preparation, that a file refused for its content names
@@ -394,21 +395,28 @@ def test_the_records_added_for_the_next_run_reach_the_log():
 def test_a_turn_that_stopped_for_a_form_is_recorded_as_waiting():
     print("Testing the record of a turn that waits on a form...")
     retry = importlib.import_module("functions_chat_retry")
-    assert retry.WAITING_ON == ("user_input",)
+    person_wait = importlib.import_module("functions_person_wait")
+    # From 1.0.194 the mark is the typed wait, for every wait a chat turn can stop for.
+    assert retry.WAITING_ON == ("user_input", "action_credentials", "action_recovery")
     store = retry.ChatAttemptStore.__new__(retry.ChatAttemptStore)
     store.submission_id = "submission-1"
-    waiting = store._attempt_metadata({"state": "interrupted", "waiting_on": "user_input", "user_message_id": "m1"})
-    assert (waiting["state"], waiting["waiting_on"]) == ("interrupted", "user_input")
+    wait = person_wait.build_person_wait(
+        "user_input", subject_type="chat_turn", subject_id="m1", request_id="input_1",
+    )
+    waiting = store._attempt_metadata({
+        "state": "interrupted", "waiting_on": "user_input", "waiting": wait, "user_message_id": "m1",
+    })
+    assert (waiting["state"], waiting["waiting_on"], waiting["waiting"]) == ("interrupted", "user_input", wait)
     assert "waiting_on" not in store._attempt_metadata({"state": "interrupted", "user_message_id": "m1"})
-    assert "waiting_on" not in store._attempt_metadata({"state": "interrupted", "waiting_on": "other"})
+    assert "waiting" not in store._attempt_metadata({"state": "interrupted", "waiting": {"kind": "user_input"}})
     with pytest.raises(ValueError):
-        store.finish_without_reply("interrupted", waiting_on="other")
+        store.finish_without_reply("interrupted", waiting={"kind": "other"})
     # The mark is the current record's: an earlier state of the question does not keep it.
     retry_source = _source("functions_chat_retry.py")
-    assert "if key != 'waiting_on'" in retry_source
+    assert "if key not in ('waiting_on', 'waiting')" in retry_source
 
     page = _source("..", "v2_ui", "src", "lib", "chatRetryAttempts.ts")
-    assert "attempt.waiting_on === 'user_input'" in page
+    assert "CHAT_TURN_WAIT_KINDS.includes(attempt.waiting_on as PersonWaitKind)" in page
     answer = _source("route_backend_user_input.py")
     assert '"timestamp": saved_at.replace(tzinfo=None).isoformat()' in answer
     assert "AGENT_EMPTY_REPLY_NOTE" in answer
