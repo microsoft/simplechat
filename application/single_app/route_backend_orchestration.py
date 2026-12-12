@@ -61,7 +61,11 @@ from functions_activity_logging import log_workflow_creation
 from functions_appinsights import exception_log_fields, log_event, workflow_log_context
 from functions_interaction_csrf import get_interaction_csrf_token
 from functions_assist_submissions import SubmissionIdError, normalize_submission_id
-from public_chat_scope import prepare_public_chat_scope, public_chat_execution_scope, public_chat_scope_required
+from document_source_selection import DocumentSourceSelectionError
+from public_chat_scope import (
+    admit_request_sources, prepare_public_chat_scope, public_chat_execution_scope, public_chat_scope_required,
+    source_admission_error,
+)
 from public_chat_scope_state import PublicChatScopeError, current_public_chat_scope
 from public_source_policy import current_public_source_policy, public_source_policy_context
 from functions_public_workspaces import resolve_public_chat_workspace_ids
@@ -106,8 +110,18 @@ from functions_orchestration_context import (
     build_run_ledger,
     enrich_planner_candidates,
     collect_answered_questions,
-    continue_requested_sources,
-    exact_requested_source_matches,
+    SOURCE_SCOPE_FORM_CODES,
+    SOURCE_SCOPE_REQUEST_FIELDS,
+    SourceScopeError,
+    check_referenced_source_scopes,
+    effective_source_scopes,
+    latest_stated_scope,
+    message_source_scope,
+    referenced_source_scopes,
+    request_source_scope_state,
+    source_scope_record,
+    source_scope_request,
+    source_scope_summary,
     merge_elicitation_context,
     normalize_elicitation_answer,
     conversation_user_urls,
@@ -1015,7 +1029,61 @@ def _document_labels(candidates):
     }
 
 
-def _load_ledger(conversation_id, user_id, settings, *, message_ids=None):
+def _visible_question(message):
+    metadata = message.get('metadata') if isinstance(message.get('metadata'), dict) else {}
+    return (
+        message.get('role') == 'user'
+        and not metadata.get('masked') and not metadata.get('masked_ranges')
+        and not is_soft_deleted_message(message)
+        and (metadata.get('thread_info') or {}).get('active_thread') is not False
+    )
+
+
+def _conversation_source_scopes(conversation_id, user_id, *, exclude_message_id=None):
+    """The conversation's visible questions with their saved metadata, newest first.
+
+    Each holds the source scope its turn stated, cleared or continued (from 1.0.193). Read from
+    the owned partition after the conversation is authorized; hidden questions supply nothing.
+    """
+    _authorize_context_conversation(conversation_id, user_id)
+    messages = cosmos_messages_container.query_items(
+        query=(
+            'SELECT c.id, c.conversation_id, c.role, c.timestamp, c.metadata FROM c '
+            'WHERE c.conversation_id = @conversation_id AND c.role = "user" '
+            'ORDER BY c.timestamp DESC'
+        ),
+        parameters=[{'name': '@conversation_id', 'value': conversation_id}],
+        partition_key=conversation_id,
+    )
+    return [
+        message for message in messages
+        if message.get('id') != exclude_message_id and _visible_question(message)
+    ]
+
+
+def _source_scope_summaries(conversation_id, user_id, scope_messages=None):
+    """Each visible question's scope as the ledger names it: by reference, never by ids."""
+    if scope_messages is None:
+        try:
+            scope_messages = _conversation_source_scopes(conversation_id, user_id)
+        except AzureError as exc:
+            log_event(
+                '[ORCHESTRATION] Could not read the conversation\'s source scopes; the ledger names none.',
+                level=logging.WARNING, extra={'error_type': type(exc).__name__},
+            )
+            return {}
+    effective = effective_source_scopes(scope_messages)
+    summaries = {}
+    for message in scope_messages:
+        record = message_source_scope(message)
+        if record is not None:
+            summaries[message['id']] = source_scope_summary(
+                record, effective.get(message['id']), message_id=message['id'],
+            )
+    return summaries
+
+
+def _load_ledger(conversation_id, user_id, settings, *, message_ids=None, scope_messages=None):
     """Earlier runs in this conversation, summarised for the planner.
 
     A ledger that cannot be read is not a reason to refuse to plan; it only means this turn
@@ -1099,7 +1167,8 @@ def _load_ledger(conversation_id, user_id, settings, *, message_ids=None):
         except (PermissionError, ValueError, LookupError, AzureError):
             continue
     ledger = build_run_ledger(
-        safe_runs, settings=settings, answered_questions=collect_answered_questions(safe_runs)
+        safe_runs, settings=settings, answered_questions=collect_answered_questions(safe_runs),
+        source_scopes=_source_scope_summaries(conversation_id, user_id, scope_messages),
     )
     if inherited_contexts:
         ledger['analysis_result_contexts'] = inherited_contexts
@@ -2077,7 +2146,7 @@ def _persist_planned_turn(
         expected_previous_run = expected_previous_run or read_revision_run(
             latest['run_id'], user_id, conversation_id,
         )
-    message_id, fingerprint = _save_turn_message(
+    message_id, fingerprint, _scope = _save_turn_message(
         conversation_id, user_id, turn_context['turn_id'], turn_context['user_message'],
         previous=turn_context, prompt_selection=turn_context.get('prompt_selection'),
         content_check={
@@ -2107,11 +2176,94 @@ def _persist_planned_turn(
         prepare_elicitation_outcome(submission, 'plan', plan, turn_context)
 
 
+def _prepare_source_scope(data, user_id, settings, conversation_id, turn_id):
+    """Classify a new turn's sources and, when it states none, apply the chat's latest statement.
+
+    A turn whose request states nothing is handled exactly as if it had carried the source
+    fields of the conversation's latest turn that stated them: those fields replace the page
+    default and go through the admission page-sent sources go through, so a source the person
+    can no longer read fails the same way. A shared conversation's turn inherits nothing: its
+    composer cannot show an inherited scope. Returns what the turn's record will say.
+    """
+    state = request_source_scope_state(data)
+    data.pop('source_scope', None)
+    if state != 'none':
+        return {'state': state, 'origin': 'request' if state == 'stated' else None}
+    if not conversation_id:
+        return {'state': 'none'}
+    try:
+        conversation = _authorize_context_conversation(conversation_id, user_id)
+    except ConversationContextError:
+        return {'state': 'none'}
+    if is_orchestration_backing(conversation):
+        return {'state': 'none'}
+    found = latest_stated_scope(_conversation_source_scopes(
+        conversation_id, user_id, exclude_message_id=planning_question_id(conversation_id, turn_id),
+    ))
+    if found is None:
+        return {'state': 'none'}
+    stated_message_id, fields = found
+    for field in SOURCE_SCOPE_REQUEST_FIELDS:
+        data.pop(field, None)
+    data.update(fields)
+    admit_request_sources(data, user_id, settings, resolve_public_chat_workspace_ids, conversation)
+    log_event(
+        '[ORCHESTRATION_CONTEXT] A turn that stated no sources reads the chat\'s latest stated sources.',
+        extra={
+            **workflow_log_context(conversation_id=conversation_id, turn_id=turn_id),
+            'stage': 'source_scope', 'outcome': 'continued',
+            'selection': ((fields.get('document_source_selection') or {}).get('mode') or 'public'),
+            'source_count': len((fields.get('document_source_selection') or {}).get('sources') or []),
+        },
+    )
+    return {'state': 'none', 'origin': 'continued', 'continued_from': stated_message_id}
+
+
+def _restate_turn_source_scope(conversation_id, user_id, turn_context):
+    """A plan-editor answer that added sources makes them the turn's stated scope."""
+    _save_turn_message(
+        conversation_id, user_id, turn_context['turn_id'], turn_context['user_message'],
+        previous=turn_context,
+        source_scope=source_scope_record(
+            'stated', origin='form', request=source_scope_request(turn_context.get('seeds')),
+        ),
+    )
+
+
+def _turn_source_scope_record(pending, seeds):
+    if pending is None:
+        return None
+    return source_scope_record(
+        pending['state'], origin=pending.get('origin'),
+        request=source_scope_request(seeds) if pending['state'] == 'stated' else None,
+        continued_from=pending.get('continued_from'),
+    )
+
+
+def _with_source_scope(workspace_search, record):
+    """Save a turn's source scope where the composer restores the chat's chips from."""
+    workspace_search = dict(workspace_search or {})
+    workspace_search['source_scope'] = deepcopy(record)
+    selection = ((record.get('request') or {}) if record.get('state') == 'stated' else {}).get(
+        'document_source_selection'
+    )
+    if selection is not None:
+        workspace_search['document_source_selection'] = deepcopy(selection)
+    else:
+        workspace_search.pop('document_source_selection', None)
+    return workspace_search
+
+
 def _save_turn_message(
     conversation_id, user_id, turn_id, message, previous=None, prompt_selection=None,
-    content_check=None, image_references=None, planning=None,
+    content_check=None, image_references=None, planning=None, source_scope=None,
 ):
-    """A stable ID makes retries and revised plans reuse their original user message."""
+    """A stable ID makes retries and revised plans reuse their original user message.
+
+    Returns the message id, its fingerprint and its saved source scope record (None for a
+    question saved before records). ``source_scope`` is written on a new question, and replaces
+    the record of an existing one when a form answer stated its sources.
+    """
     _authorize_context_conversation(conversation_id, user_id)
     message_id = (previous or {}).get('user_message_id') or (
         planning_question_id(conversation_id, turn_id)
@@ -2139,14 +2291,22 @@ def _save_turn_message(
         stored = None
     if stored is not None:
         normalized = validate(stored)
-        if content_check or image_references:
+        saved_scope = message_source_scope(stored)
+        replace_scope = source_scope is not None and source_scope != saved_scope
+        if content_check or image_references or replace_scope:
             metadata = stored.setdefault("metadata", {})
             if content_check:
                 metadata[CHECK_METADATA] = deepcopy(content_check)
             if image_references:
                 metadata['image_references'] = deepcopy(image_references)
-            patch_chat_message_metadata(cosmos_messages_container, stored, fields=(CHECK_METADATA, 'image_references'))
-        return message_id, normalized['fingerprint']
+            if replace_scope:
+                metadata['workspace_search'] = _with_source_scope(metadata.get('workspace_search'), source_scope)
+                saved_scope = source_scope
+            patch_chat_message_metadata(
+                cosmos_messages_container, stored,
+                fields=(CHECK_METADATA, 'image_references', 'workspace_search'),
+            )
+        return message_id, normalized['fingerprint'], saved_scope
     # The flat turn id is what ties a reloaded thread back to its run: the live card stamps
     # the same field on its optimistic bubble, and a message fetched from the server has
     # nothing to match against without it. It belongs on every orchestrated question, not
@@ -2154,10 +2314,10 @@ def _save_turn_message(
     metadata = {
         'orchestration': {'turn_id': turn_id},
         'orchestration_turn_id': turn_id,
-        'workspace_search': {
+        'workspace_search': _with_source_scope({
             'public_workspace_selection': (current_public_chat_scope(user_id) or {}).get('selection'),
             'public_source_policy': current_public_source_policy(user_id),
-        },
+        }, source_scope or source_scope_record('none')),
     }
     if prompt_selection:
         metadata['prompt_selection'] = prompt_selection
@@ -2183,7 +2343,7 @@ def _save_turn_message(
     if not saved:
         raise ConversationContextError('The user message could not be saved.')
     stored = cosmos_messages_container.read_item(item=saved, partition_key=conversation_id)
-    return saved, validate(stored)['fingerprint']
+    return saved, validate(stored)['fingerprint'], message_source_scope(stored)
 
 
 def _sum_token_usage(*usages):
@@ -4226,6 +4386,26 @@ def register_route_backend_orchestration(bp):
         if not settings.get('chat_orchestration_allow_user_approval_override', True):
             approval_mode = ''
 
+        # A new turn's source scope (from 1.0.193). A reply, a revision or a regeneration keeps
+        # the scope its turn saved; only an accepted form answer that adds sources restates it.
+        pending_scope = None
+        if not is_reply and not revision and not getattr(g, 'orchestration_regeneration_context', None):
+            try:
+                pending_scope = _prepare_source_scope(data, user_id, settings, conversation_id, turn_id)
+            except SourceScopeError as exc:
+                return jsonify({'error': exc.message, 'field': 'source_scope'}), 400
+            except AzureError as exc:
+                log_event(
+                    '[ORCHESTRATION_CONTEXT] The chat\'s source scope could not be read.',
+                    level=logging.WARNING, extra={
+                        **workflow_log_context(conversation_id=conversation_id, turn_id=turn_id),
+                        'stage': 'source_scope', 'error_type': type(exc).__name__,
+                    },
+                )
+                return jsonify({'error': 'The chat\'s sources could not be read. Please retry.'}), 503
+            except (DocumentSourceSelectionError, PublicChatScopeError, LookupError, PermissionError) as error:
+                return source_admission_error(error, log_event)
+
         try:
             seeds = resolve_seeds(data)
         except ModelCatalogError as exc:
@@ -4379,6 +4559,8 @@ def register_route_backend_orchestration(bp):
                         raise ElicitationContextError('This turn has too much answer context. Start a new request with a shorter summary.')
                     if validated['action'] == ELICITATION_ACTION_ACCEPT:
                         turn_context['seeds'] = merge_elicitation_context(turn_context['seeds'], normalized_context)
+                        if any((item or {}).get('references') for item in (normalized_context or {}).values()):
+                            pending_scope = {'state': 'stated', 'origin': 'form'}
                     allow_elicitation = validated['action'] == ELICITATION_ACTION_ACCEPT
                 # These values come from the original turn, not the answer request. In
                 # particular a local answer prompt cannot replace the main prompt/model.
@@ -4491,12 +4673,18 @@ def register_route_backend_orchestration(bp):
                     or f'{turn_id}:{revision}',
                     revision=revision,
                 )
-                message_id, message_fingerprint = _save_turn_message(
+                message_id, message_fingerprint, scope_record = _save_turn_message(
                     resolved_conversation_id, user_id, turn_id, message,
                     previous=turn_context, prompt_selection=turn_context.get('prompt_selection'),
                     content_check=input_check.metadata,
                     image_references=image_reference_provenance_from_seeds(seeds),
                     planning=prepared,
+                    source_scope=_turn_source_scope_record(pending_scope, seeds),
+                )
+                # What the planner is told about this turn's sources: state, origin and
+                # counts, never the ids (they are the selected sources themselves).
+                seeds['source_scope'] = source_scope_summary(
+                    scope_record or {}, source_scope_request(seeds), message_id=message_id,
                 )
                 claim, owned = claim_planning_attempt(
                     cosmos_messages_container, resolved_conversation_id, message_id, prepared,
@@ -4748,7 +4936,12 @@ def register_route_backend_orchestration(bp):
                     {item['id'] for item in snapshot['messages']}
                     if turn_context.get('requires_fresh_review') else None
                 )
-                ledger = _load_ledger(resolved_conversation_id, user_id, settings, message_ids=context_ids)
+                scope_messages = _conversation_source_scopes(resolved_conversation_id, user_id)
+                effective_scopes = effective_source_scopes(scope_messages)
+                ledger = _load_ledger(
+                    resolved_conversation_id, user_id, settings, message_ids=context_ids,
+                    scope_messages=scope_messages,
+                )
                 # What is done to answer this message is recorded from here on.
                 turn_ledger = open_turn_ledger(
                     settings, cosmos_orchestration_runs_container, resolved_conversation_id, user_id, turn_id,
@@ -4786,7 +4979,7 @@ def register_route_backend_orchestration(bp):
                 if (
                     resolution.get('relationship') == 'clarification'
                     and resolution.get('source_requirement') == 'historical_originals'
-                    and exact_requested_source_matches(resolution, ledger)
+                    and referenced_source_scopes(resolution, ledger)
                 ):
                     # A missing-source question is not an admission outcome when the
                     # resolver supplied one exact historical source set. Restore and
@@ -4831,15 +5024,8 @@ def register_route_backend_orchestration(bp):
                 effective_message = resolution['resolved_message']
                 turn_context['request_resolution'] = resolution
                 turn_context['resolved_message'] = effective_message
-                try:
-                    continued_seeds = continue_requested_sources(
-                        seeds, resolution, ledger, user_id=user_id,
-                        conversation_id=resolved_conversation_id, settings=settings,
-                        turn_id=turn_id,
-                    )
-                except CatalogResolutionError as exc:
-                    if exc.code not in ('source_continuation_ambiguous', 'source_continuation_limited'):
-                        raise
+                def source_scope_question(exc):
+                    """The source form, offering the documents the named turns read."""
                     elicitation = normalize_elicitation({
                         'message': exc.message,
                         'requested_schema': {
@@ -4875,70 +5061,23 @@ def register_route_backend_orchestration(bp):
                     yield from _elicitation_outcome_events(
                         outcome, turn_context, user_id, resolved_conversation_id,
                     )
-                    return
-                if continued_seeds.get('document_ids') != seeds.get('document_ids'):
-                    seeds = continued_seeds
-                    selected_candidates, _probed = resolve_candidate_documents(
-                        effective_message, user_id, seeds=seeds,
+
+                def check_source_scopes(required=False):
+                    check_referenced_source_scopes(
+                        resolution, ledger, effective_scopes,
+                        state=(seeds.get('source_scope') or {}).get('state'),
+                        current=source_scope_request(seeds), user_id=user_id,
                         conversation_id=resolved_conversation_id, settings=settings,
+                        turn_id=turn_id, required=required,
                     )
-                    selected_candidates = enrich_planner_candidates(
-                        selected_candidates, user_id, conversation_id=resolved_conversation_id,
-                        seeds=seeds, source_scopes=source_scopes,
-                        selected_source_context_reader=services.selected_source_context_reader,
-                    )
-                    selected_sources = [
-                        item['planning_source'] for item in selected_candidates if item.get('planning_source')
-                    ]
-                    previous_revisions = deepcopy(
-                        (seeds.get('planning_source_revisions') or {})
-                    )
-                    changed_revisions = [
-                        item['document_id'] for item in selected_sources
-                        if previous_revisions.get(item['document_id'])
-                        and previous_revisions[item['document_id']] != item['revision']
-                    ]
-                    if changed_revisions:
-                        elicitation = normalize_elicitation({
-                            'message': (
-                                'The original source selection has changed since that turn. '
-                                'Review and select the current complete set before continuing.'
-                            ),
-                            'requested_schema': {
-                                'type': 'object',
-                                'properties': {
-                                    'source_documents': {
-                                        'type': 'array', 'title': 'Current source documents',
-                                        'items': {'type': 'string'}, 'minItems': 1,
-                                    },
-                                },
-                                'required': ['source_documents'],
-                            },
-                            'ui_hints': {
-                                'fields': {
-                                    'source_documents': {
-                                        'input': 'files', 'candidate_ids': [
-                                            item['document_id'] for item in selected_sources
-                                        ],
-                                    },
-                                },
-                            },
-                        }, run_id=None, revision=current_revision)
-                        _require_planning_owner(planning_holder)
-                        outcome = _save_pending_elicitation(
-                            elicitation, turn_context, user_id, resolved_conversation_id,
-                            turn_id, submission=submission,
-                            expected_pending=observed_pending,
-                        )
-                        yield from _elicitation_outcome_events(
-                            outcome, turn_context, user_id, resolved_conversation_id,
-                        )
-                        return
-                    seeds['planning_source_revisions'] = {
-                        **(seeds.get('planning_source_revisions') or {}),
-                        **{item['document_id']: item['revision'] for item in selected_sources},
-                    }
-                    turn_context['seeds'] = deepcopy(seeds)
+
+                try:
+                    check_source_scopes()
+                except CatalogResolutionError as exc:
+                    if exc.code not in SOURCE_SCOPE_FORM_CODES:
+                        raise
+                    yield from source_scope_question(exc)
+                    return
                 effective_request = build_elicitation_user_request(effective_message, answered_record)
                 if effective_request != memory_request:
                     memory_context = load_orchestration_memory(
@@ -5130,83 +5269,19 @@ def register_route_backend_orchestration(bp):
                 except PlannerError as exc:
                     if (
                         exc.code != 'referenced_source_set_requires_restore'
-                        or not exact_requested_source_matches(resolution, ledger)
+                        or not referenced_source_scopes(resolution, ledger)
                     ):
                         raise
-                    resolution['relationship'] = 'follow_up'
-                    resolution['source_requirement'] = 'historical_originals'
-                    resolution['requires_retrieval'] = True
-                    resolution['clarification'] = ''
-                    continued_seeds = continue_requested_sources(
-                        seeds, resolution, ledger, user_id=user_id,
-                        conversation_id=resolved_conversation_id, settings=settings,
-                        turn_id=turn_id,
-                    )
-                    if continued_seeds.get('document_ids') == seeds.get('document_ids'):
-                        raise
-                    previous_revisions = deepcopy(
-                        seeds.get('planning_source_revisions') or {}
-                    )
-                    seeds = continued_seeds
-                    restored_candidates, _probed = resolve_candidate_documents(
-                        effective_message, user_id, seeds=seeds,
-                        conversation_id=resolved_conversation_id, settings=settings,
-                    )
-                    restored_candidates = enrich_planner_candidates(
-                        restored_candidates, user_id,
-                        conversation_id=resolved_conversation_id, seeds=seeds,
-                        source_scopes=source_scopes,
-                        selected_source_context_reader=services.selected_source_context_reader,
-                    )
-                    selected_sources = [
-                        item['planning_source'] for item in restored_candidates
-                        if item.get('planning_source')
-                    ]
-                    if any(
-                        previous_revisions.get(item['document_id'])
-                        and previous_revisions[item['document_id']] != item['revision']
-                        for item in selected_sources
-                    ):
-                        raise PlannerError(
-                            'The original source selection changed after that turn. '
-                            'Review and select the current complete set before continuing.',
-                            code='source_continuation_revision_changed',
-                            reason='source_continuation_revision_changed',
-                        )
-                    seeds['planning_source_revisions'] = {
-                        **previous_revisions,
-                        **{
-                            item['document_id']: item['revision']
-                            for item in selected_sources
-                        },
-                    }
-                    turn_context['seeds'] = deepcopy(seeds)
-                    candidates = restored_candidates
-                    authorized = _authorized_document_ids(candidates, seeds)
-                    labels = _document_labels(candidates)
-                    context = build_planner_context(
-                        effective_message, candidates=candidates, seeds=seeds, ledger=ledger,
-                        signals=signals, agents=agent_catalog, original_message=message,
-                        request_resolution=resolution, actions=action_catalog,
-                        answered_questions=answered_record,
-                        memory_context=memory_context,
-                        selected_sources=selected_sources,
-                        time_zone=turn_context.get('time_zone'),
-                    )
-                    context['export_catalog'] = _admitted_export_catalog(
-                        user_id, resolved_conversation_id, settings=settings,
-                        services=services,
-                    )
-                    context['document_transform_references'] = deepcopy(
-                        seeds.get('document_transform_references') or []
-                    )
-                    context['retained_result_details'] = retained.get('details') or {}
-                    context['retained_result_documents'] = retained.get('documents') or {}
-                    if answered_record:
-                        context['answered_now'] = answered_record
-                    turn_context['request_resolution'] = deepcopy(resolution)
-                    turn_context['resolved_message'] = effective_message
-                    kind, plan = request_plan()
+                    # The planner asked for sources the named turns read while this turn reads
+                    # none of them: the person chooses, offered what those turns read.
+                    try:
+                        check_source_scopes(required=True)
+                    except CatalogResolutionError as form:
+                        if form.code not in SOURCE_SCOPE_FORM_CODES:
+                            raise
+                        yield from source_scope_question(form)
+                        return
+                    raise
 
                 planning_usage = _sum_token_usage(planning_usage, plan.get('token_usage'))
                 turn_context['planning_token_usage'] = planning_usage
@@ -5430,6 +5505,8 @@ def register_route_backend_orchestration(bp):
                             **result_options,
                         )
                     saved = complete_plan_revision(claim, **outcome)
+                    if (outcome.get('turn_context') or {}).get('source_scope_restated'):
+                        _restate_turn_source_scope(conversation_id, user_id, outcome['turn_context'])
                 _validate_turn_memory_context(saved, user_id, conversation_id)
                 yield _plan_editor_event(saved, user_id)
             except (

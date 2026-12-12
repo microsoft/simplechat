@@ -379,14 +379,15 @@ def planner_runtime():
         "SELECTED_PROMPT_LENGTH", "_text", "_string_list", "_history_text",
         "_extract_urls", "_selected_prompt", "build_conversation_signals", "resolve_seeds",
         "build_planner_context", "conversation_reference_messages",
-        "_elicitation_answer_text", "build_elicitation_user_request", "exact_requested_source_matches",
+        "_elicitation_answer_text", "build_elicitation_user_request", "referenced_source_scopes",
+        "source_scope_summary", "_scope_counts",
     })
     planner = _definitions(PLANNER_FILE, seed={
         **registry, **schema,
         **_visual_output_seed(),
         "build_model_reasoning_metadata": events["build_model_reasoning_metadata"],
         "conversation_reference_messages": context["conversation_reference_messages"],
-        "exact_requested_source_matches": context["exact_requested_source_matches"],
+        "referenced_source_scopes": context["referenced_source_scopes"],
         "APIError": getattr(sys.modules.get("openai"), "APIError", OfflineAPIError),
         "BadRequestError": getattr(sys.modules.get("openai"), "BadRequestError", OfflineBadRequestError),
         "AzureError": OfflineAzureError,
