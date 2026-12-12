@@ -26,7 +26,6 @@ from functions_orchestration_schema import (  # noqa: E402
 
 MOVED = {
     ANSWER_STATES_GAP_CODE: 'Retry delivers the answer as it stands.',
-    'visual_not_delivered': 'Retry runs the steps that make it again.',
 }
 
 # Run 22's first attempt of the council discussion turn, as its saved run holds the failure
@@ -69,6 +68,17 @@ def test_every_next_step_belongs_to_a_failure_whose_message_does_not_hold_it():
         assert next_step['text'] not in FAILURE_MESSAGES[code], code
 
 
+def test_a_chart_the_answer_does_not_show_states_no_step_of_its_own():
+    # From 1.0.189 a chart its finished answer step was told it owed is delivered with the note;
+    # the failure is left only where the same plan does not make it, so Retry is not its step.
+    failure = build_failure('visual_not_delivered')
+    assert 'visual_not_delivered' not in FAILURE_NEXT_STEPS
+    reply = failure_explanation(
+        [failure], partial=True, disposition=TURN_PERSON_MAY_ACT, recovery={'eligible': True},
+    )
+    assert reply.endswith(failure['message']) and 'Retry' not in reply
+
+
 def test_primary_functionality():
     """Run every check for the __main__ runner."""
     print("Testing gather-again failure wording...")
@@ -77,6 +87,7 @@ def test_primary_functionality():
         test_the_reply_of_the_failed_attempt_says_what_the_person_can_do()
         test_run22_first_attempt_reply_says_the_next_attempt_follows()
         test_every_next_step_belongs_to_a_failure_whose_message_does_not_hold_it()
+        test_a_chart_the_answer_does_not_show_states_no_step_of_its_own()
         print("Test passed!")
         return True
     except Exception as e:

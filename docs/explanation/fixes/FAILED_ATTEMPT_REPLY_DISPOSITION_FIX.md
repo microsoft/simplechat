@@ -44,7 +44,7 @@ the reply's last paragraph is written from that fact and nothing else.
 
 - Each `FAILURE_NEXT_STEPS` entry is typed by how the person takes it: `{'through': 'retry'}`
   or `{'through': 'new_request'}`. A `retry` step is stated only while the attempt's recovery
-  offers Retry (`recovery.eligible`). The gap and chart steps are `retry`; "Say which rule to use
+  offers Retry (`recovery.eligible`). The gap step is `retry`; the chart step is removed (see below); "Say which rule to use
   and ask again." is `new_request`. No code is listed as followed or not followed.
 - `failure_causes` returns the causes only. `failed_reply_closing(failures, disposition,
   recovery)` is a pure function, and `failure_explanation` ends with its result as its own
@@ -80,7 +80,7 @@ returns replaced attempts (the V2 page needs them for quotes and file lists).
 
 | File | Change |
 | --- | --- |
-| `functions_orchestration_schema.py` | Typed `FAILURE_NEXT_STEPS`; `TURN_DISPOSITIONS`, `turn_disposition`, `failure_next_steps`, `failed_reply_closing`; `failure_causes` facts only; `failure_explanation` takes `disposition` and `recovery` |
+| `functions_orchestration_schema.py` | Typed `FAILURE_NEXT_STEPS` (the `visual_not_delivered` step removed); `TURN_DISPOSITIONS`, `turn_disposition`, `failure_next_steps`, `failed_reply_closing`; `failure_causes` facts only; `failure_explanation` takes `disposition` and `recovery` |
 | `functions_orchestration_execution.py` | `continuation_decider`; `_turn_disposition`; `_finalize` builds `closed_fields` once, decides before composing, saves `turn_disposition` on the run and the message |
 | `functions_orchestration_executor.py`, `functions_orchestration_failures.py` | Comments only |
 | `route_backend_orchestration.py` | `_follow_attempt` gives the decider; `_settle_attempt_reply`, `_restated_reply`, `_restate_reply_copies`; `_mark_turn_not_continued` settles the reply; the ledger's `attempt_replaced` names the disposition |
@@ -117,12 +117,17 @@ the 1.0.190 composition was run with the disposition the server's own action imp
 | 4 | `calculation_program_invalid` | followed | the cause | the cause / "The next attempt follows on its own." |
 | 1 | `completeness_incomplete` | followed | the cause | the cause / "The next attempt follows on its own." |
 | 3 + 1 | `result_invalid` | followed, then last | the cause | followed: the closing; last: the cause (no step applies) |
-| 3 + 1 | `visual_not_delivered` (answer delivered) | followed, then last | "... this answer may be incomplete." | followed: the closing; last: "Retry runs the steps that make it again." (Retry offered) |
+| 3 + 1 | `visual_not_delivered` (answer delivered) | followed, then last | "... this answer may be incomplete." | followed: the closing; last: the cause (no step applies) |
 | 1 | `step_failed` | followed | the cause | the cause / "The next attempt follows on its own." |
 
 Followed attempts whose saved reply names Retry: 9 of 21 on 1.0.187, 0 of 21 on 1.0.190. The
 1.0.187 composition reproduced all 23 saved replies. (The analysis plan counted 12; the four
 chart attempts were answered-partial replies, which never carried a next step.)
+
+`visual_not_delivered` has no next step from this version. Since 1.0.189 a chart or diagram that a
+finished answer step was told it owed is delivered with the note, and the failure is left only
+where running the same plan again does not make the chart, so "Retry runs the steps that make it
+again." would point the person at a step that does not help.
 
 ## Limitations
 

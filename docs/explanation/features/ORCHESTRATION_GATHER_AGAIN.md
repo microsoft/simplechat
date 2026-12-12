@@ -93,7 +93,7 @@ the answer check:
 
 | Kind | What is missing | What follows | `gather_again_skipped` |
 | --- | --- | --- | --- |
-| `deliverable_missing` | A chart, diagram, image or file of the plan | Delivered at once. A render step runs once the answer is delivered. A chart the delivered answer does not show fails the attempt as `visual_not_delivered`, and the automatic retry runs only the answer step again. | `deliverable_made_by_its_step` |
+| `deliverable_missing` | A chart, diagram, image or file of the plan | Delivered at once. A render step runs once the answer is delivered. A chart the delivered answer does not show, although its answer step was told it owed it, is stated in the reply's delivery notes, and nothing runs again for it (from 1.0.189; before, it failed the attempt and the answer step ran again). | `deliverable_made_by_its_step` |
 | `person_only` | What only the person can supply, such as their own location | Delivered on the attempt that found it, with nothing gathered. The reply's note names what only the person can give, and they give it in their next message | `person_only` |
 | `information_missing` | Something a source could hold | The planner decides (from 1.0.145): held for its plan that gathers again, delivered at once when it replies `cannot_be_filled` | The decision's outcome, below |
 
@@ -315,7 +315,7 @@ test run 19):
 
 - The three kinds from the check's items, deliverables and labels.
 - Which kinds ask the planner.
-- A missing chart drawn again by the answer step.
+- A missing chart the answer step was told about is reported with the answer, not drawn again (from 1.0.189).
 - A missing file made by its render step on the first attempt, with no planner call.
 - A gap only the person can fill delivered on its first attempt, with nothing gathered, no
   planner call and no other attempt, and the reply's note naming what only the person can give.

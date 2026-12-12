@@ -11,7 +11,21 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Every failed attempt now saves who acts next: the server continues, the person may act, or nothing to do. The reply's last paragraph is written from it. An attempt the server follows ends with "The next attempt follows on its own." A Retry step is stated only while Retry is offered, and a step taken by asking again only once the turn has ended. If the server then stops, or follows an attempt it had not planned to, the saved reply is written again.
     *   The classic chat page now hides an attempt a later attempt replaced, by the same rule as the V2 page. Replies saved before this version are left as they are.
     *   On run 23's saved data, 9 of 21 followed attempts named Retry before and 0 now.
+    *   A chart or diagram the answer does not show no longer ends with "Retry runs the steps that make it again.": since 1.0.189 that failure is left only where running the same plan again does not make the chart.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `chat-orchestration-lineage.js`, `orchestrationController.ts`, `test_orchestration_failed_reply_disposition.py`, `FAILED_ATTEMPT_REPLY_DISPOSITION_FIX.md`)
+
+### **(v1.0.189)**
+
+#### Bug Fixes
+
+*   **A Failure That Cannot Pass Is Not Run Again, and Its Facts Go to Its Author**
+    *   In run 23 a calculation's preparation asked a table for a column it does not have. The step failed with a generic "did not produce the complete named results", the same plan ran again, the planner was given only that sentence and wrote the same request under new step names, and the same plan ran once more: four attempts and no answer. Another turn's answer was failed four times for a chart its answer step had already said it could not draw, because the calculation matched no rows.
+    *   Every failure now states, where it is made, whether the same inputs fail again (`repeats_on_retry`). The native calculation bridge, spreadsheet merge and inspection, document merge and reference inspection each classify every engine code they map; a provider condition, a time or memory limit, storage and an unexplained execution stay retryable. A marked failure is followed by the planner's revision at once, never by the same plan.
+    *   A step that asks its table for a column, sheet or named table the table does not hold fails with `source_request_mismatch` and keeps what it asked for and what the table holds. The planner's revision is shown both, and a revision that asks again for the same missing columns is refused. The same check runs at planning time when the selection's inspection already shows the table's header.
+    *   Attempts are compared by what failed (capability, code, the engine's code and what was refused), not by step name, so a revision that fails the same way is recognized.
+    *   A chart or diagram an answer step was told it owed and still did not show is listed in the reply's delivery notes and the answer is delivered; the attempt is not failed and nothing runs again for it.
+    *   A calculation author's statement that names no kind is answered once with what each kind is checked against; made again, it goes to the planner with its reason instead of a retry of the same plan.
+    *   (Ref: `functions_orchestration_failures.py`, `functions_orchestration_native_results.py`, `functions_orchestration_progress.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_schema.py`, `functions_orchestration_execution.py`, `test_orchestration_run23_failure_kinds.py`, `RUN23_FAILURE_KINDS_FIX.md`)
 
 ### **(v1.0.187)**
 

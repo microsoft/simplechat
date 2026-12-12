@@ -1,7 +1,7 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 1.0.161
+Version: 1.0.189
 Implemented in: 0.261.437; 0.261.446
 A finding given before goes back with a closer look; a rule its program states keeps a reviewed
 result; a rule stands only for an author with no program; a published figure keeps its value, in: 1.0.161
@@ -830,14 +830,20 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 logged = json.dumps(failures, default=str)
                 assert "row stacking" not in logged and "outer join" not in logged and "anti" not in logged
             elif mutation == "statement_unnamed":
-                # A statement that names nothing the server can check is returned once; the
-                # same statement again is the same finding, which ends the step.
+                # A statement that names nothing the server can check is returned once, with
+                # what a name of each kind is checked against; the same statement again stands
+                # (from 1.0.189). Its step ends not revisable, so the next attempt is the
+                # planner's, given the author's reason, and not the same plan again (run 23,
+                # TRE-14 t1 and t5).
                 assert result["status"] == "failed", result
                 assert len(calls) == 2
-                assert [item["statement_check"] for item in checked] == ["statement_names_nothing"] * 2
-                assert [item["statement_kind"] for item in checked] == ["not_named"] * 2
-                # The step ended on a finding its author is given, so a next attempt authors again.
-                assert result["failure"].get("calculation_revisable") is True
+                assert [item["statement_check"] for item in checked] == ["statement_names_nothing"]
+                assert [item["statement_kind"] for item in stated] == ["not_named"]
+                feedback = prompts[1]["rejection"]["feedback"]
+                assert feedback["statement_stands_when_made_again"] is True
+                assert set(feedback["what_each_kind_names"]) == {"operation", "dataset", "column", "limit", "rule"}
+                assert result["failure"]["calculation_cause"] == "calculation_program_invalid"
+                assert result["failure"].get("calculation_revisable") is not True
                 assert len(commits(runtime)) == initial_commits
             else:
                 # The program ran and its author then said no program can be written. The

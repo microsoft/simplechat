@@ -33,7 +33,7 @@ Two contracts live here:
     render through the very same card. Our own paging lives in a sibling ``ui_hints``
     field rather than inside the schema, which keeps the schema itself MCP-clean.
 
-Version: 1.0.179
+Version: 1.0.189
 Missing signed-in session reported as its own step failure in: 0.261.209
 Microsoft 365 step failures, with their sources, added in: 0.261.238
 Microsoft 365 approval stops carry their pending approval id in: 0.261.304
@@ -2395,6 +2395,86 @@ def validate_plan_document_source_kinds(
             )
 
 
+PREPARATION_COLUMNS_NOT_FOUND = 'preparation_columns_not_found'
+
+
+def preparation_columns_not_found(plan, header_of):
+    """Each dataset of a preparation step that asks for a column its known header does not hold.
+
+    ``header_of(dataset)`` is the dataset's complete header where the server knows it exactly,
+    or None. The columns asked for are the dataset's ``context_columns`` and its key profiles'
+    columns, compared as written. From 1.0.189: the same rule is read at planning time from the
+    selection's inspection and, in a plan revision, from what a failed preparation observed.
+    """
+    found = []
+    for step in (plan or {}).get('steps') or ():
+        arguments = step.get('arguments') if isinstance(step, dict) and isinstance(step.get('arguments'), dict) else {}
+        if (
+            not isinstance(step, dict) or not step.get('enabled', True)
+            or step.get('capability_id') != CAPABILITY_TABULAR_ANALYZE
+            or arguments.get('native_operation') != 'prepare'
+            or not isinstance(arguments.get('preparation_request'), dict)
+        ):
+            continue
+        for dataset in arguments['preparation_request'].get('datasets') or ():
+            if not isinstance(dataset, dict):
+                continue
+            header = header_of(dataset)
+            if not isinstance(header, (list, tuple)):
+                continue
+            asked = [
+                name for name in dataset.get('context_columns') or () if isinstance(name, str)
+            ] + [
+                name for profile in dataset.get('key_profiles') or () if isinstance(profile, dict)
+                for name in profile.get('columns') or () if isinstance(name, str)
+            ]
+            missing = [name for name in dict.fromkeys(asked) if name not in header]
+            if missing:
+                found.append({
+                    'step_id': step.get('step_id'), 'dataset': dataset.get('alias'),
+                    'document_id': dataset.get('document_id'),
+                    'columns_not_found': missing, 'columns_that_exist': list(header),
+                })
+    return found
+
+
+def preparation_columns_refusal(plan, found, *, rule=PREPARATION_COLUMNS_NOT_FOUND):
+    """The refusal of a plan whose preparation asks for columns a known header does not hold."""
+    steps = {step.get('step_id'): step for step in (plan or {}).get('steps') or () if isinstance(step, dict)}
+    return _step_contract_error(
+        'A preparation step asks a table for a column the table does not have. Use the table\'s '
+        'columns as they are named in columns_that_exist; keep the source and the calculation.',
+        steps.get(found[0]['step_id']) or {}, code='plan_arguments_invalid', rule=rule,
+        feedback={'datasets': found[:PLAN_FEEDBACK_MAX_STEPS]},
+        dataset_count=len(found), missing_column_count=sum(len(item['columns_not_found']) for item in found),
+    )
+
+
+def _inspected_header(inspections, dataset):
+    """A dataset's complete header from its source's inspection, or None when it is not known exactly.
+
+    The table on the dataset's sheet and header row, when there is one, and only when every name
+    is written as the calculation reader reads it. A range or named table is left to the run.
+    """
+    if dataset.get('cell_range') or dataset.get('table_id'):
+        return None
+    inspection = inspections.get(dataset.get('document_id')) or {}
+    if inspection.get('status') != 'inspected':
+        return None
+    tables = [
+        table for table in inspection.get('tables') or []
+        if isinstance(table, dict)
+        and table.get('header_row') == dataset.get('header_row', 1)
+        and (not dataset.get('sheet') or table.get('sheet') == dataset['sheet'])
+    ]
+    if len(tables) != 1 or not isinstance(tables[0].get('columns'), list):
+        return None
+    columns = tables[0]['columns']
+    if not all(isinstance(name, str) and name and display_header_name(name) == name for name in columns):
+        return None
+    return columns
+
+
 def validate_plan_native_source_schemas(plan, selected_sources):
     """Check known complete headers, never infer a schema from samples or another table.
 
@@ -2412,6 +2492,12 @@ def validate_plan_native_source_schemas(plan, selected_sources):
         source['document_id']: source.get('inspection') or {}
         for source in selected_sources or [] if isinstance(source, dict) and source.get('document_id')
     }
+    # A preparation's columns against the inspected header (from 1.0.189). Before, only a
+    # calculation's program was checked here, and a preparation that asked for a column the
+    # table does not have failed when it ran.
+    missing = preparation_columns_not_found(plan, lambda dataset: _inspected_header(inspections, dataset))
+    if missing:
+        raise preparation_columns_refusal(plan, missing)
     for step in plan.get('steps') or []:
         arguments = step.get('arguments') or {}
         if (
@@ -3801,16 +3887,15 @@ NEXT_STEP_THROUGH_NEW_REQUEST = 'new_request'
 # person can take it (``failed_reply_closing``; from 1.0.190). A step's failure is shown in the
 # step list as it happens, before the server decides whether another attempt follows by itself.
 # Run 23 saved "Retry delivers the answer as it stands." on 9 of 9 gap attempts the server then
-# followed itself, where the person had no Retry to select.
+# followed itself, where the person had no Retry to select. A chart or diagram the answer
+# does not show states no step of its own: the same plan does not make it (from 1.0.190,
+# after 1.0.189 delivered the answer with the note where its step finished).
 FAILURE_NEXT_STEPS = {
     'calculation_rule_undefined': {
         'through': NEXT_STEP_THROUGH_NEW_REQUEST, 'text': 'Say which rule to use and ask again.',
     },
     ANSWER_STATES_GAP_CODE: {
         'through': NEXT_STEP_THROUGH_RETRY, 'text': 'Retry delivers the answer as it stands.',
-    },
-    'visual_not_delivered': {
-        'through': NEXT_STEP_THROUGH_RETRY, 'text': 'Retry runs the steps that make it again.',
     },
 }
 
