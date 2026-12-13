@@ -15,7 +15,7 @@ from flask import Response, jsonify, make_response, request, session, stream_wit
 from action_credential_contracts import ActionCredentialError
 from agent_interaction_contracts import AgentInteractionRequired
 from functions_appinsights import log_event
-from functions_person_wait import close_person_wait_alerts
+from functions_person_wait_alerts import close_person_wait_alerts
 from functions_interaction_csrf import get_interaction_csrf_token as _csrf_token
 from functions_authentication import get_current_user_id, login_required, user_required
 from functions_action_credentials import (

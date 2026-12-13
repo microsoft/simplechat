@@ -16,9 +16,8 @@ from functions_action_recovery import check_chat_actions, read_recovery, report_
 from functions_authentication import get_current_user_id, login_required, user_required
 from functions_appinsights import log_event, workflow_log_context
 from functions_interaction_csrf import get_interaction_csrf_token as _csrf_token
-from functions_person_wait import (
-    alert_person_wait, close_person_wait_alerts, interaction_person_wait, waiting_frames,
-)
+from functions_person_wait import interaction_person_wait, waiting_frames
+from functions_person_wait_alerts import alert_person_wait, close_person_wait_alerts
 from functions_action_credentials import (
     authorize_conversation, authorize_request, credential_continuation, credential_services,
     pending_execution_ids, request_conversation, safe_request, submit_credentials,

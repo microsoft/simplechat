@@ -254,8 +254,9 @@ from functions_chat_retry import (
     order_retry_messages, retry_history_prefix, set_retry_attempt_state,
 )
 from functions_person_wait import (
-    alert_person_wait, interaction_person_wait, is_waiting_frame, waiting_frames,
+    interaction_person_wait, is_waiting_frame, waiting_frames,
 )
+from functions_person_wait_alerts import alert_person_wait
 from copy import deepcopy
 from azure.core import MatchConditions
 from functions_prompt_metadata import build_prompt_selection_metadata

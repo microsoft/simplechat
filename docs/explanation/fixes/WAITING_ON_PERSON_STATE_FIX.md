@@ -84,7 +84,8 @@ The classic chat page reads the three classic frames to show its forms, and does
 
 ### Files Modified
 
-- `application/single_app/functions_person_wait.py` (new): the typed wait, its builders and its alerts.
+- `application/single_app/functions_person_wait.py` (new): the typed wait and its builders. It holds no storage, so the chat retry owner, which reads it, keeps its imports clear of the application configuration.
+- `application/single_app/functions_person_wait_alerts.py` (new): the `waiting_on_you` alert, raised and removed.
 - `application/single_app/functions_chat_content_checks.py`: a frame carrying a valid wait is not withheld.
 - `application/single_app/route_backend_chats.py`: the waiting stream status, frames and outcome; the status route's waiting answer; `_person_wait_frames`; the turn's outputs in the continuation; `_current_turn_outputs` and the resumed reply.
 - `application/single_app/functions_chat_retry.py`: `waiting` on the attempt record, `waiting_of`, `finish_without_reply(waiting=)`, `end_wait`, `end_chat_turn_wait`.

@@ -30,6 +30,7 @@ from test_support.orchestration_revisions import AtomicMemoryContainer  # noqa: 
 sys.path.insert(0, str(APP_ROOT))
 
 person_wait = importlib.import_module("functions_person_wait")
+person_wait_alerts = importlib.import_module("functions_person_wait_alerts")
 checks = importlib.import_module("functions_chat_content_checks")
 retry = importlib.import_module("functions_chat_retry")
 
@@ -256,7 +257,7 @@ def test_the_alert_is_keyed_by_the_wait_and_removed_by_its_request():
         return 1
 
     waiting = _question_wait()
-    assert person_wait.alert_person_wait(USER, waiting, subject_name="Budget review",
+    assert person_wait_alerts.alert_person_wait(USER, waiting, subject_name="Budget review",
                                          link_url="/chats?conversationId=c", create=create) == {"id": "n1"}
     sent = created[0]
     assert sent["notification_type"] == "waiting_on_you"
@@ -265,23 +266,23 @@ def test_the_alert_is_keyed_by_the_wait_and_removed_by_its_request():
     # The same wait has the same key, so a second projection returns the first notice.
     assert person_wait.person_wait_key(dict(waiting)) == sent["idempotency_key"]
     assert person_wait.person_wait_key(_question_wait(request_id="input_2")) != sent["idempotency_key"]
-    assert person_wait.alert_person_wait(USER, {"kind": "user_input"}, create=create) is None
-    assert person_wait.alert_person_wait("", waiting, create=create) is None
+    assert person_wait_alerts.alert_person_wait(USER, {"kind": "user_input"}, create=create) is None
+    assert person_wait_alerts.alert_person_wait("", waiting, create=create) is None
     assert len(created) == 1
 
-    assert person_wait.close_person_wait_alerts(request_id="input_1", delete=delete) == 1
+    assert person_wait_alerts.close_person_wait_alerts(request_id="input_1", delete=delete) == 1
     assert deleted[-1]["metadata_filters"] == {"request_id": "input_1"}
     assert deleted[-1]["notification_types"] == ["waiting_on_you"]
-    person_wait.close_person_wait_alerts(subject_type="workflow_run", subject_id="run-1", delete=delete)
+    person_wait_alerts.close_person_wait_alerts(subject_type="workflow_run", subject_id="run-1", delete=delete)
     assert deleted[-1]["metadata_filters"] == {"subject_type": "workflow_run", "subject_id": "run-1"}
-    assert person_wait.close_person_wait_alerts(delete=delete) == 0
+    assert person_wait_alerts.close_person_wait_alerts(delete=delete) == 0
 
     def broken(**kwargs):
         raise RuntimeError("storage down")
 
     # An alert never stops the work that raised it.
-    assert person_wait.alert_person_wait(USER, waiting, create=broken) is None
-    assert person_wait.close_person_wait_alerts(request_id="input_1", delete=broken) == 0
+    assert person_wait_alerts.alert_person_wait(USER, waiting, create=broken) is None
+    assert person_wait_alerts.close_person_wait_alerts(request_id="input_1", delete=broken) == 0
     print("Test passed!")
 
 

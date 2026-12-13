@@ -28,7 +28,7 @@ In a shared conversation the person who started it plans in a hidden backing con
 with the shared conversation's id; the question and each final answer are mirrored into the
 shared thread for every participant (0.261.270).
 
-Version: 1.0.145
+Version: 1.0.189
 Referenced failed-turn source continuation added in: 0.261.437
 The planner decides about a gap a held answer states, while the answer step waits, in: 1.0.145
 """
@@ -243,7 +243,7 @@ from functions_gap_loop import (
     gap_decision, gap_round_facts,
 )
 from functions_orchestration_turn_ledger import (
-    ledger_of, open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
+    FINDING_ASKED_AGAIN, ledger_of, open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
 )
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION,
@@ -2767,6 +2767,16 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             'plan', 'planner', 'observation', run_id=run_id, code=ATTEMPT_OUTCOME_OBSERVATION,
             count=successor.failed_step_count(), attempt=record.get('attempt_index') or 1,
         )
+        # Each failed step's failure is a finding its plan's author is given now (from 1.0.189),
+        # so the turn's summary no longer counts it as a failure nobody was told of.
+        for row in steps or ():
+            failure = row.get('failure') if isinstance(row, dict) and isinstance(row.get('failure'), dict) else {}
+            if row.get('status') == 'failed' and failure.get('code') not in (None, 'dependency_unavailable'):
+                turn_ledger.append(
+                    'step', 'planner', 'finding', run_id=run_id, step_id=row.get('step_id'),
+                    capability_id=row.get('capability_id'), code=failure['code'], outcome=FINDING_ASKED_AGAIN,
+                    detail=isinstance(row.get('observation'), dict),
+                )
         outcome = build_plan_edit_outcome(
             record, {'action': 'revise'}, user_id, settings, phase_seconds=_inputs_started(phases),
             identity=_request_identity(user_id, seeded_agent=(record.get('seeds') or {}).get('agent')),

@@ -14,15 +14,13 @@ module owns is the one record every reader reports for them:
 refused, never guessed. The record carries no text the model or the agent wrote, so the chat
 content check can let it through by rule while it still holds back reply text.
 
-The alert raised when a wait starts (``waiting_on_you``) is keyed by the wait, so it is created
-once however many times the wait is read, and it is removed when the wait ends.
+The alert raised when a wait starts (``waiting_on_you``) is written by
+``functions_person_wait_alerts``; this module holds no storage, so the chat retry owner can read
+the record without reaching the application's configuration.
 """
 
 from datetime import datetime, timezone
 import hashlib
-import logging
-
-from functions_appinsights import log_event
 
 
 # Every kind of wait only the person can end, and what they can do about each.
@@ -76,17 +74,6 @@ WORKFLOW_STATE_KINDS = {
 }
 
 WAITING_NOTIFICATION_TYPE = 'waiting_on_you'
-
-_ALERT_TITLES = {
-    'user_input': 'An agent is waiting for your answer',
-    'action_credentials': 'An action is waiting for your credentials',
-    'action_recovery': 'A chat is waiting for you to review its actions',
-    'approval': 'A workflow is waiting for your approval',
-    'recovery_decision': 'A workflow task failed and needs your decision',
-    'sign_in': 'A workflow is waiting for you to sign in again',
-    'output_review': 'A workflow output is waiting for your review',
-    'paused': 'A workflow is paused until you resume it',
-}
 
 _ID_MAX_LENGTH = 256
 
@@ -228,68 +215,3 @@ def workflow_person_wait(state, *, run_id, gate=None):
         request_id=gate.get('id'), choices=choices,
         since=gate.get('opened_at') or gate.get('created_at'), expires_at=gate.get('expires_at'),
     )
-
-
-def alert_person_wait(user_id, waiting, *, subject_name='', link_url='', create=None):
-    """Raise one ``waiting_on_you`` notification for a wait. Never raises; returns the notice or None."""
-    if not user_id or not is_person_wait(waiting):
-        return None
-    key = person_wait_key(waiting)
-    try:
-        if create is None:
-            from functions_notifications import create_notification as create
-        name = str(subject_name or '').strip()[:200]
-        return create(
-            user_id=user_id,
-            notification_type=WAITING_NOTIFICATION_TYPE,
-            title=_ALERT_TITLES[waiting['kind']],
-            message=name or 'Open it to continue.',
-            link_url=link_url,
-            link_context={'workspace_type': 'personal'},
-            metadata={
-                'person_wait_key': key,
-                'person_wait_kind': waiting['kind'],
-                'subject_type': waiting['subject']['type'],
-                'subject_id': waiting['subject']['id'],
-                'request_id': waiting.get('request_id'),
-            },
-            idempotency_key=key,
-        )
-    except Exception as error:
-        log_event(
-            '[PERSON_WAIT] The waiting alert was not created.',
-            extra={'person_wait_kind': waiting['kind'], 'error_type': type(error).__name__},
-            level=logging.WARNING,
-        )
-        return None
-
-
-def close_person_wait_alerts(*, subject_type=None, subject_id=None, request_id=None, delete=None):
-    """Remove the alerts of waits that ended: one request's, or every wait of one subject.
-
-    Never raises; returns the count removed.
-    """
-    filters = {}
-    if subject_type is not None or subject_id is not None:
-        if subject_type not in PERSON_WAIT_SUBJECT_TYPES or not _identifier(subject_id):
-            return 0
-        filters.update(subject_type=subject_type, subject_id=_identifier(subject_id))
-    if request_id is not None:
-        if not _identifier(request_id):
-            return 0
-        filters['request_id'] = _identifier(request_id)
-    if not filters:
-        return 0
-    try:
-        if delete is None:
-            from functions_notifications import delete_notifications_by_metadata as delete
-        return delete(
-            metadata_filters=filters, notification_types=[WAITING_NOTIFICATION_TYPE], safe_errors=True,
-        )
-    except Exception as error:
-        log_event(
-            '[PERSON_WAIT] A waiting alert was not removed.',
-            extra={'subject_type': subject_type, 'error_type': type(error).__name__},
-            level=logging.WARNING,
-        )
-        return 0

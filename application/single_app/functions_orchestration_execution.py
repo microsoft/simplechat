@@ -1,7 +1,7 @@
 # functions_orchestration_execution.py
 """Headless preparation and guarded publication for saved orchestration attempts.
 
-Version: 1.0.147
+Version: 1.0.189
 Implemented in: 0.261.127
 What an answer's check waited for is settled against the files the run produced in: 1.0.147
 Shared conversation answers mirrored into the shared thread in: 0.261.270
@@ -134,8 +134,8 @@ from functions_orchestration_context import (
     validate_conversation_snapshot,
 )
 from functions_orchestration_deliverables import (
-    UNREAD_GATHER_MESSAGE, delivery_notes, gathered_charts, generated_image_assets, project_generated_images,
-    show_gathered_charts, unread_gather_steps, visual_delivery,
+    UNREAD_GATHER_MESSAGE, VISUAL_REASONS_OF_A_FINISHED_ANSWER, delivery_notes, gathered_charts,
+    generated_image_assets, project_generated_images, show_gathered_charts, unread_gather_steps, visual_delivery,
 )
 from functions_orchestration_events import (
     build_content_event,
@@ -1463,7 +1463,8 @@ class HarnessExecution:
     def _progress(self, event):
         if type(event) is dict and event.get("type") in {"action_credentials_required", "user_input_required"}:
             from functions_orchestration_events import serialize_sse
-            from functions_person_wait import alert_person_wait, interaction_person_wait
+            from functions_person_wait import interaction_person_wait
+            from functions_person_wait_alerts import alert_person_wait
 
             # The frame carries the run's typed wait, so the content check lets it through, and
             # the person is told once, under the reply-complete notice's rule (from 1.0.194).
@@ -1990,9 +1991,22 @@ class HarnessExecution:
             )
             if error is None and status not in {"waiting", "cancelled"} else ([], [])
         )
-        if status == "completed" and any(state["state"] == "not_delivered" for state in visual_states):
+        missing_visuals = [state for state in visual_states if state["state"] == "not_delivered"]
+        if status == "completed" and any(
+            state.get("reason") not in VISUAL_REASONS_OF_A_FINISHED_ANSWER for state in missing_visuals
+        ):
             status = "failed"
             failures.append(build_failure("visual_not_delivered"))
+        elif status == "completed" and missing_visuals:
+            # The answer step finished and was told in place what it owed; the answer is
+            # delivered with the app's note of what it does not show, and nothing runs again
+            # (from 1.0.189). Before, the attempt failed and the same plan ran until the round
+            # limit (run 23, NASA-09 t3: four attempts, 930 seconds).
+            self._record_visuals_delivered_with_note(missing_visuals)
+        # The reason decides the outcome here; the saved and published states keep their shape.
+        visual_states = [
+            {name: value for name, value in state.items() if name != "reason"} for state in visual_states
+        ]
         outcome = status if status in {"waiting", "cancelled", "completed"} else (
             "partial" if ready or prepared or result.get("outcome") == "partial" else "failed"
         )
@@ -2597,6 +2611,30 @@ class HarnessExecution:
         finally:
             self.close()
             self._execution_lock.release()
+
+    def _record_visuals_delivered_with_note(self, states):
+        """A chart or diagram a finished answer step did not show, delivered with the note (1.0.189).
+
+        One WARNING record and one turn-ledger observation per attempt, with the deliverable
+        count and the closed reasons; the note itself is the reply's ``delivery_notes``.
+        """
+        reasons = sorted({state.get("reason") for state in states if isinstance(state.get("reason"), str)})
+        log_event(
+            "[ORCHESTRATION_EXECUTOR] A requested visual was delivered as a note.",
+            level=logging.WARNING,
+            extra={
+                **workflow_log_context(
+                    run_id=self.record.get("id"), conversation_id=self.record.get("conversation_id"),
+                    turn_id=self.record.get("turn_id"),
+                ),
+                "stage": "visual_delivery", "visual_count": len(states), "visual_reasons": ",".join(reasons),
+            },
+        )
+        if self._turn_ledger is not None:
+            self._turn_ledger.append(
+                "attempt", "server", "observation", run_id=self.record.get("id"),
+                code="visual_not_delivered", outcome="delivered_with_note", count=len(states),
+            )
 
     def _open_turn_ledger(self):
         """The ledger of the turn this attempt belongs to. It is saved only while its setting is on."""
