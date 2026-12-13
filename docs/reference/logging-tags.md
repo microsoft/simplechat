@@ -10,7 +10,7 @@ A record's message is a fixed string; every variable value goes in `extra`, wher
 
 - An `extra` key ending in `_id` (`user_id`, `conversation_id`, `agent_id`, `workflow_id`, `run_id`, `document_id`, `group_id`) leaves as its length and `sc_<key>_hash`, the full SHA-256 of the value.
 - A name, an email or any other string leaves as its length only. Plugin, action, operation, agent, workflow and file names count as names.
-- In text that does leave (the message, kept-text keys such as `error` and `reason`, exception text, direct `logging` calls), a GUID becomes `id:<first 12 hex of its SHA-256>` and an email address becomes `[email]`. Service references (`correlation_id`, `job_id`, `provider_request_id`, `http_attempt_id`, `diagnostic_run_id`) keep their GUIDs.
+- In text that does leave (the message, kept-text keys such as `error` and `reason`, direct `logging` calls, and the message and stack of any exception a record carries, causes included), an id becomes `id:<first 12 hex of its SHA-256>` and an email address becomes `[email]`. An id is a run of hex digits and dashes, not part of a longer word, with at least 8 hex digits including a digit and a letter: a GUID with dashes, without them, or cut short. Dates, timestamps, counts and words stay as written. Service references (`correlation_id`, `job_id`, `provider_request_id`, `http_attempt_id`, `diagnostic_run_id`) keep their ids.
 - `[debug]` rows keep their values.
 
 To find the records for one identifier without logging it:

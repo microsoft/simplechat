@@ -10,6 +10,10 @@ an id or an email in a message, in a kept-text value or in exception text is rep
 ``*_id`` key in ``extra`` leaves as ``sc_<key>_hash`` (the full SHA-256 the support export and
 the run queries match on), a record logged directly through ``logging`` gets the same
 treatment from the export handler's filter, and only ``[debug]`` traces keep their values.
+
+Also from 1.0.196: one rule recognises an id however it is written (with dashes, without, or
+cut short), and an exception a record carries reaches the exporter with its text, and its
+causes' text, cleaned by the same rule.
 """
 
 import hashlib
@@ -17,6 +21,7 @@ import logging
 import re
 import sys
 import time
+import traceback
 from pathlib import Path
 
 import pytest
@@ -29,7 +34,7 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 import functions_appinsights as telemetry  # noqa: E402
 
 # Synthetic values only: never a real identifier.
-USER_ID = "00000000-1111-4222-8333-444444444444"
+USER_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 CONVERSATION_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
 AGENT_ID = "12345678-9abc-4def-8123-456789abcdef"
 EMAIL = "someone.example@example.com"
@@ -202,6 +207,81 @@ def test_records_built_by_log_event_pass_the_filter_unchanged():
         record.sc_message = f"[debug] {USER_ID}"
         assert scrub.filter(record) is True
         assert record.msg == message and record.sc_message == f"[debug] {USER_ID}"
+
+
+DASHLESS_ID = USER_ID.replace("-", "")
+
+
+@pytest.mark.parametrize("text, expected", [
+    (f"user {DASHLESS_ID}", f"user {_token(DASHLESS_ID)}"),
+    (f"document {USER_ID[:13]}", f"document {_token(USER_ID[:13])}"),
+    (f"run {USER_ID[:8]} failed", f"run {_token(USER_ID[:8])} failed"),
+    (f"agent_{DASHLESS_ID}", f"agent_{_token(DASHLESS_ID)}"),
+    (f"conversation-{USER_ID}.", f"conversation-{_token(USER_ID)}."),
+    ("on 2026-12-12 after 1734000000000 ms and 12345678 rows", "on 2026-12-12 after 1734000000000 ms and 12345678 rows"),
+    ("version 1.0.196, words decade and cafe", "version 1.0.196, words decade and cafe"),
+    (f"already {_token(USER_ID)}", f"already {_token(USER_ID)}"),
+])
+def test_one_rule_covers_an_id_however_it_is_written(text, expected):
+    """With dashes, without, or cut short; plain numbers, dates and words stay as written."""
+    assert telemetry.scrub_identifiers(text) == expected
+
+
+def _raise_chained():
+    try:
+        raise KeyError(f"missing partition {DASHLESS_ID}")
+    except KeyError as cause:
+        raise RuntimeError(f"lookup failed for {USER_ID} ({EMAIL})") from cause
+
+
+def test_exception_text_and_its_causes_are_cleaned_for_the_exporter():
+    """The exception a record carries reaches the exporter cleaned; others see the original."""
+    logger = logging.getLogger("test.telemetry.identifier_privacy.exceptions")
+    logger.propagate = False
+    logger.setLevel(logging.INFO)
+    export_handler = _export_handler_class()()
+    export_handler.seen = []
+    console_handler = _export_handler_class()()
+    console_handler.seen = []
+    console_handler.__class__.__module__ = "logging"
+    logger.addHandler(export_handler)
+    logger.addHandler(console_handler)
+    try:
+        telemetry.attach_identifier_scrub_filter(logger)
+        try:
+            _raise_chained()
+        except RuntimeError:
+            logger.exception(telemetry.LOGGER_EVENT_MESSAGE)
+            original = sys.exc_info()[1]
+        [exported], [console] = export_handler.seen, console_handler.seen
+        exc_type, exc_value, exc_traceback = exported.exc_info
+        assert exc_type.__name__ == "RuntimeError" and exc_type.__module__ == "builtins"
+        assert str(exc_value) == f"lookup failed for {_token(USER_ID)} ([email])"
+        # str(KeyError) quotes its message; the cleaned copy keeps that text, scrubbed.
+        assert str(exc_value.__cause__) == f"'missing partition {_token(DASHLESS_ID)}'"
+        assert exc_traceback is original.__traceback__
+        stack = "".join(traceback.format_exception(*exported.exc_info))
+        assert USER_ID not in stack and DASHLESS_ID not in stack and EMAIL not in stack
+        assert "_raise_chained" in stack
+        # The original exception and the record other handlers get are untouched.
+        assert console.exc_info[1] is original and USER_ID in str(original)
+    finally:
+        logger.removeHandler(export_handler)
+        logger.removeHandler(console_handler)
+
+
+def test_log_event_exception_records_are_cleaned_by_the_filter():
+    """exceptionTraceback=True records are built by log_event; their exception is still cleaned."""
+    try:
+        _raise_chained()
+    except RuntimeError:
+        record = logging.LogRecord(
+            "x", logging.ERROR, __file__, 1, telemetry.LOGGER_EVENT_MESSAGE, None, sys.exc_info(),
+        )
+    replacement = telemetry.IdentifierScrubFilter().filter(record)
+    assert isinstance(replacement, logging.LogRecord) and replacement is not record
+    assert str(replacement.exc_info[1]) == f"lookup failed for {_token(USER_ID)} ([email])"
+    assert USER_ID in str(record.exc_info[1])
 
 
 @pytest.mark.parametrize("text, expected", [

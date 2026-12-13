@@ -1,5 +1,6 @@
 # functions_appinsights.py
 
+import copy
 import hashlib
 import logging
 import os
@@ -81,12 +82,16 @@ AUTHORIZATION_VALUE_RE = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+
 LOG_CONTROL_CHAR_RE = re.compile(r"[\r\n\t]+")
 # Identifier privacy (from 1.0.196). Every identifier this application issues or receives is a
 # GUID or contains one: Entra object ids and conversation, message, agent, document, group,
-# workflow and run ids. Text that leaves for Application Insights shows each GUID as
-# ``id:<first 12 hex of its SHA-256>``, a prefix of the ``sc_<key>_hash`` an ``extra`` id key
-# gets, so a record can still be found from an id; an email address leaves as ``[email]``.
-IDENTIFIER_GUID_RE = re.compile(
-    r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])"
-)
+# workflow and run ids. In text that leaves for Application Insights, an identifier-shaped run
+# shows as ``id:<first 12 hex of its SHA-256>``, a prefix of the ``sc_<key>_hash`` an ``extra``
+# id key gets, so a record can still be found from an id; an email address leaves as ``[email]``.
+#
+# One rule covers a GUID however it is written (with dashes, without, or cut short): a run of
+# hex digits and dashes, not part of a longer word, holding at least
+# ``IDENTIFIER_MIN_HEX_DIGITS`` hex digits with both a digit and a letter among them. Plain
+# numbers (counts, timestamps) and plain words have no letter or no digit and stay as written.
+IDENTIFIER_HEX_RUN_RE = re.compile(r"[0-9A-Fa-f-]+")
+IDENTIFIER_MIN_HEX_DIGITS = 8
 # An email is found from its "@": the domain run is one character class, the local part is
 # read backwards by hand, and the runs of separate addresses never overlap, so scanning stays
 # linear on any input (a pattern that starts with the local part is quadratic on long runs).
@@ -101,10 +106,12 @@ REDACTED_EMAIL_VALUE = "[email]"
 # as ``sc_<key>_hash``. Values longer than this are not identifiers and are not hashed.
 IDENTIFIER_HASH_MAX_LENGTH = 128
 IDENTIFIER_KEY_RE = re.compile(r"(?i)[a-z][a-z0-9_]{0,76}_id")
-# Kept-text keys holding a service's own correlation id (a support ticket quotes it as issued),
-# not a person's or a record's; their GUIDs are not replaced. Emails still are.
+# Kept-text keys holding a reference a service or this application issued (a correlation id a
+# support ticket quotes as issued, an endpoint fingerprint), not a person's or a record's; their
+# ids are not replaced. Emails still are.
 SERVICE_CORRELATION_TEXT_KEYS = frozenset({
-    "correlationid", "diagnosticrunid", "httpattemptid", "jobid", "providerrequestid",
+    "correlationid", "diagnosticrunid", "endpointfingerprint", "httpattemptid", "jobid",
+    "providerrequestid",
 })
 LOG_RECORD_RESERVED_ATTRS = {
     "args",
@@ -307,10 +314,6 @@ def identifier_hash(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8", errors="replace")).hexdigest()
 
 
-def _identifier_token(match) -> str:
-    return f"{IDENTIFIER_TOKEN_PREFIX}{identifier_hash(match.group(0))[:IDENTIFIER_TOKEN_LENGTH]}"
-
-
 def _email_domain_length(run: str) -> int:
     """The length of the address's domain at the start of ``run``, or 0 when it is not one.
 
@@ -353,12 +356,92 @@ def _scrub_emails(text: str) -> str:
     return "".join(pieces)
 
 
+def _is_word_character(character: str) -> bool:
+    return character.isalnum()
+
+
+def _scrub_identifier_runs(text: str) -> str:
+    pieces = []
+    written = 0
+    for match in IDENTIFIER_HEX_RUN_RE.finditer(text):
+        run = match.group(0)
+        start = match.start() + (len(run) - len(run.lstrip("-")))
+        end = match.end() - (len(run) - len(run.rstrip("-")))
+        if end - start < IDENTIFIER_MIN_HEX_DIGITS:
+            continue
+        if start > 0 and _is_word_character(text[start - 1]):
+            continue
+        if end < len(text) and _is_word_character(text[end]):
+            continue
+        # A token this scrub wrote (``id:`` and 12 hex) is not an identifier again.
+        if text[max(0, start - len(IDENTIFIER_TOKEN_PREFIX)):start] == IDENTIFIER_TOKEN_PREFIX:
+            continue
+        value = text[start:end]
+        digits = sum(character.isdigit() for character in value)
+        letters = sum(character.isalpha() for character in value)
+        if digits + letters < IDENTIFIER_MIN_HEX_DIGITS or not digits or not letters:
+            continue
+        pieces.append(text[written:start])
+        pieces.append(f"{IDENTIFIER_TOKEN_PREFIX}{identifier_hash(value)[:IDENTIFIER_TOKEN_LENGTH]}")
+        written = end
+    if not pieces:
+        return text
+    pieces.append(text[written:])
+    return "".join(pieces)
+
+
 def scrub_identifiers(text: Any, *, keep_guids: bool = False) -> str:
-    """Replace GUIDs with their hash token and email addresses with ``[email]``."""
+    """Replace identifier-shaped runs with their hash token and emails with ``[email]``.
+
+    ``keep_guids`` keeps identifiers (for a service's own correlation reference); email
+    addresses are replaced either way.
+    """
     text = _scrub_emails(str(text))
     if not keep_guids:
-        text = IDENTIFIER_GUID_RE.sub(_identifier_token, text)
+        text = _scrub_identifier_runs(text)
     return text
+
+
+_CLEANED_EXCEPTION_CLASSES: Dict[type, type] = {}
+_CLEANED_EXCEPTION_CHAIN_LIMIT = 16
+
+
+def _cleaned_exception_class(exception_type: type) -> type:
+    """A stand-in class with the original's name, so telemetry still shows the exception type."""
+    cleaned = _CLEANED_EXCEPTION_CLASSES.get(exception_type)
+    if cleaned is None:
+        cleaned = type(exception_type.__name__, (Exception,), {
+            "__module__": exception_type.__module__,
+            "__qualname__": exception_type.__qualname__,
+            "__str__": lambda self: str(self.args[0]) if self.args else "",
+        })
+        _CLEANED_EXCEPTION_CLASSES[exception_type] = cleaned
+    return cleaned
+
+
+def clean_exception(exception: Optional[BaseException], _seen=None) -> Optional[BaseException]:
+    """A copy of ``exception`` and its causes whose text has had ``scrub_identifiers`` applied.
+
+    Keeps each exception's type name, module and traceback; only the text changes. The
+    original exception is not modified.
+    """
+    if exception is None:
+        return None
+    seen = _seen if _seen is not None else {}
+    if id(exception) in seen:
+        return seen[id(exception)]
+    try:
+        text = str(exception)
+    except Exception:
+        text = ""
+    cleaned = _cleaned_exception_class(type(exception))(scrub_identifiers(text))
+    cleaned.__traceback__ = exception.__traceback__
+    seen[id(exception)] = cleaned
+    if len(seen) < _CLEANED_EXCEPTION_CHAIN_LIMIT:
+        cleaned.__cause__ = clean_exception(exception.__cause__, seen)
+        cleaned.__context__ = clean_exception(exception.__context__, seen)
+    cleaned.__suppress_context__ = exception.__suppress_context__
+    return cleaned
 
 
 def _diagnostic_hashes(extra):
@@ -1070,25 +1153,35 @@ _EXPORT_HANDLER_MODULE_PREFIXES = ("opentelemetry", "azure.monitor")
 
 
 class IdentifierScrubFilter(logging.Filter):
-    """Apply ``scrub_identifiers`` to a record that did not come through ``log_event``.
+    """Send the Application Insights exporter a copy of each record with its text scrubbed.
 
     Direct ``logging`` calls, and third-party loggers when global logging is on, reach the
-    Application Insights exporter with their text as written. The record is rendered once and
-    its arguments dropped, so the handler sends the scrubbed text. Never rejects a record.
+    exporter with their text as written: such a record is rendered once, scrubbed, and sent
+    without its arguments. Any record that carries an exception, ``log_event``'s included,
+    is sent with ``clean_exception`` of it, so the exception's text (the telemetry message and
+    the last line of its stack) follows the same rule. The handler gets a copy; other
+    handlers see the original. Never rejects a record.
     """
 
-    def filter(self, record: logging.LogRecord) -> bool:
+    def filter(self, record: logging.LogRecord):
         try:
-            if record.msg in _SELF_BUILT_RECORD_MESSAGES:
-                return True
-            rendered = record.getMessage()
-            scrubbed = scrub_identifiers(rendered)
-            if scrubbed != rendered or record.args:
-                record.msg = scrubbed
-                record.args = None
+            replacement = None
+            if record.msg not in _SELF_BUILT_RECORD_MESSAGES:
+                rendered = record.getMessage()
+                scrubbed = scrub_identifiers(rendered)
+                if scrubbed != rendered or record.args:
+                    replacement = copy.copy(record)
+                    replacement.msg = scrubbed
+                    replacement.args = None
+            exc_info = record.exc_info
+            if isinstance(exc_info, tuple) and len(exc_info) == 3 and exc_info[1] is not None:
+                cleaned = clean_exception(exc_info[1])
+                replacement = replacement or copy.copy(record)
+                replacement.exc_info = (type(cleaned), cleaned, exc_info[2])
+                replacement.exc_text = None
+            return replacement or True
         except Exception:
-            pass  # A record that cannot be rendered is left to the handler as it was.
-        return True
+            return True  # A record that cannot be rendered is left to the handler as it was.
 
 
 def attach_identifier_scrub_filter(logger: Optional[logging.Logger] = None) -> int:

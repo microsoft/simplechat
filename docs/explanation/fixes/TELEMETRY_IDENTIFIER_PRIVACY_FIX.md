@@ -32,22 +32,28 @@ A record's message is a fixed string. Every variable value goes in `extra`, wher
 |---|---|
 | `extra` key ending in `_id` (`user_id`, `agent_id`, `workflow_id`, `run_id`, `document_id`, `group_id`, `message_id`...) | Its length and `sc_<key>_hash`, the full SHA-256 of the value |
 | `extra` name, email or any other string | Its length only |
-| An id (GUID) in text that leaves: the message, a kept-text value, exception text, a direct logger call | `id:<first 12 hex of its SHA-256>` |
+| An id in text that leaves (the message, a kept-text value, a direct logger call, an exception's text and its causes' text), written with dashes, without them, or cut short | `id:<first 12 hex of its SHA-256>` |
 | An email address in text that leaves | `[email]` |
 | `[debug]` rows | Unchanged: an administrator turns debug logging on deliberately, for a limited time, to see the values |
 
 Every identifier this application issues or receives is a GUID or contains one: Entra object ids and conversation, message, agent, document, group, workflow and run ids. The token is a prefix of the same hash the `_hash` fields carry, so a record found by token joins the records found by hash.
 
+One rule recognizes an id however it is written: **a run of hex digits and dashes, not part of a longer word, with at least 8 hex digits, including both a digit and a letter.** That covers a GUID with dashes, the same GUID without them (32 hex), and a GUID cut short (the first 8 or 13 characters). It needs no list of formats. A run with no letter is a number, a date or a timestamp (`2026-12-12`, `1734000000000`), and a run with no digit is a word (`decade`, `cafe`); both stay as written. A run glued to a letter (`x0a1b...`) is part of a word and stays too; an id after `_`, `-` or `:` is recognized. A token this scrub already wrote is not scrubbed again. The token hashes the text as written, so `sc_<key>_hash` of the same value starts with it.
+
+The rule ignores one id in about three million: a GUID made only of decimal digits (no `a` to `f` anywhere in its 32 hex digits). Matching runs without a letter would replace every date and long number in the logs.
+
 Plugin, action, operation, agent, workflow, template and file names are treated as names: admin-defined and user-written ones cannot be told apart at the call site. A record logs the id (hashed) and the type instead.
 
 ### Logger changes (`functions_appinsights.py`)
 
-- `identifier_hash()` and `scrub_identifiers()`: the hash every `_hash` field uses, and the GUID and email replacement.
+- `identifier_hash()` and `scrub_identifiers()`: the hash every `_hash` field uses, and the id and email replacement. Runs are found with one character class (`[0-9A-Fa-f-]+`) and checked by hand, so the scan is linear.
+- `clean_exception()`: a copy of an exception and its causes (`__cause__`, `__context__`, up to 16 deep, cycles followed once) whose text has had `scrub_identifiers` applied. Each copy keeps the original's class name, module and traceback, so Application Insights still shows the exception type, the stack frames and the chain; only the text changes. The original exception is not modified.
 - Email addresses are found from their `@`: the domain is one character class and the local part is read backwards by hand, so the scrub is linear on any input. A pattern that starts with the local part is quadratic on a long run of local-part characters with no `@` (CodeQL `py/polynomial-redos` on the first PR analysis). Over 300,000 random inputs it matches exactly what that pattern matched.
 - `_diagnostic_hashes()`: every `extra` key matching `*_id` with a string value of 1 to 128 characters now also leaves as `sc_<key>_hash`. Credential-named keys are never hashed. The request's own user and conversation still win over a caller's value.
 - `_build_logger_extra(..., scrub=True)`: applies `scrub_identifiers` to `sc_message` and to kept-text values. Only `_emit_appinsights_debug_trace` passes `scrub=False`.
-- Kept-text keys that hold a service's own correlation reference (`correlation_id`, `diagnostic_run_id`, `http_attempt_id`, `job_id`, `provider_request_id`) keep their GUIDs, so a support ticket can quote them. Emails in them are still replaced. `correlation_id` was added to the kept-text keys so the custom model endpoint reference shown to users stays readable.
+- Kept-text keys that hold a service's own correlation reference (`correlation_id`, `diagnostic_run_id`, `http_attempt_id`, `job_id`, `provider_request_id`) keep their ids, so a support ticket can quote them; so does `endpoint_fingerprint`, the application's own short hash of a model endpoint. Emails in them are still replaced. `correlation_id` was added to the kept-text keys so the custom model endpoint reference shown to users stays readable.
 - `activity_type` and `message_type` join the application code keys, so the activity records keep the code their message text used to name.
+- `IdentifierScrubFilter` now also cleans exceptions: any record that carries one, including `log_event` records with `exceptionTraceback=True`, reaches the exporter with `clean_exception` of it, so the exception message and the last line of its stack follow the same rule. The filter returns a cleaned copy of the record (Python 3.12 filters can replace a record), so console and other handlers still see the original.
 - `IdentifierScrubFilter` and `attach_identifier_scrub_filter()`: `setup_appinsights_logging` adds the filter to the OpenTelemetry export handler `configure_azure_monitor` attaches to the root logger. A record that did not come through `log_event` (a direct call, or a third-party logger when global logging is on) is rendered once, scrubbed, and sent without its arguments. Records `log_event` built pass through unchanged.
 
 ### Call sites
@@ -82,7 +88,7 @@ The other 488 built messages in 95 modules (mostly exception text and counts) ar
 ### Who reads these records
 
 - **Support export** (admin) selects telemetry by `sc_user_id_hash` and `sc_conversation_id_hash`. Selection is unchanged. Exported message text now shows fixed wording and `id:` tokens instead of ids and names.
-- **Saved queries** that searched message text for a raw id, or matched old wording such as `Workflow created: ... by user ...`, stop matching. Filter on the hash field instead:
+- **Saved queries** stop matching if they searched message text, exception messages or stacks for a raw id (with dashes, without, or cut short), or matched old wording such as `Workflow created: ... by user ...`. Filter on the hash field instead:
 
 ```kusto
 let agentHash = hash_sha256("<agent id>");
@@ -107,7 +113,8 @@ traces
 ### Tests
 
 - `test_log_event_identifier_privacy.py`: a GUID and an email in a message, a kept-text value and exception text leave as tokens; every `*_id` key leaves as its full hash; the request identity wins; service references keep their GUIDs; debug traces keep their values; a direct logger call is scrubbed by the export handler filter; records `log_event` built pass the filter unchanged.
-- `test_log_event_identifier_privacy.py` also checks email edge cases (trailing full stop, a hyphen after the last label, no dot, an empty label) and that five crafted 200,000-character inputs each scrub in under a second.
+- `test_log_event_identifier_privacy.py` checks one rule over ids written every way: with dashes, without, the first 8 or 13 characters, after `_` and `-`, and a token already written. Dates, timestamps, counts, versions and plain words stay as written. A chained exception logged through `logger.exception` reaches the exporter with its type, module, traceback and frames kept, and its text and its cause's text scrubbed. A `log_event` exception record gets a cleaned copy while the original stays intact.
+- It also checks email edge cases (trailing full stop, a hyphen after the last label, no dot, an empty label) and that five crafted 200,000-character inputs each scrub in under a second.
 - `test_log_event_fixed_messages.py`: scans every module under `application/single_app`. A non-debug `log_event` message must be a literal, a constant name, or an f-string made only of constant names; no module may add a direct logger call; no direct logger call may pass `extra=`. Built messages and direct calls that predate the rule are held per module.
 - Each converted module imports and resolves `log_event` and `logging` in the test environment.
 - Full local functional run, one process per file: every failure was rerun alone. The files that still fail need the V2 UI packages (`npm ci` in `application/v2_ui`), the `redis_entraid` module, or are `test_appinsights_streaming_context.py`, which loads no application module (Flask and OpenTelemetry only). None touches the changed code.
@@ -124,5 +131,5 @@ traces
 
 ### Known limits
 
-- An identifier that is not GUID-shaped and sits in text that leaves (a 32-character hex id, a truncated GUID) is not recognized by the scrub. The source test keeps new records from putting values in message text.
-- The `exc_info` of an exception record (`exceptionTraceback=True`) is exported as the exception's own message, which the filter cannot rewrite without changing the exception object.
+- A GUID with no letter `a` to `f` in it (about one in three million) is read as a number and stays as written.
+- An exception's copy is a plain `Exception` subclass with the original's name, module and text. Extra attributes of the original, such as an HTTP status on an Azure SDK error, are not sent, and the sub-exceptions of an `ExceptionGroup` are not listed.
