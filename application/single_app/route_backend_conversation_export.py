@@ -1267,7 +1267,7 @@ def generate_conversation_summary(
             else:
                 debug_print(f"Summary was generated but not persisted for conversation {conversation_id}")
                 log_event(
-                    f"Conversation summary persistence returned false for {conversation_id}",
+                    "Conversation summary persistence returned false", extra={"conversation_id": conversation_id},
                     level='WARNING'
                 )
         except Exception as persist_exc:

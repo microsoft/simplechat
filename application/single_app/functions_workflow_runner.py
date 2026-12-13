@@ -5419,8 +5419,8 @@ def _mirror_workflow_visualizations_to_created_conversations(workflow, source_as
                     )
         except Exception as exc:
             log_event(
-                f'[WORKFLOW_RUNNER] Failed to mirror workflow visualizations into conversation {conversation_id}: {exc}',
-                extra={
+                "[WORKFLOW_RUNNER] Failed to mirror workflow visualizations into conversation",
+                extra={"conversation_id": conversation_id, "error": str(exc),
                     'workflow_id': str(workflow.get('id') or '').strip(),
                     'source_message_id': str(source_assistant_doc.get('id') or '').strip(),
                     'target_conversation_id': conversation_id,

@@ -1,7 +1,7 @@
 # test_simplechat_agent_group_output.py
 """
 Functional test for the group summary and the conflict answer the SimpleChat agent tools give.
-Version: 0.261.161
+Version: 1.0.196
 Implemented in: 0.261.160
 
 The ``create_group``, ``add_user_to_group`` and ``make_group_inactive`` tools
@@ -10,6 +10,9 @@ pending join requests, status history and, with Key Vault storage off, inline mo
 endpoint credentials. Each now answers ``{id, name, status}`` for the group, through
 one ``_agent_group_summary`` helper at the plugin boundary; the operations
 themselves, which classic and native routes also call, still return the document.
+
+Updated in 1.0.196: the unexpected-failure record has a fixed message, with the operation
+and exception text in ``extra`` (the telemetry identifier privacy rule).
 Every other field of each answer is unchanged: ``add_user_to_group`` keeps its
 ``member``, and ``make_group_inactive`` keeps ``old_status`` and ``new_status``.
 
@@ -269,8 +272,12 @@ def test_any_other_failure_keeps_the_unexpected_answer(env):
         "details": "storage unavailable",
     }
     assert env.logs == [(
-        ("[SIMPLE_CHAT_PLUGIN] add_group_member failed: storage unavailable",),
-        {"level": logging.ERROR, "exceptionTraceback": True},
+        ("[SIMPLE_CHAT_PLUGIN] Operation failed",),
+        {
+            "extra": {"operation": "add_group_member", "error": "storage unavailable"},
+            "level": logging.ERROR,
+            "exceptionTraceback": True,
+        },
     )]
 
 

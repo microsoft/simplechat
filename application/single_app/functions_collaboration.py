@@ -110,8 +110,8 @@ def publish_collaboration_event(conversation_id, event_payload):
             event_publisher(conversation_id, event_payload)
         except Exception as publish_error:
             log_event(
-                f"[COLLABORATION_EVENTS] Failed to publish event for {conversation_id}: {publish_error}",
-                extra={'conversation_id': conversation_id},
+                "[COLLABORATION_EVENTS] Failed to publish event",
+                extra={"error": str(publish_error), 'conversation_id': conversation_id},
                 level=logging.WARNING,
                 exceptionTraceback=True,
             )
@@ -2129,7 +2129,7 @@ def _save_collaboration_message_doc(conversation_doc, message_doc):
             )
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to log chat activity for {conversation_doc.get("id")}: {exc}',
+                "[COLLABORATION] Failed to log chat activity", extra={"conversation_id": conversation_doc.get('id'), "error": str(exc)},
                 level=logging.WARNING,
                 exceptionTraceback=True,
             )

@@ -79,6 +79,27 @@ SECRET_ASSIGNMENT_RE = re.compile(
 )
 AUTHORIZATION_VALUE_RE = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+")
 LOG_CONTROL_CHAR_RE = re.compile(r"[\r\n\t]+")
+# Identifier privacy (from 1.0.196). Every identifier this application issues or receives is a
+# GUID or contains one: Entra object ids and conversation, message, agent, document, group,
+# workflow and run ids. Text that leaves for Application Insights shows each GUID as
+# ``id:<first 12 hex of its SHA-256>``, a prefix of the ``sc_<key>_hash`` an ``extra`` id key
+# gets, so a record can still be found from an id; an email address leaves as ``[email]``.
+IDENTIFIER_GUID_RE = re.compile(
+    r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])"
+)
+IDENTIFIER_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+IDENTIFIER_TOKEN_PREFIX = "id:"
+IDENTIFIER_TOKEN_LENGTH = 12
+REDACTED_EMAIL_VALUE = "[email]"
+# An ``extra`` key naming one identifier (``user_id``, ``agent_id``, ``run_id``...) also leaves
+# as ``sc_<key>_hash``. Values longer than this are not identifiers and are not hashed.
+IDENTIFIER_HASH_MAX_LENGTH = 128
+IDENTIFIER_KEY_RE = re.compile(r"(?i)[a-z][a-z0-9_]{0,76}_id")
+# Kept-text keys holding a service's own correlation id (a support ticket quotes it as issued),
+# not a person's or a record's; their GUIDs are not replaced. Emails still are.
+SERVICE_CORRELATION_TEXT_KEYS = frozenset({
+    "correlationid", "diagnosticrunid", "httpattemptid", "jobid", "providerrequestid",
+})
 LOG_RECORD_RESERVED_ATTRS = {
     "args",
     "asctime",
@@ -118,6 +139,7 @@ LOGGER_SAFE_TEXT_KEYS = frozenset({
     "attempt",
     "container",
     "containername",
+    "correlationid",
     "diagnosticrunid",
     "endpointfingerprint",
     "error",
@@ -235,6 +257,9 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # and whether the request, the default or the classic settings chose it), and the error
     # type and parameter name a provider gave when it refused that edit's request.
     "modelprovider", "modelsource", "providererrortype", "providerparam",
+    # Added in 1.0.196: the application's own activity codes, which replace the values a
+    # message used to name in its text (activity logging and chat activity records).
+    "activitytype", "messagetype",
 })
 # Comma-separated output names from a capability contract; any other text is dropped.
 LOGGER_WORKFLOW_CODE_LIST_KEYS = frozenset({
@@ -271,16 +296,41 @@ def diagnostic_log_context(*, user_id=None, conversation_id=None):
         _diagnostic_context.reset(token)
 
 
+def identifier_hash(value: str) -> str:
+    """The full SHA-256 hex of an identifier: the value of every ``sc_<key>_hash`` field."""
+    return hashlib.sha256(value.encode("utf-8", errors="replace")).hexdigest()
+
+
+def _identifier_token(match) -> str:
+    return f"{IDENTIFIER_TOKEN_PREFIX}{identifier_hash(match.group(0))[:IDENTIFIER_TOKEN_LENGTH]}"
+
+
+def scrub_identifiers(text: Any, *, keep_guids: bool = False) -> str:
+    """Replace GUIDs with their hash token and email addresses with ``[email]``."""
+    text = str(text)
+    text = IDENTIFIER_EMAIL_RE.sub(REDACTED_EMAIL_VALUE, text)
+    if not keep_guids:
+        text = IDENTIFIER_GUID_RE.sub(_identifier_token, text)
+    return text
+
+
 def _diagnostic_hashes(extra):
     context = dict(_diagnostic_context.get() or {})
     if _diagnostic_context_provider is not None:
         context.update(_diagnostic_context_provider())
     fields = {}
     extra = extra if isinstance(extra, dict) else {}
+    for key, value in extra.items():
+        key_text = str(key)
+        if not IDENTIFIER_KEY_RE.fullmatch(key_text) or _is_sensitive_log_key(key_text):
+            continue
+        if isinstance(value, str) and 0 < len(value) <= IDENTIFIER_HASH_MAX_LENGTH:
+            fields[_normalize_extra_key(f"{key_text}_hash")] = identifier_hash(value)
+    # The request's own user and conversation win over whatever a caller passed.
     for key in ("user_id", "conversation_id"):
-        value = context.get(key) or (extra or {}).get(key)
-        if isinstance(value, str) and 0 < len(value) <= 128:
-            fields[f"sc_{key}_hash"] = hashlib.sha256(value.encode("utf-8", errors="replace")).hexdigest()
+        value = context.get(key) or extra.get(key)
+        if isinstance(value, str) and 0 < len(value) <= IDENTIFIER_HASH_MAX_LENGTH:
+            fields[f"sc_{key}_hash"] = identifier_hash(value)
     return fields
 
 
@@ -467,10 +517,20 @@ def _logger_safe_scalar(value: Any) -> Any:
 def _build_logger_extra(
     message: Any,
     extra: Optional[Dict[str, Any]] = None,
+    *,
+    scrub: bool = True,
 ) -> Optional[Dict[str, Any]]:
-    """Build log-record properties, keeping only sanitized allowlisted diagnostic text."""
+    """Build log-record properties, keeping only sanitized allowlisted diagnostic text.
+
+    ``scrub`` replaces identifiers in the text that leaves (the message and kept-text values,
+    see ``scrub_identifiers``). Only ``[debug]`` traces pass ``scrub=False``: an administrator
+    turns them on deliberately, for a limited time, to see the values themselves.
+    """
+    message_text = sanitize_log_message(message or "")
+    if scrub:
+        message_text = scrub_identifiers(message_text)
     logger_extra: Dict[str, Any] = {
-        "sc_message": sanitize_log_message(message or "")[:MAX_LOG_STRING_LENGTH],
+        "sc_message": message_text[:MAX_LOG_STRING_LENGTH],
         "sc_message_length": len(str(message or "")),
     }
 
@@ -523,9 +583,12 @@ def _build_logger_extra(
                     if EXCEPTION_TYPE_NAME_RE.fullmatch(value):
                         logger_extra[normalized_key] = value
                 elif _is_safe_log_text_key(key):
-                    logger_extra[normalized_key] = (
-                        sanitize_log_message(value)[:LOGGER_SAFE_TEXT_MAX_LENGTH]
-                    )
+                    kept_text = sanitize_log_message(value)
+                    if scrub:
+                        kept_text = scrub_identifiers(
+                            kept_text, keep_guids=diagnostic_key in SERVICE_CORRELATION_TEXT_KEYS,
+                        )
+                    logger_extra[normalized_key] = kept_text[:LOGGER_SAFE_TEXT_MAX_LENGTH]
             else:
                 logger_extra[normalized_key] = _logger_safe_scalar(value)
 
@@ -727,7 +790,8 @@ def _emit_appinsights_debug_trace(
     trace_properties.setdefault('debug_tag', '[debug]')
     trace_properties.setdefault('debug_category', category)
     trace_message = sanitize_log_message(f"[debug] [{category}] {message}")
-    logger_extra = _build_logger_extra(trace_message, trace_properties)
+    # Debug traces keep their identifiers (explicit bypass of the identifier scrub).
+    logger_extra = _build_logger_extra(trace_message, trace_properties, scrub=False)
 
     try:
         # Use a child logger so DEBUG traces can flow to App Insights even when the
@@ -951,6 +1015,52 @@ def log_external_event(
             level=logging.ERROR,
         )
 
+# Records this module builds already carry scrubbed text (or, for debug traces, deliberately do not).
+_SELF_BUILT_RECORD_MESSAGES = frozenset({
+    LOGGER_EVENT_MESSAGE, LOGGER_DEBUG_MESSAGE, LOGGER_FALLBACK_MESSAGE, LOGGER_EXTERNAL_EVENT_MESSAGE,
+})
+_EXPORT_HANDLER_MODULE_PREFIXES = ("opentelemetry", "azure.monitor")
+
+
+class IdentifierScrubFilter(logging.Filter):
+    """Apply ``scrub_identifiers`` to a record that did not come through ``log_event``.
+
+    Direct ``logging`` calls, and third-party loggers when global logging is on, reach the
+    Application Insights exporter with their text as written. The record is rendered once and
+    its arguments dropped, so the handler sends the scrubbed text. Never rejects a record.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            if record.msg in _SELF_BUILT_RECORD_MESSAGES:
+                return True
+            rendered = record.getMessage()
+            scrubbed = scrub_identifiers(rendered)
+            if scrubbed != rendered or record.args:
+                record.msg = scrubbed
+                record.args = None
+        except Exception:
+            pass  # A record that cannot be rendered is left to the handler as it was.
+        return True
+
+
+def attach_identifier_scrub_filter(logger: Optional[logging.Logger] = None) -> int:
+    """Add the identifier filter to the Application Insights export handlers on ``logger``.
+
+    ``configure_azure_monitor`` attaches its handler to the root logger. Returns how many
+    handlers carry the filter afterwards; calling it again adds no second filter.
+    """
+    logger = logger if logger is not None else logging.getLogger()
+    attached = 0
+    for handler in logger.handlers:
+        if not type(handler).__module__.startswith(_EXPORT_HANDLER_MODULE_PREFIXES):
+            continue
+        if not any(isinstance(existing, IdentifierScrubFilter) for existing in handler.filters):
+            handler.addFilter(IdentifierScrubFilter())
+        attached += 1
+    return attached
+
+
 # --- Modern Azure Monitor Application Insights setup ---
 def setup_appinsights_logging(settings):
     """
@@ -982,6 +1092,7 @@ def setup_appinsights_logging(settings):
         _azure_monitor_configured = True
         # The web app, the scheduler and an admin settings save all configure logging here.
         quiet_azure_sdk_loggers()
+        attach_identifier_scrub_filter()
 
         # Set up logger with proper exception handling
         if enable_global:

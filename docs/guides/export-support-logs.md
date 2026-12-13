@@ -36,6 +36,9 @@ background runner or dedicated SimpleChat scheduler must process queued work.
 Select one registered user, or explicitly choose **All users** for a
 deployment-wide problem. For one user, search conversation IDs and select
 the relevant entries. The picker deliberately omits private titles/messages.
+Telemetry entries are matched by hashed user and conversation identifiers. From
+1.0.196 their message text is fixed wording: identifiers appear only as hashes
+or `id:` tokens, and names and email addresses do not appear at all.
 
 Choose **Time-based** for a known incident range. Choose **Conversation
 windows** to expand recorded activity by the before/after margins, initially

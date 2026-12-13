@@ -643,8 +643,8 @@ class YamcsPlugin(BasePlugin):
                 f"instance={self.instance} exception_type={type(exc).__name__} message={message}"
             )
             log_event(
-                f"[YAMCS_PLUGIN] Yamcs {operation_name} failed: {exc}",
-                extra={
+                "[YAMCS_PLUGIN] Yamcs operation failed",
+                extra={"error": str(exc),
                     "server_url": self.server_url,
                     "instance": self.instance,
                     "operation": operation_name,

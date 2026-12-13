@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Custom model endpoint failure diagnostics.
-Version: 0.261.122
+Version: 1.0.196
 Implemented in: 0.261.016
 
 Custom endpoint errors are sanitized before reaching the browser, because an
@@ -38,6 +38,7 @@ sys.path.append(APP_DIR)
 
 from test_support.versioning import assert_app_version_at_least
 
+import functions_appinsights
 import functions_model_endpoint_diagnostics as diagnostics
 
 build_sanitized_model_endpoint_error = diagnostics.build_sanitized_model_endpoint_error
@@ -143,7 +144,11 @@ def test_correlation_id_links_message_to_log():
         correlation_id = match.group(1)
 
         assert captured["extra"].get("correlation_id") == correlation_id
-        assert correlation_id in captured["message"]
+        # From 1.0.196 the message is fixed text; the reference travels in
+        # correlation_id, which leaves as text so a support ticket can quote it.
+        assert captured["message"] == "[CUSTOM_MODEL_ENDPOINT] Custom model endpoint failure"
+        built = functions_appinsights._build_logger_extra(captured["message"], captured["extra"])
+        assert built.get("sc_correlation_id") == correlation_id, built
 
         # The log must carry the diagnostics an administrator actually needs.
         assert captured["extra"].get("api_type") == "openai"

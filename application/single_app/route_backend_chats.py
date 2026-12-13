@@ -14064,7 +14064,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
         )
         analysis_filenames = [file_context['file_name'] for file_context in analysis_file_contexts]
         log_event(
-            f"[TABULAR_SK_ANALYSIS] Starting {execution_mode} analysis for files: {analysis_filenames}",
+            "[TABULAR_SK_ANALYSIS] Starting analysis", extra={"execution_mode": execution_mode, "file_count": len(analysis_filenames)},
             level=logging.INFO,
         )
 
@@ -14237,8 +14237,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                     log_event(f"[TABULAR_SK_ANALYSIS] Pre-loaded schema for {fname} ({len(df)} rows)", level=logging.DEBUG)
             except Exception as e:
                 log_event(
-                    f"[TABULAR_SK_ANALYSIS] Failed to pre-load schema for {fname} "
-                    f"(source={file_source_hint}, group_id={file_group_id}, public_workspace_id={file_public_workspace_id}): {e}",
+                    "[TABULAR_SK_ANALYSIS] Failed to pre-load schema", extra={"file_source": file_source_hint, "group_id": file_group_id, "public_workspace_id": file_public_workspace_id, "error": str(e)},
                     level=logging.WARNING,
                 )
                 schema_parts.append(json.dumps({
@@ -14935,7 +14934,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                             invocation.function_name for invocation in discovery_invocations
                         })
                         log_event(
-                            f"[TABULAR_SK_ANALYSIS] Attempt {attempt_number} used only discovery tool(s) {discovery_function_names} without usable workbook summary; retrying",
+                            "[TABULAR_SK_ANALYSIS] Attempt used only discovery tools without usable workbook summary; retrying", extra={"attempt": attempt_number, "discovery_function_count": len(discovery_function_names)},
                             level=logging.WARNING,
                         )
                     elif new_invocation_count > 0:
@@ -15101,7 +15100,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                             invocation.function_name for invocation in discovery_invocations
                         })
                         log_event(
-                            f"[TABULAR_SK_ANALYSIS] Attempt {attempt_number} used only discovery tool(s) {discovery_function_names} without computed analysis; retrying",
+                            "[TABULAR_SK_ANALYSIS] Attempt used only discovery tools without computed analysis; retrying", extra={"attempt": attempt_number, "discovery_function_count": len(discovery_function_names)},
                             level=logging.WARNING
                         )
                     elif new_invocation_count > 0:
@@ -15880,7 +15879,7 @@ def get_selected_workspace_tabular_file_contexts(selected_document_ids=None, sel
                 tabular_file_contexts.append(file_context)
         except Exception as e:
             log_event(
-                f"[TABULAR_SK_ANALYSIS] Failed to resolve selected document '{doc_id}': {e}",
+                "[TABULAR_SK_ANALYSIS] Failed to resolve selected document", extra={"document_id": doc_id, "error": str(e)},
                 level=logging.WARNING
             )
 
@@ -22698,7 +22697,7 @@ def register_route_backend_chats(bp):
                     chat_tabular_filenames_str = ", ".join(chat_tabular_files)
                     chat_tabular_execution_mode = get_tabular_execution_mode(user_message)
                     log_event(
-                        f"[CHAT_TABULAR_SK] Detected {len(chat_tabular_files)} tabular file(s) uploaded to chat: {chat_tabular_filenames_str}",
+                        "[CHAT_TABULAR_SK] Detected tabular files uploaded to chat", extra={"file_count": len(chat_tabular_files)},
                         level=logging.INFO
                     )
                     plugin_logger = get_plugin_logger()
@@ -22943,7 +22942,7 @@ def register_route_backend_chats(bp):
                         raise
                     except Exception as e:
                         log_event(
-                            f"[FALLBACK_FAILURE] Fallback step {step['name']} failed: {e}",
+                            "[FALLBACK_FAILURE] Fallback step failed",
                             extra={
                                 "step_name": step['name'],
                                 "error": str(e)
@@ -23089,11 +23088,11 @@ def register_route_backend_chats(bp):
                     agent_names = list(all_agents.keys())
                 else:
                     agent_names = [getattr(agent, 'name', 'unnamed') for agent in all_agents]
-                log_event(f"[SK_CHAT] Agent names available: {agent_names}", level=logging.INFO)
+                log_event("[SK_CHAT] Agents available", extra={"agent_count": len(agent_names)}, level=logging.INFO)
             else:
                 log_event(f"[SK_CHAT] No agents loaded - proceeding in model-only mode", level=logging.INFO)
 
-            log_event(f"[SK_CHAT] Semantic Kernel enabled. Per-user mode: {per_user_semantic_kernel}, Multi-agent orchestration: {enable_multi_agent_orchestration}, agents enabled: {user_enable_agents}")
+            log_event("[SK_CHAT] Semantic Kernel enabled", extra={"per_user_semantic_kernel": bool(per_user_semantic_kernel), "enable_multi_agent_orchestration": bool(enable_multi_agent_orchestration), "agents_enabled": bool(user_enable_agents)})
 
             explicit_chart_request = user_requested_chart_visualization(user_message)
 
@@ -23125,7 +23124,7 @@ def register_route_backend_chats(bp):
             if enable_semantic_kernel and user_enable_agents:
                 agent_name_to_select = _get_chat_agent_selection_name(request_agent_info)
                 if agent_name_to_select:
-                    log_event(f"[SK_CHAT] Using agent from request agent_info: {agent_name_to_select}")
+                    log_event("[SK_CHAT] Using agent from request agent_info", extra={"agent_name": agent_name_to_select})
                 else:
                     log_event("[SK_CHAT] No explicit request agent selected; proceeding in model-only mode")
 
@@ -23141,21 +23140,21 @@ def register_route_backend_chats(bp):
                         })
                         if agent_name_to_select and getattr(agent, 'name', None) == agent_name_to_select:
                             selected_agent = agent
-                            log_event(f"[SK_CHAT] selected_agent found by explicit selection: {agent_name_to_select}")
+                            log_event("[SK_CHAT] selected_agent found by explicit selection", extra={"agent_id": getattr(agent, 'id', None)})
                             break
                     if not selected_agent:
                         log_event(
-                            f"[SK_CHAT] Requested chat agent was not found: {agent_name_to_select}",
+                            "[SK_CHAT] Requested chat agent was not found", extra={"agent_name": agent_name_to_select},
                             level=logging.WARNING,
                         )
-                    log_event(f"[SK_CHAT] Agent selection debug info: {agent_debug_info}")
+                    log_event("[SK_CHAT] Agent selection checked", extra={"agent_count": len(agent_debug_info)})
                 elif all_agents:
                     log_event("[SK_CHAT] No chat agent selected for this request; proceeding in model-only mode")
                 else:
                     log_event(f"[SK_CHAT] all_agents is empty or None!", level=logging.WARNING)
                 if selected_agent is None:
                     log_event("[SK_CHAT] No selected chat agent found; model-only path will be used")
-                log_event(f"[SK_CHAT] selected_agent: {str(getattr(selected_agent, 'name', None))}")
+                log_event("[SK_CHAT] selected_agent resolved", extra={"agent_id": getattr(selected_agent, 'id', None), "agent_selected": selected_agent is not None})
                 agent_id = getattr(selected_agent, 'id', None)
                 extra={
                     "conversation_id": conversation_id,
@@ -23457,7 +23456,7 @@ def register_route_backend_chats(bp):
                                 )
 
                             log_event(
-                                f"[FOUNDRY_AGENT] Invocation complete for {agent_used}",
+                                "[FOUNDRY_AGENT] Invocation complete",
                                 extra={
                                     'conversation_id': conversation_id,
                                     'user_id': user_id,
@@ -23472,8 +23471,8 @@ def register_route_backend_chats(bp):
                         def foundry_agent_error(e):
                             plugin_logger.deregister_callbacks(callback_key)
                             log_event(
-                                f"Error during {selected_agent_type} agent invocation: {str(e)}",
-                                extra={
+                                "Error during agent invocation",
+                                extra={"error": str(e),
                                     'conversation_id': conversation_id,
                                     'user_id': user_id,
                                     'agent_id': getattr(selected_agent, 'id', None),
@@ -23881,7 +23880,7 @@ def register_route_backend_chats(bp):
                             }
                 except Exception as e:
                     log_event(
-                        f"[TOKENS] Error logging service token usage for user '{get_current_user_id()}': {e}",
+                        "[TOKENS] Error logging service token usage", extra={"error": str(e)},
                         level=logging.ERROR,
                         exceptionTraceback=True
                     )
@@ -27376,7 +27375,7 @@ def register_route_backend_chats(bp):
                         chat_tabular_filenames_str = ", ".join(chat_tabular_files)
                         chat_tabular_execution_mode = get_tabular_execution_mode(user_message)
                         log_event(
-                            f"[CHAT_TABULAR_SK] Streaming: Detected {len(chat_tabular_files)} tabular file(s) uploaded to chat: {chat_tabular_filenames_str}",
+                            "[CHAT_TABULAR_SK] Streaming: Detected tabular files uploaded to chat", extra={"file_count": len(chat_tabular_files)},
                             level=logging.INFO
                         )
                         plugin_logger = get_plugin_logger()

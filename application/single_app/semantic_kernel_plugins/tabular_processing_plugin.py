@@ -3633,8 +3633,7 @@ class TabularProcessingPlugin:
         )
         if cache_key in self._df_cache:
             log_event(
-                f"[TABULAR_PROCESSING_PLUGIN] Cache hit for {blob_name}"
-                + (f" [{resolved_sheet_name}]" if resolved_sheet_name else ''),
+                "[TABULAR_PROCESSING_PLUGIN] DataFrame cache hit",
                 level=logging.DEBUG,
             )
             return self._df_cache[cache_key].copy()
@@ -3687,9 +3686,7 @@ class TabularProcessingPlugin:
         self._assert_blob_screening_access(container_name, blob_name)
         self._df_cache[cache_key] = df
         log_event(
-            f"[TABULAR_PROCESSING_PLUGIN] Cached DataFrame for {blob_name}"
-            + (f" [{resolved_sheet_name}]" if resolved_sheet_name else '')
-            + f" ({len(df)} rows)",
+            "[TABULAR_PROCESSING_PLUGIN] Cached DataFrame", extra={"row_count": len(df)},
             level=logging.DEBUG,
         )
         return df.copy()
@@ -4021,7 +4018,7 @@ class TabularProcessingPlugin:
                 if blob_client.exists():
                     container, blob_path = resolve_available_blob_location(container, blob_path, user_id=user_id)
                     self._assert_blob_screening_access(container, blob_path)
-                    log_event(f"[TABULAR_PROCESSING_PLUGIN] Found blob at {container}/{blob_path}", level=logging.DEBUG)
+                    log_event("[TABULAR_PROCESSING_PLUGIN] Found blob", extra={"container": container}, level=logging.DEBUG)
                     return container, blob_path
             except (ScreeningError, PermissionError):
                 self._evict_screened_blob_cache(container, blob_path)
