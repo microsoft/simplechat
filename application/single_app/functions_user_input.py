@@ -14,13 +14,16 @@ from agent_execution_context import current_agent_execution, current_workflow_id
 from functions_action_credentials import _continuation, request_conversation
 import functions_action_credential_state as state
 from action_credential_contracts import ActionCredentialError
-from functions_chat_content_checks import CHECK_METADATA, check_display_text, public_display_check
+from functions_display_check import public_display_check
 
 
 @dataclass(frozen=True)
 class UserInputServices:
     normalize_question: Callable
     normalize_answer: Callable
+    # The chat content check of model-written text (from 1.0.195). Injected: the check reads the
+    # application's settings, and the credential modules import this module.
+    check_display_text: Callable
     capture_citations: Callable | None = None
 
 
@@ -65,15 +68,18 @@ def question_withheld(item):
     return (public_display_check(item.get("display_check")) or {}).get("state") == "withheld"
 
 
-def checked_request(user_id, item):
+def checked_request(user_id, item, record_incident):
     """The saved question with its content check as it stands now, for serving it.
 
     The decision saved with the question is used as is when its text and the content settings
     are unchanged. Otherwise the question is checked once more and the new decision saved; a
     record changed by another read at the same time keeps that read's decision. Outside
     check-before-display mode the question is served as it was saved (from 1.0.195).
+
+    ``record_incident(user_id, item, stamp)`` records a finding as a chat content incident. The
+    route passes it in: the credential modules import this module, so it imports no review owner.
     """
-    decision = check_display_text(
+    decision = services().check_display_text(
         "agent_question", item["question"], user_id=user_id, stamp=item.get("display_check"),
     )
     if decision.state == "not_required":
@@ -81,12 +87,7 @@ def checked_request(user_id, item):
     if not decision.checked:
         return item
     if decision.state == "withheld" and decision.reason == "findings":
-        from functions_chat_content_review import record_chat_content_incident
-
-        record_chat_content_incident({
-            "conversation_id": item["conversation_id"],
-            "metadata": {CHECK_METADATA: decision.stamp[CHECK_METADATA]},
-        }, user_id)
+        record_incident(user_id, item, decision.stamp)
     try:
         return state.replace(user_id, item, {"display_check": decision.stamp}, item["_etag"])
     except ActionCredentialError:
@@ -99,7 +100,7 @@ def read_request(user_id, request_id):
     return item
 
 
-def pending_requests(user_id, conversation_ids):
+def pending_requests(user_id, conversation_ids, record_incident):
     result = []
     for conversation_id in conversation_ids:
         rows = state.container().query_items(
@@ -112,7 +113,7 @@ def pending_requests(user_id, conversation_ids):
             ], partition_key=user_id,
         )
         for row in rows:
-            result.append(safe_request(checked_request(user_id, read_request(user_id, row["id"]))))
+            result.append(safe_request(checked_request(user_id, read_request(user_id, row["id"]), record_incident)))
     return result
 
 
@@ -198,7 +199,7 @@ def request_user_input(specification, call_id):
         question.update(elicitation_id=item_id, turn_id=descriptor.get("turn_id", item_id), revision=1)
         # The question's text is the agent's; in check-before-display mode it passes the reply's
         # check before it is saved. Withheld, nothing is saved and the agent is told why.
-        display = check_display_text("agent_question", question, user_id=user_id)
+        display = services().check_display_text("agent_question", question, user_id=user_id)
         if display.state == "withheld":
             raise QuestionWithheld(display)
         now = time.time()

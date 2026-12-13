@@ -17,7 +17,8 @@ from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceExist
 
 from functions_appinsights import log_event
 from functions_m365_workflow_binding import M365_WAITING_STATES
-from functions_person_wait import alert_person_wait, close_person_wait_alerts, workflow_person_wait
+from functions_person_wait import workflow_person_wait
+from functions_person_wait_alerts import alert_person_wait, close_person_wait_alerts
 from functions_workflow_chat_delivery import (
     CHAT_DELIVERY_KEY, control_summary, delivery_log, finalize_chat_delivery_seed, reconcile_chat_delivery,
     signal_workflow_chat_delivery,

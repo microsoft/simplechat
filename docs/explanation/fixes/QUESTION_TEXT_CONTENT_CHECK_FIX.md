@@ -62,9 +62,10 @@ Past the limit the error ends the agent's answer, as every refusal does, with th
 
 ### Files modified
 
-- `application/single_app/functions_chat_content_checks.py`: `check_display_text`, `display_text_units`, `DisplayTextDecision`, `public_display_check`, `display_check_required`, `content_settings_fingerprint`.
+- `application/single_app/functions_chat_content_checks.py`: `check_display_text`, `display_text_units`, `DisplayTextDecision`, `display_check_required`, `content_settings_fingerprint`.
+- `application/single_app/functions_display_check.py` (new): the `display_check` vocabulary, `public_display_check` and the two withheld notices, which `functions_chat_content_checks` imports. It imports no application owner.
 - `application/single_app/agent_interaction_contracts.py`: `QuestionWithheld`.
-- `application/single_app/functions_user_input.py`: the check at save, `checked_request`, `question_withheld`, the projection, the refused answer.
+- `application/single_app/functions_user_input.py`: the check at save, `checked_request`, `question_withheld`, the projection, the refused answer. The credential modules import this module, so it imports neither the check nor the review owner: the check reaches it as `UserInputServices.check_display_text`, wired in `functions_action_credential_runtime.py`, and the pending route passes in the incident recorder.
 - `application/single_app/functions_person_wait.py`: `display` on the wait.
 - `application/single_app/functions_orchestration_failures.py`: `display_text_withheld`.
 - `application/single_app/route_backend_chats.py`, `route_backend_user_input.py`: the turn's end past the limit.

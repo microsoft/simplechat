@@ -24,6 +24,10 @@ from functions_content_safety import (
     get_content_safety_category_label,
     get_content_safety_category_threshold,
 )
+from functions_display_check import (
+    DISPLAY_CHECK_REASONS, DISPLAY_CHECK_SCHEMA_VERSION, DISPLAY_CHECK_STATES, DISPLAY_TEXT_KINDS,
+    REMOVED_REPLY_MESSAGE, UNCHECKED_REPLY_MESSAGE, public_display_check,
+)
 from functions_person_wait import carries_person_wait
 
 
@@ -31,8 +35,6 @@ CHECK_METADATA = "chat_content_checks"
 CHECK_CONTEXT_KEY = "simplechat.chat_content_checks"
 SCANNERS = ("content_screening", "content_safety")
 CHECKPOINTS = ("chat_input", "chat_output")
-REMOVED_REPLY_MESSAGE = "This AI reply was removed because it did not meet the application's content rules."
-UNCHECKED_REPLY_MESSAGE = "This AI reply is unavailable because the required content checks could not finish."
 BLOCKED_INPUT_MESSAGE = "Your message was blocked by the application's content rules. Please revise it and try again."
 UNCHECKED_INPUT_MESSAGE = "The required content checks could not finish. Please try sending your message again."
 SAFE_MESSAGE_FIELDS = (
@@ -319,10 +321,8 @@ def check_chat_content(text, checkpoint, *, user_id, settings=None, required_sca
 # Model-written text shown to the person outside a reply (from 1.0.195). In check-before-display
 # mode it passes the check a reply passes, once, where it is saved; the decision is kept on the
 # item's own record as ``display_check`` and read again wherever the item is served.
-DISPLAY_TEXT_KINDS = ("agent_question",)
-DISPLAY_CHECK_SCHEMA_VERSION = 1
-DISPLAY_CHECK_STATES = ("shown", "withheld")
-DISPLAY_CHECK_REASONS = ("findings", "not_checked")
+# The vocabulary and the page's view of a decision are in functions_display_check, which imports
+# no application owner.
 # The parts of a saved question the application writes; everything else in it the agent wrote.
 _APPLICATION_QUESTION_FIELDS = frozenset({
     "elicitation_id", "contract_version", "run_id", "revision", "turn_id",
@@ -389,19 +389,6 @@ def display_text_units(kind, document):
             continue
         _text_units(value, units)
     return [unit for unit in units if unit.strip()]
-
-
-def public_display_check(stamp):
-    """What the page is told of a saved decision: its state, its reason and the notice."""
-    if not isinstance(stamp, dict) or stamp.get("state") not in DISPLAY_CHECK_STATES:
-        return None
-    if stamp["state"] == "shown":
-        return {"state": "shown"}
-    reason = stamp.get("reason") if stamp.get("reason") in DISPLAY_CHECK_REASONS else "not_checked"
-    return {
-        "state": "withheld", "reason": reason,
-        "notice": REMOVED_REPLY_MESSAGE if reason == "findings" else UNCHECKED_REPLY_MESSAGE,
-    }
 
 
 def _saved_decision(stamp, kind, content_fingerprint, settings_fingerprint):

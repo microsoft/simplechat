@@ -669,7 +669,7 @@ def _nasa_02_turn(env, monkeypatch):
         ]]
 
     monkeypatch.setattr(owner, "_services", owner.UserInputServices(
-        normalize_question, owner._services.normalize_answer, capture_citations,
+        normalize_question, owner._services.normalize_answer, owner._services.check_display_text, capture_citations,
     ))
     turn = Turn(env, monkeypatch, NASA_02_T3, knowledge_result_count=3, descriptor={"owed_file_format": "csv"})
     # What the route gathered before the agent ran, given to the agent execution with the turn.

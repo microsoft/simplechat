@@ -87,8 +87,14 @@ these hold:
 - no confirmation is required, and no step that would run again can act outside the plan
   (`external_effects` in the capability registry);
 - the attempt number is within the recovery limit;
-- the attempt did not fail the same steps for the same reasons as the attempt before it
-  (a stall). History that cannot be read counts as a stall.
+- the attempt did not fail the same way as the attempt before it (a stall). From 1.0.189
+  this is compared by what failed (`failure_signature`: capability, code, cause, the
+  engine's code and a digest of what was refused), not by step name, so a revised plan that
+  renamed its steps and failed the same way is a stall. History that cannot be read counts
+  as a stall;
+- no failed step says the same inputs fail again (`repeats_on_retry`, set where the failure
+  is made from 1.0.189). Such an attempt is followed by the planner's revision, not the same
+  plan. See [RUN23_FAILURE_KINDS_FIX.md](../fixes/RUN23_FAILURE_KINDS_FIX.md).
 
 How it runs:
 

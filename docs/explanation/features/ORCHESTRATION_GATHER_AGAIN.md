@@ -1,6 +1,6 @@
 # Gather Again When the Answer States a Gap
 
-Version: 1.0.175
+Version: 1.0.190
 Implemented in: 0.261.555
 
 ## Overview
@@ -93,7 +93,7 @@ the answer check:
 
 | Kind | What is missing | What follows | `gather_again_skipped` |
 | --- | --- | --- | --- |
-| `deliverable_missing` | A chart, diagram, image or file of the plan | Delivered at once. A render step runs once the answer is delivered. A chart the delivered answer does not show fails the attempt as `visual_not_delivered`, and the automatic retry runs only the answer step again. | `deliverable_made_by_its_step` |
+| `deliverable_missing` | A chart, diagram, image or file of the plan | Delivered at once. A render step runs once the answer is delivered. A chart the delivered answer does not show, although its answer step was told it owed it, is stated in the reply's delivery notes, and nothing runs again for it (from 1.0.189; before, it failed the attempt and the answer step ran again). | `deliverable_made_by_its_step` |
 | `person_only` | What only the person can supply, such as their own location | Delivered on the attempt that found it, with nothing gathered. The reply's note names what only the person can give, and they give it in their next message | `person_only` |
 | `information_missing` | Something a source could hold | The planner decides (from 1.0.145): held for its plan that gathers again, delivered at once when it replies `cannot_be_filled` | The decision's outcome, below |
 
@@ -315,7 +315,7 @@ test run 19):
 
 - The three kinds from the check's items, deliverables and labels.
 - Which kinds ask the planner.
-- A missing chart drawn again by the answer step.
+- A missing chart the answer step was told about is reported with the answer, not drawn again (from 1.0.189).
 - A missing file made by its render step on the first attempt, with no planner call.
 - A gap only the person can fill delivered on its first attempt, with nothing gathered, no
   planner call and no other attempt, and the reply's note naming what only the person can give.
@@ -335,10 +335,15 @@ test run 19):
 - If the revised attempt fails and its own retries fail, the turn ends without an answer,
   although the first attempt had prepared one. The person can still retry.
 - If the request's worker is lost between the held attempt and the next one, the held attempt
-  stays as a failed attempt. Its reply says that Retry delivers the answer as it stands. From
-  1.0.175 only the reply says so, and only when no attempt follows; the step's own failure
-  states the gap, and a page watching the turn does not show the held attempt's reply while
-  the next attempt is prepared ([fix](../fixes/GATHER_AGAIN_FAILURE_WORDING_FIX.md)).
+  stays as a failed attempt. From 1.0.175 only the reply names a next step; the step's own
+  failure states the gap, and a page watching the turn does not show the held attempt's reply
+  while the next attempt is prepared ([fix](../fixes/GATHER_AGAIN_FAILURE_WORDING_FIX.md)).
+  From 1.0.190 the reply's last paragraph is written from who acts next (`turn_disposition`):
+  a held attempt the server follows closes with "The next attempt follows on its own.", and
+  "Retry delivers the answer as it stands." is said only when the server stops there and Retry
+  is offered. The server writes the reply again when it stops; a worker lost before that leaves
+  the reply saying the next attempt follows, as the turn's last frame did
+  ([fix](../fixes/FAILED_ATTEMPT_REPLY_DISPOSITION_FIX.md)).
 - A plan that adds a capability the approved plan does not use, such as a web search after a
   plan that only searched documents, waits for the person's approval (from 1.0.3). The server
   never starts it.

@@ -1,7 +1,7 @@
 # functions_orchestration_plan_successor.py
 """The plan that follows a failed attempt, and the one check every such plan passes.
 
-Version: 1.0.145
+Version: 1.0.189
 Implemented in: 0.261.552
 
 A failed attempt has one kind of successor: a plan, and the completed steps it keeps. The
@@ -33,6 +33,12 @@ Whoever wrote it, a successor that is not the approved plan passes ``check_succe
   calculation step and the requirement lowered to ``overview``, and the answer's figures were
   the composing model's own.
 
+A revision is also refused when a new preparation asks a document, read the same way, for a
+column a failed preparation of the attempt was told the table does not have
+(``failed_request_repeated``; from 1.0.189). The failed step's observation holds the columns
+that do exist, and the planner is shown them. In run 23 (NASA-09 t2) a revision asked for the
+same missing column under new step names and was run twice more.
+
 A plan that breaks one of these is refused with what broke it, by name. The planner is told
 through the same bounded correction as for a first plan.
 
@@ -61,8 +67,9 @@ from functions_gap_loop import CANNOT_BE_FILLED_REASONS, step_definition
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE, ROLE_GATHER, approval_floor_capability_ids, external_effect_capability_ids,
 )
+from functions_orchestration_failures import REQUEST_NAMES_NOT_FOUND
 from functions_orchestration_schema import (
-    ANSWER_STATES_GAP_CODE, PlanValidationError, plan_document_ids, safe_failure,
+    ANSWER_STATES_GAP_CODE, PlanValidationError, plan_document_ids, preparation_columns_not_found, safe_failure,
     validate_generated_plan_tabular_admission,
 )
 
@@ -78,11 +85,22 @@ _RETAINED = ('completed', 'partial')
 _PLANNER_PLAN_FIELDS = (
     'planner_contract_version', 'intent', 'assumptions', 'deliverables', 'steps', 'final_response',
 )
-_FAILURE_FIELDS = ('code', 'message', 'calculation_cause', 'provider_status', 'repeats_on_retry')
+_FAILURE_FIELDS = (
+    'code', 'message', 'calculation_cause', 'provider_status', 'repeats_on_retry', 'execution_code',
+)
+# A failed request asked again by a successor plan (from 1.0.189).
+FAILED_REQUEST_REPEATED = 'failed_request_repeated'
+# How a dataset of a preparation request reads its table: the same values read the same header.
+_DATASET_READ_FIELDS = ('sheet', 'header_row', 'cell_range', 'table_id')
 
 
 def _steps(plan):
     return [step for step in (plan or {}).get('steps') or [] if isinstance(step, dict)]
+
+
+def _dataset_read(dataset):
+    read = {**{name: dataset.get(name) for name in _DATASET_READ_FIELDS}, 'header_row': dataset.get('header_row', 1)}
+    return tuple(json.dumps(read[name], sort_keys=True, default=str) for name in _DATASET_READ_FIELDS)
 
 
 def _returned(row, output_names):
@@ -485,6 +503,29 @@ class PlanRevision:
                if (required := calculation_requirements(self.approved)) else {}),
         }
 
+    def _observed_headers(self):
+        """The complete headers failed preparations of the attempt observed, by document and read.
+
+        Each is the ``names_that_exist`` of a step's ``request_names_not_found`` observation of
+        kind column, for the dataset of that step's request in that document, read the same way.
+        A listing cut short is not a complete header and is left out.
+        """
+        headers = {}
+        for step in _steps(self.approved):
+            row = self.rows.get(step.get('step_id')) or {}
+            observed = row.get('observation') if isinstance(row.get('observation'), dict) else {}
+            if (
+                row.get('status') != 'failed' or observed.get('code') != REQUEST_NAMES_NOT_FOUND
+                or observed.get('kind') != 'column' or observed.get('names_that_exist_not_all_listed')
+                or not isinstance(observed.get('document_id'), str)
+            ):
+                continue
+            request = (step.get('arguments') or {}).get('preparation_request')
+            for dataset in (request or {}).get('datasets') or () if isinstance(request, dict) else ():
+                if isinstance(dataset, dict) and dataset.get('document_id') == observed['document_id']:
+                    headers[(observed['document_id'], _dataset_read(dataset))] = list(observed.get('names_that_exist') or ())
+        return headers
+
     def failed_step_count(self):
         return sum(
             1 for row in self.rows.values()
@@ -714,6 +755,21 @@ class PlanRevision:
                 'refused_content_rendered_again',
                 'A file step reads content that the same file format was refused for in this attempt.',
                 file_steps_that_read_refused_content=again,
+            )
+        # A preparation that asks again for columns a failed one was told its table does not have
+        # fails the same way (from 1.0.189). In run 23 (NASA-09 t2) the revision repeated the
+        # request under new step names and was run, and failed, twice more.
+        observed = self._observed_headers()
+        repeated = preparation_columns_not_found(
+            {'steps': [step for step in _steps(final) if step.get('step_id') not in self.kept]},
+            lambda dataset: observed.get((dataset.get('document_id'), _dataset_read(dataset))),
+        ) if observed else []
+        if repeated:
+            raise _refused(
+                FAILED_REQUEST_REPEATED,
+                'A preparation step asks a table for a column that a failed step of this attempt was told '
+                'the table does not have. Use the table\'s columns as they are named in columns_that_exist.',
+                datasets=repeated,
             )
         validate_generated_plan_tabular_admission(final)
         if callable(self.reusable):

@@ -15,11 +15,11 @@ scanners are counted stubs.
 """
 
 import asyncio
+from dataclasses import replace
 import functools
 import importlib
 import json
 import sys
-from types import SimpleNamespace
 
 import pytest
 
@@ -71,7 +71,9 @@ def _checks(monkeypatch, settings, statuses):
     scanner = Scanner(checks, statuses)
     monkeypatch.setattr(checks, "check_chat_content", scanner)
     owner = importlib.import_module("functions_user_input")
-    monkeypatch.setattr(owner, "check_display_text", functools.partial(checks.check_display_text, settings=settings))
+    monkeypatch.setattr(owner, "_services", replace(
+        owner._services, check_display_text=functools.partial(checks.check_display_text, settings=settings),
+    ))
     monkeypatch.setattr(checks, "log_event", lambda *args, **kwargs: None, raising=False)
     return checks, scanner
 
@@ -161,10 +163,9 @@ def test_outside_check_before_display_nothing_changes(input_runtime, monkeypatch
 def _served(env, monkeypatch, settings, statuses, item):
     checks, scanner = _checks(monkeypatch, settings, statuses)
     incidents = []
-    monkeypatch.setitem(sys.modules, "functions_chat_content_review", SimpleNamespace(
-        record_chat_content_incident=lambda message, user_id: incidents.append((message, user_id)),
-    ))
-    served = env.owner.checked_request("actor", item)
+    served = env.owner.checked_request(
+        "actor", item, lambda user_id, item, stamp: incidents.append((user_id, item["id"], stamp)),
+    )
     return checks, scanner, incidents, served
 
 

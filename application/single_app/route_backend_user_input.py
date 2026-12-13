@@ -14,9 +14,10 @@ from flask import Response, jsonify, make_response, request, session, stream_wit
 
 from action_credential_contracts import ActionCredentialError
 from agent_interaction_contracts import AgentInteractionRequired, QuestionWithheld, find_agent_interaction
-from functions_chat_content_checks import retract_message_content
+from functions_chat_content_checks import CHECK_METADATA, retract_message_content
+from functions_chat_content_review import record_chat_content_incident
 from functions_appinsights import log_event
-from functions_person_wait import close_person_wait_alerts
+from functions_person_wait_alerts import close_person_wait_alerts
 from functions_interaction_csrf import get_interaction_csrf_token as _csrf_token
 from functions_authentication import get_current_user_id, login_required, user_required
 from functions_action_credentials import (
@@ -29,6 +30,13 @@ from functions_user_input import (
 )
 from route_backend_action_credentials import _orchestration_continue, finish_chat_turn_wait
 from swagger_wrapper import swagger_route, get_auth_security
+
+
+def _record_question_incident(user_id, item, stamp):
+    """A served question the content check withheld for findings, kept as a chat content incident."""
+    record_chat_content_incident({
+        "conversation_id": item["conversation_id"], "metadata": {CHECK_METADATA: stamp[CHECK_METADATA]},
+    }, user_id)
 
 
 def _input_boundary(function):
@@ -276,7 +284,9 @@ def register_route_backend_user_input(bp):
             raise UserInputError("input_invalid", 400)
         context = authorize_conversation(user_id, conversation_id)
         return jsonify({
-            "requests": pending_requests(user_id, pending_execution_ids(context, conversation_id)),
+            "requests": pending_requests(
+                user_id, pending_execution_ids(context, conversation_id), _record_question_incident,
+            ),
             "csrf_token": _csrf_token(),
         })
 
