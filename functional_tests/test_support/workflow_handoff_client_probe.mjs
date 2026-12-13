@@ -1,5 +1,5 @@
 // workflow_handoff_client_probe.mjs
-// Version: 1.0.194
+// Version: 1.0.210
 // Implemented in: 0.261.295
 // Executes V2's client for Phase 7 workflow hand-offs (7b) against a fetch that records every
 // request: the list parser (fail closed, with actions as the server's strings), Accept in both
@@ -703,6 +703,7 @@ function parsedItem(overrides = {}) {
                 { title: 'Read each contract', runner: 'model', agent_name: '' },
                 { title: 'Write the <b>renewal</b> report', runner: 'agent', agent_name: 'Legal <img src=x> reviewer' },
             ],
+            deliverables: [],
             alerts_every_run: true,
             durable: true,
             one_time: true,
@@ -1081,6 +1082,17 @@ test('the list parser keeps what the server describes and leaves off any hand-of
     const kept = [
         [handoffItem(), parsedItem()],
         [
+            // The files a hand-off makes (1.0.210) are listed as the server describes them.
+            handoffItem({ summary: summary({ deliverables: [
+                { description: 'Renewals <b>tracker</b>', format_label: 'CSV file' },
+                { description: 'Findings memo', format_label: 'Word document' },
+            ] }) }),
+            parsedItem({ summary: { ...parsedSummary, deliverables: [
+                { description: 'Renewals <b>tracker</b>', format_label: 'CSV file' },
+                { description: 'Findings memo', format_label: 'Word document' },
+            ] } }),
+        ],
+        [
             handoffItem({ disclosure: documentsDisclosure(1) }),
             parsedItem({
                 disclosure: {
@@ -1184,6 +1196,9 @@ test('the list parser keeps what the server describes and leaves off any hand-of
         { summary: summary({ tasks: [{ title: 'Read', runner: 'tool', agent_name: '' }] }) },
         { summary: summary({ tasks: [null] }) },
         { summary: summary({ name: null }) },
+        // A hand-off's files (1.0.210): a list of {description, format_label}, or absent.
+        { summary: summary({ deliverables: 'files' }) },
+        { summary: summary({ deliverables: [null] }) },
         { disclosure: 'documents' },
         { disclosure: { ...documentsDisclosure(3), kind: 'files' } },
         { disclosure: { ...documentsDisclosure(3), limit_behavior: 'best_n' } },

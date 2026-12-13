@@ -5,6 +5,7 @@
 **Implemented in version: 0.261.138**
 **Requested visual styles and reference images for planned images added in version: 0.261.192**
 **Gathered results and charts must reach the user, with chart delivery checks, added in version: 0.261.293**
+**A hand-off may deliver the files its blueprint outputs name, added in version: 1.0.210**
 
 Deliverables shipped in the React V2 branch as 0.261.138. The V2 shared workspaces branch had already assigned 0.261.138 to its native group agents, so there deliverables arrive with the React V2 base merge in version **0.261.181**.
 
@@ -107,7 +108,11 @@ is shown, so the two cannot disagree:
 - `delivers` may reference only declared deliverables, and an unavailable deliverable may
   not be delivered by any step.
 - A step's capability must be able to produce what it delivers:
-  - a file only from `render_file`, and its `output_format` must equal the file's format;
+  - a file only from `render_file`, and its `output_format` must equal the file's format,
+    or (from 1.0.210) from a `workflow_handoff` step whose blueprint `outputs` name the file
+    with the same format; that step's `delivers` is filled from its outputs, each output
+    counts toward the file's `quantity`, and the run makes the file after the user accepts
+    ([Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md));
   - an explicit image only from `generate_image`;
   - a suggested image only from a compose step with a Markdown output, as a proposal card;
   - a chart from a compose step with Markdown output or from `action_invoke`, which charts

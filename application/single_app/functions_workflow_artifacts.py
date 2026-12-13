@@ -1,7 +1,16 @@
 # functions_workflow_artifacts.py
-"""Authorized workflow record sources and fenced shared-export materialization."""
+"""Authorized workflow node-output sources and fenced shared-export materialization.
+
+A workflow file is rendered by the shared generated-file renderer from one committed node output
+of the run itself: a records collection, a text report or a structured value. Version 1 bindings
+are the exact-JSON saved-output publication; version 2 bindings (from 1.0.210) carry any format
+and profile in the export registry, its options and its file name. Both are journaled by the same
+two units, bound to the producing attempt, uploaded into the run's own conversation and authorized
+again at every download and history read.
+"""
 
 from copy import deepcopy
+import json
 import re
 
 from azure.core.exceptions import ResourceNotFoundError
@@ -10,18 +19,28 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from functions_analysis_access import ANALYSIS_UNAVAILABLE_SAVED_RESULT, AnalysisResultUnavailable
 from functions_appinsights import log_event
 from functions_generated_artifact_sources import generated_chat_artifact_address
+from functions_generated_export_contracts import GeneratedFileExportReadiness
 from functions_generated_file_exports import GeneratedFileExportRequest, build_generated_file_export
 from functions_workflow_definitions import workflow_definition_revision
 from functions_workflow_identity import canonical_digest, workflow_execution_id, workflow_node_identity
-from functions_workflow_node_results import open_workflow_record_input
+from functions_workflow_node_results import load_workflow_node_input, open_workflow_record_input
 from functions_workflow_result_store import _quota_bytes, load_workflow_node_result
 from functions_workflow_runtime_store import WorkflowRuntimeConflict, workflow_runtime_store
 
 
 EXPORT_CONTRACT = "generated-file-export-v1"
 EXPORT_PROFILE = "exact_records_v1"
+# Registry source kinds a workflow node output can be rendered from (from 1.0.210).
+WORKFLOW_FILE_SOURCE_KINDS = ("records", "text", "markdown", "structured_value")
+WORKFLOW_FILE_OPTION_FIELDS = ("columns", "title", "sheet_name")
 _DIGEST = re.compile(r"[0-9a-f]{64}\Z")
 _RECEIPT_FIELDS = ("producer", "result_ref", "output_name", "output_ref")
+_BINDING_V1_FIELDS = frozenset({
+    "version", "kind", "scope", "producer", "source_receipt", "allow_partial",
+    "export_key", "profile", "output_format", "materialization",
+})
+_BINDING_V2_FIELDS = _BINDING_V1_FIELDS | {"source_kind", "options", "file_name"}
+_TEXT_CHUNK_CHARACTERS = 64 * 1024
 
 
 def _source_receipt(value):
@@ -39,13 +58,58 @@ def _scope(workflow):
             "id": workflow.get("group_id") or workflow["user_id"]}
 
 
-def _export_key(workflow, receipt, allow_partial):
+def _request_options(request):
+    """The request's options as stored in a version 2 binding: only the ones it sets."""
+    options = {}
+    for name in WORKFLOW_FILE_OPTION_FIELDS:
+        value = getattr(request, name)
+        if value is not None:
+            options[name] = list(value) if name == "columns" else value
+    return options
+
+
+def _request_from_binding(binding):
+    if binding["version"] == 1:
+        return GeneratedFileExportRequest("json", EXPORT_PROFILE)
+    options = binding["options"]
+    return GeneratedFileExportRequest(
+        binding["output_format"], binding["profile"],
+        columns=tuple(options["columns"]) if "columns" in options else None,
+        title=options.get("title"), sheet_name=options.get("sheet_name"),
+    )
+
+
+def _export_key(workflow, receipt, allow_partial, *, request=None, source_kind=None, file_name=None):
+    if request is None:
+        # Version 1: the exact-JSON saved-output publication, keyed as it always was.
+        return canonical_digest({
+            "contract": EXPORT_CONTRACT, "workflow_scope": _scope(workflow),
+            "definition_revision": workflow_definition_revision(workflow),
+            **_source_receipt(receipt), "allow_partial": allow_partial,
+            "profile": EXPORT_PROFILE, "output_format": "json",
+        })
     return canonical_digest({
-        "contract": EXPORT_CONTRACT, "workflow_scope": _scope(workflow),
+        "contract": EXPORT_CONTRACT, "version": 2, "workflow_scope": _scope(workflow),
         "definition_revision": workflow_definition_revision(workflow),
         **_source_receipt(receipt), "allow_partial": allow_partial,
-        "profile": EXPORT_PROFILE, "output_format": "json",
+        "profile": request.profile, "output_format": request.output_format,
+        "source_kind": source_kind, "options": _request_options(request), "file_name": file_name,
     })
+
+
+def _binding_export_key(workflow, binding):
+    if binding["version"] == 1:
+        return _export_key(workflow, binding["source_receipt"], binding["allow_partial"])
+    return _export_key(
+        workflow, binding["source_receipt"], binding["allow_partial"], request=_request_from_binding(binding),
+        source_kind=binding["source_kind"], file_name=binding["file_name"],
+    )
+
+
+def _binding_file_name(binding):
+    if binding["version"] == 1:
+        return f"workflow-output-{binding['export_key']}.json"
+    return binding["file_name"]
 
 
 def _root_selectors(workflow, run_id):
@@ -54,17 +118,36 @@ def _root_selectors(workflow, run_id):
             "iteration_path": [], "attempt": 1}
 
 
+def _valid_options(options):
+    if not isinstance(options, dict) or options.keys() - set(WORKFLOW_FILE_OPTION_FIELDS):
+        return False
+    columns = options.get("columns", [])
+    return (
+        isinstance(columns, list) and all(isinstance(column, str) and column for column in columns)
+        and all(isinstance(options.get(name, ""), str) for name in ("title", "sheet_name"))
+    )
+
+
 def validate_workflow_artifact_binding(value):
+    if not isinstance(value, dict) or type(value.get("version")) is not int or value["version"] not in (1, 2):
+        raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+    version = value["version"]
     if (
-        not isinstance(value, dict) or value.keys() != {
-            "version", "kind", "scope", "producer", "source_receipt", "allow_partial",
-            "export_key", "profile", "output_format", "materialization",
-        }
-        or type(value.get("version")) is not int or value["version"] != 1
+        value.keys() != (_BINDING_V1_FIELDS if version == 1 else _BINDING_V2_FIELDS)
         or value.get("kind") != "workflow_saved_output"
-        or value.get("profile") != EXPORT_PROFILE or value.get("output_format") != "json"
         or type(value.get("allow_partial")) is not bool
         or not isinstance(value.get("export_key"), str) or not _DIGEST.fullmatch(value["export_key"])
+    ):
+        raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+    if version == 1 and (value.get("profile") != EXPORT_PROFILE or value.get("output_format") != "json"):
+        raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+    if version == 2 and (
+        not isinstance(value.get("profile"), str) or not value["profile"]
+        or not isinstance(value.get("output_format"), str) or not value["output_format"]
+        or value.get("source_kind") not in WORKFLOW_FILE_SOURCE_KINDS
+        or not _valid_options(value.get("options"))
+        or not isinstance(value.get("file_name"), str) or not value["file_name"] or len(value["file_name"]) > 255
+        or "/" in value["file_name"] or "\\" in value["file_name"]
     ):
         raise AnalysisResultUnavailable("generated_artifact_source_unbound")
     scope, materialization = value["scope"], value["materialization"]
@@ -112,15 +195,13 @@ def _authorize_workflow_scope(user_id, binding):
     return workflow, run
 
 
-class WorkflowRecordExportSource:
-    kind = "records"
+class _BoundNodeOutput:
+    """The scope and committed-attempt checks every workflow export source repeats while it is read."""
 
-    def __init__(self, workflow, run_id, receipt, *, actor_user_id, store, allow_partial=False,
-                 load_result=load_workflow_node_result, inspection=False):
+    def _bind(self, workflow, run_id, receipt, *, actor_user_id, store):
         self.workflow, self.run_id, self.store = workflow, run_id, store
         self.actor_user_id = actor_user_id
         self.receipt = _source_receipt(receipt)
-        self.allow_partial = allow_partial
         identity = self.receipt["producer"]
         expected = workflow_node_identity(
             workflow, run_id, identity.get("node_id"), identity.get("execution_id"), identity.get("attempt"),
@@ -130,13 +211,6 @@ class WorkflowRecordExportSource:
             raise AnalysisResultUnavailable("generated_artifact_source_unbound")
         self._check_scope()
         self._check_attempt()
-        self.reader = open_workflow_record_input(
-            workflow, run_id, identity, self.receipt["result_ref"], output_name=self.receipt["output_name"],
-            reader_user_id=actor_user_id, allow_partial=allow_partial, load_result=load_result, inspection=inspection,
-        )
-        if self.reader.kind != "records" or _source_receipt(self.reader.receipt) != self.receipt:
-            raise AnalysisResultUnavailable("generated_artifact_source_unbound")
-        self.record_count = self.reader.record_count
 
     def _check_attempt(self):
         identity = self.receipt["producer"]
@@ -157,6 +231,24 @@ class WorkflowRecordExportSource:
             "scope": _scope(self.workflow), "producer": self.receipt["producer"],
         })
 
+
+class WorkflowRecordExportSource(_BoundNodeOutput):
+    kind = "records"
+
+    def __init__(self, workflow, run_id, receipt, *, actor_user_id, store, allow_partial=False,
+                 load_result=load_workflow_node_result, inspection=False):
+        self._bind(workflow, run_id, receipt, actor_user_id=actor_user_id, store=store)
+        self.allow_partial = allow_partial
+        identity = self.receipt["producer"]
+        self.reader = open_workflow_record_input(
+            workflow, run_id, identity, self.receipt["result_ref"], output_name=self.receipt["output_name"],
+            reader_user_id=actor_user_id, allow_partial=allow_partial, load_result=load_result, inspection=inspection,
+        )
+        if self.reader.kind != "records" or _source_receipt(self.reader.receipt) != self.receipt:
+            raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+        self.record_count = self.reader.record_count
+        self.validation_status = (self.reader.manifest.get("workflow_validation") or {}).get("status")
+
     def recheck(self) -> None:
         self._check_scope()
         self._check_attempt()
@@ -168,6 +260,73 @@ class WorkflowRecordExportSource:
                 self._check_scope()
                 self._check_attempt()
             yield record
+
+
+class WorkflowValueExportSource(_BoundNodeOutput):
+    """One committed text or JSON node output, read whole and bounded by its renderer (from 1.0.210).
+
+    ``kind`` is the registry source kind: ``text`` or ``markdown`` for a text output, and
+    ``structured_value`` for a json output.
+    """
+
+    readiness = GeneratedFileExportReadiness()
+    record_count = None
+
+    def __init__(self, workflow, run_id, receipt, *, kind, actor_user_id, store, allow_partial=False,
+                 load_result=load_workflow_node_result):
+        if kind not in ("text", "markdown", "structured_value"):
+            raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+        self.kind = kind
+        self.allow_partial = allow_partial
+        self.load_result = load_result
+        self._bind(workflow, run_id, receipt, actor_user_id=actor_user_id, store=store)
+        self._value = self._read()
+        self.validation_status = self._validation_status
+        if kind != "structured_value":
+            self.character_count = len(self._value)
+
+    def _read(self):
+        identity = self.receipt["producer"]
+        loaded, receipt = load_workflow_node_input(
+            self.workflow, self.run_id, identity, self.receipt["result_ref"],
+            output_name=self.receipt["output_name"], allow_partial=self.allow_partial,
+            reader_user_id=self.actor_user_id, load_result=self.load_result,
+        )
+        if _source_receipt(receipt) != self.receipt:
+            raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+        envelope = json.loads(loaded)
+        expected = "json" if self.kind == "structured_value" else "text"
+        value = envelope.get("value")
+        if envelope.get("kind") != expected or (expected == "text" and not isinstance(value, str)):
+            raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+        self._validation_status = (envelope.get("validation") or {}).get("status")
+        return value
+
+    def recheck(self) -> None:
+        self._check_scope()
+        self._check_attempt()
+        if self._read() != self._value:
+            raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+
+    def iter_text(self):
+        for start in range(0, len(self._value), _TEXT_CHUNK_CHARACTERS):
+            yield self._value[start:start + _TEXT_CHUNK_CHARACTERS]
+
+    def read_value(self):
+        return deepcopy(self._value)
+
+
+def _open_source(workflow, run_id, receipt, *, source_kind, actor_user_id, store, allow_partial,
+                 load_result=load_workflow_node_result, inspection=False):
+    if source_kind == "records":
+        return WorkflowRecordExportSource(
+            workflow, run_id, receipt, actor_user_id=actor_user_id, store=store,
+            allow_partial=allow_partial, load_result=load_result, inspection=inspection,
+        )
+    return WorkflowValueExportSource(
+        workflow, run_id, receipt, kind=source_kind, actor_user_id=actor_user_id, store=store,
+        allow_partial=allow_partial, load_result=load_result,
+    )
 
 
 def load_workflow_artifact_binding(user_id, value, *, require_ready=True, for_publication=False):
@@ -192,11 +351,11 @@ def _load_workflow_artifact_binding(user_id, value, *, require_ready, for_public
     store = workflow_runtime_store(workflow, binding["producer"]["run_id"])
     workflow = store.run_definition()
     run_id, key = binding["producer"]["run_id"], binding["export_key"]
-    if _scope(workflow) != binding["scope"] or key != _export_key(workflow, binding["source_receipt"], binding["allow_partial"]):
+    if _scope(workflow) != binding["scope"] or key != _binding_export_key(workflow, binding):
         raise AnalysisResultUnavailable("generated_artifact_source_unbound")
-    source = WorkflowRecordExportSource(
-        workflow, run_id, binding["source_receipt"], actor_user_id=user_id, store=store,
-        allow_partial=binding["allow_partial"], inspection=not for_publication,
+    source = _open_source(
+        workflow, run_id, binding["source_receipt"], source_kind=binding.get("source_kind", "records"),
+        actor_user_id=user_id, store=store, allow_partial=binding["allow_partial"], inspection=not for_publication,
     )
     selectors = _root_selectors(workflow, run_id)
     reference = binding["materialization"]["descriptor_ref"]
@@ -213,11 +372,11 @@ def _load_workflow_artifact_binding(user_id, value, *, require_ready, for_public
         descriptor.get("contract_version") != EXPORT_CONTRACT or descriptor.get("source") != expected_source
         or address.get("conversation_id") != run.get("conversation_id")
         or not address.get("blob_container") or not address.get("conversation_id")
-        or descriptor.get("record_count") != source.record_count
+        or (source.kind == "records" and descriptor.get("record_count") != source.record_count)
         or type(descriptor.get("size_bytes")) is not int or descriptor["size_bytes"] < 2
         or not isinstance(descriptor.get("content_sha256"), str) or not _DIGEST.fullmatch(descriptor["content_sha256"])
         or address != generated_chat_artifact_address(
-            workflow["user_id"], address.get("conversation_id"), f"workflow-output-{key}.json",
+            workflow["user_id"], address.get("conversation_id"), _binding_file_name(binding),
             f"generated-export:v1:{key}", address.get("blob_container"),
         )
     ):
@@ -242,23 +401,35 @@ def authorize_workflow_saved_output_artifact(user_id, artifact, *, for_publicati
         or any(artifact.get(key) != expected[key] for key in ("conversation_id", "blob_container", "blob_path"))
         or metadata.get("generated_artifact_content_sha256") != descriptor["content_sha256"]
         or metadata.get("generated_artifact_size_bytes") != descriptor["size_bytes"]
-        or metadata.get("generated_artifact_output_format") != "json"
+        or metadata.get("generated_artifact_output_format") != binding["output_format"]
         or metadata.get("generated_artifact_idempotency_key") != f"generated-export:v1:{binding['export_key']}"
     ):
         raise AnalysisResultUnavailable("generated_artifact_source_unbound")
     return context
 
 
-def materialize_workflow_saved_output(execution, receipt, *, actor_user_id, conversation_id,
-                                      allow_partial=False, upload=None, artifact_container=None):
-    """Commit a shared exact export without creating a task, scheduler, or publication ledger."""
+def _file_summary(source, exported):
+    if source.kind == "records":
+        return f"{exported.record_count} exact saved records ({source.validation_status})."
+    return "A file this workflow run made from its own results."
+
+
+def _materialize(execution, receipt, *, request, source_kind, file_name, actor_user_id, conversation_id,
+                 allow_partial, upload, artifact_container):
     workflow, run_id = execution.workflow, execution.run_id
     execution.check()
-    source = WorkflowRecordExportSource(
-        workflow, run_id, receipt, actor_user_id=actor_user_id, store=execution.store,
-        allow_partial=allow_partial, load_result=execution.load_result,
+    version = 1 if file_name is None else 2
+    source = _open_source(
+        workflow, run_id, receipt, source_kind=source_kind, actor_user_id=actor_user_id,
+        store=execution.store, allow_partial=allow_partial, load_result=execution.load_result,
     )
-    key = _export_key(workflow, source.receipt, allow_partial)
+    if version == 1:
+        key = _export_key(workflow, source.receipt, allow_partial)
+        file_name = f"workflow-output-{key}.json"
+    else:
+        key = _export_key(
+            workflow, source.receipt, allow_partial, request=request, source_kind=source_kind, file_name=file_name,
+        )
     prepared_key, ready_key = ["generated-file-prepare", key], ["generated-file-ready", key]
     prepared = execution.store.journal_read("unit", prepared_key)
     selectors = _root_selectors(workflow, run_id)
@@ -282,23 +453,26 @@ def materialize_workflow_saved_output(execution, receipt, *, actor_user_id, conv
 
             upload = upload_generated_file_artifact_stream_for_user
         base_binding = {
-            "version": 1, "kind": "workflow_saved_output", "scope": _scope(workflow),
+            "version": version, "kind": "workflow_saved_output", "scope": _scope(workflow),
             "producer": deepcopy(source.receipt["producer"]), "source_receipt": source.receipt,
-            "allow_partial": allow_partial, "export_key": key, "profile": EXPORT_PROFILE, "output_format": "json",
+            "allow_partial": allow_partial, "export_key": key, "profile": request.profile,
+            "output_format": request.output_format,
+            **({"source_kind": source_kind, "options": _request_options(request), "file_name": file_name}
+               if version == 2 else {}),
         }
         with build_generated_file_export(
-            source=source, export_request=GeneratedFileExportRequest("json", EXPORT_PROFILE),
+            source=source, export_request=request,
             max_output_bytes=_quota_bytes(execution.settings), check=execution.check,
         ) as exported:
             candidate = {
                 "contract_version": EXPORT_CONTRACT, "source": base_binding,
                 "artifact": generated_chat_artifact_address(
-                    workflow["user_id"], conversation_id, f"workflow-output-{key}.json",
+                    workflow["user_id"], conversation_id, file_name,
                     f"generated-export:v1:{key}", artifact_container,
                 ),
                 "content_sha256": exported.content_sha256, "size_bytes": exported.size_bytes,
                 "record_count": exported.record_count,
-                "validation_status": (source.reader.manifest.get("workflow_validation") or {}).get("status"),
+                "validation_status": source.validation_status,
             }
             if descriptor is not None and candidate != descriptor:
                 raise AnalysisResultUnavailable("generated_artifact_content_changed")
@@ -315,8 +489,8 @@ def materialize_workflow_saved_output(execution, receipt, *, actor_user_id, conv
             source.recheck()
             upload(
                 actor_user_id, conversation_id, descriptor["artifact"]["file_name"],
-                exported.file_content, exported.size_bytes, capability="file_export", output_format="json",
-                summary=f"{exported.record_count} exact saved records ({descriptor['validation_status']}).",
+                exported.file_content, exported.size_bytes, capability="file_export",
+                output_format=request.output_format, summary=_file_summary(source, exported),
                 artifact_idempotency_key=f"generated-export:v1:{key}", generated_artifact_source=binding,
                 execution_check=execution.check,
             )
@@ -330,7 +504,52 @@ def materialize_workflow_saved_output(execution, receipt, *, actor_user_id, conv
     source.recheck()
     execution.check()
     return {
-        **descriptor["artifact"], "output_format": "json", "capability": "file_export",
+        **descriptor["artifact"], "output_format": request.output_format, "profile": request.profile,
+        "capability": "file_export", "source_kind": source_kind,
         "record_count": descriptor["record_count"], "content_sha256": descriptor["content_sha256"],
-        "validation_status": descriptor["validation_status"], "source_binding": binding,
+        "size_bytes": descriptor["size_bytes"], "validation_status": descriptor["validation_status"],
+        "source_binding": binding,
     }
+
+
+def materialize_workflow_saved_output(execution, receipt, *, actor_user_id, conversation_id,
+                                      allow_partial=False, upload=None, artifact_container=None):
+    """Commit a shared exact export without creating a task, scheduler, or publication ledger."""
+    return _materialize(
+        execution, receipt, request=GeneratedFileExportRequest("json", EXPORT_PROFILE), source_kind="records",
+        file_name=None, actor_user_id=actor_user_id, conversation_id=conversation_id,
+        allow_partial=allow_partial, upload=upload, artifact_container=artifact_container,
+    )
+
+
+def materialize_workflow_file_output(execution, receipt, request, *, source_kind, file_name, actor_user_id,
+                                     conversation_id, allow_partial=False, upload=None, artifact_container=None):
+    """Render one committed node output into a file of the run's own conversation (from 1.0.210).
+
+    ``request`` is the registry request (format, profile and options), ``source_kind`` the registry
+    source kind the node output is read as, and ``file_name`` the server-derived name. The same two
+    journal units as the saved-output publication make a lost worker's render resumable under the
+    same idempotency key, and the same binding authorizes every download.
+    """
+    if source_kind not in WORKFLOW_FILE_SOURCE_KINDS or not isinstance(file_name, str) or not file_name:
+        raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+    return _materialize(
+        execution, receipt, request=request, source_kind=source_kind, file_name=file_name,
+        actor_user_id=actor_user_id, conversation_id=conversation_id, allow_partial=allow_partial,
+        upload=upload, artifact_container=artifact_container,
+    )
+
+
+__all__ = [
+    "EXPORT_CONTRACT",
+    "EXPORT_PROFILE",
+    "WORKFLOW_FILE_OPTION_FIELDS",
+    "WORKFLOW_FILE_SOURCE_KINDS",
+    "WorkflowRecordExportSource",
+    "WorkflowValueExportSource",
+    "authorize_workflow_saved_output_artifact",
+    "load_workflow_artifact_binding",
+    "materialize_workflow_file_output",
+    "materialize_workflow_saved_output",
+    "validate_workflow_artifact_binding",
+]

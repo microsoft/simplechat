@@ -250,7 +250,13 @@ def sanitize_generated_artifact_history(message, user_id):
                 projected.append(deepcopy(card))
                 continue
             try:
-                if card.get("conversation_id") != message.get("conversation_id"):
+                # A workflow file stays in its run's own conversation, and the message that tells
+                # the requesting chat about it names that conversation (from 1.0.210). The reader
+                # is authorized there, against the file's binding, exactly as a download is.
+                if card.get("conversation_id") != message.get("conversation_id") and (
+                    card["source_kind"] != "workflow_saved_output"
+                    or not isinstance(card.get("conversation_id"), str) or not card["conversation_id"]
+                ):
                     raise AnalysisResultUnavailable("generated_artifact_source_unbound")
                 authorize(card["conversation_id"], card.get("artifact_message_id"))
             except _HISTORY_SOURCE_ERRORS as exc:
@@ -258,7 +264,8 @@ def sanitize_generated_artifact_history(message, user_id):
                 projected.append({
                     "capability": "file_export", "source_kind": card["source_kind"],
                     "status": "unavailable",
-                    **({"output_format": "json"} if card["source_kind"] == "workflow_saved_output" else {}),
+                    **({"output_format": card.get("output_format") if isinstance(card.get("output_format"), str)
+                        else "json"} if card["source_kind"] == "workflow_saved_output" else {}),
                     "summary": (
                         _ORCHESTRATION_UNAVAILABLE_HISTORY
                         if card["source_kind"] == ORCHESTRATION_ARTIFACT_KIND else _UNAVAILABLE_HISTORY

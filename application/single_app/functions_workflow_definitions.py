@@ -23,7 +23,7 @@ WORKFLOW_OUTPUT_KINDS = frozenset({"any", "text", "records", "json", "document_r
 WORKFLOW_INPUT_PROCESSING_MODES = frozenset({"full", "saved_record_report"})
 WORKFLOW_PUBLICATION_COMPLETION_POLICIES = ("submitted", "approved", "indexed_ready")
 WORKFLOW_PUBLICATION_SOURCE_KINDS = ("native_analysis", "saved_output")
-WORKFLOW_FLOW_TASK_FIELDS = frozenset({"inputs", "reference_ids", "conversation_reference_ids", "conversation_send", "output_contract", "approval", "input_processing"})
+WORKFLOW_FLOW_TASK_FIELDS = frozenset({"inputs", "reference_ids", "conversation_reference_ids", "conversation_send", "output_contract", "approval", "input_processing", "file_output"})
 WORKFLOW_DEFINITION_FIELDS = (
     "name", "description", "task_prompt", "tasks", "runner_type", "chat_capabilities_enabled",
     "chat_execution", "results_delivery",
@@ -566,6 +566,10 @@ def normalize_workflow_definition(payload, existing, tasks, *, user_id, group_id
         raise WorkflowDefinitionError(exc.public_message) from exc
     if version != 3 and any("input_processing" in task for task in raw_tasks):
         raise WorkflowDefinitionError("Task input_processing requires workflow definition version 3.")
+    if any(task.get("file_output") is not None for task in raw_tasks) and (
+        version != 3 or payload.get("durable_execution", existing.get("durable_execution")) is not True
+    ):
+        raise WorkflowDefinitionError("A file task requires a version-3 durable workflow.")
     actions = [payload.get("document_action"), *(task.get("document_action") for task in raw_tasks)]
     if version != 3 and any(isinstance(action, dict) and action.get("target_mode") == "current_item" for action in actions):
         raise WorkflowDefinitionError("Current-item Analyze requires workflow definition version 3.")
@@ -597,6 +601,13 @@ def normalize_workflow_definition(payload, existing, tasks, *, user_id, group_id
             prepared.pop("input_processing", None)
         if "output_contract" in raw and raw["output_contract"] is not None:
             prepared["output_contract"] = normalize_workflow_output_contract(raw["output_contract"])
+        if raw.get("file_output") is not None:
+            # File outputs read the export registry, which is loaded only for a file task.
+            from functions_workflow_deliverables import normalize_workflow_file_output
+
+            prepared["file_output"] = normalize_workflow_file_output(raw["file_output"])
+        else:
+            prepared.pop("file_output", None)
         if version == 3:
             # The structured compiler owns node bindings; legacy predecessor rules do not apply.
             prepared["inputs"] = raw.get("inputs", [])

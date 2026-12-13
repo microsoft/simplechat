@@ -551,9 +551,11 @@ def build_deliverable_availability(settings, *, capabilities, unavailable=None, 
             'was done, started or scheduled.'
         )
         recipes.append({'for': 'Work too big for one chat plan', 'steps': (
-            'one workflow_handoff step with no depends_on, no inputs and no deliverable. When the request '
-            'is only the hand-off, declare no deliverables and no final_response; otherwise the compose '
-            'final_response answers only what the other steps can answer now.'
+            'one workflow_handoff step with no depends_on and no inputs. The hand-off is not a '
+            'deliverable, but each file the request asks it to make is: declare the file deliverable and '
+            'add an output for it to the blueprint, and list it in the step\'s delivers. When the request '
+            'is only the hand-off, declare no other deliverables and no final_response; otherwise the '
+            'compose final_response answers only what the other steps can answer now.'
         )})
     truth.update({'unavailable_reasons': unavailable_reasons, 'facts': facts, 'recipes': recipes})
     return truth
@@ -790,14 +792,50 @@ def _image_inputs(step, by_id):
     return images
 
 
+def _handoff_outputs(step, deliverable_id=None):
+    """The outputs a workflow_handoff step's blueprint declares, or those for one deliverable (from 1.0.210)."""
+    if step.get('capability_id') != CAPABILITY_WORKFLOW_HANDOFF:
+        return []
+    blueprint = (step.get('arguments') or {}).get('blueprint')
+    outputs = blueprint.get('outputs') if isinstance(blueprint, dict) else None
+    return [
+        output for output in outputs or () if isinstance(output, dict)
+        and (deliverable_id is None or output.get('deliverable') == deliverable_id)
+    ]
+
+
+def _producer_count(producers, deliverable_id):
+    """How many files the producers make for one deliverable: a hand-off makes one per output naming it."""
+    return sum(
+        len(_handoff_outputs(step, deliverable_id)) if step['capability_id'] == CAPABILITY_WORKFLOW_HANDOFF else 1
+        for step in producers
+    )
+
+
 def _check_producer(step, deliverable, final_step):
     """Raise unless this step's capability can produce the deliverable's kind and format."""
     kind, capability = deliverable['kind'], step['capability_id']
     step_id = step['step_id']
-    if kind == KIND_FILE:
+    if kind == KIND_FILE and capability == CAPABILITY_WORKFLOW_HANDOFF:
+        # A hand-off makes the files its blueprint's outputs declare, after the user accepts it.
+        outputs = _handoff_outputs(step, deliverable['id'])
+        if not outputs:
+            raise DeliverableError(
+                f'Step "{step_id}" cannot deliver {_label(deliverable)}: a workflow_handoff step delivers '
+                'only the files its blueprint.outputs name. Add an output for it, or deliver it with a '
+                'render_file step.', rule='file_producer_mismatch',
+            )
+        for output in outputs:
+            if output.get('output_format') != deliverable['format']:
+                raise DeliverableError(
+                    f'Step "{step_id}" makes {output.get("output_format")}, but {_label(deliverable)} is '
+                    f'{deliverable["format"]}. The output_format must match.', rule='file_format_mismatch',
+                )
+    elif kind == KIND_FILE:
         if capability != CAPABILITY_RENDER_FILE:
             raise DeliverableError(
-                f'Step "{step_id}" cannot deliver {_label(deliverable)}: only a render_file step creates a file.',
+                f'Step "{step_id}" cannot deliver {_label(deliverable)}: only a render_file step, or a '
+                'workflow_handoff step whose blueprint.outputs name it, creates a file.',
                 rule='file_producer_mismatch',
             )
         if step['arguments'].get('output_format') != deliverable['format']:
@@ -871,7 +909,13 @@ def _link_unambiguous(deliverables, steps, final_step):
     for step in steps:
         if step['delivers']:
             continue
-        if step['capability_id'] == CAPABILITY_RENDER_FILE:
+        if step['capability_id'] == CAPABILITY_WORKFLOW_HANDOFF:
+            # Not a guess: the blueprint's outputs name the deliverables the hand-off makes.
+            for output in _handoff_outputs(step):
+                identifier = output.get('deliverable')
+                if isinstance(identifier, str) and identifier not in step['delivers']:
+                    step['delivers'].append(identifier)
+        elif step['capability_id'] == CAPABILITY_RENDER_FILE:
             matches = [
                 deliverable for deliverable in planned
                 if deliverable['kind'] == KIND_FILE
@@ -1185,9 +1229,10 @@ def compile_deliverables(
             counted = deliverable['kind'] == KIND_FILE or (
                 deliverable['kind'] == KIND_IMAGE and deliverable['requested'] == REQUESTED_EXPLICIT
             )
-            if quantity is not None and counted and len(producers) < quantity:
+            if quantity is not None and counted and _producer_count(producers, deliverable['id']) < quantity:
                 raise DeliverableError(
-                    f'{_sentence_label(deliverable)} asks for {quantity} but only {len(producers)} '
+                    f'{_sentence_label(deliverable)} asks for {quantity} but only '
+                    f'{_producer_count(producers, deliverable["id"])} '
                     'steps deliver it. Plan one step per item, or split the deliverable and mark the '
                     'remainder unavailable with its reason.', rule='insufficient_producers',
                 )

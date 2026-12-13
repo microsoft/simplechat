@@ -251,7 +251,7 @@ def _normalize_workflow_tasks(
         if structured and raw_task.keys() - {
             'id', 'type', 'name', 'instructions', 'order', 'runner', 'document_action', 'inputs',
             'reference_ids', 'output_contract', 'approval', 'publication', 'input_processing', 'chat_execution',
-            'm365_sources',
+            'm365_sources', 'file_output',
         }:
             raise ValueError('A structured task contains unsupported executable fields.')
 

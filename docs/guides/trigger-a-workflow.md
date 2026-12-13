@@ -158,6 +158,12 @@ one-time workflow. The workflow reviews each document, writes one report, and po
 the outcome back into the chat. It runs in the background, so the work goes on after
 the chat turn ends and can resume after an interruption.
 
+Since **1.0.210**, a hand-off also makes the files you ask for, such as "a renewals
+tracker as a spreadsheet and a memo as a Word document". It can make CSV, Excel,
+Word, PDF, Markdown, text, JSON, YAML and XML files, but not PowerPoint decks yet.
+A spreadsheet or CSV gets one row per document reviewed, so say what each row
+should hold.
+
 Before you ask:
 
 - Your administrator must turn on **Hand Off Large Work From Chat** and the settings
@@ -177,8 +183,8 @@ Before you ask:
    on the hand-off card."
 4. Read the **Workflow hand-off** card under the answer. It says what the workflow
    covers, such as "200 documents" or "up to 500 best-matching documents", which
-   workspaces it searches, its two tasks and what each runs on, and when the offer
-   expires.
+   workspaces it searches, its tasks and what each runs on, the files it will
+   make under **This run will deliver**, and when the offer expires.
 5. Choose and confirm:
    - **Accept** creates the workflow, turned off so it never runs on a schedule, and
      starts its one run.
@@ -187,7 +193,8 @@ Before you ask:
    - **Decline** creates nothing.
 6. Follow the run on the card: its status, the step it's on and the time elapsed,
    with **Cancel run** and **Open run**. When the run ends, its outcome is posted in
-   this chat.
+   this chat, with a card for each file it made. A file it couldn't make is listed
+   as "Not delivered" with its description.
 
 An edit must keep the manual trigger and the For each over the documents or the
 workspace search, and its tasks can use only your own local agents. URL Access and
