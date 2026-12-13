@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.201)**
+
+#### Bug Fixes
+
+*   **Every Answer Is Checked Claim By Claim**
+    *   Saved workflow tasks were still checked by the older check, which judged the whole answer in one call. It passed some requirements by their wording: a verdict whose quote was not in the answer was accepted when the requirement held a word such as "not", "avoid", "concise" or "tone". Chat used the same check when an administrator had turned **Check Answers Claim By Claim** off.
+    *   The older check, its word lists and its policy texts are removed. Every answer, in chat and in saved workflows, is checked claim by claim. A workflow task's answer the check finds unsupported, contradicted or missing something goes back to the task's own model with the check's typed findings, and is written again.
+    *   A workflow task's answer whose corrections are spent is now delivered with its note, as chat answers already were, and a correction cut at its output budget leaves the earlier answer in place.
+    *   Runs saved before this version are read as saved: a finished check is kept, and one still under way starts again claim by claim.
+    *   A workflow task's check makes three to seven model calls where it made one to three. The requests carry about as many bytes, since the evidence is sent once per check either way. The fix document has the measurements for 1 to 1,000 users.
+    *   (Ref: `functions_task_completeness.py`, `functions_workflow_runner.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `test_task_completeness_claim_check_only.py`, `claim_check_stand_in.py`, `OLD_ANSWER_CHECK_REMOVED_FIX.md`)
+
+#### Breaking Changes
+
+*   **Check Answers Claim By Claim Setting Removed**
+    *   The **Check Answers Claim By Claim** switch is gone from Chat Orchestration settings. The claim check is the only answer check. A saved value of the setting is dropped when the settings load.
+    *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `chat-orchestration.html`, `docs/admin/orchestration.md`)
+
 ### **(v1.0.200)**
 
 #### New Features
@@ -23,6 +41,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   `config.py` now lists the 103 names other modules use in `__all__`. The 23 modules that used one of `config.py`'s own imports (such as `tempfile`, `base64`, `exceptions` or `DefaultAzureCredential`) now import it directly. Apart from import lines, no code changed.
     *   A new test reads the source and fails when `__all__` misses a name a star-importing module uses, lists one nothing uses, lists an import, or lists a name that is not bound on every path.
     *   (Ref: `config.py`, 23 `app`/`functions_*`/`route_*` modules, `test_config_all_exports.py`, `test_action_app_identity_endpoint_hardening.py`, `cosmos_response_boundaries.json`, `CONFIG_ALL_EXPORTS_FIX.md`)
+
 ### **(v1.0.195)**
 
 #### Bug Fixes
