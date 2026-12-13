@@ -1,10 +1,10 @@
 # claim_check_stand_in.py
 """A stand-in model for the calls of the claim check, for tests about something else.
 
-Version: 1.0.191
-Implemented in: 1.0.191
+Version: 1.0.201
+Implemented in: 1.0.201
 
-From 1.0.191 every answer check is made claim by claim (``functions_claim_check``). A test
+From 1.0.201 every answer check is made claim by claim (``functions_claim_check``). A test
 whose model stands in for a step, a planner or a correction, and that needs the answer check
 to pass, gives the check's calls to ``claim_check_reply``: it returns the reply for a claim
 check stage, or None for any other stage, which the test's own model answers.

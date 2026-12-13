@@ -2,9 +2,9 @@
 # test_orchestration_stated_gaps_gather_again.py
 """
 Functional test for answers that state a gap in what was gathered, after test run 18A.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 1.0.83
-A whole-answer check read as it was saved, and turns checked by the claim check stand-in: 1.0.191
+A whole-answer check read as it was saved, and turns checked by the claim check stand-in: 1.0.201
 
 This test ensures that:
 
@@ -149,9 +149,9 @@ ANSWER = "Three sites are listed. The register does not give the 2025 figures."
 
 
 def _whole_answer_check(other_status):
-    """A check made on the whole answer, as it was saved until 1.0.191, with no correction left:
+    """A check made on the whole answer, as it was saved until 1.0.201, with no correction left:
     one requirement met by a stated gap, and one the check left with ``other_status``. No check
-    is made this way from 1.0.191; a saved one is still read."""
+    is made this way from 1.0.201; a saved one is still read."""
     requirements = [
         {"id": "figures", "requirement": "Give the 2025 figures.", "status": "satisfied", "met_by": "stated_gap",
          "reason": "The answer says the register does not give them.", "evidence_refs": [],

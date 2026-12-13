@@ -2,7 +2,7 @@
 # test_orchestration_one_turn.py
 """
 Functional test for one turn across its attempts.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 0.261.503
 
 This test ensures that, with the setting on, a failed attempt the server goes on from says so
@@ -42,7 +42,7 @@ def answer(run_id, **orchestration):
 def failing_then_completing(harness, **settings):
     """A run whose first attempt cannot check its answer and whose next attempt checks it.
 
-    Until 1.0.191 the first attempt failed with the whole-answer check's findings; under the
+    Until 1.0.201 the first attempt failed with the whole-answer check's findings; under the
     claim check an attempt fails only when its check cannot be made."""
     harness.settings.update({
         "enable_chat_orchestration_completeness_check": True,

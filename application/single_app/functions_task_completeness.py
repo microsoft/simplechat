@@ -76,7 +76,7 @@ STATED_GAPS_SETTING = "enable_chat_orchestration_gather_again"
 
 # The check asks about each claim of the answer in turn (loop proposal, section 6.3; from
 # 1.0.4), with corrections from its findings (6.4) and the answer step in as many calls as its
-# inputs need (6.5). From 1.0.191 it is the only content check, for chat and for saved
+# inputs need (6.5). From 1.0.201 it is the only content check, for chat and for saved
 # workflows: the check made on the whole answer, its setting and the word lists it read a
 # requirement's wording with were removed. Every policy carries the key, so a saved check
 # says how it was made; a saved check without it was made on the whole answer and is not
@@ -84,7 +84,7 @@ STATED_GAPS_SETTING = "enable_chat_orchestration_gather_again"
 CLAIM_CHECK_POLICY_KEY = "claim_check"
 # The calls a check makes, by stage: the four calls of a check made claim by claim (from 1.0.51
 # the items and the labels of the answer's numbered parts replace one listing that copied the
-# answer), and the check made on the whole answer, which saved records before 1.0.191 count.
+# answer), and the check made on the whole answer, which saved records before 1.0.201 count.
 # Corrections are counted apart, by who made them.
 CHECK_CALL_STAGES = (
     ("whole_answer", "completeness_check"), ("items", "completeness_claim_items"),
@@ -96,7 +96,7 @@ CORRECTION_CALL_STAGES = (("correction", "completeness_correct"),)
 # content goes back to the answer step, which writes it again from its inputs (section 6.4;
 # from 1.0.51 for every finding, before which a claim that did not hold went to an edit given
 # no evidence). ``rewrite`` is the edit of the content the check made on the whole answer asked
-# for until 1.0.191; saved records still count it.
+# for until 1.0.201; saved records still count it.
 ACTOR_FORMAT = "format"
 ACTOR_REWRITE = "rewrite"
 CORRECTION_ACTORS = (ACTOR_FORMAT, ACTOR_REWRITE, ACTOR_ANSWER)
@@ -190,7 +190,7 @@ do not add outside facts, demand external verification, or turn an unanswered qu
 
 
 # A saved workflow task's answer written again from its inputs and the check's findings (from
-# 1.0.191). A chat answer step writes again from its own inputs (``answer_again`` in
+# 1.0.201). A chat answer step writes again from its own inputs (``answer_again`` in
 # functions_orchestration_composition). A workflow task's check has the task's instruction,
 # contract and evidence, and gives them, the answer and the findings to the task's own model.
 ANSWER_AGAIN_POLICY = """Write the task's answer again, using only the task instruction, output
@@ -732,7 +732,7 @@ _FINISHED_STATUSES = ("complete", "incomplete", "verification_unavailable")
 def _saved_check(saved_state, candidate):
     """``(saved_state, finished)``: what a saved check of ``candidate`` is gone on from.
 
-    A check saved before 1.0.191 without ``CLAIM_CHECK_POLICY_KEY`` in its policy was made on
+    A check saved before 1.0.201 without ``CLAIM_CHECK_POLICY_KEY`` in its policy was made on
     the whole answer. Finished, it is returned as saved: ``finished`` is ``(answer, state)``.
     Under way, nothing of it is used and the check starts again from the same answer, so no
     check of an answer reads a requirement's wording. Any other saved state is gone on from.
@@ -772,7 +772,7 @@ def check_and_correct(
     The check is made claim by claim (``functions_claim_check``). Every finding goes to
     ``answer_again(candidate, findings)``, the answer step writing the answer again from its
     inputs (section 6.4; from 1.0.51, before which a claim that did not hold went to an edit
-    given no evidence; for saved workflow tasks from 1.0.191). Without
+    given no evidence; for saved workflow tasks from 1.0.201). Without
     ``answer_again`` the findings are reported and not acted on. A finding the last correction
     was given that comes back unchanged ends the corrections. ``server_owned`` are texts the
     server wrote into the answer, which the claim check does not check. ``delivered`` are the
@@ -789,7 +789,7 @@ def check_and_correct(
     A contradiction that remains after the corrections is delivered with the answer, stated in
     the note (``answer_deliverable_with_gaps``; from 1.0.83).
 
-    A ``saved_state`` the check made on the whole answer left (before 1.0.191) is not gone on
+    A ``saved_state`` the check made on the whole answer left (before 1.0.201) is not gone on
     from: a finished one is returned as it was saved, and one still under way starts again from
     its original answer as a check made claim by claim (``_saved_check``).
 
@@ -1052,7 +1052,7 @@ def check_and_correct(
             state["requirements"] = requirements
             # From 0.261.554 to 1.0.190 the check made on the whole answer could report its own
             # information-limits requirement conflicting with the instruction, and that was set
-            # aside. The claim check never reports it so (1.0.191).
+            # aside. The claim check never reports it so (1.0.201).
             deficiencies = [item for item in requirements if item["status"] != "satisfied"]
             state["semantic_status"] = "failed" if any(map(fails_content_check, deficiencies)) else "completed"
             findings = state.get("claim_findings") or []

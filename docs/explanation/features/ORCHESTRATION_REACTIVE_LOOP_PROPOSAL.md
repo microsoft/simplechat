@@ -388,7 +388,7 @@ logged, and the measures of 6.6 are one record for each checked answer (`Answer 
 measured.`, a harness detail record). None of it is measured until a run through the
 application on 1.0.8.
 
-12 December 2026, 1.0.191: the check made on the whole answer is removed, with the word lists
+12 December 2026, 1.0.201: the check made on the whole answer is removed, with the word lists
 of 6.1 and the setting `enable_chat_orchestration_claim_check`. Saved workflow tasks, which
 always used it, are checked claim by claim, and a finding goes back to the task's own model
 (`OLD_ANSWER_CHECK_REMOVED_FIX.md`).
@@ -521,7 +521,7 @@ step's input plus the answer. What was found in the code:
 - **The verdicts are coarse.** Under the "use what is available" policy the check returns
   exactly three verdicts (`NARRATIVE_OBLIGATIONS`), and "every claim is supported" is one of
   them for the whole answer. Otherwise it writes its own list of up to 100 requirements.
-- **Word lists decide a report's validity** (removed in 1.0.191 with the check). A passing verdict whose quote does not match the
+- **Word lists decide a report's validity** (removed in 1.0.201 with the check). A passing verdict whose quote does not match the
   answer is accepted when the requirement contains words such as "no", "without", "concise" or
   "format" (`_NEGATIVE_REQUIREMENT_MARKERS`, `_GLOBAL_STYLE_REQUIREMENT_MARKERS`), and the
   answer's first line is substituted for the quote. That is a heuristic under principle 6 of
@@ -638,7 +638,7 @@ gathering step is to be read before building one.
    default, with the decisions of 6.7 it had to take recorded in
    [ORCHESTRATION_CLAIM_CHECK.md](ORCHESTRATION_CLAIM_CHECK.md). The existing check stayed
    beside it while runs 16 to 23 measured it, and saved workflow tasks went on using it. Removed
-   in 1.0.191 with its word lists and the setting: the claim check is the only content check,
+   in 1.0.201 with its word lists and the setting: the claim check is the only content check,
    for chat and for saved workflow tasks
    ([OLD_ANSWER_CHECK_REMOVED_FIX.md](../fixes/OLD_ANSWER_CHECK_REMOVED_FIX.md)).
 3. **Corrections (6.4).**

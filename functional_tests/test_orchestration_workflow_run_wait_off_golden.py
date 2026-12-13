@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 1.0.178
+Version: 1.0.193
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -30,6 +30,11 @@ regenerate it to make this test pass. After merging an upstream change to these 
 it from the upstream commit itself, without this feature:
 
     python functional_tests/test_orchestration_workflow_run_wait_off_golden.py --write-golden
+
+Recaptured in 1.0.193 (run 23 fix A: the chat's source scope is a server record). Every
+difference is the planner context's new ``source_scope`` field, each earlier run's
+``source_scope`` in place of ``requested_sources``, the rewritten descriptions of those fields in
+the planner and resolver instructions, and log-site line numbers that moved.
 
 Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
 native_evidence records). Every difference is the compose capability's when_to_use text and

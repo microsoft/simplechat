@@ -2,7 +2,7 @@
 # test_orchestration_gap_kinds.py
 """
 Functional test for what would fill a gap an answer states, and for what the answer check checks.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 1.0.132
 
 This test ensures that:
@@ -309,7 +309,7 @@ def test_a_missing_chart_is_drawn_again_by_the_answer_step_not_gathered_for():
     # with the answer, and nothing runs again (from 1.0.189; run 23, NASA-09 t3).
     states, redraw = deliverables.visual_delivery(plan, {"find_deficits": "completed", "draft_answer": "completed"}, prose, {})
     assert states[0]["state"] == "not_delivered" and states[0]["reason"] == "not_in_answer" and redraw == []
-    # A missing deliverable is made by its own step, never gathered for (OWEB-02). Until 1.0.191 a
+    # A missing deliverable is made by its own step, never gathered for (OWEB-02). Until 1.0.201 a
     # turn whose rendered file the whole-answer check typed as missing showed this end to end;
     # the claim check reads a file a later step renders as delivered with the answer, and types
     # a missing deliverable only from the answer step's own (above, and in the test before).

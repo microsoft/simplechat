@@ -1,14 +1,14 @@
 # test_orchestration_attachment_native_evidence.py
 """Real planning, inventory paging, retained evidence and composition regressions.
 
-Version: 1.0.191
+Version: 1.0.201
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.416
 Word-native comment routing and evidence delivery: 0.261.422
 Complete empty native inventory evidence status: 0.261.424
 Word disposition provenance export round-trip: 0.261.444
 Correction replies as {"candidate": text}: 1.0.51
-Answer check made claim by claim, through its stand-in: 1.0.191
+Answer check made claim by claim, through its stand-in: 1.0.201
 Only external storage/model I/O is replaced; no provider calls are made.
 """
 
@@ -392,7 +392,7 @@ def test_word_comments_use_the_real_word_reader_and_reach_retained_answers(
     content = word_comment_package()
     step, calls, document = configure_word_inventory(runtime, monkeypatch, content, extension=extension)
     candidate = "The reviewer requests 19500; the author replies to keep 15000."
-    # The answer check's calls are the claim check's, answered by its stand-in (from 1.0.191).
+    # The answer check's calls are the claim check's, answered by its stand-in (from 1.0.201).
     replies = [candidate]
     answer_step = compose("answer", inputs={"comments": source_input("comments", "prepared")})
     if prepared_text:

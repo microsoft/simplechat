@@ -2,7 +2,7 @@
 # test_orchestration_claim_check.py
 """
 Functional test for the check of an answer claim by claim.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 1.0.4; corrections from findings and the setting on by default in 1.0.8;
 server-numbered parts, items from the person's request, findings counted once, support by
 knowledge basis, every finding back to the answer step and emptied structures in 1.0.51;
@@ -18,7 +18,7 @@ supporting piece follows the step's knowledge basis, that a claim that does not 
 finding and never also a missing item, that every finding goes back to the answer step, that a
 correction which empties a structure of the answer goes back once and is then set aside, that a
 check entered again repeats no call that finished, and that the check is the only answer check,
-with no setting, from 1.0.191.
+with no setting, from 1.0.201.
 """
 import importlib
 import json
@@ -633,7 +633,7 @@ def test_no_finding_of_the_claim_check_withholds_an_answer():
         f'{completeness.DIFFERENCES_NOTE_HEADING}\n- The answer says "{SIGNED}"; a source says "The source says otherwise.".'
         f'\n\n{completeness.UNMET_NOTE_HEADING}\n- {claims.SHOWN_UNSUPPORTED}: "{IN_FORCE}".'
     )
-    # A saved check made on the whole answer (until 1.0.191) is read as it was: an unsupported
+    # A saved check made on the whole answer (until 1.0.201) is read as it was: an unsupported
     # claim withheld it.
     whole = {"status": "incomplete", "deterministic_status": "passed", "candidate": ANSWER, "policy": {}, "attempts": [{
         "candidate_sha256": completeness._digest(ANSWER),
@@ -727,7 +727,7 @@ def test_the_claim_check_is_the_only_answer_check():
         ({}, "workflow"),
     ):
         assert completeness.completeness_policy(settings, scope)[completeness.CLAIM_CHECK_POLICY_KEY] is True
-    # The setting that chose between two checks is retired (from 1.0.191).
+    # The setting that chose between two checks is retired (from 1.0.201).
     settings_source = _source("functions_settings.py")
     assert settings_source.count("enable_chat_orchestration_claim_check") == 1
     assert "RETIRED_SETTING_KEYS" in settings_source

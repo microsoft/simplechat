@@ -1,9 +1,9 @@
 # test_task_completeness_presentation_findings.py
 """
 Functional test for answer-check findings about layout alone.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 1.0.6
-Moved onto the claim check in: 1.0.191
+Moved onto the claim check in: 1.0.201
 
 A real Orchestrate run on Friday 4 December 2026 summarized the week's email with a colon after
 each subject; the mail result's own layout used an em dash, and the user's saved memory asked
@@ -12,7 +12,7 @@ separator alone, and the answer ended with "A final check of this answer could n
 of it". 1.0.6 had that check type each judgment "content" or "presentation", and a presentation
 finding never failed the check.
 
-From 1.0.191 the claim check is the only check. It asks the evidence about the claims the answer
+From 1.0.201 the claim check is the only check. It asks the evidence about the claims the answer
 makes and lists the items from the person's own request, so a layout nobody asked for is never
 a finding at all. This test ensures that a judgment saved by the check made on the whole answer
 is still read as it was (a presentation one never fails, one saved before aspects is content),

@@ -85,7 +85,7 @@ def submit_action_turn(
             "requires_retrieval": True, "clarification": "",
         }),
         json.dumps(proposal),
-        # The answer check's calls are answered by the claim check stand-in (from 1.0.191).
+        # The answer check's calls are answered by the claim check stand-in (from 1.0.201).
         compose_reply or answer,
     ]
     response = state.runtime.client.post("/api/v2/orchestration/plan", json={

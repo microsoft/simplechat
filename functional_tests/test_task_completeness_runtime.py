@@ -1,7 +1,7 @@
 # test_task_completeness_runtime.py
 """Real-module verification, correction, result eligibility and durable storage.
 
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 0.261.382; 0.261.384; 0.261.416; 0.261.418
 Same-route capability-aware JSON verification added in: 0.261.430
 Responses transport timeout regression added in: 0.261.434
@@ -10,7 +10,7 @@ Corrections reply as {"candidate": text}, and a retained final report the check 
 deliverable findings is delivered with its caveat: 1.0.51
 The check waits out a provider limit within the shared wait budget: 1.0.128
 The answer checked claim by claim, the only check, its calls answered by the claim check
-stand-in; what the check made on the whole answer withheld is delivered with its note: 1.0.191
+stand-in; what the check made on the whole answer withheld is delivered with its note: 1.0.201
 """
 
 import importlib
@@ -142,7 +142,7 @@ def test_real_workflow_verifier_selects_supported_json_without_replaying_produce
         assert len(calls) == 2
     else:
         assert checked["task_completeness"]["status"] == "complete"
-        # Claim by claim (from 1.0.191): the requested items, the labels and the evidence.
+        # Claim by claim (from 1.0.201): the requested items, the labels and the evidence.
         assert [call_stage(call) for call in calls] == [
             "completeness_claim_items", "completeness_claim_labels", "completeness_claim_evidence",
         ]
@@ -226,7 +226,7 @@ def test_workflow_responses_review_preserves_route_timeout_and_closed_schema(
     assert updated["reply"] == answer
     expected_status = "complete" if valid_report else "verification_unavailable"
     assert checked["task_completeness"]["status"] == expected_status
-    # The answer, then the check claim by claim (from 1.0.191): three calls, or one that is not a
+    # The answer, then the check claim by claim (from 1.0.201): three calls, or one that is not a
     # report and its one repair.
     assert len(requests) == (4 if valid_report else 3)
     assert all(
@@ -284,7 +284,7 @@ def test_default_on_composition_corrects_twice_with_persisted_final_assessment(h
 
 
 def test_exhaustion_delivers_the_answer_with_what_the_check_left(harness):
-    """Until 1.0.191 the check made on the whole answer failed the step once its corrections were
+    """Until 1.0.201 the check made on the whole answer failed the step once its corrections were
     spent, and the file step was skipped. The claim check withholds nothing but a broken format or
     a check that could not finish: the answer is delivered with its note, and the file is made."""
     harness.settings["enable_chat_orchestration_completeness_check"] = True
@@ -318,7 +318,7 @@ def test_truncated_correction_does_not_replace_the_retained_candidate(harness):
     execution.execute()
     saved = harness.read()
     # The cut reply is not an answer: the retained one is kept, and under the claim check it is
-    # delivered with what the check left (until 1.0.191 the step failed and its file was skipped).
+    # delivered with what the check left (until 1.0.201 the step failed and its file was skipped).
     assert saved["status"] == "completed", saved.get("failure")
     rows = stored_steps(harness)
     assert rows[0]["status"] == "completed" and rows[0]["task_completeness"]["delivered_with_gaps"] is True
@@ -423,7 +423,7 @@ def rate_limited():
 def test_a_check_its_model_cannot_answer_leaves_the_draft_for_a_retry(harness, checker_reply):
     """An empty reply or a lost connection is not a report the check could repair.
 
-    Under the check made on the whole answer, until 1.0.191, either skipped the check of a
+    Under the check made on the whole answer, until 1.0.201, either skipped the check of a
     supplied-text draft, which was delivered. The claim check's calls fail as every model call
     does, so the step waits for a retry with the draft saved (as for chat since the claim check
     became the default).
@@ -441,7 +441,7 @@ def test_a_check_its_model_cannot_answer_leaves_the_draft_for_a_retry(harness, c
 def test_real_context_only_check_waits_out_a_limit_before_it_ends(harness, monkeypatch):
     # The check waits for a limit like every model call (from 1.0.128; before, the first 429
     # skipped it): a minute per limit while the waits fit in the budget. A limit that outlasts
-    # the budget ends the check as unavailable; until 1.0.191 the check made on the whole answer
+    # the budget ends the check as unavailable; until 1.0.201 the check made on the whole answer
     # was skipped then, and the retained draft delivered.
     waits = []
     monkeypatch.setattr(
@@ -634,7 +634,7 @@ def test_content_intent_is_a_validated_plan_argument(harness, intent):
 def test_explicit_retry_rechecks_retained_candidate_without_regeneration(harness, checkpoint_missing):
     """A check that could not finish leaves the answer for a retry that checks it again.
 
-    Until 1.0.191 a check whose corrections were spent failed the step as well; the claim check
+    Until 1.0.201 a check whose corrections were spent failed the step as well; the claim check
     delivers that answer with its note, so only a check that could not finish is retried.
     """
     harness.settings["enable_chat_orchestration_completeness_check"] = True
@@ -707,7 +707,7 @@ def test_workflow_repairs_authoritative_open_json_without_reinvoking_agent(initi
     results = importlib.import_module("functions_workflow_results")
     corrected = {"status": "Evaluation", "proposal_due": "2027-02-15", "response_days": 15}
     # JSON that is not the result is corrected before any check, then checked claim by claim.
-    # (Until 1.0.191 a JSON result the whole-answer check found missing a field was corrected
+    # (Until 1.0.201 a JSON result the whole-answer check found missing a field was corrected
     # from that finding too; the claim check corrects a result from its findings, as the text
     # correction below shows.)
     completion, calls = checks_then([json.dumps(corrected)], first_verdict="supports")
@@ -748,7 +748,7 @@ def test_workflow_text_correction_replies_with_the_candidate_object(initialized_
 
     A plain reply is asked for once more with the rule it broke; a second ends the correction
     and the task keeps the result it had. Before, the reply was used as it came, so one in the
-    shape of its input, {"candidate": ...}, was saved as the task's result. From 1.0.191 the
+    shape of its input, {"candidate": ...}, was saved as the task's result. From 1.0.201 the
     correction is asked for from the claim check's findings.
     """
     from functions_task_completeness import (

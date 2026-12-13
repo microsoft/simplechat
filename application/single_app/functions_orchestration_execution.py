@@ -539,7 +539,7 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                 # made this request settles as failed with its typed code and is retried after
                 # the provider's wait (from 1.0.89). Before, it ended the turn as model_failed
                 # and left the step running (run 18: FDA-11). The answer check's calls are model
-                # calls like any other: until 1.0.191 the check made on the whole answer turned
+                # calls like any other: until 1.0.201 the check made on the whole answer turned
                 # such a failure into its own code.
                 provider = model_provider_failure(exc)
                 if provider is not None or isinstance(exc, (OpenAIError, AzureError)):

@@ -1,9 +1,9 @@
 # test_orchestration_available_information.py
 """Normal answers and narrative files from accepted findings with honest information gaps.
 
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 0.261.399; 0.261.418; 0.261.446
-The answer check made claim by claim, through its stand-in: 1.0.191
+The answer check made claim by claim, through its stand-in: 1.0.201
 
 Real contracts, preparation, lineage, execution and file publication run offline.
 Scripted model assessments exercise control flow, not factual-accuracy calibration.
@@ -125,7 +125,7 @@ def test_accepted_partial_information_finishes_normally_without_promoting_eviden
     draft = compose("answer", inputs={"facts": source_input("upstream", "answer")})
     draft["arguments"]["response_policy"] = "available_information"
     steps = runtime.schema.available_information_plan({"steps": [compose("upstream"), draft]})["steps"]
-    # The answer check's calls are answered by the claim check's stand-in (from 1.0.191).
+    # The answer check's calls are answered by the claim check's stand-in (from 1.0.201).
     replies = [ANSWER]
     case = runtime.make(
         steps, replies, final_response=binding("answer"),

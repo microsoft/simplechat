@@ -1,7 +1,7 @@
 # test_orchestration_internal_analysis.py
 """
 Real v2 adapters -> native Analyze/Compare -> saved readers -> generic result store.
-Version: 1.0.191
+Version: 1.0.201
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
@@ -394,7 +394,7 @@ def test_observations_compose_through_complete_only_inputs_with_verification_ena
             assert all(unit['record']['values']['item'] in json.dumps(messages) for unit in units)
             return answer
         if stage in CLAIM_STAGES:
-            # The answer is checked claim by claim (the only answer check from 1.0.191); each
+            # The answer is checked claim by claim (the only answer check from 1.0.201); each
             # claim is asked about against the complete supplied observations.
             if stage == 'completeness_claim_evidence':
                 asked = messages[-1]['content']

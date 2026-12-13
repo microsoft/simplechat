@@ -1,6 +1,6 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
@@ -14,7 +14,7 @@ stated as not found in part is met by a stated gap); 1.0.96 (a page of the publi
 a claim only when it states it of what the claim names, or a piece links the two); 1.0.132 (the
 server's own citation markers are found as the exact strings it built, each stated gap has a
 kind, and the turn's context is a piece of evidence); 1.0.147 (what a later step of the turn
-owns is judged when that step has run); 1.0.191 (the only check, for chat and saved workflow
+owns is judged when that step has run); 1.0.201 (the only check, for chat and saved workflow
 tasks; the check made on the whole answer, its word lists and its setting removed)
 
 ## Overview
@@ -23,17 +23,17 @@ The check of an answer is made claim by claim, every finding goes back to the an
 the answer step writes from its inputs in as many calls as they need. This is section 6 of the
 orchestration loop proposal
 ([ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md](ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md), sections
-6.3 to 6.5). From 1.0.191 it is the only check of an answer's content, for chat orchestration
+6.3 to 6.5). From 1.0.201 it is the only check of an answer's content, for chat orchestration
 and for saved workflow tasks, and it has no setting.
 
-Until 1.0.191 a setting, **Check Answers Claim By Claim**
+Until 1.0.201 a setting, **Check Answers Claim By Claim**
 (`enable_chat_orchestration_claim_check`, on by default from 1.0.8), chose between this check
 and the one that existed before, and saved workflow tasks always used the older one. That check
 sent the request, the contract, every piece of evidence and the whole answer in one model call
 and returned one verdict for "every claim is supported". When a passing verdict quoted text
 that was not in the answer, it accepted the verdict if the requirement's wording held one of a
 list of words ("no", "without", "concise", "format" and others) and put the answer's first line
-in place of the quote. 1.0.191 removed that check, its word lists and the setting
+in place of the quote. 1.0.201 removed that check, its word lists and the setting
 ([OLD_ANSWER_CHECK_REMOVED_FIX.md](../fixes/OLD_ANSWER_CHECK_REMOVED_FIX.md)).
 
 History:
@@ -81,7 +81,7 @@ History:
   - the turn's context (the person's display name, and their local date, time and time zone) is
     a piece of evidence;
   - each stated gap has a kind, from which Gather Again decides what follows.
-- 1.0.191 made this the only check of an answer's content. Saved workflow tasks, which had
+- 1.0.201 made this the only check of an answer's content. Saved workflow tasks, which had
   always used the check made on the whole answer, are checked claim by claim, and a finding goes
   back to the task's own model, which writes the answer again from the task's inputs. The check
   made on the whole answer, the word lists it read a requirement's wording with, and the setting
@@ -347,10 +347,10 @@ evidence, which removed what it could not confirm and left empty tables, charts 
 | Finding | Who acts | Given |
 | --- | --- | --- |
 | Any finding, in chat | The answer step, writing again (`answer`) | Its inputs, the earlier answer (`previous_answer`) and the findings |
-| Any finding, in a saved workflow task (from 1.0.191) | The task's own model, writing again (`answer`, stage `completeness_correct`) | The task's instruction, its output contract, its evidence, the earlier answer and the findings (`ANSWER_AGAIN_POLICY`) |
+| Any finding, in a saved workflow task (from 1.0.201) | The task's own model, writing again (`answer`, stage `completeness_correct`) | The task's instruction, its output contract, its evidence, the earlier answer and the findings (`ANSWER_AGAIN_POLICY`) |
 | A broken format | The correction given everything (`format`, stage `completeness_correct`) | As before: the request, all the evidence, the answer and the broken rules |
 
-Until 1.0.191 a finding of the check made on the whole answer went to the same correction as a
+Until 1.0.201 a finding of the check made on the whole answer went to the same correction as a
 broken format (`rewrite`). Saved records still count it.
 
 - The answer step reads its inputs for what the findings name: when it gathers, the missing
@@ -509,12 +509,12 @@ conversation.
 
 ### Configuration
 
-None. From 1.0.191 the check has no setting: **Check Answers Claim By Claim**
+None. From 1.0.201 the check has no setting: **Check Answers Claim By Claim**
 (`enable_chat_orchestration_claim_check`) was removed, and a saved value is dropped when the
 settings load (`RETIRED_SETTING_KEYS`). Saved workflow tasks follow **Check Workflow Answers**
 (`enable_workflow_completeness_check`) and its correction allowance, as before.
 
-A check a run saved before 1.0.191 under the check made on the whole answer is not gone on
+A check a run saved before 1.0.201 under the check made on the whole answer is not gone on
 from: a finished one stands as saved, and one still under way starts again from its original
 answer, claim by claim.
 

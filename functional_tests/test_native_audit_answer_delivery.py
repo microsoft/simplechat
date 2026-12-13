@@ -1,7 +1,7 @@
 # test_native_audit_answer_delivery.py
 """Selected-file native audits through Auto routing, checked correction and delivery.
 
-Version: 1.0.191
+Version: 1.0.201
 Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.425
 Multi-source citation authority added in: 0.261.428
@@ -376,7 +376,7 @@ def reject(delivery, wording, verdict="contradicts"):
 
 
 def assert_checked_against_native_facts(delivery):
-    """The claim check was given the native audit contract as evidence (until 1.0.191 the check
+    """The claim check was given the native audit contract as evidence (until 1.0.201 the check
     made on the whole answer was also given its own native review text)."""
     asked = [json.loads(call["messages"][-1]["content"]) for call in delivery.harness.claim_calls]
     evidence = [payload for payload in asked if "claims" in payload]
@@ -1048,7 +1048,7 @@ def test_unrepaired_false_native_claim_is_not_published_as_a_data_gap(delivery, 
     reject(delivery, lambda: delivery.forged_claim)
     saved, _ = submit(delivery, [lambda: prepared_reply(delivery, forged=True)] * 3)
     # A false claim the corrections did not remove is delivered with the check's note naming it
-    # as contradicted by a source, never as information the data lacks. Until 1.0.191 the check
+    # as contradicted by a source, never as information the data lacks. Until 1.0.201 the check
     # made on the whole answer failed the step instead (contradictions are delivered from 1.0.83).
     assert saved["status"] == "completed", saved.get("failure")
     steps = delivery.harness.run_store.list_run_steps(saved["id"], "owner", "conversation-1")

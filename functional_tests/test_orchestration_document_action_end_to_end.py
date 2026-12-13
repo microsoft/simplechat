@@ -245,7 +245,7 @@ def test_native_auto_turn_reaches_a_saved_cited_answer(native_http, caplog, exte
             "requires_retrieval": True, "clarification": "",
         }),
         json.dumps(proposal),
-        # The answer check's calls are answered by the claim check stand-in (from 1.0.191).
+        # The answer check's calls are answered by the claim check stand-in (from 1.0.201).
         compose_reply,
     ]
     with caplog.at_level(logging.INFO, logger=state.logger.name):

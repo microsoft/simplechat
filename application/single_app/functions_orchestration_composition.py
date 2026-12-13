@@ -465,7 +465,7 @@ def _answer_visuals(step, settings, context):
 # What the candidate holds where its author placed an image (from 0.261.553). The check and
 # its corrections read an image token where its author wrote it, as they read a chart token
 # (loop proposal, item 51; from 1.0.8): the server places the image there only after the check.
-# The check made on the whole answer, removed in 1.0.191, read the image put in its place.
+# The check made on the whole answer, removed in 1.0.201, read the image put in its place.
 IMAGE_REPRESENTATION = (
     'Each image of the answer is the token its author wrote, [[image:<asset id>]] or a Markdown '
     'image whose address begins asset:, where the image is to appear. When the answer is '

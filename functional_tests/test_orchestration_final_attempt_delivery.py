@@ -2,9 +2,9 @@
 # test_orchestration_final_attempt_delivery.py
 """
 Functional test for delivering the turn's last attempt when only its answer check failed.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 1.0.85
-An unfinished claim check as the withheld answer: 1.0.191
+An unfinished claim check as the withheld answer: 1.0.201
 
 This test ensures that the attempt that reaches the round limit delivers an answer whose check
 did not pass, through the delivered-with-gaps path and its note, once no recheck of it follows
@@ -72,7 +72,7 @@ def test_the_last_attempt_delivers_any_answer_whose_format_passed():
     print("Testing what the last attempt may deliver...")
     deliverable = completeness.answer_deliverable_with_gaps
     # Without the mark a report with no claim check findings withholds the answer (a saved one
-    # of the check made on the whole answer, removed in 1.0.191).
+    # of the check made on the whole answer, removed in 1.0.201).
     assert deliverable(_state([CONFLICTING])) is False
     assert deliverable(_state([CONFLICTING], final=True)) is True
     assert deliverable(_state([CONFLICTING, MISSING], final=True)) is True
@@ -246,7 +246,7 @@ class UnfinishedCheckModel:
 
     Every call of the check replies with something that is not its report, so the check ends
     unavailable, which withholds the answer before the last attempt. From 1.0.83 no finding of
-    the claim check withholds an answer, and from 1.0.191 it is the only check, so an unfinished
+    the claim check withholds an answer, and from 1.0.201 it is the only check, so an unfinished
     check is what the last attempt delivers.
     """
 

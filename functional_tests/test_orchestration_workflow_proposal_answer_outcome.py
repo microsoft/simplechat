@@ -2,7 +2,7 @@
 # test_orchestration_workflow_proposal_answer_outcome.py
 """
 Functional test for an answer that reports a workflow proposal: it says what the card shows.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 1.0.10
 
 This test ensures that the answer written in a turn that proposes a workflow is told what the
@@ -21,7 +21,7 @@ Enterprise Connections (0.261.557). The incident case turns no source on, so ema
 default model no other way. The same plan where Enterprise Connections serve email is ready, and
 the answer is told so: the outcome follows what the proposal found, whichever runner covers it.
 
-The answer is checked claim by claim (from 1.0.4, and the only check from 1.0.191): one call lists what the person's request asks for, one labels the parts of the answer
+The answer is checked claim by claim (from 1.0.4, and the only check from 1.0.201): one call lists what the person's request asks for, one labels the parts of the answer
 the server numbered (from 1.0.51), and others ask the pieces of evidence about each claim. The
 proposal reaches the listing as what the card after the answer shows, never as an item of the
 answer, and its outcome is one of the pieces, so a claim about the proposal is checked against

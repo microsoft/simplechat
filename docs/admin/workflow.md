@@ -46,11 +46,11 @@ alone does not prove that the requested facts were included.
 | Check Workflow Answer Completeness | Independently assess the answer and attempt grounded corrections for omissions. | On | `enable_workflow_completeness_check`; adds model calls and can report uncertain judgments. |
 | Maximum Workflow Answer Corrections | Limit checked answer-only repairs per task without replaying tools. | 2 | `workflow_completeness_max_corrections`; 0-5, with zero meaning check-only. |
 
-Since **1.0.191** a task's answer is checked claim by claim, as a chat answer is: the
+Since **1.0.201** a task's answer is checked claim by claim, as a chat answer is: the
 check lists what the task's instruction asks for and every claim the answer makes, and
 asks the task's evidence about each claim. A finding goes back to the task's own model,
 which writes the answer again from the task's instruction, its evidence and the findings.
-Before 1.0.191 the whole answer was checked in one model call and rewritten from the
+Before 1.0.201 the whole answer was checked in one model call and rewritten from the
 requirements it missed. The claim check makes more model calls for each checked answer;
 see [the claim check](../explanation/features/ORCHESTRATION_CLAIM_CHECK.md).
 

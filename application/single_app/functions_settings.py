@@ -386,7 +386,7 @@ RETIRED_SETTING_KEYS = (
     # mixed-source Chat and Search all resolve their manifests for real now. Same one-time
     # fingerprint change as above.
     "enable_mixed_source_manifest",
-    # The answer check is made claim by claim, for chat and saved workflows (from 1.0.191).
+    # The answer check is made claim by claim, for chat and saved workflows (from 1.0.201).
     # The check made on the whole answer, which the switch's off position chose, was removed
     # with the word lists it read a requirement's wording with. Same one-time fingerprint
     # change as above.

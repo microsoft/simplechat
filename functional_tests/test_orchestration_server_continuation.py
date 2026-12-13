@@ -2,7 +2,7 @@
 # test_orchestration_server_continuation.py
 """
 Functional test for the server-side next attempt after a failed orchestration run.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 0.261.462
 Correction replies as {"candidate": text}: 1.0.51
 
@@ -31,9 +31,9 @@ def _check_unavailable(checks):
     """Replies that leave the answer check unavailable ``checks`` times: each check's first call
     is answered twice with something that is not its report (one repair, then unavailable).
 
-    Under the claim check, the only answer check from 1.0.191, an attempt's answer fails only
+    Under the claim check, the only answer check from 1.0.201, an attempt's answer fails only
     when its check cannot be made: what the check finds is delivered with its note. Until
-    1.0.191 these tests failed an attempt with the whole-answer check's findings instead.
+    1.0.201 these tests failed an attempt with the whole-answer check's findings instead.
     """
     return [NOT_A_REPORT] * (2 * checks)
 

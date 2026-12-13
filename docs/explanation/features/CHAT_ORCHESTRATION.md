@@ -690,6 +690,14 @@ enablement lives in a nested capability record rather than a flag.
 - **The run ledger.** A compact, byte-bounded activity summary covering earlier searches,
   produced artifacts, and answered questions. It helps avoid unnecessary repeated work,
   but does not replace message history or prove that source evidence is available.
+  Each earlier run names its turn's source scope by reference (state, origin and counts,
+  never document ids), so the byte budget never cuts a selection.
+- **The source scope.** Since **1.0.193** every question saves whether it stated its
+  sources, cleared them or said nothing. A turn that says nothing reads the chat's latest
+  stated sources, admitted again exactly as page-sent sources are, and the planner is told
+  the scope and its origin (`continued`). A follow-up that names turns which read different
+  sources asks the person, offering those turns' files. See
+  [Orchestration Source Scope Record Fix](../fixes/ORCHESTRATION_SOURCE_SCOPE_RECORD_FIX.md).
 - **Saved memory.** Since **0.261.104**, enabled Fact Memory supplies up to eight instruction
   memories and four relevant embedded facts for planning, planner edits, and answering.
   Current instructions take precedence. Private conversations use the caller's memory, or

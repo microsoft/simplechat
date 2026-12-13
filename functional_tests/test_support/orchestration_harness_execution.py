@@ -7,7 +7,7 @@ Completion-marker test responses added in: 0.261.445
 Assistant messages read back with their stored-apart tool citations in: 1.0.78
 Publication-only admission guard updated in: 0.261.129
 Direct result-store binding guard updated in: 0.261.130
-Claim check calls answered by the claim check stand-in in: 1.0.191
+Claim check calls answered by the claim check stand-in in: 1.0.201
 
 Bootstrap keeps its real strict source callbacks. Source-specific fixtures replace
 underlying document/blob I/O, not the authority wrappers or their model fence.
@@ -98,7 +98,7 @@ class CompletionClient:
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
 
     def create(self, **kwargs):
-        # The answer check's calls (claim by claim, from 1.0.191) are answered by the
+        # The answer check's calls (claim by claim, from 1.0.201) are answered by the
         # stand-in, with ``claim_verdict`` for every claim, so a test's queued replies are the
         # steps' and the corrections' only. ``claim_replies`` replace the stand-in's next
         # replies: an error, a reply that is not a report, or a model response.

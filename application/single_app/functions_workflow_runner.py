@@ -7496,7 +7496,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
     identity_workflow = identity_workflow or workflow
     saved = durable.snapshot(f'{unit_key}:completeness') if durable is not None else None
     # A saved check goes on under the policy it was saved with. One the check made on the whole
-    # answer before 1.0.191 is not gone on from (``check_and_correct``), so it is given the
+    # answer before 1.0.201 is not gone on from (``check_and_correct``), so it is given the
     # policy of a check made claim by claim, read from settings.
     saved_policy = saved.get('policy') if isinstance(saved, dict) else None
     policy = saved_policy if (
@@ -7608,7 +7608,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
                 ),
             )
         except Exception as error:
-            # Any call of the check itself, not of a correction (from 1.0.191 the check is made
+            # Any call of the check itself, not of a correction (from 1.0.201 the check is made
             # claim by claim, in several calls).
             if stage != 'completeness_correct' and is_transient_model_error(error):
                 raise CompletenessError('completeness_checker_unavailable') from error
@@ -7648,7 +7648,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
 
     def answer_again(current, findings):
         # The task's model writes its answer again from the task's inputs and the check's
-        # findings (section 6.4; from 1.0.191). Before, a workflow task's answer was checked on
+        # findings (section 6.4; from 1.0.201). Before, a workflow task's answer was checked on
         # the whole answer and rewritten from its unmet requirements.
         return invoke(answer_again_messages(
             instruction=instruction, contract=contract, evidence=evidence, answer=current, findings=findings,

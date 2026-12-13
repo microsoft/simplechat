@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 1.0.179
+Version: 1.0.193
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -20,6 +20,11 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 - the capability list the V2 bootstrap sends the browser.
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
+
+Recaptured in 1.0.193 (run 23 fix A: the chat's source scope is a server record). Every
+difference is the planner context's new ``source_scope`` field, each earlier run's
+``source_scope`` in place of ``requested_sources``, the rewritten descriptions of those fields in
+the planner and resolver instructions, and log-site line numbers that moved.
 
 Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
 native_evidence records). Every difference is the compose capability's when_to_use text and

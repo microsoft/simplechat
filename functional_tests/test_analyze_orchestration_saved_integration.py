@@ -1,7 +1,7 @@
 # test_analyze_orchestration_saved_integration.py
 """
 Behavioral tests for saved Analyze references through orchestration.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 0.261.109
 Single orchestration contract updated in: 0.261.139
 Container-only retained-result access covered in: 0.261.232
@@ -171,7 +171,7 @@ def orchestration(monkeypatch):
 
     def invoke(messages, **kwargs):
         # Compose checks its answer by default, claim by claim (the only answer check from
-        # 1.0.191). The check is answered here so state["model_calls"][0] stays the compose call.
+        # 1.0.201). The check is answered here so state["model_calls"][0] stays the compose call.
         stage = call_stage({**kwargs, "messages": messages})
         if stage is not None:
             state["check_calls"].append(deepcopy(messages))

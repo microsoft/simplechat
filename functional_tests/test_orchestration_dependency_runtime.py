@@ -1,7 +1,7 @@
 # test_orchestration_dependency_runtime.py
 """Real Gather / Reason / Render compiler, executor, composition, retained readers and checkpoints.
 
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 0.261.127
 Pending-Gather regression implemented in: 0.261.129
 Single orchestration contract updated in: 0.261.139
@@ -10,7 +10,7 @@ Missing signed-in session failure messages implemented in: 0.261.209
 Container-only retained-result reads covered in: 0.261.232
 Prepared-deck corrective validation covered in: 0.261.356
 An invocation with no closing record retried as an unknown outcome in: 1.0.23
-Claim check calls answered by the claim check stand-in in: 1.0.191
+Claim check calls answered by the claim check stand-in in: 1.0.201
 External model/search/storage I/O is isolated; no paid or provider calls.
 """
 
@@ -70,7 +70,7 @@ def runtime(monkeypatch):
                 self.provider = 'openai'
 
             def __call__(self, messages, **kwargs):
-                # The answer check's calls (claim by claim, from 1.0.191) are answered by the
+                # The answer check's calls (claim by claim, from 1.0.201) are answered by the
                 # stand-in, so the queued replies are the steps' and the corrections' only.
                 checked = reply_to_completion({**kwargs, 'messages': messages}, verdict=self.claim_verdict)
                 if checked is not None:

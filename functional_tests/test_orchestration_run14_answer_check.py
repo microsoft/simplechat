@@ -2,14 +2,14 @@
 # test_orchestration_run14_answer_check.py
 """
 Functional test for a requirement of the answer check that the instruction rules out.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 0.261.554
-Moved onto the claim check in: 1.0.191
+Moved onto the claim check in: 1.0.201
 
 In run 14 a person asked for a document without working notes, the check made on the whole
 answer reported its own requirement to explain information limits as conflicting with that,
 and the document was held back. 0.261.554 set that one requirement aside when it conflicted.
-From 1.0.191 the claim check is the only check. It never reports that requirement conflicting:
+From 1.0.201 the claim check is the only check. It never reports that requirement conflicting:
 limits are judged from the answer's own stated gaps, never from a rule the person did not ask
 for. This test ensures that the information-limits requirement cannot hold an answer back, and
 that unsupported claims still can be reported.

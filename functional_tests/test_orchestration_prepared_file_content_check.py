@@ -244,7 +244,7 @@ def test_the_answer_check_returns_a_file_refusal_while_a_correction_remains(harn
 
     saved = harness.read()
     assert saved["status"] == "completed", saved.get("failure")
-    # The answer and its correction; the check's calls are answered by its stand-in (from 1.0.191).
+    # The answer and its correction; the check's calls are answered by its stand-in (from 1.0.201).
     assert len(harness.model_calls) == 2 and harness.replies == [] and harness.claim_calls
     correction = json.loads(harness.model_calls[1]["messages"][-1]["content"])
     finding = " ".join(item for item in correction["deficiencies"] if type(item) is str)

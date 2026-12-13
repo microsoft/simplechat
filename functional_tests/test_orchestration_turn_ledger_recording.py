@@ -2,7 +2,7 @@
 # test_orchestration_turn_ledger_recording.py
 """
 Functional test for what a turn writes to its ledger.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 0.261.501
 Correction replies as {"candidate": text}: 1.0.51
 An attempt's end recorded before its lease is released: 1.0.167
@@ -263,7 +263,7 @@ def test_a_failed_attempt_and_the_one_that_follows_it_are_one_turn_in_the_ledger
         ("step", "server", "recovery", "not_recovered"),
         ("step", "server", "recovery", "stalled"),
         ("step", "server", "ended", "failed"),
-        # The check could not be made (until 1.0.191 the whole-answer check found it incomplete).
+        # The check could not be made (until 1.0.201 the whole-answer check found it incomplete).
         ("answer", "checker", "ended", "verification_unavailable"),
     ]
     attempts = [entry for entry in entries if entry["phase"] == "attempt"]

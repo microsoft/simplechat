@@ -3,10 +3,10 @@
 """
 Functional test for the answer redesign: corrections from the check's findings, every part of
 the answer labeled, and the answer step in as many calls as its inputs need.
-Version: 1.0.191
+Version: 1.0.201
 Implemented in: 1.0.8; every finding back to the answer step and the parts numbered by the
 server in 1.0.51; a contradicted claim delivered with the difference stated in 1.0.83; the only
-answer check, with no setting, in 1.0.191
+answer check, with no setting, in 1.0.201
 
 This test ensures that every finding of the check goes back to the answer step, which has the
 evidence as its inputs, with what the check found in the answer's own words (a contradiction
@@ -912,7 +912,7 @@ def test_an_image_token_is_read_where_its_author_wrote_it(runtime):
     composition = runtime.composition
     assert "the token its author wrote" in composition.IMAGE_REPRESENTATION
     # The text the check reads keeps each image token where it was written, as a chart token is
-    # kept; the images are placed in the answer that is delivered. From 1.0.191 there is no other
+    # kept; the images are placed in the answer that is delivered. From 1.0.201 there is no other
     # check, which read them placed.
     source = _source("functions_orchestration_composition.py")
     assert "for specification in outputs if images_placed and (images or missing_images) else ():" in source
@@ -928,7 +928,7 @@ def test_an_image_token_is_read_where_its_author_wrote_it(runtime):
 
 def test_the_claim_check_is_the_only_answer_check(runtime):
     print("Testing that every answer check is the claim check...")
-    # From 1.0.191 the setting that chose between two checks is retired, and a saved value of
+    # From 1.0.201 the setting that chose between two checks is retired, and a saved value of
     # it changes nothing.
     assert "enable_chat_orchestration_claim_check" not in _source("admin_settings_fields.py")
     assert "enable_chat_orchestration_claim_check" not in _source(

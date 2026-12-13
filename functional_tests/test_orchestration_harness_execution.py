@@ -1,7 +1,7 @@
 # test_orchestration_harness_execution.py
 """Real-boundary headless V2 preparation, execution and publication regressions.
 
-Version: 1.0.191
+Version: 1.0.201
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Final event takes every model field a run hands it; a failed file step logs its cause, in: 0.261.495
@@ -736,7 +736,7 @@ def test_a_reply_cut_at_its_budget_is_asked_for_again_with_a_larger_one(harness,
 @pytest.mark.parametrize("finish_reason", ["length", "tool_calls", "function_call", "other"])
 @pytest.mark.parametrize("stage,error_type,rule", [
     ("compose", HarnessExecutionError, "incomplete_completion"),
-    # The answer check's calls are model calls like any other (from 1.0.191; before, the check
+    # The answer check's calls are model calls like any other (from 1.0.201; before, the check
     # made on the whole answer, stage completeness_check, failed with its own CompletenessError).
     ("completeness_claim_items", HarnessExecutionError, "incomplete_completion"),
 ])
