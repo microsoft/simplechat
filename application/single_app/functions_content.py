@@ -13,6 +13,10 @@ from bs4 import BeautifulSoup
 from functions_debug import debug_print
 import base64
 import time
+import logging
+import os
+import re
+from functions_appinsights import log_event
 from config import *
 import docx
 import fitz

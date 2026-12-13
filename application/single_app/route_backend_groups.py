@@ -3,6 +3,7 @@
 import logging
 from io import BytesIO
 from azure.cosmos import exceptions
+from functions_settings import enabled_required
 from config import *
 from datetime import datetime
 from flask import jsonify, request, send_file

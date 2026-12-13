@@ -14,6 +14,7 @@ from azure.core import MatchConditions
 from azure.cosmos.exceptions import CosmosAccessConditionFailedError
 from flask import Response, current_app, jsonify, redirect, request, session, stream_with_context
 
+import logging
 from config import *
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from collaboration_models import (

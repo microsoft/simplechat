@@ -3,6 +3,7 @@
 from urllib.parse import quote
 
 from azure.cosmos import exceptions
+import logging
 from config import *
 import requests
 from flask import jsonify, request, session

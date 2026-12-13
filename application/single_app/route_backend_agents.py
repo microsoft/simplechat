@@ -39,6 +39,7 @@ from functions_group_agents import (
     validate_group_agent_payload,
 )
 from functions_debug import debug_print
+from functions_settings import enabled_required
 from functions_authentication import *
 from functions_authentication import _build_msal_app, _build_plugin_auth_response, _load_cache
 from foundry_agent_runtime import _resolve_foundry_authentication_type, _resolve_foundry_scope

@@ -1,5 +1,6 @@
 # route_frontend_profile.py
 
+import logging
 from config import *
 from flask import jsonify, render_template, request, session
 from functions_activity_logging import get_user_login_activity_summary

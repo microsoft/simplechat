@@ -4,6 +4,8 @@ import base64
 from azure.core.credentials import AzureKeyCredential
 from azure.ai.contentsafety import ContentSafetyClient
 from azure.ai.documentintelligence import DocumentIntelligenceClient
+import json
+import os
 from config import *
 from azure.ai.contentsafety.models import AnalyzeTextOptions
 from azure.core.exceptions import ResourceNotFoundError
