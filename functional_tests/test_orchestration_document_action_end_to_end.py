@@ -30,7 +30,6 @@ from azure.cosmos._cosmos_responses import CosmosDict
 from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
 from semantic_kernel.contents import AuthorRole, ChatMessageContent, FunctionCallContent
 
-from functions_task_completeness import NARRATIVE_OBLIGATIONS
 from functions_native_audit import render_native_audit
 from test_orchestration_harness_routes import modules, real_http_harness
 from test_orchestration_planner_contract_recovery import ACTION, action_proposal
@@ -229,8 +228,6 @@ def test_native_auto_turn_reaches_a_saved_cited_answer(native_http, caplog, exte
         "Report the native facts, source citations, and explicit inspection limits."
     )
 
-    rendered_answer = [answer]
-
     def compose_reply():
         payload = json.loads(harness.model_calls[-1]["messages"][-1]["content"])
         contract = payload.get("native_audit_contract")
@@ -238,16 +235,9 @@ def test_native_auto_turn_reaches_a_saved_cited_answer(native_http, caplog, exte
             return answer
         # The answer cites the facts it reports, within the server's limit (from 1.0.180).
         cited = [fact["id"] for fact in contract["facts"]][:40]
-        rendered_answer[0] = f"{answer}\n\n{render_native_audit(contract, cited)}"
         return json.dumps({
             "native_claims": [fact["id"] for fact in contract["facts"]], "cited_facts": cited, "answer": answer,
         })
-
-    def completeness_reply():
-        return json.dumps({"requirements": [{
-            "id": identifier, "requirement": requirement, "status": "satisfied",
-            "reason": "", "evidence_refs": [], "answer_quote": rendered_answer[0], "aspect": "content",
-        } for identifier, requirement in NARRATIVE_OBLIGATIONS]})
 
     harness.replies = [
         json.dumps({
@@ -255,8 +245,8 @@ def test_native_auto_turn_reaches_a_saved_cited_answer(native_http, caplog, exte
             "requires_retrieval": True, "clarification": "",
         }),
         json.dumps(proposal),
+        # The answer check's calls are answered by the claim check stand-in (from 1.0.191).
         compose_reply,
-        completeness_reply,
     ]
     with caplog.at_level(logging.INFO, logger=state.logger.name):
         response = runtime.client.post("/api/v2/orchestration/plan", json={
@@ -293,7 +283,7 @@ def test_native_auto_turn_reaches_a_saved_cited_answer(native_http, caplog, exte
         assert response.status_code == 200 and saved["status"] == "failed"
         assert saved.get("task_results") == {}
         assert len(state.native_calls) == 1 and state.report_reads == [(LEFT, "owner")]
-        assert len(harness.model_calls) == 2 and len(harness.replies) == 2
+        assert len(harness.model_calls) == 2 and len(harness.replies) == 1
         assert PRIVATE not in response.get_data(as_text=True)
         if debug:
             reads = [record for record in records if record.sc_stage == "document_action_read"]
@@ -317,7 +307,7 @@ def test_native_auto_turn_reaches_a_saved_cited_answer(native_http, caplog, exte
         assert finding in answers[0]["content"]
         assert "Formal conformance is not determined." in answers[0]["content"]
     assert len(state.native_calls) == 2 and state.report_reads == [(LEFT, "owner")]
-    assert len(harness.model_calls) == 4 and harness.replies == []
+    assert len(harness.model_calls) == 3 and harness.replies == [] and harness.claim_calls
     compose_call = next(
         call for call in harness.model_calls if call["messages"][0]["content"].startswith("Prepare only")
     )

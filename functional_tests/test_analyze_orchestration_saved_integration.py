@@ -1,7 +1,7 @@
 # test_analyze_orchestration_saved_integration.py
 """
 Behavioral tests for saved Analyze references through orchestration.
-Version: 0.261.521
+Version: 1.0.191
 Implemented in: 0.261.109
 Single orchestration contract updated in: 0.261.139
 Container-only retained-result access covered in: 0.261.232
@@ -25,6 +25,7 @@ from test_analyze_backend_saved_integration import budget, model_budget, saved
 from test_analyze_native_saved_integration import native_run  # noqa: F401  # imported by downstream tests
 from test_orchestration_conversation_context import load_modules
 from test_support.app_stubs import import_app_module
+from test_support.claim_check_stand_in import call_stage, claim_check_reply
 from test_support.orchestration_results import ResultFixture
 from test_support.versioning import assert_app_version_at_least
 
@@ -169,15 +170,12 @@ def orchestration(monkeypatch):
     answer = "The complete saved findings were used."
 
     def invoke(messages, **kwargs):
-        # Compose checks its answer by default (the completeness check). The check is
-        # answered here so state["model_calls"][0] stays the compose call.
-        if kwargs.get("stage") == "completeness_check":
+        # Compose checks its answer by default, claim by claim (the only answer check from
+        # 1.0.191). The check is answered here so state["model_calls"][0] stays the compose call.
+        stage = call_stage({**kwargs, "messages": messages})
+        if stage is not None:
             state["check_calls"].append(deepcopy(messages))
-            return json.dumps({"requirements": [{
-                "id": "explain-findings", "requirement": "Explain the retained Analyze result.",
-                "status": "satisfied", "reason": "The answer uses the complete saved findings.",
-                "evidence_refs": ["findings"], "answer_quote": answer, "aspect": "content",
-            }]})
+            return claim_check_reply(stage, messages, kwargs.get("response_format"))
         state["model_calls"].append((deepcopy(messages), kwargs))
         return answer
 

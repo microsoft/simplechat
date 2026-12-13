@@ -74,6 +74,12 @@ required calculations, and complete-only transformations keep their stricter rul
 | Check Answer Completeness | Assess requested content and attempt grounded corrections using authorized inputs. | On | `enable_chat_orchestration_completeness_check`; model-assisted, not a deterministic guarantee. |
 | Maximum Answer Corrections | Bound the shared format, visual and completeness repair allowance per composition. | 2 | `chat_orchestration_completeness_max_corrections`; 0-5, zero means check-only. |
 
+Since **1.0.191** the answer is always checked claim by claim
+([the claim check](../explanation/features/ORCHESTRATION_CLAIM_CHECK.md)). The
+**Check Answers Claim By Claim** switch was removed with the check its off position
+chose, which checked the whole answer in one call; a saved value is dropped when the
+settings load.
+
 Every answer correction is checked again and uses the same bounded allowance.
 Since **0.261.416**, one malformed assessment may be checked
 again without changing the answer or consuming an answer correction. This protocol

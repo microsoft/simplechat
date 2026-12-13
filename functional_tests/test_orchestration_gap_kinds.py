@@ -2,7 +2,7 @@
 # test_orchestration_gap_kinds.py
 """
 Functional test for what would fill a gap an answer states, and for what the answer check checks.
-Version: 1.0.145
+Version: 1.0.191
 Implemented in: 1.0.132
 
 This test ensures that:
@@ -14,7 +14,7 @@ This test ensures that:
 - only an information gap may hold the answer to gather again, and the planner decides whether
   it does (from 1.0.145): its plan that gathers again holds the answer, and its reply that no
   gather can fill the gap delivers it at once with the gap stated. A missing deliverable is made
-  by its own step: a render step runs (OWEB-02), and a missing chart is drawn again by the answer
+  by its own step, never gathered for (OWEB-02), and a missing chart is drawn again by the answer
   step (W-09). A gap only the person can fill is delivered at once, with nothing gathered, no
   planner call and no other attempt, and the reply's note names what only the person can give
   (OWEB-06);
@@ -43,11 +43,11 @@ from test_support.app_stubs import APP_ROOT  # noqa: E402
 sys.path.insert(0, str(APP_ROOT))
 
 from test_orchestration_gather_again import (  # noqa: E402
-    ANSWER, FACTS, ON, _admit_as_if_the_plan_gathered, _check_reply, _planner_decider, _revision_reply,
+    ANSWER, FACTS, GAP, ON, _admit_as_if_the_plan_gathered, _planner_decider, _revision_reply,
 )
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402,F401
 from test_support.orchestration_harness_execution import (  # noqa: E402
-    compose_step, input_binding, render_step,
+    compose_step, input_binding,
 )
 
 claims = importlib.import_module("functions_claim_check")
@@ -308,17 +308,16 @@ def test_a_missing_chart_is_drawn_again_by_the_answer_step_not_gathered_for():
     # Delivered, the step that makes the chart is the one a retry runs again.
     states, redraw = deliverables.visual_delivery(plan, {"find_deficits": "completed", "draft_answer": "completed"}, prose, {})
     assert states[0]["state"] == "not_delivered" and redraw == ["draft_answer"]
+    # A missing deliverable is made by its own step, never gathered for (OWEB-02). Until 1.0.191 a
+    # turn whose rendered file the whole-answer check typed as missing showed this end to end;
+    # the claim check reads a file a later step renders as delivered with the answer, and types
+    # a missing deliverable only from the answer step's own (above, and in the test before).
     assert progress.gap_not_held_reason([_gap("deliverable_missing")]) == "deliverable_made_by_its_step"
     print("Test passed!")
 
 
-def _reply(kind):
-    reply = json.loads(_check_reply("stated_gap"))
-    reply["requirements"][0]["gap_kind"] = kind
-    return json.dumps(reply)
-
-
 def _facts_and_answer(harness, *, kind, extra_steps=(), **turn):
+    """The facts, then the answer, whose claim check finds the gap the answer states of ``kind``."""
     facts = compose_step("facts")
     facts["arguments"] = {
         "instruction": "State what the register holds.", "knowledge_basis": "general_knowledge",
@@ -327,7 +326,7 @@ def _facts_and_answer(harness, *, kind, extra_steps=(), **turn):
     return harness.create(
         [facts, compose_step(inputs={"facts": {"binding": input_binding("facts"), "allow_partial": False}}),
          *extra_steps],
-        replies=[FACTS, ANSWER, _reply(kind)], final_response=input_binding("prepare"), **turn,
+        replies=[FACTS, ANSWER], final_response=input_binding("prepare"), claim_gaps={GAP: kind}, **turn,
     )
 
 
@@ -340,25 +339,6 @@ def _first_attempt(harness, planner_replies=None):
     execution.execute()
     saved = harness.read()
     return saved, {step["step_id"]: step for step in saved["execution_steps"]}, decide
-
-
-def test_a_missing_file_is_made_by_its_render_step_on_the_first_attempt(harness, monkeypatch):
-    """OWEB-02: holding the answer skipped the step that makes the Word file."""
-    print("Testing a file the answer says is missing...")
-    harness.settings.update({**ON, "enable_chat_orchestration_completeness_check": True})
-    _admit_as_if_the_plan_gathered(monkeypatch)
-    _facts_and_answer(harness, kind="deliverable_missing", extra_steps=(render_step("export", "md"),))
-    saved, rows, _decide = _first_attempt(harness, planner_replies=[])
-    assert saved["status"] == "completed", saved.get("failure")
-    assert saved["message"].startswith(ANSWER)
-    assert (rows["prepare"]["status"], rows["export"]["status"]) == ("completed", "completed")
-    report = rows["prepare"]["task_completeness"]
-    assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", "deliverable_made_by_its_step")
-    assert report["requirements"][0]["gap_kinds"] == ["deliverable_missing"]
-    # No planner call and no other attempt: the answer, its check and the file.
-    assert _decide.asked == [] and "gap_decision" not in report
-    assert len(harness.model_calls) == 3
-    print("Test passed!")
 
 
 @pytest.mark.parametrize("kind, planner_replies, reason", [
@@ -380,13 +360,14 @@ def test_a_gap_no_gather_can_fill_is_delivered_at_once(harness, monkeypatch, kin
     assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", reason)
     assert "gather_again_new" not in report
     assert len(decide.asked) == len(planner_replies)
-    assert len(harness.model_calls) == 3 + len(planner_replies)
+    assert len(harness.model_calls) == 2 + len(planner_replies)
     # Nothing is gathered, and no other attempt follows the one that found the gap.
     assert set(rows) == {"facts", "prepare"} and "plan_revision" not in saved
     projection = harness.recovery.recovery_projection(saved)
     assert progress.automatic_continuation(saved, projection, harness.settings) == (None, "not_failed")
     # The reply's note asks the person for what only they can give, from the typed gap.
-    asked = completeness.PERSON_ONLY_NOTE_HEADING + "\n- Give the 2025 figure."
+    # The claim check names the requested item and the answer's own words for what is missing.
+    asked = completeness.PERSON_ONLY_NOTE_HEADING + f'\n- For "What the person asked for": "{GAP}"'
     assert (asked in saved["message"]) is (kind == "person_only")
     assert (completeness.PERSON_ONLY_NOTE_HEADING in saved["message"]) is (kind == "person_only")
     print("Test passed!")
@@ -409,7 +390,7 @@ def test_an_information_gap_holds_the_answer_for_the_planners_plan_that_gathers_
     report = rows["prepare"]["task_completeness"]
     assert report["gather_again"] == "held" and "gather_again_new" not in report
     assert report["gap_decision"] == {"outcome": "gather", "round": 1, "gather_step_count": 1, "needs_approval": True}
-    assert len(decide.asked) == 1 and len(harness.model_calls) == 5
+    assert len(decide.asked) == 1 and len(harness.model_calls) == 4
     assert parent["plan_revision"]["gap"]["gather_step_ids"] == ["read_register"]
 
     # Another query of a source the attempt read is new as well (from 1.0.145). From 1.0.132 to
@@ -461,7 +442,7 @@ def test_the_servers_citation_markers_are_not_checked_as_claims():
     _answer, state = completeness.check_and_correct(
         answer, instruction={"approved_request": "How should I plan the interviews?"},
         contract={"knowledge_basis": "sources"}, evidence={"planning_notes": "Use open-ended questions. Keep notes brief."},
-        policy=completeness.completeness_policy({"enable_chat_orchestration_claim_check": True}, "chat_orchestration"),
+        policy=completeness.completeness_policy({}, "chat_orchestration"),
         invoke=checker, validate=lambda candidate: [], citation_markers=(MARKER,),
     )
     assert state["status"] == "complete", state.get("reason_code")

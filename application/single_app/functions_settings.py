@@ -386,6 +386,11 @@ RETIRED_SETTING_KEYS = (
     # mixed-source Chat and Search all resolve their manifests for real now. Same one-time
     # fingerprint change as above.
     "enable_mixed_source_manifest",
+    # The answer check is made claim by claim, for chat and saved workflows (from 1.0.191).
+    # The check made on the whole answer, which the switch's off position chose, was removed
+    # with the word lists it read a requirement's wording with. Same one-time fingerprint
+    # change as above.
+    "enable_chat_orchestration_claim_check",
 )
 
 
@@ -1869,12 +1874,6 @@ def get_settings(use_cosmos=False, include_source=False):
         # is held for its plan that does (from 0.261.555; the planner decides from 1.0.145).
         # On from 1.0.4 by the project owner's decision. Needs the two settings above.
         'enable_chat_orchestration_gather_again': True,
-        # The answer check asks about each claim of the answer in turn (loop proposal,
-        # section 6.3), corrections act on its findings (6.4) and the answer step writes from
-        # its inputs in as many calls as they need (6.5). On from 1.0.8 by the project owner's
-        # decision; no test run had measured it. A deployment that saved this setting off
-        # keeps it off.
-        'enable_chat_orchestration_claim_check': True,
         # Keeps one record per message of what was done to answer it
         # (calls, findings, attempts, step outcomes) as codes and counts, with the
         # conversation's own run records.

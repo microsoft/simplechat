@@ -7,6 +7,7 @@ Completion-marker test responses added in: 0.261.445
 Assistant messages read back with their stored-apart tool citations in: 1.0.78
 Publication-only admission guard updated in: 0.261.129
 Direct result-store binding guard updated in: 0.261.130
+Claim check calls answered by the claim check stand-in in: 1.0.191
 
 Bootstrap keeps its real strict source callbacks. Source-specific fixtures replace
 underlying document/blob I/O, not the authority wrappers or their model fence.
@@ -28,6 +29,7 @@ from openpyxl import Workbook
 from functions_orchestration_context import build_conversation_snapshot, normalize_history_message
 from functions_orchestration_memory import validate_memory_audience
 from test_native_tabular_compute_service import MemoryBlobs, MemoryContainer, transformation_spec
+from test_support.claim_check_stand_in import reply_to_completion
 from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_results import ResultFixture
 from test_support.orchestration_revisions import AtomicMemoryContainer
@@ -96,10 +98,25 @@ class CompletionClient:
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
 
     def create(self, **kwargs):
-        self.environment.model_calls.append(deepcopy(kwargs))
-        if not self.environment.replies:
-            raise AssertionError("An extra content-generation call was attempted.")
-        reply = self.environment.replies.pop(0)
+        # The answer check's calls (claim by claim, from 1.0.191) are answered by the
+        # stand-in, with ``claim_verdict`` for every claim, so a test's queued replies are the
+        # steps' and the corrections' only. ``claim_replies`` replace the stand-in's next
+        # replies: an error, a reply that is not a report, or a model response.
+        # A test that answers the check's calls itself turns the stand-in off (``claim_stand_in``).
+        checked = (
+            reply_to_completion(kwargs, verdict=self.environment.claim_verdict, gaps=self.environment.claim_gaps)
+            if self.environment.claim_stand_in else None
+        )
+        if checked is not None:
+            self.environment.claim_calls.append(deepcopy(kwargs))
+            if self.environment.claim_replies:
+                checked = self.environment.claim_replies.pop(0)
+        else:
+            self.environment.model_calls.append(deepcopy(kwargs))
+            if not self.environment.replies:
+                raise AssertionError("An extra content-generation call was attempted.")
+            checked = self.environment.replies.pop(0)
+        reply = checked
         if callable(reply):
             reply = reply()
         if isinstance(reply, Exception):
@@ -230,6 +247,10 @@ class HarnessEnvironment:
         self.results = ResultFixture()
         self.blobs = HarnessBlobIO()
         self.model_calls, self.clients, self.replies = [], [], []
+        self.claim_calls, self.claim_replies, self.claim_verdict = [], [], "supports"
+        self.claim_stand_in = True
+        # The answer parts the stand-in labels as stating a gap, with what would fill each.
+        self.claim_gaps = {}
         self.run_id = "run-1"
         self.conversation = {"id": "conversation-1", "user_id": "owner", "title": "Harness test"}
         self.conversations.create_item(self.conversation)
@@ -267,7 +288,7 @@ class HarnessEnvironment:
 
     def create(
         self, steps=None, *, replies=(), final_response=None, history=(),
-        run_id="run-1", plan_id="plan-1", turn_id="turn-1", **turn_updates,
+        run_id="run-1", plan_id="plan-1", turn_id="turn-1", claim_replies=(), claim_gaps=None, **turn_updates,
     ):
         raw = {
             "run_id": run_id, "plan_id": plan_id, "turn_id": turn_id,
@@ -298,6 +319,9 @@ class HarnessEnvironment:
             "memory_scope": None, **turn_updates,
         }
         self.replies = list(replies)
+        self.claim_replies = list(claim_replies)
+        if claim_gaps is not None:
+            self.claim_gaps = dict(claim_gaps)
         self.run_id = run_id
         return self.run_store.create_orchestration_run(
             plan, "owner", "conversation-1", turn_index=1, turn_context=turn_context,

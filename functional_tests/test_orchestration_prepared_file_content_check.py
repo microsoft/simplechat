@@ -63,17 +63,6 @@ def _hash(value):
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def _satisfied():
-    """The answer check's report that every requirement is met, quoting the content.
-
-    Each judgment says what it is about, as the check returns it from 1.0.6.
-    """
-    return json.dumps({"requirements": [{
-        "id": "details", "requirement": "Include the evaluation status.", "status": "satisfied",
-        "reason": "", "evidence_refs": [], "answer_quote": SENTENCE, "aspect": "content",
-    }]})
-
-
 def _candidate(text):
     """A correction the answer check asked for, as its author returns it from 1.0.51."""
     return json.dumps({"candidate": text})
@@ -249,13 +238,14 @@ def test_the_answer_check_returns_a_file_refusal_while_a_correction_remains(harn
     print("Testing the file refusal inside the answer check...")
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     events = _capture(monkeypatch)
-    _plan(harness, "docx", [WIDE, _candidate(GOOD), _satisfied()])
+    _plan(harness, "docx", [WIDE, _candidate(GOOD)])
 
     harness.prepare().execute()
 
     saved = harness.read()
     assert saved["status"] == "completed", saved.get("failure")
-    assert len(harness.model_calls) == 3 and harness.replies == []
+    # The answer and its correction; the check's calls are answered by its stand-in (from 1.0.191).
+    assert len(harness.model_calls) == 2 and harness.replies == [] and harness.claim_calls
     correction = json.loads(harness.model_calls[1]["messages"][-1]["content"])
     finding = " ".join(item for item in correction["deficiencies"] if type(item) is str)
     assert "table_has_more_columns_than_word_allows" in finding
@@ -273,11 +263,11 @@ def test_the_answer_check_keeps_refused_content_once_its_corrections_are_spent(h
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     harness.settings["chat_orchestration_completeness_max_corrections"] = 1
     events = _capture(monkeypatch)
-    _plan(harness, "docx", [WIDE, _candidate(WIDER), _satisfied()])
+    _plan(harness, "docx", [WIDE, _candidate(WIDER)])
 
     harness.prepare().execute()
 
-    assert len(harness.model_calls) == 3 and harness.replies == []
+    assert len(harness.model_calls) == 2 and harness.replies == []
     steps = _steps(harness)
     # The content is kept, not failed as incomplete, and its file step refuses it.
     assert steps["prepare"]["status"] == "completed"

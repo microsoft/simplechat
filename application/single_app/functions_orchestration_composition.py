@@ -100,13 +100,13 @@ from functions_orchestration_workflow_context import (
 )
 from functions_task_completeness import (
     ANSWER_CHECK_LIMITATION, CANDIDATE_REPLY_POLICY, CANDIDATE_RESPONSE_FORMAT,
-    CLAIM_CHECK_POLICY_KEY, answer_deliverable_with_gaps, ask_for_candidate,
+    answer_deliverable_with_gaps, ask_for_candidate,
     candidate_messages, check_and_correct, check_measures, completeness_policy, stated_gap_requirements,
     fails_content_check, public_completeness_report,
 )
 from functions_workflow_policy_errors import context_budget_log_fields
 from functions_native_audit import (
-    NATIVE_AUDIT_ANSWER_VERSION, NATIVE_AUDIT_REVIEW_POLICY, NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_KIND,
+    NATIVE_AUDIT_ANSWER_VERSION, NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_KIND,
     NATIVE_EVIDENCE_OUTPUT, NativeAuditAnswerError, decode_native_audit_answer, native_audit_contract,
     native_audit_model_inputs, native_audit_policy, native_audit_response_format, native_audit_server_texts,
     native_evidence_records,
@@ -462,22 +462,15 @@ def _answer_visuals(step, settings, context):
     }
 
 
-# What the candidate holds where its author placed an image (from 0.261.553). Under the claim
-# check (from 1.0.8) the check and its corrections read an image token where its author wrote
-# it, as they read a chart token (loop proposal, item 51): the server places the image there
-# only after the check. The check made on the whole answer still reads the image the server
-# put in the token's place, and is told so, as before; a correction cannot put the token back.
+# What the candidate holds where its author placed an image (from 0.261.553). The check and
+# its corrections read an image token where its author wrote it, as they read a chart token
+# (loop proposal, item 51; from 1.0.8): the server places the image there only after the check.
+# The check made on the whole answer, removed in 1.0.191, read the image put in its place.
 IMAGE_REPRESENTATION = (
     'Each image of the answer is the token its author wrote, [[image:<asset id>]] or a Markdown '
     'image whose address begins asset:, where the image is to appear. When the answer is '
     'delivered the server puts each image named in images at its token, with its caption, and '
     'adds after the answer any image it holds no token for. A token states nothing to assess.'
-)
-IMAGE_PLACED_REPRESENTATION = (
-    'The server has already replaced each image token the author wrote with that image: a '
-    'Markdown image whose address begins asset:, followed by its caption. The candidate '
-    'therefore holds no image token. Where a token stood, and how it was written, is not '
-    'assessed.'
 )
 
 
@@ -501,19 +494,6 @@ def _reply_tokens(invoke, model, copies):
     wanted = base + sized['input_tokens']
     limit = sized.get('max_output_tokens')
     return min(wanted, limit) if type(limit) is int and limit > 0 else wanted
-
-
-def _saved_check_policy(saved_state, policy):
-    """The policy a saved check finishes under (decision 4 of section 6.7).
-
-    A check saved before the claim check setting changed finishes under the policy it was
-    saved with; any other difference is a check of something else, as before.
-    """
-    saved = saved_state.get('policy') if isinstance(saved_state, dict) else None
-    if not isinstance(saved, dict) or saved == policy:
-        return policy
-    other = lambda value: {key: item for key, item in value.items() if key != CLAIM_CHECK_POLICY_KEY}
-    return dict(saved) if other(saved) == other(policy) else policy
 
 
 def _answer_check_logged(step, context, state, *, retained=False, gathering=None):
@@ -1332,10 +1312,8 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                 reader.recheck()
 
         recheck()
-        # A check made claim by claim gives the evidence to as many calls as it needs; each
-        # input is still read whole, within its own limit.
-        if policy.get(CLAIM_CHECK_POLICY_KEY) is not True and sum(item.size_bytes for item in task.outputs) > MAX_VALUE_BYTES:
-            raise ResultContractError('result_requires_streaming')
+        # The check gives the evidence to as many calls as it needs; each input is still read
+        # whole, within its own limit.
         candidate = read_complete_input(readers[reference.output_name])
         evidence = {
             name: {'kind': reader.result_kind, 'completeness': reader.completeness.to_dict(),
@@ -1352,7 +1330,6 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
         store = getattr(context, 'completeness_store', None)
         binding = getattr(context, 'completeness_binding', None)
         saved = store.load_completeness(step['step_id'], binding=binding) if store is not None else None
-        policy = _saved_check_policy(saved, policy)
         invoke = context.invoke_prompt
         model = getattr(invoke, 'model_metadata', None) or context.gpt_model or ''
         # Context budgeting is an execution dependency, not a bootstrap dependency.
@@ -1391,7 +1368,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
                 'approved_request': context.user_request,
                 'approved_plan_scope': context.completeness_plan_scope,
                 'scope_rule': 'Only enabled approved work is required. Do not restore disabled work.',
-                **(_claim_scope(step, context) if policy.get(CLAIM_CHECK_POLICY_KEY) is True else {}),
+                **_claim_scope(step, context),
             },
             contract={'kind': reference.kind, 'knowledge_basis': 'sources_only',
                       'immutable_report': True,
@@ -1516,10 +1493,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         early_policy = completeness_policy(
             settings, 'chat_orchestration', semantic_review=step['arguments'].get('semantic_review', 'auto'),
         )
-        answer_by_claims = (
-            early_policy['enabled'] and early_policy.get('semantic_enabled', True)
-            and early_policy.get(CLAIM_CHECK_POLICY_KEY) is True
-        )
+        answer_by_claims = early_policy['enabled'] and early_policy.get('semantic_enabled', True)
         with service.read_operation():
             readers = resolve_step_inputs(step, context)
             try:
@@ -2109,17 +2083,14 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         if rendered != saved_completeness[name]:
                             raise ResultContractError('result_value_invalid')
                         native_preparations[rendered] = preparation
-        # A check saved before the claim check setting changed finishes under its own policy.
-        check_policy = _saved_check_policy(saved_completeness, check_policy)
-        # Under the claim check an image token is read where its author wrote it (item 51).
-        tokens_read = check_policy.get(CLAIM_CHECK_POLICY_KEY) is True
+        # The check reads an image token where its author wrote it (item 51).
         recheck()
         response = saved_completeness['original'] if saved_completeness else write()
         recheck()
         if check_policy['enabled']:
             def normalized_candidate(candidate):
                 try:
-                    prepared = prepared_values(candidate, placed=False, images_placed=not tokens_read)
+                    prepared = prepared_values(candidate, placed=False, images_placed=False)
                 except ValueError:
                     return candidate
                 return prepared[outputs[0]['name']] if plain_text else json.dumps(prepared, ensure_ascii=False)
@@ -2172,12 +2143,6 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
 
             def invoke_check(check_messages, stage, *, response_format=None, copies=None):
                 recheck()
-                if audit_contract and stage == 'completeness_check':
-                    check_messages = [
-                        {**message, 'content': f'{message["content"]}\n\n{NATIVE_AUDIT_REVIEW_POLICY}'}
-                        if message['role'] == 'system' else message
-                        for message in check_messages
-                    ]
                 # A correction of a text answer replies with the object {"candidate": text}
                 # (from 1.0.51), as a rewrite by the answer step does.
                 wrapped = stage == 'completeness_correct' and plain_text and not audit_contract
@@ -2189,7 +2154,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 reply_tokens = _reply_tokens(invoke, model, copies)
                 check_metadata = {
                     **metadata,
-                    'json_output': stage == 'completeness_check' or not plain_text or bool(audit_contract) or wrapped,
+                    'json_output': not plain_text or bool(audit_contract) or wrapped,
                     **({'response_format': response_format} if response_format is not None else {}),
                     **({'output_tokens': reply_tokens} if copies is not None and type(reply_tokens) is int else {}),
                 }
@@ -2317,7 +2282,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     **_step_scope(step, context),
                     # The claim check lists what the answer must provide from the person's request
                     # and the plan's deliverables, for every step (from 1.0.51).
-                    **(_claim_scope(step, context) if check_policy.get(CLAIM_CHECK_POLICY_KEY) is True else {}),
+                    **_claim_scope(step, context),
                 },
                 contract={
                     'outputs': outputs, 'profiles': profiles, 'knowledge_basis': basis,
@@ -2336,9 +2301,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                             'Assess the requested explanation and honest limitations against those facts.'
                         ),
                     } if audit_contract else {}),
-                    **({'image_representation': (
-                        IMAGE_REPRESENTATION if tokens_read else IMAGE_PLACED_REPRESENTATION
-                    )} if images else {}),
+                    **({'image_representation': IMAGE_REPRESENTATION} if images else {}),
                     'visual_requirements': _compose_visual_rules(step, {}),
                 },
                 evidence=completeness_evidence,

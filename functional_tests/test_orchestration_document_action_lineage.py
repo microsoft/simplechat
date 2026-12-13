@@ -1,8 +1,9 @@
 # test_orchestration_document_action_lineage.py
 """
 Functional regressions for native document action retention and composition.
-Version: 0.261.423
+Version: 1.0.191
 Implemented in: 0.261.419
+Answer check made claim by claim, through its stand-in: 1.0.191
 
 Real external admission, SDK-default result storage, retained readers, compiler,
 executor and composition run with external configuration/model I/O isolated.
@@ -17,7 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from functions_task_completeness import NARRATIVE_OBLIGATIONS
+from test_support.claim_check_stand_in import reply_to_completion
 from test_orchestration_harness_routes import modules
 from test_support.orchestration_harness_execution import compose_step, input_binding
 
@@ -163,15 +164,17 @@ def test_bound_native_findings_reach_the_final_composed_answer(
 
         def __init__(self):
             self.calls = []
+            self.claim_calls = []
 
         def __call__(self, messages, **kwargs):
+            # The answer check is made claim by claim, answered by its stand-in (from 1.0.191).
+            checked = reply_to_completion({**kwargs, "messages": messages})
+            if checked is not None:
+                self.claim_calls.append(deepcopy(messages))
+                return checked
             self.calls.append(deepcopy(messages))
-            if messages[0]["content"].startswith("Prepare only"):
-                return f"{ANSWER} {case.payload['citation']}"
-            return json.dumps({"requirements": [{
-                "id": identifier, "requirement": requirement, "status": "satisfied",
-                "reason": "", "evidence_refs": [], "answer_quote": ANSWER, "aspect": "content",
-            } for identifier, requirement in NARRATIVE_OBLIGATIONS]})
+            assert messages[0]["content"].startswith("Prepare only")
+            return f"{ANSWER} {case.payload['citation']}"
 
     model = Model()
     context = executor.RunContext(
@@ -186,7 +189,7 @@ def test_bound_native_findings_reach_the_final_composed_answer(
     )
     assert result["status"] == "completed", result
     assert ANSWER in result["message"] and case.payload["citation"] in result["message"]
-    assert len(model.calls) == (2 if checks_enabled else 1)
+    assert len(model.calls) == 1 and bool(model.claim_calls) is checks_enabled
     sent = json.loads(model.calls[0][-1]["content"])
     retained = sent["inputs"]["native_findings"]["value"]
     citations = sent["inputs"]["native_findings"]["document_citations"]

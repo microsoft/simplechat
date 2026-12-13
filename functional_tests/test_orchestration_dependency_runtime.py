@@ -1,7 +1,7 @@
 # test_orchestration_dependency_runtime.py
 """Real Gather / Reason / Render compiler, executor, composition, retained readers and checkpoints.
 
-Version: 1.0.23
+Version: 1.0.191
 Implemented in: 0.261.127
 Pending-Gather regression implemented in: 0.261.129
 Single orchestration contract updated in: 0.261.139
@@ -10,6 +10,7 @@ Missing signed-in session failure messages implemented in: 0.261.209
 Container-only retained-result reads covered in: 0.261.232
 Prepared-deck corrective validation covered in: 0.261.356
 An invocation with no closing record retried as an unknown outcome in: 1.0.23
+Claim check calls answered by the claim check stand-in in: 1.0.191
 External model/search/storage I/O is isolated; no paid or provider calls.
 """
 
@@ -51,11 +52,15 @@ def runtime(monkeypatch):
         from functions_model_capabilities import ModelTokenBudget
         from functions_orchestration_results import NamedOutput
         from test_support.orchestration_results import ResultFixture, complete
+        from test_support.claim_check_stand_in import reply_to_completion
 
         class Model:
             def __init__(self, replies):
                 self.replies = list(replies)
                 self.calls = []
+                self.claim_calls = []
+                # What the evidence says of every claim, for a test of a finding.
+                self.claim_verdict = 'supports'
                 self.usage = {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
                 self.model_metadata = ModelTokenBudget(
                     model_id='offline-composition', provider='openai', context_window=32768,
@@ -65,6 +70,12 @@ def runtime(monkeypatch):
                 self.provider = 'openai'
 
             def __call__(self, messages, **kwargs):
+                # The answer check's calls (claim by claim, from 1.0.191) are answered by the
+                # stand-in, so the queued replies are the steps' and the corrections' only.
+                checked = reply_to_completion({**kwargs, 'messages': messages}, verdict=self.claim_verdict)
+                if checked is not None:
+                    self.claim_calls.append((deepcopy(messages), deepcopy(kwargs)))
+                    return checked
                 self.calls.append((deepcopy(messages), deepcopy(kwargs)))
                 if not self.replies:
                     raise AssertionError('Unexpected additional content-generation call')

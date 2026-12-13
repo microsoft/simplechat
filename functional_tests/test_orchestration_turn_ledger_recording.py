@@ -2,7 +2,7 @@
 # test_orchestration_turn_ledger_recording.py
 """
 Functional test for what a turn writes to its ledger.
-Version: 1.0.167
+Version: 1.0.191
 Implemented in: 0.261.501
 Correction replies as {"candidate": text}: 1.0.51
 An attempt's end recorded before its lease is released: 1.0.167
@@ -27,7 +27,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_document_planning_recovery import planning, proposal, run_plan  # noqa: E402
 from test_orchestration_harness_routes import login, modules, real_http_harness  # noqa: E402
-from test_orchestration_server_continuation import _answer_report, _wait_for_attempts  # noqa: E402
+from test_orchestration_server_continuation import _check_unavailable, _wait_for_attempts  # noqa: E402
 from test_orchestration_source_kind_planning import LEFT, source_runtime  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 
@@ -240,14 +240,9 @@ def test_a_failed_attempt_and_the_one_that_follows_it_are_one_turn_in_the_ledger
     })
     record = harness.create(
         steps=[compose_step()],
-        replies=[
-            # A correction replies with the corrected answer as its one key, candidate (from 1.0.51).
-            "Evaluation", _answer_report("unsupported"), json.dumps({"candidate": "Evaluation first"}),
-            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation final"}), _answer_report("unsupported"),
-            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
-            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
-            _answer_report("satisfied"),
-        ],
+        # The check is unavailable, and again in the one round inside the run; the attempt the
+        # server starts by itself checks the retained answer again, and it passes.
+        replies=["Evaluation"], claim_replies=_check_unavailable(2),
         final_response=input_binding("prepare"),
     )
     runtime.client.post("/api/v2/orchestration/run", json={
@@ -268,7 +263,8 @@ def test_a_failed_attempt_and_the_one_that_follows_it_are_one_turn_in_the_ledger
         ("step", "server", "recovery", "not_recovered"),
         ("step", "server", "recovery", "stalled"),
         ("step", "server", "ended", "failed"),
-        ("answer", "checker", "ended", "incomplete"),
+        # The check could not be made (until 1.0.191 the whole-answer check found it incomplete).
+        ("answer", "checker", "ended", "verification_unavailable"),
     ]
     attempts = [entry for entry in entries if entry["phase"] == "attempt"]
     assert shape(attempts) == [
@@ -317,13 +313,9 @@ def test_an_attempt_is_ended_in_the_ledger_before_its_lease_is_released(real_htt
     })
     record = harness.create(
         steps=[compose_step()],
-        replies=[
-            "Evaluation", _answer_report("unsupported"), json.dumps({"candidate": "Evaluation first"}),
-            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation final"}), _answer_report("unsupported"),
-            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
-            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
-            _answer_report("satisfied"),
-        ],
+        # The check is unavailable, and again in the one round inside the run; the attempt the
+        # server starts by itself checks the retained answer again, and it passes.
+        replies=["Evaluation"], claim_replies=_check_unavailable(2),
         final_response=input_binding("prepare"),
     )
     lease_class = importlib.import_module("functions_orchestration_recovery").ExecutionLease

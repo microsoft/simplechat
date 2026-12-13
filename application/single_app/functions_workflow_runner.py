@@ -380,8 +380,8 @@ from semantic_kernel_loader import (
 )
 from semantic_kernel_plugins.plugin_invocation_logger import get_plugin_logger, sanitize_plugin_invocation_value
 from functions_task_completeness import (
-    CANDIDATE_RESPONSE_FORMAT, CompletenessError, MAX_PAYLOAD_BYTES, ask_for_candidate, candidate_messages,
-    check_and_correct, completeness_policy, public_completeness_report,
+    CANDIDATE_RESPONSE_FORMAT, CLAIM_CHECK_POLICY_KEY, CompletenessError, MAX_PAYLOAD_BYTES, answer_again_messages,
+    ask_for_candidate, candidate_messages, check_and_correct, completeness_policy, public_completeness_report,
 )
 from semantic_kernel_plugins.plugin_invocation_thoughts import register_plugin_invocation_thought_callback
 
@@ -7495,7 +7495,13 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
     """
     identity_workflow = identity_workflow or workflow
     saved = durable.snapshot(f'{unit_key}:completeness') if durable is not None else None
-    policy = saved['policy'] if saved else completeness_policy(settings, 'workflow')
+    # A saved check goes on under the policy it was saved with. One the check made on the whole
+    # answer before 1.0.191 is not gone on from (``check_and_correct``), so it is given the
+    # policy of a check made claim by claim, read from settings.
+    saved_policy = saved.get('policy') if isinstance(saved, dict) else None
+    policy = saved_policy if (
+        isinstance(saved_policy, dict) and saved_policy.get(CLAIM_CHECK_POLICY_KEY) is True
+    ) else completeness_policy(settings, 'workflow')
     if not policy['enabled'] or (envelope.get('execution') or {}).get('status') != 'succeeded':
         return result, envelope
     if task.get('type') in ('publication', 'plan_replay') or not result.get('reply'):
@@ -7602,7 +7608,9 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
                 ),
             )
         except Exception as error:
-            if stage == 'completeness_check' and is_transient_model_error(error):
+            # Any call of the check itself, not of a correction (from 1.0.191 the check is made
+            # claim by claim, in several calls).
+            if stage != 'completeness_correct' and is_transient_model_error(error):
                 raise CompletenessError('completeness_checker_unavailable') from error
             raise
         recheck()
@@ -7633,10 +7641,23 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
         validation = validate_workflow_task_output(trial_envelope, task.get('output_contract'))
         return validation['reason_codes'] if not validation['eligible'] else []
 
+    # The task's instruction is the request the check lists its items from: a workflow's tasks
+    # are written by the person who saved it, as a chat request is the person's own words.
+    instruction = {'approved_request': task.get('instructions') or workflow.get('task_prompt') or ''}
+    contract = task.get('output_contract') or {}
+
+    def answer_again(current, findings):
+        # The task's model writes its answer again from the task's inputs and the check's
+        # findings (section 6.4; from 1.0.191). Before, a workflow task's answer was checked on
+        # the whole answer and rewritten from its unmet requirements.
+        return invoke(answer_again_messages(
+            instruction=instruction, contract=contract, evidence=evidence, answer=current, findings=findings,
+        ), 'completeness_correct')
+
     with workflow_context_budget_scope(workflow):
         corrected, state = check_and_correct(
-            candidate, instruction=task.get('instructions') or workflow.get('task_prompt') or '',
-            contract=task.get('output_contract') or {}, evidence=evidence, policy=policy,
+            candidate, instruction=instruction,
+            contract=contract, evidence=evidence, policy=policy, answer_again=answer_again,
             invoke=invoke, validate=validate, checkpoint=checkpoint, saved_state=saved, recheck=recheck,
             on_error=lambda error_type: log_event(
                 '[WORKFLOW_RUNNER] Task completeness verification unavailable.',

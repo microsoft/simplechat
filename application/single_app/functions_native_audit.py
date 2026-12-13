@@ -75,29 +75,8 @@ NATIVE_AUDIT_ANSWER_ERRORS = {
         "Use only native_audit_contract.answer_citations; remove invented or altered citation markers.",
     ),
 }
-NATIVE_AUDIT_REVIEW_POLICY = (
-    "For this native audit, independently compare the explanation with evidence.native_audit_contract. "
-    "A valid digest or an accurate appended table does not verify the prose. Check every object's "
-    "property-state claims: absent means the property is not stored; present_empty means it is stored "
-    "but empty (an empty string, or a bookmark outline with no entries); inaccessible means the inspection "
-    "cannot establish it. A normalized alt_text "
-    "or title default is not an exact native value. Reject a claim of a native empty string when the "
-    "corresponding description/title fact is absent or inaccessible, even if other prose or the table "
-    "states the correct absence. Preserve whitespace, false and zero as present values. "
-    "Action-model paraphrases cannot override canonical facts. Native logical order, paint-operation "
-    "counts, and complete returned inventory pages do not prove a rendered visible-content review. "
-    "Other authorized named-input sources support their own claims without becoming native fact "
-    "authorities. Their returned content is not unavailable merely because they have no native audit. "
-    "An explicit, accurate limitation satisfies an unsupported check alongside useful findings. "
-    "Check current inventory_coverage separately from historical page coverage facts. "
-    "A previously incomplete returned chain and a later verified complete chain for the same "
-    "source/section are progress, not conflicting source statements. "
-    "The server's evidence section shows a summary per file and only the facts the answer cites; "
-    "every fact is in evidence.native_audit_contract, and a fact missing from that section is not "
-    "missing from the evidence. "
-    "The candidate is customer Markdown, not the preparation JSON. Return the requested assessment "
-    "schema, not a native-answer envelope."
-)
+# NATIVE_AUDIT_REVIEW_POLICY, the guidance the check made on the whole answer was given for a
+# native audit, was removed with that check in 1.0.191.
 
 
 class NativeAuditAnswerError(ValueError):

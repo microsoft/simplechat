@@ -2,7 +2,7 @@
 # test_orchestration_server_continuation_approval.py
 """
 Functional test for the approval record of an attempt the server continues by itself.
-Version: 1.0.56
+Version: 1.0.191
 Implemented in: 1.0.50
 Corrections scripted as the candidate object a correction is asked for, in: 1.0.55
 
@@ -26,31 +26,11 @@ import pytest
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_harness_routes import modules, real_http_harness  # noqa: E402,F401 (fixtures)
+from test_orchestration_server_continuation import _check_unavailable  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 
 CONVERSATION = "conversation-1"
 LEDGER_SETTING = "enable_chat_orchestration_turn_ledger"
-# The first attempt fails its answer check every time; a later attempt finds it satisfied.
-# A correction answers with the object it is asked for (from 1.0.51).
-FAILING_REPLIES = [
-    "Evaluation", None, json.dumps({"candidate": "Evaluation first"}), None,
-    json.dumps({"candidate": "Evaluation final"}), None,
-]
-
-
-def _answer_report(status):
-    return json.dumps({"requirements": [{
-        "id": "details", "requirement": "Include status, proposal deadline and response days.",
-        "status": status, "reason": "Requested facts omitted." if status != "satisfied" else "",
-        "evidence_refs": [], "answer_quote": "Evaluation" if status == "satisfied" else "",
-        "aspect": "content",
-    }]})
-
-
-def _failing_replies():
-    return [reply if reply is not None else _answer_report("unsupported") for reply in FAILING_REPLIES]
-
-
 def _wait_for(read, *, seconds=60, what="the expected runs"):
     """The server's next attempt runs on its own worker, after the response has ended."""
     deadline = time.monotonic() + seconds
@@ -145,14 +125,9 @@ def test_the_server_continues_an_attempt_it_approved_under_the_persons_approval(
     })
     record = harness.create(
         steps=[compose_step()],
-        replies=[
-            *_failing_replies(),
-            # One round inside the run: checked again, corrected twice, still incomplete.
-            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
-            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
-            # The attempt the server starts by itself checks the retained answer again.
-            _answer_report("satisfied"),
-        ],
+        # The check is unavailable, and again in the one round inside the run; the attempt the
+        # server starts by itself checks the retained answer again, and it passes.
+        replies=["Evaluation"], claim_replies=_check_unavailable(2),
         final_response=input_binding("prepare"),
     )
     states = _observe_saved_attempts(harness, monkeypatch)
@@ -229,7 +204,8 @@ def test_a_retry_the_person_asks_for_still_records_the_person(real_http_harness)
     })
     record = harness.create(
         steps=[compose_step()],
-        replies=[*_failing_replies(), _answer_report("satisfied")],
+        # The check is unavailable; the retry the person asks for checks the answer again.
+        replies=["Evaluation"], claim_replies=_check_unavailable(1),
         final_response=input_binding("prepare"),
     )
     _run(runtime, record["id"])
@@ -277,12 +253,9 @@ def test_an_attempt_the_server_could_not_start_goes_back_to_the_person(real_http
     })
     record = harness.create(
         steps=[compose_step()],
-        replies=[
-            *_failing_replies(),
-            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
-            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
-            _answer_report("satisfied"),
-        ],
+        # The check is unavailable, and again in the one round inside the run; the attempt the
+        # server starts by itself checks the retained answer again, and it passes.
+        replies=["Evaluation"], claim_replies=_check_unavailable(2),
         final_response=input_binding("prepare"),
     )
     claim = modules.route.claim_plan_run
