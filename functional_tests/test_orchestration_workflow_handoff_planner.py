@@ -571,7 +571,7 @@ def test_the_missing_answer_steer_is_only_for_a_plan_that_hands_work_off(plan_wi
         deliverables=[deepcopy(ANSWER_DELIVERABLE)],
     )
     answer = {
-        "kind": "plan", "intent": deepcopy(HANDOFF_INTENT),
+        "kind": "plan", "intent": {"summary": "Review every contract."},
         "deliverables": [deepcopy(ANSWER_DELIVERABLE)], "steps": [deepcopy(ANSWER_STEP)],
     }
     handed_off = plan_with(settings, context, [handoff, PLAIN_PLAN])
