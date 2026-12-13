@@ -1,5 +1,7 @@
 # route_backend_retention_policy.py
 
+import logging
+from functions_appinsights import log_event
 from config import *
 import math
 from datetime import datetime, timedelta, timezone

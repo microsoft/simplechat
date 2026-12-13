@@ -100,6 +100,8 @@ import hashlib
 import time
 import threading
 import yaml
+from functions_appinsights import log_event
+from functions_debug import debug_print
 from functions_authentication import *
 # functions_rate_limit imports nothing, so a top-level import here cannot
 # reintroduce the circular import that get_settings is imported lazily to avoid.

@@ -56,6 +56,12 @@ from content_screening.service import (
 import mimetypes
 import tempfile
 from azure.identity import DefaultAzureCredential
+import base64
+import json
+import logging
+import os
+import threading
+from functions_ai_connections import AIConnectionError
 from config import *
 import fitz
 import math
@@ -165,6 +171,8 @@ from functions_search import *
 from functions_logging import *
 from functions_authentication import *
 from functions_debug import *
+# After the star imports: functions_search passes on functions_content's get_settings wrapper.
+from functions_settings import get_settings
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
 from functions_model_endpoint_runtime import (
@@ -201,6 +209,49 @@ from functions_tabular_csv_query import read_tabular_csv
 from model_endpoint_clients import MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI, infer_model_endpoint_protocol
 import azure.cognitiveservices.speech as speechsdk
 from functions_route_errors import log_route_exception
+
+# Names other modules take through `from functions_documents import *`. Keep this list exact:
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "ALLOWED_DOCUMENT_SORT_FIELDS",
+    "DEFAULT_DOCUMENT_SORT_FIELD",
+    "DocumentMutationPropagationError",
+    "DocumentSearchAclProjectionDeferredError",
+    "DocumentSearchAclProjectionError",
+    "XsdIngestionCapabilityError",
+    "allowed_file",
+    "build_chat_upload_workspace_tags",
+    "build_document_download_response",
+    "build_documents_zip_download_response",
+    "create_document",
+    "delete_document_revision",
+    "describe_document_search_acl_error",
+    "get_document",
+    "get_document_metadata",
+    "get_document_record",
+    "get_document_versions",
+    "get_ordered_document_chunks",
+    "get_shared_users_for_document",
+    "peek_audio_runtime_capabilities",
+    "process_document_reprocess_extraction_background",
+    "process_document_upload_background",
+    "process_metadata_extraction_background",
+    "project_document_acl_to_chunks",
+    "queue_group_workspace_upload_from_temp_file",
+    "queue_personal_workspace_upload_from_temp_file",
+    "reproject_document_search_acl",
+    "resolve_vision_model_endpoint",
+    "select_current_documents",
+    "share_document_with_user",
+    "sort_documents",
+    "sync_chat_upload_workspace_document_sharing_for_collaboration",
+    "unshare_document_from_user",
+    "update_document",
+    "upgrade_legacy_documents",
+    "validate_document_reprocess_source",
+]
 
 _AUDIO_RUNTIME_CAPABILITIES_CACHE = None
 

@@ -46,7 +46,7 @@ from azure.ai.contentsafety import ContentSafetyClient
 from azure.storage.blob import BlobServiceClient
 
 # Names other modules take through `from config import *`. Keep this list exact:
-# functional_tests/test_config_all_exports.py fails when a module uses a config name
+# functional_tests/test_module_all_exports.py fails when a module uses a config name
 # that is missing here, or when a name here has no user. Modules import standard
 # library and SDK names themselves; they are not re-exported from config.
 __all__ = [
