@@ -2,7 +2,7 @@
 # test_orchestration_run9_findings.py
 """
 Functional test for the findings of the fifth test run (build 0.261.514).
-Version: 1.0.55
+Version: 1.0.201
 Implemented in: 0.261.524
 A field declared non-nullable that holds no value is a counted finding, in: 1.0.55
 
@@ -404,9 +404,11 @@ def test_the_planner_is_told_what_an_earlier_result_is_and_reading_it_reads_its_
     assert "retained_results lists those aliases" in planner
     assert "result_documents=result_documents," in planner
     route = _read("route_backend_orchestration.py")
-    # Passed on both planning paths: the first, and the one that restores earlier sources.
-    assert route.count("context['retained_result_details'] = retained.get('details') or {}") == 2
-    assert route.count("context['retained_result_documents'] = retained.get('documents') or {}") == 2
+    # Passed on the one planning path. From 1.0.193 a turn that states no sources reads the
+    # conversation's saved source scope on that same path; before, a second path restored the
+    # earlier sources and passed these too.
+    assert route.count("context['retained_result_details'] = retained.get('details') or {}") == 1
+    assert route.count("context['retained_result_documents'] = retained.get('documents') or {}") == 1
     assert "result_documents = context.pop('retained_result_documents', None)" in planner
     # What the planner is shown is bounded, the newest results first, and says what is left out.
     many = {
