@@ -224,6 +224,43 @@ PLAN_MAX_ASSUMPTIONS = 8
 PLAN_DELIVERY_NOW = 'now'
 PLAN_DELIVERY_LATER_OR_UNATTENDED = 'later_or_unattended'
 PLAN_DELIVERY_VALUES = (PLAN_DELIVERY_NOW, PLAN_DELIVERY_LATER_OR_UNATTENDED)
+# The steps that make work run later or without the person. A plan whose intent says
+# later_or_unattended holds one of them, or the value means nothing.
+PLAN_DELIVERY_UNATTENDED_CAPABILITIES = ('workflow_handoff', 'workflow_propose', 'workflow_run')
+
+
+def _plan_delivery(intent):
+    """The plan intent's delivery, from its closed values; refused when it is anything else.
+
+    A plan that states none is read as ``now``, the value that admits nothing: a hand-off is
+    then admitted only on the server's own limit facts.
+    """
+    value = intent.get('delivery', PLAN_DELIVERY_NOW) if isinstance(intent, dict) else PLAN_DELIVERY_NOW
+    if value not in PLAN_DELIVERY_VALUES:
+        raise PlanValidationError(
+            'The plan intent states a delivery that is not one of its values.',
+            code='plan_intent_invalid', rule='delivery_invalid',
+            feedback={'delivery_values': list(PLAN_DELIVERY_VALUES)},
+        )
+    return value
+
+
+def check_plan_delivery(plan):
+    """Refuse a plan that says its work is for later or unattended and holds no such step."""
+    intent = plan.get('intent') if isinstance(plan.get('intent'), dict) else {}
+    if intent.get('delivery') != PLAN_DELIVERY_LATER_OR_UNATTENDED:
+        return
+    if not any(
+        isinstance(step, dict) and step.get('enabled', True)
+        and step.get('capability_id') in PLAN_DELIVERY_UNATTENDED_CAPABILITIES
+        for step in plan.get('steps') or ()
+    ):
+        raise PlanValidationError(
+            'The plan says its work is for later or unattended, and it holds no step that runs work '
+            'later or without the person.',
+            code='plan_intent_invalid', rule='delivery_inconsistent',
+            feedback={'steps_that_run_work_later': list(PLAN_DELIVERY_UNATTENDED_CAPABILITIES)},
+        )
 
 # A workflow proposal whose blueprint breaks a draft rule, and a plan that feeds a proposal to
 # another step or to the answer. The planner repairs either once, then drops the proposal.
@@ -3586,7 +3623,7 @@ def normalize_plan(
             'complexity': complexity,
             'confidence': intent.get('confidence'),
             # When the request wants its work (from 1.0.192): the hand-off admission reads it.
-            'delivery': intent.get('delivery') if intent.get('delivery') in PLAN_DELIVERY_VALUES else PLAN_DELIVERY_NOW,
+            'delivery': _plan_delivery(intent),
         },
         'assumptions': _string_list(plan.get('assumptions'), limit=PLAN_MAX_ASSUMPTIONS),
         'approval': {
@@ -3599,6 +3636,7 @@ def normalize_plan(
         },
     })
 
+    check_plan_delivery(plan)
     plan = validate_plan(
         plan,
         settings=settings,

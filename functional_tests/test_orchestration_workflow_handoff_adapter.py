@@ -926,9 +926,10 @@ def _harness(monkeypatch, planning, steps, replies):
         if capability_ids is not None and HANDOFF_CAPABILITY not in capability_ids:
             kwargs["available_capability_ids"] = [*capability_ids, HANDOFF_CAPABILITY]
         kwargs.setdefault("workflow_planning", planning)
-        # The harness's plans hand work off, so they say it is for later or unattended: from
-        # 1.0.192 a hand-off is admitted only on such a fact.
-        raw = {**raw, "intent": {**(raw.get("intent") or {}), "delivery": "later_or_unattended"}}
+        # A harness plan that hands work off says it is for later or unattended: from 1.0.192 a
+        # hand-off is admitted only on such a fact.
+        if any(step.get("capability_id") == HANDOFF_CAPABILITY for step in raw.get("steps") or ()):
+            raw = {**raw, "intent": {**(raw.get("intent") or {}), "delivery": "later_or_unattended"}}
         return real_normalize(raw, *args, **kwargs)
 
     monkeypatch.setattr(env.schema, "normalize_plan", normalize)

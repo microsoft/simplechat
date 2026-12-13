@@ -21,7 +21,7 @@
    "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
    "renderer. Ask a focused clarification or explain an unsupported request instead.",
    "",
-   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
    "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
    "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
    "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -30,6 +30,9 @@
    "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
    "\"output_name\":\"answer\",\"existing_result\":null}}.",
    "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+   "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+   "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+   "without them.",
    "",
    "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
    "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -591,7 +594,7 @@
    "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
    "renderer. Ask a focused clarification or explain an unsupported request instead.",
    "",
-   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
    "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
    "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
    "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -600,6 +603,9 @@
    "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
    "\"output_name\":\"answer\",\"existing_result\":null}}.",
    "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+   "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+   "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+   "without them.",
    "",
    "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
    "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -972,7 +978,7 @@
    "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
    "renderer. Ask a focused clarification or explain an unsupported request instead.",
    "",
-   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
    "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
    "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
    "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -981,6 +987,9 @@
    "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
    "\"output_name\":\"answer\",\"existing_result\":null}}.",
    "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+   "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+   "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+   "without them.",
    "",
    "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
    "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -1365,7 +1374,7 @@
    "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
    "renderer. Ask a focused clarification or explain an unsupported request instead.",
    "",
-   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
    "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
    "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
    "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -1374,6 +1383,9 @@
    "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
    "\"output_name\":\"answer\",\"existing_result\":null}}.",
    "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+   "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+   "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+   "without them.",
    "",
    "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
    "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -1801,7 +1813,7 @@
    "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
    "renderer. Ask a focused clarification or explain an unsupported request instead.",
    "",
-   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
    "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
    "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
    "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -1810,6 +1822,9 @@
    "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
    "\"output_name\":\"answer\",\"existing_result\":null}}.",
    "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+   "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+   "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+   "without them.",
    "",
    "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
    "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -2347,7 +2362,7 @@
    "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
    "renderer. Ask a focused clarification or explain an unsupported request instead.",
    "",
-   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
    "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
    "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
    "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -2356,6 +2371,9 @@
    "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
    "\"output_name\":\"answer\",\"existing_result\":null}}.",
    "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+   "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+   "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+   "without them.",
    "",
    "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
    "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -2898,7 +2916,7 @@
    "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
    "renderer. Ask a focused clarification or explain an unsupported request instead.",
    "",
-   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
    "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
    "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
    "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -2907,6 +2925,9 @@
    "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
    "\"output_name\":\"answer\",\"existing_result\":null}}.",
    "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+   "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+   "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+   "without them.",
    "",
    "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
    "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -5949,7 +5970,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -10986,7 +11007,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -15514,7 +15535,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -20136,7 +20157,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -25025,7 +25046,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -30020,7 +30041,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -34995,7 +35016,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -39617,7 +39638,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -46025,7 +46046,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -50926,7 +50947,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -55827,7 +55848,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "native-tabular-result-v1",
      "result_input_kinds": {
@@ -58387,7 +58408,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -58569,7 +58591,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -58736,7 +58759,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -58751,10 +58774,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -58762,7 +58785,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -58772,7 +58795,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -58939,7 +58963,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -58981,7 +59005,8 @@
        "intent": {
         "summary": "Weekly priorities and a Monday email review.",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "deliverables": [
         {
@@ -59177,7 +59202,7 @@
         "validation_code": "workflow_blueprint_invalid",
         "validation_rule": "reference_unknown",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1838 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080"
+        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1877 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102"
        }
       },
       {
@@ -59231,7 +59256,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -59406,7 +59432,7 @@
         "validation_code": "workflow_run_invalid",
         "validation_rule": "workflow_not_durable",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1718 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080"
+        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1760 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102"
        }
       },
       {
@@ -59641,7 +59667,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -59823,7 +59850,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -59990,7 +60018,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60005,10 +60033,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -60016,7 +60044,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -60026,7 +60054,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -60193,7 +60222,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -60387,7 +60416,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -60569,7 +60599,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -60736,7 +60767,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60751,10 +60782,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -60762,7 +60793,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -60772,7 +60803,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -60939,7 +60971,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -61398,7 +61430,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -61578,7 +61611,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -61743,7 +61777,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -61758,10 +61792,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -61769,7 +61803,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -61779,7 +61813,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -61944,7 +61979,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -62683,7 +62718,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -62863,7 +62899,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -63028,7 +63065,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -63043,10 +63080,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -63054,7 +63091,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -63064,7 +63101,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -63229,7 +63267,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -63968,7 +64006,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -64148,7 +64187,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -64313,7 +64353,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -64328,10 +64368,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -64339,7 +64379,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -64349,7 +64389,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -64514,7 +64555,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -64728,7 +64769,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -64910,7 +64952,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -65077,7 +65120,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65092,10 +65135,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -65103,7 +65146,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -65113,7 +65156,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -65280,7 +65324,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -65502,7 +65546,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -65684,7 +65729,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -65851,7 +65897,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65866,10 +65912,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -65877,7 +65923,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -65887,7 +65933,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -66054,7 +66101,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -66804,7 +66851,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -66986,7 +67034,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -67153,7 +67202,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -67168,10 +67217,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -67179,7 +67228,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -67189,7 +67238,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -67356,7 +67406,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -67722,7 +67772,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -67904,7 +67955,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -68071,7 +68123,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -68086,10 +68138,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -68097,7 +68149,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -68107,7 +68159,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -68274,7 +68327,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -68756,7 +68809,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -68938,7 +68992,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -69105,7 +69160,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -69120,10 +69175,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -69131,7 +69186,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -69141,7 +69196,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -69308,7 +69364,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -69544,7 +69600,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -69726,7 +69783,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -69893,7 +69951,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1623 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -69908,10 +69966,10 @@
      "call_count": 2,
      "repair_messages": [
       [
-       "The server rejected that plan: The complete source selection exceeds the document limit.",
+       "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
       ]
      ],
      "normalize_errors": [
@@ -69919,7 +69977,7 @@
        "type": "PlanValidationError",
        "code": "source_binding_invalid",
        "rule": "document_limit_exceeded",
-       "message": "The complete source selection exceeds the document limit."
+       "message": "The complete source selection exceeds the document limit of one step."
       }
      ],
      "outcome": {
@@ -69929,7 +69987,8 @@
        "intent": {
         "summary": "Suggest this week's priorities",
         "complexity": "simple",
-        "confidence": null
+        "confidence": null,
+        "delivery": "now"
        },
        "steps": [
         {
@@ -70096,7 +70155,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1986 < functions_orchestration_schema.py:validate_plan:2240 < functions_orchestration_schema.py:normalize_plan:3607 < functions_orchestration_planner.py:_normalize:2673 < functions_orchestration_planner.py:plan_request:3080",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"

@@ -139,9 +139,13 @@ WORKFLOW_HANDOFF_REASON_TEXT = {
 WORKFLOW_HANDOFF_NOTE = (
     'Prepared a one-time workflow for this request. Nothing runs until you approve it on the hand-off card.'
 )
-# A hand-off's one output is the report task's text (functions_workflow_handoff_builder): it
-# makes no files, whatever the request asked for.
-WORKFLOW_HANDOFF_DELIVERS = 'When it finishes, it posts one written report in this chat. It does not make files.'
+# What the person approves on the card (from 1.0.192): the run goes on without them, and its one
+# output is the report task's text (functions_workflow_handoff_builder), so it makes no files,
+# whatever the request asked for.
+WORKFLOW_HANDOFF_DELIVERS = (
+    'Once you approve it, it runs on its own and posts one written report in this chat when it '
+    'finishes. It does not make files.'
+)
 
 
 def workflow_handoff_ready_note(disclosure):

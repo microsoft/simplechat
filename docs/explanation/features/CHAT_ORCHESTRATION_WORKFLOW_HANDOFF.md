@@ -240,6 +240,14 @@ A `workflow_handoff` step is accepted only on a typed fact:
   offered (tables have no count bound, so they never count here); or
 - a plan earlier in the same turn passed the plan-wide step budget.
 
+`intent.delivery` holds only `now` or `later_or_unattended` (anything else is
+refused as `plan_intent_invalid` / `delivery_invalid`; a plan that states none
+reads as `now`). A plan that says `later_or_unattended` must hold a
+`workflow_handoff`, `workflow_propose` or `workflow_run` step
+(`delivery_inconsistent`), and a revised plan keeps the approved plan's value
+(`delivery_changed`), so a failed chat attempt can't turn itself into an
+unattended run. With `now`, only the two limit facts admit a hand-off.
+
 Otherwise the step is refused as `workflow_handoff_invalid` with rule
 `handoff_work_fits_chat`, and the planner is given the facts: the delivery, the
 documents named, how many are tables and how many narrative, and the chat
@@ -415,7 +423,7 @@ as planned." with the reason:
 Each completed hand-off step adds a line to the answer:
 
 ```text
-Prepared a one-time workflow for this request. It reviews 19 documents. When it finishes, it posts one written report in this chat. It does not make files. Nothing runs until you approve it on the hand-off card.
+Prepared a one-time workflow for this request. It reviews 19 documents. Once you approve it, it runs on its own and posts one written report in this chat when it finishes. It does not make files. Nothing runs until you approve it on the hand-off card.
 ```
 
 A hand-off that can't be accepted says "No workflow was handed off." followed by

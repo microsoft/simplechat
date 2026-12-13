@@ -69,8 +69,8 @@ from functions_orchestration_registry import (
 )
 from functions_orchestration_failures import REQUEST_NAMES_NOT_FOUND
 from functions_orchestration_schema import (
-    ANSWER_STATES_GAP_CODE, PlanValidationError, plan_document_ids, preparation_columns_not_found, safe_failure,
-    validate_generated_plan_tabular_admission,
+    ANSWER_STATES_GAP_CODE, PLAN_DELIVERY_NOW, PlanValidationError, plan_document_ids, preparation_columns_not_found,
+    safe_failure, validate_generated_plan_tabular_admission,
 )
 
 PLAN_REVISION_CODE = 'plan_revision_invalid'
@@ -697,6 +697,16 @@ class PlanRevision:
                 ids_that_are_not_deliverables=unknown, deliverables_of_the_approved_plan=sorted(before),
             )
         final = self.finish(plan)
+        # A revision keeps the approved plan's delivery (from 1.0.192): a chat attempt that
+        # failed cannot turn itself into work that runs later or without the person, which is
+        # what admits a hand-off.
+        approved_delivery = ((self.approved or {}).get('intent') or {}).get('delivery', PLAN_DELIVERY_NOW)
+        revised_delivery = ((final or {}).get('intent') or {}).get('delivery', PLAN_DELIVERY_NOW)
+        if revised_delivery != approved_delivery:
+            raise _refused(
+                'delivery_changed', 'A revised plan keeps the delivery of the plan as approved.',
+                delivery_of_the_approved_plan=approved_delivery, delivery_of_this_plan=revised_delivery,
+            )
         # A plan that reaches for a capability or a source outside the approved plan is
         # not refused: it is kept for the person's approval (open item 75, from 1.0.3).
         added = {}

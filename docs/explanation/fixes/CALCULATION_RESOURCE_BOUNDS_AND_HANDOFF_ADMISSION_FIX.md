@@ -54,7 +54,8 @@ review agenda. Both turns went the same way, as the saved turn ledgers show:
 | `functions_orchestration_registry.py` | `tabular_analyze` has no per-plan step limit. |
 | `functions_orchestration_planner.py` | The correction for `capability_step_limit` and for `handoff_work_fits_chat`; `intent.delivery` in the plan shape; a plan-wide step budget passed in a turn is recorded for the admission. |
 | `functions_orchestration_workflow_handoffs.py` | `handoff_admission`; the `handoff_work_fits_chat` rule and reason; the ready reply says what the run covers and delivers. |
-| `functions_orchestration_workflow_context.py` | Each hand-off document's kind (table or narrative) from the server's own table format rule. |
+| `functions_orchestration_workflow_context.py` | Each hand-off document's kind (table or narrative) from the server's own table format rule, in the hand-off context's `document_kinds`. |
+| `functions_orchestration_plan_successor.py` | A revised plan keeps the approved plan's `delivery`. |
 
 ### The bound's facts
 
@@ -91,11 +92,21 @@ A `workflow_handoff` step is accepted when one of these holds, and refused as
 
 Tables have no count bound after this fix, so they never make a hand-off necessary by their
 number. `delivery` is on the plan intent, not the request resolver, because the resolver does not
-run on a conversation's first turn when there is no history or saved memory.
+run on a conversation's first turn when there is no history or saved memory. Since the planner
+then states the fact that admits its own hand-off, the value is held to what it says:
+
+- it is one of two closed values (`plan_intent_invalid` / `delivery_invalid` otherwise); a plan
+  that states none reads as `now`, the value that admits nothing by itself;
+- `later_or_unattended` requires a `workflow_handoff`, `workflow_propose` or `workflow_run` step
+  (`delivery_inconsistent`);
+- a revised plan keeps the approved plan's value (`plan_revision_invalid` / `delivery_changed`), so
+  a failed chat attempt cannot turn itself into an unattended run;
+- the person approves it: the hand-off's reply, shown with its card before acceptance, says the run
+  goes on without them and delivers one written report and no files.
 
 The ready reply now says, for example: "Prepared a one-time workflow for this request. It reviews
-19 documents. When it finishes, it posts one written report in this chat. It does not make files.
-Nothing runs until you approve it on the hand-off card."
+19 documents. Once you approve it, it runs on its own and posts one written report in this chat
+when it finishes. It does not make files. Nothing runs until you approve it on the hand-off card."
 
 ## Validation
 

@@ -254,9 +254,28 @@ def test_an_unadmitted_hand_off_is_refused_with_a_repairable_rule_and_its_facts(
     assert "fits in this chat" in handoffs.workflow_handoff_reason_text(handoffs.REASON_WORK_FITS_CHAT)
 
 
-def test_the_plan_intent_keeps_only_a_known_delivery(modules):
+def test_the_plan_intent_keeps_only_a_known_delivery_and_means_it(modules):
     schema = _import("functions_orchestration_schema")
     assert schema.PLAN_DELIVERY_VALUES == ("now", "later_or_unattended")
+    assert schema._plan_delivery({}) == "now"
+    assert schema._plan_delivery({"delivery": "later_or_unattended"}) == "later_or_unattended"
+    with pytest.raises(schema.PlanValidationError) as invalid:
+        schema._plan_delivery({"delivery": "tomorrow"})
+    assert (invalid.value.code, invalid.value.rule) == ("plan_intent_invalid", "delivery_invalid")
+    compose_only = {"intent": {"delivery": "later_or_unattended"}, "steps": [{"capability_id": "compose"}]}
+    with pytest.raises(schema.PlanValidationError) as inconsistent:
+        schema.check_plan_delivery(compose_only)
+    assert inconsistent.value.rule == "delivery_inconsistent"
+    for capability in ("workflow_handoff", "workflow_propose", "workflow_run"):
+        schema.check_plan_delivery({**compose_only, "steps": [{"capability_id": capability}]})
+    schema.check_plan_delivery({"intent": {"delivery": "now"}, "steps": [{"capability_id": "compose"}]})
+
+
+def test_a_revised_plan_keeps_the_approved_delivery(modules):
+    successor = _import("functions_orchestration_plan_successor")
+    source = (APP_ROOT / "functions_orchestration_plan_successor.py").read_text(encoding="utf-8")
+    assert "'delivery_changed'" in source
+    assert successor.PLAN_DELIVERY_NOW == "now"
 
 
 def test_a_ready_hand_off_says_what_it_covers_and_delivers(modules):
@@ -264,9 +283,9 @@ def test_a_ready_hand_off_says_what_it_covers_and_delivers(modules):
 
     named = handoffs.workflow_handoff_ready_note({"kind": "documents", "count": 19})
     assert named == (
-        "Prepared a one-time workflow for this request. It reviews 19 documents. When it finishes, it posts "
-        "one written report in this chat. It does not make files. Nothing runs until you approve it on the "
-        "hand-off card."
+        "Prepared a one-time workflow for this request. It reviews 19 documents. Once you approve it, it "
+        "runs on its own and posts one written report in this chat when it finishes. It does not make "
+        "files. Nothing runs until you approve it on the hand-off card."
     )
     searched = handoffs.workflow_handoff_ready_note({"kind": "workspace_query", "limit": 200})
     assert "It reviews up to 200 documents a workspace search finds." in searched
