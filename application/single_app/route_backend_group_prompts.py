@@ -1,5 +1,8 @@
 # route_backend_group_prompts.py
 
+import logging
+
+from functions_appinsights import log_event
 from config import *
 from flask import jsonify, request
 from flask import current_app
