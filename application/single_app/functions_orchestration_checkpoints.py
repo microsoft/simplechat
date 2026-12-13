@@ -302,6 +302,28 @@ def context_binding_parts(context, plan, settings):
     }
 
 
+# The per-plan count each capability had when step fingerprints were recorded. A count is a plan
+# rule, not an input of the step, and 1.0.208 and 1.0.209 removed it from every capability that
+# only reads, searches, inspects, calculates or merges; the fingerprint keeps these recorded
+# values, so a checkpoint saved before still matches its step after the upgrade.
+CHECKPOINT_RECORDED_MAX_PER_PLAN = {
+    'document_inspect': 4,
+    'document_search': 3,
+    'document_analyze': 2,
+    'document_compare': 1,
+    'tabular_analyze': 2,
+    'tabular_inspect': 2,
+    'tabular_merge': 2,
+    'document_merge': 2,
+    'web_search': 2,
+    'url_fetch': 1,
+    'deep_research': 1,
+    'workflow_results': 2,
+    'conversation_search': 2,
+    'conversation_read': 2,
+}
+
+
 def _legacy_tabular_capability_inputs(schema):
     """Project new preparation-only schema members out of a legacy saved step."""
     projected = deepcopy(schema)
@@ -412,6 +434,8 @@ def step_input_fingerprint(step, context, binding, *, settings=None):
     capability_binding = {
         **build_planner_capability_projection([capability])[0], 'adapter': capability['adapter'],
     }
+    if step['capability_id'] in CHECKPOINT_RECORDED_MAX_PER_PLAN:
+        capability_binding['max_per_plan'] = CHECKPOINT_RECORDED_MAX_PER_PLAN[step['capability_id']]
     if (
         step['capability_id'] == 'tabular_analyze'
         and arguments.get('native_operation') != 'prepare'

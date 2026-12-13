@@ -235,8 +235,8 @@ A `workflow_handoff` step is accepted only on a typed fact:
   work to run later, in the background or without them (the planner states it on
   every plan, `now` otherwise);
 - the documents named are more than one chat plan can read by the server's own
-  limits: narrative documents over `document_analyze`'s per-step limit times its
-  per-plan limit, or a workspace search bound over the 15 candidates a plan is
+  limits: narrative documents over `document_analyze`'s per-step limit times the
+  plan's step budget (24 by default from 1.0.209), or a workspace search bound over the 15 candidates a plan is
   offered (tables have no count bound, so they never count here); or
 - a plan earlier in the same turn passed the plan-wide step budget.
 

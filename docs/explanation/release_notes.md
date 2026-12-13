@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.209)**
+
+#### Bug Fixes
+
+*   **Only Steps That Spend or Act Have a Per-Plan Count**
+    *   Most capabilities had a fixed count of steps one plan may hold, on top of the plan's step budget and run time. Reading, searching, inspecting, calculating, merging and composing no longer have one: 13 counts are gone, so, for example, a plan can hold three calculations over 41 tables (measured at 0.3 seconds in all).
+    *   Five keep their count, each for a reason the fix doc states: generated images, workflow proposals, workflow runs, hand-offs and sending to another conversation spend something the person agrees to or act outside the conversation.
+    *   Per-step resource bounds stay and are what is enforced: document action limits, a calculation's rows, bytes, preparation, memory and time, and model token budgets.
+    *   A turn saved before the upgrade still recovers: a step's checkpoint fingerprint keeps the count its capability was recorded with, so a turn waiting on a background result is not refused as changed.
+    *   (Ref: `functions_orchestration_registry.py`, `functions_orchestration_workflow_results.py`, `functions_orchestration_planner.py`, `functions_orchestration_checkpoints.py`, `test_orchestration_per_plan_limits.py`, `PER_PLAN_CAPABILITY_LIMITS_FIX.md`)
+
 ### **(v1.0.208)**
 
 #### Bug Fixes
