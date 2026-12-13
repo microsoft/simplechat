@@ -2,9 +2,10 @@
 # test_v2_workflow_run_tracking_xss_guardrail.py
 """
 Functional test for the V2 chat workflow run tracking passing the XSS sink guardrail.
-Version: 0.261.304
+Version: 1.0.194
 Implemented in: 0.261.251
 Microsoft 365 sharing preferences link pinned in: 0.261.304
+A recovery decision's "Review and decide" link pinned in: 1.0.194
 
 This test ensures that the files behind a chat-started workflow run in V2 pass
 scripts/check_xss_sinks.py in full: the run card under a plan's answer, the
@@ -182,6 +183,8 @@ def test_run_tracking_links_use_reviewed_builders() -> None:
     # The scan finds the links it is meant to check.
     assert found[RUN_CARD.name] == [
         'workflowRunHref(workflowId, runId)',
+        'workflowRunHref(run.workflowId, run.runId)',
+        # A failed task's recovery decision: "Review and decide" opens the run (from 1.0.194).
         'workflowRunHref(run.workflowId, run.runId)',
         'M365_CONNECT_HREF',
     ]

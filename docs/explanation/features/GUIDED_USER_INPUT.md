@@ -53,6 +53,24 @@ An interactive, request-owned local-agent kernel receives
 and tool-call identity. A typed `user_input_required` event is emitted only after
 the Semantic Kernel continuation has retained the tool history.
 
+From 1.0.194 the turn ends on the person's wait
+([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)):
+
+- The `user_input_required` event carries `waiting`, the typed wait
+  (`kind: user_input`, subject the chat turn, `request_id` the question's id,
+  choices `answer` and `stop`). A terminal `waiting_on_person` frame follows it.
+  Neither is held back in check-before-display mode.
+- The stream's status reads `waiting_on_person` with the wait, live and after a
+  reload. The turn's attempt record stays `interrupted` with the wait beside it,
+  and moves to `completed`, `failed` or `interrupted` (for a stop) when its
+  continuation ends.
+- V2 shows the form from the pending questions, whichever frame carried the wait.
+- The continuation carries the files the turn's steps made or queued before the
+  question. The reply written after the answer counts them, so a file the turn
+  already made is not reported as missing.
+- In a personal conversation the question raises a `waiting_on_you`
+  notification, removed when the answer's continuation is claimed.
+
 Questions use the existing private, expiring interaction-state container and
 conditional writes. No new container, administrator switch, or browser dependency
 is required. The standalone agent path does not require orchestration, Microsoft

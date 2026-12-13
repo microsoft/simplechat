@@ -1,8 +1,9 @@
 # test_action_runtime_recovery.py
 """
 Actor-bound, pre-model action recovery and authorized reporting regressions.
-Version: 0.261.486
+Version: 1.0.194
 Implemented in: 0.261.347
+A send-time pause ends on the typed waiting frame from: 1.0.194
 Request-time import lifecycle coverage added in: 0.261.348
 Streamed send-time pause and Continue coverage added in: 0.261.486
 
@@ -689,8 +690,13 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
             "submission_id": "9b2f6d1e-4c3a-4e8b-a1d7-5f0e2c4b6a98", "action_recovery_nonce": "first-send",
         })
         check(paused.status_code == 200, "Stream admission failed.")
-        check([event.get("type") for event in events_of(paused)] == ["action_recovery_required"],
+        # The pause, then the typed frame every wait ends its stream on (from 1.0.194).
+        pause_events = events_of(paused)
+        check([event.get("type") for event in pause_events] == ["action_recovery_required", "waiting_on_person"],
               "The send-time pause was not the only event.")
+        check(pause_events[0].get("waiting") == pause_events[1].get("waiting")
+              and pause_events[1]["waiting"]["kind"] == "action_recovery",
+              "The pause did not carry its typed wait.")
         check(not user_turns(chats.cosmos_messages_container), "The paused question was saved.")
         # Recheck as both clients do: the same submission with a fresh nonce.
         resumed = {**admitted_bodies[0], "action_recovery_nonce": "resumed-send"}

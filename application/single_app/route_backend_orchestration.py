@@ -142,6 +142,7 @@ from functions_orchestration_context import (
 from functions_image_references import ImageReferenceError
 import functions_conversation_reference_runtime as _conversation_reference_runtime
 from functions_conversation_references import ConversationReferenceError
+from functions_person_wait import build_person_wait
 from functions_orchestration_events import (
     build_cancelled_event,
     build_conversation_metadata_event,
@@ -2488,6 +2489,18 @@ def _run_waiting_on(record, row):
     return 'work'
 
 
+def _run_person_wait(record):
+    """The typed wait of the run's first step waiting on the person (from 1.0.194)."""
+    for step in record.get('execution_steps') or ():
+        wait = step.get('wait') if isinstance(step, dict) and step.get('status') == 'waiting' else None
+        if isinstance(wait, dict) and wait.get('kind') in _PERSON_WAIT_KINDS:
+            return build_person_wait(
+                wait['kind'], subject_type='orchestration_run', subject_id=record.get('id'),
+                request_id=wait.get('request_id'),
+            )
+    return None
+
+
 def _run_summary_row(record, *, include_artifacts=False):
     """Project a stored run down to what the drawer's map view actually reads.
 
@@ -2533,6 +2546,10 @@ def _run_summary_row(record, *, include_artifacts=False):
     waiting_on = _run_waiting_on(record, row)
     if waiting_on:
         row['waiting_on'] = waiting_on
+        # The typed wait every reader reports, beside who it waits on (from 1.0.194).
+        waiting = _run_person_wait(record) if waiting_on == 'person' else None
+        if waiting:
+            row['waiting'] = waiting
     removed = _run_response_removed(record)
     plan = record.get('plan')
     if removed:

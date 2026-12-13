@@ -109,6 +109,18 @@ provider response or make an arbitrary external tool transactional.
 | `cancelled` | Cancellation fenced further checkpoint/publication work. |
 | `skipped` | File Sync found no changes and the existing continuation policy skipped execution. |
 
+### Waiting on the person
+
+From 1.0.194 every state that waits on a person's decision is reported as one typed
+wait ([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)): `waiting_approval` and the
+Microsoft 365 approval states are `approval`, `waiting_recovery` is
+`recovery_decision` (choices `retry` and `cancel`), `waiting_output` is
+`output_review`, `paused` is `paused` and `awaiting_sign_in` is `sign_in`. The
+chat status row reports each as waiting on the person, and the run card offers
+**Review and decide** for a recovery gate. When a run reaches a new gate, its owner
+gets one `waiting_on_you` notification that links to the run; it is removed when
+the gate changes or the run stops waiting.
+
 ### Human approval
 
 Approving a task queues continuation of the same run. Rejecting it cancels that

@@ -44,6 +44,8 @@ from action_usage import action_usage_identity, current_action_usage_identity
 MAX_DELEGATION_DEPTH = 3
 DELEGATION_TIMEOUT_SECONDS = 120
 CANCELLATION_POLL_SECONDS = 0.1
+# How many of a turn's own files a question's continuation keeps (from 1.0.194).
+TURN_OUTPUT_LIMIT = 10
 _legacy_group_chat_identity = contextvars.ContextVar("legacy_group_chat_usage_identity", default=None)
 
 
@@ -683,7 +685,7 @@ class AgentExecution:
 
     def __init__(self, agent, reference, *, identity, settings, cancel_requested=None, budget=None, prevent_replay=False,
                  web_result_count=None, owed_file_format=None, knowledge_result_count=None,
-                 turn_request=None, turn_citations=None):
+                 turn_request=None, turn_citations=None, turn_outputs=None):
         self.agent = agent
         self.reference = deepcopy(reference)
         self.identity = identity
@@ -701,6 +703,9 @@ class AgentExecution:
         # own Document Search action is run for it before the agent answers, when the chat's
         # search gave the agent no document results (functions_agent_source_search).
         self.turn_request = turn_request if isinstance(turn_request, str) and turn_request.strip() else None
+        # The files the turn's own steps made or queued before the agent ran (from 1.0.194): kept
+        # with a question the agent asks, so the reply written after the answer counts them.
+        self.turn_outputs = turn_outputs if isinstance(turn_outputs, list) else None
         # What the turn gathered before the agent ran, as citations (from 1.0.160): kept on the
         # turn's budget, so a question the agent asks keeps them for its continuation.
         if turn_citations:
@@ -818,6 +823,11 @@ class AgentExecution:
                     descriptor["knowledge_result_count"] = self.knowledge_result_count
                 if self.turn_request is not None:
                     descriptor["turn_request"] = self.turn_request
+                if self.turn_outputs:
+                    descriptor["turn_outputs"] = [
+                        deepcopy(output) for output in self.turn_outputs[:TURN_OUTPUT_LIMIT]
+                        if isinstance(output, dict)
+                    ]
             if frame.identity.supports_user_input:
                 descriptor = {**descriptor, "user_input_enabled": True}
             if streaming:
@@ -939,7 +949,8 @@ def conversation_usage_workspace(conversation):
 def prepare_agent_execution(agent, reference, *, user_id, settings, conversation_id=None,
                             cancel_requested=None, budget=None, identity=None, prevent_replay=False,
                             usage_workspace=None, web_result_count=None, owed_file_format=None,
-                            knowledge_result_count=None, turn_request=None, turn_citations=None):
+                            knowledge_result_count=None, turn_request=None, turn_citations=None,
+                            turn_outputs=None):
     from functions_workflow_loop_runners import assert_workflow_loop_agent_type
 
     assert_workflow_loop_agent_type(getattr(agent, "agent_type", "local"))
@@ -951,7 +962,8 @@ def prepare_agent_execution(agent, reference, *, user_id, settings, conversation
                           cancel_requested=cancel_requested, budget=budget, prevent_replay=prevent_replay,
                           web_result_count=web_result_count, owed_file_format=owed_file_format,
                           knowledge_result_count=knowledge_result_count,
-                          turn_request=turn_request, turn_citations=turn_citations)
+                          turn_request=turn_request, turn_citations=turn_citations,
+                          turn_outputs=turn_outputs)
 
 
 async def invoke_scoped_agent(

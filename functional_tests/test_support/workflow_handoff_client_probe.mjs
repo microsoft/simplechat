@@ -1,5 +1,5 @@
 // workflow_handoff_client_probe.mjs
-// Version: 1.0.183
+// Version: 1.0.194
 // Implemented in: 0.261.295
 // Executes V2's client for Phase 7 workflow hand-offs (7b) against a fetch that records every
 // request: the list parser (fail closed, with actions as the server's strings), Accept in both
@@ -1785,12 +1785,13 @@ test('a hand-off run paused over its document limit needs the user, and says how
     const paused = rows[probeRunId('paused')];
     assert.equal(paused.status, 'waiting');
     assert.equal(paused.phase, 'needs_you');
-    assert.deepEqual(paused.waiting, { reason: 'paused', action: openRun, gate_id: 'gate-1' });
+    // The paused wait's choices ride on every waiting row from 1.0.194.
+    assert.deepEqual(paused.waiting, { reason: 'paused', action: openRun, gate_id: 'gate-1', choices: ['resume', 'cancel'] });
     assert.deepEqual(paused.actions, { cancel: true, retry: false, approve: false, open_run: true });
     // The hand-off workflow is disabled and can't be resumed, so Cancel is the only way on.
     for (const available of [true, false]) {
         assert.deepEqual(workflowRunRowControls(paused, available), {
-            cancel: true, retry: false, retryTurnedOff: false, approve: false, reconnect: false, openRun: true,
+            cancel: true, retry: false, retryTurnedOff: false, approve: false, reconnect: false, decide: false, openRun: true,
         });
     }
     assert.equal(workflowRunStatusLabel(paused), 'Needs you');
@@ -1808,6 +1809,7 @@ test('a hand-off run paused over its document limit needs the user, and says how
     assert.equal(workflowRunStatusLabel(deadline), 'Timed out');
     assert.deepEqual(deadline.waiting, {
         reason: server('delivery', 'REASON_DEADLINE_EXCEEDED'), action: openRun, gate_id: 'gate-2',
+        choices: ['resume', 'cancel'],
     });
     assert.equal(deadline.actions.cancel, false);
     assert.equal(handoffWaitingText('deadline_exceeded'), workflowWaitingText('deadline_exceeded'));
@@ -1850,7 +1852,8 @@ test('a hand-off run paused over its document limit needs the user, and says how
         "return state == 'paused' and REASON_DEADLINE_EXCEEDED in (view['gate_reason_code'], view['phase'])",
     ));
     const statusAndPhase = serverFunction(STATUS_MODULE, '_status_and_phase');
-    assert.ok(statusAndPhase.includes("if state in RUNTIME_WAITING_STATES and state != 'waiting_recovery':"));
+    // From 1.0.194 every waiting state, a failed task's recovery gate included, needs the person.
+    assert.ok(statusAndPhase.includes("if state in RUNTIME_WAITING_STATES:"));
     assert.ok(statusAndPhase.includes("return 'waiting', 'needs_you'"));
     assert.ok(serverFunction(STATUS_MODULE, '_waiting').includes(
         "reason = REASON_DEADLINE_EXCEEDED if _deadline_paused(state, view) else 'paused'\n        action = WAITING_ACTION_OPEN_RUN",
@@ -1870,7 +1873,9 @@ test('the card labels every state a hand-off\'s run can be in as the live tracke
         assert.equal(workflowHandoffRunStatusLabel(state), workflowRunStatusLabel(rows[probeRunId(state)]), state);
     }
     for (const state of server('delivery', 'RUNTIME_WAITING_STATES')) {
-        assert.equal(workflowHandoffRunStatusLabel(state), state === 'waiting_recovery' ? 'Running' : 'Needs you', state);
+        assert.equal(
+            workflowHandoffRunStatusLabel(state), state === 'waiting_recovery' ? 'Needs your decision' : 'Needs you', state,
+        );
     }
     assert.deepEqual(
         members(server('delivery', 'RESULT_RUN_STATES')).map(workflowHandoffRunStatusLabel),
