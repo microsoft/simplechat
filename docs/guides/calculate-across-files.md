@@ -54,9 +54,10 @@ PDF or Excel native-layout inventory. An unsupported layout check does not mean
 that its data file is missing, and a successful data calculation does not prove
 accessibility compliance.
 
-For an explicitly related follow-up, such as “use the same files to explain the
-unmatched items,” the server rechecks the intended file references. A new explicit
-selection takes precedence. Suggested files are not an exhaustive workspace list.
+A follow-up sent with no files selected uses the files the chat last selected, checked
+again against your access. To use other files, select them; to stop using files, remove
+every chip. If a follow-up refers to earlier turns that used different files, you are asked
+which to use, with those files offered. Suggested files are not an exhaustive workspace list.
 
 ## Follow-up questions keep earlier figures
 
