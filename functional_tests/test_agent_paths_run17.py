@@ -2,8 +2,9 @@
 # test_agent_paths_run17.py
 """
 Functional test for the run 17 agent-path fixes.
-Version: 1.0.59
+Version: 1.0.194
 Implemented in: 1.0.59
+The continued reply reads the turn's earlier outputs from: 1.0.194
 
 This test ensures that:
 - an agent's turn context states its scope as typed data: its description, the actions
@@ -165,6 +166,8 @@ def test_chat_route_passes_the_agent_scope_to_the_context():
 def _finalizer(generated=None, assistant_file=None, owed="csv", background="", withheld=False):
     calls = []
     namespace = {
+        "deepcopy": __import__("copy").deepcopy,
+        "get_tabular_generated_output_run_status": lambda user_id, run_id: None,
         "AGENT_EMPTY_REPLY_NOTE": AGENT_EMPTY_REPLY_NOTE,
         "AGENT_EMPTY_REPLY_NO_FILE_NOTE": AGENT_EMPTY_REPLY_NO_FILE_NOTE,
         "REPLY_NO_FILE_NOTE": REPLY_NO_FILE_NOTE,
@@ -189,11 +192,13 @@ def _finalizer(generated=None, assistant_file=None, owed="csv", background="", w
         "finalize_resumed_agent_reply", "_build_assistant_file_output_handoff",
         "resolve_owed_file_outcome", "note_owed_file_not_made",
         "_generated_output_failed", "_generated_output_attached", "_generated_output_pending",
+        # The turn's own earlier outputs, re-read when the turn resumes (from 1.0.194).
+        "_current_turn_outputs",
     }
     nodes = [node for node in tree.body if (isinstance(node, ast.FunctionDef) and node.name in names) or (
         isinstance(node, ast.Assign) and any(getattr(target, "id", "") == "OWED_FILE_NOTE_FORMATS" for target in node.targets)
     )]
-    assert len(nodes) == 8
+    assert len(nodes) == 9
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
     return namespace["finalize_resumed_agent_reply"], calls
 

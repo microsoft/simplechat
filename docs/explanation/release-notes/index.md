@@ -20,108 +20,114 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.197 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.207 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.205 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.201 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.200 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.198 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.195 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.194 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.193 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.190 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.189 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.187 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.186 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.185 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.184 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.183 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.182 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.181 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.180 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
-| v1.0.179 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.178 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.177 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.176 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.175 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.170 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.169 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.168 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.167 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.166 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.165 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.164 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.162 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.161 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.160 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.159 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.158 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.156 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.147 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.145 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.142 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.139 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.135 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.133 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.132 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.131 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.130 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.129 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.128 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.127 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.126 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.116 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.106 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.105 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.104 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.102 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.101 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.100 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.99 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.98 | [Release notes 1.0.179 – 1.0.98]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
-| v1.0.97 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.96 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.95 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.93 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.92 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.90 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.89 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.88 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.87 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.86 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.85 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.83 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.82 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.78 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.76 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.75 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.74 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.72 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.69 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.67 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.64 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.62 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.61 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.57 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.56 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.55 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.51 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.50 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.48 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.47 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.46 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.42 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.38 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.28 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.27 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.26 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.23 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.19 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.18 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.16 | [Release notes 1.0.97 – 1.0.16]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
-| v1.0.11 | [Release notes 1.0.11 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
-| v1.0.9 | [Release notes 1.0.11 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
-| v1.0.8 | [Release notes 1.0.11 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
-| v1.0.7 | [Release notes 1.0.11 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
-| v1.0.6 | [Release notes 1.0.11 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
-| v1.0.4 | [Release notes 1.0.11 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
-| v1.0.3 | [Release notes 1.0.11 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
-| v1.0.2 | [Release notes 1.0.11 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
-| v1.0.1 | [Release notes 1.0.11 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
-| v1.0.0 | [Release notes 1.0.11 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.185 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.184 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.183 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.182 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.181 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.180 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.179 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.178 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.177 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.176 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.175 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.170 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.169 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.168 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.167 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.166 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.165 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.164 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.162 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.161 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.160 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.159 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.158 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.156 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.147 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.145 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.142 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.139 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.135 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.133 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.132 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.131 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.130 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.129 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.128 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.127 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.126 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.116 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.106 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.105 | [Release notes 1.0.185 – 1.0.105]({{ '/explanation/release-notes/v1.0-part-1/' | relative_url }}) |
+| v1.0.104 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.102 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.101 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.100 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.99 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.98 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.97 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.96 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.95 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.93 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.92 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.90 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.89 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.88 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.87 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.86 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.85 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.83 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.82 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.78 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.76 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.75 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.74 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.72 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.69 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.67 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.64 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.62 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.61 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.57 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.56 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.55 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.51 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.50 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.48 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.47 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.46 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.42 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.38 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.28 | [Release notes 1.0.104 – 1.0.28]({{ '/explanation/release-notes/v1.0-part-2/' | relative_url }}) |
+| v1.0.27 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.26 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.23 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.19 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.18 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.16 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.11 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.9 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.8 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.7 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.6 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.4 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.3 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.2 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.1 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
+| v1.0.0 | [Release notes 1.0.27 – 1.0.0]({{ '/explanation/release-notes/v1.0-part-3/' | relative_url }}) |
 | v0.261.559 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.557 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
 | v0.261.556 | [Release notes 0.261.559 – 0.261.513]({{ '/explanation/release-notes/v0.261-part-1/' | relative_url }}) |
@@ -532,7 +538,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.197)**
+### **(v1.0.207)**
 
 #### Bug Fixes
 
@@ -542,6 +548,82 @@ This page includes the latest release notes inline. Older release sections are s
     *   Every task failure now has typed facts (code, exception type, phase, effect certainty, whether it repeats) and one `[WORKFLOW_RUNTIME] Task unit failed.` log record, before any gate. Until now a failure no policy named left no trace: its gate raised past the runner's own log.
     *   Whether a failed task may be repeated is derived from the task in one place. Analyze and Compare on a model with no chat capabilities and no Microsoft 365 source can act only inside the run's checkpoints, so a failure ends or retries instead of waiting at a gate. A task that queues a background tabular run records a possible effect first and keeps the gate.
     *   (Ref: `functions_workflow_runner.py`, `functions_workflow_structured_execution.py`, `functions_workflow_execution.py`, `functions_workflow_policy_errors.py`, `functions_workflow_runtime_store.py`, `route_backend_workflows.py`, `test_workflow_task_failure_facts.py`, `WORKFLOW_DOCUMENT_RUN_ITEM_IDENTITY_AND_TASK_FAILURE_FACTS_FIX.md`)
+
+### **(v1.0.205)**
+
+#### Bug Fixes
+
+*   **Telemetry Records No Longer Carry Raw Identifiers**
+    *   Records sent to Application Insights named users, conversations, agents, documents and workflows in their message text, for example `[SK_LOADER] Found 11 agents for user '<user id>'` and `[WorkflowActivity] Workflow created: <name> by user <user id>`. Exception text and direct `logging` calls carried the same values, and three direct calls sent request parameters as custom dimensions.
+    *   A record's message is now a fixed string and every value goes in `extra`. Any `*_id` key leaves as `sc_<key>_hash`, the same full SHA-256 the support export and run queries already match on; names and emails leave as lengths. In text that still leaves (kept-text keys, direct logger calls, and the message and stack of every exception a record carries, causes included), an id becomes `id:<12 hex>` and an email becomes `[email]`. `[debug]` rows are unchanged.
+    *   One rule recognizes an id however it is written: a run of hex digits and dashes, not part of a longer word, with at least 8 hex digits including both a digit and a letter. That covers GUIDs with dashes, without them, or cut short. Dates, timestamps, counts and words stay as written. Exceptions keep their type, stack frames and chain; only their text is cleaned.
+    *   386 log statements in 61 modules were converted. The remaining built messages and direct logger calls are held per module by a source test that allows no new ones. Stored activity logs in Cosmos DB are unchanged.
+    *   Saved admin queries in Application Insights stop matching if they searched message or exception text for a raw id, with or without dashes, or matched the old wording. They need to filter on the `_hash` fields instead; `docs/reference/logging-tags.md` shows the form.
+    *   (Ref: `functions_appinsights.py` (`scrub_identifiers`, `clean_exception`, `IdentifierScrubFilter`), `semantic_kernel_loader.py`, `functions_activity_logging.py`, `route_backend_collaboration.py`, `test_log_event_identifier_privacy.py`, `test_log_event_fixed_messages.py`, `TELEMETRY_IDENTIFIER_PRIVACY_FIX.md`)
+
+### **(v1.0.201)**
+
+#### Bug Fixes
+
+*   **Every Answer Is Checked Claim By Claim**
+    *   Saved workflow tasks were still checked by the older check, which judged the whole answer in one call. It passed some requirements by their wording: a verdict whose quote was not in the answer was accepted when the requirement held a word such as "not", "avoid", "concise" or "tone". Chat used the same check when an administrator had turned **Check Answers Claim By Claim** off.
+    *   The older check, its word lists and its policy texts are removed. Every answer, in chat and in saved workflows, is checked claim by claim. A workflow task's answer the check finds unsupported, contradicted or missing something goes back to the task's own model with the check's typed findings, and is written again.
+    *   A workflow task's answer whose corrections are spent is now delivered with its note, as chat answers already were, and a correction cut at its output budget leaves the earlier answer in place.
+    *   Runs saved before this version are read as saved: a finished check is kept, and one still under way starts again claim by claim.
+    *   A workflow task's check makes three to seven model calls where it made one to three. The requests carry about as many bytes, since the evidence is sent once per check either way. The fix document has the measurements for 1 to 1,000 users.
+    *   (Ref: `functions_task_completeness.py`, `functions_workflow_runner.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `test_task_completeness_claim_check_only.py`, `claim_check_stand_in.py`, `OLD_ANSWER_CHECK_REMOVED_FIX.md`)
+
+#### Breaking Changes
+
+*   **Check Answers Claim By Claim Setting Removed**
+    *   The **Check Answers Claim By Claim** switch is gone from Chat Orchestration settings. The claim check is the only answer check. A saved value of the setting is dropped when the settings load.
+    *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `chat-orchestration.html`, `docs/admin/orchestration.md`)
+
+### **(v1.0.200)**
+
+#### New Features
+
+*   **Follow-Ups Build On What Earlier Turns Did**
+    *   In test run 22, four follow-ups were planned as one answer step with no inputs. Each reply said "This answer did not read any of the N selected sources" (5, 16, 6 and 19), and each spent one more planner call on being told so. The earlier answer the person was following up on was not given to the answer step: the server bound it only when no source was selected, and only when the stored answer equalled the message, which no reply ending with an app note ever did.
+    *   An earlier answer the resolver names is now bound to an answer step with no inputs under either source policy, when the message equals the reply its run saved. The documents behind that answer count as read.
+    *   The planner's ledger now has one entry per turn, from its last attempt, with an `outcome` of codes, counts and booleans: how the turn ended, how many attempts it took, whether its answer is kept and passed its check, its gap decision, its files, how many selected sources it read, and its typed failure. A turn whose plan was refused has an entry too. Compaction keeps how the turn ended and whether its answer is kept.
+    *   A turn that stated no sources and read the chat's latest stated ones is no longer told about the ones it leaves unread, and its reply does not list them. The plan still records them.
+    *   Replaying run 22's four follow-ups: three would have their earlier answer bound (5 of 5, 19 of 19, and 1 or 2 of 6 sources read, with no extra planner call); the fourth had no earlier answer to bind and correctly still says it read none.
+    *   (Ref: `functions_orchestration_services.py`, `functions_orchestration_planner.py`, `functions_orchestration_context.py`, `functions_orchestration_source_names.py`, `route_backend_orchestration.py`, `test_orchestration_earlier_turn_facts.py`, `ORCHESTRATION_EARLIER_TURN_FACTS.md`)
+
+### **(v1.0.198)**
+
+#### Bug Fixes
+
+*   **Config Exports Only Its Own Names**
+    *   `config.py` had no `__all__`, so every `from config import *` copied every public name it bound, including what `config.py` imported for itself. CodeQL reported each of the 54 star imports as polluting its module's namespace on the Development to Staging pull request.
+    *   `config.py` now lists the 103 names other modules use in `__all__`. The 23 modules that used one of `config.py`'s own imports (such as `tempfile`, `base64`, `exceptions` or `DefaultAzureCredential`) now import it directly. Apart from import lines, no code changed.
+    *   A new test reads the source and fails when `__all__` misses a name a star-importing module uses, lists one nothing uses, lists an import, or lists a name that is not bound on every path.
+    *   (Ref: `config.py`, 23 `app`/`functions_*`/`route_*` modules, `test_config_all_exports.py`, `test_action_app_identity_endpoint_hardening.py`, `cosmos_response_boundaries.json`, `CONFIG_ALL_EXPORTS_FIX.md`)
+
+### **(v1.0.195)**
+
+#### Bug Fixes
+
+*   **An Agent's Question Is Checked Before It Is Shown**
+    *   When chat checks replies before showing them, an agent's question (its message, field titles and choices) is now held to the same check. It is checked once before it is saved, with the reply's scanners and failure action.
+    *   A question that does not pass is not shown. The agent is told through the question function's existing finding and can ask differently or carry on. If it keeps asking questions that do not pass, the turn ends with the removed-reply notice.
+    *   A waiting question is checked again only when the content settings change. If it no longer passes, the person sees the notice in its place and can cancel it.
+    *   Outside check-before-display mode nothing changes.
+    *   (Ref: `functions_chat_content_checks.py` `check_display_text`, `functions_user_input.py`, `agent_interaction_contracts.py` `QuestionWithheld`, `functions_person_wait.py`, `UserInputCards.tsx`, `QUESTION_TEXT_CONTENT_CHECK_FIX.md`)
+
+### **(v1.0.194)**
+
+#### Bug Fixes
+
+*   **Work That Stops For You Now Says So**
+    *   Test run 23 found three cases of one fault. An agent's question never reached the page when chat checked replies before showing them, and the page said the response ended unexpectedly. After the answer, the reply said no CSV was made although the turn had already made it. A workflow whose task failed and waited for a retry or cancel decision read as "Running" for hours.
+    *   Every wait on the person is now one typed record (kind, subject, request, choices). A chat turn that stops for the person ends its stream on a `waiting_on_person` frame that is never held back, its stream status reads `waiting_on_person` live and after a reload, and its outcome is logged as waiting. The turn's attempt record moves to its real end state when the continuation ends.
+    *   The continuation carries the files the turn made or queued before the question, so the reply after the answer names the file instead of saying none was made.
+    *   A failed task's recovery gate reads as **Needs your decision** with a **Review and decide** link to the run; **Cancel run** stays, and nothing is retried from the card.
+    *   A new **Waiting on you** notification: always for workflow runs, and for chat turns and plans in personal conversations. It is removed when the wait ends.
+    *   The classic interaction frames are still sent, now carrying the wait, so the classic page keeps working. They can go once the classic page reads the new frame.
+    *   (Ref: `functions_person_wait.py`, `route_backend_chats.py`, `functions_chat_content_checks.py`, `functions_chat_retry.py`, `functions_workflow_chat_delivery_status.py`, `functions_workflow_runtime.py`, `WorkflowRunCard.tsx`, `WAITING_ON_PERSON_STATE_FIX.md`)
 
 ### **(v1.0.193)**
 
@@ -598,66 +680,3 @@ This page includes the latest release notes inline. Older release sections are s
     *   Every module that used one of those names now imports it directly. The 15 names nothing used are dropped, and `config.py` keeps only the imports it uses itself. `ffmpeg_bin.init()` still runs when `config.py` is imported.
     *   The sweep is scope-aware, and it checked that each name resolves to the same object as before in every module. Apart from import lines, no code changed.
     *   (Ref: `config.py`, 53 `functions_*`/`route_*` modules and `app.py`, `test_retention_policy_notfound_handling.py`, `test_public_workspace_statistics.py`, `cosmos_response_boundaries.json`, `CONFIG_UNUSED_IMPORTS_SWEEP_FIX.md`)
-
-### **(v1.0.185)**
-
-#### Bug Fixes
-
-*   **Config No Longer Imports `glob` and `ffmpeg` For Other Modules**
-    *   `config.py` imported `glob` and `ffmpeg` (as `ffmpeg_py`) without using them. Only `functions_documents.py` used them, through `from config import *`, to split audio into WAV segments. CodeQL reported both as unused imports on the Development to Staging pull request, after 1.0.181 changed `config.py`.
-    *   `functions_documents.py` now imports both directly, and `config.py` drops them. `config.py` still runs `ffmpeg_bin.init()` at import, so the bundled ffmpeg binaries are set up as before.
-    *   (Ref: `config.py`, `functions_documents.py`, `test_audio_ffmpeg_fallback.py`, `test_document_chunk_bookkeeping.py`, `CONFIG_UNUSED_GLOB_FFMPEG_IMPORTS_FIX.md`)
-
-### **(v1.0.184)**
-
-#### Bug Fixes
-
-*   **Test Selection Follows the Server Code That Node Probes Read**
-    *   Pull requests into Development run only the tests a change can affect. A test that runs a Node probe from `functional_tests/test_support` was linked only to what its own Python text named, never to the server modules the probe reads. So #2192 changed the plan schema's constants without running the hand-off client test that reads them, and the failure first showed on the Development to Staging pull request.
-    *   The selector now reads a probe a test names, and any probe that probe names, as part of the test. The test is selected when a module the probe reads changes a name the probe uses. Replayed on #2192's changes, it adds that one test and drops none.
-    *   (Ref: `select_tests.py`, `test_functional_suite_ci_runner.py`, `FUNCTIONAL_TEST_SELECTION_NODE_PROBES_FIX.md`)
-
-### **(v1.0.183)**
-
-#### Bug Fixes
-
-*   **The Workflow Hand-off Client Test Reads The Failure Vocabulary Where It Now Lives**
-    *   On the Development to Staging pull request, `test_v2_orchestration_workflow_handoff_client.py` failed: its probe could not read `LEGACY_PLAN_CODE` from `functions_orchestration_schema.py`. The probe reads server constants from the Python source, and from 1.0.181 the schema module binds that name from `functions_orchestration_failures.py`, which the probe's reader does not follow.
-    *   The probe now reads `LEGACY_PLAN_CODE` and `LEGACY_PLAN_MESSAGE` from `functions_orchestration_failures.py`, where they are defined. No application code changed.
-    *   (Ref: `workflow_handoff_client_probe.mjs`, `test_v2_orchestration_workflow_handoff_client.py`, `WORKFLOW_HANDOFF_CLIENT_PROBE_FAILURE_VOCABULARY_FIX.md`)
-
-### **(v1.0.182)**
-
-#### Bug Fixes
-
-*   **Classic Public Workspace Visibility Saves Again After an Upgrade**
-    *   In the classic **Public Directory**, choosing which public workspaces chat uses could silently not save. The directory sent back every stored setting with each change, and the settings route refuses the whole update when one value fails its check. After an upgrade, a Latest Features link hidden on an earlier version is such a value. The eye icons changed but nothing was saved, so chat kept the old choice (issue #1803).
-    *   The directory now saves only its own visibility map and saved lists. **All Visible**, **All Hidden**, loading a list and **Chat with All** each save once, and **Chat with All** opens chat only after the save. A failed save shows an error and the page goes back to what is stored.
-    *   With nothing chosen yet, classic chat uses every public workspace. The directory now shows that, and the first change saves the choice for all of them. Opening chat from a public workspace's documents no longer replaces that default with a choice of one workspace.
-    *   Users who were already narrowed to one workspace keep that choice until they change it; **All Visible** now saves.
-    *   (Ref: `public_directory.js`, `route_frontend_chats.py`, `functions_public_workspaces.py`, `test_public_directory_visibility_save.py`, `CLASSIC_PUBLIC_DIRECTORY_VISIBILITY_SAVE_FIX.md`)
-
-### **(v1.0.181)**
-
-#### Bug Fixes
-
-*   **CI and CodeQL Findings From The Development To Staging Merge**
-    *   The chat error sanitization test expected the stream failure message as a two-way choice. From 1.0.162 a model provider outage that outlasted the wait is stated by one of the provider-condition policy's fixed sentences, so the test now expects that third branch. A new check gives the policy failures that carry raw text and confirms that none of it reaches the message.
-    *   The step failure vocabulary (`build_failure`, `failure_is_transient`, `transient_retry_wait_seconds`, the failure messages and codes) moved from `functions_orchestration_schema.py` into a new `functions_orchestration_failures.py`, which imports no orchestration module. The provider-condition policy, the model-failure helpers and the answer check no longer sit in the application's large import cycle. The schema module still binds every moved name, so its readers are unchanged.
-    *   The shared execution-check scope moved from the result store into a new `functions_execution_check_scope.py`, so the orchestration results module no longer imports the store.
-    *   `config.py` no longer imports `jwt` and `pandas`. The three modules that used them through `from config import *` import them directly.
-    *   The generated Unicode table test page is no longer committed. Its generator writes the cases as JSON, which a case with double quotes had broken. The page is still written beside its generator and `.gitignore` lists it.
-    *   Test tripwires record each use and raise `AttributeError` from `__getattr__`, so a swallowed lookup still fails the test. Unused imports and locals are removed, and a test file is closed after reading.
-    *   One cycle alert is left: the import of `agent_delegation_runtime` in `route_backend_chats.py` is the same alert Staging already has, renumbered when the line gained a name.
-    *   (Ref: `functions_orchestration_failures.py`, `functions_execution_check_scope.py`, `functions_orchestration_schema.py`, `functions_provider_conditions.py`, `functions_orchestration_model_failures.py`, `functions_workflow_result_store.py`, `functions_orchestration_results.py`, `config.py`, `test_chat_error_response_sanitization.py`, `test_orchestration_failure_vocabulary_leaf.py`, `test_unicode_table_conversion.py`, `cosmos_response_boundaries.json`, `DEVELOPMENT_TO_STAGING_1_0_181_CI_AND_CODEQL_FIX.md`)
-
-### **(v1.0.180)**
-
-#### Bug Fixes
-
-*   **Native Inspection Answers Show Their Findings, Not Every Raw Record**
-    *   In the 22nd orchestration test run, answers to slide-deck, workbook and PDF inspections ended with every inspected fact as a table row whose value was raw JSON. A slide-deck answer was 149,217 characters for a 2,945-character explanation.
-    *   The answer now names the facts it relies on (at most 40). After it, the server writes a summary per file (records reviewed, coverage, facts by state) and a table of only those facts, with values written by type instead of JSON. The same slide-deck answer is about 5,000 characters.
-    *   Every inspected record is kept with the answer as its `native_evidence` records, with exact values that hash back to the source facts. It is data, not a file. When a user asks for the evidence as a CSV, the plan exports it through a normal render step, in the same turn or a later one.
-    *   A check saved mid-run under the earlier answer format has its answer written again from the same inputs, without reading the sources again.
-    *   (Ref: `functions_native_audit.py`, `functions_orchestration_composition.py`, `functions_orchestration_schema.py`, `functions_orchestration_result_runtime.py`, `functions_orchestration_executor.py`, `functions_orchestration_registry.py`, `test_native_audit_evidence_records.py`, `NATIVE_INSPECTION_EVIDENCE_FIX.md`)

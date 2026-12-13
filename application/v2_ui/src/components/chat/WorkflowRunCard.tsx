@@ -188,6 +188,21 @@ export function LiveRunRow({
                     Review and approve
                 </Link>,
             );
+        } else if (controls?.decide) {
+            // A failed task waits on the person's decision. The run's page shows what failed and
+            // offers retry or cancel; nothing is retried from here (from 1.0.194).
+            const busy = pending !== null;
+            openRun = false;
+            actions.push(
+                <Link key="decide" to={workflowRunHref(run.workflowId, run.runId)}
+                    aria-label={`Review and decide ${name}`} aria-disabled={busy || undefined}
+                    className={clsx(LINK_CLASS, BUSY_CLASS)}
+                    onClick={(event) => {
+                        if (busy) event.preventDefault();
+                    }}>
+                    Review and decide
+                </Link>,
+            );
         } else if (controls?.reconnect) {
             actions.push(
                 <Link key="reconnect" to={M365_CONNECT_HREF} className={LINK_CLASS}>

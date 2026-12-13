@@ -24,14 +24,17 @@ from functions_content_safety import (
     get_content_safety_category_label,
     get_content_safety_category_threshold,
 )
+from functions_display_check import (
+    DISPLAY_CHECK_REASONS, DISPLAY_CHECK_SCHEMA_VERSION, DISPLAY_CHECK_STATES, DISPLAY_TEXT_KINDS,
+    REMOVED_REPLY_MESSAGE, UNCHECKED_REPLY_MESSAGE, public_display_check,
+)
+from functions_person_wait import carries_person_wait
 
 
 CHECK_METADATA = "chat_content_checks"
 CHECK_CONTEXT_KEY = "simplechat.chat_content_checks"
 SCANNERS = ("content_screening", "content_safety")
 CHECKPOINTS = ("chat_input", "chat_output")
-REMOVED_REPLY_MESSAGE = "This AI reply was removed because it did not meet the application's content rules."
-UNCHECKED_REPLY_MESSAGE = "This AI reply is unavailable because the required content checks could not finish."
 BLOCKED_INPUT_MESSAGE = "Your message was blocked by the application's content rules. Please revise it and try again."
 UNCHECKED_INPUT_MESSAGE = "The required content checks could not finish. Please try sending your message again."
 SAFE_MESSAGE_FIELDS = (
@@ -250,6 +253,14 @@ def _request_context():
     return request.environ.setdefault(CHECK_CONTEXT_KEY, {"inputs": {}, "messages": {}})
 
 
+def content_settings_fingerprint(settings):
+    """The hash of every setting a chat content check reads: its scanners, modes and thresholds."""
+    return hash_payload({
+        key: value for key, value in settings.items()
+        if key.startswith(("enable_content_", "chat_content_", "content_safety_"))
+    })
+
+
 def check_chat_content(text, checkpoint, *, user_id, settings=None, required_scanners=None):
     """Wire application dependencies only for a checkpoint that is actually enabled."""
     if settings is None:
@@ -262,10 +273,7 @@ def check_chat_content(text, checkpoint, *, user_id, settings=None, required_sca
     from functions_appinsights import log_event
 
     context = _request_context()
-    settings_fingerprint = hash_payload({
-        key: value for key, value in settings.items()
-        if key.startswith(("enable_content_", "chat_content_", "content_safety_"))
-    })
+    settings_fingerprint = content_settings_fingerprint(settings)
     try:
         content_fingerprint = text_fingerprint(text)
     except (UnicodeError, ScreeningValidationError):
@@ -308,6 +316,139 @@ def check_chat_content(text, checkpoint, *, user_id, settings=None, required_sca
     if checkpoint == "chat_input" and context is not None and required_scanners is None:
         context["inputs"][cache_key] = result
     return result
+
+
+# Model-written text shown to the person outside a reply (from 1.0.195). In check-before-display
+# mode it passes the check a reply passes, once, where it is saved; the decision is kept on the
+# item's own record as ``display_check`` and read again wherever the item is served.
+# The vocabulary and the page's view of a decision are in functions_display_check, which imports
+# no application owner.
+# The parts of a saved question the application writes; everything else in it the agent wrote.
+_APPLICATION_QUESTION_FIELDS = frozenset({
+    "elicitation_id", "contract_version", "run_id", "revision", "turn_id",
+})
+
+
+@dataclass(frozen=True)
+class DisplayTextDecision:
+    """``state`` is shown, withheld or not_required; ``reason`` is set only when withheld.
+
+    ``stamp`` is what the item's record keeps (``None`` outside the mode), ``checked`` says
+    whether this call ran the scanners, and ``result`` is that check, kept private.
+    """
+    state: Literal["shown", "withheld", "not_required"]
+    reason: Literal["findings", "not_checked"] | None = None
+    stamp: dict | None = None
+    checked: bool = False
+    result: ChatContentDecision | None = None
+
+    @property
+    def notice(self):
+        """The withheld notice a removed reply shows, for the same two reasons."""
+        if self.state != "withheld":
+            return None
+        return REMOVED_REPLY_MESSAGE if self.reason == "findings" else UNCHECKED_REPLY_MESSAGE
+
+
+def display_check_required(settings):
+    """The two conditions under which a reply is checked before display, read as a reply reads them."""
+    return (
+        settings.get("chat_content_output_mode") == "check_before_display"
+        and bool(enabled_chat_scanners(settings, "chat_output"))
+    )
+
+
+def _text_units(value, units):
+    # Every name and string, in order: what is shown is read from these, whichever field it is.
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(key, str):
+                units.append(key)
+            _text_units(item, units)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _text_units(item, units)
+    elif isinstance(value, str):
+        units.append(value)
+
+
+def display_text_units(kind, document):
+    """Every string the model wrote in one item, in order, read by the item's typed shape.
+
+    No field is chosen by its content. For a question, every top-level field the application
+    does not write is read whole, names included, so a field added later cannot be shown
+    unchecked.
+    """
+    if kind not in DISPLAY_TEXT_KINDS:
+        raise ValueError("Invalid display text kind.")
+    if not isinstance(document, dict):
+        raise ValueError("Display text must be a document.")
+    units = []
+    for key, value in document.items():
+        if key in _APPLICATION_QUESTION_FIELDS:
+            continue
+        _text_units(value, units)
+    return [unit for unit in units if unit.strip()]
+
+
+def _saved_decision(stamp, kind, content_fingerprint, settings_fingerprint):
+    if (
+        not isinstance(stamp, dict) or stamp.get("schema_version") != DISPLAY_CHECK_SCHEMA_VERSION
+        or stamp.get("kind") != kind or stamp.get("state") not in DISPLAY_CHECK_STATES
+        or stamp.get("content_fingerprint") != content_fingerprint
+        or stamp.get("settings_fingerprint") != settings_fingerprint
+    ):
+        return None
+    reason = stamp.get("reason") if stamp["state"] == "withheld" else None
+    if stamp["state"] == "withheld" and reason not in DISPLAY_CHECK_REASONS:
+        return None
+    return DisplayTextDecision(stamp["state"], reason, deepcopy(stamp))
+
+
+def check_display_text(kind, document, *, user_id, settings=None, stamp=None):
+    """Check model-written text shown outside a reply, as a reply is checked.
+
+    Outside check-before-display mode this returns ``not_required`` and nothing is kept. In the
+    mode, a saved ``stamp`` for the same text and the same content settings is the decision,
+    with no scanner call; otherwise the text is checked once by ``check_chat_content`` at the
+    reply's checkpoint, so its scanners, failure action and private record apply unchanged.
+    """
+    if settings is None:
+        from functions_settings import get_settings
+
+        settings = get_settings()
+    if not display_check_required(settings):
+        return DisplayTextDecision("not_required")
+    joined = "\n".join(display_text_units(kind, document))
+    try:
+        content_fingerprint = text_fingerprint(joined)
+    except UnicodeError:
+        raise ScreeningValidationError("Display text must contain valid Unicode.") from None
+    settings_fingerprint = content_settings_fingerprint(settings)
+    saved = _saved_decision(stamp, kind, content_fingerprint, settings_fingerprint)
+    if saved is not None:
+        return saved
+    result = check_chat_content(joined, "chat_output", user_id=user_id, settings=settings)
+    withheld = result.blocked
+    reason = ("findings" if result.status == "findings" else "not_checked") if withheld else None
+    decision_stamp = {
+        "schema_version": DISPLAY_CHECK_SCHEMA_VERSION, "kind": kind,
+        "state": "withheld" if withheld else "shown", "reason": reason,
+        "content_fingerprint": content_fingerprint, "settings_fingerprint": settings_fingerprint,
+        "checked_at": _timestamp(), CHECK_METADATA: deepcopy(result.metadata),
+    }
+    from functions_appinsights import log_event
+
+    log_event(
+        "[CHAT_CONTENT_CHECKS] Model-written display text was checked.",
+        extra={
+            "display_text_kind": kind, "display_state": decision_stamp["state"],
+            "display_reason": reason, "check_status": result.status,
+            "text_unit_count": len(display_text_units(kind, document)),
+        },
+        level=logging.WARNING if withheld else logging.INFO,
+    )
+    return DisplayTextDecision(decision_stamp["state"], reason, decision_stamp, True, result)
 
 
 def attach_chat_check(message, result):
@@ -446,5 +587,10 @@ def should_withhold_chat_event(payload, settings):
         "user_message_persisted", "conversation_metadata", "m365_pending_action",
         "m365_approval_required", "m365_sign_in_required",
     ):
+        return False
+    # A frame that stands for a wait on the person carries the typed wait the server built, not
+    # reply text, so it is never held back (from 1.0.194; in run 23 an agent's question was
+    # withheld and the turn ended with no form and no reply).
+    if carries_person_wait(payload):
         return False
     return True

@@ -2,7 +2,7 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.177
+Version: 1.0.201
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
 instance refusal retired in 1.0.48
 
@@ -300,11 +300,11 @@ def test_the_check_is_told_what_other_steps_deliver(runtime):
     assert composition._step_scope(steps[0], alone) == {}
     source = _read("application", "single_app", "functions_orchestration_composition.py")
     assert "**_step_scope(step, context)," in source
-    assert "IMAGE_REPRESENTATION if tokens_read else IMAGE_PLACED_REPRESENTATION" in source
-    assert "holds no image token" in composition.IMAGE_PLACED_REPRESENTATION
-    # From 1.0.8, under the claim check, the check reads an image token where its author wrote
-    # it, as it reads a chart token (loop proposal, item 51), and is told that the server places
-    # the image after it.
+    assert "{'image_representation': IMAGE_REPRESENTATION} if images else {}" in source
+    assert not hasattr(composition, "IMAGE_PLACED_REPRESENTATION")
+    # From 1.0.8 the check reads an image token where its author wrote it, as it reads a chart
+    # token (loop proposal, item 51), and is told that the server places the image after it.
+    # From 1.0.201 there is no other check, which read the images placed.
     assert "the token its author wrote" in composition.IMAGE_REPRESENTATION
 
 

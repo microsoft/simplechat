@@ -19,6 +19,7 @@ from cosmos_document_utils import normalize_cosmos_document
 from functions_assist_submissions import normalize_submission_id
 from functions_message_deletion import is_soft_deleted_message
 from functions_orchestration_planning import PLANNING_METADATA
+from functions_person_wait import interaction_person_wait, is_person_wait
 
 
 MODEL_FIELDS = (
@@ -814,8 +815,9 @@ def set_retry_attempt_state(messages, conversation_id, user_message_id, state, *
     raise ChatRetryError('The attempt status changed. Reload the conversation.', code='retry_attempt_changed')
 
 
-# What a turn that ended without a reply may be waiting on.
-WAITING_ON = ('user_input',)
+# What a turn that ended without a reply may be waiting on: the person's waits a chat turn can
+# stop for (from 1.0.194; before it only an agent's question was recorded).
+WAITING_ON = ('user_input', 'action_credentials', 'action_recovery')
 
 
 class ChatAttemptStore:
@@ -898,15 +900,29 @@ class ChatAttemptStore:
     def _conflict(error):
         return isinstance(error, CosmosHttpResponseError) and error.status_code in (409, 412)
 
+    @staticmethod
+    def waiting_of(record):
+        """The typed wait a turn stopped for, while it still waits; None otherwise (from 1.0.194).
+
+        The stored state stays ``interrupted``: the wait is the typed record beside it, and it is
+        removed when the turn's continuation ends (``end_wait``).
+        """
+        if not isinstance(record, dict) or record.get('state') != 'interrupted' or record.get('cancel_reason'):
+            return None
+        waiting = record.get('waiting')
+        return deepcopy(waiting) if is_person_wait(waiting) and waiting['kind'] in WAITING_ON else None
+
     def _attempt_metadata(self, record):
+        waiting = self.waiting_of(record)
         return {
             'kind': 'chat', 'submission_id': self.submission_id,
             'state': record['state'],
             'user_message_id': record.get('user_message_id'),
             'updated_at': datetime.now(timezone.utc).isoformat(),
             # What a turn that ended without a reply is waiting on, where it is waiting:
-            # a form the agent raised is not an interruption (from 1.0.2).
-            **({'waiting_on': record['waiting_on']} if record.get('waiting_on') in WAITING_ON else {}),
+            # a form the agent raised is not an interruption (from 1.0.2). ``waiting`` is the
+            # typed wait every reader reports (from 1.0.194); ``waiting_on`` names its kind.
+            **({'waiting_on': waiting['kind'], 'waiting': waiting} if waiting else {}),
         }
 
     def _acknowledge(self, **fields):
@@ -955,7 +971,7 @@ class ChatAttemptStore:
             current.setdefault('metadata', {})['response_attempt'] = {
                 # What a turn waits on is what its record says now, never what an earlier
                 # state of the question said.
-                **{key: value for key, value in attempt.items() if key != 'waiting_on'},
+                **{key: value for key, value in attempt.items() if key not in ('waiting_on', 'waiting')},
                 **self._attempt_metadata(record),
             }
             try:
@@ -1183,8 +1199,13 @@ class ChatAttemptStore:
         self._acknowledge(materialized=True)
         return saved
 
-    def finish_without_reply(self, state, *, waiting_on=None):
-        if state not in ('completed', 'failed', 'interrupted') or waiting_on not in (None, *WAITING_ON):
+    def finish_without_reply(self, state, *, waiting=None):
+        """End a turn that saved no reply. ``waiting`` is the typed wait it stopped for, if any."""
+        if state not in ('completed', 'failed', 'interrupted') or (
+            waiting is not None and (
+                state != 'interrupted' or not is_person_wait(waiting) or waiting['kind'] not in WAITING_ON
+            )
+        ):
             raise ValueError('Invalid response terminal state.')
         for _ in range(12):
             record = self.read()
@@ -1193,8 +1214,9 @@ class ChatAttemptStore:
                     self._materialize_question(record)
                 return record
             record['state'] = state
-            if waiting_on:
-                record['waiting_on'] = waiting_on
+            if waiting is not None:
+                record['waiting'] = deepcopy(waiting)
+                record['waiting_on'] = waiting['kind']
             try:
                 record = self._replace(record)
                 self._materialize_question(record)
@@ -1203,6 +1225,79 @@ class ChatAttemptStore:
                 if not self._conflict(error):
                     raise
         raise ChatRetryError('Response state changed. Reload it.', code='retry_attempt_changed')
+
+    def end_wait(self, state, *, waiting=None):
+        """Move a turn that waited on the person to how its continuation ended (from 1.0.194).
+
+        ``state`` is the turn's real end. ``waiting`` is a new wait when the continuation stopped
+        for the person again. A turn that is not waiting is returned unchanged.
+        """
+        if state not in self.TERMINAL or (
+            waiting is not None and (
+                state != 'interrupted' or not is_person_wait(waiting) or waiting['kind'] not in WAITING_ON
+            )
+        ):
+            raise ValueError('Invalid response terminal state.')
+        for _ in range(12):
+            record = self.read()
+            if not record or not self.waiting_of(record):
+                return record
+            record['state'] = state
+            record.pop('waiting', None)
+            record.pop('waiting_on', None)
+            if waiting is not None:
+                record['waiting'] = deepcopy(waiting)
+                record['waiting_on'] = waiting['kind']
+            # The question shows the turn's new end, even when the stored state name is unchanged.
+            record.pop('question_state', None)
+            try:
+                record = self._replace(record)
+                self._materialize_question(record)
+                return record
+            except CosmosHttpResponseError as error:
+                if not self._conflict(error):
+                    raise
+        raise ChatRetryError('Response state changed. Reload it.', code='retry_attempt_changed')
+
+
+def end_chat_turn_wait(controls, messages, *, actor_id, conversation_id, destination_ids, request_id,
+                       state, authorize, next_event=None):
+    """Move the chat turn that waited on one request to its real end (from 1.0.194).
+
+    The turn's attempt record names the request it waits on (``waiting.request_id``), so the
+    turn is found by that typed fact in the destination's own partition. ``next_event`` is the
+    interaction the continuation stopped on, when it stopped for the person again; the turn then
+    waits on that. Returns ``(record, waiting)``: the updated record and its new wait, or
+    ``(None, None)`` when no turn waits on the request.
+    """
+    if not request_id:
+        return None, None
+    for destination_id in dict.fromkeys(value for value in destination_ids if value):
+        rows = controls.query_items(
+            query=(
+                'SELECT * FROM c WHERE c.kind = @kind AND c.user_id = @user_id '
+                'AND c.conversation_id = @conversation_id AND c.waiting.request_id = @request_id'
+            ),
+            parameters=[
+                {'name': '@kind', 'value': 'chat_submission'},
+                {'name': '@user_id', 'value': actor_id},
+                {'name': '@conversation_id', 'value': conversation_id},
+                {'name': '@request_id', 'value': request_id},
+            ],
+            partition_key=destination_id,
+        )
+        for row in rows:
+            if row.get('kind') != 'chat_submission' or row.get('user_id') != actor_id:
+                continue
+            waiting = interaction_person_wait(
+                next_event, subject_type='chat_turn', subject_id=row['waiting']['subject']['id'],
+            ) if next_event is not None else None
+            store = ChatAttemptStore(
+                controls, messages, actor_id=actor_id, conversation_id=conversation_id,
+                destination_id=destination_id, submission_id=row['submission_id'], authorize=authorize,
+            )
+            return store.end_wait('interrupted' if waiting else state, waiting=waiting), waiting
+    return None, None
 
 
 def reconcile_chat_attempts(controls, messages, *, actor_id, conversation_id, authorize,

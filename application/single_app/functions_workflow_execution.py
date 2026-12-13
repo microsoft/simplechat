@@ -62,7 +62,7 @@ def _unit_kind(key):
 
 
 def log_workflow_unit_failure(run_id, key, attempt, failure, *, decision):
-    """One WARNING record for every failed unit, with its typed facts (from 1.0.197).
+    """One WARNING record for every failed unit, with its typed facts (from 1.0.207).
 
     Until then a failure no policy named left no record anywhere: the gate it opened raised past
     the runner's own log (run 23, TRIB-10). Hashed run id, the unit's kind and closed codes only.
@@ -93,7 +93,7 @@ def note_workflow_effect():
     A unit whose task class is effect-free is retried after a failure. When such a unit is about
     to start work the run does not own (a queued background run), it is no longer replay-safe and
     its effect certainty becomes ``possible``, so a later failure opens a recovery gate instead of
-    a retry (from 1.0.197).
+    a retry (from 1.0.207).
     """
     parent = _operation.get()
     if parent:
@@ -304,7 +304,7 @@ class DurableWorkflowExecution:
         except Exception as exc:
             record = self.check()
             units = deepcopy(record.get("units") or {})
-            # Every failure gets typed facts and a log record before any gate (from 1.0.197).
+            # Every failure gets typed facts and a log record before any gate (from 1.0.207).
             # A unit that started work the run does not own is no longer replay-safe, whatever its
             # task's class (``note_workflow_effect``).
             replay_safe = bool(units[key].get("replay_safe", replay_safe))

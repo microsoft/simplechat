@@ -5,13 +5,37 @@ import { createElicitationDraft, type ElicitationDraft } from '../lib/elicitatio
 import type { Elicitation, ElicitationResponse } from '../lib/orchestration';
 import type { ConversationKind } from '../lib/endpoints';
 
+export interface UserInputDisplay {
+    state: 'shown' | 'withheld';
+    reason?: 'findings' | 'not_checked';
+    /** The server's withheld notice, the one a removed reply shows. */
+    notice?: string;
+}
+
+/** Whether the content check withheld this question: the server sent its notice and no question. */
+export function questionWithheld(request: UserInputRequest): boolean {
+    return request.display?.state === 'withheld' && typeof request.display.notice === 'string'
+        && request.question === undefined;
+}
+
+function withheldDraft(request: UserInputRequest): ElicitationDraft {
+    return {
+        elicitationId: request.id, revision: request.revision, values: {}, editors: {},
+        customFields: {}, customValues: {}, pageIndex: 0, submitting: false, error: null,
+        submissionId: null, submissionFingerprint: null,
+    };
+}
+
 export interface UserInputRequest {
     id: string;
     actor_id: string;
     revision: number;
     conversation_id: string;
     conversation_kind: ConversationKind;
-    question: Elicitation;
+    /** Absent when the content check withheld the question's text (from 1.0.195). */
+    question?: Elicitation;
+    /** Whether the question's text was shown or withheld by the content check, in check-before-display mode. */
+    display?: UserInputDisplay;
     status: 'pending' | 'answered' | 'continuing' | 'completed' | 'cancelled' | 'superseded' | 'failed';
     agent_name: string;
     run_id?: string;
@@ -36,10 +60,13 @@ export const useUserInputStore = create<UserInputState>((set) => ({
     records: {},
     setActor: (actorId) => set((state) => state.actorId === actorId ? state : { actorId, records: {} }),
     accept: (request) => {
+        const withheld = Boolean(request) && questionWithheld(request);
         if (!request || typeof request.id !== 'string' || typeof request.actor_id !== 'string'
             || typeof request.conversation_id !== 'string'
-            || request.question?.elicitation_id !== request.id || request.question.revision !== request.revision
-            || !request.question.requested_schema?.properties || !request.question.ui_hints) {
+            || (!withheld && (
+                request.question?.elicitation_id !== request.id || request.question.revision !== request.revision
+                || !request.question.requested_schema?.properties || !request.question.ui_hints
+            ))) {
             throw new Error('The question could not be read. Reload this conversation.');
         }
         set((state) => {
@@ -48,7 +75,8 @@ export const useUserInputStore = create<UserInputState>((set) => ({
             return { records: { ...state.records, [request.id]: {
                 request,
                 draft: previous?.request.revision === request.revision
-                    ? previous.draft : createElicitationDraft(request.question),
+                    ? previous.draft
+                    : request.question ? createElicitationDraft(request.question) : withheldDraft(request),
             } } };
         });
     },

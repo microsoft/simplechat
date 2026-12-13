@@ -1,8 +1,9 @@
 # test_orchestration_available_information.py
 """Normal answers and narrative files from accepted findings with honest information gaps.
 
-Version: 0.261.477
+Version: 1.0.201
 Implemented in: 0.261.399; 0.261.418; 0.261.446
+The answer check made claim by claim, through its stand-in: 1.0.201
 
 Real contracts, preparation, lineage, execution and file publication run offline.
 Scripted model assessments exercise control flow, not factual-accuracy calibration.
@@ -26,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "si
 from functions_generated_export_contracts import GeneratedFileExportError
 from functions_analysis_access import analysis_source_snapshot
 from functions_task_completeness import (
-    CompletenessError, NARRATIVE_OBLIGATIONS, check_and_correct, normalize_assessment,
+    check_and_correct, completeness_policy,
 )
 from test_orchestration_dependency_runtime import (  # noqa: F401
     binding, compose, execute, runtime, source_input,
@@ -36,6 +37,7 @@ from test_orchestration_deliverables import _claim_retry
 from test_orchestration_reason_render_pipeline import download_outputs, narrative_io  # noqa: F401
 from test_support.orchestration_harness_execution import compose_step, input_binding, render_step
 from test_tabular_relational_calculations import join_spec
+from test_task_completeness_engine import Model, steps
 
 
 ANSWER = (
@@ -61,97 +63,44 @@ def analysis_step():
     }
 
 
-def assessment(candidate, *, status="satisfied", missing_id=None):
-    quote = next(line for line in candidate.splitlines() if line.strip())
-    return json.dumps({"requirements": [
-        {
-            "id": identifier, "requirement": requirement,
-            "status": status if identifier == "supported_claims" else "satisfied",
-            "reason": "The answer must not invent the unavailable fact." if status != "satisfied" else "",
-            "evidence_refs": [], "answer_quote": quote if status == "satisfied" or identifier != "supported_claims" else "",
-            "aspect": "content",
-        }
-        for identifier, requirement in NARRATIVE_OBLIGATIONS if identifier != missing_id
-    ]})
-
-
-def check_narrative(replies, *, candidate=ANSWER, saved_state=None, checkpoints=None):
-    calls = []
-    iterator = iter(replies)
-
-    def invoke(messages, stage, *, response_format=None):
-        calls.append((stage, deepcopy(messages)))
-        return next(iterator)
-
+def check_narrative(model, *, candidate=ANSWER, saved_state=None, checkpoints=None):
     result, state = check_and_correct(
         candidate, instruction={"approved_request": "Answer both questions from the provided information."},
         contract={"response_policy": "available_information", "knowledge_basis": "sources"},
         evidence={"record": {"amount": 100}},
-        policy={"enabled": True, "max_corrections": 2},
-        invoke=invoke, validate=lambda value: [],
+        policy=completeness_policy({}, "chat_orchestration"),
+        invoke=model, validate=lambda value: [],
         checkpoint=lambda value: checkpoints.append(deepcopy(value)) if checkpoints is not None else None,
-        saved_state=saved_state,
+        saved_state=saved_state, answer_again=model.answer_again,
     )
-    return result, state, calls
+    return result, state
 
 
-@pytest.mark.parametrize("status", ["unsupported", "conflicting", "uncertain"])
-def test_narrative_repairs_bad_assertions_without_inventing_missing_facts(status):
+def test_narrative_repairs_bad_assertions_without_inventing_missing_facts():
     original = "The amount is 100. Approval is guaranteed."
     corrected = "The amount is 100. Approval status was not provided."
-    value, state, calls = check_narrative(
-        [assessment(original, status=status), corrected, assessment(corrected)],
-        candidate=original,
-    )
+    # Nothing supports the guarantee; the answer step writes the answer again from that finding.
+    model = Model({"The amount is 100.", "Approval status was not provided."}, answers=[corrected])
+    value, state = check_narrative(model, candidate=original)
     assert value == corrected and state["status"] == "complete"
     assert state["corrections"] == 1
-    assert [stage for stage, _ in calls] == [
-        "completeness_check", "completeness_correct", "completeness_check",
-    ]
-    assert all(
-        message["role"] in {"system", "user"}
-        for _, messages in calls for message in messages
-    )
+    assert steps(model.calls) == ["check", "answer", "check"]
+    assert model.answered == [(original, [{"kind": "unsupported", "sentence": "Approval is guaranteed."}])]
 
 
 def test_invalid_assessment_repairs_only_the_assessment_once():
     checkpoints = []
-    value, state, calls = check_narrative(
-        ["invalid JSON", assessment(ANSWER)], checkpoints=checkpoints,
-    )
+    model = Model({ANSWER}, failures=["invalid JSON"])
+    value, state = check_narrative(model, checkpoints=checkpoints)
     assert value == ANSWER and state["status"] == "complete"
     assert state["corrections"] == 0 and state["report_repairs"] == 1
-    assert [stage for stage, _ in calls] == ["completeness_check", "completeness_check"]
-    assert json.loads(calls[0][1][-1]["content"])["candidate"] == ANSWER
-    assert json.loads(calls[1][1][-1]["content"])["candidate"] == ANSWER
+    assert "answer" not in model.calls
     reserved = next(value for value in checkpoints if value["status"] == "repairing_assessment")
-    _, resumed, resumed_calls = check_narrative([], saved_state=reserved)
+    resumed_model = Model()
+    _, resumed = check_narrative(resumed_model, saved_state=reserved)
     assert resumed["status"] == "verification_unavailable"
     assert resumed["reason_code"] == "completeness_assessment_interrupted"
-    assert resumed_calls == []
-
-
-def test_invalid_assessment_cannot_loop_or_drop_a_predeclared_obligation():
-    _, state, calls = check_narrative([
-        assessment(ANSWER, missing_id="requested_content"),
-        assessment(ANSWER, missing_id="requested_content"),
-    ])
-    assert state["status"] == "verification_unavailable"
-    assert state["reason_code"] == "completeness_requirements_changed"
-    assert state["report_repairs"] == 1 and len(calls) == 2
-
-
-@pytest.mark.parametrize("reference", ["record.nonexistent", "grant-1", "APPROVAL"])
-def test_evidence_aliases_require_real_paths_or_exact_identifiers(reference):
-    payload = json.dumps({"requirements": [{
-        "id": "r1", "requirement": "State the amount.", "status": "satisfied",
-        "reason": "", "evidence_refs": [reference], "answer_quote": "100", "aspect": "content",
-    }]})
-    with pytest.raises(CompletenessError, match="completeness_evidence_invalid"):
-        normalize_assessment(
-            payload, candidate="100",
-            evidence={"record": {"grant_id": "grant-100", "text": "APPROVAL is not an evidence identifier."}},
-        )
+    assert resumed_model.calls == []
 
 
 def partial_producer(runtime):
@@ -176,7 +125,8 @@ def test_accepted_partial_information_finishes_normally_without_promoting_eviden
     draft = compose("answer", inputs={"facts": source_input("upstream", "answer")})
     draft["arguments"]["response_policy"] = "available_information"
     steps = runtime.schema.available_information_plan({"steps": [compose("upstream"), draft]})["steps"]
-    replies = [ANSWER, assessment(ANSWER)] if verification else [ANSWER]
+    # The answer check's calls are answered by the claim check's stand-in (from 1.0.201).
+    replies = [ANSWER]
     case = runtime.make(
         steps, replies, final_response=binding("answer"),
         settings={"enable_chat_orchestration_completeness_check": verification},
@@ -1002,8 +952,7 @@ def test_native_report_with_unknowns_is_checked_without_rewriting_or_faking_reco
                 # evidence check leaves out no longer make an analysis partial.
                 finding.update(caveats="This caveat is written as text, not as a list.")
             return json.dumps(response)
-        candidate = json.loads(prompt)["candidate"]
-        return assessment(candidate)
+        raise AssertionError("Only the analysis is asked here; the check is the stand-in's.")
 
     harness.create(
         steps, replies=[reply] * 20,
@@ -1023,8 +972,5 @@ def test_native_report_with_unknowns_is_checked_without_rewriting_or_faking_reco
     outputs, artifacts, payloads = download_outputs(harness)
     assert len(outputs) == len(artifacts) == 1
     assert "could not be established" in payloads["report.md"].decode("utf-8")
-    checks = [
-        call for call in harness.model_calls
-        if "previous_requirements" in call["messages"][-1]["content"]
-    ]
-    assert len(checks) == 1
+    # The report was checked, claim by claim, and not written again.
+    assert harness.claim_calls

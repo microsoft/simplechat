@@ -380,11 +380,11 @@ class SQLSchemaPlugin(BasePlugin):
             
             table_schema = self._get_table_schema_data(cursor, table_name)
             
-            log_event(f"[SQL_SCHEMA_PLUGIN] Retrieved schema for table: {table_name}")
+            log_event("[SQL_SCHEMA_PLUGIN] Retrieved schema for table", extra={"table_name": table_name})
             return ResultWithMetadata(table_schema, self.metadata)
             
         except Exception as e:
-            log_event(f"[SQL_SCHEMA_PLUGIN] Error getting table schema for {table_name}: {e}")
+            log_event("[SQL_SCHEMA_PLUGIN] Error getting table schema", extra={"table_name": table_name, "error": str(e)})
             raise
 
     @kernel_function(description="Return the names of all tables in the database. If the database schema is already provided in your instructions, use that directly instead of calling this function. Only call this if you need to discover available tables and they are not already listed in your instructions.")

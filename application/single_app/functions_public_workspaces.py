@@ -1,5 +1,6 @@
 # functions_public_workspaces.py
 
+from azure.cosmos import exceptions
 from config import *
 import uuid
 from datetime import datetime

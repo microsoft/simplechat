@@ -2204,13 +2204,13 @@ def register_route_backend_conversations(bp):
                     invalidate_personal_search_cache(conversation_item.get('user_id'))
                 if workspace_delete_result.get('failed_documents'):
                     log_event(
-                        f"[CONVERSATION_DELETE] Failed to delete some selected linked workspace documents for {conversation_id}",
-                        workspace_delete_result,
+                        "[CONVERSATION_DELETE] Failed to delete some selected linked workspace documents",
+                        {**(workspace_delete_result or {}), "conversation_id": conversation_id},
                         level=logging.WARNING,
                     )
             except Exception as workspace_delete_error:
                 log_event(
-                    f"[CONVERSATION_DELETE] Failed to delete selected linked workspace documents for {conversation_id}: {workspace_delete_error}",
+                    "[CONVERSATION_DELETE] Failed to delete selected linked workspace documents", extra={"conversation_id": conversation_id, "error": str(workspace_delete_error)},
                     level=logging.WARNING,
                     exceptionTraceback=True,
                 )
@@ -2673,7 +2673,7 @@ def register_route_backend_conversations(bp):
                 )
             except Exception as linked_documents_error:
                 log_event(
-                    f"[CONVERSATION_METADATA] Failed to list linked workspace documents for {conversation_id}: {linked_documents_error}",
+                    "[CONVERSATION_METADATA] Failed to list linked workspace documents", extra={"conversation_id": conversation_id, "error": str(linked_documents_error)},
                     level=logging.WARNING,
                     exceptionTraceback=True,
                 )
@@ -2857,7 +2857,7 @@ def register_route_backend_conversations(bp):
             conversation_item = None
         except Exception as e:
             log_event(
-                f"[CONVERSATION_KIND] Failed to read personal conversation {conversation_id}: {e}",
+                "[CONVERSATION_KIND] Failed to read personal conversation", extra={"conversation_id": conversation_id, "error": str(e)},
                 level=logging.WARNING,
                 exceptionTraceback=True,
             )
@@ -2897,7 +2897,7 @@ def register_route_backend_conversations(bp):
             return personal_or(*not_found_response)
         except Exception as e:
             log_event(
-                f"[CONVERSATION_KIND] Failed to resolve shared conversation {conversation_id}: {e}",
+                "[CONVERSATION_KIND] Failed to resolve shared conversation", extra={"conversation_id": conversation_id, "error": str(e)},
                 level=logging.WARNING,
                 exceptionTraceback=True,
             )

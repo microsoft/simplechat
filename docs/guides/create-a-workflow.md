@@ -1151,7 +1151,8 @@ specific inputs; it cannot make an invalid output valid.
 
 Run memory shows checkpoint units, attempts, and decisions. If a worker may have
 performed an external action without saving its result, a recovery gate asks you
-to check the destination before retrying. This is different from rerunning every
+to check the destination before retrying. The run then reads **Needs your
+decision** until you retry or cancel it. This is different from rerunning every
 task. See [Continue a durable run]({{ '/guides/trigger-a-workflow/#continue-a-durable-run' | relative_url }})
 for approval, recovery, and cancellation limits.
 

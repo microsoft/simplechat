@@ -1,7 +1,7 @@
 # test_workflow_task_sequence.py
 """
 Functional test for ordered workflow task sequences.
-Version: 1.0.197
+Version: 1.0.207
 Implemented in: 0.250.064
 Enhanced in: 0.250.065
 Enhanced in: 0.250.129
@@ -134,7 +134,7 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
         "_get_workflow_file_sync_config": lambda workflow: (workflow or {}).get("file_sync") or {},
         "uuid": uuid,
     }
-    # The runner's own module-level literals that the task sequence reads (from 1.0.197, replay
+    # The runner's own module-level literals that the task sequence reads (from 1.0.207, replay
     # safety derived from the task), read from the runner's source.
     load_runner_constants({
         "WORKFLOW_EFFECT_FREE_DOCUMENT_ACTIONS", "WORKFLOW_EFFECT_FREE_ANY_RUNNER_ACTIONS",

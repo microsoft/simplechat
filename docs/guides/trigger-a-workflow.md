@@ -103,6 +103,10 @@ start it once that run finishes. If a run the plan started waits for a Microsoft
 approval or sign-in, its status shows **Needs you**, and for a sign-in the card offers
 **Reconnect Microsoft 365**; follow
 [Microsoft 365 authorization waits](#microsoft-365-authorization-waits) to continue it.
+If one of its tasks failed and the run waits for you to retry or cancel it, the status
+shows **Needs your decision** and the card offers **Review and decide**, which opens the
+run where you can see what failed. You also get a notification for each run that waits
+on you.
 
 ### Use a quick workflow's result in the same answer
 
@@ -212,12 +216,14 @@ does not cancel the run.
 **Waiting for approval** needs an authorized decision. **Waiting for output**
 keeps the original background result reference and resumes when its supported
 final representation becomes available; a preview does not satisfy that gate.
-**Waiting for recovery** means an action might already have happened. Inspect
-the external destination before confirming a retry. Since **1.0.197**, a task that
-can act only inside the run (a model task that analyzes, compares or merges
-documents, with no chat capabilities or Microsoft 365 sources) never waits here:
-a failure ends the task with its reason in the task results, or retries within the
-workflow's retry setting.
+**Needs your decision** (a recovery gate) means a task failed and an action
+might already have happened. Inspect the external destination before confirming
+a retry, or cancel the run. The run waits until you decide, and you get a
+notification that links to it. Since **1.0.207**, a task that can act only inside
+the run (a model task that analyzes, compares or merges documents, with no chat
+capabilities or Microsoft 365 sources) never waits here: a failure ends the task
+with its reason in the task results, or retries within the workflow's retry
+setting.
 
 Since **0.261.362**, a local input-budget or model-token configuration refusal
 instead records a failed task with an explanation. Expand that run's task

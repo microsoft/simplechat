@@ -2,7 +2,7 @@
 # test_tabular_analyze_shared_preflight_adapter.py
 """
 Functional test for the Analyze shared tabular preflight adapter.
-Version: 1.0.197
+Version: 1.0.207
 Implemented in: 0.250.160; updated in 0.250.161 and 0.250.199; scoped model context in 0.261.045
 
 This test ensures Phase 4 routes pure single-source tabular Analyze durable
@@ -164,7 +164,7 @@ def load_workflow_namespace(orchestration_result=None, manifest=None):
         "_resolve_analyze_all_document_ids": lambda *args, **kwargs: {},
         "_shared_orchestrate_tabular_request": fake_orchestrate_tabular_request,
         "_shared_queue_direct_tabular_generated_output_from_plan": object(),
-        # From 1.0.197 Analyze passes this wrapper, which records a possible workflow effect.
+        # From 1.0.207 Analyze passes this wrapper, which records a possible workflow effect.
         "_queue_tabular_output_as_workflow_effect": object(),
         "_maybe_execute_tabular_document_action": fake_execute_tabular,
         "build_tabular_file_contexts_from_manifest": orchestration.build_tabular_file_contexts_from_manifest,

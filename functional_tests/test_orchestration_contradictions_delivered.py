@@ -244,9 +244,10 @@ def _stored_steps(harness):
 
 
 def _check_on(harness):
+    # The test answers the check's calls itself, by the response format each asks for.
+    harness.claim_stand_in = False
     harness.settings.update({
         "enable_chat_orchestration_completeness_check": True,
-        completeness.CLAIM_CHECK_SETTING: True,
         # A step that fails its check is run again inside the run: nothing here may start that.
         "enable_chat_orchestration_reactive_loop": True,
     })

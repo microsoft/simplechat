@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.197)**
+### **(v1.0.207)**
 
 #### Bug Fixes
 
@@ -13,6 +13,81 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Whether a failed task may be repeated is derived from the task in one place. Analyze and Compare on a model with no chat capabilities and no Microsoft 365 source can act only inside the run's checkpoints, so a failure ends or retries instead of waiting at a gate. A task that queues a background tabular run records a possible effect first and keeps the gate.
     *   (Ref: `functions_workflow_runner.py`, `functions_workflow_structured_execution.py`, `functions_workflow_execution.py`, `functions_workflow_policy_errors.py`, `functions_workflow_runtime_store.py`, `route_backend_workflows.py`, `test_workflow_task_failure_facts.py`, `WORKFLOW_DOCUMENT_RUN_ITEM_IDENTITY_AND_TASK_FAILURE_FACTS_FIX.md`)
 
+### **(v1.0.205)**
+
+#### Bug Fixes
+
+*   **Telemetry Records No Longer Carry Raw Identifiers**
+    *   Records sent to Application Insights named users, conversations, agents, documents and workflows in their message text, for example `[SK_LOADER] Found 11 agents for user '<user id>'` and `[WorkflowActivity] Workflow created: <name> by user <user id>`. Exception text and direct `logging` calls carried the same values, and three direct calls sent request parameters as custom dimensions.
+    *   A record's message is now a fixed string and every value goes in `extra`. Any `*_id` key leaves as `sc_<key>_hash`, the same full SHA-256 the support export and run queries already match on; names and emails leave as lengths. In text that still leaves (kept-text keys, direct logger calls, and the message and stack of every exception a record carries, causes included), an id becomes `id:<12 hex>` and an email becomes `[email]`. `[debug]` rows are unchanged.
+    *   One rule recognizes an id however it is written: a run of hex digits and dashes, not part of a longer word, with at least 8 hex digits including both a digit and a letter. That covers GUIDs with dashes, without them, or cut short. Dates, timestamps, counts and words stay as written. Exceptions keep their type, stack frames and chain; only their text is cleaned.
+    *   386 log statements in 61 modules were converted. The remaining built messages and direct logger calls are held per module by a source test that allows no new ones. Stored activity logs in Cosmos DB are unchanged.
+    *   Saved admin queries in Application Insights stop matching if they searched message or exception text for a raw id, with or without dashes, or matched the old wording. They need to filter on the `_hash` fields instead; `docs/reference/logging-tags.md` shows the form.
+    *   (Ref: `functions_appinsights.py` (`scrub_identifiers`, `clean_exception`, `IdentifierScrubFilter`), `semantic_kernel_loader.py`, `functions_activity_logging.py`, `route_backend_collaboration.py`, `test_log_event_identifier_privacy.py`, `test_log_event_fixed_messages.py`, `TELEMETRY_IDENTIFIER_PRIVACY_FIX.md`)
+
+### **(v1.0.201)**
+
+#### Bug Fixes
+
+*   **Every Answer Is Checked Claim By Claim**
+    *   Saved workflow tasks were still checked by the older check, which judged the whole answer in one call. It passed some requirements by their wording: a verdict whose quote was not in the answer was accepted when the requirement held a word such as "not", "avoid", "concise" or "tone". Chat used the same check when an administrator had turned **Check Answers Claim By Claim** off.
+    *   The older check, its word lists and its policy texts are removed. Every answer, in chat and in saved workflows, is checked claim by claim. A workflow task's answer the check finds unsupported, contradicted or missing something goes back to the task's own model with the check's typed findings, and is written again.
+    *   A workflow task's answer whose corrections are spent is now delivered with its note, as chat answers already were, and a correction cut at its output budget leaves the earlier answer in place.
+    *   Runs saved before this version are read as saved: a finished check is kept, and one still under way starts again claim by claim.
+    *   A workflow task's check makes three to seven model calls where it made one to three. The requests carry about as many bytes, since the evidence is sent once per check either way. The fix document has the measurements for 1 to 1,000 users.
+    *   (Ref: `functions_task_completeness.py`, `functions_workflow_runner.py`, `functions_orchestration_composition.py`, `functions_orchestration_execution.py`, `test_task_completeness_claim_check_only.py`, `claim_check_stand_in.py`, `OLD_ANSWER_CHECK_REMOVED_FIX.md`)
+
+#### Breaking Changes
+
+*   **Check Answers Claim By Claim Setting Removed**
+    *   The **Check Answers Claim By Claim** switch is gone from Chat Orchestration settings. The claim check is the only answer check. A saved value of the setting is dropped when the settings load.
+    *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `chat-orchestration.html`, `docs/admin/orchestration.md`)
+
+### **(v1.0.200)**
+
+#### New Features
+
+*   **Follow-Ups Build On What Earlier Turns Did**
+    *   In test run 22, four follow-ups were planned as one answer step with no inputs. Each reply said "This answer did not read any of the N selected sources" (5, 16, 6 and 19), and each spent one more planner call on being told so. The earlier answer the person was following up on was not given to the answer step: the server bound it only when no source was selected, and only when the stored answer equalled the message, which no reply ending with an app note ever did.
+    *   An earlier answer the resolver names is now bound to an answer step with no inputs under either source policy, when the message equals the reply its run saved. The documents behind that answer count as read.
+    *   The planner's ledger now has one entry per turn, from its last attempt, with an `outcome` of codes, counts and booleans: how the turn ended, how many attempts it took, whether its answer is kept and passed its check, its gap decision, its files, how many selected sources it read, and its typed failure. A turn whose plan was refused has an entry too. Compaction keeps how the turn ended and whether its answer is kept.
+    *   A turn that stated no sources and read the chat's latest stated ones is no longer told about the ones it leaves unread, and its reply does not list them. The plan still records them.
+    *   Replaying run 22's four follow-ups: three would have their earlier answer bound (5 of 5, 19 of 19, and 1 or 2 of 6 sources read, with no extra planner call); the fourth had no earlier answer to bind and correctly still says it read none.
+    *   (Ref: `functions_orchestration_services.py`, `functions_orchestration_planner.py`, `functions_orchestration_context.py`, `functions_orchestration_source_names.py`, `route_backend_orchestration.py`, `test_orchestration_earlier_turn_facts.py`, `ORCHESTRATION_EARLIER_TURN_FACTS.md`)
+
+### **(v1.0.198)**
+
+#### Bug Fixes
+
+*   **Config Exports Only Its Own Names**
+    *   `config.py` had no `__all__`, so every `from config import *` copied every public name it bound, including what `config.py` imported for itself. CodeQL reported each of the 54 star imports as polluting its module's namespace on the Development to Staging pull request.
+    *   `config.py` now lists the 103 names other modules use in `__all__`. The 23 modules that used one of `config.py`'s own imports (such as `tempfile`, `base64`, `exceptions` or `DefaultAzureCredential`) now import it directly. Apart from import lines, no code changed.
+    *   A new test reads the source and fails when `__all__` misses a name a star-importing module uses, lists one nothing uses, lists an import, or lists a name that is not bound on every path.
+    *   (Ref: `config.py`, 23 `app`/`functions_*`/`route_*` modules, `test_config_all_exports.py`, `test_action_app_identity_endpoint_hardening.py`, `cosmos_response_boundaries.json`, `CONFIG_ALL_EXPORTS_FIX.md`)
+
+### **(v1.0.195)**
+
+#### Bug Fixes
+
+*   **An Agent's Question Is Checked Before It Is Shown**
+    *   When chat checks replies before showing them, an agent's question (its message, field titles and choices) is now held to the same check. It is checked once before it is saved, with the reply's scanners and failure action.
+    *   A question that does not pass is not shown. The agent is told through the question function's existing finding and can ask differently or carry on. If it keeps asking questions that do not pass, the turn ends with the removed-reply notice.
+    *   A waiting question is checked again only when the content settings change. If it no longer passes, the person sees the notice in its place and can cancel it.
+    *   Outside check-before-display mode nothing changes.
+    *   (Ref: `functions_chat_content_checks.py` `check_display_text`, `functions_user_input.py`, `agent_interaction_contracts.py` `QuestionWithheld`, `functions_person_wait.py`, `UserInputCards.tsx`, `QUESTION_TEXT_CONTENT_CHECK_FIX.md`)
+
+### **(v1.0.194)**
+
+#### Bug Fixes
+
+*   **Work That Stops For You Now Says So**
+    *   Test run 23 found three cases of one fault. An agent's question never reached the page when chat checked replies before showing them, and the page said the response ended unexpectedly. After the answer, the reply said no CSV was made although the turn had already made it. A workflow whose task failed and waited for a retry or cancel decision read as "Running" for hours.
+    *   Every wait on the person is now one typed record (kind, subject, request, choices). A chat turn that stops for the person ends its stream on a `waiting_on_person` frame that is never held back, its stream status reads `waiting_on_person` live and after a reload, and its outcome is logged as waiting. The turn's attempt record moves to its real end state when the continuation ends.
+    *   The continuation carries the files the turn made or queued before the question, so the reply after the answer names the file instead of saying none was made.
+    *   A failed task's recovery gate reads as **Needs your decision** with a **Review and decide** link to the run; **Cancel run** stays, and nothing is retried from the card.
+    *   A new **Waiting on you** notification: always for workflow runs, and for chat turns and plans in personal conversations. It is removed when the wait ends.
+    *   The classic interaction frames are still sent, now carrying the wait, so the classic page keeps working. They can go once the classic page reads the new frame.
+    *   (Ref: `functions_person_wait.py`, `route_backend_chats.py`, `functions_chat_content_checks.py`, `functions_chat_retry.py`, `functions_workflow_chat_delivery_status.py`, `functions_workflow_runtime.py`, `WorkflowRunCard.tsx`, `WAITING_ON_PERSON_STATE_FIX.md`)
 ### **(v1.0.193)**
 
 #### Bug Fixes

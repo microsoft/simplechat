@@ -507,7 +507,9 @@ const RUN_STATUS_LABELS: Readonly<Record<string, string>> = {
     running: 'Running',
     ready_to_resume: 'Running',
     resuming: 'Running',
-    waiting_recovery: 'Running',
+    // A failed task waits on the person's decision; every card names it as the status row's
+    // WORKFLOW_NEEDS_DECISION_LABEL does (from 1.0.194).
+    waiting_recovery: 'Needs your decision',
     cancelling: 'Running',
     waiting_approval: 'Needs you',
     waiting_output: 'Needs you',

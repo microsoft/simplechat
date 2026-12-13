@@ -37,7 +37,7 @@ WORKFLOW_FAILURE_FIELDS = (
     "model_protocol", "request_stage", "missing_capability", "request_outcome",
     "exception_type",
 )
-# The code of a task failure no application family names (from 1.0.197). Until then such a
+# The code of a task failure no application family names (from 1.0.207). Until then such a
 # failure was recorded with no facts at all (run 23, TRIB-10).
 WORKFLOW_TASK_EXCEPTION_CODE = "workflow_task_exception"
 WORKFLOW_TASK_EXCEPTION_MESSAGE = (
@@ -225,7 +225,7 @@ def _repeats_on_same_inputs(error):
 
 
 def workflow_task_failure(error, *, task_effect, recorded_effect=None):
-    """Typed facts for any exception a task unit raised, never an empty record (from 1.0.197).
+    """Typed facts for any exception a task unit raised, never an empty record (from 1.0.207).
 
     A policy or model-endpoint failure keeps its own facts. Any other exception is recorded with
     its own closed code (``workflow_task_exception`` when it has none), its class name, the phase,

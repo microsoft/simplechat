@@ -19,7 +19,7 @@ from action_credential_contracts import ActionCredentialsRequired
 from agent_delegation_runtime import AgentExecution, conversation_usage_workspace, delegation_citations, delegation_usage, legacy_group_chat_usage, prepare_agent_execution, reply_end_facts
 from runtime_usage import exception_outcome
 from semantic_kernel import Kernel
-from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, UserInputRequired, find_agent_interaction
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, QuestionWithheld, UserInputRequired, find_agent_interaction
 from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE, REPLY_NO_FILE_NOTE
 from semantic_kernel.agents import ChatCompletionAgent
 from semantic_kernel.agents.runtime import InProcessRuntime
@@ -242,6 +242,8 @@ from functions_chat_content_checks import (
     enabled_chat_scanners,
     prepare_checked_reply,
     public_chat_payload,
+    remember_checked_reply,
+    retract_message_content,
     should_withhold_chat_event,
     strip_private_chat_checks,
 )
@@ -253,6 +255,10 @@ from functions_chat_retry import (
     ChatAttemptStore, ChatRetryError, claim_retry_attempt, load_owned_retry_message,
     order_retry_messages, retry_history_prefix, set_retry_attempt_state,
 )
+from functions_person_wait import (
+    interaction_person_wait, is_waiting_frame, waiting_frames,
+)
+from functions_person_wait_alerts import alert_person_wait
 from copy import deepcopy
 from azure.core import MatchConditions
 from functions_prompt_metadata import build_prompt_selection_metadata
@@ -2993,7 +2999,11 @@ STREAM_STATUS_CANCEL_REQUESTED = 'cancel_requested'
 STREAM_STATUS_COMPLETED = 'completed'
 STREAM_STATUS_ERROR = 'error'
 STREAM_STATUS_CANCELED = 'canceled'
-TERMINAL_STREAM_STATUSES = {STREAM_STATUS_COMPLETED, STREAM_STATUS_ERROR, STREAM_STATUS_CANCELED}
+# A turn that stopped for the person: its stream ended on the waiting frame (from 1.0.194).
+STREAM_STATUS_WAITING_ON_PERSON = 'waiting_on_person'
+TERMINAL_STREAM_STATUSES = {
+    STREAM_STATUS_COMPLETED, STREAM_STATUS_ERROR, STREAM_STATUS_CANCELED, STREAM_STATUS_WAITING_ON_PERSON,
+}
 ALLOWED_STREAM_CLIENT_EVENTS = {
     'stream_aborted',
     'stream_cancel_requested',
@@ -4032,7 +4042,30 @@ def note_owed_file_not_made(content, outcome):
     return f'{text.rstrip()}\n\n{note}'
 
 
-def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_id, agent_citations):
+def _current_turn_outputs(turn_outputs, user_id):
+    """A turn's own files as they stand now (from 1.0.194).
+
+    A background export queued before the agent's question may have finished, failed or been
+    cancelled while the question waited; its run's current status replaces the queued copy the
+    question kept. An export whose run is gone keeps the copy it had.
+    """
+    current = []
+    for output in turn_outputs or []:
+        if not isinstance(output, dict):
+            continue
+        output = deepcopy(output)
+        run_id = str(output.get('export_run_id') or '').strip() if output.get('background_export') else ''
+        if run_id:
+            status = get_tabular_generated_output_run_status(user_id, run_id)
+            if isinstance(status, dict):
+                output.update(status)
+                output['export_run_id'] = run_id
+        current.append(output)
+    return current
+
+
+def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_id, agent_citations,
+                                 turn_outputs=None):
     """Finish an agent reply written after the person answered the agent's form.
 
     The first part of the turn ran through the streaming chat route, which tells an agent that
@@ -4041,6 +4074,11 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
     run 17 (NASA-02 turn 3) the agent wrote nothing and no CSV was made. This runs the same
     file publication the streaming route runs, with the turn's own request and the citations
     of both parts of the turn, and returns what the saved reply says.
+
+    ``turn_outputs`` are the files the turn's own steps made or queued before the agent asked
+    its question, as the question kept them (from 1.0.194). They are counted with this reply's
+    own: in run 23 (NASA-02 turn 3) a CSV export queued before the question finished, and the
+    reply after the answer said no CSV was made.
 
     Returns ``content``, the reply's ``metadata`` (generated files and a typed
     ``agent_reply_outcome``) and nothing else; the caller saves the message.
@@ -4051,7 +4089,11 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
         _resolve_generated_file_guidance_format(user_message, conversation_id, user_id)
         if user_message else ''
     )
-    analysis_artifacts, tabular_outputs = [], []
+    prior = _current_turn_outputs(turn_outputs, user_id)
+    # A background export stays with the tabular outputs, as on a reply that queued it, whatever
+    # its run's state now; the page follows its run from there.
+    analysis_artifacts = [output for output in prior if not output.get('export_run_id')]
+    tabular_outputs = [output for output in prior if output.get('export_run_id')]
     content = reply
     if user_message:
         generated = maybe_create_generated_file_output(
@@ -4059,7 +4101,7 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
             assistant_content=reply,
             conversation_id=conversation_id,
             function_results=agent_citations,
-            existing_outputs=[],
+            existing_outputs=analysis_artifacts + tabular_outputs,
         )
         if generated:
             analysis_artifacts.append(generated)
@@ -4086,6 +4128,15 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
             # The file is the deliverable; an agent that wrote no words still gets a reply
             # that names it, as a file written from the reply does.
             content = _build_assistant_file_output_handoff(generated)
+        elif not content.strip():
+            # A file the turn already made, before the question, is named the same way.
+            made = next((
+                output for output in analysis_artifacts + tabular_outputs
+                if _generated_output_attached(output)
+                and (not owed_format or has_generated_file_output([output], owed_format))
+            ), None)
+            if made:
+                content = _build_assistant_file_output_handoff(made)
     outcome = resolve_owed_file_outcome(
         owed_format, analysis_artifacts + tabular_outputs, user_message, conversation_id,
     )
@@ -9292,6 +9343,26 @@ def get_kernel_agents():
     log_event(f"[SK_CHAT] get_kernel_agents - g.kernel_agents: {type(g_agents)} ({len(g_agents) if g_agents else 0} agents), builtins.kernel_agents: {type(builtins_agents)} ({len(builtins_agents) if builtins_agents else 0} agents)", level=logging.INFO)
     return g_agents or builtins_agents
 
+def _person_wait_frames(event, *, user_id, conversation_id, user_message_id, conversation_item=None):
+    """The SSE frames a classic chat turn ends with when it stops for the person (from 1.0.194).
+
+    The interaction frame the classic page reads, carrying the typed wait, then the terminal
+    waiting frame every page reads. The one alert for the wait is raised here, under the rule the
+    reply-complete notice uses: a personal conversation's owner is told.
+    """
+    waiting = interaction_person_wait(
+        event, subject_type='chat_turn', subject_id=user_message_id or conversation_id,
+    )
+    if waiting is None:
+        raise ValueError('A chat turn can wait only on an interaction the server raised.')
+    if isinstance(conversation_item, dict) and is_personal_chat_conversation(conversation_item):
+        alert_person_wait(
+            user_id, waiting, subject_name=conversation_item.get('title', ''),
+            link_url=f'/chats?conversationId={conversation_id}',
+        )
+    return [f"data: {json.dumps(frame)}\n\n" for frame in waiting_frames(event, waiting)]
+
+
 def is_personal_chat_conversation(conversation_item):
     """Return True when a conversation belongs to personal chat scope."""
     chat_type = str((conversation_item or {}).get('chat_type') or '').strip().lower()
@@ -10134,7 +10205,8 @@ class ActiveConversationStreamSession:
         status = metadata.get("status")
         outcome = (
             "cancelled" if status == STREAM_STATUS_CANCELED
-            else "failed" if status == STREAM_STATUS_ERROR else "completed"
+            else "failed" if status == STREAM_STATUS_ERROR
+            else "waiting" if status == STREAM_STATUS_WAITING_ON_PERSON else "completed"
         )
         code = "user_cancelled" if outcome == "cancelled" else "stream_failed" if outcome == "failed" else None
         log_chat_execution_outcome(
@@ -10362,7 +10434,11 @@ class ActiveConversationStreamSession:
             or payload.get('canceled')
             or str(payload.get('type') or '').strip().lower() in {'cancelled', 'canceled'}
         )
-        is_terminal_event = isinstance(payload, dict) and (payload.get('done') or payload.get('error') or is_cancel_event)
+        # A turn that stopped for the person ends on the waiting frame (from 1.0.194).
+        is_waiting_event = is_waiting_frame(payload)
+        is_terminal_event = isinstance(payload, dict) and (
+            payload.get('done') or payload.get('error') or is_cancel_event or is_waiting_event
+        )
 
         existing = timing.call("metadata_read", self._get_metadata) if timing else self._get_metadata()
         if (
@@ -10402,6 +10478,9 @@ class ActiveConversationStreamSession:
                 metadata['status'] = STREAM_STATUS_CANCELED
                 metadata['canceled_at'] = metadata['last_event_at']
                 metadata['cancel_requested'] = True
+            elif is_waiting_event:
+                metadata['status'] = STREAM_STATUS_WAITING_ON_PERSON
+                metadata['waiting'] = payload['waiting']
             else:
                 metadata['status'] = STREAM_STATUS_ERROR if payload.get('error') else STREAM_STATUS_COMPLETED
             if payload.get('error'):
@@ -10457,6 +10536,7 @@ class ActiveConversationStreamSession:
             log_event(
                 '[STREAMING] Stream session cancelled' if cancelled else (
                     '[STREAMING] Stream session completed' if metadata.get('status') == STREAM_STATUS_COMPLETED
+                    else '[STREAMING] Stream session ended waiting on the person' if is_waiting_event
                     else '[STREAMING] Stream session failed'
                 ),
                 extra={
@@ -10472,7 +10552,10 @@ class ActiveConversationStreamSession:
                     'reattach_count': metadata.get('reattach_count'),
                     'last_error': metadata.get('last_error'),
                 },
-                level=logging.INFO if metadata.get('status') == STREAM_STATUS_COMPLETED or cancelled else logging.ERROR,
+                level=(
+                    logging.INFO if metadata.get('status') == STREAM_STATUS_COMPLETED or cancelled or is_waiting_event
+                    else logging.ERROR
+                ),
             )
 
         with self._condition:
@@ -14064,7 +14147,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
         )
         analysis_filenames = [file_context['file_name'] for file_context in analysis_file_contexts]
         log_event(
-            f"[TABULAR_SK_ANALYSIS] Starting {execution_mode} analysis for files: {analysis_filenames}",
+            "[TABULAR_SK_ANALYSIS] Starting analysis", extra={"execution_mode": execution_mode, "file_count": len(analysis_filenames)},
             level=logging.INFO,
         )
 
@@ -14237,8 +14320,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                     log_event(f"[TABULAR_SK_ANALYSIS] Pre-loaded schema for {fname} ({len(df)} rows)", level=logging.DEBUG)
             except Exception as e:
                 log_event(
-                    f"[TABULAR_SK_ANALYSIS] Failed to pre-load schema for {fname} "
-                    f"(source={file_source_hint}, group_id={file_group_id}, public_workspace_id={file_public_workspace_id}): {e}",
+                    "[TABULAR_SK_ANALYSIS] Failed to pre-load schema", extra={"file_source": file_source_hint, "group_id": file_group_id, "public_workspace_id": file_public_workspace_id, "error": str(e)},
                     level=logging.WARNING,
                 )
                 schema_parts.append(json.dumps({
@@ -14935,7 +15017,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                             invocation.function_name for invocation in discovery_invocations
                         })
                         log_event(
-                            f"[TABULAR_SK_ANALYSIS] Attempt {attempt_number} used only discovery tool(s) {discovery_function_names} without usable workbook summary; retrying",
+                            "[TABULAR_SK_ANALYSIS] Attempt used only discovery tools without usable workbook summary; retrying", extra={"attempt": attempt_number, "discovery_function_count": len(discovery_function_names)},
                             level=logging.WARNING,
                         )
                     elif new_invocation_count > 0:
@@ -15101,7 +15183,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                             invocation.function_name for invocation in discovery_invocations
                         })
                         log_event(
-                            f"[TABULAR_SK_ANALYSIS] Attempt {attempt_number} used only discovery tool(s) {discovery_function_names} without computed analysis; retrying",
+                            "[TABULAR_SK_ANALYSIS] Attempt used only discovery tools without computed analysis; retrying", extra={"attempt": attempt_number, "discovery_function_count": len(discovery_function_names)},
                             level=logging.WARNING
                         )
                     elif new_invocation_count > 0:
@@ -15880,7 +15962,7 @@ def get_selected_workspace_tabular_file_contexts(selected_document_ids=None, sel
                 tabular_file_contexts.append(file_context)
         except Exception as e:
             log_event(
-                f"[TABULAR_SK_ANALYSIS] Failed to resolve selected document '{doc_id}': {e}",
+                "[TABULAR_SK_ANALYSIS] Failed to resolve selected document", extra={"document_id": doc_id, "error": str(e)},
                 level=logging.WARNING
             )
 
@@ -16956,8 +17038,8 @@ def register_route_backend_chats(bp):
             content_check_settings = get_settings()
         retry_question = getattr(g, 'chat_retry_question', None)
         retry_terminal_seen = False
-        # Set when the stream's agent raised a form for the person to answer.
-        waiting_for_input = False
+        # The typed wait the stream's turn stopped for, from its waiting frame (from 1.0.194).
+        waiting_record = None
         durable_attempt = getattr(stream_session, 'attempt_store', None)
         destination_lease = getattr(g, 'chat_destination_lease', None) if has_request_context() else None
         if has_request_context():
@@ -16968,17 +17050,23 @@ def register_route_backend_chats(bp):
         )
 
         def publish_background_event(event_text, *, direct_content=False, atomic_content=False):
-            nonlocal stream_user_message_id, retry_terminal_seen, waiting_for_input
+            nonlocal stream_user_message_id, retry_terminal_seen, waiting_record
             if event_text is None:
                 return False
 
             payload = _extract_sse_event_payload(event_text)
             if isinstance(payload, dict):
-                if payload.get('type') == 'user_input_required':
-                    waiting_for_input = True
+                if is_waiting_frame(payload):
+                    waiting_record = payload['waiting']
                 if durable_attempt:
                     payload['submission_id'] = durable_attempt.submission_id
-                    if payload.get('done') or payload.get('error') or payload.get('cancelled') or payload.get('canceled'):
+                    if is_waiting_frame(payload):
+                        try:
+                            record = durable_attempt.finish_without_reply('interrupted', waiting=waiting_record)
+                            payload.setdefault('user_message_id', (record or {}).get('user_message_id'))
+                        except (AzureError, ChatRetryError, TypeError):
+                            log_event('[STREAMING] Response terminal state remains unconfirmed.', level=logging.WARNING)
+                    elif payload.get('done') or payload.get('error') or payload.get('cancelled') or payload.get('canceled'):
                         try:
                             state = (
                                 'interrupted' if payload.get('cancelled') or payload.get('canceled') or payload.get('interrupted')
@@ -17051,6 +17139,11 @@ def register_route_backend_chats(bp):
                     if enriched is not payload:
                         payload = enriched
                 if _persist_retry_terminal_payload(retry_question, payload):
+                    retry_terminal_seen = True
+                elif is_waiting_frame(payload) and _persist_retry_terminal_payload(
+                    retry_question, {'interrupted': True},
+                ):
+                    # A retried turn that stopped for the person ended; its attempt says so.
                     retry_terminal_seen = True
                 event_text = f"data: {json.dumps(payload)}\n\n"
 
@@ -17148,12 +17241,10 @@ def register_route_backend_chats(bp):
                             ))
                         if durable_attempt:
                             try:
-                                # A turn that stopped for the agent's form is waiting on the
-                                # person. It was saved as interrupted, and the page said so
-                                # above the form (from 1.0.2).
-                                durable_attempt.finish_without_reply(
-                                    'interrupted', waiting_on='user_input' if waiting_for_input else None,
-                                )
+                                # A turn that stopped for the person is saved as interrupted
+                                # with the typed wait beside it (from 1.0.2; every kind from
+                                # 1.0.194). The waiting frame saved it already; this is a no-op then.
+                                durable_attempt.finish_without_reply('interrupted', waiting=waiting_record)
                             except (AzureError, ChatRetryError, TypeError):
                                 log_event('[STREAMING] Response terminal state remains unconfirmed.', level=logging.WARNING)
                         if stream_session:
@@ -22698,7 +22789,7 @@ def register_route_backend_chats(bp):
                     chat_tabular_filenames_str = ", ".join(chat_tabular_files)
                     chat_tabular_execution_mode = get_tabular_execution_mode(user_message)
                     log_event(
-                        f"[CHAT_TABULAR_SK] Detected {len(chat_tabular_files)} tabular file(s) uploaded to chat: {chat_tabular_filenames_str}",
+                        "[CHAT_TABULAR_SK] Detected tabular files uploaded to chat", extra={"file_count": len(chat_tabular_files)},
                         level=logging.INFO
                     )
                     plugin_logger = get_plugin_logger()
@@ -22943,7 +23034,7 @@ def register_route_backend_chats(bp):
                         raise
                     except Exception as e:
                         log_event(
-                            f"[FALLBACK_FAILURE] Fallback step {step['name']} failed: {e}",
+                            "[FALLBACK_FAILURE] Fallback step failed",
                             extra={
                                 "step_name": step['name'],
                                 "error": str(e)
@@ -23089,11 +23180,11 @@ def register_route_backend_chats(bp):
                     agent_names = list(all_agents.keys())
                 else:
                     agent_names = [getattr(agent, 'name', 'unnamed') for agent in all_agents]
-                log_event(f"[SK_CHAT] Agent names available: {agent_names}", level=logging.INFO)
+                log_event("[SK_CHAT] Agents available", extra={"agent_count": len(agent_names)}, level=logging.INFO)
             else:
                 log_event(f"[SK_CHAT] No agents loaded - proceeding in model-only mode", level=logging.INFO)
 
-            log_event(f"[SK_CHAT] Semantic Kernel enabled. Per-user mode: {per_user_semantic_kernel}, Multi-agent orchestration: {enable_multi_agent_orchestration}, agents enabled: {user_enable_agents}")
+            log_event("[SK_CHAT] Semantic Kernel enabled", extra={"per_user_semantic_kernel": bool(per_user_semantic_kernel), "enable_multi_agent_orchestration": bool(enable_multi_agent_orchestration), "agents_enabled": bool(user_enable_agents)})
 
             explicit_chart_request = user_requested_chart_visualization(user_message)
 
@@ -23125,7 +23216,7 @@ def register_route_backend_chats(bp):
             if enable_semantic_kernel and user_enable_agents:
                 agent_name_to_select = _get_chat_agent_selection_name(request_agent_info)
                 if agent_name_to_select:
-                    log_event(f"[SK_CHAT] Using agent from request agent_info: {agent_name_to_select}")
+                    log_event("[SK_CHAT] Using agent from request agent_info", extra={"agent_name": agent_name_to_select})
                 else:
                     log_event("[SK_CHAT] No explicit request agent selected; proceeding in model-only mode")
 
@@ -23141,21 +23232,21 @@ def register_route_backend_chats(bp):
                         })
                         if agent_name_to_select and getattr(agent, 'name', None) == agent_name_to_select:
                             selected_agent = agent
-                            log_event(f"[SK_CHAT] selected_agent found by explicit selection: {agent_name_to_select}")
+                            log_event("[SK_CHAT] selected_agent found by explicit selection", extra={"agent_id": getattr(agent, 'id', None)})
                             break
                     if not selected_agent:
                         log_event(
-                            f"[SK_CHAT] Requested chat agent was not found: {agent_name_to_select}",
+                            "[SK_CHAT] Requested chat agent was not found", extra={"agent_name": agent_name_to_select},
                             level=logging.WARNING,
                         )
-                    log_event(f"[SK_CHAT] Agent selection debug info: {agent_debug_info}")
+                    log_event("[SK_CHAT] Agent selection checked", extra={"agent_count": len(agent_debug_info)})
                 elif all_agents:
                     log_event("[SK_CHAT] No chat agent selected for this request; proceeding in model-only mode")
                 else:
                     log_event(f"[SK_CHAT] all_agents is empty or None!", level=logging.WARNING)
                 if selected_agent is None:
                     log_event("[SK_CHAT] No selected chat agent found; model-only path will be used")
-                log_event(f"[SK_CHAT] selected_agent: {str(getattr(selected_agent, 'name', None))}")
+                log_event("[SK_CHAT] selected_agent resolved", extra={"agent_id": getattr(selected_agent, 'id', None), "agent_selected": selected_agent is not None})
                 agent_id = getattr(selected_agent, 'id', None)
                 extra={
                     "conversation_id": conversation_id,
@@ -23263,6 +23354,9 @@ def register_route_backend_chats(bp):
                         knowledge_result_count=len(search_results or []),
                         turn_request=user_message,
                         turn_citations=agent_citations_list,
+                        # The files the turn's own steps made or queued before the agent ran,
+                        # kept with a question it asks (from 1.0.194).
+                        turn_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                     )
                     agent_deployment_name = getattr(selected_agent, 'deployment_name', None) or gpt_model
                     thought_tracker.add_thought('agent_tool_call', f"Sending to agent '{getattr(selected_agent, 'display_name', getattr(selected_agent, 'name', 'unknown'))}'")
@@ -23457,7 +23551,7 @@ def register_route_backend_chats(bp):
                                 )
 
                             log_event(
-                                f"[FOUNDRY_AGENT] Invocation complete for {agent_used}",
+                                "[FOUNDRY_AGENT] Invocation complete",
                                 extra={
                                     'conversation_id': conversation_id,
                                     'user_id': user_id,
@@ -23472,8 +23566,8 @@ def register_route_backend_chats(bp):
                         def foundry_agent_error(e):
                             plugin_logger.deregister_callbacks(callback_key)
                             log_event(
-                                f"Error during {selected_agent_type} agent invocation: {str(e)}",
-                                extra={
+                                "Error during agent invocation",
+                                extra={"error": str(e),
                                     'conversation_id': conversation_id,
                                     'user_id': user_id,
                                     'agent_id': getattr(selected_agent, 'id', None),
@@ -23881,7 +23975,7 @@ def register_route_backend_chats(bp):
                             }
                 except Exception as e:
                     log_event(
-                        f"[TOKENS] Error logging service token usage for user '{get_current_user_id()}': {e}",
+                        "[TOKENS] Error logging service token usage", extra={"error": str(e)},
                         level=logging.ERROR,
                         exceptionTraceback=True
                     )
@@ -24482,7 +24576,10 @@ def register_route_backend_chats(bp):
             except ActionRecoveryRequired as error:
                 # Nothing was saved, so Continue sends this question under the same submission.
                 _release_chat_destination_lease(destination_lease, finalized_conversation_id)
-                return Response(f"data: {json.dumps(error.event)}\n\n", mimetype="text/event-stream")
+                return Response("".join(_person_wait_frames(
+                    error.event, user_id=user_id, conversation_id=finalized_conversation_id,
+                    user_message_id=None,
+                )), mimetype="text/event-stream")
             except ActionRecoveryError:
                 _release_chat_destination_lease(destination_lease, finalized_conversation_id)
                 payload = {'error': 'Action recovery changed or expired. Recheck the selected agent.', 'done': True}
@@ -27376,7 +27473,7 @@ def register_route_backend_chats(bp):
                         chat_tabular_filenames_str = ", ".join(chat_tabular_files)
                         chat_tabular_execution_mode = get_tabular_execution_mode(user_message)
                         log_event(
-                            f"[CHAT_TABULAR_SK] Streaming: Detected {len(chat_tabular_files)} tabular file(s) uploaded to chat: {chat_tabular_filenames_str}",
+                            "[CHAT_TABULAR_SK] Streaming: Detected tabular files uploaded to chat", extra={"file_count": len(chat_tabular_files)},
                             level=logging.INFO
                         )
                         plugin_logger = get_plugin_logger()
@@ -28010,6 +28107,10 @@ def register_route_backend_chats(bp):
                             # before the agent ran, kept with a question it asks (from 1.0.160).
                             turn_request=user_message,
                             turn_citations=agent_citations_list,
+                            # The files the turn's own steps made or queued before the agent
+                            # ran, kept with a question it asks (from 1.0.194; in run 23 a CSV
+                            # export queued before a question was lost to the reply after it).
+                            turn_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                         )
                         # Stream from agent using invoke_stream
                         yield emit_thought('agent_tool_call', f"Sending to agent '{agent_display_name_used or agent_name_used}'")
@@ -28178,7 +28279,12 @@ def register_route_backend_chats(bp):
                                     raise
                         except (ActionCredentialsRequired, UserInputRequired) as error:
                             plugin_logger_cb.deregister_callbacks(callback_key)
-                            yield f"data: {json.dumps(error.event)}\n\n"
+                            # The turn stops for the person: the stream ends on the waiting
+                            # frame, and its file pre-steps stay with the question (from 1.0.194).
+                            yield from _person_wait_frames(
+                                error.event, user_id=user_id, conversation_id=conversation_id,
+                                user_message_id=user_message_id, conversation_item=conversation_item,
+                            )
                             return
                         except (M365ApprovalRequired, M365SignInRequired):
                             plugin_logger_cb.deregister_callbacks(callback_key)
@@ -29129,6 +29235,27 @@ def register_route_backend_chats(bp):
                     )
                     return
                 except Exception as e:
+                    withheld_question = find_agent_interaction(e, QuestionWithheld)
+                    if withheld_question is not None:
+                        # The agent's question did not pass the reply's content check, again
+                        # after it was told (from 1.0.195). The turn ends as a removed reply
+                        # does: its withheld notice is saved and sent in place of any text.
+                        withheld_reply = retract_message_content({
+                            'id': assistant_message_id, 'conversation_id': conversation_id,
+                            'timestamp': datetime.utcnow().isoformat(),
+                            'agent_name': agent_name_used if use_agent_streaming else None,
+                            'agent_display_name': agent_display_name_used if use_agent_streaming else None,
+                            'metadata': {'thread_info': {
+                                'thread_id': user_thread_id, 'previous_thread_id': user_previous_thread_id,
+                                'active_thread': True, 'thread_attempt': assistant_thread_attempt,
+                            }},
+                        }, withheld_question.decision.result)
+                        remember_checked_reply(withheld_reply)
+                        _persist_screened_assistant(
+                            withheld_reply, user_id, settings=settings, attempt_store=attempt_store,
+                        )
+                        yield f"data: {json.dumps(public_chat_payload(blocked_chat_payload(withheld_question.decision.result, conversation_id=conversation_id, message_id=assistant_message_id)))}\n\n"
+                        return
                     error_msg = str(e)
                     debug_print(f"Error during streaming: {error_msg}")
 
@@ -29301,7 +29428,12 @@ def register_route_backend_chats(bp):
                     )
 
             except ActionRecoveryRequired as error:
-                yield f"data: {json.dumps(error.event)}\n\n"
+                yield from _person_wait_frames(
+                    error.event, user_id=user_id,
+                    conversation_id=locals().get('conversation_id') or finalized_conversation_id,
+                    user_message_id=locals().get('user_message_id') or (attempt_record or {}).get('user_message_id'),
+                    conversation_item=locals().get('conversation_item'),
+                )
             except ActionLoadRequired:
                 yield f"data: {json.dumps({'error': 'An assigned action became unavailable. No request was automatically replayed.', 'done': True})}\n\n"
             except ActionRecoveryError:
@@ -29481,7 +29613,16 @@ def register_route_backend_chats(bp):
                         'submission_id': submission_id, 'user_message_id': record.get('user_message_id'),
                         'attempt_state': record['state'],
                     })
-                    if record['state'] in ChatAttemptStore.TERMINAL:
+                    waiting = ChatAttemptStore.waiting_of(record)
+                    if waiting:
+                        # A turn that stopped for the person is waiting on them, never an
+                        # error (from 1.0.194; run 23 read `error` while a question was open).
+                        stream_status.update({
+                            'active': False, 'pending': False, 'reattachable': False,
+                            'status': STREAM_STATUS_WAITING_ON_PERSON, 'waiting': waiting,
+                        })
+                    elif record['state'] in ChatAttemptStore.TERMINAL:
+                        stream_status.pop('waiting', None)
                         stream_status.update({
                             'active': False, 'pending': False, 'reattachable': False,
                             'status': 'completed' if record['state'] == 'completed'
