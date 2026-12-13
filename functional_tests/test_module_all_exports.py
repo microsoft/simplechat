@@ -210,15 +210,27 @@ class ModuleFacts:
                         self.module_aliases[alias.asname] = alias.name
                     elif '.' not in alias.name:
                         self.module_aliases[alias.name] = alias.name
-        self.star_imports = [module for _, module in sorted(self.star_imports)]
+        self.star_imports = sorted(self.star_imports)   # (line, module), in file order
         self.dunder_all, _ = read_dunder_all(tree, label)
-        # Module-level `from source import name`: where a name the module binds by import comes from.
+        # Module-level imports: where a name the module binds by import comes from
+        # ((module, name), or (module, None) for `import module`), and the last line
+        # that binds each name at module level. A star import below that line rebinds it.
         self.import_sources = {}
+        self.binding_lines = {}
         for node in _module_level_nodes(tree.body):
+            names, _ = _statement_bindings(node)
             if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 for alias in node.names:
                     if alias.name != '*':
                         self.import_sources[alias.asname or alias.name] = (node.module, alias.name)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.asname:
+                        self.import_sources[alias.asname] = (alias.name, None)
+                    else:
+                        self.import_sources[alias.name.split('.')[0]] = (alias.name.split('.')[0], None)
+            for name in names:
+                self.binding_lines[name] = max(self.binding_lines.get(name, 0), node.lineno)
 
         self.attribute_uses = set()     # (module alias, attribute)
         self.globals_lookups = set()    # literal names read through globals()
@@ -301,7 +313,7 @@ class StarUseResolver:
                     new = {bound for bound in facts.bound if not bound.startswith('_')}
                     if checked is not None:
                         new |= checked.public
-                    for star in facts.star_imports:
+                    for _, star in facts.star_imports:
                         new |= namespaces.get(star, set())
                 if new != namespaces[name]:
                     namespaces[name] = new
@@ -309,22 +321,28 @@ class StarUseResolver:
         return namespaces
 
     def origin(self, module_name, name, honor_checked_all=False, seen=None):
-        """The module that binds `name` as seen from `module_name` (through star imports), or None."""
+        """The module that binds `name` as seen from `module_name` (through star imports), or None.
+
+        As at run time, the last module-level binding wins: a star import below the
+        module's own binding of a name replaces it when it provides that name.
+        """
         seen = seen or set()
         if module_name in seen or module_name not in self.modules:
             return None
         seen.add(module_name)
         facts = self.modules[module_name]
         checked = self.checked.get(module_name)
-        if name in facts.bound or (checked is not None and name in checked.bound):
-            return module_name
+        own = name in facts.bound or (checked is not None and name in checked.bound)
+        own_line = facts.binding_lines.get(name, float('inf'))
         namespaces = self.namespaces if honor_checked_all else self.open_namespaces
-        for star in reversed(facts.star_imports):
+        for line, star in reversed(facts.star_imports):
+            if own and own_line > line:
+                return module_name
             if name in namespaces.get(star, set()):
                 found = self.origin(star, name, honor_checked_all, seen)
                 if found:
                     return found
-        return None
+        return module_name if own else None
 
     def definer(self, module_name, name, honor_checked_all=False):
         """The module that defines `name` as seen from `module_name`, or None.
@@ -338,12 +356,17 @@ class StarUseResolver:
         while module_name is not None and (module_name, name) not in seen:
             seen.add((module_name, name))
             source = self.modules[module_name].import_sources.get(name)
-            if source is None or source[0] not in self.modules:
+            if source is None:
                 return module_name
-            found = self.origin(source[0], source[1], honor_checked_all)
+            source_module, source_name = source
+            if source_name is None:
+                return f'module {source_module}'
+            if source_module not in self.modules:
+                return f'{source_module}.{source_name}'
+            found = self.origin(source_module, source_name, honor_checked_all)
             if found is None:
                 return module_name
-            module_name, name = found, source[1]
+            module_name, name = found, source_name
         return module_name
 
     def reached_names(self):
@@ -375,16 +398,20 @@ class StarUseResolver:
         return {owner: {name: sorted(where) for name, where in names.items()} for owner, names in uses.items()}
 
     def lost_star_names(self):
-        """(module, label, name, owner) for names a module no longer reaches through star imports."""
+        """(module, label, name, owner, now) for names a module no longer gets from the same definition.
+
+        `now` is what the name resolves to with every __all__ honored (None when nothing provides it).
+        """
         lost = set()
         for module_name, label, start, name, _ in self.reached_names():
             owner = self.origin(start, name)
             if owner is None or owner == start:
                 continue
             before = self.definer(start, name)
-            if self.definer(start, name, honor_checked_all=True) != before:
-                lost.add((module_name, label, name, owner))
-        return sorted(lost)
+            now = self.definer(start, name, honor_checked_all=True)
+            if now != before:
+                lost.add((module_name, label, name, owner, now))
+        return sorted(lost, key=lambda item: tuple(str(part) for part in item))
 
 
 def iter_python_files(directory):
@@ -478,7 +505,7 @@ def find_problems(checked, resolver):
                     f'Remove {name!r} from {file_name} __all__: no module takes it from {module_name}.'
                 )
 
-    for module_name, label, name, owner in resolver.lost_star_names():
+    for module_name, label, name, owner, now in resolver.lost_star_names():
         owner_module = checked.get(owner)
         if owner_module is not None and name in owner_module.imported:
             problems.append(
@@ -489,9 +516,10 @@ def find_problems(checked, resolver):
         elif owner_module is not None and name not in (owner_module.dunder_all or []):
             continue  # Reported above against the owner's __all__.
         else:
+            replaced = f' (it would now resolve to {now})' if now else ''
             problems.append(
                 f'{label} uses {name!r} (bound in {owner}) through a chain of star imports that an __all__ '
-                f'no longer passes on. Import it directly in {label}, above its first star import.'
+                f'no longer passes on{replaced}. Import it directly in {label}.'
             )
     return problems
 
@@ -588,7 +616,7 @@ def test_resolver_finds_names_lost_through_a_two_module_chain():
     uses = resolver.checked_uses()
     assert set(uses['module_a']) == {'helper'}, uses
     assert set(uses['module_b']) == {'b_only'}, uses
-    lost = {(name, owner) for _, _, name, owner in resolver.lost_star_names()}
+    lost = {(name, owner) for _, _, name, owner, _ in resolver.lost_star_names()}
     assert ('helper', 'module_a') in lost, lost
     problems = '\n'.join(find_problems(checked, resolver))
     assert "module_c.py uses 'helper' (bound in module_a)" in problems, problems

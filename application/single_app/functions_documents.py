@@ -62,7 +62,6 @@ import logging
 import os
 import threading
 from functions_ai_connections import AIConnectionError
-from functions_settings import get_settings
 from config import *
 import fitz
 import math
@@ -172,6 +171,8 @@ from functions_search import *
 from functions_logging import *
 from functions_authentication import *
 from functions_debug import *
+# After the star imports: functions_search passes on functions_content's get_settings wrapper.
+from functions_settings import get_settings
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
 from functions_model_endpoint_runtime import (

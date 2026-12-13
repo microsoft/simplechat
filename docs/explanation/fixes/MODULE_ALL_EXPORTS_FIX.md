@@ -44,6 +44,12 @@ Each of the four modules defines `__all__` as a sorted literal list right after 
 
 Each of the 23 modules that used a name that only passed through one of the four now imports it directly, on the line above its first star import. That keeps the order rule from 1.0.198: a test that installs a fake module without `__all__` still overrides the real name, as before. Apart from import lines and the `__all__` lists, no code changed.
 
+### Import order
+
+A star import below a module's own import replaces that name when it provides it. `functions_documents.py` star-imports `functions_settings` and then `functions_search`, which has no `__all__` and passes on `functions_content`'s own `get_settings`, a wrapper that calls `functions_settings.get_settings`. Before this change `functions_authentication`, star-imported later still, passed on the real `get_settings` and won. So `functions_documents.py` imports `get_settings` from `functions_settings` after its last star import, which keeps the binding it had. CodeQL reports that line as a cyclic import; it is the same `functions_documents` and `functions_settings` cycle that the module's existing star import of `functions_settings` already carries.
+
+The direct imports in the other modules sit above their first star import, as in 1.0.198, so a test fake still wins. Where a later star import passes on the same name, it is the same module or function, which the guard checks.
+
 ### Star-import chains
 
 `__all__` also stops a module from passing on names it received through its own star imports. `functions_authentication` star-imports `functions_settings`, so `route_backend_agents.py` used to get `enabled_required` through `from functions_authentication import *`. Now `functions_authentication` passes on only its 25 names, so `route_backend_agents.py` imports `enabled_required` from `functions_settings` itself. The guard checks every such chain.
@@ -61,7 +67,7 @@ With `__all__`, `from X import *` raises `AttributeError` if a listed name is no
 - another module uses one of the module's own names through a star import, `from X import NAME` or `X.NAME` and it is not listed;
 - a listed name has no user.
 
-It also fails when any module loses a name it used to reach through a chain of star imports: it resolves every use twice, once as if the checked modules had no `__all__` and once with every `__all__`, following `from X import NAME` lines to the module that defines the name. A use that resolves to a different defining module, or to none, is reported with the module that has to import it.
+It also fails when any module loses a name it used to reach through a chain of star imports: it resolves every use twice, once as if the checked modules had no `__all__` and once with every `__all__`. Each resolution follows the import order, as Python does (the last module-level binding of a name wins, so a star import below a module's own import replaces it), and follows `from X import NAME` and `import X` lines to the module that defines the name, or to the outside package for names like `logging`. A use that resolves to a different definition, or to none, is reported with the module that has to import it.
 
 The inline self-tests cover the 1.0.198 cases and a two-module chain: a name defined in `module_a` that reached `module_c` through `module_b`'s star import is reported once `module_b` has an `__all__`, and passes once `module_c` imports it.
 
@@ -80,7 +86,7 @@ The changed modules hold 110 Cosmos storage owners. Each owner's boundary (point
 
 - `test_module_all_exports.py`:
   - on the unchanged tree it fails with 155 problems: no `__all__` in the four modules and 151 names to list;
-  - with only the four `__all__` lists added, it fails with 45 lost names across the other 21 modules;
+  - with only the four `__all__` lists added, it fails with 43 lost names across the other 21 modules;
   - after the import changes it passes (config 103, functions_authentication 25, functions_settings 87, functions_documents 36, functions_logging 3).
 - `check_cosmos_response_boundaries.py`: 0 review gaps (1,160 owners, 458 doubles).
 - Full functional suite on Windows, one pytest process per file (12 at a time): 2,174 of 2,185 files passed. Of the 11 that failed:
