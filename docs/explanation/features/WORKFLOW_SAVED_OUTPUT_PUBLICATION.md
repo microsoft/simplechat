@@ -4,6 +4,13 @@ Implemented in version: **0.261.119**.
 
 Updated in version: **0.261.120** for Repeat final records.
 
+Updated in version: **1.0.210**: workflow file tasks use the same bound journal
+units and binding to render a node output into any registry format in the
+run's own conversation, with a version 2 binding that also names the format,
+profile, source kind, options and file name. The publication's version 1 JSON
+binding, export key and file name are unchanged. See
+[Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md).
+
 Application version tracking: `application\single_app\config.py`.
 
 ## Overview and purpose

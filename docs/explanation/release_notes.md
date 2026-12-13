@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.210)**
+
+#### New Features
+
+*   **A Hand-off Makes the Files the Request Asked For**
+    *   A chat request handed off to a one-time workflow now gets its files. The plan declares each file as a deliverable, as it does for a `render_file` step, and the hand-off blueprint names it in `outputs`. In test run 23, a request for four files over 19 documents was handed off to a workflow that made none.
+    *   The workflow adds a file task per output, after the report. A spreadsheet or CSV is made from the reviews' own records; a Word, PDF, Markdown or text file is written by its own task from the reviews; a JSON, YAML or XML value is written from the report. Every registry format is offered except PowerPoint.
+    *   The run's message in the chat carries a card for each file it made and chat's "Not delivered" line for each file it could not make. A failed or cancelled run reports every file as not delivered. A file whose render is refused leaves only that file out; the report is still delivered.
+    *   The hand-off card lists the files under **This run will deliver**, and the answer's note names them by format.
+    *   Wrong wiring is refused with typed rules: an output that names no planned file (`handoff_output_undeclared`), a format that differs from the plan's (`handoff_output_format_mismatch`), a profile a hand-off cannot make, an option the profile does not take, missing or misplaced instructions, and outputs over the task limit.
+    *   File tasks are a general version 3 workflow feature: `file_output` renders one node output into a file in the run's conversation through the saved-output journal units, with a version 2 binding that every download and history read re-authorizes.
+    *   (Ref: `functions_workflow_deliverables.py`, `functions_workflow_artifacts.py`, `functions_workflow_runner.py`, `functions_workflow_handoff_builder.py`, `functions_workflow_drafts.py`, `functions_orchestration_deliverables.py`, `functions_workflow_chat_delivery_worker.py`, `WorkflowHandoffCard.tsx`, `WORKFLOW_FILE_DELIVERABLES.md`)
+
 ### **(v1.0.208)**
 
 #### Bug Fixes

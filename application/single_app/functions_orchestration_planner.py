@@ -668,14 +668,23 @@ a "loop" and exactly two "tasks":
   them. Instructions must stand alone: a run sees no part of this conversation. runner is
   {"type":"agent","agent_ref":<agent handle>} only for a catalog agent whose "local" is true, or
   {"type":"model"}; leave it out to use the default model.
+- "outputs" is optional: one entry for each file the request asks the run to make. Declare each file
+  as a file deliverable of the plan, list it in the workflow_handoff step's "delivers", and give it
+  an output {"deliverable":<its id>,"output_format","profile"}, with "title", "sheet_name" or
+  "columns" as a render_file step takes them. The run makes the file after the report. A file whose
+  profile reads records is made from the reviews themselves, one row per record the first task
+  returns, so it takes no "instructions": say in the first task what each record holds. Any other
+  file is written by its own task from the reviews, so its "instructions" say what to write, and
+  must stand alone like a task's.
 Refer to documents, workspaces and agents only by their workflow_planning.handoff.catalog handles,
 and never write a record id, model or endpoint into a blueprint.
 
 Plan at most one workflow_handoff step, and never in a plan with workflow_propose or workflow_run.
 Give it no "depends_on" and no "inputs", and let no other step, input binding or final_response name
-it or its output. A hand-off is not a deliverable, so declare none for it. When the request is only
-the hand-off, declare no deliverables, plan only the workflow_handoff step and set no final_response:
-the server writes the reply. Otherwise answer only the part the other steps can answer now.
+it or its output. The hand-off itself is not a deliverable; only the files it makes are. When the
+request is only the hand-off, declare only those files, plan only the workflow_handoff step and set
+no final_response: the server writes the reply. Otherwise answer only the part the other steps can
+answer now.
 """
 
 # The planner prompt in order. A section with capability ids is sent only when the request

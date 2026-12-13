@@ -1705,11 +1705,16 @@ def upload_generated_file_artifact_stream_for_user(
     is_orchestration_source = (
         (source_metadata.get("generated_artifact_source") or {}).get("kind") == "orchestration_retained_output"
     )
+    # A workflow file (from 1.0.210) is a registry render, like an orchestration file: its
+    # extension is the registry format's, not one of the upload types.
+    is_registry_render = is_orchestration_source or (
+        (source_metadata.get("generated_artifact_source") or {}).get("kind") == "workflow_saved_output"
+    )
     supported_file_name = (
         allowed_file(
             normalized_file_name,
             allowed_extensions=orchestration_artifact_file_extensions(normalized_output_format),
-        ) if is_orchestration_source else allowed_file(normalized_file_name)
+        ) if is_registry_render else allowed_file(normalized_file_name)
     )
     if not supported_file_name:
         raise ValueError("Generated file type is not supported")
@@ -3567,7 +3572,11 @@ def _upload_generated_chat_artifact_for_current_user(
         source_context["idempotency_key"] if is_orchestration_source else
         f"generated-export:v1:{source_context['binding']['export_key']}" if source_context else None
     )
-    expected_output_format = source_context["output_format"] if is_orchestration_source else "json"
+    # A workflow file binding names its own format (from 1.0.210); a version 1 binding is always JSON.
+    expected_output_format = (
+        source_context["output_format"] if is_orchestration_source
+        else source_context["binding"].get("output_format", "json") if source_context else "json"
+    )
     if source_context and (
         address["conversation_id"] != conversation_id or address["file_name"] != normalized_file_name
         or normalized_idempotency_key != expected_idempotency_key

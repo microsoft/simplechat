@@ -8,6 +8,14 @@ bounded workspace query, a current-item Analyze task in its body, a complete Col
 saved-record report task whose text is the workflow's output. It also builds the disclosure a
 hand-off card shows, so the user sees how many documents the run covers before approving it.
 
+From 1.0.210 a blueprint may also hold ``outputs``: the files the chat plan declared, each with
+the request fields of a ``render_file`` step. Each output becomes a file task
+(``functions_workflow_deliverables``) after the report. What it is made from follows from its
+profile's source kinds in the export registry, never from its format: a profile that reads records
+is made from the collected reviews themselves; one that reads text from a content task that writes
+from them, as the report does; one that reads a structured value from a content task that writes it
+from the report.
+
 Everything here is deterministic and reads nothing: no settings load, no storage and no Flask.
 Ids come from the caller's ``derived_id`` and alert rules from its ``alert_fields``, so the draft
 service keeps a single definition of both.
@@ -41,11 +49,17 @@ HANDOFF_CONTENT_MAX_LENGTH = 4000
 # hand-off still fits the run's admission budget.
 HANDOFF_ADMISSIONS_PER_ITEM = 2
 HANDOFF_FIXED_ADMISSIONS = 3
-HANDOFF_ADMISSION_RESERVE = 997
+# The files a hand-off may deliver (chat's MAX_DELIVERABLES), and what they cost: each file is a
+# file task and at most one content task (from 1.0.210). Their admissions come out of the
+# reserve, which was 997, so the largest hand-off still covers the same number of documents.
+HANDOFF_MAX_OUTPUTS = 12
+HANDOFF_ADMISSIONS_PER_OUTPUT = 2
+HANDOFF_OUTPUT_ADMISSIONS = HANDOFF_MAX_OUTPUTS * HANDOFF_ADMISSIONS_PER_OUTPUT
+HANDOFF_ADMISSION_RESERVE = 973
 HANDOFF_MAX_LOOP_ITEMS = min(
     WORKFLOW_LOOP_MAX_ITEMS,
-    (WORKFLOW_MAX_EXECUTION_ADMISSIONS - HANDOFF_FIXED_ADMISSIONS - HANDOFF_ADMISSION_RESERVE)
-    // HANDOFF_ADMISSIONS_PER_ITEM,
+    (WORKFLOW_MAX_EXECUTION_ADMISSIONS - HANDOFF_FIXED_ADMISSIONS - HANDOFF_OUTPUT_ADMISSIONS
+     - HANDOFF_ADMISSION_RESERVE) // HANDOFF_ADMISSIONS_PER_ITEM,
 )
 HANDOFF_DEADLINE_SECONDS = 86400
 
@@ -60,6 +74,11 @@ HANDOFF_FLOW_ID = 'root'
 HANDOFF_ITEM_KEY = 'source_identity'
 HANDOFF_FINDINGS_OUTPUT = 'findings'
 HANDOFF_REPORT_OUTPUT = 'report'
+# How each output is made (from 1.0.210), by the first node output kind its profile reads.
+HANDOFF_OUTPUT_FROM_REVIEWS = 'records'
+HANDOFF_OUTPUT_WRITTEN = 'text'
+HANDOFF_OUTPUT_FROM_REPORT = 'json'
+HANDOFF_OUTPUT_SOURCES = (HANDOFF_OUTPUT_FROM_REVIEWS, HANDOFF_OUTPUT_WRITTEN, HANDOFF_OUTPUT_FROM_REPORT)
 
 HANDOFF_SCOPE_LABELS = {
     'personal': 'Your personal workspace',
@@ -258,7 +277,94 @@ def _report_task(task, handles, task_id):
     }
 
 
-def _flow(iterable, max_items, item_task_id, report_task_id):
+def handoff_output_source(output):
+    """How a checked output is made: from the reviews, written from them, or written from the report.
+
+    The first node output kind its format and profile read, in the registry's preference order
+    (records, then text, then json); ``None`` when the profile reads none of them.
+    """
+    # The deliverables module reads the export registry, so it loads only for a hand-off with files.
+    from functions_workflow_deliverables import workflow_file_input_kinds
+
+    kinds = workflow_file_input_kinds(output.get('output_format'), output.get('profile'))
+    return next((kind for kind in HANDOFF_OUTPUT_SOURCES if kind in kinds), None)
+
+
+def handoff_output_task_count(outputs):
+    """How many tasks a blueprint's outputs add: a file task each, and a content task for a written one."""
+    return sum(1 if handoff_output_source(output) == HANDOFF_OUTPUT_FROM_REVIEWS else 2 for output in outputs or ())
+
+
+def _file_output(output, description):
+    file_output = {
+        'deliverable': {'id': output['deliverable'], 'description': description},
+        'output_format': output['output_format'],
+        'profile': output['profile'],
+    }
+    for name in ('title', 'sheet_name', 'columns'):
+        if output.get(name) is not None:
+            file_output[name] = deepcopy(output[name])
+    return file_output
+
+
+def _output_tasks(outputs, report_spec, handles, *, workflow_id, derived_id):
+    """The content and file tasks for each output, and their flow nodes before and after the report."""
+    from functions_workflow_deliverables import workflow_format_label
+
+    tasks, written, after_report = [], [], []
+    position = HANDOFF_TASK_COUNT
+    for index, output in enumerate(outputs or ()):
+        description = output.get('description') or output.get('title') or workflow_format_label(output['output_format'])
+        label = f"{workflow_format_label(output['output_format'])}: {output.get('title') or description}"
+        source = handoff_output_source(output)
+        content_node = f'output-{index + 1}-content'
+        if source == HANDOFF_OUTPUT_FROM_REVIEWS:
+            file_input = _node_output(HANDOFF_COLLECT_ID, 'records', 'records', name=HANDOFF_FINDINGS_OUTPUT)
+        else:
+            content_id = derived_id(workflow_id, 'task', position)
+            position += 1
+            content = {
+                'id': content_id,
+                'type': 'instructions',
+                'name': f'Write the {label}'[:120],
+                'instructions': output['instructions'],
+                'runner': _task_runner(report_spec, handles),
+                'document_action': {'type': 'none'},
+                'reference_ids': [],
+            }
+            if source == HANDOFF_OUTPUT_WRITTEN:
+                # Paged over the saved reviews, as the report is, so it is bounded however many there are.
+                content.update(
+                    inputs=[_node_output(HANDOFF_COLLECT_ID, 'records', 'records', name=HANDOFF_FINDINGS_OUTPUT)],
+                    input_processing='saved_record_report', output_contract={'kind': 'text'},
+                )
+                written.append({'id': content_node, 'kind': 'task', 'task_id': content_id})
+            else:
+                content.update(
+                    inputs=[_node_output(HANDOFF_REPORT_NODE_ID, 'text', 'text', name=HANDOFF_REPORT_OUTPUT)],
+                    output_contract={'kind': 'json', 'schema': {'type': ['object', 'array']}},
+                )
+                after_report.append({'id': content_node, 'kind': 'task', 'task_id': content_id})
+            tasks.append(content)
+            file_input = _node_output(content_node, source, source, name='content')
+        file_id = derived_id(workflow_id, 'task', position)
+        position += 1
+        tasks.append({
+            'id': file_id,
+            'type': 'instructions',
+            'name': f'Make the {label}'[:120],
+            'instructions': f'Make the file: {description}',
+            'runner': {'type': 'inherit'},
+            'document_action': {'type': 'none'},
+            'inputs': [file_input],
+            'reference_ids': [],
+            'file_output': _file_output(output, description),
+        })
+        after_report.append({'id': f'output-{index + 1}-file', 'kind': 'task', 'task_id': file_id})
+    return tasks, written, after_report
+
+
+def _flow(iterable, max_items, item_task_id, report_task_id, written=(), after_report=()):
     return {
         'id': HANDOFF_FLOW_ID,
         'nodes': [
@@ -281,7 +387,9 @@ def _flow(iterable, max_items, item_task_id, report_task_id):
                 'source': {'loop_id': HANDOFF_LOOP_ID, 'output': HANDOFF_FINDINGS_OUTPUT},
                 'output_contract': _records_contract(require_complete_coverage=True, allow_partial=False),
             },
+            *deepcopy(list(written)),
             {'id': HANDOFF_REPORT_NODE_ID, 'kind': 'task', 'task_id': report_task_id},
+            *deepcopy(list(after_report)),
         ],
         'outputs': [{
             'name': HANDOFF_REPORT_OUTPUT,
@@ -310,6 +418,12 @@ def build_handoff_definition(blueprint, handles, *, workflow_id, max_items, deri
     item_task_id = derived_id(workflow_id, 'task', 0)
     report_task_id = derived_id(workflow_id, 'task', 1)
     item_task, report_task = blueprint['tasks']
+    outputs = blueprint.get('outputs') or []
+    if len(outputs) > HANDOFF_MAX_OUTPUTS or any(handoff_output_source(output) is None for output in outputs):
+        raise ValueError('A hand-off output is not one a workflow can make.')
+    output_tasks, written, after_report = _output_tasks(
+        outputs, report_task, handles, workflow_id=workflow_id, derived_id=derived_id,
+    )
     return {
         'name': blueprint['name'],
         'description': blueprint.get('description', ''),
@@ -326,9 +440,10 @@ def build_handoff_definition(blueprint, handles, *, workflow_id, max_items, deri
         'tasks': [
             _item_task(item_task, handles, item_task_id),
             _report_task(report_task, handles, report_task_id),
+            *output_tasks,
         ],
         'reference_inputs': [],
-        'flow': _flow(iterable, max_items, item_task_id, report_task_id),
+        'flow': _flow(iterable, max_items, item_task_id, report_task_id, written, after_report),
         **alert_fields(dict(HANDOFF_ALERTS), workflow_id),
         'm365_run_as_user_id': '',
     }
@@ -362,7 +477,12 @@ __all__ = [
     'HANDOFF_LOOP_SOURCE_QUERY',
     'HANDOFF_MAX_DOCUMENTS',
     'HANDOFF_MAX_LOOP_ITEMS',
+    'HANDOFF_MAX_OUTPUTS',
     'HANDOFF_MAX_SCOPES',
+    'HANDOFF_OUTPUT_ADMISSIONS',
+    'HANDOFF_OUTPUT_FROM_REPORT',
+    'HANDOFF_OUTPUT_FROM_REVIEWS',
+    'HANDOFF_OUTPUT_WRITTEN',
     'HANDOFF_MAX_TAGS',
     'HANDOFF_SCOPE_TYPES',
     'HANDOFF_SELECTION_ALL',
@@ -377,4 +497,6 @@ __all__ = [
     'handoff_iterable',
     'handoff_loop_bound',
     'handoff_loop_preview',
+    'handoff_output_source',
+    'handoff_output_task_count',
 ]

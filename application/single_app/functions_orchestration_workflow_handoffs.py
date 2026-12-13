@@ -140,16 +140,41 @@ WORKFLOW_HANDOFF_REASON_TEXT = {
 WORKFLOW_HANDOFF_NOTE = (
     'Prepared a one-time workflow for this request. Nothing runs until you approve it on the hand-off card.'
 )
-# What the person approves on the card (from 1.0.208): the run goes on without them, and its one
-# output is the report task's text (functions_workflow_handoff_builder), so it makes no files,
-# whatever the request asked for.
+# What the person approves on the card (from 1.0.208): the run goes on without them, and its
+# output is the report task's text (functions_workflow_handoff_builder). From 1.0.210 it also
+# makes the files its blueprint's outputs declare, and says which.
 WORKFLOW_HANDOFF_DELIVERS = (
     'Once you approve it, it runs on its own and posts one written report in this chat when it '
     'finishes. It does not make files.'
 )
+WORKFLOW_HANDOFF_DELIVERS_FILES = (
+    'Once you approve it, it runs on its own and posts one written report in this chat when it '
+    'finishes, with {files}.'
+)
 
 
-def workflow_handoff_ready_note(disclosure):
+def _file_list(deliverables):
+    labels = [
+        f"{'an' if item['format_label'][:1].lower() in 'aeiou' else 'a'} {item['format_label']}"
+        for item in deliverables
+    ]
+    if len(labels) == 1:
+        return f'1 file: {labels[0]}'
+    return f'{len(labels)} files: {", ".join(labels[:-1])} and {labels[-1]}'
+
+
+def workflow_handoff_delivers(deliverables=None):
+    """What an accepted hand-off delivers, from its card summary's ``deliverables``."""
+    deliverables = [
+        item for item in deliverables or ()
+        if isinstance(item, dict) and isinstance(item.get('format_label'), str) and item['format_label']
+    ]
+    if not deliverables:
+        return WORKFLOW_HANDOFF_DELIVERS
+    return WORKFLOW_HANDOFF_DELIVERS_FILES.format(files=_file_list(deliverables))
+
+
+def workflow_handoff_ready_note(disclosure, deliverables=None):
     """The ready card's note: what the run covers and delivers. Application-owned text only."""
     disclosure = disclosure if isinstance(disclosure, dict) else {}
     count = disclosure.get('count') if disclosure.get('kind') == 'documents' else disclosure.get('limit')
@@ -160,7 +185,7 @@ def workflow_handoff_ready_note(disclosure):
     else:
         covers = f" It reviews up to {count:,} document{'s' if count != 1 else ''} a workspace search finds."
     return (
-        f'Prepared a one-time workflow for this request.{covers} {WORKFLOW_HANDOFF_DELIVERS} '
+        f'Prepared a one-time workflow for this request.{covers} {workflow_handoff_delivers(deliverables)} '
         'Nothing runs until you approve it on the hand-off card.'
     )
 
@@ -366,7 +391,47 @@ def prepare_workflow_handoff_arguments(raw, arguments, *, settings=None, workflo
             'it in chat with the facts below.',
             code=WORKFLOW_HANDOFF_INVALID_CODE, rule=RULE_WORK_FITS_CHAT, feedback=facts,
         )
+    if prepared.get('outputs'):
+        prepared = _with_declared_outputs(prepared, plan)
     return {**arguments, 'blueprint': prepared}
+
+
+def _canonical_format(value):
+    from functions_generated_export_registry import GENERATED_FILE_EXPORT_REGISTRY
+
+    entry = next((item for item in GENERATED_FILE_EXPORT_REGISTRY if value in item.aliases), None)
+    return entry.format_id if entry is not None else value
+
+
+def _with_declared_outputs(blueprint, plan):
+    """Each output must deliver a file the plan declares, in its format (from 1.0.210).
+
+    The description each output carries is the plan's own, copied by the server, so the card, the
+    file task and the delivered check all name the file the way the plan does.
+    """
+    deliverables = {
+        item.get('id'): item for item in ((plan or {}).get('deliverables') or ())
+        if isinstance(item, dict) and isinstance(item.get('id'), str)
+    }
+    outputs = []
+    for index, output in enumerate(blueprint['outputs']):
+        declared = deliverables.get(output['deliverable'])
+        if declared is None or declared.get('kind') != 'file':
+            raise PlanValidationError(
+                f'workflow_handoff blueprint.outputs[{index}] delivers "{output["deliverable"]}", which is not '
+                'a file deliverable the plan declares. Declare the file in "deliverables" and name its id.',
+                code=WORKFLOW_HANDOFF_INVALID_CODE, rule='handoff_output_undeclared',
+            )
+        declared_format = _canonical_format(declared.get('format'))
+        if declared_format != output['output_format']:
+            raise PlanValidationError(
+                f'workflow_handoff blueprint.outputs[{index}] makes {output["output_format"]}, but deliverable '
+                f'"{output["deliverable"]}" is {declared_format}. The output_format must match.',
+                code=WORKFLOW_HANDOFF_INVALID_CODE, rule='handoff_output_format_mismatch',
+            )
+        description = str(declared.get('description') or '').strip()[:300]
+        outputs.append({**output, **({'description': description} if description else {})})
+    return {**blueprint, 'outputs': outputs}
 
 
 # ---------------------------------------------------------------------------
@@ -454,6 +519,25 @@ def drop_workflow_handoffs(plan, *, workflow_planning=None, settings=None, drop_
                 }
         kept.append(step)
     plan['steps'] = kept
+    # The files only a dropped hand-off would have made go with it (from 1.0.210); the reply's
+    # repair line says no workflow was handed off.
+    dropped_files = set()
+    for step in dropped_steps:
+        blueprint = (step.get('arguments') or {}).get('blueprint') if isinstance(step.get('arguments'), dict) else None
+        outputs = blueprint.get('outputs') if isinstance(blueprint, dict) else None
+        dropped_files.update(
+            output.get('deliverable') for output in outputs or () if isinstance(output, dict)
+        )
+        dropped_files.update(value for value in step.get('delivers') or () if isinstance(value, str))
+    still_delivered = {
+        value for step in kept if isinstance(step, dict) for value in step.get('delivers') or ()
+        if isinstance(value, str)
+    }
+    if dropped_files - still_delivered and isinstance(plan.get('deliverables'), list):
+        plan['deliverables'] = [
+            item for item in plan['deliverables']
+            if not (isinstance(item, dict) and item.get('id') in dropped_files - still_delivered)
+        ]
     if isinstance(plan.get('final_response'), dict) and _named(plan['final_response'].get('step_id'), dropped_ids):
         plan.pop('final_response', None)
     intent = plan.get('intent') if isinstance(plan.get('intent'), dict) else None
@@ -510,7 +594,9 @@ def _note_lines(plan, execution_steps):
             # A completed step whose sidecar could not be described again has no card to accept.
             line = f'{NO_WORKFLOW_HANDED_OFF} {workflow_handoff_reason_text(REASON_PREPARE_FAILED)}'
         elif sidecar['status'] == WORKFLOW_HANDOFF_STATUS_READY:
-            line = workflow_handoff_ready_note(sidecar.get('disclosure'))
+            line = workflow_handoff_ready_note(
+                sidecar.get('disclosure'), ((sidecar.get('summary') or {}).get('deliverables')),
+            )
         else:
             line = f'{NO_WORKFLOW_HANDED_OFF} {workflow_handoff_reason_text(sidecar.get("reason"))}'
         if line not in lines:
@@ -643,10 +729,20 @@ def _handoff_summary(blueprint, marker):
             'runner': 'agent' if agent_ref else 'model',
             'agent_name': agent_names.get(agent_ref, '') if agent_ref else '',
         })
+    from functions_workflow_deliverables import workflow_format_label
+
+    deliverables = []
+    for output in blueprint.get('outputs') or ():
+        output = output if isinstance(output, dict) else {}
+        deliverables.append({
+            'description': clean_catalog_text(output.get('description') or output.get('title'), 300),
+            'format_label': workflow_format_label(str(output.get('output_format') or '')),
+        })
     return {
         'name': clean_catalog_text(blueprint.get('name'), NAME_MAX_LENGTH * 2),
         'description': clean_catalog_text(blueprint.get('description'), 1000),
         'tasks': tasks,
+        'deliverables': deliverables,
         'alerts': dict(HANDOFF_ALERTS),
         'durable': True,
         'one_time': True,

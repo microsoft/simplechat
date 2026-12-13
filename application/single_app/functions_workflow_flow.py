@@ -213,6 +213,7 @@ def compile_workflow_flow(workflow):
         if task.keys() - {
             "id", "type", "name", "instructions", "order", "runner", "document_action", "inputs",
             "reference_ids", "conversation_reference_ids", "conversation_send", "output_contract", "approval", "publication", "input_processing", "chat_execution",
+            "file_output",
         }:
             raise WorkflowDefinitionError("A catalogue task contains unsupported executable fields.")
         if task.get("type", "instructions") != "instructions":
@@ -237,6 +238,25 @@ def compile_workflow_flow(workflow):
             catalogue[identifier]["input_processing"] = normalize_workflow_input_processing(task["input_processing"])
         if task.get("output_contract") is not None:
             catalogue[identifier]["output_contract"] = normalize_workflow_output_contract(task["output_contract"])
+        if task.get("file_output") is not None:
+            # A file task renders one saved node output; it runs no model, agent or document action.
+            from functions_workflow_deliverables import normalize_workflow_file_output
+
+            catalogue[identifier]["file_output"] = normalize_workflow_file_output(task["file_output"])
+            action = task.get("document_action") or {"type": "none"}
+            if (
+                any(task.get(field) is not None for field in (
+                    "publication", "input_processing", "approval", "conversation_send", "chat_execution",
+                ))
+                or not isinstance(action, dict) or action.get("type", "none") != "none"
+                or runner.get("type", "inherit") != "inherit"
+                or task.get("reference_ids") or task.get("conversation_reference_ids")
+            ):
+                raise WorkflowDefinitionError(
+                    "A file task renders one saved result: no runner, document action, approval, publication or references."
+                )
+        elif "file_output" in task:
+            catalogue[identifier].pop("file_output")
         if task.get("approval") is not None:
             approval = _object(task["approval"], {"required", "message"}, "Task approval")
             _boolean(approval.get("required", False), "Task approval requirement")
@@ -685,6 +705,22 @@ def compile_workflow_flow(workflow):
             "saved_record_report requires at least one node-output records or document_results input, or equivalent Repeat state."
         )
 
+    def check_file_task(file_output, bindings):
+        # The deliverables module reads the export registry, so it loads only for a file task.
+        from functions_workflow_deliverables import WORKFLOW_FILE_INPUT_KINDS, workflow_file_source_kind
+
+        if (
+            len(bindings) != 1 or bindings[0]["source"].get("kind") != "node_output"
+            or bindings[0]["required"] is not True or bindings[0]["expected_kind"] not in WORKFLOW_FILE_INPUT_KINDS
+        ):
+            raise WorkflowDefinitionError(
+                "A file task reads exactly one required node output: records, text or json."
+            )
+        kinds = {contract_kind(contract, selector) for contract, selector in source_contracts(bindings[0]["source"]).values()}
+        if kinds != {bindings[0]["expected_kind"]}:
+            raise WorkflowDefinitionError("A file task's input must be exactly the kind its binding declares.")
+        workflow_file_source_kind(file_output, bindings[0]["expected_kind"])
+
     def check_predicate(predicate, bindings):
         used = {binding["name"]: binding for binding in bindings}
 
@@ -771,6 +807,9 @@ def compile_workflow_flow(workflow):
                 after_possible.update({(node["id"], output) for output in WORKFLOW_BINDABLE_OUTPUTS})
                 if "run_when" not in node:
                     after_definite.update(keys)
+                file_output = catalogue[node["task_id"]].get("file_output")
+                if file_output is not None:
+                    check_file_task(file_output, bindings)
                 publication = catalogue[node["task_id"]].get("publication")
                 if publication is not None:
                     if len(bindings) != 1:

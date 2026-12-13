@@ -1,7 +1,7 @@
 # test_workflow_saved_output_artifacts.py
 """
 Functional tests for immutable, source-authorized workflow saved-output files.
-Version: 0.261.127
+Version: 1.0.210
 Implemented in: 0.261.119
 
 Use real Collect, journal, result stores, shared renderer/uploader, and authorized
@@ -37,6 +37,7 @@ from test_analysis_artifact_publication import (
 from test_workflow_for_each_execution import execute_loop, loop_definition, loop_runtime
 from test_workflow_result_store import FakeBlobService
 from functions_analysis_access import AnalysisResultUnavailable
+from functions_orchestration_artifacts import orchestration_artifact_file_extensions
 from content_screening.contracts import DocumentHeldError
 from functions_temp_files import scratch_file_dir
 from functions_workflow_artifacts import (
@@ -144,7 +145,9 @@ def artifact_services(publication, monkeypatch):
         "_build_generated_chat_artifact_lifecycle_response": lambda *args: {},
         "_generated_artifact_has_lifecycle_contract": lambda metadata: False,
         "_normalize_generated_document_file_name": lambda value: value,
-        "allowed_file": lambda name: name.endswith(".json"),
+        # Upload types are JSON only here; a workflow file checks its registry format's extensions (1.0.210).
+        "allowed_file": lambda name, allowed_extensions=None: name.rsplit(".", 1)[-1] in (allowed_extensions or {"json"}),
+        "orchestration_artifact_file_extensions": orchestration_artifact_file_extensions,
         "get_settings": lambda: settings,
         "TABULAR_EXTENSIONS": {"csv", "json"}, "log_event": lambda *args, **kwargs: None,
         **{name: getattr(artifact_sources, name) for name in (

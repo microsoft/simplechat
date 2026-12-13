@@ -7506,7 +7506,7 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
     ) else completeness_policy(settings, 'workflow')
     if not policy['enabled'] or (envelope.get('execution') or {}).get('status') != 'succeeded':
         return result, envelope
-    if task.get('type') in ('publication', 'plan_replay') or not result.get('reply'):
+    if task.get('type') in ('publication', 'plan_replay') or task.get('file_output') is not None or not result.get('reply'):
         return result, envelope
     original_kind = envelope['authoritative_output']
     expected_kind = (task.get('output_contract') or {}).get('kind')
@@ -12565,6 +12565,29 @@ def _execute_workflow_task_sequence(
             # inputs can block its model calls, never an earlier task's sources.
             source_fence = isolate_request_source_fence()
             try:
+                if task.get('file_output') is not None:
+                    # A file task renders one committed node output; it runs no model (from 1.0.210).
+                    task_stage = 'file_output'
+                    if not structured_definition or durable is None or flow_runner is None:
+                        raise WorkflowResultNotReadyError('A file task requires a version-3 durable workflow.')
+                    file_inputs = flow_runner.resolve(task['inputs'], metadata_only=True)
+                    task_result, consumed_inputs = workflow_unit(
+                        task_unit_key,
+                        lambda: _execute_workflow_file_output(
+                            workflow, task, actor_user_id=actor_user_id,
+                            conversation_id=conversation_id, explicit_inputs=file_inputs['bound_inputs'],
+                        ),
+                        # Completed loops are not yielded on replay, so the display order is not an input.
+                        inputs={'task': {key: value for key, value in task.items() if key != 'order'},
+                                'consumed_inputs': file_inputs['consumed_inputs']},
+                        replay_safe=True,
+                    )
+                    attempt_count = durable.unit(task_unit_key)['attempt']
+                    consumed_inputs = flow_runner._receipts([*consumed_inputs, *flow_runner.control_receipts])
+                    attempt_workflow = {**workflow, 'consumed_inputs': consumed_inputs}
+                    runner_audit = {'requested_mode': 'file_output', 'resolved_type': 'file_output'}
+                    task_error = ''
+                    break
                 if task.get('publication') is not None:
                     task_stage = 'publication'
                     publication_completion = 'completion_policy' in task['publication']
@@ -13245,6 +13268,11 @@ def _execute_workflow_task_sequence(
             )
 
     merged = _merge_workflow_task_execution_results(task_results)
+    if any(isinstance(task.get('file_output'), dict) for task in workflow.get('tasks') or ()):
+        # The deliverables module reads the export registry, so it loads only for a run that makes files.
+        from functions_workflow_deliverables import workflow_deliverable_outcomes
+
+        merged['deliverable_outcomes'] = workflow_deliverable_outcomes(workflow, task_results)
     if flow_runner is not None:
         for task_result in merged.get('task_results') or []:
             producer = (task_result.get('workflow_result') or {}).get('producer') or {}
@@ -13265,6 +13293,92 @@ def _execute_workflow_task_sequence(
                 merged['reply'] = 'Workflow results are retained in the execution history and declared final outputs.'
         durable.set_node(None, workflow['flow']['id'], iteration_path=[], iteration_inputs=[])
     return merged
+
+
+def _workflow_file_refusal_code(exc):
+    """The closed code of a renderer refusal that will repeat on the same input, else None."""
+    from functions_generated_export_contracts import GeneratedFileExportError
+
+    if isinstance(exc, GeneratedFileExportError):
+        return exc.code
+    # The Office codecs load only when an Office file was rendered, so the error class is read then.
+    from functions_office_file_renderers import OfficeRenderError
+
+    if isinstance(exc, OfficeRenderError) and not exc.retryable:
+        return exc.code
+    return None
+
+
+def _execute_workflow_file_output(workflow, task, *, actor_user_id=None, conversation_id=None,
+                                  explicit_inputs=None, materialize=None):
+    """Render a file task's one committed input into a file of the run's conversation (from 1.0.210).
+
+    Returns ``(result, [receipt])``. A renderer refusal or a source that can no longer be read
+    ends the file as not delivered, with its closed reason, and the run goes on: a file that could
+    not be made never halts the work the run already did. Any other error is raised, so the
+    runtime's own retry and halt rules apply.
+    """
+    from functions_generated_file_exports import build_generated_file_artifact_metadata
+    from functions_workflow_artifacts import materialize_workflow_file_output
+    from functions_workflow_deliverables import (
+        OUTCOME_DELIVERED, OUTCOME_NOT_DELIVERED, REASON_RENDER_REFUSED, REASON_SOURCE_UNAVAILABLE,
+        workflow_file_name, workflow_file_request, workflow_file_source_kind,
+    )
+
+    execution = current_workflow_execution()
+    bindings = task.get('inputs') or []
+    if (
+        workflow.get('definition_version') != 3 or execution is None or not conversation_id
+        or not isinstance(explicit_inputs, list) or len(explicit_inputs) != 1 or len(bindings) != 1
+    ):
+        raise WorkflowResultNotReadyError('A file task requires one saved input and the current durable execution.')
+    file_output = task['file_output']
+    receipt = explicit_inputs[0]
+    description = file_output['deliverable']['description']
+    file_name = workflow_file_name(file_output)
+    try:
+        artifact = (materialize or materialize_workflow_file_output)(
+            execution, receipt, workflow_file_request(file_output),
+            source_kind=workflow_file_source_kind(file_output, bindings[0]['expected_kind']),
+            file_name=file_name, actor_user_id=actor_user_id or workflow.get('user_id'),
+            conversation_id=conversation_id, allow_partial=bindings[0].get('allow_partial', False),
+        )
+    except AnalysisResultUnavailable as exc:
+        log_event(
+            '[WORKFLOW_RUNNER] File task source unavailable; the file is not delivered.',
+            extra={'run_id': execution.run_id, 'output_format': file_output['output_format'], 'code': exc.code},
+            level=logging.WARNING,
+        )
+        return {
+            'reply': f'Not delivered: {description}. The file was not created.',
+            'file_output': {'state': OUTCOME_NOT_DELIVERED, 'reason': REASON_SOURCE_UNAVAILABLE},
+        }, [receipt]
+    except ValueError as exc:
+        code = _workflow_file_refusal_code(exc)
+        if code is None:
+            raise
+        log_event(
+            '[WORKFLOW_RUNNER] File task render refused; the file is not delivered.',
+            extra={'run_id': execution.run_id, 'output_format': file_output['output_format'], 'code': code},
+            level=logging.WARNING,
+        )
+        return {
+            'reply': f'Not delivered: {description}. The file was not created.',
+            'file_output': {'state': OUTCOME_NOT_DELIVERED, 'reason': f'{REASON_RENDER_REFUSED}:{code}'},
+        }, [receipt]
+    card = build_generated_file_artifact_metadata(
+        {'file_name': artifact['file_name'], 'output_format': file_output['output_format'],
+         'capability': 'file_export', 'summary': description,
+         **({'row_count': artifact['record_count']} if artifact['source_kind'] == 'records' else {})},
+        {'message': {'id': artifact['artifact_message_id'], 'file_name': artifact['file_name']}},
+        conversation_id,
+    )
+    card.update(suppress_assistant_text=False, source_kind='workflow_saved_output', profile=file_output['profile'])
+    return {
+        'reply': f"Made {artifact['file_name']}: {description}.",
+        'generated_analysis_artifacts': [card],
+        'file_output': {'state': OUTCOME_DELIVERED, 'card': card},
+    }, [receipt]
 
 
 def _execute_workflow_analysis_publication(
@@ -14003,6 +14117,8 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                 'task_results': execution_result.get('task_results') or [],
                 **({'workflow_outputs': execution_result.get('workflow_outputs') or []}
                    if workflow.get('definition_version') == 3 else {}),
+                **({'deliverable_outcomes': execution_result['deliverable_outcomes']}
+                   if 'deliverable_outcomes' in execution_result else {}),
                 'task_error_count': int(execution_result.get('task_error_count') or 0),
                 'url_access': execution_result.get('url_access') or {},
                 'source_review': execution_result.get('source_review') or {},

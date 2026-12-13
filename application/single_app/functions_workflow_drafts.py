@@ -97,7 +97,10 @@ from functions_workflow_handoff_builder import (
     HANDOFF_LOOP_SOURCES,
     HANDOFF_MAX_DOCUMENTS,
     HANDOFF_MAX_LOOP_ITEMS,
+    HANDOFF_MAX_OUTPUTS,
     HANDOFF_MAX_SCOPES,
+    HANDOFF_OUTPUT_FROM_REPORT,
+    HANDOFF_OUTPUT_FROM_REVIEWS,
     HANDOFF_MAX_TAGS,
     HANDOFF_SCOPE_TYPES,
     HANDOFF_SELECTION_ALL,
@@ -111,6 +114,8 @@ from functions_workflow_handoff_builder import (
     handoff_handle_uses,
     handoff_loop_bound,
     handoff_loop_preview,
+    handoff_output_source,
+    handoff_output_task_count,
 )
 from functions_workflow_limits import (
     WorkflowLoopLimitError,
@@ -184,6 +189,10 @@ DRAFT_ERROR_MESSAGES = {
     'handoff_limit_changed': 'The document limit changed since this hand-off was prepared. Ask again.',
     'handoff_loop_limit': 'This hand-off covers more documents than one run allows.',
     'handoff_unavailable': 'Workflows here cannot have the two tasks a hand-off needs.',
+    'handoff_output_invalid': 'This file cannot be made with these options.',
+    'handoff_output_instructions': 'Give a written file its instructions, and a file made from the reviews none.',
+    'handoff_output_limit': 'Workflows here cannot have the tasks these files need.',
+    'handoff_output_profile_unsupported': 'A hand-off cannot make a file with this format and profile.',
     'scope_unavailable': 'This workspace is not available to you.',
     'merge_unavailable': 'File merging is turned off by an administrator. Remove merge from this task.',
     'merge_inputs_required': 'A merge of input documents needs at least two input documents, in merge order.',
@@ -835,6 +844,34 @@ def _handoff_loop_schema():
     }
 
 
+def _handoff_output_schema():
+    # The request fields of a chat render_file step, the deliverable it delivers, and the
+    # instructions for writing its content (from 1.0.210).
+    from functions_generated_export_registry import GENERATED_FILE_EXPORT_REGISTRY
+
+    return {
+        'type': 'array', 'minItems': 1, 'maxItems': HANDOFF_MAX_OUTPUTS,
+        'items': {
+            'type': 'object',
+            'additionalProperties': False,
+            'required': ['deliverable', 'output_format', 'profile'],
+            'properties': {
+                'deliverable': {'type': 'string', 'pattern': '^[A-Za-z][A-Za-z0-9_-]{0,63}$'},
+                'description': _text_schema(300),
+                'output_format': {'enum': [entry.format_id for entry in GENERATED_FILE_EXPORT_REGISTRY]},
+                'profile': {'type': 'string', 'minLength': 1, 'maxLength': 64},
+                'title': _text_schema(200),
+                'sheet_name': _text_schema(31),
+                'columns': {
+                    'type': 'array', 'minItems': 1, 'maxItems': 200, 'uniqueItems': True,
+                    'items': _text_schema(256),
+                },
+                'instructions': _text_schema(BLUEPRINT_TASK_INSTRUCTIONS_MAX_LENGTH),
+            },
+        },
+    }
+
+
 def _build_handoff_blueprint_schema():
     return {
         '$schema': 'https://json-schema.org/draft/2020-12/schema',
@@ -842,9 +879,9 @@ def _build_handoff_blueprint_schema():
         'title': 'Workflow hand-off blueprint',
         'description': (
             'A one-time workflow handed off from chat: a loop over named documents or a workspace '
-            'query, a task that reviews each document and a task that writes the report. Documents, '
-            'workspaces and agents are handles supplied with the request; the blueprint never names '
-            'ids, models, endpoints or URLs.'
+            'query, a task that reviews each document and a task that writes the report, and '
+            'optionally the files the plan declared. Documents, workspaces and agents are handles '
+            'supplied with the request; the blueprint never names ids, models, endpoints or URLs.'
         ),
         'type': 'object',
         'additionalProperties': False,
@@ -866,6 +903,7 @@ def _build_handoff_blueprint_schema():
                     },
                 },
             },
+            'outputs': _handoff_output_schema(),
         },
         '$defs': {
             'handle': copy.deepcopy(WORKFLOW_BLUEPRINT_SCHEMA['$defs']['handle']),
@@ -1866,6 +1904,16 @@ def check_handoff_blueprint(blueprint, *, settings, handle_names=None, loop_limi
         return None, _finalize_errors(errors)
     if get_workflow_max_tasks(settings) < HANDOFF_TASK_COUNT:
         return None, [draft_error('handoff_unavailable', ('tasks',))]
+    errors = _handoff_output_errors(prepared.get('outputs') or [])
+    if errors:
+        return None, _finalize_errors(errors)
+    needed = HANDOFF_TASK_COUNT + handoff_output_task_count(prepared.get('outputs'))
+    if get_workflow_max_tasks(settings) < needed:
+        return None, [draft_error(
+            'handoff_output_limit', ('outputs',),
+            f'These files need {needed} workflow tasks, and workflows here can have '
+            f'{get_workflow_max_tasks(settings)}. Plan fewer files.',
+        )]
     if DOCUMENT_ACTION_TYPE_ANALYZE not in get_enabled_document_action_types(settings=settings):
         return None, [draft_error('handoff_analyze_unavailable', ('loop',))]
     limit = handoff_effective_loop_limit(settings)
@@ -1881,6 +1929,68 @@ def check_handoff_blueprint(blueprint, *, settings, handle_names=None, loop_limi
         if errors:
             return None, _finalize_errors(errors)
     return prepared, []
+
+
+def _handoff_output_errors(outputs):
+    """Typed refusals for outputs a hand-off cannot make, each naming what it accepts (from 1.0.210)."""
+    # Both read the export registry, which loads only for a hand-off with files.
+    from functions_generated_export_registry import GENERATED_FILE_EXPORT_REGISTRY, get_generated_file_export_catalog
+    # The error is caught as the deliverables module raises it.
+    from functions_workflow_deliverables import (
+        WORKFLOW_FILE_DOCUMENT_PROFILES, WorkflowDefinitionError as FileOutputError,
+        normalize_workflow_file_output, workflow_file_source_kind,
+    )
+
+    schemas = {
+        (entry['format_id'], profile['profile']): profile['input_schema']
+        for entry in get_generated_file_export_catalog() for profile in entry['profiles']
+    }
+
+    def makeable(output_format, profile):
+        candidate = {'output_format': output_format, 'profile': profile}
+        source = handoff_output_source(candidate)
+        # A structured value is written by a model task whose output contract has no schema
+        # language for a profile's own input schema, so only an unconstrained one can be written.
+        return (
+            source is not None and profile not in WORKFLOW_FILE_DOCUMENT_PROFILES
+            and (source != HANDOFF_OUTPUT_FROM_REPORT or not schemas.get((output_format, profile)))
+        )
+
+    errors = []
+    for index, output in enumerate(outputs):
+        path = ('outputs', index)
+        if not makeable(output['output_format'], output['profile']):
+            entry = next(item for item in GENERATED_FILE_EXPORT_REGISTRY if item.format_id == output['output_format'])
+            accepted = [profile.profile for profile in entry.profiles if makeable(entry.format_id, profile.profile)]
+            errors.append(draft_error(
+                'handoff_output_profile_unsupported', (*path, 'profile'),
+                f'A hand-off makes a {entry.format_id} file with profile {" or ".join(accepted)}.'
+                if accepted else f'A hand-off cannot make a {entry.format_id} file yet.',
+            ))
+            continue
+        source = handoff_output_source(output)
+        try:
+            file_output = normalize_workflow_file_output({
+                'deliverable': {'id': output['deliverable'], 'description': output.get('description') or 'file'},
+                **{name: output[name] for name in ('output_format', 'profile', 'title', 'sheet_name', 'columns')
+                   if name in output},
+            })
+            workflow_file_source_kind(file_output, source)
+        except FileOutputError as exc:
+            errors.append(draft_error('handoff_output_invalid', path, exc.public_message))
+            continue
+        if source == HANDOFF_OUTPUT_FROM_REVIEWS and 'instructions' in output:
+            errors.append(draft_error(
+                'handoff_output_instructions', (*path, 'instructions'),
+                'This file is made from the reviews themselves, one row per record the review task '
+                'returns. Remove its instructions and say what each record holds in the review task.',
+            ))
+        elif source != HANDOFF_OUTPUT_FROM_REVIEWS and not output.get('instructions'):
+            errors.append(draft_error(
+                'handoff_output_instructions', (*path, 'instructions'),
+                'This file is written by its own task. Give it instructions that say what to write.',
+            ))
+    return errors
 
 
 def _handoff_agent_errors(uses, handles, *, user_id, settings, reader):
