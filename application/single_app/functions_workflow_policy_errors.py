@@ -43,11 +43,6 @@ WORKFLOW_TASK_EXCEPTION_CODE = "workflow_task_exception"
 WORKFLOW_TASK_EXCEPTION_MESSAGE = (
     "The task stopped on an unexpected error before it finished. The run's activity log records it."
 )
-# Runtime-store refusals of the record a task wrote: the same task writes the same record again,
-# so they repeat on the same inputs. Ownership and concurrency conflicts are not here: they pass.
-WORKFLOW_RECORD_CONFLICT_CODES = frozenset({
-    "identity_mismatch", "invalid_identity", "invalid_payload", "payload_too_large",
-})
 _CLOSED_CODE_RE = re.compile(r"[a-z][a-z0-9_]{0,79}")
 _EXCEPTION_TYPE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,79}")
 
@@ -221,13 +216,12 @@ def workflow_policy_failure(error):
 
 
 def _repeats_on_same_inputs(error):
-    """Whether an exception no policy names is one the same task meets again on the same inputs."""
-    from functions_analysis_access import AnalysisResultUnavailable
-    from functions_workflow_runtime_store import WorkflowRuntimeConflict
+    """Whether an exception no policy names says the same task meets it again on the same inputs.
 
-    if isinstance(error, WorkflowRuntimeConflict):
-        return getattr(error, "code", None) in WORKFLOW_RECORD_CONFLICT_CODES
-    return isinstance(error, AnalysisResultUnavailable)
+    The exception's own class states it (``repeats_on_same_inputs``): a runtime-store refusal of
+    the record itself, an unavailable analysis source. Anything else may pass.
+    """
+    return getattr(error, "repeats_on_same_inputs", None) is True
 
 
 def workflow_task_failure(error, *, task_effect, recorded_effect=None):
