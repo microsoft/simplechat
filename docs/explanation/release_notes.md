@@ -14,6 +14,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A new **Waiting on you** notification: always for workflow runs, and for chat turns and plans in personal conversations. It is removed when the wait ends.
     *   The classic interaction frames are still sent, now carrying the wait, so the classic page keeps working. They can go once the classic page reads the new frame.
     *   (Ref: `functions_person_wait.py`, `route_backend_chats.py`, `functions_chat_content_checks.py`, `functions_chat_retry.py`, `functions_workflow_chat_delivery_status.py`, `functions_workflow_runtime.py`, `WorkflowRunCard.tsx`, `WAITING_ON_PERSON_STATE_FIX.md`)
+### **(v1.0.190)**
+
+#### Bug Fixes
+
+*   **A Failed Attempt's Reply Says Retry Only When Retry Is Offered**
+    *   In test run 23, nine first attempts that ended with a gap in what was gathered saved "Retry delivers the answer as it stands." The server then started the next attempt by itself, so the person could not select Retry. The classic chat page, the messages API and a shared conversation showed that text.
+    *   Every failed attempt now saves who acts next: the server continues, the person may act, or nothing to do. The reply's last paragraph is written from it. An attempt the server follows ends with "The next attempt follows on its own." A Retry step is stated only while Retry is offered, and a step taken by asking again only once the turn has ended. If the server then stops, or follows an attempt it had not planned to, the saved reply is written again.
+    *   The classic chat page now hides an attempt a later attempt replaced, by the same rule as the V2 page. Replies saved before this version are left as they are.
+    *   On run 23's saved data, 9 of 21 followed attempts named Retry before and 0 now.
+    *   A chart or diagram the answer does not show no longer ends with "Retry runs the steps that make it again.": since 1.0.189 that failure is left only where running the same plan again does not make the chart.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `chat-orchestration-lineage.js`, `orchestrationController.ts`, `test_orchestration_failed_reply_disposition.py`, `FAILED_ATTEMPT_REPLY_DISPOSITION_FIX.md`)
+
 ### **(v1.0.189)**
 
 #### Bug Fixes
