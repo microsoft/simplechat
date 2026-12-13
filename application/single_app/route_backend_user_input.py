@@ -13,7 +13,9 @@ import uuid
 from flask import Response, jsonify, make_response, request, session, stream_with_context
 
 from action_credential_contracts import ActionCredentialError
-from agent_interaction_contracts import AgentInteractionRequired
+from agent_interaction_contracts import AgentInteractionRequired, QuestionWithheld, find_agent_interaction
+from functions_chat_content_checks import CHECK_METADATA, retract_message_content
+from functions_chat_content_review import record_chat_content_incident
 from functions_appinsights import log_event
 from functions_person_wait_alerts import close_person_wait_alerts
 from functions_interaction_csrf import get_interaction_csrf_token as _csrf_token
@@ -28,6 +30,13 @@ from functions_user_input import (
 )
 from route_backend_action_credentials import _orchestration_continue, finish_chat_turn_wait
 from swagger_wrapper import swagger_route, get_auth_security
+
+
+def _record_question_incident(user_id, item, stamp):
+    """A served question the content check withheld for findings, kept as a chat content incident."""
+    record_chat_content_incident({
+        "conversation_id": item["conversation_id"], "metadata": {CHECK_METADATA: stamp[CHECK_METADATA]},
+    }, user_id)
 
 
 def _input_boundary(function):
@@ -227,6 +236,26 @@ def _chat_continue(item, user_id):
             for frame in finish_chat_turn_wait(item, user_id, "interrupted", error.event):
                 yield serialize_sse(frame)
         except Exception as error:
+            withheld = find_agent_interaction(error, QuestionWithheld)
+            if withheld is not None:
+                # The agent asked again and its question did not pass the reply's content check,
+                # after it was told (from 1.0.195). The turn ends as a removed reply does.
+                saved = _persist_screened_assistant(retract_message_content({
+                    "id": f"input_answer_{state.key_for(descriptor['checkpoint_id'])}",
+                    "conversation_id": item["conversation_id"],
+                    "timestamp": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(),
+                    "agent_name": target.get("name"),
+                    "agent_display_name": target.get("display_name") or target.get("name"),
+                }, withheld.decision.result), user_id, settings=settings)
+                outcome = {
+                    "done": True, "blocked": True, "role": "safety", "full_content": saved["content"],
+                    "message_id": saved["id"], "reload_messages": True,
+                    "conversation_id": safe_request(item)["conversation_id"],
+                }
+                finish_request(user_id, item["id"], item["continuation_claim"], "completed", outcome)
+                finish_chat_turn_wait(item, user_id, "completed")
+                yield serialize_sse(outcome)
+                return
             # A post-resume failure may follow a real effect. Never restart this execution.
             finish_request(user_id, item["id"], item["continuation_claim"], "failed")
             finish_chat_turn_wait(item, user_id, "failed")
@@ -255,7 +284,9 @@ def register_route_backend_user_input(bp):
             raise UserInputError("input_invalid", 400)
         context = authorize_conversation(user_id, conversation_id)
         return jsonify({
-            "requests": pending_requests(user_id, pending_execution_ids(context, conversation_id)),
+            "requests": pending_requests(
+                user_id, pending_execution_ids(context, conversation_id), _record_question_incident,
+            ),
             "csrf_token": _csrf_token(),
         })
 
