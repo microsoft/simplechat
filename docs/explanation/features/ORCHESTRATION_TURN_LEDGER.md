@@ -103,7 +103,8 @@ From 1.0.158 the planner's exchange treats every refusal of its own plan as corr
 A finding is recorded `not_correctable` only for the closed list
 `UNCORRECTABLE_PLAN_REFUSALS` in `functions_orchestration_planner.py`, each entry with its
 reason: the workflow context could not be loaded, the server's document kind records are
-missing, the plan contract version, and a referenced source set the route restores.
+missing, the plan contract version, and a referenced source set the route handles (from
+1.0.193 the route asks the person, offering the files the named turns read).
 
 A loop that resumes from a checkpoint keeps the exchange's state (its calls and the
 identities of what its author was given) in that checkpoint. The checkpoint is the authority
