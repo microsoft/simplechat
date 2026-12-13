@@ -691,7 +691,12 @@ enablement lives in a nested capability record rather than a flag.
   produced artifacts, and answered questions. It helps avoid unnecessary repeated work,
   but does not replace message history or prove that source evidence is available.
   Each earlier run names its turn's source scope by reference (state, origin and counts,
-  never document ids), so the byte budget never cuts a selection.
+  never document ids), so the byte budget never cuts a selection. Since **1.0.200** the
+  ledger has one entry per turn, from its last attempt, with an `outcome` of codes, counts
+  and booleans: how the turn ended, its attempts, whether its answer is kept and passed its
+  check, its files, how many selected sources it read and its typed failure. An earlier
+  answer the resolver names is bound to an answer step with no inputs under either source
+  policy. See [Orchestration Earlier Turn Facts](ORCHESTRATION_EARLIER_TURN_FACTS.md).
 - **The source scope.** Since **1.0.193** every question saves whether it stated its
   sources, cleared them or said nothing. A turn that says nothing reads the chat's latest
   stated sources, admitted again exactly as page-sent sources are, and the planner is told

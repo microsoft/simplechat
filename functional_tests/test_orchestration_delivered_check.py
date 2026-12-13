@@ -681,8 +681,10 @@ def _turn(harness, answer):
     """A turn of the shape both run 21 turns had: read, write the answer, then render it."""
     from azure.core import MatchConditions
 
+    # The test answers the check's calls itself, by the response format each asks for.
+    harness.claim_stand_in = False
     harness.settings.update({
-        "enable_chat_orchestration_completeness_check": True, completeness.CLAIM_CHECK_SETTING: True,
+        "enable_chat_orchestration_completeness_check": True,
         "enable_chat_orchestration_reactive_loop": True,
     })
     harness.turn["content"] = "Summarize the setup sequence. Export the report."

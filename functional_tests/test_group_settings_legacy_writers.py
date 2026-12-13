@@ -291,7 +291,10 @@ def test_a_group_that_keeps_changing_is_skipped_and_logged(env):
     assert env.stored_group("group-1")["retention_policy"] == {"conversation_retention_days": 30,
                                                               "document_retention_days": 90}
     assert env.stored_group("group-2")["retention_policy"] == DEFAULT_POLICY
-    assert any(message.startswith("Error updating group group-1 during force push") for message, _, _ in env.logs)
+    assert any(
+        message == "Error updating group during force push" and (extra or {}).get("group_id") == "group-1"
+        for message, _, extra in env.logs
+    )
 
 
 def test_the_push_keeps_every_other_group_field(env):

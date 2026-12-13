@@ -1,8 +1,9 @@
 # test_v2_workflow_run_card.py
 """
 UI test for the V2 workflow run card, the app-shell run tracker and delivered-message footers.
-Version: 0.261.251
+Version: 1.0.194
 Implemented in: 0.261.251
+A failed task's recovery gate reads as needing the person's decision from: 1.0.194
 
 This test ensures that a saved workflow run a chat-orchestration plan started is shown and settled
 correctly in V2. It mounts the real app shell, chat list and chat page with the real stores and the
@@ -583,12 +584,19 @@ def test_the_card_follows_each_live_state_the_status_route_reports(ui):
     expect(row.get_by_role("button", name=f"Cancel run of {NAME}", exact=True)).to_be_visible()
     expect(row.get_by_role("link", name=f"Open run of {NAME}", exact=True)).to_have_attribute("href", RUN_HREF)
 
-    # Recovery is still running: it names the reason without asking anything of the user.
-    ui.status_rows = [status_row("running", waiting={"reason": "recovery", "action": "open_run", "gate_id": None})]
+    # A failed task's recovery gate waits on the user's decision (from 1.0.194; in run 23 it read
+    # as Running for hours). The card sends them to the run page; it never retries anything itself.
+    ui.status_rows = [status_row("waiting", waiting={
+        "reason": "recovery", "action": "decide", "gate_id": "gate-2", "choices": ["retry", "cancel"],
+    })]
     ui.check_now()
-    expect(row).to_contain_text("Recovering after an interruption.")
-    expect(row.get_by_role("status").first).to_contain_text("Running")
-    expect(row).not_to_contain_text("Needs you")
+    expect(row.get_by_role("status").first).to_contain_text("Needs your decision")
+    expect(row).to_contain_text("A task failed. Review it, then retry the task or cancel the run.")
+    decide = row.get_by_role("link", name=f"Review and decide {NAME}", exact=True)
+    expect(decide).to_have_attribute("href", RUN_HREF)
+    expect(row.get_by_role("button", name=f"Cancel run of {NAME}", exact=True)).to_be_visible()
+    expect(row.get_by_role("button", name=re.compile("^Retry"))).to_have_count(0)
+    expect(row.get_by_role("link", name=f"Open run of {NAME}", exact=True)).to_have_count(0)
 
     ui.status_rows = [status_row("waiting", waiting=APPROVAL, actions={"approve": True})]
     ui.check_now()

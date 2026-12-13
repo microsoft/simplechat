@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_capability.py
 """
 Functional test for the workflow_handoff capability's registry entry, gates and plan rules.
-Version: 1.0.202
+Version: 1.0.208
 Implemented in: 0.261.250
 
 This test ensures that ``workflow_handoff``:

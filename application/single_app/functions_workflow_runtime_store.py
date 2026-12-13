@@ -88,6 +88,8 @@ GATE_ALLOWED_KEYS = frozenset({
     "error", "error_code", "failure_phase", "effect_certainty", "terminal_failure",
     "correlation_reference", "provider_status", "provider_error_type",
     "model_protocol", "request_stage", "missing_capability", "request_outcome",
+    # The failing exception's class name, from 1.0.207 (functions_workflow_policy_errors).
+    "exception_type",
 })
 GATE_KIND_BY_STATE = {
     **{state: "pause" for state in M365_WAITING_STATES},
@@ -116,9 +118,16 @@ NEXT_STATE_BY_DECISION = {
 class WorkflowRuntimeConflict(RuntimeError):
     """A safe, expected conflict caused by stale state, ownership, or input."""
 
+    # Refusals of the record a task wrote: the same task writes the same record again, so they
+    # repeat on the same inputs (from 1.0.207). Ownership and concurrency conflicts pass. Kept on
+    # the class, so code that loads the class alone has it.
+    RECORD_CONFLICT_CODES = frozenset({"identity_mismatch", "invalid_identity", "invalid_payload", "payload_too_large"})
+
     def __init__(self, code, public_message="Workflow runtime changed. Reload and try again."):
         self.code = code
         self.public_message = public_message
+        # Read by the workflow failure facts (functions_workflow_policy_errors), from 1.0.207.
+        self.repeats_on_same_inputs = isinstance(code, str) and code in self.RECORD_CONFLICT_CODES
         super().__init__(public_message)
 
 

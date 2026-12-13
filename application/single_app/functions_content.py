@@ -11,6 +11,12 @@ import pandas
 from bs4 import BeautifulSoup
 
 from functions_debug import debug_print
+import base64
+import time
+import logging
+import os
+import re
+from functions_appinsights import log_event
 from config import *
 import docx
 import fitz
@@ -1321,17 +1327,14 @@ def _describe_image_with_content_understanding(file_path, settings, analyze_imag
         description_text = str(analyze_image(file_path, settings=settings) or '').strip()
     except Exception as image_analyzer_error:
         log_event(
-            f"[EXTRACTION_ENGINE] Content Understanding image analyzer failed for "
-            f"{os.path.basename(file_path)}: {image_analyzer_error}. "
-            "Falling back to Document Intelligence Layout.",
+            "[EXTRACTION_ENGINE] Content Understanding image analyzer failed. Falling back to Document Intelligence Layout.", extra={"error": str(image_analyzer_error)},
             level=logging.WARNING,
         )
         return ''
 
     if not description_text:
         log_event(
-            f"[EXTRACTION_ENGINE] Content Understanding image analyzer returned no description for "
-            f"{os.path.basename(file_path)}; falling back to Document Intelligence Layout.",
+            "[EXTRACTION_ENGINE] Content Understanding image analyzer returned no description; falling back to Document Intelligence Layout.",
             level=logging.WARNING,
         )
     return description_text
@@ -1405,8 +1408,7 @@ def extract_content_with_extraction_engine(
             'Content Understanding returned no content, so Document Intelligence Layout was used'
         )
         log_event(
-            f"[EXTRACTION_ENGINE] Content Understanding returned no content for "
-            f"{os.path.basename(file_path)}; falling back to Document Intelligence Layout.",
+            "[EXTRACTION_ENGINE] Content Understanding returned no content; falling back to Document Intelligence Layout.",
             level=logging.WARNING,
         )
     except Exception as content_understanding_error:
@@ -1417,9 +1419,7 @@ def extract_content_with_extraction_engine(
             'so Document Intelligence Layout was used'
         )
         log_event(
-            f"[EXTRACTION_ENGINE] Content Understanding failed for "
-            f"{os.path.basename(file_path)}: {content_understanding_error}. "
-            "Falling back to Document Intelligence Layout.",
+            "[EXTRACTION_ENGINE] Content Understanding failed. Falling back to Document Intelligence Layout.", extra={"error": str(content_understanding_error)},
             level=logging.WARNING,
         )
 

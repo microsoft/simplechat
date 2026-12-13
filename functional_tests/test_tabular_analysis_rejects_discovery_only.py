@@ -67,7 +67,7 @@ def test_discovery_only_calls_trigger_retry_guardrails():
             'prompt rejects discovery-only completion': 'Discovery-only results do NOT complete the analysis.' in route_content,
             'analysis run filters callable functions': 'included_functions' in route_content,
             'retry path requires analytical tools': 'FunctionChoiceBehavior.Required(' in route_content,
-            'retry logging mentions discovery tools': 'used only discovery tool(s)' in route_content,
+            'retry logging mentions discovery tools': 'used only discovery tools' in route_content,
             'success logging counts successful analytical tools': 'Analysis complete via {len(successful_analytical_invocations)} analytical tool call(s)' in route_content,
         }
 

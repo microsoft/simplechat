@@ -9,6 +9,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import datetime, timezone
+from urllib.parse import urlencode
 
 from azure.core import MatchConditions
 from azure.core.exceptions import AzureError
@@ -16,6 +17,8 @@ from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceExist
 
 from functions_appinsights import log_event
 from functions_m365_workflow_binding import M365_WAITING_STATES
+from functions_person_wait import workflow_person_wait
+from functions_person_wait_alerts import alert_person_wait, close_person_wait_alerts
 from functions_workflow_chat_delivery import (
     CHAT_DELIVERY_KEY, control_summary, delivery_log, finalize_chat_delivery_seed, reconcile_chat_delivery,
     signal_workflow_chat_delivery,
@@ -311,6 +314,40 @@ def _one_time_status(workflow, run, state, run_id, completed_at):
         return None
 
 
+def _sync_person_wait_alert(workflow, run_id, existing, body, control):
+    """One alert when a run starts waiting on the person; removed when that wait ends (from 1.0.194).
+
+    Keyed by the run and its gate, so projecting the same wait again raises nothing new. Covers
+    approvals, output reviews, pauses, sign-ins and the decision after a failed task. Never raises.
+    """
+    try:
+        user_id = body.get("user_id")
+        waiting = workflow_person_wait(control["state"], run_id=run_id, gate=control.get("gate"))
+        prior_gate = ((existing.get("runtime") or {}).get("gate") or {}) if isinstance(existing.get("runtime"), dict) else {}
+        prior_waiting = existing.get("status") in WAITING_STATES
+        prior_gate_id = prior_gate.get("id") if prior_waiting else None
+        current_gate_id = waiting.get("request_id") if waiting else None
+        if prior_gate_id and prior_gate_id != current_gate_id:
+            close_person_wait_alerts(subject_type="workflow_run", subject_id=run_id, request_id=prior_gate_id)
+        elif prior_waiting and waiting is None:
+            close_person_wait_alerts(subject_type="workflow_run", subject_id=run_id)
+        if waiting is not None and current_gate_id and current_gate_id != prior_gate_id and user_id:
+            # The run on the Workflow activity page, as the other workflow notices link it.
+            query = {"workflowId": workflow.get("id") or "", "runId": run_id,
+                     "scope": "group" if workflow.get("group_id") else "personal"}
+            if workflow.get("group_id"):
+                query["groupId"] = workflow["group_id"]
+            alert_person_wait(
+                user_id, waiting, subject_name=workflow.get("name") or "",
+                link_url=f"/workflow-activity?{urlencode(query)}",
+            )
+    except Exception as exc:
+        log_event(
+            "[WORKFLOW_RUNTIME] The waiting alert was not updated.",
+            extra={"error_type": type(exc).__name__}, level=logging.WARNING,
+        )
+
+
 def _project_runtime_run(services, workflow, run_id, control, *, result=None, attempt=0):
     latest = workflow_runtime_store(workflow, run_id).read()
     if latest["version"] > control["version"]:
@@ -357,6 +394,7 @@ def _project_runtime_run(services, workflow, run_id, control, *, result=None, at
         raise
     if delivery_ready:
         signal_workflow_chat_delivery(body.get("user_id"), run_id)
+    _sync_person_wait_alert(workflow, run_id, existing, body, control)
     for _attempt in range(5):
         current = services["definitions"].read_item(item=workflow["id"], partition_key=services["partition"])
         if current.get("deleting"):

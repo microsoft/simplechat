@@ -2,8 +2,8 @@
 # test_orchestration_calculation_bounds_and_handoff_admission.py
 """
 Functional test for calculation resource bounds and hand-off admission.
-Version: 1.0.202
-Implemented in: 1.0.202
+Version: 1.0.208
+Implemented in: 1.0.208
 
 This test ensures that:
 
@@ -38,7 +38,7 @@ from test_orchestration_harness_routes import modules  # noqa: E402,F401
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
-MINIMUM_VERSION = "1.0.202"
+MINIMUM_VERSION = "1.0.208"
 SETTINGS = {"chat_orchestration_max_steps": 8}
 
 

@@ -697,7 +697,7 @@ class PlanRevision:
                 ids_that_are_not_deliverables=unknown, deliverables_of_the_approved_plan=sorted(before),
             )
         final = self.finish(plan)
-        # A revision keeps the approved plan's delivery (from 1.0.202): a chat attempt that
+        # A revision keeps the approved plan's delivery (from 1.0.208): a chat attempt that
         # failed cannot turn itself into work that runs later or without the person, which is
         # what admits a hand-off.
         approved_delivery = ((self.approved or {}).get('intent') or {}).get('delivery', PLAN_DELIVERY_NOW)

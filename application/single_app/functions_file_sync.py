@@ -4050,7 +4050,7 @@ def _apply_sync_tags_to_existing_document(
         return True
     except Exception as error:
         log_event(
-            f"[FILE_SYNC] Unable to apply sync tags to existing document {document_id}: {error}",
+            "[FILE_SYNC] Unable to apply sync tags to existing document", extra={"document_id": document_id, "error": str(error)},
             level=logging.WARNING,
             exceptionTraceback=True,
         )
@@ -4390,7 +4390,7 @@ def check_due_file_sync_sources_once() -> List[Dict[str, Any]]:
         try:
             runs.append(queue_file_sync_source_run(source, triggered_by=None, trigger="scheduled"))
         except Exception as error:
-            log_event(f"[FILE_SYNC] Error queueing scheduled sync for {source.get('id')}: {error}", level=logging.ERROR, exceptionTraceback=True)
+            log_event("[FILE_SYNC] Error queueing scheduled sync", extra={"source_id": source.get('id'), "error": str(error)}, level=logging.ERROR, exceptionTraceback=True)
     return runs
 
 

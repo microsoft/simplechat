@@ -9,6 +9,7 @@ starting points inside the agent builder UI.
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -318,7 +319,7 @@ def get_agent_template(template_id: str) -> Optional[Dict[str, Any]]:
     except exceptions.CosmosResourceNotFoundError:
         return None
     except Exception as exc:
-        current_app.logger.error("Failed to fetch agent template %s: %s", template_id, exc)
+        log_event("Failed to fetch agent template", extra={"template_id": template_id, "error": str(exc)}, level=logging.ERROR)
         return None
 
 
@@ -439,7 +440,7 @@ def update_agent_template(template_id: str, updates: Dict[str, Any]) -> Optional
     try:
         cosmos_agent_templates_container.upsert_item(template)
     except Exception as exc:
-        current_app.logger.error("Failed to update agent template %s: %s", template_id, exc)
+        log_event("Failed to update agent template", extra={"template_id": template_id, "error": str(exc)}, level=logging.ERROR)
         raise
 
     return _sanitize_template(template, include_internal=True)
@@ -460,7 +461,7 @@ def approve_agent_template(template_id: str, approver_info: Dict[str, Any], note
     try:
         cosmos_agent_templates_container.upsert_item(doc)
     except Exception as exc:
-        current_app.logger.error("Failed to approve agent template %s: %s", template_id, exc)
+        log_event("Failed to approve agent template", extra={"template_id": template_id, "error": str(exc)}, level=logging.ERROR)
         raise
 
     log_event(
@@ -512,7 +513,7 @@ def reject_agent_template(template_id: str, approver_info: Dict[str, Any], reaso
     try:
         cosmos_agent_templates_container.upsert_item(doc)
     except Exception as exc:
-        current_app.logger.error("Failed to reject agent template %s: %s", template_id, exc)
+        log_event("Failed to reject agent template", extra={"template_id": template_id, "error": str(exc)}, level=logging.ERROR)
         raise
 
     log_event(
@@ -593,5 +594,5 @@ def delete_agent_template(template_id: str, actor_info: Optional[Dict[str, Any]]
     except exceptions.CosmosResourceNotFoundError:
         return False
     except Exception as exc:
-        current_app.logger.error("Failed to delete agent template %s: %s", template_id, exc)
+        log_event("Failed to delete agent template", extra={"template_id": template_id, "error": str(exc)}, level=logging.ERROR)
         raise

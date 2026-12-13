@@ -2,7 +2,7 @@
 # test_orchestration_run21_plan_refusals_returned.py
 """
 Functional test for returning every refusal of the planner's own plan to the planner.
-Version: 1.0.202
+Version: 1.0.208
 Implemented in: 1.0.158
 Earlier-run source scope by reference in: 1.0.193
 
@@ -479,7 +479,7 @@ def test_a_name_the_request_does_not_offer_is_told_with_the_names_it_does(module
 
 def test_a_plan_over_a_budget_is_told_to_hand_off_only_when_hand_off_is_offered(modules):
     planner, schema = modules.planner, modules.schema
-    # The plan-wide step budget is the one budget that names hand-off (from 1.0.202 the
+    # The plan-wide step budget is the one budget that names hand-off (from 1.0.208 the
     # calculation document rule is gone).
     error = schema.PlanValidationError(
         'The complete plan exceeds the available step budget.',

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_planner.py
 """
 Functional test for the chat orchestration workflow hand-off planner guidance.
-Version: 1.0.202
+Version: 1.0.208
 Implemented in: 0.261.250
 
 This test ensures that the planner offers ``workflow_handoff`` only when every hand-off gate
@@ -136,7 +136,7 @@ def _handoff_step(loop, tasks=None, **fields):
     }
 
 
-# A hand-off plan states that its work is for later or unattended (from 1.0.202 hand-off is admitted
+# A hand-off plan states that its work is for later or unattended (from 1.0.208 hand-off is admitted
 # only on a typed fact: test_orchestration_calculation_bounds_and_handoff_admission.py).
 HANDOFF_INTENT = {"summary": "Review every contract.", "delivery": "later_or_unattended"}
 
@@ -504,7 +504,7 @@ def test_a_budget_overflow_is_repaired_once_when_hand_off_is_offered(plan_with):
         f"The step repair must name hand-off: {step_repair!r}",
     )
     _same(_step_capabilities(_document(steps)), ["compose"], "the repaired plan")
-    # From 1.0.202 a step over its own document limit is refused with its measure whether or not
+    # From 1.0.208 a step over its own document limit is refused with its measure whether or not
     # hand-off is offered, and never names hand-off: more steps of the plan can share the documents.
     _same(_codes(documents), [("source_binding_invalid", "document_limit_exceeded")], "the document overflow errors")
     _require("documents_the_step_may_name" in document_repair, f"The document repair: {document_repair!r}")

@@ -22,6 +22,8 @@ from app_settings_store import (
 )
 from model_catalog_runtime import configure_catalog_provider
 from model_catalog_updates import CatalogUpdates
+import base64
+from azure.cosmos import exceptions
 from config import *
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from bs4 import BeautifulSoup
@@ -152,6 +154,100 @@ from support_menu_config import (
     has_visible_support_latest_features,
     normalize_support_latest_features_visibility,
 )
+
+# Names other modules take through `from functions_settings import *`. Keep this list exact:
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "AGENTS_PAGE_PROMOTED_POPULAR_TAG_LABEL_DEFAULT",
+    "CHAT_COMPLETION_AUDIO_SOUND_IDS",
+    "CONTENT_UNDERSTANDING_API_VERSION_DEFAULT",
+    "CONTENT_UNDERSTANDING_DOCUMENT_ANALYZER_DEFAULT",
+    "CONTENT_UNDERSTANDING_IMAGE_ANALYZER_DEFAULT",
+    "DOCUMENT_INTELLIGENCE_MANUAL_EXTRACTION_MODES",
+    "EMBEDDING_CHARS_PER_TOKEN",
+    "EMBEDDING_CHUNK_UTILIZATION",
+    "EMBEDDING_CONTEXT_FALLBACK_TOKENS",
+    "EXTRACTION_ENGINE_CONTENT_UNDERSTANDING",
+    "EXTRACTION_ENGINE_DOCUMENT_INTELLIGENCE",
+    "FONT_SIZE_PREFERENCES",
+    "WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT",
+    "add_search_to_history",
+    "build_migrated_model_endpoints_from_legacy",
+    "clear_user_search_history",
+    "coerce_multi_model_endpoint_enablement",
+    "configure_application_cache",
+    "configure_model_catalog_runtime",
+    "enabled_required",
+    "get_application_update_status",
+    "get_chunk_size_cap",
+    "get_chunk_size_caps_by_key",
+    "get_chunk_size_config",
+    "get_chunk_size_defaults",
+    "get_document_intelligence_auto_sample_pages",
+    "get_effective_document_intelligence_pdf_image_extraction_mode",
+    "get_embedding_safe_chunk_characters",
+    "get_embedding_safe_chunk_words",
+    "get_model_endpoint_default_custom_authority",
+    "get_model_endpoint_management_cloud_for_environment",
+    "get_rate_limit_message",
+    "get_settings",
+    "get_user_search_history",
+    "get_user_settings",
+    "has_chat_file_upload_app_role",
+    "invalidate_user_settings_caches",
+    "is_admin_review_assistant_enabled",
+    "is_chat_file_upload_enabled_for_user",
+    "is_content_understanding_supported_environment",
+    "is_enhanced_extraction_enabled",
+    "is_group_workflows_enabled_for_group",
+    "is_group_workspace_file_download_enabled",
+    "is_mixed_source_chat_search_enabled",
+    "is_mixed_source_conversation_continuity_enabled",
+    "is_mixed_source_relevance_candidates_enabled",
+    "is_personal_workspace_file_download_enabled",
+    "is_public_workspace_file_download_enabled",
+    "is_tabular_processing_enabled",
+    "is_user_workflows_enabled_for_user",
+    "is_workflow_assistant_enabled_for_user",
+    "merge_model_endpoint_payload",
+    "merge_model_endpoints_with_existing",
+    "normalize_agents_page_promoted_popular_agents",
+    "normalize_agents_page_promoted_popular_order",
+    "normalize_agents_page_promoted_popular_tag_label",
+    "normalize_content_understanding_analyzer_id",
+    "normalize_content_understanding_api_version",
+    "normalize_content_understanding_authentication_type",
+    "normalize_content_understanding_endpoint",
+    "normalize_document_intelligence_auto_sample_pages",
+    "normalize_document_intelligence_manual_extraction_mode",
+    "normalize_document_intelligence_pdf_image_extraction_mode",
+    "normalize_file_download_allowed_group_ids",
+    "normalize_file_download_allowed_public_workspace_ids",
+    "normalize_file_sync_allowed_group_ids",
+    "normalize_file_sync_allowed_public_workspace_ids",
+    "normalize_key_vault_reminder_settings",
+    "normalize_model_endpoint_identity_header_settings",
+    "normalize_model_endpoints",
+    "normalize_model_response_length",
+    "normalize_model_response_length_from_model",
+    "normalize_office_embedded_image_max_per_document",
+    "normalize_office_embedded_image_min_pixels",
+    "normalize_public_workspace_display_name",
+    "read_user_settings_snapshot",
+    "redact_admin_settings_secrets_for_form",
+    "resolve_admin_settings_secret_value",
+    "resolve_default_model_selection",
+    "resolve_model_endpoint_foundry_scope",
+    "sanitize_model_endpoints_for_frontend",
+    "sanitize_settings_for_logging",
+    "sanitize_settings_for_user",
+    "save_model_catalog_change",
+    "update_settings",
+    "update_user_settings",
+    "validate_model_endpoint_ca_choices",
+]
 
 
 USER_SETTINGS_REQUEST_CACHE_ATTR = "simplechat_user_settings_request_cache"
@@ -386,6 +482,11 @@ RETIRED_SETTING_KEYS = (
     # mixed-source Chat and Search all resolve their manifests for real now. Same one-time
     # fingerprint change as above.
     "enable_mixed_source_manifest",
+    # The answer check is made claim by claim, for chat and saved workflows (from 1.0.201).
+    # The check made on the whole answer, which the switch's off position chose, was removed
+    # with the word lists it read a requirement's wording with. Same one-time fingerprint
+    # change as above.
+    "enable_chat_orchestration_claim_check",
 )
 
 
@@ -1869,12 +1970,6 @@ def get_settings(use_cosmos=False, include_source=False):
         # is held for its plan that does (from 0.261.555; the planner decides from 1.0.145).
         # On from 1.0.4 by the project owner's decision. Needs the two settings above.
         'enable_chat_orchestration_gather_again': True,
-        # The answer check asks about each claim of the answer in turn (loop proposal,
-        # section 6.3), corrections act on its findings (6.4) and the answer step writes from
-        # its inputs in as many calls as they need (6.5). On from 1.0.8 by the project owner's
-        # decision; no test run had measured it. A deployment that saved this setting off
-        # keeps it off.
-        'enable_chat_orchestration_claim_check': True,
         # Keeps one record per message of what was done to answer it
         # (calls, findings, attempts, step outcomes) as codes and counts, with the
         # conversation's own run records.

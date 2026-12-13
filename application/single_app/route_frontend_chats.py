@@ -7,6 +7,12 @@ from content_screening.access import (
     build_available_document_response,
 )
 from content_screening.contracts import ScreeningError
+import mimetypes
+import tempfile
+import base64
+import json
+import os
+import time
 from config import *
 import fitz
 import random
@@ -1254,8 +1260,8 @@ def register_route_frontend_chats(bp):
                 return jsonify(error_payload), http_status
             except Exception as workspace_error:
                 log_event(
-                    f"[CHAT_UPLOAD] Failed to queue workspace document for {filename}: {workspace_error}",
-                    {
+                    "[CHAT_UPLOAD] Failed to queue workspace document",
+                    {"error": str(workspace_error),
                         'conversation_id': response_conversation_id,
                         'source_conversation_id': conversation_id,
                         'filename': filename,
@@ -1367,8 +1373,8 @@ def register_route_frontend_chats(bp):
                             )
                     except Exception as mirror_error:
                         log_event(
-                            f"[CHAT_UPLOAD] Failed to mirror workspace upload into collaboration {response_conversation_id}: {mirror_error}",
-                            {
+                            "[CHAT_UPLOAD] Failed to mirror workspace upload into collaboration",
+                            {"error": str(mirror_error),
                                 'conversation_id': response_conversation_id,
                                 'source_conversation_id': conversation_id,
                                 'file_message_id': file_message_id,
@@ -1594,10 +1600,10 @@ def register_route_frontend_chats(bp):
                             }
                             with open(temp_file_path, "rb") as blob_f:
                                 blob_client.upload_blob(blob_f, overwrite=True, metadata=metadata)
-                            log_event(f"Uploaded chat tabular file to blob storage: {blob_path}")
+                            log_event("Uploaded chat tabular file to blob storage")
                     except Exception as blob_err:
                         log_event(
-                            f"Warning: Failed to upload chat tabular file to blob storage: {blob_err}",
+                            "Warning: Failed to upload chat tabular file to blob storage", extra={"error": str(blob_err)},
                             level=logging.WARNING
                         )
                 else:

@@ -202,13 +202,13 @@ def log_custom_model_endpoint_failure(
             context["cause_type"] = type(exception.__cause__).__name__
     try:
         log_event(
-            f"[CUSTOM_MODEL_ENDPOINT] {summary} (correlation_id={correlation_id})",
-            extra=context, level=logging.ERROR,
+            "[CUSTOM_MODEL_ENDPOINT] Custom model endpoint failure",
+            extra={**(context or {}), "reason": summary}, level=logging.ERROR,
         )
     except (RuntimeError, OSError, ValueError, TypeError) as logging_error:
         logging.getLogger(__name__).error(
             "[CUSTOM_MODEL_ENDPOINT] Telemetry logging failed; reference %s; logger error type %s",
-            correlation_id, type(logging_error).__name__, extra=context,
+            correlation_id, type(logging_error).__name__,
         )
     return correlation_id
 

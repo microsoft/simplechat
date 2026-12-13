@@ -152,7 +152,7 @@ class SimpleChatPlugin(BasePlugin):
             }
         except Exception as exc:
             log_event(
-                f"[SIMPLE_CHAT_PLUGIN] {operation_name} failed: {exc}",
+                "[SIMPLE_CHAT_PLUGIN] Operation failed", extra={"operation": operation_name, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )

@@ -1,6 +1,8 @@
 // test_v2_workflow_run_status.mjs
-// Version: 0.261.309
+// Version: 1.0.194
 // Implemented in: 0.261.251
+// A failed task's recovery gate is a decision ("Needs your decision", Review and decide), and every
+// waiting row carries its wait's choices, from: 1.0.194
 // Executes the V2 client's reading of 6b-1's chat-started workflow run status route
 // (GET /api/v2/orchestration/workflow-runs/status): the response envelope, the rows dropped for ids
 // that can't be used, the rows that fail closed to "Status unavailable" for any value outside the
@@ -33,6 +35,7 @@ globalThis.fetch = refuseNetwork;
 const { ApiError } = await import('../application/v2_ui/src/lib/apiClient.ts');
 const {
     WORKFLOW_DELIVERY_MESSAGE_PREFIX,
+    WORKFLOW_NEEDS_DECISION_LABEL,
     WORKFLOW_DELIVERY_REASONS,
     WORKFLOW_DELIVERY_ROW_STATUSES,
     WORKFLOW_FAILURE_CODES,
@@ -71,9 +74,11 @@ const {
 } = await import('../application/v2_ui/src/lib/workflowRunStatus.ts');
 
 const APPROVAL = { reason: 'approval', action: 'approve', gate_id: 'gate-1' };
-const RECOVERY = { reason: 'recovery', action: 'open_run', gate_id: null };
+const RECOVERY = { reason: 'recovery', action: 'decide', gate_id: 'gate-2', choices: ['retry', 'cancel'] };
 const RECONNECT = { reason: 'microsoft_365_reconnect', action: 'reconnect', gate_id: null };
-const NO_CONTROLS = { cancel: false, retry: false, retryTurnedOff: false, approve: false, reconnect: false, openRun: true };
+const NO_CONTROLS = {
+    cancel: false, retry: false, retryTurnedOff: false, approve: false, reconnect: false, decide: false, openRun: true,
+};
 
 function parseRuns(rows) {
     return parseWorkflowRunStatusResponse(statusResponse(rows)).runs;
@@ -420,7 +425,8 @@ test('a good row keeps exactly the route projection, and nothing else it was sen
         started_at: at(5),
         completed_at: null,
         elapsed_seconds: 95,
-        waiting: { reason: 'approval', action: 'approve', gate_id: 'gate-1' },
+        // A row from before 1.0.194 sends no choices and offers none.
+        waiting: { reason: 'approval', action: 'approve', gate_id: 'gate-1', choices: [] },
         delivery: { status: 'pending', generation: null, message_id: null, delivered_at: null, reason: null },
         error: null,
         error_code: null,
@@ -562,16 +568,26 @@ test('an unavailable row is never in flight and offers only Open run', () => {
 
 // ----- The states 6b-1 calls out -----
 
-test('a recovering run reads as running, with its reason, and never as needing you', () => {
-    const row = parseRow(statusRow('run-1', { waiting: RECOVERY }));
+test('a failed task waiting on recovery needs your decision, made on the run page', () => {
+    // Run 23 (TRIB-10): the run waited on this gate for hours while its card said Running.
+    const row = parseRow(waitingRow('run-1', RECOVERY));
     assert.equal(row.kind, 'status');
-    assert.equal(row.status, 'running');
-    assert.equal(row.phase, 'running');
+    assert.equal(row.status, 'waiting');
+    assert.equal(row.phase, 'needs_you');
     assert.deepEqual(row.waiting, RECOVERY);
-    assert.equal(workflowRunStatusLabel(row), 'Running');
-    assert.equal(workflowWaitingText(row.waiting.reason), 'Recovering after an interruption.');
+    assert.equal(workflowRunStatusLabel(row), WORKFLOW_NEEDS_DECISION_LABEL);
+    assert.equal(WORKFLOW_NEEDS_DECISION_LABEL, 'Needs your decision');
+    assert.equal(workflowWaitingText(row.waiting.reason), 'A task failed. Review it, then retry the task or cancel the run.');
     assert.equal(isWorkflowRunActive(row), true);
-    assert.deepEqual(workflowRunRowControls(row, true), { ...NO_CONTROLS, cancel: true });
+    // Review and decide plus the existing Cancel run; the decision itself is never made on the card.
+    assert.deepEqual(workflowRunRowControls(row, true), { ...NO_CONTROLS, cancel: true, decide: true });
+    // A running row that carries the gate (an older server) offers no decision.
+    const running = parseRow(statusRow('run-1', { waiting: RECOVERY }));
+    assert.equal(workflowRunStatusLabel(running), 'Running');
+    assert.deepEqual(workflowRunRowControls(running, true), { ...NO_CONTROLS, cancel: true });
+    // Choices outside text are refused like any other malformed wait.
+    const malformed = parseRow(waitingRow('run-1', { ...RECOVERY, choices: [1] }));
+    assert.equal(workflowRunStatusLabel(malformed), WORKFLOW_RUN_STATUS_UNAVAILABLE);
 });
 
 test('a skipped run reads as failed with its own code, and is never offered Retry', () => {
@@ -752,7 +768,7 @@ test('every status, waiting reason, retry block and card sentence reads as fixed
         microsoft_365_reconnect: 'Reconnect Microsoft 365 to continue.',
         microsoft_365_approval: 'Waiting for a Microsoft 365 approval.',
         output_review: 'Waiting for you to review its output.',
-        recovery: 'Recovering after an interruption.',
+        recovery: 'A task failed. Review it, then retry the task or cancel the run.',
         deadline_exceeded: 'Paused. Open the run to continue.',
         paused: 'Paused. Open the run to continue.',
     });
