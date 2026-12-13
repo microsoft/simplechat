@@ -115,19 +115,19 @@ NEXT_STATE_BY_DECISION = {
 }
 
 
-# Refusals of the record a task wrote: the same task writes the same record again, so they
-# repeat on the same inputs (from 1.0.197). Ownership and concurrency conflicts pass.
-RECORD_CONFLICT_CODES = frozenset({"identity_mismatch", "invalid_identity", "invalid_payload", "payload_too_large"})
-
-
 class WorkflowRuntimeConflict(RuntimeError):
     """A safe, expected conflict caused by stale state, ownership, or input."""
+
+    # Refusals of the record a task wrote: the same task writes the same record again, so they
+    # repeat on the same inputs (from 1.0.197). Ownership and concurrency conflicts pass. Kept on
+    # the class, so code that loads the class alone has it.
+    RECORD_CONFLICT_CODES = frozenset({"identity_mismatch", "invalid_identity", "invalid_payload", "payload_too_large"})
 
     def __init__(self, code, public_message="Workflow runtime changed. Reload and try again."):
         self.code = code
         self.public_message = public_message
         # Read by the workflow failure facts (functions_workflow_policy_errors), from 1.0.197.
-        self.repeats_on_same_inputs = code in RECORD_CONFLICT_CODES
+        self.repeats_on_same_inputs = isinstance(code, str) and code in self.RECORD_CONFLICT_CODES
         super().__init__(public_message)
 
 
