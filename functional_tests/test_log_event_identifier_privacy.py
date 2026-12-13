@@ -16,6 +16,7 @@ import hashlib
 import logging
 import re
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -201,6 +202,33 @@ def test_records_built_by_log_event_pass_the_filter_unchanged():
         record.sc_message = f"[debug] {USER_ID}"
         assert scrub.filter(record) is True
         assert record.msg == message and record.sc_message == f"[debug] {USER_ID}"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Contact someone.example@example.com.", "Contact [email]."),
+    ("a@b.co and c.d@e.f.gh", "[email] and [email]"),
+    ("mail: first.last+tag@sub.example.org;", "mail: [email];"),
+    ("x@host.com-x", "[email]-x"),
+    ("@example.com", "@example.com"),
+    ("user@localhost", "user@localhost"),
+    ("a@b..com", "a@b..com"),
+])
+def test_email_addresses_are_found_from_their_at_sign(text, expected):
+    assert telemetry.scrub_identifiers(text) == expected
+
+
+@pytest.mark.parametrize("payload", [
+    "%" * 200000,
+    "%" * 100000 + "@" + "a" * 100000,
+    "a@" * 100000,
+    "x@." + "ab." * 100000 + "1",
+    "x@" + "a." * 100000,
+], ids=["percent-run", "long-domain", "many-at-signs", "empty-label", "many-labels"])
+def test_email_scrub_stays_linear_on_crafted_text(payload):
+    """CodeQL py/polynomial-redos: a pattern that starts with the local part is quadratic."""
+    started = time.perf_counter()
+    telemetry.scrub_identifiers(payload)
+    assert time.perf_counter() - started < 1.0
 
 
 if __name__ == "__main__":

@@ -43,6 +43,7 @@ Plugin, action, operation, agent, workflow, template and file names are treated 
 ### Logger changes (`functions_appinsights.py`)
 
 - `identifier_hash()` and `scrub_identifiers()`: the hash every `_hash` field uses, and the GUID and email replacement.
+- Email addresses are found from their `@`: the domain is one character class and the local part is read backwards by hand, so the scrub is linear on any input. A pattern that starts with the local part is quadratic on a long run of local-part characters with no `@` (CodeQL `py/polynomial-redos` on the first PR analysis). Over 300,000 random inputs it matches exactly what that pattern matched.
 - `_diagnostic_hashes()`: every `extra` key matching `*_id` with a string value of 1 to 128 characters now also leaves as `sc_<key>_hash`. Credential-named keys are never hashed. The request's own user and conversation still win over a caller's value.
 - `_build_logger_extra(..., scrub=True)`: applies `scrub_identifiers` to `sc_message` and to kept-text values. Only `_emit_appinsights_debug_trace` passes `scrub=False`.
 - Kept-text keys that hold a service's own correlation reference (`correlation_id`, `diagnostic_run_id`, `http_attempt_id`, `job_id`, `provider_request_id`) keep their GUIDs, so a support ticket can quote them. Emails in them are still replaced. `correlation_id` was added to the kept-text keys so the custom model endpoint reference shown to users stays readable.
@@ -106,6 +107,7 @@ traces
 ### Tests
 
 - `test_log_event_identifier_privacy.py`: a GUID and an email in a message, a kept-text value and exception text leave as tokens; every `*_id` key leaves as its full hash; the request identity wins; service references keep their GUIDs; debug traces keep their values; a direct logger call is scrubbed by the export handler filter; records `log_event` built pass the filter unchanged.
+- `test_log_event_identifier_privacy.py` also checks email edge cases (trailing full stop, a hyphen after the last label, no dot, an empty label) and that five crafted 200,000-character inputs each scrub in under a second.
 - `test_log_event_fixed_messages.py`: scans every module under `application/single_app`. A non-debug `log_event` message must be a literal, a constant name, or an f-string made only of constant names; no module may add a direct logger call; no direct logger call may pass `extra=`. Built messages and direct calls that predate the rule are held per module.
 - Each converted module imports and resolves `log_event` and `logging` in the test environment.
 - Full local functional run, one process per file: every failure was rerun alone. The files that still fail need the V2 UI packages (`npm ci` in `application/v2_ui`), the `redis_entraid` module, or are `test_appinsights_streaming_context.py`, which loads no application module (Flask and OpenTelemetry only). None touches the changed code.

@@ -87,7 +87,13 @@ LOG_CONTROL_CHAR_RE = re.compile(r"[\r\n\t]+")
 IDENTIFIER_GUID_RE = re.compile(
     r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])"
 )
-IDENTIFIER_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+# An email is found from its "@": the domain run is one character class, the local part is
+# read backwards by hand, and the runs of separate addresses never overlap, so scanning stays
+# linear on any input (a pattern that starts with the local part is quadratic on long runs).
+IDENTIFIER_EMAIL_DOMAIN_RE = re.compile(r"@[A-Za-z0-9.-]+")
+IDENTIFIER_EMAIL_LOCAL_CHARACTERS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._%+-"
+)
 IDENTIFIER_TOKEN_PREFIX = "id:"
 IDENTIFIER_TOKEN_LENGTH = 12
 REDACTED_EMAIL_VALUE = "[email]"
@@ -305,10 +311,51 @@ def _identifier_token(match) -> str:
     return f"{IDENTIFIER_TOKEN_PREFIX}{identifier_hash(match.group(0))[:IDENTIFIER_TOKEN_LENGTH]}"
 
 
+def _email_domain_length(run: str) -> int:
+    """The length of the address's domain at the start of ``run``, or 0 when it is not one.
+
+    A domain is dot-separated labels of letters, digits and hyphens that ends in a label of
+    two or more letters. Text after that last label (a sentence's full stop) is not part of it.
+    """
+    labels = run.split(".")
+    # Every label before the last must be non-empty, so the last label is at most one past
+    # the first empty one; the end offset of each label is summed once.
+    first_empty = next((index for index, label in enumerate(labels) if not label), len(labels))
+    ends = []
+    offset = -1
+    for label in labels[:first_empty + 1]:
+        offset += len(label) + 1
+        ends.append(offset)
+    for index in range(min(first_empty, len(labels) - 1), 0, -1):
+        last = labels[index]
+        letters = len(last) - len(last.lstrip("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+        if letters >= 2:
+            return ends[index - 1] + 1 + letters
+    return 0
+
+
+def _scrub_emails(text: str) -> str:
+    if "@" not in text:
+        return text
+    pieces = []
+    written = 0
+    for match in IDENTIFIER_EMAIL_DOMAIN_RE.finditer(text):
+        domain_length = _email_domain_length(match.group(0)[1:])
+        start = match.start()
+        while start > written and text[start - 1] in IDENTIFIER_EMAIL_LOCAL_CHARACTERS:
+            start -= 1
+        if not domain_length or start == match.start():
+            continue
+        pieces.append(text[written:start])
+        pieces.append(REDACTED_EMAIL_VALUE)
+        written = match.start() + 1 + domain_length
+    pieces.append(text[written:])
+    return "".join(pieces)
+
+
 def scrub_identifiers(text: Any, *, keep_guids: bool = False) -> str:
     """Replace GUIDs with their hash token and email addresses with ``[email]``."""
-    text = str(text)
-    text = IDENTIFIER_EMAIL_RE.sub(REDACTED_EMAIL_VALUE, text)
+    text = _scrub_emails(str(text))
     if not keep_guids:
         text = IDENTIFIER_GUID_RE.sub(_identifier_token, text)
     return text
