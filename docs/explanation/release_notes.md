@@ -20,6 +20,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The **Check Answers Claim By Claim** switch is gone from Chat Orchestration settings. The claim check is the only answer check. A saved value of the setting is dropped when the settings load.
     *   (Ref: `functions_settings.py`, `admin_settings_fields.py`, `chat-orchestration.html`, `docs/admin/orchestration.md`)
 
+### **(v1.0.200)**
+
+#### New Features
+
+*   **Follow-Ups Build On What Earlier Turns Did**
+    *   In test run 22, four follow-ups were planned as one answer step with no inputs. Each reply said "This answer did not read any of the N selected sources" (5, 16, 6 and 19), and each spent one more planner call on being told so. The earlier answer the person was following up on was not given to the answer step: the server bound it only when no source was selected, and only when the stored answer equalled the message, which no reply ending with an app note ever did.
+    *   An earlier answer the resolver names is now bound to an answer step with no inputs under either source policy, when the message equals the reply its run saved. The documents behind that answer count as read.
+    *   The planner's ledger now has one entry per turn, from its last attempt, with an `outcome` of codes, counts and booleans: how the turn ended, how many attempts it took, whether its answer is kept and passed its check, its gap decision, its files, how many selected sources it read, and its typed failure. A turn whose plan was refused has an entry too. Compaction keeps how the turn ended and whether its answer is kept.
+    *   A turn that stated no sources and read the chat's latest stated ones is no longer told about the ones it leaves unread, and its reply does not list them. The plan still records them.
+    *   Replaying run 22's four follow-ups: three would have their earlier answer bound (5 of 5, 19 of 19, and 1 or 2 of 6 sources read, with no extra planner call); the fourth had no earlier answer to bind and correctly still says it read none.
+    *   (Ref: `functions_orchestration_services.py`, `functions_orchestration_planner.py`, `functions_orchestration_context.py`, `functions_orchestration_source_names.py`, `route_backend_orchestration.py`, `test_orchestration_earlier_turn_facts.py`, `ORCHESTRATION_EARLIER_TURN_FACTS.md`)
+
 ### **(v1.0.198)**
 
 #### Bug Fixes
