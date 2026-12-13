@@ -194,7 +194,8 @@ application process uses at most two durable workers, with renewable Cosmos
 leases preventing simultaneous ownership of one run.
 
 Approval, pending-output, and recovery gates keep a run active without holding
-a worker. A scheduled trigger does not start a second run while that run waits.
+a worker. While a gate waits, the run reads as waiting on the person, and its
+owner gets a **Waiting on you** notification. A scheduled trigger does not start a second run while that run waits.
 Completed outputs remain in the configured result store; run memory and lease
 controls are private records in the existing run-items partition. No additional
 Cosmos container is required.

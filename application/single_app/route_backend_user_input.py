@@ -15,6 +15,7 @@ from flask import Response, jsonify, make_response, request, session, stream_wit
 from action_credential_contracts import ActionCredentialError
 from agent_interaction_contracts import AgentInteractionRequired
 from functions_appinsights import log_event
+from functions_person_wait_alerts import close_person_wait_alerts
 from functions_interaction_csrf import get_interaction_csrf_token as _csrf_token
 from functions_authentication import get_current_user_id, login_required, user_required
 from functions_action_credentials import (
@@ -25,7 +26,7 @@ import functions_action_credential_state as state
 from functions_user_input import (
     UserInputError, answer_request, finish_request, pending_requests, read_request, safe_request, stop_request,
 )
-from route_backend_action_credentials import _orchestration_continue
+from route_backend_action_credentials import _orchestration_continue, finish_chat_turn_wait
 from swagger_wrapper import swagger_route, get_auth_security
 
 
@@ -163,6 +164,8 @@ def _chat_continue(item, user_id):
             finished = finalize_resumed_agent_reply(
                 user_message=turn_request, reply=written, conversation_id=item["conversation_id"],
                 user_id=user_id, agent_citations=citations,
+                # What the turn's own steps made or queued before the question (from 1.0.194).
+                turn_outputs=descriptor.get("turn_outputs"),
             )
             outcome_record = finished["metadata"]["agent_reply_outcome"]
             if not written.strip():
@@ -212,16 +215,21 @@ def _chat_continue(item, user_id):
                 "conversation_id": safe_request(item)["conversation_id"], "reload_messages": True,
             }
             finish_request(user_id, item["id"], item["continuation_claim"], "completed", outcome)
+            # The turn that waited on this question ends with its reply (from 1.0.194).
+            finish_chat_turn_wait(item, user_id, "completed")
             yield serialize_sse(outcome)
         except AgentExecutionCancelled:
             finish_request(user_id, item["id"], item["continuation_claim"], "cancelled")
+            finish_chat_turn_wait(item, user_id, "interrupted")
             yield serialize_sse({"done": True, "cancelled": True, "full_content": ""})
         except AgentInteractionRequired as error:
             finish_request(user_id, item["id"], item["continuation_claim"], "superseded")
-            yield serialize_sse(error.event)
+            for frame in finish_chat_turn_wait(item, user_id, "interrupted", error.event):
+                yield serialize_sse(frame)
         except Exception as error:
             # A post-resume failure may follow a real effect. Never restart this execution.
             finish_request(user_id, item["id"], item["continuation_claim"], "failed")
+            finish_chat_turn_wait(item, user_id, "failed")
             log_event("[PLUGINS] Agent answer continuation stopped.", extra={"error_type": type(error).__name__})
             yield serialize_sse({"error": "The saved work could not finish. It was not automatically replayed.", "done": True})
 
@@ -259,6 +267,9 @@ def register_route_backend_user_input(bp):
     def user_input_answer(request_id):
         user_id = get_current_user_id()
         item = answer_request(user_id, request_id, _body())
+        if item["status"] == "cancelled" and item["continuation"].get("mode") == "chat":
+            # The person declined the question: the turn that waited on it ends (from 1.0.194).
+            finish_chat_turn_wait(item, user_id, "interrupted")
         if item["status"] == "cancelled" and item["continuation"].get("run_id"):
             from functions_orchestration_recovery import request_cancellation
 
@@ -293,6 +304,8 @@ def register_route_backend_user_input(bp):
         claimed = state.replace(user_id, item, {
             "status": "continuing", "continuation_claim": uuid.uuid4().hex,
         }, item["_etag"])
+        # The person answered: the alert for this question has done its work (from 1.0.194).
+        close_person_wait_alerts(request_id=request_id)
         try:
             return _orchestration_continue(claimed, user_id) if item["continuation"]["mode"] == "orchestration" else _chat_continue(claimed, user_id)
         except Exception:

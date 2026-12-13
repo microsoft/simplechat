@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "1.0.160"
+version: "1.0.194"
 ---
 
 ## Give the facts that change the answer
@@ -45,6 +45,21 @@ and with the results the turn computed before it asked. For example, it keeps th
 rows the chat filtered from a spreadsheet you selected. If you asked for a file,
 such as a CSV, the agent can name those rows as the file's rows, and the reply
 cites them.
+
+From 1.0.194 that includes the files the turn already made or queued before
+it asked. If the agent finishes without writing anything and the turn already
+made the file you asked for, the reply names that file instead of saying none was
+made. If the file is still being written in the background, the reply says so.
+
+## When a question appears
+
+Implemented in version: **1.0.194** (`application/single_app/config.py`).
+
+The question shows as soon as the agent asks it, also when your administrator has
+set chat to check replies before showing them. The page doesn't report the turn as
+an error: the turn is waiting for you. If you reload or come back later, the
+question is still there. In your personal conversations you also get a
+notification that a question is waiting, and it goes away once you answer.
 
 Sometimes an agent's reply is sent back to it to correct, for example after a call
 it made with a wrong argument. If the agent then ends without writing anything,

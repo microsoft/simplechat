@@ -29,7 +29,7 @@ An empty baseline is valid configuration, but cannot produce a passed chat inspe
 `chat_content_output_mode` has two values:
 
 - `stream_then_check` is the default. Text streams normally, then the complete reply is checked. A finding replaces provisional text with a content-check notice.
-- `check_before_display` withholds answer-bearing stream events until the decision is available. Processing-note polling follows the hold; authentication and approval handoffs remain usable.
+- `check_before_display` withholds answer-bearing stream events until the decision is available. Processing-note polling follows the hold; authentication and approval handoffs remain usable. From 1.0.194 a frame that carries the server's typed wait on the person (an agent's question, a credential request or an action review, and the terminal `waiting_on_person` frame) is never withheld: the rule reads the typed record, not frame names. Before, an agent's question was held back like reply text and the turn ended with nothing on screen ([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)). The question's own text is not scanned before display.
 
 Streaming first is not prevention of initial exposure. A person may read or copy text before it is removed. A held response still follows the failure setting if checking cannot finish.
 
