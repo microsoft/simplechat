@@ -1454,6 +1454,12 @@ the chat was deleted or shared before the run finished, a workflow notification
 opens the run instead. Without that setting, results arrive where the workflow
 already sends them, such as its conversation or alerts.
 
+The message also carries a card for each file the run made, with a "Not
+delivered" line for each file it couldn't make: files a hand-off asked for from
+**1.0.210**, and the file each **Merge files** task made from **1.0.213**. The
+file stays in the run's own conversation; downloading it checks that you can
+still use the workflow and its run.
+
 {% include media.html src="reference/chat-controls-workflow-posted-result.png" alt="A workflow result posted into the chat that started it, with its Results from label and the Follow up and Open run buttons below it." title="Results posted to the chat" capture="Capture a workflow result posted into the chat that started it, showing its Results from label and the Follow up and Open run buttons. Redact the conversation title, workflow name and result content." %}
 
 | Control | What it does | Why you would use it | Available when |

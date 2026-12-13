@@ -120,7 +120,9 @@ byte reader as row merges. A workflow run allows more than a chat turn would:
 | Sheets (workbook) | 500 |
 
 The assembled file is hashed and uploaded under the same `workflow-merge:{run}:{task}:{sha256}`
-idempotency key as a row merge. Because the same files always give the same bytes, a task
+idempotency key as a row merge. (From 1.0.213 both are published by the one workflow file
+publisher, bound to the run, under a key derived from that binding; see
+[Workflow merge file publication fix](../fixes/WORKFLOW_MERGE_FILE_PUBLICATION_FIX.md).) Because the same files always give the same bytes, a task
 that is replayed or retried after uploading finds the file it already attached rather than
 adding a second one. The task's answer says how many files were merged into
 which file and how many pages or sheets it has, lists the files in order, and repeats the

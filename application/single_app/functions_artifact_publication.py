@@ -474,7 +474,8 @@ def _publish_generated_chat_artifact_for_user(
         bound_source and source_receipt is None
         and metadata["generated_artifact_source"]["kind"] == "workflow_saved_output"
     ):
-        source_receipt = deepcopy(metadata["generated_artifact_source"]["source_receipt"])
+        # A merged file (version 3 binding, from 1.0.213) is made from workspace documents and has no receipt.
+        source_receipt = deepcopy(metadata["generated_artifact_source"].get("source_receipt"))
     name = str(file_name or artifact.get("filename") or "generated-artifact.json").replace("\\", "/").split("/")[-1]
     output_format = str(metadata.get("generated_artifact_output_format") or "").lower()
     extension = {"markdown": ".md", "md": ".md", "csv": ".csv", "json": ".json"}.get(output_format)
@@ -703,7 +704,9 @@ def publish_workflow_artifact(
             or metadata["generated_artifact_source"]["kind"] != "workflow_saved_output"
         ):
             raise ValueError("The upstream artifact is not bound to saved workflow records.")
-        bound_receipt = metadata["generated_artifact_source"]["source_receipt"]
+        bound_receipt = metadata["generated_artifact_source"].get("source_receipt")
+        if not isinstance(bound_receipt, dict):
+            raise ValueError("The upstream artifact is not bound to saved workflow records.")
         if not isinstance(source_receipt, dict) or any(
             source_receipt.get(key) != bound_receipt[key]
             for key in ("producer", "result_ref", "output_name", "output_ref")

@@ -11135,10 +11135,13 @@ def _execute_document_merge_workflow(
     run_id=None,
     thought_tracker=None,
 ):
-    """Run a task's Merge document action: many files into one file, without a model."""
-    # The merge engine loads only when a workflow merges files.
+    """Run a task's Merge document action: many files into one file, without a model.
+
+    The merged file is published by the one workflow file publisher, bound to this run (from 1.0.213).
+    """
+    # The merge engine and the workflow file publisher load only when a workflow merges files.
+    from functions_workflow_artifacts import materialize_workflow_merged_file
     from functions_workflow_merge import (
-        WORKFLOW_MERGE_CAPABILITY,
         WorkflowMergeAccessError,
         WorkflowMergeCancelled,
         WorkflowMergeError,
@@ -11172,29 +11175,13 @@ def _execute_document_merge_workflow(
     def render(source, request, max_output_bytes):
         return build_generated_file_export(source=source, export_request=request, max_output_bytes=max_output_bytes)
 
-    def publish(*, user_id, conversation_id, file_name, output_format, rendered, row_count, summary, idempotency_key):
-        upload_result = upload_generated_file_artifact_stream_for_user(
-            user_id,
-            conversation_id,
-            file_name,
-            rendered.file_content,
-            rendered.size_bytes,
-            capability=WORKFLOW_MERGE_CAPABILITY,
-            output_format=output_format,
-            summary=summary,
-            artifact_idempotency_key=idempotency_key,
+    execution = current_workflow_execution()
+
+    def publish(**fields):
+        return materialize_workflow_merged_file(
+            workflow, run_id=run_id, actor_user_id=user_id,
+            execution_check=execution.check if execution is not None else None, **fields,
         )
-        metadata = build_generated_file_artifact_metadata(
-            {
-                'file_name': file_name, 'output_format': output_format, 'capability': WORKFLOW_MERGE_CAPABILITY,
-                'summary': summary, 'row_count': row_count,
-            },
-            upload_result,
-            conversation_id,
-        )
-        if not metadata:
-            raise RuntimeError('The merged file could not be attached to the workflow run.')
-        return metadata
 
     def progress(update):
         _add_workflow_activity_thought(
@@ -11234,7 +11221,7 @@ def _execute_document_merge_workflow(
         raise WorkflowRunCancelledError(WORKFLOW_RUN_CANCELLED_MESSAGE) from exc
     except (WorkflowMergeError, WorkflowMergeAccessError) as exc:
         # The task shows why, in terms of the owner's own files; the same merge would fail again.
-        raise WorkflowInputError(str(exc)) from exc
+        raise WorkflowInputError(str(exc), failure_code=exc.code) from exc
     _add_workflow_activity_thought(
         thought_tracker,
         workflow,
@@ -12554,6 +12541,8 @@ def _execute_workflow_task_sequence(
         } if completed_task is not None else None
         task_error = ''
         task_policy_failure = None
+        # A typed input refusal's own closed code, such as a Merge task's (from 1.0.213).
+        task_input_failure_code = None
         attempt_count = (completed_task.get('attempt_count') or 1) if completed_task is not None else 0
         analysis_checkpoints = None
         document_selection_snapshots = {}
@@ -12853,6 +12842,7 @@ def _execute_workflow_task_sequence(
                 blocked_audit = ((attempt_workflow or {}).get('context_budget') or {}).get('blocked_request')
                 safe_error = WorkflowContextBudgetError(blocked_audit) if blocked_audit else exc
                 task_policy_failure = workflow_policy_failure(safe_error)
+                task_input_failure_code = getattr(safe_error, 'failure_code', None)
                 if structured_definition and task_stage == 'input' and isinstance(safe_error, AnalysisResultUnavailable):
                     durable._pause(task_unit_key, durable.unit(task_unit_key).get('input_digest', ''))
                 if flow_runner and flow_runner.has_loops and task_stage == 'input' and isinstance(
@@ -13206,7 +13196,7 @@ def _execute_workflow_task_sequence(
             'failed',
             attempt_count=attempt_count,
             error=task_error,
-            error_code=(task_policy_failure or {}).get('error_code'),
+            error_code=(task_policy_failure or {}).get('error_code') or task_input_failure_code,
             failure_phase=(task_policy_failure or {}).get('failure_phase'),
             effect_certainty=(task_policy_failure or {}).get('effect_certainty'),
             correlation_reference=(task_policy_failure or {}).get('correlation_reference'),
@@ -13227,6 +13217,7 @@ def _execute_workflow_task_sequence(
                         'token_usage': attempt_workflow['_document_action_choice']['selection_token_usage']}
                        if (attempt_workflow or {}).get('_document_action_choice') else {}),
             'error': task_error,
+            **({'error_code': task_input_failure_code} if task_input_failure_code and not task_policy_failure else {}),
             **(task_policy_failure or {}),
             'runner': runner_audit,
             'consumed_inputs': (attempt_workflow or {}).get('consumed_inputs') or [],
@@ -13268,8 +13259,13 @@ def _execute_workflow_task_sequence(
             )
 
     merged = _merge_workflow_task_execution_results(task_results)
-    if any(isinstance(task.get('file_output'), dict) for task in workflow.get('tasks') or ()):
+    if any(
+        isinstance(task.get('file_output'), dict)
+        or ((task.get('document_action') or {}).get('type') == DOCUMENT_ACTION_TYPE_MERGE)
+        for task in workflow.get('tasks') or () if isinstance(task, dict)
+    ) or any(isinstance((item.get('result') or {}).get('file_output'), dict) for item in task_results):
         # The deliverables module reads the export registry, so it loads only for a run that makes files.
+        # Merge tasks and a runtime choice that merged are reported with file tasks (from 1.0.213).
         from functions_workflow_deliverables import workflow_deliverable_outcomes
 
         merged['deliverable_outcomes'] = workflow_deliverable_outcomes(workflow, task_results)
@@ -13318,11 +13314,10 @@ def _execute_workflow_file_output(workflow, task, *, actor_user_id=None, convers
     not be made never halts the work the run already did. Any other error is raised, so the
     runtime's own retry and halt rules apply.
     """
-    from functions_generated_file_exports import build_generated_file_artifact_metadata
     from functions_workflow_artifacts import materialize_workflow_file_output
     from functions_workflow_deliverables import (
         OUTCOME_DELIVERED, OUTCOME_NOT_DELIVERED, REASON_RENDER_REFUSED, REASON_SOURCE_UNAVAILABLE,
-        workflow_file_name, workflow_file_request, workflow_file_source_kind,
+        workflow_file_card, workflow_file_name, workflow_file_request, workflow_file_source_kind,
     )
 
     execution = current_workflow_execution()
@@ -13366,14 +13361,11 @@ def _execute_workflow_file_output(workflow, task, *, actor_user_id=None, convers
             'reply': f'Not delivered: {description}. The file was not created.',
             'file_output': {'state': OUTCOME_NOT_DELIVERED, 'reason': f'{REASON_RENDER_REFUSED}:{code}'},
         }, [receipt]
-    card = build_generated_file_artifact_metadata(
-        {'file_name': artifact['file_name'], 'output_format': file_output['output_format'],
-         'capability': 'file_export', 'summary': description,
-         **({'row_count': artifact['record_count']} if artifact['source_kind'] == 'records' else {})},
-        {'message': {'id': artifact['artifact_message_id'], 'file_name': artifact['file_name']}},
-        conversation_id,
+    card = workflow_file_card(
+        artifact, conversation_id, capability='file_export', output_format=file_output['output_format'],
+        summary=description, profile=file_output['profile'],
+        row_count=artifact['record_count'] if artifact['source_kind'] == 'records' else None,
     )
-    card.update(suppress_assistant_text=False, source_kind='workflow_saved_output', profile=file_output['profile'])
     return {
         'reply': f"Made {artifact['file_name']}: {description}.",
         'generated_analysis_artifacts': [card],
@@ -14047,6 +14039,14 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                     url_access_context,
                     file_sync_result=file_sync_result,
                 )
+                if isinstance(execution_result.get('file_output'), dict):
+                    # A workflow whose one action is a Merge reports its file as a task run does (from 1.0.213).
+                    from functions_workflow_deliverables import workflow_merge_outcome
+
+                    execution_result['deliverable_outcomes'] = [workflow_merge_outcome(
+                        {'document_action': _get_document_action_config(execution_workflow)},
+                        {'status': 'succeeded', 'result': execution_result},
+                    )]
             _raise_if_workflow_run_cancelled(execution_workflow, run_id)
             execution_result = _attach_workflow_url_access_result(execution_result, url_access_context)
             outcome = execution_result.get('workflow_outcome') or {'status': 'completed', 'success': True}

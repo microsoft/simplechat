@@ -8,6 +8,13 @@ A failed task's recovery gate reads as waiting on the person, with the wait's
 `choices` on every waiting row, from version: **1.0.194**
 ([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)).
 
+The message carries a card for each file the run made and a "Not delivered"
+line for each file it could not make, from the run's `deliverable_outcomes`:
+file tasks from version **1.0.210**, and files made by a Merge task from
+version **1.0.213**
+([deliverables](WORKFLOW_FILE_DELIVERABLES.md#delivery-to-the-chat),
+[fix](../fixes/WORKFLOW_MERGE_FILE_PUBLICATION_FIX.md)).
+
 Application version tracking: `application\single_app\config.py`.
 
 Related issue: #1546 (part 6b-1), part of #1543. Builds on
