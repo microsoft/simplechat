@@ -1384,7 +1384,7 @@
    "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
    "renderer. Ask a focused clarification or explain an unsupported request instead.",
    "",
-   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
    "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
    "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
    "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -1393,6 +1393,9 @@
    "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
    "\"output_name\":\"answer\",\"existing_result\":null}}.",
    "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+   "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+   "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+   "without them.",
    "",
    "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
    "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -1946,7 +1949,7 @@
    "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
    "renderer. Ask a focused clarification or explain an unsupported request instead.",
    "",
-   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
    "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
    "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
    "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -1955,6 +1958,9 @@
    "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
    "\"output_name\":\"answer\",\"existing_result\":null}}.",
    "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+   "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+   "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+   "without them.",
    "",
    "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
    "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -2374,7 +2380,7 @@
    "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
    "renderer. Ask a focused clarification or explain an unsupported request instead.",
    "",
-   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+   "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
    "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
    "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
    "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -2383,6 +2389,9 @@
    "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
    "\"output_name\":\"answer\",\"existing_result\":null}}.",
    "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+   "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+   "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+   "without them.",
    "",
    "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
    "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -5376,7 +5385,7 @@
       "produces": [
        "retained_results"
       ],
-      "max_per_plan": 2,
+      "max_per_plan": null,
       "plan_contract_version": 2,
       "result_contract_version": "native-tabular-result-v1",
       "result_input_kinds": {
@@ -10405,7 +10414,7 @@
       "produces": [
        "retained_results"
       ],
-      "max_per_plan": 2,
+      "max_per_plan": null,
       "plan_contract_version": 2,
       "result_contract_version": "native-tabular-result-v1",
       "result_input_kinds": {
@@ -15296,7 +15305,7 @@
       "produces": [
        "retained_results"
       ],
-      "max_per_plan": 2,
+      "max_per_plan": null,
       "plan_contract_version": 2,
       "result_contract_version": "native-tabular-result-v1",
       "result_input_kinds": {
@@ -19970,7 +19979,7 @@
       "produces": [
        "retained_results"
       ],
-      "max_per_plan": 2,
+      "max_per_plan": null,
       "plan_contract_version": 2,
       "result_contract_version": "native-tabular-result-v1",
       "result_input_kinds": {

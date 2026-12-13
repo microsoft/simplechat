@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.193
+Version: 1.0.208
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -189,6 +189,15 @@ deliberate changes that apply whatever the gated setting says:
   column's decimal mark is read from the whole column;
 - error_site in planner logs: line numbers in functions_orchestration_schema.py, moved by the
   lines added to it.
+
+Recaptured in 1.0.208 (calculation resource bounds and hand-off admission). The capture was
+diffed line by line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the plan shape and its definition gain intent.delivery;
+- capability contracts: tabular_analyze has no per-plan step limit (max_per_plan null);
+- plans: the normalized intent keeps delivery ("now");
+- the per-step document refusal: "The complete source selection exceeds the document limit of one
+  step." with steps_of_this_capability_a_plan_may_have in its feedback;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner or route
 change, regenerate it from the upstream commit itself (without this feature):

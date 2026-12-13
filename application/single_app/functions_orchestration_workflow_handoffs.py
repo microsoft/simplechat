@@ -40,6 +40,10 @@ from functions_orchestration_result_contracts import Completeness, Coverage, Res
 from functions_orchestration_result_runtime import raise_source_service_failure, require_result_service
 from functions_orchestration_results import NamedOutput, ResultUnavailableError
 from functions_orchestration_schema import (
+    PLAN_DELIVERY_LATER_OR_UNATTENDED,
+    PLAN_DELIVERY_NOW,
+    PLAN_DELIVERY_UNATTENDED_CAPABILITIES,
+    PLAN_DELIVERY_VALUES,
     STEP_STATUS_COMPLETED,
     STEP_STATUS_FAILED,
     WORKFLOW_HANDOFF_INVALID_CODE,
@@ -84,7 +88,11 @@ REASON_AGENT_UNSUPPORTED = RULE_AGENT_UNSUPPORTED
 REASON_NOT_AVAILABLE = 'handoff_unavailable'
 REASON_SOURCES_UNAVAILABLE = 'handoff_sources_unavailable'
 REASON_PREPARE_FAILED = 'handoff_prepare_failed'
+# From 1.0.208: the work fits one chat plan and the request is for now, so it is not handed off.
+RULE_WORK_FITS_CHAT = 'handoff_work_fits_chat'
+REASON_WORK_FITS_CHAT = RULE_WORK_FITS_CHAT
 _REASON_FOR_CODE = {
+    RULE_WORK_FITS_CHAT: REASON_WORK_FITS_CHAT,
     RULE_CONTEXT_UNAVAILABLE: RULE_CONTEXT_UNAVAILABLE,
     'handoff_loop_limit': REASON_LOOP_LIMIT,
     'handoff_limit_changed': REASON_LOOP_LIMIT,
@@ -122,11 +130,39 @@ WORKFLOW_HANDOFF_REASON_TEXT = {
         'a new message.'
     ),
     REASON_PREPARE_FAILED: "The hand-off couldn't be prepared. Ask again in a new message.",
+    REASON_WORK_FITS_CHAT: (
+        'This work fits in this chat, so it was not handed off to a workflow. Ask for a workflow '
+        'when you want it to run later or without you.'
+    ),
 }
-# The reply's note for a hand-off card the plan prepared. Nothing runs until the user approves it.
+# The reply's note for a hand-off card the plan prepared: what the run will deliver (from
+# 1.0.208), and that nothing runs until the user approves it.
 WORKFLOW_HANDOFF_NOTE = (
     'Prepared a one-time workflow for this request. Nothing runs until you approve it on the hand-off card.'
 )
+# What the person approves on the card (from 1.0.208): the run goes on without them, and its one
+# output is the report task's text (functions_workflow_handoff_builder), so it makes no files,
+# whatever the request asked for.
+WORKFLOW_HANDOFF_DELIVERS = (
+    'Once you approve it, it runs on its own and posts one written report in this chat when it '
+    'finishes. It does not make files.'
+)
+
+
+def workflow_handoff_ready_note(disclosure):
+    """The ready card's note: what the run covers and delivers. Application-owned text only."""
+    disclosure = disclosure if isinstance(disclosure, dict) else {}
+    count = disclosure.get('count') if disclosure.get('kind') == 'documents' else disclosure.get('limit')
+    if type(count) is not int or count < 1:
+        covers = ''
+    elif disclosure.get('kind') == 'documents':
+        covers = f" It reviews {count:,} document{'s' if count != 1 else ''}."
+    else:
+        covers = f" It reviews up to {count:,} document{'s' if count != 1 else ''} a workspace search finds."
+    return (
+        f'Prepared a one-time workflow for this request.{covers} {WORKFLOW_HANDOFF_DELIVERS} '
+        'Nothing runs until you approve it on the hand-off card.'
+    )
 
 _LOG_PREFIX = '[ORCHESTRATION_WORKFLOW_HANDOFFS]'
 
@@ -209,14 +245,78 @@ def _agent_errors(blueprint, marker):
     return errors
 
 
-def prepare_workflow_handoff_arguments(raw, arguments, *, settings=None, workflow_planning=None):
+
+
+def _chat_capacity(settings):
+    """How many narrative documents one chat plan can read in full, from the server's own limits.
+
+    A calculation has no count bound (from 1.0.208), so tabular documents never make a hand-off
+    necessary by their number. Narrative documents are read by document_analyze, whose steps
+    each read the administrator's per-step limit and of which a plan may hold its per-plan limit.
+    """
+    from functions_orchestration_registry import (
+        CAPABILITY_REGISTRY, CapabilityResolutionError, get_capability_document_limit,
+    )
+    from functions_orchestration_schema import effective_plan_step_limit
+
+    analyze = next(item for item in CAPABILITY_REGISTRY if item['id'] == 'document_analyze')
+    try:
+        per_step = int(get_capability_document_limit(analyze, settings=settings) or 0)
+    except (CapabilityResolutionError, TypeError, ValueError):
+        per_step = 0
+    steps = effective_plan_step_limit(settings)
+    per_plan = analyze['max_per_plan'] if analyze['max_per_plan'] is not None else steps
+    return {'narrative_documents_one_chat_plan_can_read': per_step * min(per_plan, steps)}
+
+
+def handoff_admission(blueprint, marker, *, settings, plan=None):
+    """Whether a checked hand-off may be accepted, and the facts it is decided on (from 1.0.208).
+
+    Returns ``(admitted, facts)``. A hand-off is accepted when the request states its work is
+    for later or unattended (the plan's intent ``delivery``), when its documents are more than
+    one chat plan can read by the server's own limits, or when this turn's plan already passed
+    the plan-wide step budget. Until 1.0.208 a refusal of one step's limit named hand-off as its
+    way out, and a chat request for four files became an unattended run that makes none (run
+    23, TRIB-10).
+    """
+    from functions_orchestration_context import CANDIDATE_DOCUMENT_LIMIT
+    from functions_workflow_handoff_builder import (
+        HANDOFF_LOOP_SOURCE_DOCUMENTS, handoff_effective_loop_limit, handoff_loop_bound,
+    )
+
+    intent = (plan or {}).get('intent') if isinstance(plan, dict) else None
+    delivery = (intent or {}).get('delivery') if isinstance(intent, dict) else None
+    delivery = delivery if delivery in PLAN_DELIVERY_VALUES else PLAN_DELIVERY_NOW
+    loop = blueprint['loop']
+    facts = {'request_delivery': delivery, **_chat_capacity(settings)}
+    if loop['source'] == HANDOFF_LOOP_SOURCE_DOCUMENTS:
+        known = marker.get('document_kinds') if isinstance(marker.get('document_kinds'), dict) else {}
+        kinds = [known.get(handle) for handle in loop['documents']]
+        facts.update(
+            documents_named=len(kinds), tabular_documents=kinds.count('tabular'),
+            narrative_documents=len(kinds) - kinds.count('tabular'),
+        )
+        over_chat = facts['narrative_documents'] > facts['narrative_documents_one_chat_plan_can_read']
+    else:
+        bound = handoff_loop_bound(loop, handoff_effective_loop_limit(settings))
+        facts.update(workspace_search_documents=bound, documents_one_chat_plan_is_offered=CANDIDATE_DOCUMENT_LIMIT)
+        over_chat = bound > CANDIDATE_DOCUMENT_LIMIT
+    plan_limit = marker.get('plan_limit_reached')
+    if plan_limit:
+        facts['plan_limit_reached_this_turn'] = plan_limit
+    admitted = delivery == PLAN_DELIVERY_LATER_OR_UNATTENDED or over_chat or bool(plan_limit)
+    return admitted, facts
+
+
+def prepare_workflow_handoff_arguments(raw, arguments, *, settings=None, workflow_planning=None, plan=None):
     """Check a workflow_handoff step's static blueprint and return its normalized arguments.
 
     A hand-off is reviewed on its own card and runs later, so it consumes nothing: a step with
     ``depends_on`` or ``inputs`` is refused. Without a planning context only the rules that read
     nothing apply. With one, the blueprint must also pass the administrator's limits, name only
     the handles offered with the request, and name only local agents. Raises
-    ``PlanValidationError`` with the repairable ``workflow_handoff_invalid`` code.
+    ``PlanValidationError`` with the repairable ``workflow_handoff_invalid`` code. From 1.0.208
+    the hand-off must also be admitted (``handoff_admission``); ``plan`` is the plan it is in.
     """
     raw = raw if isinstance(raw, dict) else {}
     if raw.get('depends_on') or raw.get('inputs'):
@@ -259,6 +359,13 @@ def prepare_workflow_handoff_arguments(raw, arguments, *, settings=None, workflo
     errors = _agent_errors(prepared, marker)
     if errors:
         raise _blueprint_error(errors)
+    admitted, facts = handoff_admission(prepared, marker, settings=settings, plan=plan)
+    if not admitted:
+        raise PlanValidationError(
+            'The work fits one chat plan and the request is for now, so it is not handed off. Plan '
+            'it in chat with the facts below.',
+            code=WORKFLOW_HANDOFF_INVALID_CODE, rule=RULE_WORK_FITS_CHAT, feedback=facts,
+        )
     return {**arguments, 'blueprint': prepared}
 
 
@@ -319,6 +426,7 @@ def drop_workflow_handoffs(plan, *, workflow_planning=None, settings=None, drop_
             try:
                 prepare_workflow_handoff_arguments(
                     step, step.get('arguments'), settings=settings, workflow_planning=workflow_planning,
+                    plan=plan,
                 )
                 continue
             except PlanValidationError as exc:
@@ -348,6 +456,13 @@ def drop_workflow_handoffs(plan, *, workflow_planning=None, settings=None, drop_
     plan['steps'] = kept
     if isinstance(plan.get('final_response'), dict) and _named(plan['final_response'].get('step_id'), dropped_ids):
         plan.pop('final_response', None)
+    intent = plan.get('intent') if isinstance(plan.get('intent'), dict) else None
+    if intent is not None and intent.get('delivery') == PLAN_DELIVERY_LATER_OR_UNATTENDED and not any(
+        isinstance(step, dict) and step.get('capability_id') in PLAN_DELIVERY_UNATTENDED_CAPABILITIES
+        for step in kept
+    ):
+        # What is left of the plan runs now, in this chat (from 1.0.208).
+        intent['delivery'] = PLAN_DELIVERY_NOW
     return plan, notes, len(handoff_steps) - len(dropped_steps)
 
 
@@ -395,7 +510,7 @@ def _note_lines(plan, execution_steps):
             # A completed step whose sidecar could not be described again has no card to accept.
             line = f'{NO_WORKFLOW_HANDED_OFF} {workflow_handoff_reason_text(REASON_PREPARE_FAILED)}'
         elif sidecar['status'] == WORKFLOW_HANDOFF_STATUS_READY:
-            line = WORKFLOW_HANDOFF_NOTE
+            line = workflow_handoff_ready_note(sidecar.get('disclosure'))
         else:
             line = f'{NO_WORKFLOW_HANDED_OFF} {workflow_handoff_reason_text(sidecar.get("reason"))}'
         if line not in lines:

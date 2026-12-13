@@ -219,6 +219,48 @@ PLAN_MAX_TITLE_LENGTH = 200
 PLAN_MAX_RATIONALE_LENGTH = 600
 PLAN_MAX_SUMMARY_LENGTH = 600
 PLAN_MAX_ASSUMPTIONS = 8
+# The plan intent's ``delivery``: the request wants its result in this conversation now, or its
+# work run later or without the person (from 1.0.208).
+PLAN_DELIVERY_NOW = 'now'
+PLAN_DELIVERY_LATER_OR_UNATTENDED = 'later_or_unattended'
+PLAN_DELIVERY_VALUES = (PLAN_DELIVERY_NOW, PLAN_DELIVERY_LATER_OR_UNATTENDED)
+# The steps that make work run later or without the person. A plan whose intent says
+# later_or_unattended holds one of them, or the value means nothing.
+PLAN_DELIVERY_UNATTENDED_CAPABILITIES = ('workflow_handoff', 'workflow_propose', 'workflow_run')
+
+
+def _plan_delivery(intent):
+    """The plan intent's delivery, from its closed values; refused when it is anything else.
+
+    A plan that states none is read as ``now``, the value that admits nothing: a hand-off is
+    then admitted only on the server's own limit facts.
+    """
+    value = intent.get('delivery', PLAN_DELIVERY_NOW) if isinstance(intent, dict) else PLAN_DELIVERY_NOW
+    if value not in PLAN_DELIVERY_VALUES:
+        raise PlanValidationError(
+            'The plan intent states a delivery that is not one of its values.',
+            code='plan_intent_invalid', rule='delivery_invalid',
+            feedback={'delivery_values': list(PLAN_DELIVERY_VALUES)},
+        )
+    return value
+
+
+def check_plan_delivery(plan):
+    """Refuse a plan that says its work is for later or unattended and holds no such step."""
+    intent = plan.get('intent') if isinstance(plan.get('intent'), dict) else {}
+    if intent.get('delivery') != PLAN_DELIVERY_LATER_OR_UNATTENDED:
+        return
+    if not any(
+        isinstance(step, dict) and step.get('enabled', True)
+        and step.get('capability_id') in PLAN_DELIVERY_UNATTENDED_CAPABILITIES
+        for step in plan.get('steps') or ()
+    ):
+        raise PlanValidationError(
+            'The plan says its work is for later or unattended, and it holds no step that runs work '
+            'later or without the person.',
+            code='plan_intent_invalid', rule='delivery_inconsistent',
+            feedback={'steps_that_run_work_later': list(PLAN_DELIVERY_UNATTENDED_CAPABILITIES)},
+        )
 
 # A workflow proposal whose blueprint breaks a draft rule, and a plan that feeds a proposal to
 # another step or to the answer. The planner repairs either once, then drops the proposal.
@@ -1598,9 +1640,11 @@ def validate_dependency_plan(
     ``functions_orchestration_deliverables.compile_deliverables``. ``workflow_planning`` is the
     request's server-only workflow planning context; with it, a proposal's blueprint is also
     checked against the handles, limits and agents offered with the request, and a workflow_run
-    step must name a durable workflow the request offered. A plan over the step budget or the
-    document limit fails with ``plan_budget_exceeded`` instead of its usual code only when
-    ``available_capability_ids`` offered ``workflow_handoff``, so the planner can hand the work off.
+    step must name a durable workflow the request offered. A plan over the step budget fails
+    with ``plan_budget_exceeded`` instead of its usual code only when ``available_capability_ids``
+    offered ``workflow_handoff``, so the planner can hand the work off. A step over its own
+    document limit fails with ``document_limit_exceeded`` and its measure either way: more steps
+    of the same plan can share the documents (from 1.0.208).
     """
     settings = settings or {}
     canonical_bytes(composition_profiles or {})
@@ -1627,8 +1671,6 @@ def validate_dependency_plan(
                 'plan_step_limit': max_steps,
             },
         )
-    # A plan over a budget names hand-off as a way out only when the request offered it.
-    handoff_offered = _offers_handoff(available_capability_ids)
     if available_capability_ids is None:
         available_capability_ids = resolve_available_capability_ids(
             settings, allowed_ids=settings.get('chat_orchestration_enabled_capabilities'),
@@ -1729,7 +1771,17 @@ def validate_dependency_plan(
                 )
             counts[capability_id] = counts.get(capability_id, 0) + 1
             if capability['max_per_plan'] is not None and counts[capability_id] > capability['max_per_plan']:
-                raise PlanValidationError('The plan exceeds a capability work limit.', code='result_step_limit')
+                # The capability, its count and its limit (from 1.0.208). Until then the refusal
+                # named none of them, and its correction spoke of the plan's step budget.
+                raise PlanValidationError(
+                    'The plan exceeds a capability work limit.', code='result_step_limit',
+                    rule='capability_step_limit',
+                    feedback={
+                        'capability': capability_id,
+                        'steps_of_this_capability_in_the_plan': counts[capability_id],
+                        'steps_of_this_capability_a_plan_may_have': capability['max_per_plan'],
+                    },
+                )
             arguments = raw.get('arguments', {})
             if type(arguments) is not dict:
                 raise _step_contract_error('Step arguments must be an object.', raw,
@@ -1818,19 +1870,6 @@ def validate_dependency_plan(
                         'replace the calculation with source previews.',
                         raw, code='plan_arguments_invalid', rule=exc.rule, **native_error_diagnostics(exc),
                     ) from exc
-                if arguments['native_operation'] == 'relate':
-                    from functions_orchestration_merge import tabular_merge_limits
-
-                    if len(arguments['document_ids']) > tabular_merge_limits(settings).max_sources:
-                        raise PlanValidationError(
-                            'The complete calculation source selection exceeds the document limit.',
-                            code=PLAN_BUDGET_EXCEEDED_CODE, rule='plan_document_budget',
-                            feedback={
-                                'step': raw.get('step_id'),
-                                'documents_the_step_names': len(arguments['document_ids']),
-                                'documents_one_calculation_may_read': tabular_merge_limits(settings).max_sources,
-                            },
-                        )
             if capability_id == CAPABILITY_WORKFLOW_PROPOSE:
                 # Loaded only when a plan proposes a workflow; the draft service is not needed otherwise.
                 from functions_orchestration_workflows import prepare_workflow_proposal_arguments
@@ -1843,7 +1882,7 @@ def validate_dependency_plan(
                 from functions_orchestration_workflow_handoffs import prepare_workflow_handoff_arguments
 
                 arguments = prepare_workflow_handoff_arguments(
-                    raw, arguments, settings=settings, workflow_planning=workflow_planning,
+                    raw, arguments, settings=settings, workflow_planning=workflow_planning, plan=plan,
                 )
             if capability_id == 'conversation_read':
                 from functions_conversation_references import (
@@ -1969,27 +2008,18 @@ def validate_dependency_plan(
                             code='plan_arguments_invalid', rule='document_selection_duplicate', argument_field=name,
                         )
                     if limit and len(arguments[name]) > limit:
-                        if handoff_offered:
-                            raise PlanValidationError(
-                                'The complete source selection exceeds the document limit. Reduce the '
-                                'plan, or hand the work off with one workflow_handoff step.',
-                                code=PLAN_BUDGET_EXCEEDED_CODE, rule='plan_document_budget',
-                                feedback={
-                                    'step': raw.get('step_id'), 'argument': name,
-                                    'documents_the_step_names': len(arguments[name]),
-                                    'documents_the_step_may_name': limit,
-                                },
-                            )
-                        # The same measure as with hand-off offered, so the planner knows how
-                        # far over the step is, and a smaller step that is still over is a new
-                        # finding (from 1.0.158, when this refusal goes back to the planner).
+                        # A limit on one step, which more steps of the plan can share (from
+                        # 1.0.208 it never names hand-off as the way out of it, whether or not the
+                        # request offers hand-off). The measure, so a smaller step that is still
+                        # over is a new finding (from 1.0.158).
                         raise _step_contract_error(
-                            'The complete source selection exceeds the document limit.', raw,
+                            'The complete source selection exceeds the document limit of one step.', raw,
                             code='source_binding_invalid', rule='document_limit_exceeded', argument_field=name,
                             feedback={
                                 'step': raw.get('step_id'), 'argument': name,
                                 'documents_the_step_names': len(arguments[name]),
                                 'documents_the_step_may_name': limit,
+                                'steps_of_this_capability_a_plan_may_have': capability['max_per_plan'],
                             },
                         )
                     if authorized_document_ids is not None and set(arguments[name]) - set(authorized_document_ids):
@@ -3593,6 +3623,8 @@ def normalize_plan(
             'summary': _text(intent.get('summary'), PLAN_MAX_SUMMARY_LENGTH),
             'complexity': complexity,
             'confidence': intent.get('confidence'),
+            # When the request wants its work (from 1.0.208): the hand-off admission reads it.
+            'delivery': _plan_delivery(intent),
         },
         'assumptions': _string_list(plan.get('assumptions'), limit=PLAN_MAX_ASSUMPTIONS),
         'approval': {
@@ -3605,6 +3637,7 @@ def normalize_plan(
         },
     })
 
+    check_plan_delivery(plan)
     plan = validate_plan(
         plan,
         settings=settings,

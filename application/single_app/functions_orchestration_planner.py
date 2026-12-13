@@ -700,7 +700,7 @@ plan can Gather, Reason, Gather again, then Reason. All work and required output
 the supplied budgets. Never drop requested work to fit a limit or invent an unavailable
 renderer. Ask a focused clarification or explain an unsupported request instead.
 
-Return {"kind":"plan","intent":{"summary":"...","complexity":"simple","confidence":0.9},
+Return {"kind":"plan","intent":{"summary":"...","complexity":"simple","confidence":0.9,"delivery":"now"},
 "assumptions":[],"deliverables":[{"id":"answer","kind":"answer","requested":"explicit",
 "description":"The answer","status":"planned"}],"steps":[{"step_id":"draft","capability_id":"compose",
 "title":"Prepare answer","rationale":"...","arguments":{"instruction":"A self-contained task",
@@ -709,6 +709,9 @@ Return {"kind":"plan","intent":{"summary":"...","complexity":"simple","confidenc
 "final_response":{"version":"orchestration-input-binding-v1","step_id":"draft",
 "output_name":"answer","existing_result":null}}.
 intent.complexity is "trivial", "simple", or "complex", and intent.confidence is 0.0 to 1.0.
+intent.delivery is "now" when the person wants the result in this conversation, or
+"later_or_unattended" when they ask for the work to run later, on a schedule, in the background or
+without them.
 
 Each step's arguments must match its capability input schema. Use unique stable step IDs.
 Named inputs have the shape {"findings":{"binding":{"version":"orchestration-input-binding-v1",
@@ -1789,6 +1792,15 @@ def _plan_repair_guidance(error, *, handoff_present=False, handoff_offered=True)
             'Preserve every selected document, requested operation and deliverable, and bind the actual '
             'findings to the answer. Return the complete corrected plan as one JSON object.'
         )
+    if error.code == 'result_step_limit' and getattr(error, 'rule', None) == 'capability_step_limit':
+        # One capability's own per-plan limit, which the feedback names with its count
+        # (from 1.0.208). It is not the plan's step budget, and hand-off is not its way out.
+        return (
+            'The server rejected the plan because one capability has more steps than one plan may '
+            'hold; the capability, its count and its limit are listed below. Reduce or combine those '
+            'steps without dropping required selected work or deliverables. '
+            'Return the complete corrected plan as one JSON object.'
+        )
     if error.code == 'result_step_limit':
         count = error.diagnostics.get('plan_step_count')
         limit = error.diagnostics.get('plan_step_limit')
@@ -1884,6 +1896,16 @@ def _plan_repair_guidance(error, *, handoff_present=False, handoff_offered=True)
             f'{WORKFLOW_RESULTS_MAX_PER_PLAN} results per plan, never repeats a read, never reads a '
             'workflow this plan starts, and only a compose step may name it or its output. Plan no step '
             'for a workflow that is not in the catalog, and say why in the answer instead.\n'
+            'Return the complete corrected plan as one JSON object for the same request.'
+        )
+    if (getattr(error, 'code', None), getattr(error, 'rule', None)) == (
+        WORKFLOW_HANDOFF_INVALID_CODE, 'handoff_work_fits_chat',
+    ):
+        # The hand-off admission's facts are appended below (from 1.0.208).
+        return (
+            f'The server rejected the workflow_handoff step in that plan: {error}\n'
+            'Remove the workflow_handoff step and plan the work in this chat: the documents and the '
+            'plan limits listed below show it fits. Keep every deliverable the user asked for.\n'
             'Return the complete corrected plan as one JSON object for the same request.'
         )
     if getattr(error, 'code', None) in WORKFLOW_HANDOFF_REPAIR_CODES:
@@ -3117,6 +3139,13 @@ def plan_request(
                 **({'workflow_planning': workflow_planning} if workflow_planning is not None else {}),
             )
         except PlanValidationError as exc:
+            if (
+                (exc.code, exc.rule) == (PLAN_BUDGET_EXCEEDED_CODE, 'plan_step_budget')
+                and isinstance((workflow_planning or {}).get('workflow_handoff'), dict)
+            ):
+                # This turn's work passed the plan-wide step budget: a fact the hand-off
+                # admission reads for every later plan of the turn (from 1.0.208).
+                workflow_planning['workflow_handoff']['plan_limit_reached'] = 'plan_step_budget'
             workflow_error = workflow_planning is not None and exc.code in WORKFLOW_REPAIR_CODES
             run_error = workflow_planning is not None and exc.code in WORKFLOW_RUN_REPAIR_CODES
             results_error = workflow_planning is not None and exc.code in WORKFLOW_RESULTS_REPAIR_CODES

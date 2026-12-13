@@ -414,6 +414,7 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
     handoff_unavailable: 'Handing work off to a workflow isn\'t available with this deployment\'s workflow settings.',
     handoff_sources_unavailable: 'A document, workspace or agent the hand-off named is no longer available to you. Ask again in a new message.',
     handoff_prepare_failed: 'The hand-off couldn\'t be prepared. Ask again in a new message.',
+    handoff_work_fits_chat: 'This work fits in this chat, so it was not handed off to a workflow. Ask for a workflow when you want it to run later or without you.',
     workflow_handoff_disabled: 'Handing work off to a workflow is turned off, so this hand-off is not available.',
     workflow_results_disabled: 'Workflow results in chat are turned off, so this hand-off is not available.',
     workflow_role_required: 'You need workflow access to use this hand-off.',

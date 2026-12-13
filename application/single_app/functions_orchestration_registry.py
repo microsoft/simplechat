@@ -1027,7 +1027,11 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_MEDIUM,
-        'max_per_plan': 2,
+        # Bounded by the plan's step budget and run time, as compose and agent steps are (from
+        # 1.0.208). One calculation is two steps (prepare, relate), so the earlier limit of two
+        # let a plan hold one calculation, and tables over one calculation's bounds had no
+        # chat path at all (run 23, TRIB-10).
+        'max_per_plan': None,
         'adapter': CAPABILITY_TABULAR_ANALYZE,
     },
     {

@@ -136,6 +136,27 @@ def tabular_merge_limits(settings, *, execution_context=DOCUMENT_ACTION_CONTEXT_
     )
 
 
+def tabular_calculation_limits(settings):
+    """The resources one calculation may use, with no count of its tables (from 1.0.208).
+
+    Until 1.0.208 a calculation reused the administrator's Merge document limit for chat (10 by
+    default) as a count of the tables it may read. The count protected nothing: 41 real tables
+    load and calculate in 0.04 seconds, against 0.02 for 10 (run 23, TRIB-10). A calculation is
+    bounded by what it actually uses: the rows it reads (the administrator's Merge row limit for
+    chat), the bytes and columns of each table, the 96 KB of its preparation, and its program's
+    time and work. The table count is the program schema's own structural bound on its dataset
+    list. The Merge document action, ``tabular_merge`` and ``tabular_inspect`` keep
+    ``tabular_merge_limits``.
+    """
+    from functions_tabular_relational import relational_program_limits
+
+    max_rows = get_document_action_max_rows(DOCUMENT_ACTION_TYPE_MERGE, DOCUMENT_ACTION_CONTEXT_CHAT, settings=settings)
+    return TabularMergeLimits(
+        max_sources=int(relational_program_limits()["datasets"]), max_total_rows=int(max_rows),
+        max_sort_rows=min(int(max_rows), TabularMergeLimits.max_sort_rows),
+    )
+
+
 def tabular_merge_options(arguments, mapping=None):
     """Engine options from validated step arguments and an optional validated mapping."""
     return tabular_merge_options_from_arguments(arguments, mapping=mapping)
