@@ -1,9 +1,10 @@
 # test_group_document_collaboration.py
 """
 Functional tests for immutable group document sharing and repair.
-Version: 0.261.259
+Version: 1.0.196
 Implemented in: 0.261.131
 Workflow alert safety fixture updated in: 0.261.259
+Cache helper namespace given log_event in: 1.0.196
 
 Real Flask routes, policy, conditional source writes, Search write guards, access
 index projections and notification persistence run against local service seams.
@@ -198,6 +199,7 @@ def sharing(management):
     cache_helpers = {
         "cosmos_search_cache_container": env.cache, "logger": logging.getLogger(__name__),
         "_debug_print": env.logs, "sanitize_log_message": real_sanitize_log_message(),
+        "log_event": Mock(),
     }
     execute_functions("utils_cache.py", {"invalidate_group_search_cache"}, cache_helpers)
     env.invalidate_cache = Mock(wraps=cache_helpers["invalidate_group_search_cache"])
