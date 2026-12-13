@@ -300,7 +300,7 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
         except Exception as exc:
             self.check()
             self.authorize_iteration()
-            # Every failure gets typed facts and a log record before any gate (from 1.0.188). A
+            # Every failure gets typed facts and a log record before any gate (from 1.0.197). A
             # task that cannot act outside its checkpoints (``replay_safe``) has effect certainty
             # ``none`` unless the journal recorded an effect; any other task's is ``possible``.
             # A unit that started work the run does not own is no longer replay-safe, whatever its

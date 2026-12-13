@@ -213,7 +213,7 @@ does not cancel the run.
 keeps the original background result reference and resumes when its supported
 final representation becomes available; a preview does not satisfy that gate.
 **Waiting for recovery** means an action might already have happened. Inspect
-the external destination before confirming a retry. Since **1.0.188**, a task that
+the external destination before confirming a retry. Since **1.0.197**, a task that
 can act only inside the run (a model task that analyzes, compares or merges
 documents, with no chat capabilities or Microsoft 365 sources) never waits here:
 a failure ends the task with its reason in the task results, or retries within the

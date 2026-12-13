@@ -88,7 +88,7 @@ GATE_ALLOWED_KEYS = frozenset({
     "error", "error_code", "failure_phase", "effect_certainty", "terminal_failure",
     "correlation_reference", "provider_status", "provider_error_type",
     "model_protocol", "request_stage", "missing_capability", "request_outcome",
-    # The failing exception's class name, from 1.0.188 (functions_workflow_policy_errors).
+    # The failing exception's class name, from 1.0.197 (functions_workflow_policy_errors).
     "exception_type",
 })
 GATE_KIND_BY_STATE = {
@@ -116,7 +116,7 @@ NEXT_STATE_BY_DECISION = {
 
 
 # Refusals of the record a task wrote: the same task writes the same record again, so they
-# repeat on the same inputs (from 1.0.188). Ownership and concurrency conflicts pass.
+# repeat on the same inputs (from 1.0.197). Ownership and concurrency conflicts pass.
 RECORD_CONFLICT_CODES = frozenset({"identity_mismatch", "invalid_identity", "invalid_payload", "payload_too_large"})
 
 
@@ -126,7 +126,7 @@ class WorkflowRuntimeConflict(RuntimeError):
     def __init__(self, code, public_message="Workflow runtime changed. Reload and try again."):
         self.code = code
         self.public_message = public_message
-        # Read by the workflow failure facts (functions_workflow_policy_errors), from 1.0.188.
+        # Read by the workflow failure facts (functions_workflow_policy_errors), from 1.0.197.
         self.repeats_on_same_inputs = code in RECORD_CONFLICT_CODES
         super().__init__(public_message)
 

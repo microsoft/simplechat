@@ -8997,7 +8997,7 @@ def _save_document_run_item(workflow, run_id, document_id, status, *, file_sync_
         'source': 'file_sync' if file_sync_document else 'workflow',
         # The workspace File Sync read the document from. ``scope_type`` and ``scope_id`` name the
         # run's own workspace: a durable run's journal owns them and refuses a record that holds
-        # anything else, which until 1.0.188 failed every durable Analyze or Compare task over a
+        # anything else, which until 1.0.197 failed every durable Analyze or Compare task over a
         # document that did not come from File Sync on its first write (run 23, TRIB-10).
         'file_sync_scope_type': file_sync_document.get('scope_type'),
         'file_sync_scope_id': file_sync_document.get('scope_id'),
@@ -11971,7 +11971,7 @@ def _save_workflow_task_run_item(
 # Document actions whose work a durable run owns end to end: they read sources and write only
 # checkpointed results under the attempt's own binding (a new attempt links to the last and
 # revokes its writes). A merge also attaches its file under an idempotency key. Analyze and
-# Compare join them from 1.0.188; a background run either queues is recorded as a possible
+# Compare join them from 1.0.197; a background run either queues is recorded as a possible
 # effect before it is queued (``note_workflow_effect``).
 # Written as literals (the document action type names) so the tests that load this module's
 # functions from source read them as they read its other constants.
@@ -12009,7 +12009,7 @@ def _queue_tabular_output_as_workflow_effect(plan, *args, **kwargs):
     """Queue a background tabular output run, recording it first as a possible effect.
 
     A queued run is work the workflow run does not own, so the unit that queues it is no
-    longer one a failure may simply repeat (from 1.0.188).
+    longer one a failure may simply repeat (from 1.0.197).
     """
     if direct_tabular_plan_queues_output(plan):
         note_workflow_effect()

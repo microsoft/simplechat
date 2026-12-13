@@ -1,8 +1,8 @@
 # Workflow Document Run Item Identity and Task Failure Facts Fix
 
-**Version: 1.0.188**
+**Version: 1.0.197**
 
-Fixed in version: **1.0.188**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.197**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
@@ -51,10 +51,10 @@ replaces the whole dispatch, so no test ran the real write.
 | File | Change |
 |---|---|
 | `functions_workflow_runner.py` | The document run item keeps File Sync's workspace in `file_sync_scope_type` / `file_sync_scope_id`. `_workflow_task_effect_free` derives replay safety from the task. `_queue_tabular_output_as_workflow_effect` records a possible effect before Analyze queues a background tabular run. |
-| `route_backend_workflows.py` | **Resume failed items** reads the File Sync workspace from the new fields, and from `scope_type` / `scope_id` on items saved before 1.0.188. |
+| `route_backend_workflows.py` | **Resume failed items** reads the File Sync workspace from the new fields, and from `scope_type` / `scope_id` on items saved before 1.0.197. |
 | `functions_workflow_policy_errors.py` | `workflow_task_failure` gives every exception typed facts. New allowlisted field `exception_type`. |
 | `functions_workflow_structured_execution.py`, `functions_workflow_execution.py` | `run_unit` records the facts and one WARNING log record for every failed unit before any gate, and reads replay safety from the journal. `note_unit_acted` and `note_workflow_effect`. |
-| `functions_workflow_runtime_store.py` | Recovery gates may carry `exception_type`. |
+| `functions_workflow_runtime_store.py`, `functions_analysis_access.py` | Recovery gates may carry `exception_type`. `WorkflowRuntimeConflict` and `AnalysisResultUnavailable` state `repeats_on_same_inputs` themselves, so the failure facts import neither. |
 | `functions_tabular_analysis.py` | `direct_tabular_plan_queues_output`, the one rule for when a plan queues a background run. |
 
 ### Failure facts
@@ -80,7 +80,7 @@ id, the unit's kind (`task`, never its ids), the attempt, the decision (`gate`, 
 `_workflow_task_effect_free` is the one place that decides whether a failure may be repeated:
 
 - a **model** task with no chat capabilities, no Microsoft 365 source and no document action, or
-  an **Analyze** or **Compare** action (new in 1.0.188);
+  an **Analyze** or **Compare** action (new in 1.0.197);
 - a **Merge** or a runtime document **choice**, on any runner;
 - a chat-execution child, whose own checkpoints hold any uncertain effect.
 

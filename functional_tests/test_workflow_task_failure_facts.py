@@ -2,8 +2,8 @@
 # test_workflow_task_failure_facts.py
 """
 Functional test for durable workflow task failures: the document run item write and failure facts.
-Version: 1.0.188
-Implemented in: 1.0.188
+Version: 1.0.197
+Implemented in: 1.0.197
 
 This test ensures that:
 
@@ -55,7 +55,7 @@ from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_workflow_handoff_end_to_end import FINDING, WORKFLOW_CONVERSATION, drive, e2e  # noqa: E402,F401
 
 
-MINIMUM_VERSION = "1.0.188"
+MINIMUM_VERSION = "1.0.197"
 
 
 def _start(e2e, count=1):

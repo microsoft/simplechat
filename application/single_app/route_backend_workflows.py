@@ -976,7 +976,7 @@ def _build_resume_failed_workflow(workflow, failed_items):
             task_documents = document_ids_by_task.setdefault(task_id, [])
             if document_id not in task_documents:
                 task_documents.append(document_id)
-        # The workspace File Sync read the document from: its own fields from 1.0.188, and
+        # The workspace File Sync read the document from: its own fields from 1.0.197, and
         # ``scope_type`` / ``scope_id`` on items saved before.
         saved_before = 'file_sync_scope_type' not in item
         scope_type = _normalize_identifier(

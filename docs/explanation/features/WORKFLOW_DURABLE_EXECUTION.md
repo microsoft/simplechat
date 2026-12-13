@@ -176,7 +176,7 @@ uncertain external effects retain their existing explicit recovery safeguards.
 Correcting the saved workflow and explicitly starting a new run leaves the
 original failed run intact. Existing waiting runs are not migrated automatically.
 
-Since **1.0.188**, every failed operation is recorded with typed facts
+Since **1.0.197**, every failed operation is recorded with typed facts
 (`error_code`, `exception_type`, `failure_phase`, `effect_certainty`,
 `terminal_failure`) on the unit, execution, attempt and any gate, and with one
 `[WORKFLOW_RUNTIME] Task unit failed.` log record, before any gate opens. Whether

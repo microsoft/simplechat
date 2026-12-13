@@ -2,7 +2,7 @@
 # test_workflow_handoff_end_to_end.py
 """
 Functional test for one-time workflow hand-off, end to end.
-Version: 1.0.188
+Version: 1.0.197
 Implemented in: 0.261.250
 
 This test ensures that an accepted hand-off over a workspace query of 3 and of 200 documents:
@@ -414,7 +414,7 @@ def e2e(modules, monkeypatch, request):
 
     monkeypatch.setattr(runner, "_execute_workflow_dispatch", dispatch)
     # The real dispatch, for a test that keeps the runner's own document-action path up to the
-    # analysis itself (test_workflow_task_failure_facts.py, from 1.0.188).
+    # analysis itself (test_workflow_task_failure_facts.py, from 1.0.197).
     world.real_dispatch = real_dispatch
     monkeypatch.setattr(
         runner, "_resolve_model_workflow_client",

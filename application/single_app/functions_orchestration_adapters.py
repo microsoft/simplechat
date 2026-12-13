@@ -50,7 +50,7 @@ Charts, Mermaid diagrams and image proposals follow ``functions_orchestration_vi
 gathering steps keep what a planned visual needs, an action step can chart its exact
 results, and the compose step places those charts and writes the diagrams and proposals.
 
-Version: 0.261.437
+Version: 1.0.189
 Source-aware action admission and format rechecks added in: 0.261.437
 """
 
@@ -1408,13 +1408,30 @@ def run_document_compare(step, context, *, settings, user_id, emit, cancel_reque
 # tabular_inspect and tabular_merge -> functions_tabular_merge through functions_orchestration_merge
 # --------------------------------------------------------------------------------------
 
-def _tabular_step_failure(exc, step, user_id, *, failure_code, label, error_type=None):
-    """The result for a refused or failed merge step; only catalog text reaches the user."""
+def _tabular_step_failure(exc, step, user_id, *, failure_code, label, error_type=None, repeats=None):
+    """The result for a refused or failed merge step; only catalog text reaches the user.
+
+    ``repeats(exc)`` says whether the same request fails this way again; the failure is marked
+    where it is made (``repeats_on_retry``; from 1.0.189). A name the step asked for that the
+    files do not hold is kept as the step's observation, with the names they do hold.
+    """
     if error_type is None:
         from functions_tabular_merge import TabularMergeError as error_type
 
     if isinstance(exc, error_type):
-        failure = build_failure(failure_code(exc))
+        from functions_orchestration_failures import observation_subject, request_names_observation
+        from functions_orchestration_merge import MERGE_REQUEST_NAME_KINDS
+
+        engine_code = exc.code if isinstance(exc.code, str) else None
+        details = getattr(exc, 'details', None) or {}
+        observation = request_names_observation(
+            MERGE_REQUEST_NAME_KINDS.get(engine_code), details.get('names_not_found'),
+            details.get('names_that_exist'), engine_code=engine_code,
+        ) if engine_code in MERGE_REQUEST_NAME_KINDS else None
+        failure = build_failure(
+            failure_code(exc), repeats_on_retry=True if callable(repeats) and repeats(exc) else None,
+            execution_code=engine_code, subject_sha256=observation_subject(observation),
+        )
         log_event(
             f'{_LOG_PREFIX} {label} was refused.',
             extra={
@@ -1423,9 +1440,12 @@ def _tabular_step_failure(exc, step, user_id, *, failure_code, label, error_type
             },
             level=logging.WARNING,
         )
-        return build_step_result(
+        result = build_step_result(
             status=STEP_STATUS_FAILED, summary=failure['message'], error=failure['message'], failure=failure,
         )
+        if observation is not None:
+            result['observation'] = observation
+        return result
     # Typed authority, cancellation and lifecycle controls belong to the owning runtime.
     from functions_orchestration_result_runtime import raise_source_service_failure
 
@@ -1496,10 +1516,11 @@ def run_tabular_inspect(step, context, *, settings, user_id, emit, cancel_reques
     except (MixedSourceCancellationError, TabularMergeCancelled):
         return _cancelled_result('Inspecting spreadsheets was cancelled.')
     except Exception as exc:
-        from functions_orchestration_merge import inspect_failure_code
+        from functions_orchestration_merge import inspect_failure_code, inspect_failure_repeats
 
         return _tabular_step_failure(
             exc, step, user_id, failure_code=inspect_failure_code, label='Spreadsheet inspection',
+            repeats=inspect_failure_repeats,
         )
     return build_step_result(status=STEP_STATUS_COMPLETED, summary=summary, task_result=task_result)
 
@@ -1567,9 +1588,12 @@ def run_tabular_merge(step, context, *, settings, user_id, emit, cancel_requeste
     except (MixedSourceCancellationError, TabularMergeCancelled):
         return _cancelled_result('Merging spreadsheets was cancelled.')
     except Exception as exc:
-        from functions_orchestration_merge import merge_failure_code
+        from functions_orchestration_merge import merge_failure_code, merge_failure_repeats
 
-        return _tabular_step_failure(exc, step, user_id, failure_code=merge_failure_code, label='Spreadsheet merge')
+        return _tabular_step_failure(
+            exc, step, user_id, failure_code=merge_failure_code, label='Spreadsheet merge',
+            repeats=merge_failure_repeats,
+        )
     return build_step_result(status=STEP_STATUS_COMPLETED, summary=summary, task_result=task_result)
 
 
@@ -1629,11 +1653,13 @@ def run_document_merge(step, context, *, settings, user_id, emit, cancel_request
     except (MixedSourceCancellationError, DocumentMergeCancelled):
         return _cancelled_result('Merging documents was cancelled.')
     except Exception as exc:
-        from functions_orchestration_document_merge import document_merge_failure_code
+        from functions_orchestration_document_merge import (
+            document_merge_failure_code, document_merge_failure_repeats,
+        )
 
         return _tabular_step_failure(
             exc, step, user_id, failure_code=document_merge_failure_code, label='Document merge',
-            error_type=DocumentMergeError,
+            error_type=DocumentMergeError, repeats=document_merge_failure_repeats,
         )
     return build_step_result(status=STEP_STATUS_COMPLETED, summary=summary, task_result=task_result)
 

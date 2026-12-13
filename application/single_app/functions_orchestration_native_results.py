@@ -1,7 +1,7 @@
 # functions_orchestration_native_results.py
 """Native computation to retained orchestration results, without publication.
 
-Version: 0.261.446
+Version: 1.0.189
 Implemented in: 0.261.127
 Typed, bounded cross-file computation added in: 0.261.437
 Complete preparation and bounded prepared lowering added in: 0.261.446
@@ -30,6 +30,7 @@ from content_screening.contracts import ScreeningError
 from functions_analysis_access import analysis_source_snapshot
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_execution_policy import orchestration_file_policy
+from functions_orchestration_failures import observation_subject, request_names_observation
 from functions_orchestration_result_contracts import (
     Completeness,
     Coverage,
@@ -89,7 +90,59 @@ _MESSAGES = {
         "A selected formula has no saved result. Save recalculated values in Excel before calculating; "
         "no empty value or zero was substituted."
     ),
+    # From 1.0.189: what the step asked of its table, by name, is not in it.
+    "native_source_request_mismatch": (
+        "The step asked its table for a column, sheet or named table the table does not hold. "
+        "No result was published."
+    ),
+    # From 1.0.189: the table cannot be read the way the step asked (its headers, layout or format).
+    "native_source_table_invalid": (
+        "The step's table could not be read the way the step asked. No result was published."
+    ),
 }
+_CLOSED_CODE = re.compile(r"[a-z][a-z0-9_]{0,79}")
+# Engine codes that name what a step asked of its table and the table does not hold (from 1.0.189).
+_REQUEST_MISMATCH_CODES = {"column_not_found": "column", "sheet_not_found": "sheet", "table_not_found": "table"}
+# Engine codes about the table itself or how the step asked to read it (from 1.0.189). The
+# engine reads the same bytes the same way, so the same request meets the same refusal.
+_TABLE_INVALID_CODES = frozenset({
+    "sheet_required", "ambiguous_headers", "duplicate_columns", "header_too_long", "too_many_columns",
+    "empty_source", "row_has_extra_values", "invalid_options", "invalid_source", "unsupported_format",
+    "unreadable_csv", "unreadable_workbook", "count_mismatch",
+})
+# Engine codes of a limit on the sources: the same sources exceed it again (from 1.0.189).
+_SOURCE_LIMIT_CODES = frozenset({
+    "too_many_sources", "row_limit_exceeded", "cell_too_large", "source_too_large",
+    "workbook_too_large", "too_many_sheets", "calculation_context_too_large",
+    "calculation_context_work_limit",
+})
+# What the same request meets when it is made again, by the native code its failure is given
+# (from 1.0.189). These fail again: the step's arguments, its sources, or a limit on those
+# sources decide them, and nothing about them changes when the same plan runs again. Every other
+# native code may pass and is left unmarked: a time or memory limit, storage, a model that was
+# unavailable, a wait, an execution the engine did not explain, and the bridge's own checks of
+# what the native service returned (``native_result_invalid``, ``native_binding_required``,
+# ``native_runtime_invalid``), which no author of the plan wrote; those are tried once more and
+# then stop as stalled. A calculation that failed on its program is decided by its own rule:
+# it is authored again on each attempt (``failure_repeats_on_retry``).
+NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN = frozenset({
+    "native_query_name_unknown", "native_filter_outside_data_range", "native_source_request_mismatch",
+    "native_source_table_invalid", "native_source_schema_mismatch", "native_source_changed",
+    "native_formula_value_unavailable", "native_selection_unsupported", "native_inputs_unsupported",
+    "native_outputs_invalid", "native_request_invalid", "native_arguments_invalid",
+    "native_query_unsupported",
+})
+NATIVE_CODES_MAY_PASS = frozenset({
+    "native_binding_required", "native_runtime_invalid", "native_model_unavailable",
+    "native_wait_invalid", "native_result_invalid", "native_execution_failed",
+    "native_storage_unavailable", "native_retention_failed",
+})
+# Decided elsewhere: by the calculation's own rule, by the recovery's refusal of a changed
+# context or ownership, or by the cancellation.
+NATIVE_CODES_DECIDED_ELSEWHERE = frozenset({
+    "native_relational_ambiguous", "native_relational_invalid", "native_access_unavailable",
+    "native_guard_unavailable", "native_cancelled",
+})
 # Service codes meaning the approved source no longer matches what would be read.
 _SOURCE_CHANGED_CODES = frozenset({"native_compute_source_identity_mismatch"})
 
@@ -600,14 +653,12 @@ def _failure(step, exc, stage, context=None):
         code = "native_source_schema_mismatch"
     elif service_code and service_code.startswith("relational_"):
         code = "native_relational_limit" if service_code.endswith("_limit") else "native_relational_invalid"
-    elif service_code in {
-        "too_many_sources", "row_limit_exceeded", "cell_too_large", "source_too_large",
-        "workbook_too_large", "too_many_sheets", "calculation_context_too_large",
-        "calculation_context_work_limit",
-    }:
+    elif service_code in _SOURCE_LIMIT_CODES:
         code = "native_relational_limit"
-    elif service_code == "sheet_required":
-        code = "native_relational_invalid"
+    elif service_code in _REQUEST_MISMATCH_CODES:
+        code = "native_source_request_mismatch"
+    elif service_code in _TABLE_INVALID_CODES:
+        code = "native_source_table_invalid"
     elif service_code == "native_compute_query_name_unknown":
         code = "native_query_name_unknown"
     elif service_code == "formula_cache_missing":
@@ -626,6 +677,7 @@ def _failure(step, exc, stage, context=None):
         else "source_schema_mismatch" if code == "native_source_schema_mismatch"
         else "filter_outside_data_range" if code == "native_filter_outside_data_range"
         else STORAGE_FAILURE_CODE if code == "native_storage_unavailable"
+        else "source_request_mismatch" if code == "native_source_request_mismatch"
         else "result_invalid"
     )
     step_id = step.get("step_id") if isinstance(step, dict) else None
@@ -656,17 +708,30 @@ def _failure(step, exc, stage, context=None):
         summary=_MESSAGES[code], error=_MESSAGES[code], failure=build_failure(failure_code),
     )
     result["failure"].update({"native_code": code, "retryable": code == "native_storage_unavailable"})
-    if code == "native_query_name_unknown":
-        # The expression is the plan's. The same plan fails the same way, so the next attempt
-        # is the planner's revision of it, which is told this message (from 0.261.553).
+    # The engine's or the bridge's own closed code: with the capability it says what failed,
+    # whatever the step was called (from 1.0.189).
+    result["failure"]["execution_code"] = service_code if service_code and _CLOSED_CODE.fullmatch(service_code) else code
+    if _same_request_fails_again(code, service_code):
+        # The kind is set where the failure is made (from 1.0.189): the same plan fails the
+        # same way, so the next attempt is the planner's revision of it. Before, only an
+        # unknown row expression and a filter outside the data range were marked, and a
+        # preparation that asked for a column its table does not have was run four times.
         result["failure"]["repeats_on_retry"] = True
+    if code == "native_query_name_unknown":
+        # The expression is the plan's; the planner's revision is told this message (from 0.261.553).
         result["failure"]["message"] = _MESSAGES[code]
     if code == "native_filter_outside_data_range":
-        # The values the step selects are the plan's, and the data does not hold them: the
-        # same plan keeps no row again. The planner's revision is given the observation,
-        # which the step record keeps (from 1.0.58).
-        result["failure"]["repeats_on_retry"] = True
+        # The values the step selects are the plan's, and the data does not hold them. The
+        # planner's revision is given the observation, which the step record keeps (from 1.0.58).
         result = _with_step_observation(result, exc.observation, step, context)
+    if code == "native_source_request_mismatch":
+        # What the step asked for that the table does not hold, and what it holds (from 1.0.189).
+        details = getattr(exc, "details", None) or {}
+        result = _with_request_observation(result, request_names_observation(
+            _REQUEST_MISMATCH_CODES[service_code], details.get("names_not_found"),
+            details.get("names_that_exist"), document_id=details.get("document_id"),
+            dataset=details.get("dataset"), engine_code=service_code,
+        ), step, context)
     calculation_cause = None
     if _failure_rule(exc) in {"lowering_call_limit", "lowering_call_uncertain", *_REPLY_INCOMPLETE_RULES}:
         calculation_cause = "generation_incomplete"
@@ -692,6 +757,47 @@ def _failure(step, exc, stage, context=None):
         result["summary"] = build_failure(calculation_cause)["message"]
         result["error"] = result["summary"]
     return result
+
+
+def _same_request_fails_again(code, service_code):
+    """Whether the same request fails this way again (``NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN``).
+
+    A limit on the sources fails again; a limit the engine met on its time or memory may pass,
+    and a limit a calculation's program reached is its program's, decided by its own rule.
+    """
+    if code == "native_relational_limit":
+        return not (service_code and service_code.startswith("relational_"))
+    return code in NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN
+
+
+def _with_request_observation(result, observation, step, context):
+    """``result`` with what its request named that the source does not hold (from 1.0.189)."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    if observation is None:
+        return result
+    log_event(
+        "[ORCHESTRATION_NATIVE] A step asked its table for names the table does not hold.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step.get("step_id"),
+            ),
+            # Counts and the closed kind only: names are the source's own text.
+            "stage": "tabular_preparation", "observation_code": observation["code"],
+            "name_kind": observation["kind"], "names_not_found_count": len(observation["names_not_found"]),
+            "names_that_exist_count": len(observation["names_that_exist"]),
+        },
+        level=logging.WARNING,
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step.get("step_id"), capability_id=step.get("capability_id"),
+        code=observation["code"], count=len(observation["names_not_found"]),
+    )
+    result["failure"]["subject_sha256"] = observation_subject(observation)
+    return {**result, "observation": observation}
 
 
 def _runtime(step, context, user_id, binding):
@@ -1915,6 +2021,17 @@ STATEMENT_REFUTED = "relational_statement_refuted"
 STATEMENT_KINDS = ("operation", "column", "dataset", "limit", "rule")
 STATEMENT_RULE = "rule"
 STATEMENT_NAME_CHARS = 200
+# A statement of no kind the server checks, made again after it was answered (from 1.0.189).
+STATEMENT_NOT_NAMED = "not_named"
+
+
+def _names_nothing_was_answered(told):
+    """Whether this step's author was told once that its statement named nothing (from 1.0.189)."""
+    return any(
+        isinstance(item, dict) and item.get("category") == STATEMENT_REFUTED
+        and item.get("check") == "statement_names_nothing"
+        for item in told or ()
+    )
 
 
 def _operation_contracts_were_given(told):
@@ -2070,10 +2187,28 @@ def _judge_author_statement(
         )
 
     if kind not in STATEMENT_KINDS or not name:
+        if _names_nothing_was_answered(told):
+            # Answered once with what each kind names; made again, it is the author's standing
+            # statement, which the planner is given with its reason (from 1.0.189). Before, the
+            # same refusal came back, the step ended revisable and the same plan ran again: in
+            # run 23 (TRE-14 t1 and t5) each such attempt repeated the same two calls.
+            return {"missing": STATEMENT_NOT_NAMED, "name": ""}
         raise refuted(
             "statement_names_nothing", kinds=list(STATEMENT_KINDS),
             given_kind=kind if isinstance(kind, str) else type(kind).__name__,
             name_given=bool(name),
+            # What a name of each kind is checked against (from 1.0.189).
+            what_each_kind_names={
+                "operation": {"one_of": list(relational_operation_names())},
+                "dataset": {"one_of": sorted(source_headers or {})},
+                "column": {"a_header_of": {
+                    alias: list(names) for alias, names in (source_headers or {}).items()
+                    if isinstance(names, (list, tuple))
+                }},
+                "limit": {"one_of": sorted(relational_program_limits())},
+                "rule": {"stated_in": "rules_not_defined"},
+            },
+            statement_stands_when_made_again=True,
         )
     headers = {
         alias: tuple(names) for alias, names in (source_headers or {}).items()
@@ -3400,7 +3535,8 @@ def _execute_preparation(
     """Commit complete, exact analytical context before any model authors a program."""
     from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
     from functions_tabular_merge import (
-        TABULAR_CALCULATION_CONTEXT_MAX_BYTES, prepare_tabular_source_context, withdraw_text_column_listings,
+        TABULAR_CALCULATION_CONTEXT_MAX_BYTES, TabularMergeError, prepare_tabular_source_context,
+        withdraw_text_column_listings,
     )
 
     arguments = validate_native_orchestration_arguments(step["arguments"])
@@ -3416,9 +3552,15 @@ def _execute_preparation(
     with orchestration_file_policy(allow_generated_files=False):
         for source, requested in zip(sources, request["datasets"]):
             _check_cancel(cancel_requested)
-            datasets.append(prepare_tabular_source_context(
-                source, requested, limits=limits, cancel_requested=cancel_requested,
-            ))
+            try:
+                datasets.append(prepare_tabular_source_context(
+                    source, requested, limits=limits, cancel_requested=cancel_requested,
+                ))
+            except TabularMergeError as exc:
+                # Which dataset of the request was refused (from 1.0.189), for the observation.
+                exc.details.setdefault("document_id", requested.get("document_id"))
+                exc.details.setdefault("dataset", requested.get("alias"))
+                raise
     service.access.authorize_input_sources(snapshots, require_snapshot=True)
     request_digest = _approved_preparation_request_digest(
         context, request, question=arguments["question"],
