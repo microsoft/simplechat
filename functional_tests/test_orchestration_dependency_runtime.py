@@ -1,7 +1,7 @@
 # test_orchestration_dependency_runtime.py
 """Real Gather / Reason / Render compiler, executor, composition, retained readers and checkpoints.
 
-Version: 1.0.201
+Version: 1.0.209
 Implemented in: 0.261.127
 Pending-Gather regression implemented in: 0.261.129
 Single orchestration contract updated in: 0.261.139
@@ -10,6 +10,7 @@ Missing signed-in session failure messages implemented in: 0.261.209
 Container-only retained-result reads covered in: 0.261.232
 Prepared-deck corrective validation covered in: 0.261.356
 An invocation with no closing record retried as an unknown outcome in: 1.0.23
+The capability-limit case uses a counted capability in: 1.0.209 (searches have no count)
 Claim check calls answered by the claim check stand-in in: 1.0.201
 External model/search/storage I/O is isolated; no paid or provider calls.
 """
@@ -1142,7 +1143,7 @@ def test_v2_edit_cannot_disable_a_bound_producer_and_preserves_original(runtime)
 
 
 @pytest.mark.parametrize('problem', ['document_limit', 'document_access', 'capability_limit', 'source_kind'])
-def test_required_work_limits_and_input_kinds_are_strict(runtime, problem):
+def test_required_work_limits_and_input_kinds_are_strict(runtime, problem, monkeypatch):
     settings = {
         **SETTINGS,
         'document_action_capabilities': {'analyze': {'enabled': True, 'chat_max_documents': 2}},
@@ -1158,6 +1159,17 @@ def test_required_work_limits_and_input_kinds_are_strict(runtime, problem):
     elif problem == 'document_access':
         authorized = {'one'}
     elif problem == 'capability_limit':
+        # From 1.0.209 a search has no per-plan count; only steps that spend or act keep one. The
+        # limit itself stays strict, so the case gives searches a count of three and plans four.
+        get_capability = runtime.schema.get_capability
+
+        def counted(capability_id, **kwargs):
+            capability = get_capability(capability_id, **kwargs)
+            if capability_id == 'document_search':
+                capability = {**capability, 'max_per_plan': 3}
+            return capability
+
+        monkeypatch.setattr(runtime.schema, 'get_capability', counted)
         raw['steps'] = [{
             'step_id': f'search-{index}', 'capability_id': 'document_search', 'arguments': {'query': f'Query {index}'},
         } for index in range(4)]

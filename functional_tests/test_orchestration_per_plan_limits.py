@@ -67,6 +67,26 @@ def test_reading_and_computing_have_no_count(modules, capability_id):
     assert projection[0]["max_per_plan"] is None
 
 
+def test_a_saved_checkpoint_keeps_the_count_its_step_was_recorded_with():
+    """A checkpoint saved before the counts were removed still matches its step.
+
+    The step fingerprint holds the capability's per-plan count, so it keeps the recorded value of
+    every count removed in 1.0.208 and 1.0.209; the pinned legacy fingerprint in
+    test_orchestration_relational_results.py proves one of them end to end.
+    """
+    source = (APP_ROOT / "functions_orchestration_checkpoints.py").read_text(encoding="utf-8")
+    start = source.index("CHECKPOINT_RECORDED_MAX_PER_PLAN = {")
+    recorded = eval(source[source.index("{", start):source.index("}", start) + 1])  # noqa: S307
+    assert recorded == {
+        "document_inspect": 4, "document_search": 3, "document_analyze": 2, "document_compare": 1,
+        "tabular_analyze": 2, "tabular_inspect": 2, "tabular_merge": 2, "document_merge": 2,
+        "web_search": 2, "url_fetch": 1, "deep_research": 1, "workflow_results": 2,
+        "conversation_search": 2, "conversation_read": 2,
+    }
+    assert not set(recorded) & set(KEPT)
+    assert "capability_binding['max_per_plan'] = CHECKPOINT_RECORDED_MAX_PER_PLAN[" in source
+
+
 def test_a_per_step_refusal_names_no_count_that_does_not_exist(modules):
     source = (APP_ROOT / "functions_orchestration_schema.py").read_text(encoding="utf-8")
     assert "if capability['max_per_plan'] is not None else {})" in source
