@@ -670,6 +670,9 @@ def build_plan_edit_outcome(
         ]
         if validated['action'] == 'accept':
             context['seeds'] = merge_elicitation_context(context.get('seeds'), answer_context)
+            # Sources an answer adds restate the turn's source scope (from 1.0.193).
+            if any((item or {}).get('references') for item in (answer_context or {}).values()):
+                context['source_scope_restated'] = True
         allow_elicitation = validated['action'] == 'accept'
         answer_text = json.dumps(validated['content'], ensure_ascii=False)
         user_content = (
@@ -695,6 +698,7 @@ def build_plan_edit_outcome(
     validate_clarification_answers(context.get('answered_questions') or [])
     if ask_references:
         context['seeds'] = _merge_ask_references(context, current_plan, ask_references, user_id)
+        context['source_scope_restated'] = True
     ask_conversation_refs = (
         conversation_references if conversation_references is not None else data.get('conversation_references')
     ) if action == 'ask' else None

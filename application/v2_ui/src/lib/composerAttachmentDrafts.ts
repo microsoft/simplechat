@@ -18,6 +18,11 @@ export interface ComposerAttachmentOwner {
 
 export interface ComposerAttachmentSnapshot extends AttachmentFields {
     documentSearch: boolean;
+    /**
+     * The person removed every source this chat had. The next orchestrated request says so,
+     * so the server does not continue the chat's earlier sources. Adding a source resets it.
+     */
+    sourcesCleared: boolean;
     uploadConversationId: string | null;
     initialized: boolean;
     revision: number;
@@ -31,7 +36,7 @@ interface RetainedAttachments {
 function emptyAttachments(): ComposerAttachmentSnapshot {
     return {
         contextItems: [], uploads: [], imageReferences: [], conversationReferences: [],
-        documentSearch: false, uploadConversationId: null, initialized: false, revision: 0,
+        documentSearch: false, sourcesCleared: false, uploadConversationId: null, initialized: false, revision: 0,
     };
 }
 
@@ -104,8 +109,10 @@ export class ComposerAttachmentDrafts {
     ): boolean {
         const retained = this.drafts.get(owner.key);
         if (this.accountId !== owner.accountId || !retained || retained.epoch !== owner.epoch) return false;
-        const next = change(retained.snapshot);
-        if (next === retained.snapshot) return false;
+        const changed = change(retained.snapshot);
+        if (changed === retained.snapshot) return false;
+        const next = changed.sourcesCleared && (changed.contextItems.length > 0 || changed.documentSearch)
+            ? { ...changed, sourcesCleared: false } : changed;
         retained.snapshot = { ...next, revision: retained.snapshot.revision + 1 };
         this.publish();
         return true;
@@ -115,6 +122,12 @@ export class ComposerAttachmentDrafts {
         this.update(owner, (current) => current.initialized ? current : {
             ...current, contextItems, documentSearch, initialized: true,
         });
+    }
+
+    /** Record that the person's own action removed every source this chat had. */
+    markSourcesCleared(owner: ComposerAttachmentOwner): void {
+        this.update(owner, (current) => current.sourcesCleared || current.contextItems.length > 0
+            || current.documentSearch ? current : { ...current, sourcesCleared: true });
     }
 
     adoptConversation(owner: ComposerAttachmentOwner, conversationId: string): void {

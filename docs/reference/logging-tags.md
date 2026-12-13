@@ -72,10 +72,10 @@ include only closed check/role/category/operation/type tokens and bounded field,
 expression, measure and value ordinals. Relational date/cardinality failures
 retain this detail when `_locating` adds the step position.
 
-`[ORCHESTRATION_CONTEXT] A follow-up matches more than one previous source
-selection.` includes explicit conversation/turn correlation and dimension-only
-difference booleans. The route's narrow source-choice form emits no source set
-through logs.
+`[ORCHESTRATION_CONTEXT] A follow-up names turns that read other sources.`
+(from 1.0.193; earlier "A follow-up matches more than one previous source selection.")
+includes explicit conversation/turn correlation and counts only. The route's narrow
+source-choice form emits no source set through logs.
 
 `[ORCHESTRATION_RUNS] Execution resume refused changed recovery state.` records
 `validation_rule`, stage and producer capability for a reachable recovery guard.
@@ -1102,7 +1102,10 @@ file names, file content, prompts, or model responses.
 | `[ORCHESTRATION] Retrying the answer model without a JSON response format.` | Information | `sc_reason` (`json_format_retry`), `sc_stage`, `sc_error_type`. Content preparation asks the endpoint for a JSON object; an endpoint that refuses that option is asked again without it. |
 | `[ORCHESTRATION_ADAPTERS] Native result bridge did not complete.` | Warning | `sc_stage`, `sc_failure_code`, `sc_execution_code`, such as `native_compute_source_identity_mismatch` when a saved spreadsheet location now points at a different revision. Since **0.261.443**, a calculation failure also carries the `sc_native_*` location fields described above. |
 | `[ORCHESTRATION_ADAPTERS] Direct action execution failed.` with `sc_failure_code` `action_results_missing` | Error | Since **0.261.443**, `sc_function_calls_started`, `sc_function_results_captured`, `sc_model_reply_count`, `sc_request_correction_count`, `sc_bound_document_count` and `sc_function_call_limit`. Zero calls started means the model never called a function; calls started with no captured result means a call returned nothing usable. |
-| `[ORCHESTRATION_CONTEXT] A follow-up matches more than one previous source selection.` | Warning | Since **0.261.443**. `sc_reason` (`source_continuation_ambiguous`), `sc_match_count`, `sc_distinct_set_count`, `sc_shared_document_count`, `sc_smallest_set_size`, `sc_largest_set_size`, and whether the sets differ in `sc_document_ids_differ`, `sc_selection_differ`, `sc_references_differ` or `sc_attachments_differ`. The same documents, scope and filters listed in a different order are one selection and do not log this event. Document IDs are never logged. |
+| `[ORCHESTRATION_CONTEXT] A follow-up names turns that read other sources.` | Warning | Since **1.0.193** (replaces "A follow-up matches more than one previous source selection."). `sc_reason` (`source_continuation_ambiguous` when the named turns read different sources, `source_continuation_changed` when they differ from this turn's), `sc_distinct_scope_count`, `sc_scope_state`, `sc_current_scope_present` and `sc_planner_requested`. The same sources in a different order are one scope. Document IDs are never logged. |
+| `[ORCHESTRATION_CONTEXT] A turn that stated no sources reads the chat's latest stated sources.` | Info | Since **1.0.193**. `sc_stage` (`source_scope`), `sc_outcome` (`continued`), `sc_selection` and `sc_source_count`. |
+| `[ORCHESTRATION_CONTEXT] The chat's source scope could not be read.` | Warning | Since **1.0.193**. `sc_stage` and `sc_error_type`; the request is answered 503. |
+| `[ORCHESTRATION] Could not read the conversation's source scopes; the ledger names none.` | Warning | Since **1.0.193**. `sc_error_type`. |
 | `[CONTENT_SCREENING] Current source authority could not be verified.` | Warning | `sc_failure_code`, `sc_authority_reason`, `sc_error_type`. |
 | `[ORCHESTRATION_M365] A Microsoft 365 step stopped.` | Warning | Since **0.261.238**. `sc_failure_code` (`m365_sign_in_required`, `m365_approval_required`, `m365_unavailable`, `m365_shared_conversation`, `m365_read_only` or `external_session_required`), `sc_authority_reason` (the Microsoft 365 refusal code, such as `interactive_auth_required`, `authentication_required`, `m365_action_not_authorized` or `m365_shared_conversation_unsupported`), `sc_capability_id`, and `sc_source_count`. Since **0.261.300**, a SharePoint or OneDrive step can also stop with `m365_model_limits_required`, with an authority reason such as `model_generation_unbounded` or `model_context_unavailable`, or `m365_evidence_unavailable`, with an authority reason such as `memory_unavailable`. |
 | `[MS_GRAPH_PLUGIN] Microsoft 365 operation could not complete.` | Warning | `sc_operation`. Since **0.261.238**, also `sc_failure_code`, the refusal code (for example `m365_context_required`), and `sc_resource`, the source (`email`, `calendar`, `onedrive` or `spo`). Earlier versions logged only the code's length, `sc_error_code_length`. |
