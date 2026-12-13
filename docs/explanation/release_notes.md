@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.205)**
+
+#### Bug Fixes
+
+*   **Telemetry Records No Longer Carry Raw Identifiers**
+    *   Records sent to Application Insights named users, conversations, agents, documents and workflows in their message text, for example `[SK_LOADER] Found 11 agents for user '<user id>'` and `[WorkflowActivity] Workflow created: <name> by user <user id>`. Exception text and direct `logging` calls carried the same values, and three direct calls sent request parameters as custom dimensions.
+    *   A record's message is now a fixed string and every value goes in `extra`. Any `*_id` key leaves as `sc_<key>_hash`, the same full SHA-256 the support export and run queries already match on; names and emails leave as lengths. In text that still leaves (kept-text keys, direct logger calls, and the message and stack of every exception a record carries, causes included), an id becomes `id:<12 hex>` and an email becomes `[email]`. `[debug]` rows are unchanged.
+    *   One rule recognizes an id however it is written: a run of hex digits and dashes, not part of a longer word, with at least 8 hex digits including both a digit and a letter. That covers GUIDs with dashes, without them, or cut short. Dates, timestamps, counts and words stay as written. Exceptions keep their type, stack frames and chain; only their text is cleaned.
+    *   386 log statements in 61 modules were converted. The remaining built messages and direct logger calls are held per module by a source test that allows no new ones. Stored activity logs in Cosmos DB are unchanged.
+    *   Saved admin queries in Application Insights stop matching if they searched message or exception text for a raw id, with or without dashes, or matched the old wording. They need to filter on the `_hash` fields instead; `docs/reference/logging-tags.md` shows the form.
+    *   (Ref: `functions_appinsights.py` (`scrub_identifiers`, `clean_exception`, `IdentifierScrubFilter`), `semantic_kernel_loader.py`, `functions_activity_logging.py`, `route_backend_collaboration.py`, `test_log_event_identifier_privacy.py`, `test_log_event_fixed_messages.py`, `TELEMETRY_IDENTIFIER_PRIVACY_FIX.md`)
+
 ### **(v1.0.201)**
 
 #### Bug Fixes

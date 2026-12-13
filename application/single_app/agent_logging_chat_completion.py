@@ -111,7 +111,7 @@ class LoggingChatCompletionAgent(ChatCompletionAgent):
         }
         self.tool_invocations.append(tool_citation)
         log_event(
-            f"[AGENT_CITATIONS] Tool execution logged: {tool_name}",
+            "[AGENT_CITATIONS] Tool execution logged",
             extra={
                 "agent": self.name,
                 "tool_name": tool_name,

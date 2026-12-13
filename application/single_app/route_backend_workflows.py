@@ -2152,20 +2152,10 @@ def register_route_backend_workflows(bp):
                 update_runtime_fields=lambda updates: update_personal_workflow_runtime_fields(user_id, workflow_id, updates),
             )
         except LookupError:
-            logging.exception(
-                "LookupError while cancelling personal workflow run. workflow_id=%s run_id=%s user_id=%s",
-                sanitize_log_message(workflow_id),
-                sanitize_log_message(run_id),
-                user_id,
-            )
+            log_event("LookupError while cancelling personal workflow run.", extra={"workflow_id": workflow_id, "run_id": run_id, "user_id": user_id}, level=logging.ERROR, exceptionTraceback=True)
             return jsonify({'error': 'Workflow run not found.'}), 404
         except WorkflowCancellationConflictError as exc:
-            logging.exception(
-                "WorkflowCancellationConflictError while cancelling personal workflow run. workflow_id=%s run_id=%s user_id=%s",
-                sanitize_log_message(workflow_id),
-                sanitize_log_message(run_id),
-                user_id,
-            )
+            log_event("WorkflowCancellationConflictError while cancelling personal workflow run.", extra={"workflow_id": workflow_id, "run_id": run_id, "user_id": user_id}, level=logging.ERROR, exceptionTraceback=True)
             return jsonify({'error': exc.public_message}), 409
 
         return jsonify({'success': True, 'workflow': updated_workflow, 'run': run_record}), 202
@@ -2568,25 +2558,13 @@ def register_route_backend_workflows(bp):
         try:
             group_id, _ = _resolve_group_workflow_request_group(user_id)
         except ValueError as exc:
-            logging.exception(
-                "Invalid group workflow request during cancellation. user_id=%s workflow_id=%s",
-                user_id,
-                sanitize_log_message(workflow_id),
-            )
+            log_event("Invalid group workflow request during cancellation.", extra={"user_id": user_id, "workflow_id": workflow_id}, level=logging.ERROR, exceptionTraceback=True)
             return jsonify({'error': 'Invalid group workflow request.'}), 400
         except LookupError as exc:
-            logging.exception(
-                "Group workspace lookup failed during workflow cancellation. user_id=%s workflow_id=%s",
-                user_id,
-                sanitize_log_message(workflow_id),
-            )
+            log_event("Group workspace lookup failed during workflow cancellation.", extra={"user_id": user_id, "workflow_id": workflow_id}, level=logging.ERROR, exceptionTraceback=True)
             return jsonify({'error': 'Group workspace not found.'}), 404
         except PermissionError as exc:
-            logging.exception(
-                "Unauthorized group workflow cancellation attempt. user_id=%s workflow_id=%s",
-                user_id,
-                sanitize_log_message(workflow_id),
-            )
+            log_event("Unauthorized group workflow cancellation attempt.", extra={"user_id": user_id, "workflow_id": workflow_id}, level=logging.ERROR, exceptionTraceback=True)
             return jsonify({'error': 'Not authorized to access this group workspace.'}), 403
 
         workflow = get_group_workflow(group_id, workflow_id)

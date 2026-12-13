@@ -43,6 +43,7 @@ from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_log
 import re
 import functools
 
+from functions_appinsights import log_event
 from functions_outbound_destinations import OutboundDestinationError, normalize_outbound_url
 from functions_outbound_http import create_guarded_aiohttp_session
 
@@ -194,7 +195,7 @@ class SmartHttpPlugin:
             "plugin_type": "SmartHttpPlugin"
         }
         self.function_calls.append(call_data)
-        self.logger.info(f"[SMART_HTTP_PLUGIN] Tracked function call: {function_name} ({duration:.3f}s) -> {url}")
+        log_event("[SMART_HTTP_PLUGIN] Tracked function call", extra={"operation_name": function_name, "duration_seconds": round(duration, 3)})
         
     @async_plugin_logger("SmartHttpPlugin")
     @kernel_function(

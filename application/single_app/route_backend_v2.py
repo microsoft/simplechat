@@ -3106,7 +3106,7 @@ def register_route_backend_v2_admin(bp):
                 expected_etag=settings_snapshot.get("_etag"),
             )
             log_event(
-                f"[V2_ADMIN_ENDPOINTS] Created model endpoint {endpoint_id}",
+                "[V2_ADMIN_ENDPOINTS] Created model endpoint", extra={"endpoint_id": endpoint_id},
                 level=logging.INFO,
             )
             return _model_endpoint_response(saved, endpoint_id, 201)
@@ -3195,7 +3195,7 @@ def register_route_backend_v2_admin(bp):
                 expected_etag=settings_snapshot.get("_etag"),
             )
             log_event(
-                f"[V2_ADMIN_ENDPOINTS] Updated model endpoint {endpoint_id}",
+                "[V2_ADMIN_ENDPOINTS] Updated model endpoint", extra={"endpoint_id": endpoint_id},
                 level=logging.INFO,
             )
             return _model_endpoint_response(saved, current.get("id"), 200)
@@ -3249,7 +3249,7 @@ def register_route_backend_v2_admin(bp):
                 expected_etag=settings_snapshot.get("_etag"),
             )
             log_event(
-                f"[V2_ADMIN_ENDPOINTS] Deleted model endpoint {endpoint_id}",
+                "[V2_ADMIN_ENDPOINTS] Deleted model endpoint", extra={"endpoint_id": endpoint_id},
                 level=logging.INFO,
             )
             return jsonify({"success": True}), 200
@@ -3648,8 +3648,7 @@ def register_route_backend_v2_admin(bp):
                 return jsonify({"error": "Failed to store the default model"}), 500
 
             log_event(
-                "[V2_ADMIN_DEFAULT_MODEL] Default model set to "
-                f"{resolved['endpoint_id'] or 'none'}/{resolved['model_id'] or 'none'}",
+                "[V2_ADMIN_DEFAULT_MODEL] Default model set", extra={"endpoint_id": resolved['endpoint_id'] or None, "model_id": resolved['model_id'] or None},
                 level=logging.INFO,
             )
             return jsonify({"selection": resolved}), 200

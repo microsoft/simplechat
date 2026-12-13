@@ -1147,7 +1147,7 @@ def enforce_idle_session_timeout():
                     remember_pending_chat_link_path(request.path, now=now_epoch)
 
                 log_event(
-                    f"Session expired due to {idle_timeout_minutes} minute inactivity timeout for user {user_id or 'unknown'}.",
+                    "Session expired due to inactivity timeout", extra={"idle_timeout_minutes": idle_timeout_minutes, "user_id": user_id},
                     level=logging.INFO
                 )
 

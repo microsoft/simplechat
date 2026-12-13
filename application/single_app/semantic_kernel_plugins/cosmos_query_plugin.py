@@ -74,7 +74,7 @@ class CosmosQueryPlugin(BasePlugin):
             extra={
                 "endpoint": self.endpoint,
                 "database_name": self.database_name,
-                "container_name": self.container_name,
+                "cosmos_container_name": self.container_name,
                 "partition_key_path": self.partition_key_path,
                 "field_hint_count": len(self.field_hints),
                 "max_items": self.max_items,
@@ -229,7 +229,7 @@ class CosmosQueryPlugin(BasePlugin):
                 "[COSMOS_QUERY_PLUGIN] Query executed successfully",
                 extra={
                     "database_name": self.database_name,
-                    "container_name": self.container_name,
+                    "cosmos_container_name": self.container_name,
                     "partition_key_applied": partition_key not in (None, ""),
                     "item_count": len(items),
                     "is_truncated": is_truncated,
@@ -243,7 +243,7 @@ class CosmosQueryPlugin(BasePlugin):
                 f"[COSMOS_QUERY_PLUGIN] Cosmos query failed: {exc}",
                 extra={
                     "database_name": self.database_name,
-                    "container_name": self.container_name,
+                    "cosmos_container_name": self.container_name,
                     "status_code": getattr(exc, "status_code", None),
                     "activity_id": response_headers.get("x-ms-activity-id"),
                 },
@@ -265,7 +265,7 @@ class CosmosQueryPlugin(BasePlugin):
                 f"[COSMOS_QUERY_PLUGIN] Unexpected query failure: {exc}",
                 extra={
                     "database_name": self.database_name,
-                    "container_name": self.container_name,
+                    "cosmos_container_name": self.container_name,
                 },
                 level=logging.ERROR,
                 exceptionTraceback=True,
