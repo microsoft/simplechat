@@ -35,6 +35,11 @@ difference is the planner context's new ``source_scope`` field, each earlier run
 ``source_scope`` in place of ``requested_sources``, the rewritten descriptions of those fields in
 the planner and resolver instructions, and log-site line numbers that moved.
 
+Recaptured in 1.0.200 (earlier turns as typed planner facts). Every difference is the
+planner instructions' new description of each earlier run's ``outcome``, the sentence on
+selected answers bound to an answer step moved ahead of the conversation_only passage and
+stated for either source policy, and log-site line numbers that moved.
+
 Recaptured in 1.0.189 (run 23 fix C: a preparation's columns checked against the inspected
 header at planning time). Every difference is a line number in an error_site of the plan schema.
 

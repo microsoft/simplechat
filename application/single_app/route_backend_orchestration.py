@@ -1174,6 +1174,12 @@ def _load_ledger(conversation_id, user_id, settings, *, message_ids=None, scope_
     ledger = build_run_ledger(
         safe_runs, settings=settings, answered_questions=collect_answered_questions(safe_runs),
         source_scopes=_source_scope_summaries(conversation_id, user_id, scope_messages),
+        # A turn whose plan was refused has no run; its question, visible, holds the failure
+        # (from 1.0.200).
+        planning_questions=[
+            question for question in scope_messages or ()
+            if message_ids is None or question.get('id') in message_ids
+        ],
     )
     if inherited_contexts:
         ledger['analysis_result_contexts'] = inherited_contexts
@@ -5088,6 +5094,10 @@ def register_route_backend_orchestration(bp):
                         **workflow_log_context(conversation_id=resolved_conversation_id, turn_id=turn_id),
                         'stage': 'request_resolution', 'status': memory_context['status'],
                         'outcome': resolution['relationship'],
+                        # What the resolver decided, typed (from 1.0.200): no message ids.
+                        'requires_retrieval': resolution.get('requires_retrieval'),
+                        'source_requirement': resolution.get('source_requirement'),
+                        'message_count': len(resolution.get('message_ids') or ()),
                         'memory_context_included': bool(memory_context['context_messages']),
                         'clarification_answer_count': len(answered_record),
                     },
@@ -5339,7 +5349,9 @@ def register_route_backend_orchestration(bp):
                 turn_context['result_aliases'] = {
                     alias: reference.to_dict() for alias, reference in existing_results.items()
                 }
-                if resolution['requires_retrieval'] is False and resolution['message_ids']:
+                # Every assistant message the resolver names is associated with its kept answer,
+                # whether or not this turn also reads sources (from 1.0.200).
+                if resolution['message_ids']:
                     selected_messages = _validate_saved_conversation_context(
                         snapshot, resolved_conversation_id, user_id,
                         full_message_ids=resolution['message_ids'],

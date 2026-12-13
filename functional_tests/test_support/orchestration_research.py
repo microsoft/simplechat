@@ -254,7 +254,7 @@ def _definitions(filename, seed=None, names=None):
                 name: value for name, value in _definitions("functions_orchestration_source_names.py").items()
                 if name in (
                     "SOURCE_COVERAGE_OBSERVATION", "ActionNames", "BoundaryNames", "SourceNames",
-                    "sources_by_name_enabled",
+                    "sources_by_name_enabled", "scope_continued",
                 )
             },
             # The reply the planner may give about a gap an answer states (from 1.0.145). The

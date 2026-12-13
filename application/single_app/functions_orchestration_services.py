@@ -398,10 +398,12 @@ def discover_result_aliases(runs, results, *, documents_by_result=None):
 
 
 def selected_conversation_results(runs, aliases, results, messages):
-    """Associate exact selected answer text with its admitted final result.
+    """Associate a selected answer with its run's admitted final result.
 
-    Message text is checked after masking/revisions by the history owner. A
-    retained original must never replace a subsequently edited or masked answer.
+    The message is associated when its text, after masking/revisions by the history
+    owner, equals the reply the run saved (``run["message"]``, its notes included;
+    from 1.0.200). A retained original must never replace a subsequently edited or
+    masked answer: such a message no longer equals the saved reply.
     """
     selected = {message["id"]: message for message in messages if message["role"] == "assistant"}
     references = {reference: alias for alias, reference in aliases.items()}
@@ -410,6 +412,9 @@ def selected_conversation_results(runs, aliases, results, messages):
         message = selected.get(run.get("assistant_message_id"))
         if message is None or run.get("status") != "completed" or not run.get("final_response"):
             continue
+        saved_reply = run.get("message")
+        if not isinstance(saved_reply, str) or saved_reply.strip() != str(message.get("content") or "").strip():
+            continue
         reference = ResultRef.from_dict(run["final_response"])
         alias = references.get(reference)
         if alias is None or reference.kind not in ("text-v1", "markdown-v1"):
@@ -417,10 +422,8 @@ def selected_conversation_results(runs, aliases, results, messages):
         reader = results.open_result(
             reference, require_current_sources=True, allow_partial=narrative_result_ready(reference),
         )
-        text = reader.read_text()
         reader.recheck()
-        if text.strip() == message["content"].strip():
-            associated.append({"message_id": message["id"], "alias": alias})
+        associated.append({"message_id": message["id"], "alias": alias})
     return associated
 
 

@@ -101,7 +101,8 @@ from functions_orchestration_schema import (
 from functions_orchestration_turn_ledger import Exchange
 from functions_orchestration_plan_shape import log_accepted_plan
 from functions_orchestration_source_names import (
-    SOURCE_COVERAGE_OBSERVATION, ActionNames, BoundaryNames, SourceNames, sources_by_name_enabled,
+    SOURCE_COVERAGE_OBSERVATION, ActionNames, BoundaryNames, SourceNames, scope_continued,
+    sources_by_name_enabled,
 )
 from functions_orchestration_source_context import (
     SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT, SOURCE_PLANNING_INSTRUCTIONS,
@@ -940,6 +941,12 @@ that selects only days no selected table holds without saying so. Read the earli
 evidence: reuse a previous answer for transformations or conversational references when its
 text is actually supplied, and gather again when a requested fact is missing or needs current
 evidence. Earlier assistant claims do not establish current facts.
+Each earlier run is one turn, from its last attempt. Its outcome is the server's record of how
+that turn ended: ended, attempts; answer (absent when the turn composed none) with result true
+when its answer is kept and is what conversation_results binds, check and any gap decision;
+deliverables by kind, format and state; sources.selected and sources.read for what that turn's
+plan read, which is not evidence for this turn; and failure with its stage and codes when it
+failed.
 candidate_documents is a bounded, non-exhaustive relevance list, not a workspace inventory:
 absence from suggestions does not establish that a file is missing or inaccessible.
 source_scope is this turn's sources: state "stated" (the user selected them), "cleared" (the
@@ -948,13 +955,14 @@ latest stated sources to this turn, reauthorized now, and they are its selected_
 earlier run's source_scope gives the same for that turn by count and scope_message_id, not by
 file; it is not evidence of what the run read (documents_touched is). Only currently
 reauthorized selections may be read.
-When source_policy is conversation_only, use the selected historical messages for the
-transformation; do not search workspaces or the web, or invent a document audit.
 conversation_results associates a selected assistant message with its retained answer alias.
 Use that existing_result as a named input when transforming the answer, preserving its real
 inline citations and original attribution. This is reuse of earlier content, not fresh
-verification of its claims. A compose step without named inputs receives these selected
-answers as inputs from the server; do not substitute general knowledge for them.
+verification of its claims. Under either source_policy, a compose step without named inputs
+receives these selected answers as inputs from the server; do not substitute general
+knowledge for them.
+When source_policy is conversation_only, use the selected historical messages for the
+transformation; do not search workspaces or the web, or invent a document audit.
 content_complete=false marks a discovery preview, not a complete source: the server
 reloads the exact selected stored messages for execution. If the requested target is
 missing or ambiguous, ask which content to use instead of substituting external sources.
@@ -2436,8 +2444,12 @@ def plan_request(
             action.get('action_ref') for action in context.get('actions') or () if isinstance(action, dict)
         ]),
     )
-    # Whether the planner has been told which selected sources its plan does not read.
-    coverage_told = False
+    # Whether the planner has been told which selected sources its plan does not read. A turn
+    # that stated no sources and read the chat's latest stated ones (origin "continued") is never
+    # asked about them: the person selected nothing this turn (from 1.0.200). The plan still
+    # records which of them it does not read.
+    coverage_told = scope_continued(seeds)
+    answers_bound_recorded = []
     source_default = _selected_source_default(
         source_candidates, (seeds or {}).get('document_ids'), authorized_document_ids,
     )
@@ -2650,14 +2662,19 @@ def plan_request(
                 'The plan searches outside the selected conversation despite its no-retrieval resolution.',
                 code='conversation_retrieval_conflict',
             )
-        if conversation_only and context.get('conversation_results'):
+        # An answer step with no inputs is given the answers the resolver named, under either
+        # source policy (from 1.0.200). It runs after the selected-source wiring, so an answer
+        # step the server already wired to this plan's reading steps is left as it is.
+        if context.get('conversation_results'):
             raw = deepcopy(raw)
+            bound_step_count = 0
             for step in raw.get('steps') or []:
                 if (
                     isinstance(step, dict) and step.get('capability_id') == 'compose'
                     and ('inputs' not in step or step['inputs'] == {})
                     and isinstance(step.get('arguments'), dict)
                 ):
+                    bound_step_count += 1
                     step['inputs'] = {
                         f'conversation_answer_{index}': {
                             'binding': InputBinding(existing_result=item['alias']).to_dict(),
@@ -2672,6 +2689,19 @@ def plan_request(
                             if arguments.get('knowledge_basis') == 'sources_and_general_knowledge' else 'sources'
                         ),
                     }
+            if bound_step_count:
+                log_event('[ORCHESTRATION_PLANNER] Selected answers bound to an answer step.', extra={
+                    **correlation, 'stage': 'conversation_results', 'attempt': attempt,
+                    'source_policy': 'conversation_only' if conversation_only else 'retrieval_allowed',
+                    'associated_answer_count': len(context['conversation_results']),
+                    'bound_step_count': bound_step_count,
+                })
+                if not answers_bound_recorded:
+                    answers_bound_recorded.append(True)
+                    exchange.ledger.append(
+                        'plan', 'server', 'observation', code='selected_answers_bound',
+                        count=len(context['conversation_results']), **exchange.where,
+                    )
         raw = available_information_plan(raw)
         normalized = normalize_plan(
             raw,
