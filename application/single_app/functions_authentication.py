@@ -15,6 +15,7 @@ from chat_link_contract import (
     chat_link_reference_from_path,
     normalize_chat_link_reference,
 )
+from azure.identity import DefaultAzureCredential
 from config import *
 import requests
 from datetime import datetime, timezone

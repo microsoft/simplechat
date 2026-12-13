@@ -13,6 +13,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A turn that stated no sources and read the chat's latest stated ones is no longer told about the ones it leaves unread, and its reply does not list them. The plan still records them.
     *   Replaying run 22's four follow-ups: three would have their earlier answer bound (5 of 5, 19 of 19, and 1 or 2 of 6 sources read, with no extra planner call); the fourth had no earlier answer to bind and correctly still says it read none.
     *   (Ref: `functions_orchestration_services.py`, `functions_orchestration_planner.py`, `functions_orchestration_context.py`, `functions_orchestration_source_names.py`, `route_backend_orchestration.py`, `test_orchestration_earlier_turn_facts.py`, `ORCHESTRATION_EARLIER_TURN_FACTS.md`)
+
+### **(v1.0.198)**
+
+#### Bug Fixes
+
+*   **Config Exports Only Its Own Names**
+    *   `config.py` had no `__all__`, so every `from config import *` copied every public name it bound, including what `config.py` imported for itself. CodeQL reported each of the 54 star imports as polluting its module's namespace on the Development to Staging pull request.
+    *   `config.py` now lists the 103 names other modules use in `__all__`. The 23 modules that used one of `config.py`'s own imports (such as `tempfile`, `base64`, `exceptions` or `DefaultAzureCredential`) now import it directly. Apart from import lines, no code changed.
+    *   A new test reads the source and fails when `__all__` misses a name a star-importing module uses, lists one nothing uses, lists an import, or lists a name that is not bound on every path.
+    *   (Ref: `config.py`, 23 `app`/`functions_*`/`route_*` modules, `test_config_all_exports.py`, `test_action_app_identity_endpoint_hardening.py`, `cosmos_response_boundaries.json`, `CONFIG_ALL_EXPORTS_FIX.md`)
 ### **(v1.0.195)**
 
 #### Bug Fixes
