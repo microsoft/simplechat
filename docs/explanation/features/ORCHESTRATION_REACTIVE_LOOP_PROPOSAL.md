@@ -819,6 +819,10 @@ First part, the turn as the person sees it:
 
 1. When the next attempt is prepared, the failed attempt's message is marked as replaced
    (`superseded_by_run_id`). Every reader that drops replaced attempts drops it from then on.
+   From 1.0.190 the failed attempt's reply also says who acts next (`turn_disposition`), decided
+   when it is closed: a followed attempt closes with "The next attempt follows on its own." and
+   names no step the person cannot take
+   ([fix](../fixes/FAILED_ATTEMPT_REPLY_DISPOSITION_FIX.md)).
 2. The stream that carried the failed attempt stays attached and carries the next one. A typed
    event, `orchestration_attempt`, says an attempt of the same turn has started: its run, the
    attempt it follows, its round and the limit, and the ledger's code for why.
@@ -896,6 +900,47 @@ What else was settled:
 - **Bounded as before.** A revision is one of the turn's attempts, inside the round limit
   and the turn's call budget. A failed step that acts outside the conversation, or an
   attempt that needs confirmation, is never followed.
+- **A failure states its kind where it is made** (1.0.189). `repeats_on_retry` is set by the
+  native bridge, the merge, inspect and document-merge steps and reference inspection from one
+  table per boundary: a request the same inputs refuse again (a column, sheet or table the
+  source does not hold, the table's layout, a limit on the sources, the plan's own arguments)
+  is marked; a provider condition, storage, a time or memory limit and an execution the engine
+  did not explain are not. A marked failure is never followed by the same plan: the planner is
+  asked at once. Before, only six sites set the mark, and in run 23 a preparation that asked
+  for a column its table does not have ran four times (NASA-09 t2).
+- **The facts of a refusal go to the author of the failing input.** The step's record keeps
+  what it asked for that the source does not hold and what the source does hold
+  (`request_names_not_found`), and the revision shows it to the planner. A revision whose new
+  preparation asks again for the same missing columns is refused (`failed_request_repeated`),
+  inside the planner's correction allowance; the same rule runs at planning time from the
+  selection's inspection (`preparation_columns_not_found`).
+- **The same failure is recognized by what failed** (1.0.189). Attempts are compared by
+  `failure_signature`: the capability, the code, the calculation cause, the engine's code and
+  a digest of what was refused, not the step's name, which a revision changes. An answer
+  check's failures are still compared on their step, so its recheck and gather-again are
+  unchanged.
+- **A deliverable is its step's** (1.0.189). A chart or diagram an answer step was told in
+  place it owed, and that it still did not show once it finished, is delivered as the app's
+  note; the attempt does not fail and nothing runs again for it. In run 23 such an attempt was
+  replayed until the round limit (NASA-09 t3).
+- **A calculation author's statement of no kind is answered once** (1.0.189), with what a
+  name of each kind is checked against. Made again, it stands and goes to the planner with
+  its reason, instead of a retry of the same plan.
+
+See [RUN23_FAILURE_KINDS_FIX.md](../fixes/RUN23_FAILURE_KINDS_FIX.md).
+
+```mermaid
+flowchart TD
+    F[Step fails] --> K{Failure marked<br/>repeats_on_retry?}
+    K -- yes --> P[Planner revises, shown the<br/>failure and its observation]
+    K -- no --> S{Same failure signature<br/>as the attempt before?}
+    S -- no --> R[Same plan again<br/>within the round limit]
+    S -- yes --> P
+    P --> C{Revision check:<br/>asks again for what<br/>was refused?}
+    C -- yes --> X[Refused, told to the planner<br/>within its correction allowance]
+    C -- no --> N[Next attempt runs the revision]
+    X --> P
+```
 
 ### 7.6 Order and measure
 

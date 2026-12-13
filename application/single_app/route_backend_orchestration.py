@@ -28,7 +28,7 @@ In a shared conversation the person who started it plans in a hidden backing con
 with the shared conversation's id; the question and each final answer are mirrored into the
 shared thread for every participant (0.261.270).
 
-Version: 1.0.145
+Version: 1.0.189
 Referenced failed-turn source continuation added in: 0.261.437
 The planner decides about a gap a held answer states, while the answer step waits, in: 1.0.145
 """
@@ -186,6 +186,7 @@ from functions_orchestration_collaboration import (
     authorize_shared_orchestration,
     is_orchestration_backing,
     log_mirror_failure,
+    mirror_orchestration_answer,
     mirror_orchestration_turn,
     shared_conversation,
 )
@@ -242,7 +243,7 @@ from functions_gap_loop import (
     gap_decision, gap_round_facts,
 )
 from functions_orchestration_turn_ledger import (
-    ledger_of, open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
+    FINDING_ASKED_AGAIN, ledger_of, open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
 )
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION,
@@ -284,10 +285,14 @@ from functions_orchestration_schema import (
     PLAN_STATUS_FAILED,
     PLAN_STATUS_RUNNING,
     PLAN_STATUS_WAITING,
+    TURN_DISPOSITIONS,
+    TURN_SERVER_CONTINUES,
     LegacyPlanError,
     PlanValidationError,
     apply_plan_edits,
+    failed_reply_closing,
     is_legacy_plan,
+    turn_disposition,
     plan_contract_version,
     normalize_elicitation,
     plan_approval_floor,
@@ -2750,6 +2755,16 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             'plan', 'planner', 'observation', run_id=run_id, code=ATTEMPT_OUTCOME_OBSERVATION,
             count=successor.failed_step_count(), attempt=record.get('attempt_index') or 1,
         )
+        # Each failed step's failure is a finding its plan's author is given now (from 1.0.189),
+        # so the turn's summary no longer counts it as a failure nobody was told of.
+        for row in steps or ():
+            failure = row.get('failure') if isinstance(row, dict) and isinstance(row.get('failure'), dict) else {}
+            if row.get('status') == 'failed' and failure.get('code') not in (None, 'dependency_unavailable'):
+                turn_ledger.append(
+                    'step', 'planner', 'finding', run_id=run_id, step_id=row.get('step_id'),
+                    capability_id=row.get('capability_id'), code=failure['code'], outcome=FINDING_ASKED_AGAIN,
+                    detail=isinstance(row.get('observation'), dict),
+                )
         outcome = build_plan_edit_outcome(
             record, {'action': 'revise'}, user_id, settings, phase_seconds=_inputs_started(phases),
             identity=_request_identity(user_id, seeded_agent=(record.get('seeds') or {}).get('agent')),
@@ -2825,12 +2840,21 @@ def _follow_attempt(execution, *, run_id, conversation_id, user_id, settings, fo
     the answer step waits (``_decide_gap``), called by the attempt (``context.gap_decider``) in a
     copy of this request's context when there is one: the planner's request reads the person's
     signed-in session, and the attempt runs on its own worker.
+
+    From 1.0.190 the attempt is also given the server's decision on following it
+    (``continuation_decider``), so the reply it saves if it fails says who acts next
+    (``turn_disposition``). It is the decision ``_continue_failed_run`` applies once the attempt
+    is released; an attempt nothing follows is given none.
     """
     execution.context.failure_followed = followed
     if not followed:
         execution.context.gap_decider = None
+        execution.continuation_decider = None
         return
     context = execution.context
+    execution.continuation_decider = (
+        lambda record, recovery: _automatic_continuation(record, recovery, user_id, settings)[0]
+    )
 
     def decide(request_facts):
         return _decide_gap(run_id, conversation_id, user_id, settings, context, request_facts)
@@ -3010,12 +3034,31 @@ def _release_server_continuation(record, user_id, conversation_id, refusal_code,
     )
 
 
-def _mark_attempt_replaced(conversation_id, run_id, successor_run_id):
-    """Record on a failed attempt's saved message the attempt the server started after it.
+def _restated_reply(content, old_closing, new_closing):
+    """The reply with its closing paragraph replaced, or None when it does not end with it."""
+    if not isinstance(content, str):
+        return None
+    if old_closing:
+        if not content.endswith('\n\n' + old_closing):
+            return None
+        content = content[:-(len(old_closing) + 2)]
+    return content + ('\n\n' + new_closing if new_closing else '')
 
-    Every reader hides a replaced attempt. Without this mark a reader could do so only once
-    the next attempt had a message of its own, so a page loaded in between showed the
-    failure beside a turn that was still running. Returns whether the mark is saved.
+
+def _settle_attempt_reply(conversation_id, run_id, user_id, disposition, recovery=None, successor_run_id=None):
+    """Record on a failed attempt's saved message who acts next, and the attempt that followed it.
+
+    Every reader hides a replaced attempt (``superseded_by_run_id``). Without this mark a reader
+    could do so only once the next attempt had a message of its own, so a page loaded in between
+    showed the failure beside a turn that was still running.
+
+    From 1.0.190 the message also says who acts next after the attempt (``turn_disposition``),
+    first saved when the attempt was closed. When that has changed, the reply's closing, written
+    from it, is written again from the new value (``failed_reply_closing``), and the run's own
+    copy of the reply and the shared conversation's copy follow. A reply that does not end with
+    the closing it was saved with (an administrator retracted it, or its output check replaced
+    it) keeps its text and the change is logged. A message saved without the fact (before
+    1.0.190) gets the mark only. Returns whether the message holds both facts.
     """
     message_id = orchestration_answer_message_id(run_id)
     for _try in range(4):
@@ -3027,21 +3070,81 @@ def _mark_attempt_replaced(conversation_id, run_id, successor_run_id):
         orchestration = metadata.get('orchestration') if isinstance(metadata.get('orchestration'), dict) else {}
         if message.get('role') != 'assistant' or orchestration.get('run_id') != run_id:
             return False
-        if orchestration.get('superseded_by_run_id') == successor_run_id:
+        saved = orchestration.get('turn_disposition')
+        settled = {
+            **({'superseded_by_run_id': successor_run_id} if successor_run_id else {}),
+            **({'turn_disposition': disposition} if saved in TURN_DISPOSITIONS else {}),
+        }
+        if all(orchestration.get(name) == value for name, value in settled.items()):
             return True
         body = {key: value for key, value in message.items() if not str(key).startswith('_')}
-        body['metadata'] = {
-            **metadata, 'orchestration': {**orchestration, 'superseded_by_run_id': successor_run_id},
-        }
+        changed = saved in TURN_DISPOSITIONS and saved != disposition
+        restated = None
+        if changed:
+            failures = orchestration.get('failures')
+            restated = _restated_reply(
+                message.get('content'),
+                failed_reply_closing(failures, saved, orchestration.get('recovery')),
+                failed_reply_closing(failures, disposition, recovery),
+            )
+            if restated is None:
+                log_event(
+                    '[ORCHESTRATION_RUNS] A failed attempt\'s reply was kept as saved; who acts next changed.',
+                    level=logging.WARNING, extra={
+                        **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                        'stage': 'turn_disposition', 'saved_disposition': saved, 'disposition': disposition,
+                    },
+                )
+            else:
+                body['content'] = restated
+        body['metadata'] = {**metadata, 'orchestration': {**orchestration, **settled}}
         try:
             cosmos_messages_container.replace_item(
                 item=message_id, body=body, etag=message.get('_etag'),
                 match_condition=MatchConditions.IfNotModified,
             )
-            return True
         except exceptions.CosmosAccessConditionFailedError:
             continue
+        if changed:
+            _restate_reply_copies(
+                conversation_id, run_id, user_id, body if restated is not None else None, disposition,
+            )
+        return True
     return False
+
+
+def _restate_reply_copies(conversation_id, run_id, user_id, message, disposition):
+    """Bring the run's fact and copy of a restated reply, and a shared conversation's copy, up to date.
+
+    ``message`` is the reply as now saved, or None when its text was kept. Each copy is written
+    after the message, so a reader that sees the run change sees the message as it now stands.
+    A copy that cannot be written is logged; the message keeps what it holds.
+    """
+    try:
+        update_orchestration_run(
+            run_id, user_id, {
+                'turn_disposition': disposition, **({'message': message['content']} if message else {}),
+            },
+            conversation_id=conversation_id,
+        )
+    except Exception as exc:
+        log_event(
+            '[ORCHESTRATION_RUNS] A restated reply could not be saved on its run.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                'stage': 'turn_disposition', 'error_type': type(exc).__name__,
+            },
+        )
+    if not message:
+        return
+    try:
+        conversation = cosmos_conversations_container.read_item(
+            item=conversation_id, partition_key=conversation_id,
+        )
+        if is_orchestration_backing(conversation):
+            mirror_orchestration_answer(conversation, message, owner_user_id=user_id)
+    except Exception as exc:
+        log_mirror_failure('turn_disposition', exc)
 
 
 _CONTINUATION_RELEASE_CHECKS = 10
@@ -3356,7 +3459,9 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                     # The next attempt is admitted, so the failed one is no longer the turn's
                     # answer for any reader. A mark that cannot be saved changes nothing else.
                     try:
-                        marked = _mark_attempt_replaced(conversation_id, run_id, child['id'])
+                        marked = _settle_attempt_reply(
+                            conversation_id, run_id, user_id, TURN_SERVER_CONTINUES, successor_run_id=child['id'],
+                        )
                     except AzureError as exc:
                         marked = False
                         log_event(
@@ -3369,6 +3474,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                     turn_ledger.append(
                         'attempt', 'server', 'observation', run_id=run_id,
                         code='attempt_replaced', outcome='marked' if marked else 'not_marked',
+                        disposition=TURN_SERVER_CONTINUES,
                     )
                 # Reading the stream to its end is what runs the attempt; nobody is listening.
                 for _frame in response.response:
@@ -3398,6 +3504,10 @@ def _mark_turn_not_continued(run_id, user_id, conversation_id):
     the server then could not prepare, or chose not to follow, kept every new request waiting
     for the whole start grace. Once this is recorded the turn is over for every reader. A
     failure to record it changes nothing else: the hold lapses by itself.
+
+    From 1.0.190 the attempt's reply is first settled on who acts next now that the server does
+    not go on (``_settle_attempt_reply``), so the reply is as the person can act on it by the
+    time any reader sees the turn end.
     """
     try:
         current = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
@@ -3406,6 +3516,21 @@ def _mark_turn_not_continued(run_id, user_id, conversation_id):
             or current.get('latest_attempt_run_id') or current.get('server_continuation_ended_at')
         ):
             return
+        if current.get('turn_disposition') in TURN_DISPOSITIONS:
+            try:
+                recovery = recovery_projection(current)
+                disposition = turn_disposition(None, recovery, current.get('failures'))
+                if disposition != current['turn_disposition']:
+                    _settle_attempt_reply(conversation_id, run_id, user_id, disposition, recovery)
+            except Exception as exc:
+                # The end of the turn is still recorded below.
+                log_event(
+                    '[ORCHESTRATION_RUNS] A failed attempt\'s reply could not be settled at the end of its turn.',
+                    level=logging.WARNING, extra={
+                        **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                        'stage': 'turn_disposition', 'error_type': type(exc).__name__,
+                    },
+                )
         update_orchestration_run(
             run_id, user_id, {'server_continuation_ended_at': datetime.now(timezone.utc).isoformat()},
             conversation_id=conversation_id,

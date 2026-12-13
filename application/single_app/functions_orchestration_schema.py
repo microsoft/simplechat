@@ -33,7 +33,7 @@ Two contracts live here:
     render through the very same card. Our own paging lives in a sibling ``ui_hints``
     field rather than inside the schema, which keeps the schema itself MCP-clean.
 
-Version: 1.0.179
+Version: 1.0.189
 Missing signed-in session reported as its own step failure in: 0.261.209
 Microsoft 365 step failures, with their sources, added in: 0.261.238
 Microsoft 365 approval stops carry their pending approval id in: 0.261.304
@@ -2395,6 +2395,86 @@ def validate_plan_document_source_kinds(
             )
 
 
+PREPARATION_COLUMNS_NOT_FOUND = 'preparation_columns_not_found'
+
+
+def preparation_columns_not_found(plan, header_of):
+    """Each dataset of a preparation step that asks for a column its known header does not hold.
+
+    ``header_of(dataset)`` is the dataset's complete header where the server knows it exactly,
+    or None. The columns asked for are the dataset's ``context_columns`` and its key profiles'
+    columns, compared as written. From 1.0.189: the same rule is read at planning time from the
+    selection's inspection and, in a plan revision, from what a failed preparation observed.
+    """
+    found = []
+    for step in (plan or {}).get('steps') or ():
+        arguments = step.get('arguments') if isinstance(step, dict) and isinstance(step.get('arguments'), dict) else {}
+        if (
+            not isinstance(step, dict) or not step.get('enabled', True)
+            or step.get('capability_id') != CAPABILITY_TABULAR_ANALYZE
+            or arguments.get('native_operation') != 'prepare'
+            or not isinstance(arguments.get('preparation_request'), dict)
+        ):
+            continue
+        for dataset in arguments['preparation_request'].get('datasets') or ():
+            if not isinstance(dataset, dict):
+                continue
+            header = header_of(dataset)
+            if not isinstance(header, (list, tuple)):
+                continue
+            asked = [
+                name for name in dataset.get('context_columns') or () if isinstance(name, str)
+            ] + [
+                name for profile in dataset.get('key_profiles') or () if isinstance(profile, dict)
+                for name in profile.get('columns') or () if isinstance(name, str)
+            ]
+            missing = [name for name in dict.fromkeys(asked) if name not in header]
+            if missing:
+                found.append({
+                    'step_id': step.get('step_id'), 'dataset': dataset.get('alias'),
+                    'document_id': dataset.get('document_id'),
+                    'columns_not_found': missing, 'columns_that_exist': list(header),
+                })
+    return found
+
+
+def preparation_columns_refusal(plan, found, *, rule=PREPARATION_COLUMNS_NOT_FOUND):
+    """The refusal of a plan whose preparation asks for columns a known header does not hold."""
+    steps = {step.get('step_id'): step for step in (plan or {}).get('steps') or () if isinstance(step, dict)}
+    return _step_contract_error(
+        'A preparation step asks a table for a column the table does not have. Use the table\'s '
+        'columns as they are named in columns_that_exist; keep the source and the calculation.',
+        steps.get(found[0]['step_id']) or {}, code='plan_arguments_invalid', rule=rule,
+        feedback={'datasets': found[:PLAN_FEEDBACK_MAX_STEPS]},
+        dataset_count=len(found), missing_column_count=sum(len(item['columns_not_found']) for item in found),
+    )
+
+
+def _inspected_header(inspections, dataset):
+    """A dataset's complete header from its source's inspection, or None when it is not known exactly.
+
+    The table on the dataset's sheet and header row, when there is one, and only when every name
+    is written as the calculation reader reads it. A range or named table is left to the run.
+    """
+    if dataset.get('cell_range') or dataset.get('table_id'):
+        return None
+    inspection = inspections.get(dataset.get('document_id')) or {}
+    if inspection.get('status') != 'inspected':
+        return None
+    tables = [
+        table for table in inspection.get('tables') or []
+        if isinstance(table, dict)
+        and table.get('header_row') == dataset.get('header_row', 1)
+        and (not dataset.get('sheet') or table.get('sheet') == dataset['sheet'])
+    ]
+    if len(tables) != 1 or not isinstance(tables[0].get('columns'), list):
+        return None
+    columns = tables[0]['columns']
+    if not all(isinstance(name, str) and name and display_header_name(name) == name for name in columns):
+        return None
+    return columns
+
+
 def validate_plan_native_source_schemas(plan, selected_sources):
     """Check known complete headers, never infer a schema from samples or another table.
 
@@ -2412,6 +2492,12 @@ def validate_plan_native_source_schemas(plan, selected_sources):
         source['document_id']: source.get('inspection') or {}
         for source in selected_sources or [] if isinstance(source, dict) and source.get('document_id')
     }
+    # A preparation's columns against the inspected header (from 1.0.189). Before, only a
+    # calculation's program was checked here, and a preparation that asked for a column the
+    # table does not have failed when it ran.
+    missing = preparation_columns_not_found(plan, lambda dataset: _inspected_header(inspections, dataset))
+    if missing:
+        raise preparation_columns_refusal(plan, missing)
     for step in plan.get('steps') or []:
         arguments = step.get('arguments') or {}
         if (
@@ -3792,17 +3878,95 @@ ANSWERED_PARTIAL_NOTE = 'Part of this request could not be completed, so this an
 # Failures that say what a delivered answer left out: its note states them (from 1.0.86).
 ANSWER_STATED_FAILURE_CODES = frozenset({'calculation_inputs_left_out'})
 
-# What the person can do about a failure, by code. It is said only in the reply of the attempt
-# that failed (``failure_causes``), never in the step's own failure (from 1.0.88). A step's
-# failure is shown in the step list as it happens, before the server decides whether another
-# attempt follows by itself. The reply is held back when one does (``turn_continues``). In run
-# 18A, "Say which rule to use and ask again" showed on attempts the server then retried.
+# How the person takes a next step: through the run's Retry control, or by asking again.
+NEXT_STEP_THROUGH_RETRY = 'retry'
+NEXT_STEP_THROUGH_NEW_REQUEST = 'new_request'
+
+# What the person can do about a failure, by code, and how they do it. It is said only in the
+# reply of a failed attempt, never in the step's own failure (from 1.0.88), and only where the
+# person can take it (``failed_reply_closing``; from 1.0.190). A step's failure is shown in the
+# step list as it happens, before the server decides whether another attempt follows by itself.
+# Run 23 saved "Retry delivers the answer as it stands." on 9 of 9 gap attempts the server then
+# followed itself, where the person had no Retry to select. A chart or diagram the answer
+# does not show states no step of its own: the same plan does not make it (from 1.0.190,
+# after 1.0.189 delivered the answer with the note where its step finished).
 FAILURE_NEXT_STEPS = {
-    'calculation_rule_undefined': 'Say which rule to use and ask again.',
-    # From 1.0.175: run 22 showed these on attempts the server then gathered again for itself.
-    ANSWER_STATES_GAP_CODE: 'Retry delivers the answer as it stands.',
-    'visual_not_delivered': 'Retry runs the steps that make it again.',
+    'calculation_rule_undefined': {
+        'through': NEXT_STEP_THROUGH_NEW_REQUEST, 'text': 'Say which rule to use and ask again.',
+    },
+    ANSWER_STATES_GAP_CODE: {
+        'through': NEXT_STEP_THROUGH_RETRY, 'text': 'Retry delivers the answer as it stands.',
+    },
 }
+
+# Who acts next after a failed attempt (from 1.0.190). Saved on the run and on its message as
+# ``turn_disposition``; the reply's last paragraph is written from it and from nothing else.
+TURN_SERVER_CONTINUES = 'server_continues'
+TURN_PERSON_MAY_ACT = 'person_may_act'
+TURN_NOTHING_TO_DO = 'nothing_to_do'
+TURN_DISPOSITIONS = (TURN_SERVER_CONTINUES, TURN_PERSON_MAY_ACT, TURN_NOTHING_TO_DO)
+SERVER_CONTINUES_CLOSING = 'The next attempt follows on its own.'
+
+
+def _stated_causes(failures):
+    """The failures a reply states: a step skipped because an earlier one failed is left out."""
+    stated = [safe_failure(value) for value in failures or []]
+    return [failure for failure in stated if failure.get('code') != 'dependency_unavailable'] or stated
+
+
+def failure_next_steps(failures, recovery):
+    """The next steps the person can take now, in the order their failures are stated.
+
+    A step taken through Retry is offered only while the attempt's recovery says Retry is
+    available (``recovery.eligible``). A step taken by asking again is always open once the
+    turn has ended.
+    """
+    retry_offered = isinstance(recovery, dict) and recovery.get('eligible') is True
+    steps = []
+    for failure in _stated_causes(failures):
+        step = FAILURE_NEXT_STEPS.get(failure.get('code'))
+        if step is None or step['through'] == NEXT_STEP_THROUGH_RETRY and not retry_offered:
+            continue
+        steps.append(step['text'])
+    return list(dict.fromkeys(steps))
+
+
+def turn_disposition(decision, recovery, failures):
+    """Who acts next after this failed attempt: one of ``TURN_DISPOSITIONS``.
+
+    ``decision`` is the server's own decision to follow the attempt (``_automatic_continuation``)
+    or ``None``. Without one, the attempt offers the person something when its recovery offers
+    Retry, continuing with what was completed, or a revised plan to approve, or when one of its
+    failures names a step the person takes by asking again.
+    """
+    if decision is not None:
+        return TURN_SERVER_CONTINUES
+    recovery = recovery if isinstance(recovery, dict) else {}
+    offered = (
+        recovery.get('eligible') is True
+        or recovery.get('can_use_available_information') is True
+        or recovery.get('revised_plan_needs_approval') is True
+        or any(
+            (FAILURE_NEXT_STEPS.get(failure.get('code')) or {}).get('through') == NEXT_STEP_THROUGH_NEW_REQUEST
+            for failure in _stated_causes(failures)
+        )
+    )
+    return TURN_PERSON_MAY_ACT if offered else TURN_NOTHING_TO_DO
+
+
+def failed_reply_closing(failures, disposition, recovery):
+    """The last paragraph of a failed attempt's reply, written from who acts next. Pure.
+
+    ``server_continues`` closes with one fixed sentence and states no next step: the person has
+    nothing to do. ``person_may_act`` closes with the next steps that apply now, which may be
+    none (the run's notice holds the controls). ``nothing_to_do`` and no disposition close with
+    nothing.
+    """
+    if disposition == TURN_SERVER_CONTINUES:
+        return SERVER_CONTINUES_CLOSING
+    if disposition == TURN_PERSON_MAY_ACT:
+        return ' '.join(failure_next_steps(failures, recovery))
+    return ''
 
 
 def failure_heading(*, partial=False, cancelled=False):
@@ -3816,18 +3980,15 @@ def failure_causes(failures):
     """What stopped the run, one line each, for the reply.
 
     A step that did not run because an earlier one failed is a consequence of that failure,
-    not another cause, so it is left out wherever a cause is stated (from 0.261.549).
+    not another cause, so it is left out wherever a cause is stated (from 0.261.549). Facts
+    only: what the person can do is the reply's closing (``failed_reply_closing``; from 1.0.190).
     """
-    stated = [safe_failure(value) for value in failures or []]
-    causes = [failure for failure in stated if failure.get('code') != 'dependency_unavailable'] or stated
-    return list(dict.fromkeys(
-        f"{failure['message']} {FAILURE_NEXT_STEPS[failure['code']]}" if failure['code'] in FAILURE_NEXT_STEPS
-        else failure['message']
-        for failure in causes
-    ))
+    return list(dict.fromkeys(failure['message'] for failure in _stated_causes(failures)))
 
 
-def failure_explanation(failures, *, partial=False, cancelled=False, answered=False):
+def failure_explanation(
+    failures, *, partial=False, cancelled=False, answered=False, disposition=None, recovery=None,
+):
     """The fixed text a reply carries when its run did not complete.
 
     A reply that already holds an answer gets one plain sentence: the details and the retry
@@ -3837,16 +3998,24 @@ def failure_explanation(failures, *, partial=False, cancelled=False, answered=Fa
     the reader to the run details, list a skipped step beside the failure that skipped it,
     and say "partially completed" in the harness's own words. The run's notice, shown under
     the reply, holds the retry control and the details.
+
+    From 1.0.190 a failed attempt's text ends with its closing as its own paragraph, written
+    from ``disposition`` (who acts next) and ``recovery`` (``failed_reply_closing``). With no
+    disposition (a stopped run, the executor's provisional summary) there is no closing.
     """
+    closing = '' if cancelled else failed_reply_closing(failures, disposition, recovery)
     if answered and partial and not cancelled:
         # A cause that names what the delivered answer left out is stated with it (from 1.0.86).
         stated = [
             failure['message'] for failure in (safe_failure(value) for value in failures or [])
             if failure.get('code') in ANSWER_STATED_FAILURE_CODES
         ]
-        return '\n'.join([ANSWERED_PARTIAL_NOTE, *dict.fromkeys(stated)])
+        text = '\n'.join([ANSWERED_PARTIAL_NOTE, *dict.fromkeys(stated)])
+        return text + ('\n\n' + closing if closing else '')
     facts = failure_causes(failures)
-    return failure_heading(partial=partial, cancelled=cancelled) + ('\n\n' + '\n'.join(facts) if facts else '')
+    return failure_heading(partial=partial, cancelled=cancelled) + ''.join(
+        '\n\n' + paragraph for paragraph in ('\n'.join(facts), closing) if paragraph
+    )
 
 
 def build_step_result(

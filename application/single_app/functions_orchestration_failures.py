@@ -1,7 +1,7 @@
 # functions_orchestration_failures.py
 """The failure vocabulary of orchestration steps: codes, their fixed messages, and what they mean.
 
-Version: 1.0.181
+Version: 1.0.189
 Implemented in: 1.0.181
 
 Only application-owned text may cross a failure boundary. ``build_failure`` is the one way a
@@ -15,6 +15,10 @@ plan schema, which reaches most of the application. This module imports only the
 source names and the storage failure code, neither of which imports orchestration modules. The
 schema module still binds every name defined here, so its readers are unchanged.
 """
+
+import hashlib
+import json
+import re
 
 from blob_container_readiness import STORAGE_FAILURE_CODE, STORAGE_FAILURE_MESSAGE
 from functions_m365_operations import M365_SOURCES
@@ -161,6 +165,12 @@ FAILURE_MESSAGES = {
         'saved. Ask again to read the current result.'
     ),
     'result_invalid': 'The operation did not produce the complete named results declared by the plan.',
+    # From 1.0.189: a step asked its table for a column, sheet or named table the table does
+    # not hold. Run 23 (NASA-09) showed this as result_invalid on four attempts.
+    'source_request_mismatch': (
+        'A table this step reads does not hold a column, sheet or table the step asked for, so no '
+        'result was published.'
+    ),
     # From 1.0.86: an answer given two calculations of the same sources, such as this
     # request's and an earlier answer's, cannot tell which figures to answer from.
     'calculation_inputs_not_single': (
@@ -207,7 +217,8 @@ FAILURE_MESSAGES = {
     'generation_incomplete': (
         'The calculation program generation did not complete, so no unverified calculation was used.'
     ),
-    # What the person can do is in FAILURE_NEXT_STEPS, said only in the reply (from 1.0.88).
+    # What the person can do is in FAILURE_NEXT_STEPS, said only in the reply where they can
+    # take it (from 1.0.88; from 1.0.190 written from who acts next).
     'calculation_rule_undefined': (
         "The selected sources don't define a rule this calculation needs, such as how to value an "
         'item or which threshold applies, so no result was published.'
@@ -358,12 +369,17 @@ def _m365_approval_id(value):
 def build_failure(
     code='step_failed', *, step_id=None, capability_id=None, provider_status=None, m365_sources=None,
     approval_id=None, calculation_cause=None, calculation_revisable=None, repeats_on_retry=None,
-    render_refusal=None, retry_after_seconds=None,
+    render_refusal=None, retry_after_seconds=None, execution_code=None, subject_sha256=None,
 ):
     """Only application-owned text may cross a failure boundary.
 
     ``retry_after_seconds`` is the wait a provider asked for before the request is made again,
     in whole seconds (from 1.0.89). It is kept only on a failure that passes.
+
+    ``execution_code`` is the closed code of the engine or service that refused the step, and
+    ``subject_sha256`` a digest of what the refusal was about (``observation_subject``). With the
+    capability and the code they say what failed, so a revised plan whose steps have other names
+    is recognized when it fails the same way (``failure_signature``; from 1.0.189).
     """
     code = code if code in FAILURE_MESSAGES else 'step_failed'
     result = {'code': code, 'message': FAILURE_MESSAGES[code]}
@@ -394,6 +410,10 @@ def build_failure(
     if repeats_on_retry is True:
         # The step's own statement that the same inputs fail the same way.
         result['repeats_on_retry'] = True
+    if type(execution_code) is str and _CLOSED_CODE.fullmatch(execution_code):
+        result['execution_code'] = execution_code
+    if type(subject_sha256) is str and _SHA256_HEX.fullmatch(subject_sha256):
+        result['subject_sha256'] = subject_sha256
     refusal = _render_refusal(render_refusal)
     if refusal:
         # The rule a renderer refused a file's content for: names and counts only.
@@ -439,6 +459,88 @@ def safe_failure(value, *, step_id=None, capability_id=None):
         repeats_on_retry=value.get('repeats_on_retry'),
         render_refusal=value.get('render_refusal'),
         retry_after_seconds=value.get('retry_after_seconds'),
+        execution_code=value.get('execution_code'),
+        subject_sha256=value.get('subject_sha256'),
+    )
+
+
+_CLOSED_CODE = re.compile(r'[a-z][a-z0-9_]{0,79}')
+_SHA256_HEX = re.compile(r'[0-9a-f]{64}')
+
+# What a failed step asked of its source that the source does not hold (from 1.0.189): a column
+# of a table, a sheet of a workbook, or a named table. Kept on the step's record as its
+# observation, which the plan revision shows the planner, and read by the revision's check so a
+# plan that asks again for the same missing names is refused before it runs. In run 23 (NASA-09
+# t2) a preparation asked for a column the table does not have; the planner was told only
+# "result_invalid" and wrote the same request again under new step names.
+REQUEST_NAMES_NOT_FOUND = 'request_names_not_found'
+REQUEST_NAME_KINDS = ('column', 'sheet', 'table')
+OBSERVED_NAMES_MAX = 256
+OBSERVED_NAME_CHARS = 200
+
+
+def _observed_names(values):
+    names = []
+    for value in values or ():
+        if isinstance(value, str) and value and value not in names:
+            names.append(value[:OBSERVED_NAME_CHARS])
+    return names
+
+
+def request_names_observation(kind, not_found, available, *, document_id=None, dataset=None, engine_code=None):
+    """The typed observation of names a step asked for that its source does not hold, or None.
+
+    ``available`` are the names the source does hold, in its own order, so the step's author can
+    write the request again from them. Both lists are bounded; a list cut short says so.
+    """
+    missing = _observed_names(not_found)
+    if kind not in REQUEST_NAME_KINDS or not missing:
+        return None
+    held = _observed_names(available)
+    observation = {
+        'code': REQUEST_NAMES_NOT_FOUND, 'kind': kind,
+        'names_not_found': missing[:OBSERVED_NAMES_MAX], 'names_that_exist': held[:OBSERVED_NAMES_MAX],
+    }
+    if len(held) > OBSERVED_NAMES_MAX:
+        observation['names_that_exist_not_all_listed'] = True
+    if isinstance(document_id, str) and document_id:
+        observation['document_id'] = document_id[:OBSERVED_NAME_CHARS]
+    if isinstance(dataset, str) and dataset:
+        observation['dataset'] = dataset[:OBSERVED_NAME_CHARS]
+    if type(engine_code) is str and _CLOSED_CODE.fullmatch(engine_code):
+        observation['engine_code'] = engine_code
+    return observation
+
+
+def observation_subject(observation):
+    """A digest of what a refusal was about: its observation without the source's own listing.
+
+    Two refusals of the same names in the same document have the same subject, whatever the step
+    that asked was called. None for no observation.
+    """
+    if not isinstance(observation, dict) or not observation:
+        return None
+    subject = {name: value for name, value in observation.items() if name not in ('names_that_exist',)}
+    try:
+        encoded = json.dumps(subject, ensure_ascii=False, sort_keys=True, default=str)
+    except (TypeError, ValueError):
+        return None
+    return hashlib.sha256(encoded.encode('utf-8')).hexdigest()
+
+
+def failure_signature(capability_id, failure):
+    """What failed, without the name of the step that failed (from 1.0.189).
+
+    The capability, the failure code, the calculation cause, the engine's code and the subject
+    of the refusal. A revised plan gives its steps new names; a step of it that fails this way
+    failed the way the earlier one did. Until 1.0.189 attempts were compared by step ID and
+    code, and in run 23 (NASA-09 t2) a revision that repeated the same request under new names
+    was taken for new work and followed by the same plan again.
+    """
+    failure = failure if isinstance(failure, dict) else {}
+    return (
+        capability_id if isinstance(capability_id, str) else None, failure.get('code'),
+        failure.get('calculation_cause'), failure.get('execution_code'), failure.get('subject_sha256'),
     )
 
 
