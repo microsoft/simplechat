@@ -15,7 +15,7 @@ import {
     ConnectorFeedbackPanel, OpenApiActionAuthentication, OpenApiActionConfiguration,
 } from '../../components/workspaceActions/OpenApiActionConfiguration';
 import { McpActionAuthentication, McpActionConfiguration } from '../../components/workspaceActions/McpActionConfiguration';
-import { ApiError } from '../../lib/apiClient';
+import { ApiError, api } from '../../lib/apiClient';
 import {
     agentEditorReturnPath, GLOBAL_AGENT_RETURN_SCOPE, type ActionConfiguration, type ActionTypeDefinition,
 } from '../../lib/workspaceAuthoring';
@@ -100,6 +100,50 @@ function ActionEditor({ resourceId, scope, returnTo, adapter }: { resourceId: st
     const [validating, setValidating] = useState(false);
     const validationController = useRef<AbortController | null>(null);
     const [validatedDraft, setValidatedDraft] = useState<ActionConfiguration | null>(null);
+    const [guidancePreview, setGuidancePreview] = useState<string | null>(null);
+    const [guidancePreviewLoading, setGuidancePreviewLoading] = useState(false);
+    const agentContext = draft.agent_context ?? {};
+    const guidancePreviewInput = JSON.stringify({ name: draft.name, agent_context: agentContext });
+    const updateAgentContext = (key: keyof NonNullable<ActionConfiguration['agent_context']>, value: string | string[]) => {
+        setDraft((current) => {
+            const next = { ...(current.agent_context ?? {}), [key]: value };
+            const populated = Object.values(next).some((entry) => Array.isArray(entry)
+                ? entry.some((item) => item.trim())
+                : typeof entry === 'string' && entry.trim());
+            if (!populated) {
+                const withoutContext = { ...current };
+                delete withoutContext.agent_context;
+                return withoutContext;
+            }
+            return { ...current, agent_context: next };
+        });
+    };
+
+    useEffect(() => {
+        const previewAction = { name: draft.name, agent_context: agentContext };
+        if (!Object.keys(agentContext).length) {
+            setGuidancePreview(null);
+            setGuidancePreviewLoading(false);
+            return;
+        }
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => {
+            setGuidancePreviewLoading(true);
+            void api.post<{ preview?: string }>('/api/plugins/action-guidance-preview', {
+                action: previewAction,
+            }, controller.signal).then((response) => {
+                if (!controller.signal.aborted) setGuidancePreview(response.preview || null);
+            }).catch(() => {
+                if (!controller.signal.aborted) setGuidancePreview(null);
+            }).finally(() => {
+                if (!controller.signal.aborted) setGuidancePreviewLoading(false);
+            });
+        }, 250);
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [guidancePreviewInput]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -355,6 +399,47 @@ function ActionEditor({ resourceId, scope, returnTo, adapter }: { resourceId: st
                 <textarea id={`${id}-description`} rows={3} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={draft.description}
                     onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} />
             </ActionField>
+            <div className="space-y-4 rounded-xl border border-edge bg-surface-2 p-4">
+                <div>
+                    <h3 className="text-sm font-semibold text-text-1">Agent selection context</h3>
+                    <p className="mt-1 text-xs text-text-3">Optional guidance sent to an agent only after this action is enabled, authorized, and loaded. It never includes credentials or connection settings.</p>
+                </div>
+                <ActionField id={`${id}-agent-purpose`} label="Purpose" width="full">
+                    <textarea id={`${id}-agent-purpose`} rows={2} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={agentContext.purpose ?? ''}
+                        onChange={(event) => updateAgentContext('purpose', event.target.value)} />
+                </ActionField>
+                <ActionField id={`${id}-agent-use`} label="Use when" width="full">
+                    <textarea id={`${id}-agent-use`} rows={2} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={agentContext.when_to_use ?? ''}
+                        onChange={(event) => updateAgentContext('when_to_use', event.target.value)} />
+                </ActionField>
+                <ActionField id={`${id}-agent-avoid`} label="Avoid when" width="full">
+                    <textarea id={`${id}-agent-avoid`} rows={2} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={agentContext.when_to_avoid ?? ''}
+                        onChange={(event) => updateAgentContext('when_to_avoid', event.target.value)} />
+                </ActionField>
+                <ActionField id={`${id}-agent-prerequisites`} label="Prerequisites" width="full" help="One condition per line.">
+                    <textarea id={`${id}-agent-prerequisites`} rows={3} disabled={!canAuthor} className={ACTION_INPUT_CLASS}
+                        value={(agentContext.prerequisites ?? []).join('\n')}
+                        onChange={(event) => updateAgentContext('prerequisites', event.target.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean))} />
+                </ActionField>
+                <ActionField id={`${id}-agent-side-effects`} label="Side effects" width="full" help="For example, read-only, sends a message, or changes a record.">
+                    <input id={`${id}-agent-side-effects`} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={agentContext.side_effects ?? ''}
+                        onChange={(event) => updateAgentContext('side_effects', event.target.value)} />
+                </ActionField>
+                <ActionField id={`${id}-agent-example`} label="Example request" width="full">
+                    <textarea id={`${id}-agent-example`} rows={2} disabled={!canAuthor} className={ACTION_INPUT_CLASS} value={agentContext.example ?? ''}
+                        onChange={(event) => updateAgentContext('example', event.target.value)} />
+                </ActionField>
+                <details className="rounded-lg border border-edge bg-surface-1 p-3 text-xs text-text-2">
+                    <summary className="cursor-pointer font-medium text-text-1">Server-rendered owner guidance preview</summary>
+                    <div className="mt-3 space-y-2 break-words">
+                        <p>Only owner-authored guidance is previewed. Remote MCP and OpenAPI text remains in tool definitions and is never added to agent instructions.</p>
+                        <p>Callable function names are included only after the action is enabled, authorized, and successfully loaded.</p>
+                        {guidancePreviewLoading ? <p>Rendering server preview…</p> : null}
+                        {guidancePreview ? <pre className="whitespace-pre-wrap font-sans text-text-1">{guidancePreview}</pre>
+                            : <p>No owner guidance is configured.</p>}
+                    </div>
+                </details>
+            </div>
             <ConnectorFeedbackPanel feedback={validationFeedback} stale={Boolean(validatedDraft && validatedDraft !== draft)} />
         </div>
     );

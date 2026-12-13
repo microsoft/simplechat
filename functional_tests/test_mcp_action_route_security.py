@@ -107,6 +107,7 @@ class McpActionRouteSecurityTests(unittest.TestCase):
         logger.log_event = Mock()
         sys.modules["functions_appinsights"] = logger
         fingerprints = importlib.import_module("functions_mcp_tool_pinning")
+        guidance = importlib.import_module("functions_action_guidance")
 
         self.policy = Mock()
         self.hydrate = Mock(side_effect=lambda manifest, *_args, **_kwargs: dict(manifest))
@@ -178,6 +179,7 @@ class McpActionRouteSecurityTests(unittest.TestCase):
             "McpDestinationPolicyError": PermissionError,
             "_build_mcp_discovery_log_context": Mock(return_value={}),
             "build_mcp_tool_fingerprints": fingerprints.build_mcp_tool_fingerprints,
+            "stamp_agent_context_for_save": guidance.stamp_agent_context_for_save,
         }
         load_route_functions(self.namespace)
         self.app = Flask(__name__)

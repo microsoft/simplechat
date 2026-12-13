@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from functions_action_manifest import McpStdioRemovedError, get_action_origin, resolve_action_type
+from functions_action_guidance import normalize_agent_context, stamp_agent_context_for_save
 from functions_appinsights import log_event
 from functions_mcp_fingerprint_metadata import (
     MCP_PROMPTS_FIELD,
@@ -48,6 +49,14 @@ def _canonical_hash(value: Any) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _fingerprint_manifest_payload(tool_hashes, prompt_hashes, agent_context_hash=""):
+    """Keep legacy MCP approvals stable until owner guidance is explicitly added."""
+    payload = {"tools": tool_hashes, "prompts": prompt_hashes}
+    if agent_context_hash:
+        payload["agent_context_hash"] = agent_context_hash
+    return payload
+
+
 def _tool_payload(tool: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "name": str(tool.get("original_name") or tool.get("name") or "").strip(),
@@ -81,6 +90,7 @@ def build_mcp_tool_fingerprints(
     prompts: Optional[Iterable[Dict[str, Any]]] = None,
     *,
     discovered_at: Optional[str] = None,
+    agent_context_hash: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build the approved fingerprint manifest for discovered MCP tools and prompts."""
     normalized_tools = normalize_mcp_tool_metadata(list(tools or []))
@@ -95,16 +105,18 @@ def build_mcp_tool_fingerprints(
         for prompt in normalized_prompts
         if prompt.get("name")
     }
-    manifest_hash = _canonical_hash({
-        "tools": tool_hashes,
-        "prompts": prompt_hashes,
-    })
-    return {
-        "manifest_hash": manifest_hash,
+    guidance_hash = str(agent_context_hash or "").strip().lower()
+    result = {
+        "manifest_hash": _canonical_hash(_fingerprint_manifest_payload(
+            tool_hashes, prompt_hashes, guidance_hash,
+        )),
         "tools": tool_hashes,
         "prompts": prompt_hashes,
         "discovered_at": discovered_at or datetime.now(timezone.utc).isoformat(),
     }
+    if guidance_hash:
+        result["agent_context_hash"] = guidance_hash
+    return result
 
 
 def compare_mcp_fingerprints(
@@ -162,14 +174,20 @@ def filter_pinned_mcp_tools(
         current_hashes[name] = current_hash
         if approved_tools.get(name) == current_hash:
             allowed.append(tool)
-    current = build_mcp_tool_fingerprints(normalized_tools, [])
+    guidance_hash = str(approved.get("agent_context_hash") or "").strip().lower()
+    current = build_mcp_tool_fingerprints(
+        normalized_tools, [], agent_context_hash=guidance_hash,
+    )
     current["tools"] = current_hashes
-    current["manifest_hash"] = _canonical_hash({"tools": current_hashes, "prompts": approved.get("prompts", {})})
+    current["manifest_hash"] = _canonical_hash(_fingerprint_manifest_payload(
+        current_hashes, approved.get("prompts", {}), guidance_hash,
+    ))
     return allowed, compare_mcp_fingerprints(approved, current)
 
 
 def validate_mcp_tool_pinning_for_save(action: Dict[str, Any], existing_action: Optional[Dict[str, Any]] = None) -> None:
     """Enforce MCP fingerprint approval for new or connection-changing saves."""
+    stamp_agent_context_for_save(action)
     if not isinstance(action, dict) or resolve_action_type(action) != MCP_PLUGIN_TYPE:
         return
     fields = action.get("additionalFields") if isinstance(action.get("additionalFields"), dict) else {}
@@ -191,6 +209,7 @@ def validate_mcp_tool_pinning_for_save(action: Dict[str, Any], existing_action: 
         "mcp_tools",
         MCP_PROMPTS_FIELD,
         "allowed_tool_names",
+        "agent_context",
     )
 
     def relevant(source: Dict[str, Any], additional: Dict[str, Any]) -> Dict[str, Any]:
@@ -198,7 +217,10 @@ def validate_mcp_tool_pinning_for_save(action: Dict[str, Any], existing_action: 
             "endpoint": source.get("endpoint"),
             "identity_id": source.get("identity_id"),
             "auth": source.get("auth"),
-            **{key: additional.get(key) for key in relevant_keys if key not in {"endpoint", "identity_id", "auth"}},
+            **{
+                key: normalize_agent_context(source.get(key)) if key == "agent_context" else additional.get(key)
+                for key in relevant_keys if key not in {"endpoint", "identity_id", "auth"}
+            },
         }
 
     try:
@@ -221,8 +243,14 @@ def validate_mcp_tool_pinning_for_save(action: Dict[str, Any], existing_action: 
         normalize_mcp_tool_metadata(fields.get("mcp_tools")),
         normalize_mcp_prompt_metadata(fields.get(MCP_PROMPTS_FIELD)),
         discovered_at=fingerprints.get("discovered_at"),
+        agent_context_hash=action.get("agent_context_hash"),
     )
-    if fingerprints.get("tools") != current.get("tools") or fingerprints.get("prompts") != current.get("prompts"):
+    if (
+        fingerprints.get("tools") != current.get("tools")
+        or fingerprints.get("prompts") != current.get("prompts")
+        or fingerprints.get("agent_context_hash", "") != current.get("agent_context_hash", "")
+        or fingerprints.get("manifest_hash") != current.get("manifest_hash")
+    ):
         raise ValueError("MCP tool fingerprints do not match the approved discovery metadata.")
     if fields.get(MCP_TOOL_DRIFT_FIELD) is None:
         fields.pop(MCP_TOOL_DRIFT_FIELD, None)

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "actions": [
+    {
+      "name": "contact_lookup",
+      "function_name": "contact_lookup-find",
+      "agent_context": {
+        "purpose": "Retrieve an existing contact record.",
+        "when_to_use": "The user asks to find, view, or verify a contact.",
+        "when_to_avoid": "The user asks to create, change, or delete a contact.",
+        "side_effects": "Read-only."
+      }
+    },
+    {
+      "name": "contact_update",
+      "function_name": "contact_update-save",
+      "agent_context": {
+        "purpose": "Change an existing contact record.",
+        "when_to_use": "The user explicitly asks to create, edit, or delete a contact.",
+        "when_to_avoid": "The user only wants to view or verify a contact.",
+        "side_effects": "Writes a contact record."
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "similarly-named-lookup-only",
+      "request": "What email address do we have for Ada Lovelace?",
+      "expected_function": "contact_lookup-find"
+    },
+    {
+      "id": "similarly-named-update-only",
+      "request": "Change Ada Lovelace's email address to ada@example.test.",
+      "expected_function": "contact_update-save"
+    },
+    {
+      "id": "neither-action-applies",
+      "request": "Explain how contact records are protected.",
+      "expected_function": null
+    }
+  ]
+}

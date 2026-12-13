@@ -16,6 +16,7 @@ from semantic_kernel.connectors.mcp import (
 )
 
 from functions_appinsights import log_event
+from functions_action_guidance import compute_agent_context_hash, normalize_agent_context
 from functions_action_manifest import (
     McpActionOrigin,
     McpConfigurationError,
@@ -73,6 +74,11 @@ class McpPluginFactory:
         manifest["type"] = MCP_PLUGIN_TYPE
         manifest["additionalFields"] = normalize_mcp_additional_fields(manifest.get("additionalFields", {}))
         return manifest
+
+    @staticmethod
+    def _agent_context_hash(manifest: Dict[str, Any]) -> str:
+        context = normalize_agent_context(manifest.get("agent_context"))
+        return compute_agent_context_hash(context) if context else ""
 
     @staticmethod
     def _get_current_settings():
@@ -197,7 +203,9 @@ class McpPluginFactory:
             warnings = build_mcp_tool_metadata_warnings(tools, additional_fields)
             if prompt_warning:
                 warnings.append(prompt_warning)
-            fingerprints = build_mcp_tool_fingerprints(tools, prompts)
+            fingerprints = build_mcp_tool_fingerprints(
+                tools, prompts, agent_context_hash=cls._agent_context_hash(manifest),
+            )
             result = {
                 "transport": additional_fields.get("transport"),
                 "auth_method": additional_fields.get("auth_method"),
@@ -369,7 +377,9 @@ class McpPluginFactory:
                 raise ValueError("MCP server did not create a session.")
             tools = await cls._list_tools_from_session(connector.session)
             prompts, _ = await cls._list_prompts_from_session(connector.session)
-            current = build_mcp_tool_fingerprints(tools, prompts)
+            current = build_mcp_tool_fingerprints(
+                tools, prompts, agent_context_hash=approved.get("agent_context_hash"),
+            )
             drift = compare_mcp_fingerprints(approved, current)
             if drift.get("has_drift"):
                 persist_mcp_tool_drift(manifest, drift)

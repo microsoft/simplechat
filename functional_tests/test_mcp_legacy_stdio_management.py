@@ -870,6 +870,53 @@ class LegacyMcpManagementTests(unittest.TestCase):
             enabled = state.global_service.update_global_action_enabled("remote-one", False, OWNER)
             self.assert_origin(state, enabled, "global", "global")
 
+    def test_action_guidance_round_trips_through_every_scope_save_and_read(self):
+        """Personal, group, and global records retain the server-stamped guidance."""
+        guidance = importlib.import_module("functions_action_guidance")
+        pinning = importlib.import_module("functions_mcp_tool_pinning")
+
+        def payload():
+            manifest = remote()
+            manifest["agent_context"] = {
+                "purpose": "Look up a record the caller identifies.",
+                "when_to_avoid": "The caller wants to modify a record.",
+                "side_effects": "Read-only.",
+            }
+            guidance.stamp_agent_context_for_save(manifest)
+            manifest["additionalFields"][pinning.MCP_TOOL_FINGERPRINTS_FIELD] = (
+                pinning.build_mcp_tool_fingerprints(
+                    manifest["additionalFields"]["mcp_tools"],
+                    agent_context_hash=manifest["agent_context_hash"],
+                )
+            )
+            return manifest
+
+        with action_services() as state:
+            saved_and_read = (
+                (
+                    state.personal_service.save_personal_action(OWNER, payload()),
+                    lambda: state.personal_service.get_personal_action(OWNER, "remote-one", "name"),
+                ),
+                (
+                    state.group_service.save_group_action(GROUP, payload(), OWNER),
+                    lambda: state.group_service.get_group_action(GROUP, "remote-one", "name"),
+                ),
+                (
+                    state.global_service.save_global_action(payload(), OWNER),
+                    lambda: state.global_service.get_global_action("remote-one", "name"),
+                ),
+            )
+            for saved, read in saved_and_read:
+                with self.subTest(scope=saved["scope"]):
+                    returned = read()
+                    self.assertIsNotNone(returned)
+                    self.assertEqual(returned["agent_context"], saved["agent_context"])
+                    self.assertEqual(returned["agent_context_hash"], saved["agent_context_hash"])
+                    self.assertEqual(
+                        returned["agent_context_hash"],
+                        guidance.compute_agent_context_hash(returned["agent_context"]),
+                    )
+
     def test_global_save_creates_a_missing_action_with_default_metadata(self):
         with action_services() as state:
             created = state.global_service.save_global_action(remote(), OWNER)
