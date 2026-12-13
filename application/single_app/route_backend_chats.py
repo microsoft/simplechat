@@ -19,7 +19,7 @@ from action_credential_contracts import ActionCredentialsRequired
 from agent_delegation_runtime import AgentExecution, conversation_usage_workspace, delegation_citations, delegation_usage, legacy_group_chat_usage, prepare_agent_execution, reply_end_facts
 from runtime_usage import exception_outcome
 from semantic_kernel import Kernel
-from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, UserInputRequired, find_agent_interaction
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, QuestionWithheld, UserInputRequired, find_agent_interaction
 from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE, REPLY_NO_FILE_NOTE
 from semantic_kernel.agents import ChatCompletionAgent
 from semantic_kernel.agents.runtime import InProcessRuntime
@@ -242,6 +242,8 @@ from functions_chat_content_checks import (
     enabled_chat_scanners,
     prepare_checked_reply,
     public_chat_payload,
+    remember_checked_reply,
+    retract_message_content,
     should_withhold_chat_event,
     strip_private_chat_checks,
 )
@@ -29234,6 +29236,27 @@ def register_route_backend_chats(bp):
                     )
                     return
                 except Exception as e:
+                    withheld_question = find_agent_interaction(e, QuestionWithheld)
+                    if withheld_question is not None:
+                        # The agent's question did not pass the reply's content check, again
+                        # after it was told (from 1.0.195). The turn ends as a removed reply
+                        # does: its withheld notice is saved and sent in place of any text.
+                        withheld_reply = retract_message_content({
+                            'id': assistant_message_id, 'conversation_id': conversation_id,
+                            'timestamp': datetime.utcnow().isoformat(),
+                            'agent_name': agent_name_used if use_agent_streaming else None,
+                            'agent_display_name': agent_display_name_used if use_agent_streaming else None,
+                            'metadata': {'thread_info': {
+                                'thread_id': user_thread_id, 'previous_thread_id': user_previous_thread_id,
+                                'active_thread': True, 'thread_attempt': assistant_thread_attempt,
+                            }},
+                        }, withheld_question.decision.result)
+                        remember_checked_reply(withheld_reply)
+                        _persist_screened_assistant(
+                            withheld_reply, user_id, settings=settings, attempt_store=attempt_store,
+                        )
+                        yield f"data: {json.dumps(public_chat_payload(blocked_chat_payload(withheld_question.decision.result, conversation_id=conversation_id, message_id=assistant_message_id)))}\n\n"
+                        return
                     error_msg = str(e)
                     debug_print(f"Error during streaming: {error_msg}")
 

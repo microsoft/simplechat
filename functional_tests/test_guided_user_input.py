@@ -103,6 +103,7 @@ def input_runtime(runtime, continuation_services, monkeypatch):
     monkeypatch.setattr(owner, "_services", owner.UserInputServices(
         lambda spec, checkpoint_id: schema.normalize_elicitation(spec, checkpoint_id),
         normalize_answer,
+        importlib.import_module("functions_chat_content_checks").check_display_text,
     ))
     effects = []
 

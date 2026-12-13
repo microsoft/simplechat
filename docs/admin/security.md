@@ -293,6 +293,8 @@ These controls live under **Content Screening > Chat check behavior (both scanne
 
 Streaming first is **post-response moderation**. Removing an answer cannot undo text already read, copied, downloaded, or sent elsewhere. Checking before display avoids showing provisional reply text, but still follows the failure action when a check cannot finish.
 
+When checking before display, an agent's question to the person (its message, field titles and choices) is held to the same rules as a reply. It is checked once before it is saved, with the same scanners and failure action. A question that does not pass is not shown: the agent is told and can ask differently or carry on. If it keeps asking questions that do not pass, the turn ends with the removed-reply notice. A waiting question is checked again only when these settings change, and if it no longer passes, the person sees the notice and can cancel it. In streaming-first mode questions are shown as before.
+
 Use **Review unchecked chat content** to open the protected report. It lists incomplete checks without duplicating message bodies, and offers a revision-bound **Recheck** action. A later finding automatically removes an AI reply from stored chat and shared representations. Outages remain retryable; old submitted-message findings are recorded for review rather than pretending earlier model calls can be undone.
 
 See [Recheck chat content]({{ '/guides/recheck-chat-content/' | relative_url }}) for the workflow and [Content Safety]({{ '/features/content-safety/' | relative_url }}) for the coverage boundary.
