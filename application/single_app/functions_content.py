@@ -11,6 +11,8 @@ import pandas
 from bs4 import BeautifulSoup
 
 from functions_debug import debug_print
+import base64
+import time
 from config import *
 import docx
 import fitz

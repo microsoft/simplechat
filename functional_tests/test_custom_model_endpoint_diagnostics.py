@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Custom model endpoint failure diagnostics.
-Version: 1.0.196
+Version: 1.0.205
 Implemented in: 0.261.016
 
 Custom endpoint errors are sanitized before reaching the browser, because an
@@ -144,7 +144,7 @@ def test_correlation_id_links_message_to_log():
         correlation_id = match.group(1)
 
         assert captured["extra"].get("correlation_id") == correlation_id
-        # From 1.0.196 the message is fixed text; the reference travels in
+        # From 1.0.205 the message is fixed text; the reference travels in
         # correlation_id, which leaves as text so a support ticket can quote it.
         assert captured["message"] == "[CUSTOM_MODEL_ENDPOINT] Custom model endpoint failure"
         built = functions_appinsights._build_logger_extra(captured["message"], captured["extra"])

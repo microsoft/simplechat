@@ -2,8 +2,8 @@
 # test_log_event_identifier_privacy.py
 """
 Functional test for identifier privacy in telemetry records.
-Version: 1.0.196
-Implemented in: 1.0.196
+Version: 1.0.205
+Implemented in: 1.0.205
 
 This test ensures that a record leaving for Application Insights carries no raw identifier:
 an id or an email in a message, in a kept-text value or in exception text is replaced, every
@@ -11,7 +11,7 @@ an id or an email in a message, in a kept-text value or in exception text is rep
 the run queries match on), a record logged directly through ``logging`` gets the same
 treatment from the export handler's filter, and only ``[debug]`` traces keep their values.
 
-Also from 1.0.196: one rule recognises an id however it is written (with dashes, without, or
+Also from 1.0.205: one rule recognises an id however it is written (with dashes, without, or
 cut short), and an exception a record carries reaches the exporter with its text, and its
 causes' text, cleaned by the same rule.
 """
@@ -219,7 +219,7 @@ DASHLESS_ID = USER_ID.replace("-", "")
     (f"agent_{DASHLESS_ID}", f"agent_{_token(DASHLESS_ID)}"),
     (f"conversation-{USER_ID}.", f"conversation-{_token(USER_ID)}."),
     ("on 2026-12-12 after 1734000000000 ms and 12345678 rows", "on 2026-12-12 after 1734000000000 ms and 12345678 rows"),
-    ("version 1.0.196, words decade and cafe", "version 1.0.196, words decade and cafe"),
+    ("version 1.0.205, words decade and cafe", "version 1.0.205, words decade and cafe"),
     (f"already {_token(USER_ID)}", f"already {_token(USER_ID)}"),
 ])
 def test_one_rule_covers_an_id_however_it_is_written(text, expected):

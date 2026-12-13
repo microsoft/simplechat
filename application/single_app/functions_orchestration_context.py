@@ -2124,8 +2124,164 @@ def check_referenced_source_scopes(
     )
 
 
+_CODE_TEXT = re.compile(r'[a-z][a-z0-9_]{0,79}')
+_OUTCOME_MAX_DELIVERABLES = 8
+_OUTCOME_MAX_GAP_KINDS = 6
+# How an earlier turn ended, from its last attempt's run record (from 1.0.200).
+TURN_OUTCOME_ENDED = (
+    'completed', 'delivered_with_note', 'failed', 'waiting', 'cancelled', 'not_run', 'running',
+)
+
+
+def _code(value):
+    """A closed code from a saved record, or None: never free text."""
+    return value if isinstance(value, str) and _CODE_TEXT.fullmatch(value) else None
+
+
+def _answer_report(run):
+    """The answer step's saved check: the last step row on the run that holds one."""
+    reports = [
+        row['task_completeness'] for row in run.get('execution_steps') or ()
+        if isinstance(row, dict) and isinstance(row.get('task_completeness'), dict)
+    ]
+    return reports[-1] if reports else None
+
+
+def _composes_answer(run):
+    plan = run.get('plan') if isinstance(run.get('plan'), dict) else {}
+    return bool(run.get('final_response')) or any(
+        isinstance(step, dict) and step.get('enabled', True) and step.get('capability_id') == 'compose'
+        for step in plan.get('steps') or ()
+    )
+
+
+def _outcome_answer(run):
+    report = _answer_report(run)
+    check = (
+        'unavailable' if report is None or not isinstance(report.get('status'), str)
+        else 'complete' if report['status'] == 'complete' else 'incomplete'
+    )
+    answer = {
+        'result': run.get('status') == 'completed' and bool(run.get('final_response')),
+        'check': check,
+        'delivered_with_gaps': bool((report or {}).get('delivered_with_gaps')),
+    }
+    decision = (report or {}).get('gap_decision') if isinstance((report or {}).get('gap_decision'), dict) else None
+    if decision:
+        kinds = []
+        for requirement in (report or {}).get('requirements') or ():
+            for kind in (requirement or {}).get('gap_kinds') or () if isinstance(requirement, dict) else ():
+                if _code(kind) and kind not in kinds:
+                    kinds.append(kind)
+        answer['gap'] = {
+            'decision': _code(decision.get('outcome')),
+            'reason': _code(decision.get('reason')),
+            'kinds': kinds[:_OUTCOME_MAX_GAP_KINDS],
+        }
+    return answer
+
+
+def _outcome_deliverables(run):
+    deliverables = []
+    for output in run.get('outputs') or ():
+        if isinstance(output, dict):
+            deliverables.append({
+                'kind': 'file',
+                'format': _code(output.get('output_format')),
+                'state': _code(output.get('state')),
+                **({'error_code': _code(output['error_code'])} if _code(output.get('error_code')) else {}),
+            })
+    for state in run.get('deliverable_states') or ():
+        if isinstance(state, dict):
+            deliverables.append({'kind': 'visual', 'state': _code(state.get('state'))})
+    return deliverables[:_OUTCOME_MAX_DELIVERABLES]
+
+
+def _outcome_sources(run):
+    plan = run.get('plan') if isinstance(run.get('plan'), dict) else {}
+    coverage = plan.get('source_coverage') if isinstance(plan.get('source_coverage'), dict) else None
+    if coverage and type(coverage.get('selected_count')) is int:
+        unused = [row for row in coverage.get('unused') or () if isinstance(row, dict)]
+        return {'selected': coverage['selected_count'], 'read': max(0, coverage['selected_count'] - len(unused))}
+    seeds = run.get('seeds') if isinstance(run.get('seeds'), dict) else {}
+    selected = len(_string_list(seeds.get('document_ids')))
+    # A plan with no coverage record read every selected source.
+    return {'selected': selected, 'read': selected} if selected else None
+
+
+def _outcome_failure(run):
+    failure = run.get('failure') if isinstance(run.get('failure'), dict) else {}
+    return {
+        'stage': 'execution',
+        'code': _code(failure.get('code')),
+        'capability': _code(failure.get('capability_id')),
+        **({'repeats_on_retry': failure['repeats_on_retry']}
+           if type(failure.get('repeats_on_retry')) is bool else {}),
+        **({'execution_code': _code(failure['execution_code'])} if _code(failure.get('execution_code')) else {}),
+    }
+
+
+def turn_outcome(attempts):
+    """How one earlier turn ended, as typed facts for the planner (from 1.0.200).
+
+    ``attempts`` are the turn's run records, oldest first; the last one says how it ended.
+    Codes, counts and booleans only: no message text, file names or document ids. A member is
+    present only when its record exists.
+    """
+    attempts = [run for run in attempts or () if isinstance(run, dict)]
+    if not attempts:
+        return None
+    last = attempts[-1]
+    status = last.get('status')
+    outcome = {'attempts': len(attempts)}
+    answer = _outcome_answer(last) if _composes_answer(last) else None
+    deliverables = _outcome_deliverables(last)
+    if status == 'failed':
+        ended = 'failed'
+    elif status in ('waiting', 'cancelled', 'running'):
+        ended = status
+    elif status == 'completed':
+        noted = (
+            (answer is not None and (answer['delivered_with_gaps'] or answer['check'] == 'incomplete'))
+            or any(item.get('state') not in ('completed', 'delivered') for item in deliverables)
+        )
+        ended = 'delivered_with_note' if noted else 'completed'
+    else:
+        ended = 'not_run'
+    outcome['ended'] = ended
+    if answer is not None:
+        outcome['answer'] = answer
+    if deliverables:
+        outcome['deliverables'] = deliverables
+    sources = _outcome_sources(last)
+    if sources:
+        outcome['sources'] = sources
+    if ended == 'failed':
+        outcome['failure'] = _outcome_failure(last)
+    return outcome
+
+
+def planning_failure_outcome(question):
+    """A turn whose plan was refused has no run: its question holds the typed failure."""
+    metadata = question.get('metadata') if isinstance(question, dict) else None
+    state = (metadata or {}).get('_orchestration_planning') if isinstance(metadata, dict) else None
+    if not isinstance(state, dict) or state.get('status') != 'failed':
+        return None
+    return {
+        'attempts': 1, 'ended': 'failed',
+        'failure': {
+            'stage': 'planning', 'code': _code(state.get('error_code')), 'rule': _code(state.get('error_rule')),
+        },
+    }
+
+
 def _compact_run_entry(entry):
-    """Reduce a ledger entry to one line, for when the ledger is over budget."""
+    """Reduce a ledger entry to one line, for when the ledger is over budget.
+
+    Compaction drops detail, never a fact a rule or a binding depends on: how the turn
+    ended, how many attempts it took and whether its answer is kept (from 1.0.200).
+    """
+    outcome = entry.get('outcome') if isinstance(entry.get('outcome'), dict) else None
     return {
         'run_id': entry.get('run_id'),
         'turn_index': entry.get('turn_index'),
@@ -2133,14 +2289,38 @@ def _compact_run_entry(entry):
         'status': entry.get('status'),
         'source_message_ids': entry.get('source_message_ids') or [],
         'source_scope': entry.get('source_scope'),
+        **({'outcome': {
+            'ended': outcome.get('ended'), 'attempts': outcome.get('attempts'),
+            **({'answer': {'result': (outcome.get('answer') or {}).get('result') is True}}
+               if isinstance(outcome.get('answer'), dict) else {}),
+        }} if outcome else {}),
     }
 
 
-def build_run_ledger(runs, settings=None, answered_questions=None, source_scopes=None):
+def _turns(runs):
+    """Run records grouped by turn, oldest turn first; a run with no turn is its own turn."""
+    turns = {}
+    for run in runs:
+        key = run.get('turn_id') or run.get('id') or run.get('run_id') or id(run)
+        turns.setdefault(key, []).append(run)
+    for attempts in turns.values():
+        attempts.sort(key=lambda run: (
+            run.get('attempt_index') if type(run.get('attempt_index')) is int else 0,
+            str(run.get('created_at') or ''),
+        ))
+    return list(turns.values())
+
+
+def build_run_ledger(runs, settings=None, answered_questions=None, source_scopes=None, planning_questions=None):
     """Summarise a conversation's earlier orchestration runs for the planner.
 
     ``source_scopes`` maps a run's question to its ``source_scope_summary``: which sources the
     turn read, named by reference. A run whose question has none gets None.
+
+    Each entry is one turn, written from its last attempt, with ``outcome``: how the turn
+    ended, as typed facts (``turn_outcome``). ``planning_questions`` are the conversation's
+    visible questions with their saved metadata: a turn whose plan was refused has no run,
+    and its question's typed planning failure is its entry (from 1.0.200).
 
     ``runs`` are records from ``functions_orchestration_runs.list_conversation_runs``,
     newest last. Trimming happens oldest-first and in two passes -- drop the oldest runs
@@ -2173,11 +2353,26 @@ def build_run_ledger(runs, settings=None, answered_questions=None, source_scopes
     # Zero runs is a real configuration: it makes every turn plan from scratch.
     if max_runs == 0:
         return {'runs': [], 'answered_questions': [], 'truncated': bool(ordered)}
-    truncated = len(ordered) > max_runs
-    ordered = ordered[-max_runs:]
+    # One entry per turn, from its last attempt (from 1.0.200): a turn that took four attempts
+    # no longer reads as three failures and a success, or takes four of the entries.
+    turns = _turns(ordered)
+    run_questions = {run.get('user_message_id') for run in ordered}
+    for question in planning_questions or ():
+        outcome = planning_failure_outcome(question)
+        if outcome and question.get('id') and question['id'] not in run_questions:
+            turns.append([{
+                'user_message_id': question['id'], 'status': 'failed', 'planning_outcome': outcome,
+                'created_at': question.get('timestamp'),
+            }])
+    turns.sort(key=lambda attempts: (
+        min(str(run.get('created_at') or run.get('started_at') or '') for run in attempts),
+    ))
+    truncated = len(turns) > max_runs
+    turns = turns[-max_runs:]
 
     entries = []
-    for run in ordered:
+    for attempts in turns:
+        run = attempts[-1]
         summary = run.get('plan_summary') if isinstance(run.get('plan_summary'), dict) else {}
         entries.append({
             'run_id': run.get('id') or run.get('run_id'),
@@ -2210,7 +2405,7 @@ def build_run_ledger(runs, settings=None, answered_questions=None, source_scopes
                 for item in (run.get('artifacts') or ())[:LEDGER_MAX_DOCUMENTS_PER_RUN]
                 if isinstance(item, dict)
             ],
-            'unresolved': _string_list(run.get('unresolved'), limit=4),
+            'outcome': run.get('planning_outcome') or turn_outcome(attempts),
         })
 
     answered = []

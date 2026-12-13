@@ -45,6 +45,122 @@ from azure.identity import DefaultAzureCredential, AzureAuthorityHosts
 from azure.ai.contentsafety import ContentSafetyClient
 from azure.storage.blob import BlobServiceClient
 
+# Names other modules take through `from config import *`. Keep this list exact:
+# functional_tests/test_config_all_exports.py fails when a module uses a config name
+# that is missing here, or when a name here has no user. Modules import standard
+# library and SDK names themselves; they are not re-exported from config.
+__all__ = [
+    # Version and Flask app settings
+    "CHAT_STREAM_EXECUTOR_MAX_WORKERS",
+    "CSRF_ENFORCE_ORIGIN_FOR_UNSAFE_METHODS",
+    "CSRF_TRUSTED_ORIGINS",
+    "EXECUTOR_MAX_WORKERS",
+    "EXECUTOR_TYPE",
+    "IS_DEVELOPMENT",
+    "SECRET_KEY",
+    "SESSION_COOKIE_HTTPONLY",
+    "SESSION_COOKIE_SAMESITE",
+    "SESSION_COOKIE_SECURE",
+    "SESSION_TYPE",
+    "V2_UI_ALLOWED_ORIGINS",
+    "VERSION",
+    # File types
+    "ALLOWED_EXTENSIONS",
+    "ALLOWED_EXTENSIONS_IMG",
+    "AUDIO_EXTENSIONS",
+    "AUDIO_FAST_TRANSCRIPTION_SOURCE_EXTENSIONS",
+    "BASE_ALLOWED_EXTENSIONS",
+    "DOCUMENT_EXTENSIONS",
+    "EMAIL_EXTENSIONS",
+    "IMAGE_EXTENSIONS",
+    "ONENOTE_EXTENSIONS",
+    "SCHEMA_EXTENSIONS",
+    "TABULAR_EXTENSIONS",
+    "VIDEO_EXTENSIONS",
+    "VISIO_EXTENSIONS",
+    "WORD_CHUNK_SIZE",
+    "get_allowed_extension_categories",
+    # Authentication, Teams and sign-in
+    "AUTHORITY",
+    "CI_BEARER_SESSION_ALLOWED_APP_IDS",
+    "CI_BEARER_SESSION_REQUIRED_ROLE",
+    "CLIENT_ID",
+    "CLIENT_SECRET",
+    "CUSTOM_TEAMS_ORIGINS",
+    "ENABLE_AUTO_LOGIN_ON_INDEX",
+    "ENABLE_CI_BEARER_SESSION_AUTH",
+    "ENABLE_TEAMS_SSO",
+    "HOME_REDIRECT_URL",
+    "IDLE_TIMEOUT_EXEMPT_PATHS",
+    "IDLE_TIMEOUT_EXEMPT_PREFIXES",
+    "INBOUND_MCP_PRM_PATH",
+    "INBOUND_MCP_RESOURCE_PATH",
+    "LOGIN_REDIRECT_URL",
+    "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET",
+    "OIDC_METADATA_URL",
+    "SCOPE",
+    "TEAMS_APP_RESOURCE",
+    "TEAMS_SUCCESS_REDIRECT_PATH",
+    "TENANT_ID",
+    # Cloud environment and endpoints
+    "AZURE_ENVIRONMENT",
+    "CUSTOM_BLOB_STORAGE_URL_VALUE",
+    "CUSTOM_GRAPH_AUTHORITY_URL_VALUE",
+    "CUSTOM_GRAPH_URL_VALUE",
+    "CUSTOM_IDENTITY_URL_VALUE",
+    "CUSTOM_RESOURCE_MANAGER_URL_VALUE",
+    "DEFAULT_VIDEO_INDEXER_ARM_API_VERSION",
+    "KEY_VAULT_DOMAIN",
+    "authority",
+    "cognitive_services_scope",
+    "credential_scopes",
+    "get_redis_cache_infrastructure_endpoint",
+    "resource_manager",
+    "search_resource_manager",
+    "video_indexer_endpoint",
+    # Clients and storage
+    "CLIENTS",
+    "build_enhanced_citations_blob_service_client",
+    "ensure_custom_favicon_file_exists",
+    "ensure_custom_logo_file_exists",
+    "get_enhanced_citations_storage_container_names",
+    "get_enhanced_citations_storage_status",
+    "initialize_clients",
+    "storage_account_content_screening_container_name",
+    "storage_account_group_documents_container_name",
+    "storage_account_personal_chat_container_name",
+    "storage_account_public_documents_container_name",
+    "storage_account_user_documents_container_name",
+    # Cosmos DB containers
+    "cosmos_activity_logs_container",
+    "cosmos_archived_conversations_container",
+    "cosmos_archived_messages_container",
+    "cosmos_collaboration_conversations_container",
+    "cosmos_collaboration_messages_container",
+    "cosmos_collaboration_user_state_container",
+    "cosmos_conversation_handoffs_container",
+    "cosmos_conversations_container",
+    "cosmos_data_management_jobs_container",
+    "cosmos_feedback_container",
+    "cosmos_global_actions_container",
+    "cosmos_governance_policies_container",
+    "cosmos_group_conversations_container",
+    "cosmos_group_documents_container",
+    "cosmos_group_messages_container",
+    "cosmos_group_prompts_container",
+    "cosmos_groups_container",
+    "cosmos_messages_container",
+    "cosmos_notifications_container",
+    "cosmos_public_documents_container",
+    "cosmos_public_prompts_container",
+    "cosmos_public_workspaces_container",
+    "cosmos_safety_container",
+    "cosmos_settings_container",
+    "cosmos_user_documents_container",
+    "cosmos_user_prompts_container",
+    "cosmos_user_settings_container",
+]
+
 # Load environment variables from a selected dotenv profile or the default .env file.
 DOTENV_LOAD_RESULT = load_simplechat_dotenv()
 
@@ -53,7 +169,7 @@ EXECUTOR_TYPE = 'thread'
 EXECUTOR_MAX_WORKERS = 30
 CHAT_STREAM_EXECUTOR_MAX_WORKERS = max(8, int(os.getenv('SIMPLECHAT_CHAT_STREAM_WORKERS', '32') or '32'))
 SESSION_TYPE = 'filesystem'
-VERSION = "1.0.196"
+VERSION = "1.0.205"
 IS_DEVELOPMENT = is_development_env_enabled()
 
 # Opt-out for deployments where App Service Easy Auth is active but the platform

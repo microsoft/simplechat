@@ -12,7 +12,7 @@ line-break removal is visible to static analysis, and that the admin plugin-sett
 the size of its payload instead of the payload. It also checks that the edited modules load in
 fresh normal and optimized interpreters, in either order, with every network socket blocked.
 
-Updated in 1.0.196: the utils_cache and workflow cancellation lines now go through
+Updated in 1.0.205: the utils_cache and workflow cancellation lines now go through
 ``log_event`` with a fixed message and their identifiers in ``extra`` (the identifier privacy
 rule), so these cases check the fixed message and that every property the logger builds from an
 injected identifier stays on one line.

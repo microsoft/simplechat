@@ -53,6 +53,9 @@ from content_screening.service import (
     reprocess_document,
     validate_screened_metadata_update,
 )
+import mimetypes
+import tempfile
+from azure.identity import DefaultAzureCredential
 from config import *
 import fitz
 import math

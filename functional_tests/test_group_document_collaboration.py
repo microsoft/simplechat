@@ -1,10 +1,10 @@
 # test_group_document_collaboration.py
 """
 Functional tests for immutable group document sharing and repair.
-Version: 1.0.196
+Version: 1.0.205
 Implemented in: 0.261.131
 Workflow alert safety fixture updated in: 0.261.259
-Cache helper namespace given log_event in: 1.0.196
+Cache helper namespace given log_event in: 1.0.205
 
 Real Flask routes, policy, conditional source writes, Search write guards, access
 index projections and notification persistence run against local service seams.

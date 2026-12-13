@@ -1,6 +1,6 @@
 # Telemetry Identifier Privacy Fix
 
-**Version:** 1.0.196
+**Version:** 1.0.205
 
 ## Issue
 

@@ -310,7 +310,6 @@ def create_orchestration_run(
         'token_usage': {},
         # Read back into the planner's ledger; present from creation so a run that is read
         # before it finishes does not look malformed to the ledger builder.
-        'unresolved': [],
         'answered_questions': [],
         'generated_plan_admission': generated_plan_admission_stamp(plan),
         'generated_plan_origin': plan_origin,

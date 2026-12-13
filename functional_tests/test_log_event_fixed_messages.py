@@ -2,8 +2,8 @@
 # test_log_event_fixed_messages.py
 """
 Functional test for fixed telemetry messages.
-Version: 1.0.196
-Implemented in: 1.0.196
+Version: 1.0.205
+Implemented in: 1.0.205
 
 This test ensures that a telemetry record's message is a fixed string and every variable
 value goes in ``extra``, where the logger decides what leaves (ids as hashes, names and

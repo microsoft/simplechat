@@ -118,7 +118,7 @@ Redis-required settings writes intentionally fail closed if safe shared publicat
 
 ### Find the diagnostic stage
 
-Human-readable `log_event` messages are in `customDimensions.sc_message`. From 1.0.196 messages are fixed text: identifiers are in `sc_<key>_hash` fields and show in text as `id:<12 hex>` (see [Identifiers in records]({{ '/reference/logging-tags/#identifiers-in-records' | relative_url }})). Query the stable tags and correlate the resulting `operation_Id` with requests and dependencies:
+Human-readable `log_event` messages are in `customDimensions.sc_message`. From 1.0.205 messages are fixed text: identifiers are in `sc_<key>_hash` fields and show in text as `id:<12 hex>` (see [Identifiers in records]({{ '/reference/logging-tags/#identifiers-in-records' | relative_url }})). Query the stable tags and correlate the resulting `operation_Id` with requests and dependencies:
 
 ```kusto
 traces

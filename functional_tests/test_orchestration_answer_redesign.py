@@ -3,9 +3,10 @@
 """
 Functional test for the answer redesign: corrections from the check's findings, every part of
 the answer labeled, and the answer step in as many calls as its inputs need.
-Version: 1.0.132
+Version: 1.0.201
 Implemented in: 1.0.8; every finding back to the answer step and the parts numbered by the
-server in 1.0.51; a contradicted claim delivered with the difference stated in 1.0.83
+server in 1.0.51; a contradicted claim delivered with the difference stated in 1.0.83; the only
+answer check, with no setting, in 1.0.201
 
 This test ensures that every finding of the check goes back to the answer step, which has the
 evidence as its inputs, with what the check found in the answer's own words (a contradiction
@@ -87,7 +88,7 @@ CLAIMS = {
 }
 # The parts of an answer that are not claims, by their role.
 PARTS = {STRAY: "address", HEADING: "heading"}
-POLICY = completeness.completeness_policy({completeness.CLAIM_CHECK_SETTING: True}, "chat_orchestration")
+POLICY = completeness.completeness_policy({}, "chat_orchestration")
 MEASURED = "[ORCHESTRATION_EXECUTOR] Answer check measured."
 DELIVERED = "[ORCHESTRATION_EXECUTOR] Answer delivered with unmet requirements stated."
 
@@ -656,7 +657,7 @@ def _run(runtime, monkeypatch, record, answers, **model_options):
     """One run: a step that holds ``record``, and an answer step that reads it."""
     steps = [compose("upstream"), compose("answer", inputs={"facts": source_input("upstream", "answer")})]
     case = runtime.make(steps, final_response=binding("answer"), settings={
-        "enable_chat_orchestration_completeness_check": True, completeness.CLAIM_CHECK_SETTING: True,
+        "enable_chat_orchestration_completeness_check": True,
     })
     model = StagedModel(case.model.model_metadata, answers, **model_options)
     case.context.invoke_prompt = model
@@ -910,14 +911,13 @@ def test_an_image_token_is_read_where_its_author_wrote_it(runtime):
     print("Testing what the check reads of an image...")
     composition = runtime.composition
     assert "the token its author wrote" in composition.IMAGE_REPRESENTATION
-    # Under the claim check the text the check reads keeps each image token where it was
-    # written, as a chart token is kept; the images are placed in the answer that is delivered.
-    # The check made on the whole answer reads them placed, as before.
+    # The text the check reads keeps each image token where it was written, as a chart token is
+    # kept; the images are placed in the answer that is delivered. From 1.0.201 there is no other
+    # check, which read them placed.
     source = _source("functions_orchestration_composition.py")
     assert "for specification in outputs if images_placed and (images or missing_images) else ():" in source
-    assert "tokens_read = check_policy.get(CLAIM_CHECK_POLICY_KEY) is True" in source
-    assert "prepared_values(candidate, placed=False, images_placed=not tokens_read)" in source
-    assert "holds no image token" in composition.IMAGE_PLACED_REPRESENTATION
+    assert "prepared_values(candidate, placed=False, images_placed=False)" in source
+    assert not hasattr(composition, "IMAGE_PLACED_REPRESENTATION")
     # Each token is a part of its own, labeled as placed.
     units, _marked = claims.number_answer(f"{FEE}\n[[image:asset_1]]\n![A page](asset:page_1.png)\n")
     assert [(unit["text"], unit.get("placed")) for unit in units] == [
@@ -926,24 +926,18 @@ def test_an_image_token_is_read_where_its_author_wrote_it(runtime):
     print("Test passed!")
 
 
-def test_the_claim_check_is_on_by_default_and_a_saved_value_is_kept(runtime):
-    print("Testing the setting the redesign runs under...")
-    fields_source = _source("admin_settings_fields.py")
-    field = fields_source[fields_source.index('"key": "enable_chat_orchestration_claim_check"'):]
-    assert '"default": True' in field[:field.index('"key":', 10)]
-    assert "'enable_chat_orchestration_claim_check': True," in _source("functions_settings.py")
-    assert "settings.get('enable_chat_orchestration_claim_check', true)" in _source(
+def test_the_claim_check_is_the_only_answer_check(runtime):
+    print("Testing that every answer check is the claim check...")
+    # From 1.0.201 the setting that chose between two checks is retired, and a saved value of
+    # it changes nothing.
+    assert "enable_chat_orchestration_claim_check" not in _source("admin_settings_fields.py")
+    assert "enable_chat_orchestration_claim_check" not in _source(
         "templates", "admin", "_panes", "chat-orchestration.html",
     )
-    on = completeness.completeness_policy({completeness.CLAIM_CHECK_SETTING: True}, "chat_orchestration")
-    off = completeness.completeness_policy({completeness.CLAIM_CHECK_SETTING: False}, "chat_orchestration")
-    assert on[completeness.CLAIM_CHECK_POLICY_KEY] is True and completeness.CLAIM_CHECK_POLICY_KEY not in off
-    # A check saved before the setting changed finishes under the policy it was saved with
-    # (section 6.7, decision 4); any other difference is a check of something else.
-    saved_policy = runtime.composition._saved_check_policy
-    assert saved_policy({"policy": off}, on) == off and saved_policy({"policy": on}, off) == on
-    assert saved_policy({"policy": {**off, "max_corrections": 1}}, on) == on
-    assert saved_policy(None, on) == on
+    for saved in ({}, {"enable_chat_orchestration_claim_check": False}):
+        policy = completeness.completeness_policy(saved, "chat_orchestration")
+        assert policy[completeness.CLAIM_CHECK_POLICY_KEY] is True
+    assert not hasattr(runtime.composition, "_saved_check_policy")
     print("Test passed!")
 
 

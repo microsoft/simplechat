@@ -898,7 +898,7 @@ def _new_revision(record, document, turn_context, chat, instruction, origin):
         'error': None, 'approval': deepcopy(plan['approval']),
         'capabilities_used': list(summary['capabilities_used']),
         'documents_touched': [], 'artifacts': [], 'token_usage': {},
-        'unresolved': [], 'answered_questions': [],
+        'answered_questions': [],
         'edit_version': version, 'edit_narrowing': _normalize_edits(plan, None),
         'edit_chat': _bounded_chat(chat), 'edit_pending': None, 'edit_claim': None,
         'edit_submissions': [], 'edit_attempts': [],

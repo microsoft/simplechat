@@ -80,7 +80,7 @@ SECRET_ASSIGNMENT_RE = re.compile(
 )
 AUTHORIZATION_VALUE_RE = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+")
 LOG_CONTROL_CHAR_RE = re.compile(r"[\r\n\t]+")
-# Identifier privacy (from 1.0.196). Every identifier this application issues or receives is a
+# Identifier privacy (from 1.0.205). Every identifier this application issues or receives is a
 # GUID or contains one: Entra object ids and conversation, message, agent, document, group,
 # workflow and run ids. In text that leaves for Application Insights, an identifier-shaped run
 # shows as ``id:<first 12 hex of its SHA-256>``, a prefix of the ``sc_<key>_hash`` an ``extra``
@@ -270,7 +270,7 @@ LOGGER_WORKFLOW_CODE_KEYS = frozenset({
     # and whether the request, the default or the classic settings chose it), and the error
     # type and parameter name a provider gave when it refused that edit's request.
     "modelprovider", "modelsource", "providererrortype", "providerparam",
-    # Added in 1.0.196: the application's own activity codes, which replace the values a
+    # Added in 1.0.205: the application's own activity codes, which replace the values a
     # message used to name in its text (activity logging and chat activity records).
     "activitytype", "messagetype",
 })
