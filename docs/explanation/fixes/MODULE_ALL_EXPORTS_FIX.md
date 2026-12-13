@@ -1,6 +1,6 @@
 # Module All Exports Fix
 
-**Version:** 1.0.204
+**Version:** 1.0.206
 
 ## Issue
 
@@ -74,7 +74,7 @@ Two tests relied on a name reaching a module through a star-import chain:
 
 ### Cosmos boundaries
 
-The changed modules hold 110 Cosmos storage owners. Each owner's boundary (points, queries and batches) is unchanged; only `module_sha256` moved. Their reviews are kept with a 1.0.204 note, and the 9 source-reviewed owners among them have their `source_review_baseline` digest updated.
+The changed modules hold 110 Cosmos storage owners. Each owner's boundary (points, queries and batches) is unchanged; only `module_sha256` moved. Their reviews are kept with a 1.0.206 note, and the 9 source-reviewed owners among them have their `source_review_baseline` digest updated.
 
 ## Validation
 

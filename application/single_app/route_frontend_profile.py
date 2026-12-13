@@ -125,7 +125,7 @@ def register_route_frontend_profile(bp):
                     
         except Exception as e:
             debug_print(f"Error refreshing profile image for user {user_id}: {e}")
-            log_event(f"Error refreshing profile image for user {user_id}: {str(e)}", level=logging.ERROR)
+            log_event("Error refreshing profile image", extra={"user_id": user_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({"error": "Internal server error"}), 500
     
     @bp.route('/api/user/activity-trends', methods=['GET'])

@@ -2237,7 +2237,7 @@ def run_default_model_agent_migration():
             migrated_by_scope[scope] += 1
         except Exception as exc:
             log_event(
-                f"Default-model migration failed for agent {record['agent_name']}: {exc}",
+                "Default-model migration failed for agent", extra={"agent_id": agent.get('id'), "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2489,11 +2489,12 @@ def edit_agent(agent_name):
 
         log_agent_update(user_id=str(get_current_user_id()), agent_id=cleaned_agent.get('id', ''), agent_name=agent_name, agent_display_name=cleaned_agent.get('display_name', ''), scope='global')
         log_event(
-            f"Agent {agent_name} edited",
+            "Agent edited",
             extra={
-                "action": "edit", 
+                "action": "edit",
+                "agent_id": cleaned_agent.get("id"),
                 "agent": {k: v for k, v in cleaned_agent.items() if k != 'id'},
-                "user": str(get_current_user_id()),
+                "user_id": str(get_current_user_id()),
             }
         )
         # --- HOT RELOAD TRIGGER ---

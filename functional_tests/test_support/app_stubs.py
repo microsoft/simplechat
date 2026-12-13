@@ -15,12 +15,12 @@ Only the seams that keep a pure-logic module from importing are stubbed. A test
 that needs real behaviour from one of these dependencies should not be using
 this helper.
 
-Version: 1.0.204
+Version: 1.0.206
 Workflow diagnostic import surface updated in: 0.261.140
 Workflow creation activity stub added in: 0.261.207
 Managed CA trust resolver added in: 0.261.485
 Real module values for stubs added in: 0.261.497
-enabled_required gate added in: 1.0.204
+enabled_required gate added in: 1.0.206
 """
 
 import ast
@@ -119,7 +119,7 @@ def _build_stub_modules():
     # Custom transport runtimes import this lazily when they build a guarded client.
     settings.resolve_model_endpoint_ca_trust = resolve_model_endpoint_ca_trust
     # Route modules decorate handlers with it when they register. functions_authentication
-    # no longer passes it on through its star import (1.0.204), so the stub supplies it.
+    # no longer passes it on through its star import (1.0.206), so the stub supplies it.
     settings.enabled_required = functools.partial(_enabled_required, settings)
 
     return {

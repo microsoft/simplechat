@@ -62,6 +62,7 @@ from semantic_kernel_plugins.plugin_invocation_logger import (
     report_plugin_invocation_failure,
 )
 from functions_debug import debug_print
+from functions_appinsights import log_event
 from functions_outbound_destinations import OutboundDestinationError
 from functions_outbound_http import guarded_request
 
@@ -470,10 +471,10 @@ class OpenApiPlugin(BasePlugin):
                     
                 operation_id = self._operation_function_name(method, path, operation)
                 if not self._is_operation_allowed(operation_id):
-                    logging.info(f"[OPEN_API_PLUGIN] Skipping disabled operation: {operation_id}")
+                    log_event("[OPEN_API_PLUGIN] Skipping disabled operation", extra={"operation_name": operation_id})
                     continue
                 
-                logging.info(f"[OPEN_API_PLUGIN] Creating function: {operation_id} for {method.upper()} {path}")
+                log_event("[OPEN_API_PLUGIN] Creating function", extra={"operation_name": operation_id, "http_method": method.upper()})
                 
                 # Create a dynamic function for this operation
                 def create_operation_function(op_id, op_path, op_method, op_data):
@@ -515,7 +516,7 @@ class OpenApiPlugin(BasePlugin):
                             if python_name in param_descriptions:
                                 original_name = param_descriptions[python_name]["original_name"]
                                 mapped_kwargs[original_name] = value
-                                logging.info(f"[OPEN_API_PLUGIN] Mapped parameter {python_name} -> {original_name}: {value}")
+                                log_event("[OPEN_API_PLUGIN] Mapped parameter", extra={"parameter_name": original_name})
                             else:
                                 mapped_kwargs[python_name] = value
                         
@@ -549,7 +550,7 @@ class OpenApiPlugin(BasePlugin):
                 func = create_operation_function(operation_id, path, method, operation)
                 bound_func = types.MethodType(func, self)
                 setattr(self, operation_id, bound_func)
-                logging.info(f"[OPEN_API_PLUGIN] Successfully created and bound function: {operation_id}")
+                log_event("[OPEN_API_PLUGIN] Successfully created and bound function", extra={"operation_name": operation_id})
         
         logging.info(f"[OPEN_API_PLUGIN] Finished creating dynamic functions")
 
@@ -563,14 +564,14 @@ class OpenApiPlugin(BasePlugin):
         from semantic_kernel.functions.kernel_plugin import KernelPlugin
         import logging
         
-        logging.info(f"[OPEN_API_PLUGIN] Creating kernel plugin for {plugin_name}")
+        log_event("[OPEN_API_PLUGIN] Creating kernel plugin", extra={"plugin_name": plugin_name})
         logging.info(f"[OPEN_API_PLUGIN] Available methods on self: {[m for m in dir(self) if not m.startswith('_') and callable(getattr(self, m))]}")
         
         # Use from_object to create the plugin - this will automatically find all @kernel_function decorated methods
         try:
             plugin = KernelPlugin.from_object(plugin_name, self)
             logging.info(f"[OPEN_API_PLUGIN] Successfully created kernel plugin with {len(plugin.functions)} functions")
-            logging.info(f"[OPEN_API_PLUGIN] Functions: {list(plugin.functions.keys())}")
+            log_event("[OPEN_API_PLUGIN] Kernel plugin functions listed", extra={"function_count": len(plugin.functions)})
             return plugin
         except Exception as e:
             logging.error(f"[OPEN_API_PLUGIN] Failed to create kernel plugin: {e}")
@@ -839,7 +840,7 @@ class OpenApiPlugin(BasePlugin):
         self._reject_disallowed_operation(operation_id)
         
         # Log the function call
-        logging.info(f"[OPEN_API_PLUGIN] Calling operation: {operation_id} ({method.upper()} {path})")
+        log_event("[OPEN_API_PLUGIN] Calling operation", extra={"operation_name": operation_id, "http_method": method.upper()})
         logging.info(f"[OPEN_API_PLUGIN] Parameters: {_redact_openapi_value(kwargs)}")
         logging.info(f"[OPEN_API_PLUGIN] Base URL: {self.base_url}")
         
@@ -871,9 +872,9 @@ class OpenApiPlugin(BasePlugin):
             debug_print(f"Base URL: {self.base_url}")
             debug_print(f"Path: {path}")
             
-            logging.info(f"[OPEN_API_PLUGIN] Processing parameters for {operation_id}")
+            log_event("[OPEN_API_PLUGIN] Processing parameters", extra={"operation_name": operation_id})
             logging.info(f"[OPEN_API_PLUGIN] Received kwargs: {_redact_openapi_value(kwargs)}")
-            logging.info(f"[OPEN_API_PLUGIN] Operation parameters: {[p.get('name') for p in parameters]}")
+            log_event("[OPEN_API_PLUGIN] Operation parameters listed", extra={"parameter_count": len(parameters)})
             
             # Check for missing required parameters and add automatic parameter mapping
             for param in parameters:
@@ -897,15 +898,15 @@ class OpenApiPlugin(BasePlugin):
                     if snake_case_name in kwargs:
                         kwargs[param_name] = kwargs[snake_case_name]
                         debug_print(f"Mapped {snake_case_name} -> {param_name}: {_redact_openapi_value(kwargs[snake_case_name])}")
-                        logging.info(f"[OPEN_API_PLUGIN] Mapped {snake_case_name} -> {param_name}: {_redact_openapi_value(kwargs[snake_case_name])}")
+                        log_event("[OPEN_API_PLUGIN] Mapped snake_case parameter name", extra={"parameter_name": param_name})
                     elif camel_case_name in kwargs:
                         kwargs[param_name] = kwargs[camel_case_name]
                         debug_print(f"Mapped {camel_case_name} -> {param_name}: {_redact_openapi_value(kwargs[camel_case_name])}")
-                        logging.info(f"[OPEN_API_PLUGIN] Mapped {camel_case_name} -> {param_name}: {_redact_openapi_value(kwargs[camel_case_name])}")
+                        log_event("[OPEN_API_PLUGIN] Mapped camelCase parameter name", extra={"parameter_name": param_name})
                     elif pascal_case_name in kwargs:
                         kwargs[param_name] = kwargs[pascal_case_name]
                         debug_print(f"Mapped {pascal_case_name} -> {param_name}: {_redact_openapi_value(kwargs[pascal_case_name])}")
-                        logging.info(f"[OPEN_API_PLUGIN] Mapped {pascal_case_name} -> {param_name}: {_redact_openapi_value(kwargs[pascal_case_name])}")
+                        log_event("[OPEN_API_PLUGIN] Mapped PascalCase parameter name", extra={"parameter_name": param_name})
                     else:
                         # Try additional common variations
                         variations = self._get_name_variations(param_name)
@@ -914,13 +915,13 @@ class OpenApiPlugin(BasePlugin):
                             if variation in kwargs:
                                 kwargs[param_name] = kwargs[variation]
                                 debug_print(f"Mapped {variation} -> {param_name}: {_redact_openapi_value(kwargs[variation])}")
-                                logging.info(f"[OPEN_API_PLUGIN] Mapped {variation} -> {param_name}: {_redact_openapi_value(kwargs[variation])}")
+                                log_event("[OPEN_API_PLUGIN] Mapped parameter name variation", extra={"parameter_name": param_name})
                                 mapped = True
                                 break
                         
                         if not mapped:
                             debug_print(f"WARNING - Required parameter '{param_name}' not found in any name variation!")
-                            logging.warning(f"[OPEN_API_PLUGIN] Required parameter {param_name} not found after trying all name variations")
+                            log_event("[OPEN_API_PLUGIN] Required parameter not found after trying all name variations", extra={"parameter_name": param_name}, level=logging.WARNING)
                 else:
                     if param_name in kwargs:
                         debug_print(f"Param '{param_name}' found directly")
@@ -935,7 +936,7 @@ class OpenApiPlugin(BasePlugin):
                 param_required = param.get("required", False)
                 
                 debug_print(f"Processing parameter '{param_name}' (location: {param_in}, required: {param_required})")
-                logging.info(f"[OPEN_API_PLUGIN] Processing parameter: {param_name} (location: {param_in}, required: {param_required})")
+                log_event("[OPEN_API_PLUGIN] Processing parameter", extra={"parameter_name": param_name, "parameter_location": param_in, "parameter_required": bool(param_required)})
                 
                 param_value = None
                 
@@ -943,7 +944,7 @@ class OpenApiPlugin(BasePlugin):
                 if param_name in kwargs:
                     param_value = kwargs[param_name]
                     debug_print(f"Found exact match for '{param_name}': {_redact_openapi_value(param_value)}")
-                    logging.info(f"[OPEN_API_PLUGIN] Found exact match for {param_name}: {_redact_openapi_value(param_value)}")
+                    log_event("[OPEN_API_PLUGIN] Found exact parameter match", extra={"parameter_name": param_name})
                 else:
                     # Try universal name transformations
                     variations = self._get_name_variations(param_name)
@@ -954,12 +955,12 @@ class OpenApiPlugin(BasePlugin):
                         if variation in kwargs:
                             param_value = kwargs[variation]
                             debug_print(f"Found variation match '{variation}' -> '{param_name}': {_redact_openapi_value(param_value)}")
-                            logging.info(f"[OPEN_API_PLUGIN] Found variation match {variation} -> {param_name}: {_redact_openapi_value(param_value)}")
+                            log_event("[OPEN_API_PLUGIN] Found parameter variation match", extra={"parameter_name": param_name})
                             break
                     
                     if param_value is None and param_required:
                         debug_print(f"WARNING - Required parameter '{param_name}' not found after trying all variations!")
-                        logging.warning(f"[OPEN_API_PLUGIN] Required parameter {param_name} not found after trying all name variations!")
+                        log_event("[OPEN_API_PLUGIN] Required parameter not found after trying all name variations", extra={"parameter_name": param_name}, level=logging.WARNING)
                     elif param_value is None:
                         debug_print(f"Optional parameter '{param_name}' not found (OK)")
                 
@@ -970,16 +971,16 @@ class OpenApiPlugin(BasePlugin):
                             final_path = final_path.replace(f"{{{param_name}}}", str(param_value))
                             path_params[param_name] = param_value
                             debug_print(f"Set path parameter '{param_name}'={_redact_openapi_value(param_value)}")
-                            logging.info(f"[OPEN_API_PLUGIN] Set path parameter {param_name}={_redact_openapi_value(param_value)}")
+                            log_event("[OPEN_API_PLUGIN] Set path parameter", extra={"parameter_name": param_name})
                         else:
                             debug_print(f"SAFETY CHECK: final_path={final_path}, param_name={param_name}")
-                            logging.warning(f"[OPEN_API_PLUGIN] Safety check failed: final_path={final_path}, param_name={param_name}")
+                            log_event("[OPEN_API_PLUGIN] Path parameter safety check failed", extra={"parameter_name": param_name}, level=logging.WARNING)
                     elif param_in == "query":
                         # Add to query parameters - add safety check for param_name
                         if param_name is not None:
                             query_params[param_name] = param_value
                             debug_print(f"Set query parameter '{param_name}'={_redact_openapi_value(param_value)}")
-                            logging.info(f"[OPEN_API_PLUGIN] Set query parameter {param_name}={_redact_openapi_value(param_value)}")
+                            log_event("[OPEN_API_PLUGIN] Set query parameter", extra={"parameter_name": param_name})
                         else:
                             debug_print(f"SAFETY CHECK: param_name is None for query parameter")
                             logging.warning(f"[OPEN_API_PLUGIN] Safety check failed: param_name is None for query parameter")
@@ -1046,14 +1047,14 @@ class OpenApiPlugin(BasePlugin):
                                 key_name = scheme.get("name", "api_key")
                                 query_params[key_name] = api_key
                                 debug_print(f"Added query parameter auth from '{scheme_name}': {key_name}={OPENAPI_REDACTED_VALUE}")
-                                logging.info(f"[OPEN_API_PLUGIN] Using query parameter auth: {key_name}")
+                                log_event("[OPEN_API_PLUGIN] Using query parameter auth", extra={"parameter_name": key_name})
                                 auth_applied = True
                                 break
                             elif scheme.get("type") == "apiKey" and scheme.get("in") == "header":
                                 key_name = scheme.get("name", "x-api-key")
                                 headers[key_name] = api_key
                                 debug_print(f"Added header auth from '{scheme_name}': {key_name}={OPENAPI_REDACTED_VALUE}")
-                                logging.info(f"[OPEN_API_PLUGIN] Using header auth: {key_name}")
+                                log_event("[OPEN_API_PLUGIN] Using header auth", extra={"header_name": key_name})
                                 auth_applied = True
                                 break
                         
@@ -1180,7 +1181,7 @@ class OpenApiPlugin(BasePlugin):
                                 "data_available": True
                             }
                     
-                    logging.info(f"[OPEN_API_PLUGIN] Successfully called {operation_id} - JSON response received")
+                    log_event("[OPEN_API_PLUGIN] Operation call succeeded with a JSON response", extra={"operation_name": operation_id})
                     if isinstance(result, dict) and len(result) < 10:
                         logging.info(f"[OPEN_API_PLUGIN] Response preview: {_redact_openapi_value(result)}")
                     elif isinstance(result, list) and len(result) < 5:
@@ -1218,7 +1219,7 @@ class OpenApiPlugin(BasePlugin):
                 }
                 
                 debug_print(f"Returning error result: {error_result}")
-                logging.error(f"[OPEN_API_PLUGIN] HTTP {response.status_code} error from {operation_id}: {error_response}")
+                log_event("[OPEN_API_PLUGIN] HTTP error from operation", extra={"operation_name": operation_id, "status": str(response.status_code)}, level=logging.ERROR)
                 report_plugin_invocation_failure(f"HTTP {response.status_code}")
                 return error_result
                 
@@ -1228,7 +1229,7 @@ class OpenApiPlugin(BasePlugin):
         except requests.exceptions.RequestException as req_error:
             redacted_request_error = _redact_openapi_string(str(req_error))
             debug_print(f"Request exception: {redacted_request_error}")
-            logging.error(f"[OPEN_API_PLUGIN] Request error for {operation_id}: {redacted_request_error}")
+            log_event("[OPEN_API_PLUGIN] Request error for operation", extra={"operation_name": operation_id, "error": str(redacted_request_error)}, level=logging.ERROR)
             error_result = {
                 "error": f"Request failed: {redacted_request_error}",
                 "operation_id": operation_id,
@@ -1243,7 +1244,7 @@ class OpenApiPlugin(BasePlugin):
         except Exception as e:
             redacted_error = _redact_openapi_string(str(e))
             debug_print(f"General exception: {redacted_error}")
-            logging.error(f"[OPEN_API_PLUGIN] Unexpected error in {operation_id}: {redacted_error}")
+            log_event("[OPEN_API_PLUGIN] Unexpected error in operation", extra={"operation_name": operation_id, "error": str(redacted_error)}, level=logging.ERROR)
             error_result = {
                 "error": f"Unexpected error: {redacted_error}",
                 "operation_id": operation_id,
@@ -1300,7 +1301,7 @@ class OpenApiPlugin(BasePlugin):
             "base_url": _redact_openapi_url(self.base_url)
         }
         self.function_calls.append(call_data)
-        logging.info(f"[OPEN_API_PLUGIN] Tracked function call: {operation_id} ({duration:.3f}s) -> {_redact_openapi_url(url)}")
+        log_event("[OPEN_API_PLUGIN] Tracked function call", extra={"operation_name": operation_id, "duration_seconds": round(duration, 3)})
 
     @plugin_function_logger("OpenApiPlugin")
     @kernel_function(
@@ -1319,7 +1320,7 @@ class OpenApiPlugin(BasePlugin):
         """
         import logging
         
-        logging.info(f"[OPEN_API_PLUGIN] call_operation called with operation_id: {operation_id}, kwargs: {kwargs}")
+        log_event("[OPEN_API_PLUGIN] call_operation called", extra={"operation_name": operation_id, "argument_count": len(kwargs)})
         
         # Find the operation in the spec
         operation_found = False
@@ -1369,7 +1370,7 @@ class OpenApiPlugin(BasePlugin):
                                        variation.lower() == available_op.lower() or
                                        available_op.endswith(variation) or
                                        variation in available_op.lower()):
-                        logging.info(f"[OPEN_API_PLUGIN] Found fuzzy match: '{operation_id}' -> '{available_op}'")
+                        log_event("[OPEN_API_PLUGIN] Found fuzzy operation match", extra={"operation_name": available_op})
                         operation_id = available_op  # Update to use the correct operation ID
                         
                         # Find the matched operation
@@ -1401,7 +1402,7 @@ class OpenApiPlugin(BasePlugin):
             logging.error(f"[OPEN_API_PLUGIN] Available operations: {available_ops}")
             raise ValueError(error_msg)
         
-        logging.info(f"[OPEN_API_PLUGIN] Found operation {operation_id}: {operation_method.upper()} {operation_path}")
+        log_event("[OPEN_API_PLUGIN] Found operation", extra={"operation_name": operation_id, "http_method": operation_method.upper()})
         
         # Call the actual API operation
         return self._call_api_operation(operation_id, operation_path, operation_method, operation_data, **kwargs)

@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for the explicit __all__ lists of star-imported modules.
-Version: 1.0.204
-Implemented in: 1.0.198 (config.py); extended in 1.0.204 to functions_authentication,
+Version: 1.0.206
+Implemented in: 1.0.198 (config.py); extended in 1.0.206 to functions_authentication,
 functions_settings, functions_documents and functions_logging.
 
 This test ensures that each checked module's __all__ lists exactly the names other

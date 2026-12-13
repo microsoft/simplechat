@@ -1,7 +1,7 @@
 # test_model_endpoint_capacity_save_validation.py
 """
 Functional tests for safe capacity validation at existing endpoint save routes.
-Version: 1.0.204
+Version: 1.0.206
 Implemented in: 0.261.035
 Catalog association round trips implemented in: 0.261.126
 Explicit route and global agent projection regressions added in: 0.261.435

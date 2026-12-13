@@ -445,8 +445,8 @@ def get_group_workflows(group_id):
         return []
     except Exception as exc:
         log_event(
-            f'[GROUP_WORKFLOW_STORE] Error fetching workflows for group {group_id}: {exc}',
-            extra={'group_id': group_id},
+            "[GROUP_WORKFLOW_STORE] Error fetching workflows for group",
+            extra={"error": str(exc), 'group_id': group_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -462,8 +462,8 @@ def get_group_workflow(group_id, workflow_id):
         return None
     except Exception as exc:
         log_event(
-            f'[GROUP_WORKFLOW_STORE] Error fetching workflow {workflow_id}: {exc}',
-            extra={'group_id': group_id, 'workflow_id': workflow_id},
+            "[GROUP_WORKFLOW_STORE] Error fetching workflow",
+            extra={"error": str(exc), 'group_id': group_id, 'workflow_id': workflow_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -853,8 +853,8 @@ def list_group_workflow_runs(group_id, workflow_id, limit=25):
         return [_strip_cosmos_metadata(item) for item in items[:limit]]
     except Exception as exc:
         log_event(
-            f'[GROUP_WORKFLOW_STORE] Error fetching workflow runs for {workflow_id}: {exc}',
-            extra={'group_id': group_id, 'workflow_id': workflow_id},
+            "[GROUP_WORKFLOW_STORE] Error fetching workflow runs",
+            extra={"error": str(exc), 'group_id': group_id, 'workflow_id': workflow_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -870,8 +870,8 @@ def get_group_workflow_run(group_id, run_id):
         return None
     except Exception as exc:
         log_event(
-            f'[GROUP_WORKFLOW_STORE] Error fetching workflow run {run_id}: {exc}',
-            extra={'group_id': group_id, 'run_id': run_id},
+            "[GROUP_WORKFLOW_STORE] Error fetching workflow run",
+            extra={"error": str(exc), 'group_id': group_id, 'run_id': run_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -906,8 +906,8 @@ def get_latest_group_workflow_run_for_conversation(group_id, conversation_id, wo
         return _strip_cosmos_metadata(items[0])
     except Exception as exc:
         log_event(
-            f'[GROUP_WORKFLOW_STORE] Error fetching latest run for conversation {conversation_id}: {exc}',
-            extra={'group_id': group_id, 'conversation_id': conversation_id, 'workflow_id': workflow_id},
+            "[GROUP_WORKFLOW_STORE] Error fetching latest run for conversation",
+            extra={"error": str(exc), 'group_id': group_id, 'conversation_id': conversation_id, 'workflow_id': workflow_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -943,8 +943,8 @@ def get_group_workflow_run_item(run_id, item_id):
         return None
     except Exception as exc:
         log_event(
-            f'[GROUP_WORKFLOW_STORE] Error fetching workflow run item {item_id}: {exc}',
-            extra={'run_id': run_id, 'item_id': item_id},
+            "[GROUP_WORKFLOW_STORE] Error fetching workflow run item",
+            extra={"error": str(exc), 'run_id': run_id, 'item_id': item_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -968,8 +968,8 @@ def list_group_workflow_run_items(run_id, limit=1000):
         return [_strip_cosmos_metadata(item) for item in visible_items[:limit]]
     except Exception as exc:
         log_event(
-            f'[GROUP_WORKFLOW_STORE] Error fetching workflow run items for {run_id}: {exc}',
-            extra={'run_id': run_id},
+            "[GROUP_WORKFLOW_STORE] Error fetching workflow run items",
+            extra={"error": str(exc), 'run_id': run_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )

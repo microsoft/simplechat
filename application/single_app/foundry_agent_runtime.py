@@ -1798,18 +1798,9 @@ def _delete_foundry_workflow_conversation(
             timeout=30,
         )
         if response.status_code >= 400:
-            _logger.warning(
-                "Failed to delete Foundry workflow conversation %s: HTTP %s %s",
-                conversation_id,
-                response.status_code,
-                response.text[:300],
-            )
+            log_event("Failed to delete Foundry workflow conversation", extra={"conversation_id": conversation_id, "status": str(response.status_code)}, level=logging.WARNING)
     except Exception as cleanup_error:  # pragma: no cover - best effort cleanup
-        _logger.warning(
-            "Failed to delete Foundry workflow conversation %s: %s",
-            conversation_id,
-            cleanup_error,
-        )
+        log_event("Failed to delete Foundry workflow conversation", extra={"conversation_id": conversation_id, "error": str(cleanup_error)}, level=logging.WARNING)
 
 
 def _looks_like_document_context_message(text: str) -> bool:

@@ -293,7 +293,7 @@ def register_route_backend_retention_policy(bp):
                         personal_count += 1
                     except Exception as e:
                         debug_print(f"Error updating user {user_id}: {e}")
-                        log_event(f"Error updating user {user_id} during force push: {e}", level=logging.ERROR)
+                        log_event("Error updating user during force push", extra={"user_id": user_id, "error": str(e)}, level=logging.ERROR)
                         continue
                 
                 details['personal'] = personal_count
@@ -330,7 +330,7 @@ def register_route_backend_retention_policy(bp):
                             group_count += 1
                     except Exception as e:
                         debug_print(f"Error updating group {group_id}: {e}")
-                        log_event(f"Error updating group {group_id} during force push: {e}", level=logging.ERROR)
+                        log_event("Error updating group during force push", extra={"group_id": group_id, "error": str(e)}, level=logging.ERROR)
                         continue
                 
                 details['group'] = group_count
@@ -367,7 +367,7 @@ def register_route_backend_retention_policy(bp):
                             public_count += 1
                     except Exception as e:
                         debug_print(f"Error updating public workspace {workspace_id}: {e}")
-                        log_event(f"Error updating public workspace {workspace_id} during force push: {e}", level=logging.ERROR)
+                        log_event("Error updating public workspace during force push", extra={"public_workspace_id": workspace_id, "error": str(e)}, level=logging.ERROR)
                         continue
                 
                 details['public'] = public_count

@@ -577,7 +577,7 @@ class PluginInvocationLogger:
                     log_data["result_summary"] = result_summary
             
             log_event(
-                f"[PLUGIN_INVOCATION] {invocation.plugin_name}.{invocation.function_name}",
+                "[PLUGIN_INVOCATION] Plugin function invoked",
                 extra=log_data,
                 level=logging.INFO if invocation.success else logging.ERROR
             )
@@ -589,19 +589,13 @@ class PluginInvocationLogger:
         """Log invocation to standard Python logging."""
         try:
             if invocation.success:
-                self.logger.info(
-                    f"[PLUGIN] {invocation.plugin_name}.{invocation.function_name} "
-                    f"executed successfully in {invocation.duration_ms:.2f}ms"
-                )
+                log_event("[PLUGIN] Plugin function executed successfully", extra={"plugin_name": invocation.plugin_name, "operation_name": invocation.function_name, "duration_ms": round(invocation.duration_ms, 2)})
             else:
                 safe_error_message = sanitize_plugin_invocation_value(
                     invocation.error_message,
                     max_string_length=500,
                 )
-                self.logger.error(
-                    f"[PLUGIN] {invocation.plugin_name}.{invocation.function_name} "
-                    f"failed after {invocation.duration_ms:.2f}ms: {safe_error_message}"
-                )
+                log_event("[PLUGIN] Plugin function failed", extra={"plugin_name": invocation.plugin_name, "operation_name": invocation.function_name, "duration_ms": round(invocation.duration_ms, 2), "error": str(safe_error_message)}, level=logging.ERROR)
         except Exception as e:
             self.logger.error(f"Failed to log plugin invocation to standard logging: {e}")
     
