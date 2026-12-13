@@ -114,7 +114,7 @@ from functions_workflow_handoff_builder import (
     handoff_handle_uses,
     handoff_loop_bound,
     handoff_loop_preview,
-    handoff_output_source,
+    HANDOFF_OUTPUT_SOURCES,
     handoff_output_task_count,
 )
 from functions_workflow_limits import (
@@ -1907,7 +1907,9 @@ def check_handoff_blueprint(blueprint, *, settings, handle_names=None, loop_limi
     errors = _handoff_output_errors(prepared.get('outputs') or [])
     if errors:
         return None, _finalize_errors(errors)
-    needed = HANDOFF_TASK_COUNT + handoff_output_task_count(prepared.get('outputs'))
+    needed = HANDOFF_TASK_COUNT + handoff_output_task_count(
+        [handoff_output_source(output) for output in prepared.get('outputs') or ()],
+    )
     if get_workflow_max_tasks(settings) < needed:
         return None, [draft_error(
             'handoff_output_limit', ('outputs',),
@@ -1929,6 +1931,32 @@ def check_handoff_blueprint(blueprint, *, settings, handle_names=None, loop_limi
         if errors:
             return None, _finalize_errors(errors)
     return prepared, []
+
+
+def handoff_output_source(output):
+    """How a hand-off output is made: from the reviews, written from them, or written from the report.
+
+    The first node output kind its format and profile read, in the order of
+    ``HANDOFF_OUTPUT_SOURCES`` (records, then text, then json); ``None`` when it reads none.
+    """
+    # The deliverables module reads the export registry, so it loads only for a hand-off with files.
+    from functions_workflow_deliverables import workflow_file_input_kinds
+
+    kinds = workflow_file_input_kinds(output.get('output_format'), output.get('profile'))
+    return next((kind for kind in HANDOFF_OUTPUT_SOURCES if kind in kinds), None)
+
+
+def _planned_outputs(prepared):
+    """The blueprint with each output's source and format label, which the pure builder reads."""
+    outputs = prepared.get('outputs') or []
+    if not outputs:
+        return prepared
+    from functions_workflow_deliverables import workflow_format_label
+
+    return {**prepared, 'outputs': [
+        {**output, 'source': handoff_output_source(output), 'format_label': workflow_format_label(output['output_format'])}
+        for output in outputs
+    ]}
 
 
 def _handoff_output_errors(outputs):
@@ -2063,7 +2091,7 @@ def _checked_handoff(user_id, blueprint, handles, *, settings, loop_limit, reade
 
 def _handoff_payload(prepared, handles, *, workflow_id, max_items):
     payload = build_handoff_definition(
-        prepared, handles, workflow_id=workflow_id, max_items=max_items,
+        _planned_outputs(prepared), handles, workflow_id=workflow_id, max_items=max_items,
         derived_id=_derived_id, alert_fields=_alert_fields,
     )
     # Always disabled: a hand-off runs once, from its accept, and never on a schedule.

@@ -15,7 +15,6 @@ workflows here may have. The run's admissions for files come out of the reserve,
 hand-off covers as many documents as before.
 """
 
-import copy
 import sys
 from pathlib import Path
 
@@ -148,8 +147,11 @@ def test_file_admissions_come_from_the_reserve(harness):
     builder = harness.draft_modules[BUILDER_MODULE]
     assert builder.HANDOFF_MAX_LOOP_ITEMS == 2000
     assert builder.HANDOFF_OUTPUT_ADMISSIONS == builder.HANDOFF_MAX_OUTPUTS * 2
-    assert builder.handoff_output_task_count(OUTPUTS) == 5
-    assert builder.handoff_output_task_count(copy.deepcopy(OUTPUTS[1:2])) == 1
+    drafts = harness.drafts
+    sources = [drafts.handoff_output_source(output) for output in OUTPUTS]
+    assert sources == ["text", "records", "json"]
+    assert builder.handoff_output_task_count(sources) == 5
+    assert builder.handoff_output_task_count(["records"]) == 1
 
 
 if __name__ == "__main__":

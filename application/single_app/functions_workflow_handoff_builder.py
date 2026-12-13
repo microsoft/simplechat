@@ -11,7 +11,8 @@ hand-off card shows, so the user sees how many documents the run covers before a
 From 1.0.210 a blueprint may also hold ``outputs``: the files the chat plan declared, each with
 the request fields of a ``render_file`` step. Each output becomes a file task
 (``functions_workflow_deliverables``) after the report. What it is made from follows from its
-profile's source kinds in the export registry, never from its format: a profile that reads records
+profile's source kinds in the export registry, never from its format; the draft service reads the
+registry and gives each output its ``source`` and ``format_label``. A profile that reads records
 is made from the collected reviews themselves; one that reads text from a content task that writes
 from them, as the report does; one that reads a structured value from a content task that writes it
 from the report.
@@ -277,22 +278,9 @@ def _report_task(task, handles, task_id):
     }
 
 
-def handoff_output_source(output):
-    """How a checked output is made: from the reviews, written from them, or written from the report.
-
-    The first node output kind its format and profile read, in the registry's preference order
-    (records, then text, then json); ``None`` when the profile reads none of them.
-    """
-    # The deliverables module reads the export registry, so it loads only for a hand-off with files.
-    from functions_workflow_deliverables import workflow_file_input_kinds
-
-    kinds = workflow_file_input_kinds(output.get('output_format'), output.get('profile'))
-    return next((kind for kind in HANDOFF_OUTPUT_SOURCES if kind in kinds), None)
-
-
-def handoff_output_task_count(outputs):
-    """How many tasks a blueprint's outputs add: a file task each, and a content task for a written one."""
-    return sum(1 if handoff_output_source(output) == HANDOFF_OUTPUT_FROM_REVIEWS else 2 for output in outputs or ())
+def handoff_output_task_count(sources):
+    """How many tasks outputs made from these sources add: a file task each, and a content task for a written one."""
+    return sum(1 if source == HANDOFF_OUTPUT_FROM_REVIEWS else 2 for source in sources or ())
 
 
 def _file_output(output, description):
@@ -308,15 +296,17 @@ def _file_output(output, description):
 
 
 def _output_tasks(outputs, report_spec, handles, *, workflow_id, derived_id):
-    """The content and file tasks for each output, and their flow nodes before and after the report."""
-    from functions_workflow_deliverables import workflow_format_label
+    """The content and file tasks for each output, and their flow nodes before and after the report.
 
+    Each output carries ``source`` and ``format_label``, which the draft service reads from the
+    export registry; the builder itself loads no application service.
+    """
     tasks, written, after_report = [], [], []
     position = HANDOFF_TASK_COUNT
     for index, output in enumerate(outputs or ()):
-        description = output.get('description') or output.get('title') or workflow_format_label(output['output_format'])
-        label = f"{workflow_format_label(output['output_format'])}: {output.get('title') or description}"
-        source = handoff_output_source(output)
+        description = output.get('description') or output.get('title') or output['format_label']
+        label = f"{output['format_label']}: {output.get('title') or description}"
+        source = output['source']
         content_node = f'output-{index + 1}-content'
         if source == HANDOFF_OUTPUT_FROM_REVIEWS:
             file_input = _node_output(HANDOFF_COLLECT_ID, 'records', 'records', name=HANDOFF_FINDINGS_OUTPUT)
@@ -419,7 +409,10 @@ def build_handoff_definition(blueprint, handles, *, workflow_id, max_items, deri
     report_task_id = derived_id(workflow_id, 'task', 1)
     item_task, report_task = blueprint['tasks']
     outputs = blueprint.get('outputs') or []
-    if len(outputs) > HANDOFF_MAX_OUTPUTS or any(handoff_output_source(output) is None for output in outputs):
+    if len(outputs) > HANDOFF_MAX_OUTPUTS or any(
+        output.get('source') not in HANDOFF_OUTPUT_SOURCES or not isinstance(output.get('format_label'), str)
+        for output in outputs
+    ):
         raise ValueError('A hand-off output is not one a workflow can make.')
     output_tasks, written, after_report = _output_tasks(
         outputs, report_task, handles, workflow_id=workflow_id, derived_id=derived_id,
@@ -497,6 +490,5 @@ __all__ = [
     'handoff_iterable',
     'handoff_loop_bound',
     'handoff_loop_preview',
-    'handoff_output_source',
     'handoff_output_task_count',
 ]
