@@ -212,8 +212,12 @@ everything you asked to receive."
 - **Charts and diagrams.** Since **0.261.293**, `visual_delivery` checks each explicit,
   planned chart and diagram meant for the answer. One the answer doesn't show gets a
   delivery note: "The chart could not be created from the retrieved data.", "The answer did
-  not include it." or "The step that makes it did not finish." A run that otherwise
-  completed is then partial, with the failure `visual_not_delivered`. The run saves these
+  not include it." or "The step that makes it did not finish." A run whose step did not
+  finish, or whose gather step did not create its chart, is then partial, with the failure
+  `visual_not_delivered`. From 1.0.189 a chart or diagram an answer step that finished did
+  not show ("The answer did not include it.", "The results held no values to chart.") does
+  not fail the run: that step was told in place which visual it owed and answered, so the
+  answer is delivered with the note and nothing runs again for it. The run saves these
   checks as `deliverable_states`, and the steps a retry runs again to make the missing
   visual as `redraw_step_ids`. A chart or diagram that only goes into a file isn't checked.
 - **Gathered without answering.** A plan saved before 0.261.293 whose gather steps nothing
@@ -229,8 +233,8 @@ everything you asked to receive."
   send the same prompt. Asking again plans a new request instead. Any other failed or
   unfinished step keeps the retry available.
 - **Redrawing a chart.** A retry runs the steps in `redraw_step_ids` again, with every step
-  computed from them, so the new attempt can draw a chart or write a diagram the earlier
-  one missed. Running an action or agent step again repeats its calls, so such a retry asks
+  computed from them, so the new attempt can draw a chart the earlier one's gather step
+  missed. An answer step is not listed there from 1.0.189 (see above). Running an action or agent step again repeats its calls, so such a retry asks
   for confirmation first, as a retry of a step with uncertain external effects does.
 
 ### The `generate_image` capability

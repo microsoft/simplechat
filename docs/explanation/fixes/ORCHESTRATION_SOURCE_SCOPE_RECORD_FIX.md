@@ -66,7 +66,11 @@ request fields replace the page default, exactly as the composer replaces them w
 on screen, and go through `admit_request_sources`: the admission the route decorator runs for
 page-sent sources. A file the person can no longer read fails the turn the same way it fails a
 page-sent selection. A shared conversation's turn inherits nothing (its composer cannot show
-an inherited scope).
+an inherited scope). The read happens before the plan stream opens, so a conversation or
+message read that fails refuses the request with 503 Service Unavailable (logged as "The
+chat's source scope could not be read."), where a failed history read used to arrive as an
+error event inside the stream. Either way nothing falls back, nothing is recreated and no
+model is called (`test_history_and_conversation_read_failures_do_not_fallback_or_recreate`).
 
 ```mermaid
 flowchart TD

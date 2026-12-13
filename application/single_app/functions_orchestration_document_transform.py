@@ -160,7 +160,12 @@ def adapter_document_inspect(step, context, *, settings, user_id, emit=None, can
                 'resource_limit': 'document_transform_limit',
                 'source_too_large': 'document_transform_limit',
             }.get(exc.code, 'document_transform_invalid')
-            failure = build_failure(code)
+            # The reference and the request are what they were: the same plan meets the same
+            # refusal (from 1.0.189). An inspection that could not run is left unmarked.
+            failure = build_failure(
+                code, repeats_on_retry=True,
+                execution_code=exc.code if isinstance(exc.code, str) else None,
+            )
         else:
             failure = build_failure('document_transform_unavailable')
         log_event(
