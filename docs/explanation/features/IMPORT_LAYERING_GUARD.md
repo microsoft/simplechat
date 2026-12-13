@@ -1,0 +1,151 @@
+# Import Layering Guard
+
+Implemented in version: **1.0.214**
+
+## Overview and Purpose
+
+`application/single_app` has 792 Python modules and, before this change, no rule
+about which module may import which. Imports at the top of files form no cycle,
+which is why the application starts. The cycles were hidden inside functions:
+about 1,660 `import` statements and 149 `importlib.import_module("name")` calls
+run when a function is first called. Counting those, 290 modules sat in import
+cycles, 278 of them in one knot that held settings, sign-in, Key Vault, groups,
+documents, the workflow engine and orchestration. CodeQL reports them as
+`py/cyclic-import` (787 open alerts) and the star imports without `__all__` as
+`py/polluting-import` (68).
+
+This change adds the rule and the test that enforces it, and changes no
+application code. Every module gets one of five bands. A module imports only from
+its own band or a lower one, and the imports form no cycle. The imports that
+break the rule today are listed, and the list may only shrink, so the problem
+stops growing now and later changes remove the listed imports one group at a
+time.
+
+Dependencies: none. The test uses `ast` from the standard library and never
+imports the application.
+
+## Technical Specifications
+
+### The bands
+
+| Band (lowest first) | Modules | What it holds |
+|---|---|---|
+| base | 350 | Modules with no import path to `config`: contracts, policies, the telemetry client (`functions_appinsights`, which `config` itself imports), the settings cache and store, pure helpers |
+| platform | 5 | `config`, `functions_settings`, `functions_authentication`, `functions_keyvault`, `functions_mcp_server_config` |
+| services | 338 | Everything else that reaches `config` and registers no routes: documents, groups, search, agents, workflows, orchestration |
+| routes | 97 | The `route_*` modules |
+| app | 2 | `app`, `gunicorn.conf` |
+
+The bands follow the measured import graph, not module names. A name-based
+layering (routes above orchestration above features above platform) would need
+hundreds of exceptions: 124 of the 141 orchestration and workflow modules are pure
+code that never reaches `config`. With these five bands every one of the 4,392
+module-level import links already points to the same band or lower. Finer bands
+inside services can be added later by editing the band file.
+
+### Files
+
+| File | What it does |
+|---|---|
+| `functional_tests/test_import_layering.py` | Builds the import graph from source and runs the checks below. Inline self-tests cover each check on small fake module sets. `--update` gives new modules their band and drops entries that are gone. |
+| `functional_tests/import_layers.json` | The bands, the band of every module, rules for the band of a new module, the allow-list (`allowed_links`), `star_targets_without_all` and `loaders`. One entry per line, so a change shows as a small diff. |
+| `scripts/check_import_layers_shrink.py` | Fails a pull request when `allowed_links`, `star_targets_without_all` or `loaders` gains an entry compared with the base branch. |
+| `.github/workflows/functional-test-suite.yml` | Runs the shrink script in the `known-failures-shrink-only` job. |
+| `scripts/select_tests.py` | Adds `test_import_layering.py` to `ALWAYS_RUN`: any change to any module can break the layering, so the test runs on every pull request. It takes about 10 seconds. |
+
+### What counts as an import
+
+- `import x`, `from x import y`, `from . import y`, star imports: a link from the
+  importing module to the project module named. `from pkg import sub` links to
+  `pkg.sub` when `sub` is a module.
+- The same statements inside a function, a method or a `try` block. A cycle hidden
+  in a function is still a cycle: it runs the first time the function is called.
+- `importlib.import_module("literal")` and `__import__("literal")`. CodeQL does not
+  see these; 22 of the listed links are written this way.
+- Not counted: imports under `if TYPE_CHECKING:` (they never run), and imports of
+  packages outside `application/single_app`.
+- `import_module(name)` with a computed name: allowed only in a module listed under
+  `loaders`, which says what it loads. Three exist: the plugin loader and the
+  logged plugin loader, which find plugin modules by file name or manifest, and
+  `functions_document_transform`, which loads a format adapter chosen at run time.
+  What they load is not in the graph.
+
+### The checks
+
+1. Every module has a band, and no band entry names a module that is gone.
+2. Every import that is not on the allow-list points to the same band or lower.
+3. The imports that are not on the allow-list form no cycle. A failure prints the
+   cycle as a path of `file:line` imports.
+4. Every allow-listed link still exists and is still needed: it points upward, or
+   closes a cycle with the links that are kept. A fixed link must leave the list in
+   the same change.
+5. A computed `import_module` call is made only by a declared loader, and every
+   declared loader still makes one.
+6. Every star-imported module defines `__all__`, unless it is listed under
+   `star_targets_without_all`; a listed module that gained `__all__` must leave the
+   list.
+
+### The starting lists
+
+Measured on Development at 1.0.210:
+
+- `allowed_links`: 171 links (274 import statements in 80 importing files). 76
+  point to a higher band; 95 close a cycle inside a band. This is the 174 links of
+  the measured plan, less six that no longer close a cycle once the others are
+  listed, plus three that the new `functions_workflow_deliverables` module (1.0.210)
+  added.
+- `star_targets_without_all`: 54 modules, 42 of them route modules that `app.py`
+  star-imports. These are the 68 `py/polluting-import` alerts.
+- `loaders`: 3.
+
+### How a listed link is removed
+
+Each listed link is fixed in the code by one of three mechanisms, chosen per
+imported name:
+
+| Test, in order | Mechanism |
+|---|---|
+| The importer is a platform module (settings, secrets, sign-in calling up) | **Register once at startup**: the platform module owns a named hook with no default; one composition module in the app band registers the real function. A hook called before it is registered raises a clear error. |
+| The imported definition, with everything it uses, has no import path back to the importer | **Move it down** to a module in the band of its own highest dependency. The old module keeps the name importable from the new home. |
+| Otherwise | **Pass it in** as an argument: the lower function takes the value or callable; the higher caller supplies it. No default that imports. |
+
+There is no fallback. A link that fits none of the three is a design question.
+
+## Usage Instructions
+
+### When the test fails
+
+- **A new module has no band.** Run
+  `python functional_tests/test_import_layering.py --update`. It gives the module
+  the lowest band its imports allow: `route_*` modules go to routes, a module that
+  imports a platform module goes to services, and otherwise the highest band it
+  imports from. Review the result and commit the band file.
+- **An import points to a higher band, or the imports form a cycle.** Fix the code
+  with one of the three mechanisms above. Do not add the link to the list; the
+  shrink script fails the pull request if you do.
+- **An allow-listed link is gone or no longer needed.** Run `--update`, which drops
+  it, and commit the band file.
+- **A star-imported module has no `__all__`.** Give it an `__all__` of its own
+  definitions that other modules take through the star import.
+
+### Running it
+
+```bash
+python -m pytest functional_tests/test_import_layering.py
+python functional_tests/test_import_layering.py            # same checks, plain output
+python functional_tests/test_import_layering.py --update   # bands for new modules; drop what is gone
+python scripts/check_import_layers_shrink.py --base origin/Development
+```
+
+## Testing and Validation
+
+- `test_import_layering.py`: four self-tests on inline module sets (which imports
+  are recorded; upward links and cycles fail and pass when listed; a link no longer
+  needed is reported and dropped by `--update`; new and gone modules, undeclared
+  loaders and star targets without `__all__`), one test of the shrink script, and
+  the check of the real application.
+- `test_functional_suite_ci_runner.py` passes with the new `ALWAYS_RUN` entry and
+  workflow step.
+- Limits: the graph links `import a.b` to `a.b` and not to the package `a`, the
+  same model CodeQL's alerts match (786 of 787 alert lines). What a declared loader
+  loads by computed name is outside the graph.
