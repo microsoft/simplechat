@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_adapter.py
 """
 Functional test for the chat orchestration workflow_handoff step.
-Version: 1.0.192
+Version: 1.0.202
 Implemented in: 0.261.250
 
 This test ensures that the ``workflow_handoff`` step only dry-runs the one-time workflow it
@@ -808,7 +808,7 @@ def test_the_reply_notes_a_ready_hand_off_and_says_why_another_was_not_handed_of
 
     not_handed_off = ho.NO_WORKFLOW_HANDED_OFF
     cases = (
-        # From 1.0.192 a ready hand-off says what it delivers; this record has no disclosure.
+        # From 1.0.202 a ready hand-off says what it delivers; this record has no disclosure.
         (plan(), record(workflow_handoff={"status": "ready"}), ho.workflow_handoff_ready_note(None)),
         (plan(), record(workflow_handoff={"status": "invalid", "reason": "handoff_agent_unsupported"}),
          f"{not_handed_off} {ho.workflow_handoff_reason_text('handoff_agent_unsupported')}"),
@@ -862,7 +862,7 @@ def test_the_module_imports_no_flask_store_or_runtime():
          "WORKFLOW_ORIGIN_SOURCE_ORCHESTRATION", "WorkflowLoopLimitError", "dry_run_handoff_workflow"},
         "draft service names",
     )
-    # From 1.0.192 the admission reads the loop's bound with the builder's own pure helpers.
+    # From 1.0.202 the admission reads the loop's bound with the builder's own pure helpers.
     _same(names.get("functions_workflow_handoff_builder"),
           {"HANDOFF_HANDLE_KINDS", "handoff_handle_uses", "HANDOFF_ALERTS", "HANDOFF_LOOP_SOURCE_DOCUMENTS",
            "handoff_effective_loop_limit", "handoff_loop_bound"}, "builder names")
@@ -926,7 +926,7 @@ def _harness(monkeypatch, planning, steps, replies):
         if capability_ids is not None and HANDOFF_CAPABILITY not in capability_ids:
             kwargs["available_capability_ids"] = [*capability_ids, HANDOFF_CAPABILITY]
         kwargs.setdefault("workflow_planning", planning)
-        # A harness plan that hands work off says it is for later or unattended: from 1.0.192 a
+        # A harness plan that hands work off says it is for later or unattended: from 1.0.202 a
         # hand-off is admitted only on such a fact.
         if any(step.get("capability_id") == HANDOFF_CAPABILITY for step in raw.get("steps") or ()):
             raw = {**raw, "intent": {**(raw.get("intent") or {}), "delivery": "later_or_unattended"}}

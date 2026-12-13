@@ -189,7 +189,7 @@ COMPOSE_WORKFLOWS_ARGUMENT = 'workflows'
 COMPOSE_WORKFLOWS_MAX = 20
 # Which run of the workflow a results step reads, and the run statuses a step may ask for.
 # ``completed_on`` is a date in the user's own time zone. A plan reads as many saved results as its
-# step budget holds (until 1.0.199, at most two).
+# step budget holds (until 1.0.203, at most two).
 WORKFLOW_RESULTS_SELECTOR_LATEST = 'latest'
 WORKFLOW_RESULTS_SELECTOR_COMPLETED_ON = 'completed_on'
 WORKFLOW_RESULTS_SELECTORS = (WORKFLOW_RESULTS_SELECTOR_LATEST, WORKFLOW_RESULTS_SELECTOR_COMPLETED_ON)
@@ -748,7 +748,7 @@ CAPABILITY_REGISTRY = (
         'runtime_binding_unavailable_reason': 'document_reference_reader_unavailable',
         'result_outputs': {'inspection': 'structured-v1'}, 'result_input_kinds': {},
         'partial_inputs_supported': False, 'produces': (PRODUCES_RETAINED_RESULTS,),
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it reads one document.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it reads one document.
         'cost_class': COST_CLASS_LOW, 'max_per_plan': None, 'adapter': CAPABILITY_DOCUMENT_INSPECT,
     },
     _document_transform_descriptor(
@@ -820,7 +820,7 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_LOW,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it searches the request's sources.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it searches the request's sources.
         'max_per_plan': None,
         'adapter': CAPABILITY_DOCUMENT_SEARCH,
         # Read-only and idempotent: one bounded retry on a transient provider failure.
@@ -925,7 +925,7 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_HIGH,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it reads documents; each step has its own document limit.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it reads documents; each step has its own document limit.
         'max_per_plan': None,
         'adapter': CAPABILITY_DOCUMENT_ANALYZE,
         # Enforced by the validator against the administrator's chat limit.
@@ -981,7 +981,7 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_HIGH,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it reads documents; each step has its own document limit.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it reads documents; each step has its own document limit.
         'max_per_plan': None,
         'adapter': CAPABILITY_DOCUMENT_COMPARE,
         'document_action_type': DOCUMENT_ACTION_TYPE_COMPARISON,
@@ -1032,7 +1032,7 @@ CAPABILITY_REGISTRY = (
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_MEDIUM,
         # Bounded by the plan's step budget and run time, as compose and agent steps are (from
-        # 1.0.192). One calculation is two steps (prepare, relate), so the earlier limit of two
+        # 1.0.202). One calculation is two steps (prepare, relate), so the earlier limit of two
         # let a plan hold one calculation, and tables over one calculation's bounds had no
         # chat path at all (run 23, TRIB-10).
         'max_per_plan': None,
@@ -1100,7 +1100,7 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_LOW,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it inspects tables; each step has its own document limit.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it inspects tables; each step has its own document limit.
         'max_per_plan': None,
         'adapter': CAPABILITY_TABULAR_INSPECT,
         # Inspection serves Merge, so Merge's switch and chat file limit govern it too.
@@ -1252,7 +1252,7 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_MEDIUM,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it merges tables into a kept result; each step has its own document and row limits.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it merges tables into a kept result; each step has its own document and row limits.
         'max_per_plan': None,
         'adapter': CAPABILITY_TABULAR_MERGE,
         # Enforced by the validator against the administrator's chat limit for Merge.
@@ -1355,7 +1355,7 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_MEDIUM,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it merges documents into a kept file; each step has its own document limit.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it merges documents into a kept file; each step has its own document limit.
         'max_per_plan': None,
         'adapter': CAPABILITY_DOCUMENT_MERGE,
         # Enforced by the validator against the administrator's chat limit for Merge.
@@ -1398,7 +1398,7 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_LOW,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it reads the web.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it reads the web.
         'max_per_plan': None,
         'adapter': CAPABILITY_WEB_SEARCH,
         'retry_on_transient': True,
@@ -1448,7 +1448,7 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_LOW,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it reads one page.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it reads one page.
         'max_per_plan': None,
         'adapter': CAPABILITY_URL_FETCH,
         'retry_on_transient': True,
@@ -1500,7 +1500,7 @@ CAPABILITY_REGISTRY = (
         'partial_inputs_supported': False,
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_HIGH,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it reads the web, and its own run has a time limit.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it reads the web, and its own run has a time limit.
         'max_per_plan': None,
         'adapter': CAPABILITY_DEEP_RESEARCH,
         'retry_on_transient': True,
@@ -1805,7 +1805,7 @@ CAPABILITY_REGISTRY = (
         'result_outputs': {'image': IMAGE_ASSET_KIND},
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_HIGH,
-        # Kept (1.0.199): each image is a generation the person pays for and sees on the plan card.
+        # Kept (1.0.203): each image is a generation the person pays for and sees on the plan card.
         'max_per_plan': MAX_GENERATED_IMAGES_PER_PLAN,
         'adapter': CAPABILITY_GENERATE_IMAGE,
         # Persisting the image is this step's approved output, so it may publish one chat
@@ -1871,7 +1871,7 @@ CAPABILITY_REGISTRY = (
         'result_outputs': {'proposal': 'structured-v1'},
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_LOW,
-        # Kept (1.0.199): each step proposes a workflow the person decides on.
+        # Kept (1.0.203): each step proposes a workflow the person decides on.
         'max_per_plan': 1,
         'adapter': CAPABILITY_WORKFLOW_PROPOSE,
     },
@@ -1919,7 +1919,7 @@ CAPABILITY_REGISTRY = (
         'result_outputs': {'run': 'structured-v1'},
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_LOW,
-        # Kept (1.0.199): each step starts a saved workflow, work outside this conversation.
+        # Kept (1.0.203): each step starts a saved workflow, work outside this conversation.
         'max_per_plan': WORKFLOW_RUNS_MAX_PER_PLAN,
         'adapter': CAPABILITY_WORKFLOW_RUN,
         # Starting a saved workflow is standing work outside this chat, so its plan never runs on
@@ -1974,7 +1974,7 @@ CAPABILITY_REGISTRY = (
         'result_outputs': {'result': 'structured-v1'},
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_LOW,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it reads saved workflow results.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it reads saved workflow results.
         'max_per_plan': None,
         'adapter': CAPABILITY_WORKFLOW_RESULTS,
         'retry_on_transient': True,
@@ -2023,7 +2023,7 @@ CAPABILITY_REGISTRY = (
         'result_outputs': {'handoff': 'structured-v1'},
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_LOW,
-        # Kept (1.0.199): a hand-off is one run outside this conversation that the person accepts.
+        # Kept (1.0.203): a hand-off is one run outside this conversation that the person accepts.
         'max_per_plan': 1,
         'adapter': CAPABILITY_WORKFLOW_HANDOFF,
         # Handing work off creates a workflow and starts its run, so its plan never runs on
@@ -2064,7 +2064,7 @@ CAPABILITY_REGISTRY = (
         'result_outputs': {'result': 'structured-v1'},
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_LOW,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it searches the person's conversations.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it searches the person's conversations.
         'max_per_plan': None,
         'adapter': CAPABILITY_CONVERSATION_SEARCH,
     },
@@ -2097,7 +2097,7 @@ CAPABILITY_REGISTRY = (
         'result_outputs': {'result': 'structured-v1'},
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_LOW,
-        # Bounded by the plan's step budget and run time, not a count (from 1.0.199): it reads selected conversations.
+        # Bounded by the plan's step budget and run time, not a count (from 1.0.203): it reads selected conversations.
         'max_per_plan': None,
         'adapter': CAPABILITY_CONVERSATION_READ,
     },
@@ -2122,7 +2122,7 @@ CAPABILITY_REGISTRY = (
         'result_outputs': {'result': 'structured-v1'},
         'produces': (PRODUCES_RETAINED_RESULTS,),
         'cost_class': COST_CLASS_MEDIUM,
-        # Kept (1.0.199): each step posts into another conversation.
+        # Kept (1.0.203): each step posts into another conversation.
         'max_per_plan': 1,
         'adapter': CAPABILITY_CONVERSATION_SEND,
         'approval_floor': APPROVAL_FLOOR_MANUAL,

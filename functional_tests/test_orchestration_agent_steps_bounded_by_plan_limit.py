@@ -2,7 +2,7 @@
 # test_orchestration_agent_steps_bounded_by_plan_limit.py
 """
 Functional test for agent steps bounded only by the plan's step limit.
-Version: 1.0.199
+Version: 1.0.203
 Implemented in: 1.0.178
 
 This test ensures that a plan may hold more than one agent_invoke step, that the plan's own
@@ -130,7 +130,7 @@ def test_the_planner_is_shown_no_agent_limit(modules):
     projection = registry.build_planner_capability_projection([capability])
     assert projection[0]['id'] == 'agent_invoke' and projection[0]['max_per_plan'] is None
 
-    # From 1.0.199 only capabilities whose steps spend something the person agrees to, or act
+    # From 1.0.203 only capabilities whose steps spend something the person agrees to, or act
     # outside the conversation, keep a per-plan limit; reading has none.
     assert registry.get_capability('document_inspect')['max_per_plan'] is None
     assert registry.get_capability('workflow_propose')['max_per_plan'] == 1

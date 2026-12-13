@@ -1,8 +1,8 @@
 # Calculation Resource Bounds and Hand-off Admission Fix
 
-**Version: 1.0.192**
+**Version: 1.0.202**
 
-Fixed in version: **1.0.192**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.202**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
@@ -136,7 +136,7 @@ The 17 tables with every row repeated: 1,690 rows, 0.14 s; 16,900 rows, 1.3 s; 8
 |---|---|---|
 | A 17-table calculation plan (rebuilt from TRE-14's saved prepare and relate steps with TRIB-10's 17 tables; the refused plans themselves are not saved) | refused, `plan_budget_exceeded` / `plan_document_budget`, `{17, 10}`: the code, rule and numbers in both saved ledgers | accepted |
 | Two calculations (9 and 8 tables) in one plan | refused, `result_step_limit`, no feedback | accepted |
-| TRIB-10's two saved hand-off plans (19 documents: 17 tables, 2 narrative; delivery now) | accepted | refused, `handoff_work_fits_chat`, with the counts and the chat capacity (6 narrative documents; 24 from 1.0.199, when `document_analyze` lost its per-plan count) |
+| TRIB-10's two saved hand-off plans (19 documents: 17 tables, 2 narrative; delivery now) | accepted | refused, `handoff_work_fits_chat`, with the counts and the chat capacity (6 narrative documents; 24 from 1.0.203, when `document_analyze` lost its per-plan count) |
 
 ### Tests
 

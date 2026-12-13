@@ -49,7 +49,7 @@ from functions_document_analysis_results import narrative_analysis_options
 from functions_gap_loop import CANNOT_BE_FILLED_REASONS, GAP_REPLY_CANNOT_BE_FILLED
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_context import (
-    conversation_reference_messages, exact_requested_source_matches, resolve_elicitation_candidates,
+    conversation_reference_messages, referenced_source_scopes, resolve_elicitation_candidates,
 )
 from functions_orchestration_deliverables import build_deliverable_availability
 from functions_orchestration_events import build_model_reasoning_metadata
@@ -944,8 +944,12 @@ text is actually supplied, and gather again when a requested fact is missing or 
 evidence. Earlier assistant claims do not establish current facts.
 candidate_documents is a bounded, non-exhaustive relevance list, not a workspace inventory:
 absence from suggestions does not establish that a file is missing or inaccessible.
-Earlier requested_sources preserve source identities even when a run failed; they are not
-successful documents_touched or evidence. Only currently reauthorized selections may be read.
+source_scope is this turn's sources: state "stated" (the user selected them), "cleared" (the
+user removed them) or "none"; origin "continued" means the server applied the conversation's
+latest stated sources to this turn, reauthorized now, and they are its selected_sources. Each
+earlier run's source_scope gives the same for that turn by count and scope_message_id, not by
+file; it is not evidence of what the run read (documents_touched is). Only currently
+reauthorized selections may be read.
 When source_policy is conversation_only, use the selected historical messages for the
 transformation; do not search workspaces or the web, or invent a document audit.
 conversation_results associates a selected assistant message with its retained answer alias.
@@ -1373,13 +1377,14 @@ answer, preserving their roles. Do not require retrieval merely because a previe
 shortened. A transformation of pasted or prior content uses conversation content first;
 if its target is missing or ambiguous, ask which text/message rather than searching
 workspaces. Earlier assistant assertions are not evidence of external facts.
-previous_source_requests records exact source identities requested by visible earlier
-turns, independently of whether reading them succeeded. For a clear same-source follow-up
-that needs fresh evidence, reference that prior turn's supplied message IDs rather than
-asking the user to attach its entire source set again. These identities are not file
-contents, successful reads, or current permissions: the server must reauthorize them.
-Never apply an earlier selection to a new topic, replace a new explicit selection, or
-infer that a source is unavailable merely because it was not suggested by a bounded search.
+previous_source_requests gives each visible earlier turn's source_scope: whether that turn
+stated its sources, cleared them or read the conversation's earlier statement (origin
+"continued"), with how many sources and documents it named. It names no files and is not
+evidence that a source was read. The server applies the conversation's latest stated sources
+to a turn that states none and reauthorizes them. For a clear same-source follow-up that
+needs fresh evidence, reference that prior turn's supplied message IDs rather than asking the
+user to select its sources again. Do not infer that a source is unavailable merely because it
+was not suggested by a bounded search.
 If history is truncated, do not pretend to know what was omitted."""
 
 
@@ -1481,9 +1486,7 @@ def resolve_conversation_request(
                 'run_id': entry.get('run_id'), 'status': entry.get('status'),
                 'message_ids': [identifier for identifier in entry.get('source_message_ids') or []
                                 if identifier in {item['id'] for item in history}],
-                'document_ids': (entry.get('requested_sources') or {}).get('document_ids') or [],
-                'source_count': (entry.get('requested_sources') or {}).get('source_count', 0),
-                'truncated': bool((entry.get('requested_sources') or {}).get('truncated')),
+                'source_scope': deepcopy(entry.get('source_scope')),
             }
             for entry in previous_source_requests or []
             if set(entry.get('source_message_ids') or []).intersection(item['id'] for item in history)
@@ -1563,7 +1566,7 @@ def resolve_conversation_request(
             )
             if resolution['relationship'] == 'clarification':
                 validate_source_clarification(parsed.get('clarification_context'), selected_sources)
-                matched = exact_requested_source_matches(
+                matched = referenced_source_scopes(
                     resolution, {'runs': previous_source_requests or []},
                 )
                 if matched and (
@@ -1782,7 +1785,7 @@ def _plan_repair_guidance(error, *, handoff_present=False, handoff_offered=True)
         )
     if error.code == 'result_step_limit' and getattr(error, 'rule', None) == 'capability_step_limit':
         # One capability's own per-plan limit, which the feedback names with its count
-        # (from 1.0.192). It is not the plan's step budget, and hand-off is not its way out.
+        # (from 1.0.202). It is not the plan's step budget, and hand-off is not its way out.
         return (
             'The server rejected the plan because one capability has more steps than one plan may '
             'hold; the capability, its count and its limit are listed below. Reduce or combine those '
@@ -1888,7 +1891,7 @@ def _plan_repair_guidance(error, *, handoff_present=False, handoff_offered=True)
     if (getattr(error, 'code', None), getattr(error, 'rule', None)) == (
         WORKFLOW_HANDOFF_INVALID_CODE, 'handoff_work_fits_chat',
     ):
-        # The hand-off admission's facts are appended below (from 1.0.192).
+        # The hand-off admission's facts are appended below (from 1.0.202).
         return (
             f'The server rejected the workflow_handoff step in that plan: {error}\n'
             'Remove the workflow_handoff step and plan the work in this chat: the documents and the '
@@ -2920,7 +2923,7 @@ def plan_request(
                 # written by the server from their stored titles (from 1.0.100).
                 parsed = offer_selected_sources(parsed, context.get('selected_sources'))
                 resolution = context.get('request_resolution') or {}
-                referenced = exact_requested_source_matches(
+                referenced = referenced_source_scopes(
                     resolution, context.get('earlier_runs') or {},
                 )
                 if (
@@ -3109,7 +3112,7 @@ def plan_request(
                 and isinstance((workflow_planning or {}).get('workflow_handoff'), dict)
             ):
                 # This turn's work passed the plan-wide step budget: a fact the hand-off
-                # admission reads for every later plan of the turn (from 1.0.192).
+                # admission reads for every later plan of the turn (from 1.0.202).
                 workflow_planning['workflow_handoff']['plan_limit_reached'] = 'plan_step_budget'
             workflow_error = workflow_planning is not None and exc.code in WORKFLOW_REPAIR_CODES
             run_error = workflow_planning is not None and exc.code in WORKFLOW_RUN_REPAIR_CODES

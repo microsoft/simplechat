@@ -13,7 +13,7 @@ which saved result is read. This module
 
 * checks a results step while a plan is validated: the handle is written in the step's own
   arguments, names a workflow the request offered, is not also started by this plan, and each read
-  is unique (from 1.0.199 a plan reads as many as its step budget holds);
+  is unique (from 1.0.203 a plan reads as many as its step budget holds);
 * drops the results steps that still break those rules after the planner's correction round, so
   the rest of the plan runs and the reply says why each result was not read;
 * runs the step: it finds a bounded, projected run row in the user's own partition, reads only a
@@ -110,7 +110,7 @@ WORKFLOW_RESULTS_REPAIR_CODES = (
 
 WORKFLOW_RESULTS_SKIP_REASONS = {
     RULE_UNKNOWN: 'That saved workflow was not found.',
-    # A reason saved before 1.0.199, when a plan read at most two saved results.
+    # A reason saved before 1.0.203, when a plan read at most two saved results.
     RULE_LIMIT: 'A plan could read only a few saved workflow results.',
     RULE_DUPLICATE: 'A plan reads each saved workflow result once.',
     RULE_SAME_PLAN_RUN: 'A plan cannot read the result of a run it starts.',

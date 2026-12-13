@@ -193,7 +193,7 @@ FAILURE_MESSAGES = {
         'The step selected values outside the range its data holds, so no row was kept. '
         'No empty result was published.'
     ),
-    # From 1.0.192: a calculation's preparation passed its byte bound. Its record keeps the
+    # From 1.0.202: a calculation's preparation passed its byte bound. Its record keeps the
     # bound, its limit, the measure and the parts of the largest tables, for the planner.
     'calculation_bound_passed': (
         "The calculation's preparation is larger than one calculation can carry, so it was not "
