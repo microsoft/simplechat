@@ -628,7 +628,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 3,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "orchestration-gathered-content-v1",
     "result_input_kinds": {},
@@ -784,7 +784,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "analyze-final-v1",
     "result_input_kinds": {
@@ -901,7 +901,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 1,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "comparison-v1",
     "result_input_kinds": {},
@@ -3194,7 +3194,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "tabular-inspect-v1",
     "result_input_kinds": {
@@ -3381,7 +3381,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "tabular-merge-v1",
     "result_input_kinds": {
@@ -3486,7 +3486,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "document-merge-v1",
     "result_input_kinds": {
@@ -3545,7 +3545,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "orchestration-gathered-content-v1",
     "result_input_kinds": {},
@@ -3890,7 +3890,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "conversation-search-v1",
     "result_input_kinds": {},
@@ -3958,7 +3958,7 @@
     "produces": [
      "retained_results"
     ],
-    "max_per_plan": 2,
+    "max_per_plan": null,
     "plan_contract_version": 2,
     "result_contract_version": "conversation-read-v1",
     "result_input_kinds": {},

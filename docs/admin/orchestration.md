@@ -413,7 +413,8 @@ Three capabilities cost noticeably more than the rest:
   In the test deployment the load took about one second of an agent step that ran for
   tens of seconds; the server records each load's time as
   `[AGENT_DELEGATION] Agent kernel built.`
-- **Reading linked pages** is used at most once per plan. It uses links the user pasted
+- **Reading linked pages** has no per-plan count from 1.0.209 (before, at most once per
+  plan); the plan's step limit bounds it. It uses links the user pasted
   in the current request or an explicitly referenced recent user message, including links supplied in accepted
   clarification answers. A rewritten request, a clarification question, or an earlier
   assistant suggestion cannot authorize a new link.

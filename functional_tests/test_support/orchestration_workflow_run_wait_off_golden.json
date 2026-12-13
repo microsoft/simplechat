@@ -915,7 +915,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 3,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "orchestration-gathered-content-v1",
        "result_input_kinds": {},
@@ -1071,7 +1071,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "analyze-final-v1",
        "result_input_kinds": {
@@ -1188,7 +1188,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 1,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "comparison-v1",
        "result_input_kinds": {},
@@ -3481,7 +3481,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "tabular-inspect-v1",
        "result_input_kinds": {
@@ -3668,7 +3668,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "tabular-merge-v1",
        "result_input_kinds": {
@@ -3773,7 +3773,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "document-merge-v1",
        "result_input_kinds": {
@@ -3832,7 +3832,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "orchestration-gathered-content-v1",
        "result_input_kinds": {},
@@ -4224,7 +4224,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "conversation-search-v1",
        "result_input_kinds": {},
@@ -4292,7 +4292,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "conversation-read-v1",
        "result_input_kinds": {},
@@ -6812,9 +6812,9 @@
      "finished on that day in the user's own time zone; work the day out from",
      "workflow_planning.request_local_time, so \"yesterday\" is the day before that date. Add",
      "\"status\":\"completed\", \"failed\" or \"cancelled\" only when the user asks about runs with that outcome.",
-     "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, at most",
-     "2 per plan, never the same workflow, selector, day and status twice, and",
-     "never a workflow this plan also starts with workflow_run.",
+     "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, never the same",
+     "workflow, selector, day and status twice, and never a workflow this plan also starts with",
+     "workflow_run.",
      "",
      "Only a compose step may take a workflow_results step as an input or name it in depends_on: no other",
      "step, file, input binding or final_response may use it. Bind each one to the compose step that",
@@ -7054,7 +7054,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 3,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "orchestration-gathered-content-v1",
        "result_input_kinds": {},
@@ -7210,7 +7210,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "analyze-final-v1",
        "result_input_kinds": {
@@ -7327,7 +7327,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 1,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "comparison-v1",
        "result_input_kinds": {},
@@ -9620,7 +9620,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "tabular-inspect-v1",
        "result_input_kinds": {
@@ -9807,7 +9807,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "tabular-merge-v1",
        "result_input_kinds": {
@@ -9912,7 +9912,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "document-merge-v1",
        "result_input_kinds": {
@@ -9971,7 +9971,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "orchestration-gathered-content-v1",
        "result_input_kinds": {},
@@ -10368,7 +10368,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "workflow-results-v1",
        "result_input_kinds": {},
@@ -10419,7 +10419,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "conversation-search-v1",
        "result_input_kinds": {},
@@ -10487,7 +10487,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "conversation-read-v1",
        "result_input_kinds": {},

@@ -194,6 +194,11 @@ deliberate changes that apply whatever the gated setting says:
 - error_site in planner logs: line numbers in functions_orchestration_schema.py, moved by the
   lines added to it.
 
+Recaptured in 1.0.209 (per-plan capability limits). Every difference is a capability's
+max_per_plan (null for every capability that only reads or computes), the per-step document
+refusal's feedback without a count that no longer exists, the workflow results instructions
+without a count, or a line number in a planner log site.
+
 Recaptured in 1.0.208 (calculation resource bounds and hand-off admission). The capture was
 diffed line by line against the fixture, and every difference is one of these deliberate changes:
 - planner prompt: the plan shape and its definition gain intent.delivery;
