@@ -29,6 +29,7 @@ from semantic_kernel_plugins.rocksdb_plugin import (
     normalize_rocksdb_base_url,
 )
 from functions_settings import get_settings, is_tabular_processing_enabled, update_settings
+from functions_settings import enabled_required
 from functions_authentication import *
 from functions_appinsights import log_event
 from functions_outbound_destinations import OutboundDestinationError, normalize_outbound_url
@@ -3685,7 +3686,7 @@ def test_cosmos_connection():
                 'user_id': user_id,
                 'endpoint': endpoint,
                 'database_name': database_name,
-                'container_name': container_name,
+                'cosmos_container_name': container_name,
                 'auth_type': auth_type,
                 'request_charge': headers.get('x-ms-request-charge'),
             },
@@ -3716,7 +3717,7 @@ def test_cosmos_connection():
                 'user_id': user_id,
                 'endpoint': endpoint,
                 'database_name': database_name,
-                'container_name': container_name,
+                'cosmos_container_name': container_name,
                 'auth_type': auth_type,
                 'status_code': status_code,
             },
@@ -3731,7 +3732,7 @@ def test_cosmos_connection():
                 'user_id': user_id,
                 'endpoint': endpoint,
                 'database_name': database_name,
-                'container_name': container_name,
+                'cosmos_container_name': container_name,
                 'auth_type': auth_type,
             },
             level=logging.ERROR,

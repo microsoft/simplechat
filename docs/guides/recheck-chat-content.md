@@ -24,7 +24,7 @@ Under **Admin Settings > Security**, Content Screening provides separate switche
 Both scanners use **Content Screening > Chat check behavior (both scanners)**:
 
 - **Stream first, then remove flagged replies** keeps the live typing experience. A confirmed finding replaces the answer after checking.
-- **Check before displaying the reply** holds the answer while the check runs.
+- **Check before displaying the reply** holds the answer while the check runs. An agent's question to you is checked the same way before it is shown (from 1.0.195).
 - **Allow quietly and mark not checked for admins** is the default failure action. Choose **Stop messages or remove unchecked replies** if the application should not continue without a completed check.
 
 Holding the answer and handling checker failures are separate choices. With allow-through selected, a failed check can still release a held answer.

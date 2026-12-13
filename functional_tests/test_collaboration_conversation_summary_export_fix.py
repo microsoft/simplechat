@@ -180,7 +180,7 @@ def test_summary_route_and_export_source_support_collaboration():
     export_fragments = [
         "summary_persisted = update_conversation_with_metadata(conversation_id, {'summary': summary_data})",
         'if summary_persisted:',
-        'Conversation summary persistence returned false for',
+        'Conversation summary persistence returned false',
     ]
     missing_export_fragments = [fragment for fragment in export_fragments if fragment not in export_source]
     if missing_export_fragments:

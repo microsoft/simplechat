@@ -71,7 +71,7 @@ def _validate_plugin_manifest_request():
         response['warnings'].append('Endpoint field is recommended for this plugin type')
 
     log_event(
-        f"[PLUGIN_VALIDATION] Validated manifest for {plugin_name}",
+        "[PLUGIN_VALIDATION] Validated manifest",
         extra={'plugin_name': plugin_name, 'valid': is_valid, 'errors': validation_errors},
     )
 
@@ -169,7 +169,7 @@ def test_plugin_instantiation():
             response['health_report'] = health_report
             response['is_healthy'] = health_report['is_healthy']
         
-        log_event(f"[PLUGIN_TEST] Tested instantiation for {plugin_name}",
+        log_event("[PLUGIN_TEST] Tested instantiation",
                  extra={'plugin_name': plugin_name, 'success': success, 'errors': instantiation_errors})
         
         return jsonify(response)
@@ -233,13 +233,13 @@ def check_plugin_health(plugin_name):
         # Perform health check
         health_report = PluginHealthChecker.check_plugin_health(plugin_instance, plugin_name)
         
-        log_event(f"[PLUGIN_HEALTH] Health check for {plugin_name}",
+        log_event("[PLUGIN_HEALTH] Health check completed",
                  extra={'plugin_name': plugin_name, 'is_healthy': health_report['is_healthy']})
         
         return jsonify(health_report)
     
     except Exception as e:
-        log_event(f"[PLUGIN_HEALTH] Error checking health for {plugin_name}: {str(e)}", level=logging.ERROR)
+        log_event("[PLUGIN_HEALTH] Error checking health", extra={"plugin_name": plugin_name, "error": str(e)}, level=logging.ERROR)
         return jsonify({
             'plugin_name': plugin_name,
             'is_healthy': False,
@@ -370,7 +370,7 @@ def repair_plugin(plugin_name):
         })
     
     except Exception as e:
-        log_event(f"[PLUGIN_REPAIR] Error repairing {plugin_name}: {str(e)}", level=logging.ERROR)
+        log_event("[PLUGIN_REPAIR] Error repairing plugin", extra={"plugin_name": plugin_name, "error": str(e)}, level=logging.ERROR)
         return jsonify({
             'success': False,
             'error': 'Unable to repair the plugin.'

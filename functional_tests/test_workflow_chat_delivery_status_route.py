@@ -2,8 +2,9 @@
 # test_workflow_chat_delivery_status_route.py
 """
 Functional test for the workflow chat delivery status route.
-Version: 0.261.227
+Version: 1.0.194
 Implemented in: 0.261.227
+A failed task's recovery gate reads as waiting on the person, with the gate's choices, from: 1.0.194
 
 This test ensures that the workflow-run status payload and Flask route stay owner-scoped, bounded
 and safe: queries are single-partition projections, global and conversation modes include exactly
@@ -35,6 +36,7 @@ from werkzeug.test import Client  # noqa: E402
 from werkzeug.wrappers import Response  # noqa: E402
 
 import functions_workflow_chat_delivery_status as status  # noqa: E402
+import functions_person_wait as person_wait  # noqa: E402
 from functions_m365_workflow_binding import M365_WAITING_STATES  # noqa: E402
 from functions_workflow_alert_safety import sanitize_workflow_alert_record  # noqa: E402
 from functions_workflow_chat_delivery import (  # noqa: E402
@@ -378,7 +380,8 @@ def test_global_query_includes_only_active_open_or_recent_owner_runs():
     ("awaiting_sign_in", "waiting", "needs_you", "microsoft_365_reconnect", status.WAITING_ACTION_RECONNECT),
     (sorted(M365_WAITING_STATES - {"awaiting_sign_in"})[0], "waiting", "needs_you", "microsoft_365_approval", status.WAITING_ACTION_OPEN_RUN),
     ("waiting_output", "waiting", "needs_you", "output_review", status.WAITING_ACTION_OPEN_RUN),
-    ("waiting_recovery", "running", "running", "recovery", status.WAITING_ACTION_OPEN_RUN),
+    # A failed task's recovery gate waits on the person's decision (from 1.0.194; it read as running).
+    ("waiting_recovery", "waiting", "needs_you", "recovery", status.WAITING_ACTION_DECIDE),
     ("paused", "waiting", "needs_you", "paused", status.WAITING_ACTION_OPEN_RUN),
     ("cancelling", "running", "running", None, None),
 ])
@@ -411,6 +414,12 @@ def test_status_phase_waiting_and_action_mappings(runtime_state, expected_status
         require(row["waiting"]["reason"] == waiting_reason, f"{runtime_state} waiting reason mismatch")
         require(row["waiting"]["action"] == waiting_action, f"{runtime_state} waiting action mismatch")
         require(row["waiting"]["gate_id"] == "gate-1", "waiting gate id should be carried")
+        # The stored projection keeps no gate choices, so the row offers its kind of wait's choices.
+        kind = person_wait.WORKFLOW_STATE_KINDS[runtime_state]
+        expected_choices = list(person_wait.PERSON_WAIT_CHOICES[kind])
+        if runtime_state == "waiting_recovery":
+            require(expected_choices == ["retry", "cancel"], "a recovery decision offers retry and cancel")
+        require(row["waiting"]["choices"] == expected_choices, f"{runtime_state} choices mismatch: {row['waiting']}")
         require(row["actions"]["approve"] == (waiting_action == status.WAITING_ACTION_APPROVE), "approve rule mismatch")
 
 
@@ -546,6 +555,26 @@ def test_live_reads_are_capped_fallback_safe_and_use_editor_workflow():
     require(rows["run-00"]["live"] is False and rows["run-01"]["live"] is False, "rows beyond live cap should use stored values")
     require(all(call["reader_user_id"] == USER for call in live.calls), "live reads need reader_user_id")
     require(all("_etag" not in call["workflow"] and "_ts" not in call["workflow"] for call in live.calls), "live workflow must be editor form")
+
+
+def test_a_live_recovery_gate_is_a_decision_with_its_own_choices():
+    """Run 23's TRIB-10 shape: a failed task's recovery gate, read live (from 1.0.194)."""
+    workflows = [with_revision(make_workflow(active_run_id=""))]
+    projections = {"run-recovery": {
+        "version": 7, "state": "waiting_recovery", "phase": "recovery", "can_resume": False,
+        "gate": {"id": "gate-recovery", "reason_code": "task_failed", "choices": ["retry", "cancel", "repeat_step"]},
+        "progress": {"completed": 1, "total": 3},
+    }}
+    payload, _harness = payload_for(
+        [run_doc("run-recovery", state="running")], workflows, live=LiveRecorder(projections),
+    )
+    row = payload["runs"][0]
+    require((row["status"], row["phase"]) == ("waiting", "needs_you"), f"recovery should wait on the person: {row}")
+    require(row["waiting"] == {
+        "reason": "recovery", "action": status.WAITING_ACTION_DECIDE, "gate_id": "gate-recovery",
+        "choices": ["retry", "cancel"],
+    }, f"the decision offers the gate's own choices the page offers: {row['waiting']}")
+    require(row["actions"]["cancel"] is True and row["actions"]["approve"] is False, f"actions: {row['actions']}")
 
 
 def test_workflow_reads_are_cached_and_capped_for_retry_projection():

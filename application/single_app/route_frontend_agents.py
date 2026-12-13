@@ -2,6 +2,7 @@
 
 import re
 
+from functions_settings import enabled_required
 from config import *
 from flask import render_template
 from functions_authentication import *

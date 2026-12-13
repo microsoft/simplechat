@@ -214,4 +214,6 @@ def configure_action_credential_runtime():
             ),
         ]
 
-    configure_user_input(UserInputServices(normalize_question, normalize_answer, capture_citations))
+    from functions_chat_content_checks import check_display_text
+
+    configure_user_input(UserInputServices(normalize_question, normalize_answer, check_display_text, capture_citations))

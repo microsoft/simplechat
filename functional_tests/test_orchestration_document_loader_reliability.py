@@ -34,7 +34,6 @@ from openpyxl import Workbook
 from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
 from semantic_kernel.contents import AuthorRole, ChatMessageContent, FunctionCallContent
 
-from functions_task_completeness import NARRATIVE_OBLIGATIONS
 from test_orchestration_document_action_end_to_end import (
     LEFT, PRIVATE, frames, modules, native_http, real_http_harness, source_runtime,
 )
@@ -86,11 +85,8 @@ def submit_action_turn(
             "requires_retrieval": True, "clarification": "",
         }),
         json.dumps(proposal),
+        # The answer check's calls are answered by the claim check stand-in (from 1.0.201).
         compose_reply or answer,
-        json.dumps({"requirements": [{
-            "id": identifier, "requirement": requirement, "status": "satisfied",
-            "reason": "", "evidence_refs": [], "answer_quote": answer, "aspect": "content",
-        } for identifier, requirement in NARRATIVE_OBLIGATIONS]}),
     ]
     response = state.runtime.client.post("/api/v2/orchestration/plan", json={
         "conversation_id": "conversation-1", "turn_id": turn_id, "message": message,
@@ -598,7 +594,7 @@ def test_owned_action_failure_survives_saved_steps_and_private_logging(
     assert saved.get("task_results") == {}
     assert len(state.native_calls) == model_calls
     assert len(state.report_reads) == report_reads
-    assert len(harness.model_calls) == 2 and len(harness.replies) == 2
+    assert len(harness.model_calls) == 2 and len(harness.replies) == 1
     steps_response = state.runtime.client.get(
         f"/api/v2/orchestration/runs/{plan['run_id']}/steps",
         query_string={"conversation_id": "conversation-1"},

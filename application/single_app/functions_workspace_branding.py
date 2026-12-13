@@ -1,5 +1,9 @@
 # functions_workspace_branding.py
 
+import base64
+import re
+from io import BytesIO
+from PIL import Image
 from config import *
 
 DEFAULT_WORKSPACE_HERO_COLOR = "#0078d4"

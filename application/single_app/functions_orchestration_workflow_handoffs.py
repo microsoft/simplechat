@@ -88,7 +88,7 @@ REASON_AGENT_UNSUPPORTED = RULE_AGENT_UNSUPPORTED
 REASON_NOT_AVAILABLE = 'handoff_unavailable'
 REASON_SOURCES_UNAVAILABLE = 'handoff_sources_unavailable'
 REASON_PREPARE_FAILED = 'handoff_prepare_failed'
-# From 1.0.202: the work fits one chat plan and the request is for now, so it is not handed off.
+# From 1.0.208: the work fits one chat plan and the request is for now, so it is not handed off.
 RULE_WORK_FITS_CHAT = 'handoff_work_fits_chat'
 REASON_WORK_FITS_CHAT = RULE_WORK_FITS_CHAT
 _REASON_FOR_CODE = {
@@ -136,11 +136,11 @@ WORKFLOW_HANDOFF_REASON_TEXT = {
     ),
 }
 # The reply's note for a hand-off card the plan prepared: what the run will deliver (from
-# 1.0.202), and that nothing runs until the user approves it.
+# 1.0.208), and that nothing runs until the user approves it.
 WORKFLOW_HANDOFF_NOTE = (
     'Prepared a one-time workflow for this request. Nothing runs until you approve it on the hand-off card.'
 )
-# What the person approves on the card (from 1.0.202): the run goes on without them, and its one
+# What the person approves on the card (from 1.0.208): the run goes on without them, and its one
 # output is the report task's text (functions_workflow_handoff_builder), so it makes no files,
 # whatever the request asked for.
 WORKFLOW_HANDOFF_DELIVERS = (
@@ -250,7 +250,7 @@ def _agent_errors(blueprint, marker):
 def _chat_capacity(settings):
     """How many narrative documents one chat plan can read in full, from the server's own limits.
 
-    A calculation has no count bound (from 1.0.202), so tabular documents never make a hand-off
+    A calculation has no count bound (from 1.0.208), so tabular documents never make a hand-off
     necessary by their number. Narrative documents are read by document_analyze, whose steps
     each read the administrator's per-step limit and of which a plan may hold its per-plan limit.
     """
@@ -270,12 +270,12 @@ def _chat_capacity(settings):
 
 
 def handoff_admission(blueprint, marker, *, settings, plan=None):
-    """Whether a checked hand-off may be accepted, and the facts it is decided on (from 1.0.202).
+    """Whether a checked hand-off may be accepted, and the facts it is decided on (from 1.0.208).
 
     Returns ``(admitted, facts)``. A hand-off is accepted when the request states its work is
     for later or unattended (the plan's intent ``delivery``), when its documents are more than
     one chat plan can read by the server's own limits, or when this turn's plan already passed
-    the plan-wide step budget. Until 1.0.202 a refusal of one step's limit named hand-off as its
+    the plan-wide step budget. Until 1.0.208 a refusal of one step's limit named hand-off as its
     way out, and a chat request for four files became an unattended run that makes none (run
     23, TRIB-10).
     """
@@ -315,7 +315,7 @@ def prepare_workflow_handoff_arguments(raw, arguments, *, settings=None, workflo
     ``depends_on`` or ``inputs`` is refused. Without a planning context only the rules that read
     nothing apply. With one, the blueprint must also pass the administrator's limits, name only
     the handles offered with the request, and name only local agents. Raises
-    ``PlanValidationError`` with the repairable ``workflow_handoff_invalid`` code. From 1.0.202
+    ``PlanValidationError`` with the repairable ``workflow_handoff_invalid`` code. From 1.0.208
     the hand-off must also be admitted (``handoff_admission``); ``plan`` is the plan it is in.
     """
     raw = raw if isinstance(raw, dict) else {}
@@ -461,7 +461,7 @@ def drop_workflow_handoffs(plan, *, workflow_planning=None, settings=None, drop_
         isinstance(step, dict) and step.get('capability_id') in PLAN_DELIVERY_UNATTENDED_CAPABILITIES
         for step in kept
     ):
-        # What is left of the plan runs now, in this chat (from 1.0.202).
+        # What is left of the plan runs now, in this chat (from 1.0.208).
         intent['delivery'] = PLAN_DELIVERY_NOW
     return plan, notes, len(handoff_steps) - len(dropped_steps)
 

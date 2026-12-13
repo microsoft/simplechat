@@ -4846,22 +4846,6 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_chat_orchestration_plan_revision", "equals": True},
         },
         {
-            "key": "enable_chat_orchestration_claim_check",
-            "type": "switch",
-            "label": "Check Answers Claim By Claim",
-            "help": (
-                "The check of an answer lists what the request asks for and every claim the "
-                "answer makes, then asks the gathered evidence about each claim, in as many "
-                "model calls as the evidence needs. A claim no evidence supports or a source "
-                "contradicts is edited out of the answer, and a requested item no claim "
-                "addresses sends the answer step back to its inputs for it. The answer step "
-                "writes from its inputs in as many calls as they need. Adds model calls to each "
-                "checked answer. Off: the answer is written and checked in one call each, with "
-                "all the evidence."
-            ),
-            "default": True,
-        },
-        {
             "key": "enable_chat_orchestration_sources_by_name",
             "type": "switch",
             "label": "Refer To Sources By Short Names",

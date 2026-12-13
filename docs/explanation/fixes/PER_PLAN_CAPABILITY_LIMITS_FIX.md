@@ -1,8 +1,8 @@
 # Per-Plan Capability Limits Fix
 
-**Version: 1.0.203**
+**Version: 1.0.209**
 
-Fixed in version: **1.0.203**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.209**, recorded in `application/single_app/config.py`.
 
 ## Issue
 
@@ -11,7 +11,7 @@ from 1 to 4), on top of the plan's own step budget and run time limit. For a cap
 reads, searches, inspects, calculates, merges or composes, the count bounded nothing the step budget
 and run time did not already bound, and it stopped real work: one calculation is two
 `tabular_analyze` steps, so a limit of two allowed one calculation per plan, and run 23's TRIB-10
-work over 17 tables had no chat path at all (1.0.202 lifted that one). The person asked: "why any
+work over 17 tables had no chat path at all (1.0.208 lifted that one). The person asked: "why any
 limit beyond the step limit?"
 
 ## Root cause
@@ -29,7 +29,7 @@ revisited once the plan gained a step budget, a run time limit and per-step reso
 | `document_search` | 3 | none | searches the request's sources |
 | `document_analyze` | 2 | none | reads documents; each step keeps its administrator document limit |
 | `document_compare` | 1 | none | reads documents; each step keeps its document limit |
-| `tabular_analyze` | 2 (none from 1.0.202) | none | calculates; bounded by rows, bytes, preparation, memory and time |
+| `tabular_analyze` | 2 (none from 1.0.208) | none | calculates; bounded by rows, bytes, preparation, memory and time |
 | `tabular_inspect` | 2 | none | inspects tables; each step keeps its document limit |
 | `tabular_merge` | 2 | none | merges into a kept result; each step keeps its document and row limits |
 | `document_merge` | 2 | none | merges into a kept file; each step keeps its document limit |
@@ -48,7 +48,7 @@ revisited once the plan gained a step budget, a run time limit and per-step reso
 
 The resource bounds that exist per step stay and are what is enforced: the document limits of the
 document actions (with their measure in the refusal), a calculation's rows, bytes, preparation,
-memory and time (returned as a typed `calculation_bound` observation since 1.0.202), and each
+memory and time (returned as a typed `calculation_bound` observation since 1.0.208), and each
 model call's own token budget.
 
 ### Files modified
@@ -82,7 +82,7 @@ calculated locally:
 
 With every column asked for, the 41 tables are over the 96 KB preparation bound in one calculation
 (209 KB after value lists give way) but fit as three. A plan of three calculations (six
-`tabular_analyze` steps and one compose step, 7 of the default 8 steps) is accepted; before 1.0.202
+`tabular_analyze` steps and one compose step, 7 of the default 8 steps) is accepted; before 1.0.208
 it was refused as `result_step_limit`.
 
 ### Tests

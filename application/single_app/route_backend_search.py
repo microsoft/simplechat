@@ -2,6 +2,7 @@
 
 from content_screening.access import register_document_api_guards
 from content_screening.contracts import ScreeningError
+import logging
 from config import *
 from flask import jsonify, request
 from functions_appinsights import log_event

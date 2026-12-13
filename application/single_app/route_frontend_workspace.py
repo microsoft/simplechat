@@ -2,6 +2,7 @@
 
 import logging
 
+from functions_appinsights import log_event
 from config import *
 from flask import redirect, render_template, session, url_for
 from functions_authentication import *

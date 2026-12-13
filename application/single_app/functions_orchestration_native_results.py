@@ -196,11 +196,11 @@ CALCULATION_BOUND_TABLES_LISTED = 20
 
 
 class CalculationBoundError(NativeOrchestrationBridgeError):
-    """A calculation passed a resource bound: which bound, its limit and the measure (from 1.0.202).
+    """A calculation passed a resource bound: which bound, its limit and the measure (from 1.0.208).
 
     ``observation`` is typed (``calculation_bound``): ``bound``, ``limit``, ``measure``, the
     table count, and for the preparation the parts of the largest tables, so the planner can
-    ask for less of each table or give the tables to more than one calculation. Until 1.0.202
+    ask for less of each table or give the tables to more than one calculation. Until 1.0.208
     the step said only "exceeds its processing limits", and a calculation over 10 tables was
     refused by a count that protected nothing; its correction named hand-off as the way out
     (run 23, TRIB-10).
@@ -1548,7 +1548,7 @@ def _refuse_outside_data_range(observation, record_count):
 
 
 def _with_bound_observation(result, observation, step, context):
-    """``result`` with a passed bound's typed facts, logged and in the ledger (from 1.0.202)."""
+    """``result`` with a passed bound's typed facts, logged and in the ledger (from 1.0.208)."""
     from functions_orchestration_turn_ledger import ledger_of
 
     log_event(
@@ -3632,7 +3632,7 @@ def _execute_preparation(
                     exc.details.setdefault("document_id", requested.get("document_id"))
                     exc.details.setdefault("dataset", requested.get("alias"))
                     raise
-                # One table's own preparation passed its bound (from 1.0.202).
+                # One table's own preparation passed its bound (from 1.0.208).
                 raise CalculationBoundError(calculation_bound_observation(
                     details["bound"], details["limit"], details["measure"], tables=len(request["datasets"]),
                     by_table=[{
@@ -3674,7 +3674,7 @@ def _execute_preparation(
     measured = len(canonical_bytes(context_value))
     if measured > TABULAR_CALCULATION_CONTEXT_MAX_BYTES:
         # The tables together passed the preparation's bound once every value list that may
-        # give way had given way (from 1.0.202: with its measure and each table's parts).
+        # give way had given way (from 1.0.208: with its measure and each table's parts).
         def size(value):
             return len(canonical_bytes(value))
 

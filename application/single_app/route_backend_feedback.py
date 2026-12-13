@@ -7,6 +7,7 @@ import logging
 from azure.core import MatchConditions
 from flask import make_response
 
+from azure.cosmos import exceptions
 from config import *
 import math
 import uuid

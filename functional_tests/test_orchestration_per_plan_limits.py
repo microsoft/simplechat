@@ -2,8 +2,8 @@
 # test_orchestration_per_plan_limits.py
 """
 Functional test for per-plan capability limits.
-Version: 1.0.203
-Implemented in: 1.0.203
+Version: 1.0.209
+Implemented in: 1.0.209
 
 This test ensures that a capability keeps a per-plan step count only when each extra step spends
 something the person agrees to or acts outside the conversation (generated images, workflow
@@ -28,7 +28,7 @@ from test_orchestration_agent_steps_bounded_by_plan_limit import modules  # noqa
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
-MINIMUM_VERSION = "1.0.203"
+MINIMUM_VERSION = "1.0.209"
 # The capabilities that keep a count, and why each one does.
 KEPT = {
     "generate_image": "each image is a generation the person pays for and sees on the plan card",
@@ -51,7 +51,7 @@ def test_only_capabilities_that_spend_or_act_keep_a_per_plan_count(modules):
     for capability_id in ("workflow_propose", "workflow_handoff", "conversation_send"):
         assert counted[capability_id] == 1
     source = (APP_ROOT / "functions_orchestration_registry.py").read_text(encoding="utf-8")
-    assert source.count("# Kept (1.0.203):") == len(KEPT)
+    assert source.count("# Kept (1.0.209):") == len(KEPT)
 
 
 @pytest.mark.parametrize("capability_id", [

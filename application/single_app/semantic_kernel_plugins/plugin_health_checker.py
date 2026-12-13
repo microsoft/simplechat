@@ -737,13 +737,13 @@ class PluginHealthChecker:
         
         if health_report['is_healthy']:
             log_event(
-                f"[PLUGIN_HEALTH] Plugin {plugin_name} is healthy",
+                "[PLUGIN_HEALTH] Plugin is healthy",
                 extra=health_report,
                 level=logging.INFO
             )
         else:
             log_event(
-                f"[PLUGIN_HEALTH] Plugin {plugin_name} has health issues",
+                "[PLUGIN_HEALTH] Plugin has health issues",
                 extra=health_report,
                 level=logging.WARNING
             )
@@ -751,7 +751,7 @@ class PluginHealthChecker:
         # Log individual errors
         for error in health_report.get('errors', []):
             log_event(
-                f"[PLUGIN_HEALTH] Error in {plugin_name}: {error}",
+                "[PLUGIN_HEALTH] Plugin error",
                 extra={'plugin_name': plugin_name, 'error': error},
                 level=logging.ERROR
             )
@@ -794,21 +794,21 @@ class PluginHealthChecker:
             # Try manifest-based instantiation first
             try:
                 plugin_instance = plugin_class(manifest)
-                log_event(f"[PLUGIN_CREATION] Successfully created {plugin_name} with manifest",
+                log_event("[PLUGIN_CREATION] Successfully created plugin with manifest", extra={"plugin_name": plugin_name},
                          level=logging.DEBUG)
             except (TypeError, ValueError, KeyError) as e:
                 errors.append(f"Manifest instantiation failed: {str(e)}")
                 # Try empty dict
                 try:
                     plugin_instance = plugin_class({})
-                    log_event(f"[PLUGIN_CREATION] Created {plugin_name} with empty manifest",
+                    log_event("[PLUGIN_CREATION] Created plugin with empty manifest", extra={"plugin_name": plugin_name},
                              level=logging.INFO)
                 except (TypeError, ValueError) as e2:
                     errors.append(f"Empty dict instantiation failed: {str(e2)}")
                     # Try no parameters
                     try:
                         plugin_instance = plugin_class()
-                        log_event(f"[PLUGIN_CREATION] Created {plugin_name} with no parameters",
+                        log_event("[PLUGIN_CREATION] Created plugin with no parameters", extra={"plugin_name": plugin_name},
                                  level=logging.INFO)
                     except Exception as e3:
                         errors.append(f"No-parameter instantiation failed: {str(e3)}")
@@ -817,7 +817,7 @@ class PluginHealthChecker:
         
         except Exception as e:
             errors.append(f"Critical error in plugin creation: {str(e)}")
-            log_event(f"[PLUGIN_CREATION] Critical error creating {plugin_name}: {str(e)}",
+            log_event("[PLUGIN_CREATION] Critical error creating plugin", extra={"plugin_name": plugin_name, "error": str(e)},
                      level=logging.ERROR, exceptionTraceback=True)
         
         # If we got a plugin instance, run health check
@@ -872,7 +872,7 @@ class PluginErrorRecovery:
             return FallbackPlugin()
         
         except Exception as e:
-            log_event(f"[PLUGIN_RECOVERY] Failed to create fallback plugin for {plugin_name}: {str(e)}",
+            log_event("[PLUGIN_RECOVERY] Failed to create fallback plugin", extra={"plugin_name": plugin_name, "error": str(e)},
                      level=logging.ERROR)
             return None
     

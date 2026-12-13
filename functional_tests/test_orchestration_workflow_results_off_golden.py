@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 1.0.203
+Version: 1.0.209
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -25,6 +25,11 @@ Recaptured in 1.0.193 (run 23 fix A: the chat's source scope is a server record)
 difference is the planner context's new ``source_scope`` field, each earlier run's
 ``source_scope`` in place of ``requested_sources``, the rewritten descriptions of those fields in
 the planner and resolver instructions, and log-site line numbers that moved.
+
+Recaptured in 1.0.200 (earlier turns as typed planner facts). Every difference is the
+planner instructions' new description of each earlier run's ``outcome``, the sentence on
+selected answers bound to an answer step moved ahead of the conversation_only passage and
+stated for either source policy, and log-site line numbers that moved.
 
 Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
 native_evidence records). Every difference is the compose capability's when_to_use text and
@@ -117,12 +122,12 @@ deliberate changes that apply whatever the gated setting says:
 - error_site in planner logs: line numbers in functions_orchestration_schema.py, moved by the
   lines added to it.
 
-Recaptured in 1.0.203 (per-plan capability limits). Every difference is a capability's
+Recaptured in 1.0.209 (per-plan capability limits). Every difference is a capability's
 max_per_plan (null for every capability that only reads or computes), the per-step document
 refusal's feedback without a count that no longer exists, the workflow results instructions
 without a count, or a line number in a planner log site.
 
-Recaptured in 1.0.202 (calculation resource bounds and hand-off admission). The capture was
+Recaptured in 1.0.208 (calculation resource bounds and hand-off admission). The capture was
 diffed line by line against the fixture, and every difference is one of these deliberate changes:
 - planner prompt: the plan shape and its definition gain intent.delivery;
 - capability contracts: tabular_analyze has no per-plan step limit (max_per_plan null);

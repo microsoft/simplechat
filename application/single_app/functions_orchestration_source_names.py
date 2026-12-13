@@ -198,7 +198,13 @@ class BoundaryNames:
         return value
 
 
-def source_coverage(selected_document_ids, used_document_ids, file_names=None):
+def scope_continued(seeds):
+    """Whether the turn stated no sources and read the chat's latest stated ones (from 1.0.200)."""
+    scope = (seeds or {}).get('source_scope') if isinstance(seeds, dict) else None
+    return isinstance(scope, dict) and scope.get('origin') == 'continued'
+
+
+def source_coverage(selected_document_ids, used_document_ids, file_names=None, *, continued=False):
     """Which selected sources a plan does not read, for the plan to carry. ``None`` when it reads all."""
     used = set(used_document_ids or ())
     selected = [value for value in dict.fromkeys(selected_document_ids or ()) if isinstance(value, str) and value]
@@ -207,6 +213,8 @@ def source_coverage(selected_document_ids, used_document_ids, file_names=None):
         return None
     names = file_names if isinstance(file_names, dict) else {}
     return {
+        # The person selected nothing this turn: its sources are the chat's (from 1.0.200).
+        **({'scope': 'continued'} if continued is True else {}),
         'selected_count': len(selected),
         'unused': [
             {
@@ -246,7 +254,9 @@ def source_coverage_note(plan):
     """
     coverage = plan.get('source_coverage') if isinstance(plan, dict) else None
     names, count = _unused_names(coverage)
-    if not count:
+    if not count or coverage.get('scope') == 'continued':
+        # A turn that selected nothing is not told which of the chat's sources it left unread
+        # (from 1.0.200); the plan still records them.
         return ''
     selected = coverage.get('selected_count')
     if type(selected) is int and count == selected and count > 1:

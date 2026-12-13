@@ -2,7 +2,27 @@
 
 This reference lists the bracketed logging tags currently used in Python logging-style calls under `application/single_app` and `application/external_apps/map_server`.
 
-Logging tags must use the normalized `[UPPERCASE_WITH_UNDERSCORES]` format. Prefer static tags and move dynamic values into the message body or `extra` metadata.
+Logging tags must use the normalized `[UPPERCASE_WITH_UNDERSCORES]` format. Prefer static tags and move dynamic values into `extra` metadata.
+
+## Identifiers in records
+
+A record's message is a fixed string; every variable value goes in `extra`, where `log_event` decides what leaves (from 1.0.205):
+
+- An `extra` key ending in `_id` (`user_id`, `conversation_id`, `agent_id`, `workflow_id`, `run_id`, `document_id`, `group_id`) leaves as its length and `sc_<key>_hash`, the full SHA-256 of the value.
+- A name, an email or any other string leaves as its length only. Plugin, action, operation, agent, workflow and file names count as names.
+- In text that does leave (the message, kept-text keys such as `error` and `reason`, direct `logging` calls, and the message and stack of any exception a record carries, causes included), an id becomes `id:<first 12 hex of its SHA-256>` and an email address becomes `[email]`. An id is a run of hex digits and dashes, not part of a longer word, with at least 8 hex digits including a digit and a letter: a GUID with dashes, without them, or cut short. Dates, timestamps, counts and words stay as written. Service references (`correlation_id`, `job_id`, `provider_request_id`, `http_attempt_id`, `diagnostic_run_id`) keep their ids.
+- `[debug]` rows keep their values.
+
+To find the records for one identifier without logging it:
+
+```kusto
+let agentHash = hash_sha256("<agent id>");
+traces
+| where tostring(customDimensions.sc_agent_id_hash) == agentHash
+    or tostring(customDimensions.sc_message) has strcat("id:", substring(agentHash, 0, 12))
+```
+
+`functional_tests/test_log_event_fixed_messages.py` fails a change that adds a built message, a direct `logging` call, or a direct call with `extra=`.
 
 When adding or renaming a tag in `log_event`, `debug_print`, `print`, or `logger.*` messages, update this list in the same change. Prefer reusing an existing tag when it describes the same component or workflow.
 
@@ -645,6 +665,7 @@ See `docs/explanation/features/V2_INTERFACE_SELECTION_PREREQUISITES.md`.
 - `[WORKFLOW_INSTRUCTIONS]`
 - `[WORKFLOW_ROUTES]`
 - `[WORKFLOW_RUNNER]`
+- `[WORKFLOW_RUNTIME]`
 - `[WORKFLOW_SCHEDULER]`
 - `[WORKFLOW_STORE]`
 - `[WORKSPACE_ACTIVITY]`
@@ -917,7 +938,7 @@ Since **0.261.495**:
 | `sc_call_finding_count` | On `[ORCHESTRATION_ADAPTERS] Direct action execution failed.`: 1 when a reply that started no function call had already been returned to the action's model. |
 | `sc_corrected_attempt_count`, `sc_first_validation_rule`, `sc_previous_validation_rule`, `sc_refusal_repeated`, `sc_distinct_refusal_count` | On `[ORCHESTRATION_PLANNER] The request could not be planned.`: how many attempts were corrected, what the first and the previous were refused for, whether the final refusal is the previous one again, and how many distinct refusals there were. `sc_refusal_repeated` is also on each correction record. |
 | `sc_error_site` | Also on the planner's refusal and correction records: the file, function and line that raised the refusal. |
-| `sc_requirement_index`, `sc_requirement_count`, `sc_answer_quote_chars`, `sc_candidate_chars` | On a completeness check whose report quoted the answer wrongly (`sc_validation_rule` is `answer_quote_not_in_candidate` or `answer_quote_missing`): which judgment, of how many, and the lengths of its quote and of the answer. |
+| `sc_requirement_index`, `sc_requirement_count`, `sc_answer_quote_chars`, `sc_candidate_chars` | On a completeness check whose report quoted the answer wrongly (`sc_validation_rule` is `answer_quote_not_in_candidate` or `answer_quote_missing`): which judgment, of how many, and the lengths of its quote and of the answer. Until 1.0.201 only: the check that made these was removed. |
 | `sc_output_state`, `sc_output_retryable`, `sc_render_attempted`, `sc_render_resumed` | On `[ORCHESTRATION_EXECUTOR] A file step did not produce its file.`: the file's saved state, whether its failure is retryable, whether an output record existed when the step failed, and whether the step was resuming a saved file. With `sc_output_code`, `sc_error_type` and `sc_execution_code`. |
 
 New records in **0.261.495**:
@@ -1085,6 +1106,8 @@ file names, file content, prompts, or model responses.
 | `[ORCHESTRATION_CONTEXT] A follow-up names turns that read other sources.` | Warning | Since **1.0.193** (replaces "A follow-up matches more than one previous source selection."). `sc_reason` (`source_continuation_ambiguous` when the named turns read different sources, `source_continuation_changed` when they differ from this turn's), `sc_distinct_scope_count`, `sc_scope_state`, `sc_current_scope_present` and `sc_planner_requested`. The same sources in a different order are one scope. Document IDs are never logged. |
 | `[ORCHESTRATION_CONTEXT] A turn that stated no sources reads the chat's latest stated sources.` | Info | Since **1.0.193**. `sc_stage` (`source_scope`), `sc_outcome` (`continued`), `sc_selection` and `sc_source_count`. |
 | `[ORCHESTRATION_CONTEXT] The chat's source scope could not be read.` | Warning | Since **1.0.193**. `sc_stage` and `sc_error_type`; the request is answered 503. |
+| `[ORCHESTRATION_PLANNER] Resolved request with saved memory context.` | Information | Since **1.0.200** also `sc_requires_retrieval`, `sc_source_requirement` and `sc_message_count`: what the resolver decided and how many earlier messages it named. Message IDs are never logged. |
+| `[ORCHESTRATION_PLANNER] Selected answers bound to an answer step.` | Information | Since **1.0.200**. `sc_stage` (`conversation_results`), `sc_source_policy` (`conversation_only` or `retrieval_allowed`), `sc_associated_answer_count` and `sc_bound_step_count`. Logged when an answer step with no inputs was given the earlier answers the resolver named. |
 | `[ORCHESTRATION] Could not read the conversation's source scopes; the ledger names none.` | Warning | Since **1.0.193**. `sc_error_type`. |
 | `[CONTENT_SCREENING] Current source authority could not be verified.` | Warning | `sc_failure_code`, `sc_authority_reason`, `sc_error_type`. |
 | `[ORCHESTRATION_M365] A Microsoft 365 step stopped.` | Warning | Since **0.261.238**. `sc_failure_code` (`m365_sign_in_required`, `m365_approval_required`, `m365_unavailable`, `m365_shared_conversation`, `m365_read_only` or `external_session_required`), `sc_authority_reason` (the Microsoft 365 refusal code, such as `interactive_auth_required`, `authentication_required`, `m365_action_not_authorized` or `m365_shared_conversation_unsupported`), `sc_capability_id`, and `sc_source_count`. Since **0.261.300**, a SharePoint or OneDrive step can also stop with `m365_model_limits_required`, with an authority reason such as `model_generation_unbounded` or `model_context_unavailable`, or `m365_evidence_unavailable`, with an authority reason such as `memory_unavailable`. |

@@ -47,7 +47,7 @@ What this version adds:
 - **Plan limits in the planner prompt.** When hand-off is offered, the prompt
   lists the budgets the plan checks enforce, and a plan over the plan-wide step
   budget fails with a new `plan_budget_exceeded` code whose repair message names
-  hand-off. From **1.0.202** a per-step limit never names hand-off, and a
+  hand-off. From **1.0.208** a per-step limit never names hand-off, and a
   hand-off is admitted only on typed facts (see [Admission](#admission-from-1-0-192)).
 - **A dry-run step.** The step builds the workflow without saving it, keeps a
   card for the user and a server-only sidecar, and the answer says nothing runs
@@ -221,13 +221,13 @@ with `plan_budget_exceeded`:
 | `plan_step_budget` | "The complete plan exceeds the available step budget. Reduce the plan, or hand the work off with one workflow_handoff step." |
 
 When it didn't, the budget checks keep their old codes and messages. Until
-**1.0.202** a step over its own document limit also failed with
+**1.0.208** a step over its own document limit also failed with
 `plan_budget_exceeded` (`plan_document_budget`) and named hand-off as the way
-out. From 1.0.202 a per-step limit is refused as `document_limit_exceeded` with
+out. From 1.0.208 a per-step limit is refused as `document_limit_exceeded` with
 its measure, never naming hand-off: more steps of the same plan can share the
 documents, and a calculation has no document count at all.
 
-### Admission (from 1.0.202)
+### Admission (from 1.0.208)
 
 A `workflow_handoff` step is accepted only on a typed fact:
 
@@ -236,7 +236,7 @@ A `workflow_handoff` step is accepted only on a typed fact:
   every plan, `now` otherwise);
 - the documents named are more than one chat plan can read by the server's own
   limits: narrative documents over `document_analyze`'s per-step limit times the
-  plan's step budget (24 by default from 1.0.203), or a workspace search bound over the 15 candidates a plan is
+  plan's step budget (24 by default from 1.0.209), or a workspace search bound over the 15 candidates a plan is
   offered (tables have no count bound, so they never count here); or
 - a plan earlier in the same turn passed the plan-wide step budget.
 

@@ -2,7 +2,7 @@
 """
 Functional contracts for balanced orchestration research selection and its opt-in evaluator.
 
-Version: 1.0.203
+Version: 1.0.209
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Harness-boundary evaluation fixtures aligned in: 0.261.445
@@ -258,7 +258,7 @@ class ResearchSelectionContracts(OfflineTestCase):
         research = self.runtime.registry["get_capability"]("deep_research")
         web = self.runtime.registry["get_capability"]("web_search")
         self.assertEqual(research["cost_class"], "high")
-        # From 1.0.203 research is bounded by the plan's step budget and run time, not a count.
+        # From 1.0.209 research is bounded by the plan's step budget and run time, not a count.
         self.assertIsNone(research["max_per_plan"])
         self.assertEqual(web["cost_class"], "low")
         self.assertRegex((research["summary"] + research["when_to_use"]).lower(), r"quer(?:y|ies)")
@@ -423,7 +423,7 @@ class ResearchSelectionContracts(OfflineTestCase):
         self.assertNotIn("deep_research", offered["capabilities_this_request_offers"])
 
     def test_research_has_no_count_and_does_not_require_a_preceding_web_step(self):
-        # From 1.0.203 research has no per-plan count: two research steps are one plan, bounded
+        # From 1.0.209 research has no per-plan count: two research steps are one plan, bounded
         # by the plan's step budget and run time (before, the second was refused).
         raw = model_plan("deep_research")
         duplicate = copy.deepcopy(raw["steps"][0])
@@ -722,7 +722,7 @@ class EvaluationContracts(OfflineTestCase):
         self.assertEqual(report["results"][0]["fallback_classification"], "unparseable_reply")
         self.assertFalse(report["results"][0]["semantic_review_eligible"])
         raw = model_plan("deep_research")
-        # A step id used twice is invalid (from 1.0.203 a second research step alone is not).
+        # A step id used twice is invalid (from 1.0.209 a second research step alone is not).
         raw["steps"].insert(1, copy.deepcopy(raw["steps"][0]))
         rejected = self.compare(ScriptedClient(*([raw] * 6)), call_cap=6)
         self.assertEqual(rejected["status"], "completed_with_planner_failures")

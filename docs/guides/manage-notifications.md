@@ -77,6 +77,13 @@ is collapsed to icons, a dot on the bell shows that something is unread.
                       title="V2 notification panel"
                       capture="Capture the V2 rail with the bell's panel open over realistic sample notifications. Redact conversation titles and names." %}
 
+Since **1.0.194**, a **Waiting on you** notification (an hourglass) tells you when
+work stopped for you: an agent's question or a credential request in one of your
+personal conversations, a chat plan's question, or a workflow run that needs your
+approval, review or decision after a failed task. Its link opens the conversation,
+or the run on the Workflow activity page. It goes away by itself once you answer
+or decide, or when the run moves past that point.
+
 A notification whose link leads to another site, or can't be checked, says so
 instead of opening. V2 opens only links on this site, because a notification can
 quote content from outside it.

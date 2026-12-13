@@ -6,6 +6,15 @@ import re
 
 from azure.core.exceptions import AzureError
 
+import json
+import logging
+from functions_debug import debug_print
+from functions_group_assignment_ids import normalize_group_workflow_allowed_group_ids
+from functions_model_endpoint_identity_header import (
+    DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_NAME,
+    normalize_model_endpoint_identity_header_name,
+    normalize_model_endpoint_identity_header_value_type,
+)
 from config import *
 from flask import flash, redirect, render_template, session, url_for
 from functions_documents import *
@@ -522,9 +531,6 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
         ),
         'enable_chat_orchestration_gather_again': (
             form_data.get('enable_chat_orchestration_gather_again') == 'on'
-        ),
-        'enable_chat_orchestration_claim_check': (
-            form_data.get('enable_chat_orchestration_claim_check') == 'on'
         ),
         'enable_chat_orchestration_turn_ledger': form_data.get('enable_chat_orchestration_turn_ledger') == 'on',
         'enable_chat_orchestration_sources_by_name': (

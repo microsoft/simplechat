@@ -703,8 +703,8 @@ def check_due_workflows_once():
                 results.append({'scope': 'personal', 'workflow_id': workflow_id, 'success': bool(result.get('success'))})
             except Exception as exc:
                 log_event(
-                    f"[WORKFLOW_SCHEDULER] Error executing workflow {workflow_id}: {exc}",
-                    extra={
+                    "[WORKFLOW_SCHEDULER] Error executing workflow",
+                    extra={"error": str(exc),
                         'workflow_id': workflow_id,
                         'user_id': user_id,
                     },
@@ -801,8 +801,8 @@ def check_due_workflows_once():
                 results.append({'scope': 'group', 'group_id': group_id, 'workflow_id': workflow_id, 'success': bool(result.get('success'))})
             except Exception as exc:
                 log_event(
-                    f"[WORKFLOW_SCHEDULER] Error executing group workflow {workflow_id}: {exc}",
-                    extra={
+                    "[WORKFLOW_SCHEDULER] Error executing group workflow",
+                    extra={"error": str(exc),
                         'workflow_id': workflow_id,
                         'group_id': group_id,
                     },

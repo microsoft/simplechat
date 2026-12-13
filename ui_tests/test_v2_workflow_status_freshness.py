@@ -1,8 +1,9 @@
 # test_v2_workflow_status_freshness.py
 """
 UI regressions for authoritative workflow status reconciliation.
-Version: 0.261.363
+Version: 1.0.194
 Implemented in: 0.261.362
+A failed task's recovery gate reads as needing the person's decision from: 1.0.194
 
 Runs the real built SPA with the existing closed API fixture and local/Azure
 Playwright connection. No live workflow, credential, or external harness is used.
@@ -126,7 +127,7 @@ def test_workbench_tracks_active_and_terminal_states_without_remounting(
     detail.evaluate("element => element.dataset.freshnessProbe = 'same-node'")
 
     for version, (status, label) in enumerate([
-        ("running", "Running"), ("waiting_recovery", "Waiting for recovery"),
+        ("running", "Running"), ("waiting_recovery", "Needs your decision"),
         ("paused", "Paused"),
     ], start=2):
         advance(ui, status, scope=scope, version=version)

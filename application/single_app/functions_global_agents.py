@@ -183,7 +183,7 @@ def get_global_agent(agent_id, return_type=SecretReturnType.TRIGGER):
         raise
     except Exception as e:
         log_event(
-            f"Error getting global agent {agent_id}: {e}",
+            "Error getting global agent",
             extra={"agent_id": agent_id, "exception": str(e)},
             level=logging.ERROR,
             exceptionTraceback=True
@@ -317,7 +317,7 @@ def delete_global_agent(agent_id):
         return True
     except Exception as e:
         log_event(
-            f"Error deleting global agent {agent_id}: {e}",
+            "Error deleting global agent",
             extra={"agent_id": agent_id, "exception": str(e)},
             level=logging.ERROR,
             exceptionTraceback=True
@@ -359,7 +359,7 @@ def update_global_agent_enabled(agent_id, is_enabled, user_id=None):
         return result
     except Exception as e:
         log_event(
-            f"Error updating enabled state for global agent {agent_id}: {e}",
+            "Error updating enabled state for global agent",
             extra={"agent_id": agent_id, "exception": str(e), "is_enabled": bool(is_enabled)},
             level=logging.ERROR,
             exceptionTraceback=True

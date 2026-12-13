@@ -193,7 +193,7 @@ FAILURE_MESSAGES = {
         'The step selected values outside the range its data holds, so no row was kept. '
         'No empty result was published.'
     ),
-    # From 1.0.202: a calculation's preparation passed its byte bound. Its record keeps the
+    # From 1.0.208: a calculation's preparation passed its byte bound. Its record keeps the
     # bound, its limit, the measure and the parts of the largest tables, for the planner.
     'calculation_bound_passed': (
         "The calculation's preparation is larger than one calculation can carry, so it was not "
@@ -243,6 +243,11 @@ FAILURE_MESSAGES = {
     ),
     'visual_not_delivered': (
         'A chart or diagram you asked for could not be created or shown.'
+    ),
+    # An agent's question did not pass the content check a reply passes, after the agent was
+    # told and asked again (from 1.0.195). The question was never shown.
+    'display_text_withheld': (
+        'The agent asked a question that did not meet the application\'s content rules, so it was not shown.'
     ),
     'input_partial_not_accepted': (
         'An earlier step returned only a partial result, and this step requires complete results, so it did not run.'
@@ -342,7 +347,7 @@ EXCEPTION_FAILURE_CODES = M365_STEP_FAILURE_CODES | {
     'external_session_required', 'operation_recovery_required', 'integration_input_unavailable',
     'action_initialization_failed', 'document_reader_identity_mismatch',
     'document_action_read_failed', 'document_action_read_unsupported', 'action_results_missing',
-    STORAGE_FAILURE_CODE,
+    'display_text_withheld', STORAGE_FAILURE_CODE,
 }
 # Steps that hand work to an integration; input-reading failures have their own code.
 INTEGRATION_CAPABILITIES = frozenset({'action_invoke', 'agent_invoke'})

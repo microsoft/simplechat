@@ -53,6 +53,15 @@ from content_screening.service import (
     reprocess_document,
     validate_screened_metadata_update,
 )
+import mimetypes
+import tempfile
+from azure.identity import DefaultAzureCredential
+import base64
+import json
+import logging
+import os
+import threading
+from functions_ai_connections import AIConnectionError
 from config import *
 import fitz
 import math
@@ -162,6 +171,8 @@ from functions_search import *
 from functions_logging import *
 from functions_authentication import *
 from functions_debug import *
+# After the star imports: functions_search passes on functions_content's get_settings wrapper.
+from functions_settings import get_settings
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
 from functions_model_endpoint_runtime import (
@@ -198,6 +209,49 @@ from functions_tabular_csv_query import read_tabular_csv
 from model_endpoint_clients import MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI, infer_model_endpoint_protocol
 import azure.cognitiveservices.speech as speechsdk
 from functions_route_errors import log_route_exception
+
+# Names other modules take through `from functions_documents import *`. Keep this list exact:
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "ALLOWED_DOCUMENT_SORT_FIELDS",
+    "DEFAULT_DOCUMENT_SORT_FIELD",
+    "DocumentMutationPropagationError",
+    "DocumentSearchAclProjectionDeferredError",
+    "DocumentSearchAclProjectionError",
+    "XsdIngestionCapabilityError",
+    "allowed_file",
+    "build_chat_upload_workspace_tags",
+    "build_document_download_response",
+    "build_documents_zip_download_response",
+    "create_document",
+    "delete_document_revision",
+    "describe_document_search_acl_error",
+    "get_document",
+    "get_document_metadata",
+    "get_document_record",
+    "get_document_versions",
+    "get_ordered_document_chunks",
+    "get_shared_users_for_document",
+    "peek_audio_runtime_capabilities",
+    "process_document_reprocess_extraction_background",
+    "process_document_upload_background",
+    "process_metadata_extraction_background",
+    "project_document_acl_to_chunks",
+    "queue_group_workspace_upload_from_temp_file",
+    "queue_personal_workspace_upload_from_temp_file",
+    "reproject_document_search_acl",
+    "resolve_vision_model_endpoint",
+    "select_current_documents",
+    "share_document_with_user",
+    "sort_documents",
+    "sync_chat_upload_workspace_document_sharing_for_collaboration",
+    "unshare_document_from_user",
+    "update_document",
+    "upgrade_legacy_documents",
+    "validate_document_reprocess_source",
+]
 
 _AUDIO_RUNTIME_CAPABILITIES_CACHE = None
 
@@ -836,8 +890,7 @@ def _build_office_embedded_image_chunks(
                     office_embedded_image_skipped=image_diagnostics.get('skipped', 0),
                 )
                 log_event(
-                    f"[OFFICE_EMBEDDED_IMAGES] {os.path.basename(file_path)}: "
-                    f"{candidate_count} candidate(s), none analyzable. {image_diagnostics}",
+                    "[OFFICE_EMBEDDED_IMAGES] Candidate images found, none analyzable", extra={"candidate_count": candidate_count, "skipped_count": image_diagnostics.get('skipped', 0)},
                     level=logging.WARNING,
                 )
             else:
@@ -873,7 +926,7 @@ def _build_office_embedded_image_chunks(
                 if current_extraction() is not None:
                     raise ScreeningError(code="screening_embedded_image_failed") from image_error
                 log_event(
-                    f"[OFFICE_EMBEDDED_IMAGES] Failed to analyze {embedded_image.get('name')}: {image_error}",
+                    "[OFFICE_EMBEDDED_IMAGES] Failed to analyze an embedded image", extra={"error": str(image_error)},
                     level=logging.WARNING,
                 )
                 analysis_text = ''
@@ -956,8 +1009,7 @@ def _build_office_embedded_image_chunks(
             )
             raise ScreeningError(code="screening_embedded_image_failed") from embedded_image_error
         log_event(
-            f"[OFFICE_EMBEDDED_IMAGES] Embedded image analysis failed for "
-            f"{os.path.basename(file_path)}: {embedded_image_error}",
+            "[OFFICE_EMBEDDED_IMAGES] Embedded image analysis failed", extra={"error": str(embedded_image_error)},
             level=logging.WARNING,
         )
     finally:
@@ -1093,8 +1145,7 @@ def _build_word_comment_chunks(file_path, file_ext=None, update_callback=None):
         if current_extraction() is not None:
             raise ScreeningError(code="screening_word_comment_extraction_failed") from comment_error
         log_event(
-            f"[DOCUMENTS] Word comment extraction failed for "
-            f"{os.path.basename(str(file_path or ''))}: {comment_error}",
+            "[DOCUMENTS] Word comment extraction failed", extra={"error": str(comment_error)},
             level=logging.WARNING,
         )
         return [], 0, 0
@@ -1240,9 +1291,7 @@ def _assert_unique_chunk_page_numbers(chunks, document_id):
 
     if duplicates:
         log_event(
-            f"[OFFICE_EMBEDDED_IMAGES] Duplicate chunk page numbers for document {document_id}: "
-            f"{sorted(duplicates)}. Chunk ids are derived from the page number, so these would "
-            "overwrite each other in the search index.",
+            "[OFFICE_EMBEDDED_IMAGES] Duplicate chunk page numbers for document. Chunk ids are derived from the page number, so these would overwrite each other in the search index.", extra={"document_id": document_id, "duplicate_page_count": len(duplicates)},
             level=logging.ERROR,
         )
     return not duplicates
@@ -4607,7 +4656,7 @@ def save_chunks_batch(chunks_data, user_id, document_id, group_id=None, public_w
 
         version = metadata.get("version") if metadata.get("version") else 1
     except Exception as e:
-        log_event(f"[SAVE_CHUNKS_BATCH] Error retrieving metadata for document {document_id}: {repr(e)}", level=logging.ERROR)
+        log_event("[SAVE_CHUNKS_BATCH] Error retrieving metadata for document", extra={"document_id": document_id, "error": repr(e)}, level=logging.ERROR)
         raise
 
     _require_screening_chunk_write(metadata)
@@ -4638,7 +4687,7 @@ def save_chunks_batch(chunks_data, user_id, document_id, group_id=None, public_w
     try:
         embedding_results = generate_embeddings_batch(texts)
     except Exception as e:
-        log_event(f"[SAVE_CHUNKS_BATCH] Error generating batch embeddings for document {document_id}: {e}", level=logging.ERROR)
+        log_event("[SAVE_CHUNKS_BATCH] Error generating batch embeddings for document", extra={"document_id": document_id, "error": str(e)}, level=logging.ERROR)
         raise
 
     # Build all chunk documents
@@ -4747,7 +4796,7 @@ def save_chunks_batch(chunks_data, user_id, document_id, group_id=None, public_w
             )
 
     except Exception as e:
-        log_event(f"[SAVE_CHUNKS_BATCH] Error uploading batch to AI Search for document {document_id}: {e}", level=logging.ERROR)
+        log_event("[SAVE_CHUNKS_BATCH] Error uploading batch to AI Search for document", extra={"document_id": document_id, "error": str(e)}, level=logging.ERROR)
         raise
 
     return total_token_usage
@@ -6998,8 +7047,8 @@ def sync_chat_upload_workspace_document_sharing_for_collaboration(conversation_d
             )
         except Exception as chunk_sync_error:
             log_event(
-                f"[CHAT_UPLOAD_COLLABORATION_SHARING] Failed to sync search chunks for document {document_id}: {chunk_sync_error}",
-                extra={
+                "[CHAT_UPLOAD_COLLABORATION_SHARING] Failed to sync search chunks for document",
+                extra={"error": str(chunk_sync_error),
                     'document_id': document_id,
                     'collaboration_conversation_id': normalized_collaboration_conversation_id,
                 },
@@ -10881,7 +10930,7 @@ def process_tabular(document_id, user_id, temp_file_path, original_filename, fil
             update_callback(number_of_pages=1, status=f"Indexing schema summary for {original_filename}...")
         except Exception as schema_error:
             log_event(
-                f"[PROCESS_TABULAR] Error building bounded schema summary for {original_filename}; using compact fallback summary: {schema_error}",
+                "[PROCESS_TABULAR] Error building bounded schema summary; using compact fallback summary", extra={"error": str(schema_error)},
                 level=logging.WARNING,
             )
             schema_summary = _build_minimal_tabular_summary(
@@ -10907,7 +10956,7 @@ def process_tabular(document_id, user_id, temp_file_path, original_filename, fil
                 ) from schema_index_error
 
             log_event(
-                f"[PROCESS_TABULAR] Retrying compact schema summary for {original_filename} after schema summary indexing error: {schema_index_error}",
+                "[PROCESS_TABULAR] Retrying compact schema summary after schema summary indexing error", extra={"error": str(schema_index_error)},
                 level=logging.WARNING,
             )
             update_callback(number_of_pages=1, status=f"Retrying compact schema summary for {original_filename}...")
@@ -10998,7 +11047,7 @@ def process_tabular(document_id, user_id, temp_file_path, original_filename, fil
                 total_chunks_saved = accumulated_total_chunks
 
         except pandas.errors.EmptyDataError:
-            log_event(f"[PROCESS_TABULAR] Warning: Tabular file or sheet is empty: {original_filename}", level=logging.WARNING)
+            log_event("[PROCESS_TABULAR] Warning: Tabular file or sheet is empty", level=logging.WARNING)
             update_callback(status=f"Warning: File/sheet is empty - {original_filename}", number_of_pages=0)
         except Exception as e:
             raise Exception(f"Failed processing Tabular file {original_filename}: {e}")
@@ -11282,7 +11331,7 @@ def process_visio(document_id, user_id, temp_file_path, original_filename, enabl
                     update_callback(status="Final metadata extraction yielded no new info")
         except Exception as metadata_error:
             log_event(
-                f"[PROCESS_VISIO] Error extracting final metadata for Visio document {document_id}: {metadata_error}",
+                "[PROCESS_VISIO] Error extracting final metadata for Visio document", extra={"document_id": document_id, "error": str(metadata_error)},
                 level=logging.WARNING,
             )
             update_callback(status="Processing complete (metadata extraction warning)")
@@ -12970,7 +13019,7 @@ def sync_chat_upload_workspace_attachment_status(document_metadata):
         return True
     except Exception as sync_error:
         log_event(
-            f"[CHAT_UPLOAD] Unable to sync workspace attachment status for document {document_id}: {sync_error}",
+            "[CHAT_UPLOAD] Unable to sync workspace attachment status for document", extra={"document_id": document_id, "error": str(sync_error)},
             level=logging.WARNING,
             exceptionTraceback=True,
         )

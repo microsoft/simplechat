@@ -134,6 +134,9 @@ class AnalysisResultUnavailable(PermissionError):
     itself. Pass ``family`` only when the code is shared with a different family.
     """
 
+    # The same task meets it again on the same inputs (read by workflow failure facts, 1.0.207).
+    repeats_on_same_inputs = True
+
     def __init__(self, code="analysis_source_unavailable", *, family=None):
         self.code = code
         self.family = family if family in ANALYSIS_UNAVAILABLE_MESSAGES else analysis_unavailable_family(code)

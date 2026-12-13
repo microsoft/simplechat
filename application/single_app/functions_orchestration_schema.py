@@ -104,7 +104,7 @@ from functions_orchestration_result_contracts import (
 from functions_orchestration_deliverables import COMPLETED_WORK_ANSWER_ID, DeliverableError, compile_deliverables
 # The wait rules import this module lazily, so importing them here does not form a cycle.
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
-from functions_orchestration_source_names import source_coverage, source_coverage_review
+from functions_orchestration_source_names import scope_continued, source_coverage, source_coverage_review
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, display_header_name,
@@ -220,7 +220,7 @@ PLAN_MAX_RATIONALE_LENGTH = 600
 PLAN_MAX_SUMMARY_LENGTH = 600
 PLAN_MAX_ASSUMPTIONS = 8
 # The plan intent's ``delivery``: the request wants its result in this conversation now, or its
-# work run later or without the person (from 1.0.202).
+# work run later or without the person (from 1.0.208).
 PLAN_DELIVERY_NOW = 'now'
 PLAN_DELIVERY_LATER_OR_UNATTENDED = 'later_or_unattended'
 PLAN_DELIVERY_VALUES = (PLAN_DELIVERY_NOW, PLAN_DELIVERY_LATER_OR_UNATTENDED)
@@ -1644,7 +1644,7 @@ def validate_dependency_plan(
     with ``plan_budget_exceeded`` instead of its usual code only when ``available_capability_ids``
     offered ``workflow_handoff``, so the planner can hand the work off. A step over its own
     document limit fails with ``document_limit_exceeded`` and its measure either way: more steps
-    of the same plan can share the documents (from 1.0.202).
+    of the same plan can share the documents (from 1.0.208).
     """
     settings = settings or {}
     canonical_bytes(composition_profiles or {})
@@ -1771,7 +1771,7 @@ def validate_dependency_plan(
                 )
             counts[capability_id] = counts.get(capability_id, 0) + 1
             if capability['max_per_plan'] is not None and counts[capability_id] > capability['max_per_plan']:
-                # The capability, its count and its limit (from 1.0.202). Until then the refusal
+                # The capability, its count and its limit (from 1.0.208). Until then the refusal
                 # named none of them, and its correction spoke of the plan's step budget.
                 raise PlanValidationError(
                     'The plan exceeds a capability work limit.', code='result_step_limit',
@@ -2009,7 +2009,7 @@ def validate_dependency_plan(
                         )
                     if limit and len(arguments[name]) > limit:
                         # A limit on one step, which more steps of the plan can share (from
-                        # 1.0.202 it never names hand-off as the way out of it, whether or not the
+                        # 1.0.208 it never names hand-off as the way out of it, whether or not the
                         # request offers hand-off). The measure, so a smaller step that is still
                         # over is a new finding (from 1.0.158).
                         raise _step_contract_error(
@@ -2705,6 +2705,7 @@ def validate_plan_requirements(
     stands = unused_sources_stand is True and not missing
     coverage = source_coverage(
         _string_list(seeds.get('document_ids')), used_documents, coverage_names,
+        continued=scope_continued(seeds),
     ) if coverage_names is not None and (allow_changes or stands) else None
     if coverage:
         plan['source_coverage'] = coverage
@@ -3623,7 +3624,7 @@ def normalize_plan(
             'summary': _text(intent.get('summary'), PLAN_MAX_SUMMARY_LENGTH),
             'complexity': complexity,
             'confidence': intent.get('confidence'),
-            # When the request wants its work (from 1.0.202): the hand-off admission reads it.
+            # When the request wants its work (from 1.0.208): the hand-off admission reads it.
             'delivery': _plan_delivery(intent),
         },
         'assumptions': _string_list(plan.get('assumptions'), limit=PLAN_MAX_ASSUMPTIONS),

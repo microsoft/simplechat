@@ -944,7 +944,7 @@ def _document_entries(user_id, documents, taken):
         entries.append({
             'entry': {'handle': workflow_handle('documents', key, name, taken), 'name': name},
             'record': {'document_id': document_id, 'scope_type': scope_type, 'scope_id': scope_id},
-            # What the hand-off admission counts against chat's own limits (from 1.0.202): the
+            # What the hand-off admission counts against chat's own limits (from 1.0.208): the
             # server's own rule for a table it can calculate over. Kept beside the record, which
             # the draft service accepts with its own fields only.
             'source_kind': 'tabular' if tabular_merge_format_for_file_name(document.get('name')) else 'narrative',
