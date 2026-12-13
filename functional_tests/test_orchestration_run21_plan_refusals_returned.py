@@ -2,8 +2,9 @@
 # test_orchestration_run21_plan_refusals_returned.py
 """
 Functional test for returning every refusal of the planner's own plan to the planner.
-Version: 1.0.192
+Version: 1.0.202
 Implemented in: 1.0.158
+Earlier-run source scope by reference in: 1.0.193
 
 This test ensures that a plan the server refuses goes back to the planner whatever the
 refusal's code is, that only the closed list of refusals no reply can change is not returned,
@@ -360,14 +361,15 @@ def test_a_question_about_an_earlier_source_set_still_reaches_the_route_at_once(
     context = modules.context.build_planner_context(REQUEST, actions=CATALOG)
     context['request_resolution'] = {'message_ids': ['earlier-message']}
     context['earlier_runs'] = {'runs': [{
-        'source_message_ids': ['earlier-message'], 'requested_sources': {'source_count': 2},
+        'source_message_ids': ['earlier-message'],
+        'source_scope': {'state': 'stated', 'source_count': 2, 'document_count': 2},
     }]}
     with pytest.raises(modules.planner.PlannerError) as caught:
         modules.planner.plan_request(
             REQUEST, context, 'conversation', 'actor', settings=SETTINGS,
             request_context={**BINDINGS, 'action_catalog': CATALOG},
         )
-    # The route restores the set and plans again on exactly this code.
+    # The route asks the person on exactly this code, offering what the named turn read.
     assert caught.value.code == 'referenced_source_set_requires_restore'
     assert len(calls) == 1
 
@@ -477,7 +479,7 @@ def test_a_name_the_request_does_not_offer_is_told_with_the_names_it_does(module
 
 def test_a_plan_over_a_budget_is_told_to_hand_off_only_when_hand_off_is_offered(modules):
     planner, schema = modules.planner, modules.schema
-    # The plan-wide step budget is the one budget that names hand-off (from 1.0.192 the
+    # The plan-wide step budget is the one budget that names hand-off (from 1.0.202 the
     # calculation document rule is gone).
     error = schema.PlanValidationError(
         'The complete plan exceeds the available step budget.',

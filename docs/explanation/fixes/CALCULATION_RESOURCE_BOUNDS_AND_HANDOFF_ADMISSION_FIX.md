@@ -1,8 +1,8 @@
 # Calculation Resource Bounds and Hand-off Admission Fix
 
-**Version: 1.0.192**
+**Version: 1.0.202**
 
-Fixed in version: **1.0.192**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.202**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

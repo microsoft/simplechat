@@ -2,7 +2,7 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.192
+Version: 1.0.202
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
 instance refusal retired in 1.0.48
 
@@ -185,7 +185,7 @@ def test_a_plan_over_its_budget_is_told_the_counts(runtime):
     assert first != second, "a plan that came back smaller is a new finding, so planning goes on"
     schema = _read("application", "single_app", "functions_orchestration_schema.py")
     assert schema.count("'steps_in_the_plan': len(raw_steps)") == 1
-    # From 1.0.158 a step over its document limit is told the names too. From 1.0.192 that is one
+    # From 1.0.158 a step over its document limit is told the names too. From 1.0.202 that is one
     # refusal, whether or not hand-off is offered, and a calculation has no document count.
     assert schema.count("'documents_the_step_names'") == 1
 

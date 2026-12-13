@@ -365,7 +365,7 @@ the approved plan did. A plan that answers from the prepared rows instead is ref
 (`plan_revision.calculation_required_for`). A calculation that keeps failing ends the turn
 failed at the round limit.
 
-## Resource bounds (from 1.0.192)
+## Resource bounds (from 1.0.202)
 
 A calculation is bounded by what it uses, not by how many tables it reads:
 
@@ -384,7 +384,7 @@ limit, the measure, the table count, and for up to 20 of the largest tables thei
 bytes, rows and parts (context column bytes, column value bytes, key profile bytes).
 With it the planner can ask for fewer context columns, or give the tables to more
 than one calculation in the same plan: `tabular_analyze` has no per-plan step limit
-from 1.0.192 (one calculation is two steps, so the earlier limit of two allowed one
+from 1.0.202 (one calculation is two steps, so the earlier limit of two allowed one
 calculation per plan), and is bounded by the plan's step budget and run time. A
 calculation still reads original tables only; a calculation that reads another
 calculation's kept records is a later change.
@@ -397,7 +397,7 @@ administrator's chat Merge document limit.
 Real tables read through the document download route and run through the
 preparation and engine locally (TRIB-10's 17 tables are 52 KB and 169 rows):
 
-| Tables | Before 1.0.192 | Preparation, keys only | Preparation, every column as context | Engine |
+| Tables | Before 1.0.202 | Preparation, keys only | Preparation, every column as context | Engine |
 |---|---|---|---|---|
 | 10 | ran | 48% of 96 KB | 93% | 0.02 s |
 | 15 | refused (count) | 53% | 99.9% | 0.02 s |
@@ -453,7 +453,7 @@ datasets, and it cannot stand in for an explicitly selected complete native
 tabular operation.
 
 The operation uses the administrator's chat Merge **row** limit. Until
-**1.0.192** it also reused the chat Merge **document** limit (10 by default) as a
+**1.0.202** it also reused the chat Merge **document** limit (10 by default) as a
 count of the tables one calculation may read; that count protected nothing and is
 gone (see [Resource bounds](#resource-bounds-from-1-0-192)). The contract's own
 structural bound is 100 distinct source bindings. The reader also enforces

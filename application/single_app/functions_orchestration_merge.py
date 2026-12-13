@@ -137,9 +137,9 @@ def tabular_merge_limits(settings, *, execution_context=DOCUMENT_ACTION_CONTEXT_
 
 
 def tabular_calculation_limits(settings):
-    """The resources one calculation may use, with no count of its tables (from 1.0.192).
+    """The resources one calculation may use, with no count of its tables (from 1.0.202).
 
-    Until 1.0.192 a calculation reused the administrator's Merge document limit for chat (10 by
+    Until 1.0.202 a calculation reused the administrator's Merge document limit for chat (10 by
     default) as a count of the tables it may read. The count protected nothing: 41 real tables
     load and calculate in 0.04 seconds, against 0.02 for 10 (run 23, TRIB-10). A calculation is
     bounded by what it actually uses: the rows it reads (the administrator's Merge row limit for

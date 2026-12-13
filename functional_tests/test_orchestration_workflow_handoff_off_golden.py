@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.192
+Version: 1.0.202
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -29,6 +29,11 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 ``workflow_propose``; that one entry is checked, then left out of the comparison.
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
+
+Recaptured in 1.0.193 (run 23 fix A: the chat's source scope is a server record). Every
+difference is the planner context's new ``source_scope`` field, each earlier run's
+``source_scope`` in place of ``requested_sources``, the rewritten descriptions of those fields in
+the planner and resolver instructions, and log-site line numbers that moved.
 
 Recaptured in 1.0.189 (run 23 fix C: a preparation's columns checked against the inspected
 header at planning time). Every difference is a line number in an error_site of the plan schema.
@@ -180,7 +185,7 @@ deliberate changes that apply whatever the gated setting says:
 - error_site in planner logs: line numbers in functions_orchestration_schema.py, moved by the
   lines added to it.
 
-Recaptured in 1.0.192 (calculation resource bounds and hand-off admission). The capture was
+Recaptured in 1.0.202 (calculation resource bounds and hand-off admission). The capture was
 diffed line by line against the fixture, and every difference is one of these deliberate changes:
 - planner prompt: the plan shape and its definition gain intent.delivery;
 - capability contracts: tabular_analyze has no per-plan step limit (max_per_plan null);

@@ -39,7 +39,7 @@ import { promptUrls, resolveGating } from '../../lib/composerGating';
 import { resolveDocumentScope } from '../../lib/documentScope';
 import {
     conversationSourceDocuments, DOCUMENT_DETAILS_UNAVAILABLE,
-    documentSourceSelection, restoreDocumentSources, isDocumentSourceSelection,
+    documentSourceSelection, restoreDocumentSources, isDocumentSourceSelection, restorableSourceSelection,
 } from '../../lib/documentSourceSelection';
 import { fetchDocumentSources, fetchPersonalDocument } from '../../lib/endpoints';
 import { fetchScopedGroupDocument, fetchScopedPublicDocument } from '../../lib/documentReadAdapter';
@@ -459,14 +459,7 @@ export function Composer({
             return;
         }
         if (!activeConversationId || shared || messagesLoading || attachments.initialized) return;
-        const latest = [...messages].reverse().find((message) =>
-            message.role === 'user' && message.conversation_id === activeConversationId);
-        const metadata = latest?.metadata;
-        const workspaceSearch = metadata && typeof metadata === 'object' && !Array.isArray(metadata)
-            ? metadata.workspace_search : undefined;
-        const saved = workspaceSearch && typeof workspaceSearch === 'object' && !Array.isArray(workspaceSearch)
-            && 'document_source_selection' in workspaceSearch
-            ? workspaceSearch.document_source_selection : undefined;
+        const saved = restorableSourceSelection(messages, activeConversationId);
         const workspaces = [
             ...(bootstrap?.scope?.groups ?? []).map((item) => ({ kind: 'group', ...item })),
             ...(bootstrap?.scope?.public_workspaces ?? []).map((item) => ({ kind: 'public', ...item })),
@@ -1657,6 +1650,10 @@ export function Composer({
         }
         const sourceSelection = !shared && !publicWorkspaceSelection
             ? documentSourceSelection(options.documentSearch, contextItems) : undefined;
+        if (!sourceSelection && !shared && !publicWorkspaceSelection && attachments.sourcesCleared) {
+            // The person removed the chat's sources: say so, so they are not continued.
+            seeds.source_scope = 'cleared';
+        }
         if (sourceSelection) {
             seeds.document_source_selection = sourceSelection;
             for (const field of ['doc_scope', 'selected_document_ids', 'tags', 'document_filter_mode',
@@ -2195,6 +2192,11 @@ export function Composer({
                         label="Message"
                         draft={draft}
                         onChange={setDraft}
+                        onContextEmptied={() => {
+                            // The person removed the chat's last source: the next orchestrated
+                            // request says so, so its earlier sources are not continued.
+                            if (!options.documentSearch) composerAttachmentDrafts.markSourcesCleared(owner);
+                        }}
                         conversationId={activeConversationId}
                         draftOwnerKey={`${owner.key}:${owner.epoch}`}
                         disabled={!canPost}
@@ -2233,6 +2235,9 @@ export function Composer({
                             clearAnalysisResultContext();
                             if (publicWorkspaceSelection) setPublicWorkspaceSelection(null);
                             setDocumentSearch(!options.documentSearch);
+                            if (options.documentSearch && contextItems.length === 0) {
+                                composerAttachmentDrafts.markSourcesCleared(owner);
+                            }
                         }}
                         mentionsEnabled={shared && canPost}
                         onMentionSelected={applySuggestion}

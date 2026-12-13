@@ -124,6 +124,35 @@ def prepare_public_chat_scope(data, user_id, settings, resolve_workspace_ids, co
     return scope
 
 
+def admit_request_sources(data, user_id, settings, resolve_workspace_ids, conversation=None):
+    """Admit a request's document sources and public search before any model work.
+
+    One admission for sources the page sent and for sources a turn inherits from the
+    conversation's latest stated scope, so both are checked against the person's access now.
+    """
+    sources = prepare_document_source_selection(
+        data, user_id, settings, (conversation or {}).get("id") or data.get("conversation_id"),
+    )
+    if sources is not None:
+        g.document_source_scope = (user_id, sources)
+    prepare_public_chat_scope(data, user_id, settings, resolve_workspace_ids, conversation)
+
+
+def source_admission_error(error, log_event):
+    """The response a refused source admission gets, for sources sent or inherited alike."""
+    if isinstance(error, DocumentSourceSelectionError):
+        return jsonify({"error": error.public_message, "field": "document_source_selection"}), 400
+    if isinstance(error, PublicChatScopeError):
+        return jsonify({"error": error.public_message, "error_code": error.code}), error.status_code
+    if isinstance(error, LookupError):
+        return jsonify({"error": "Conversation not found"}), 404
+    if isinstance(error, PermissionError):
+        return jsonify({"error": "Forbidden"}), 403
+    log_event("[PUBLIC_CHAT_SCOPE] Could not resolve public chat scope.",
+              extra={"error_type": type(error).__name__}, level=logging.ERROR)
+    return jsonify({"error": "Could not load the public chat scope. Please retry."}), 503
+
+
 def public_chat_scope_required(
     authorize_conversation, get_current_user_id, get_settings, resolve_workspace_ids, log_event,
 ):
@@ -142,22 +171,9 @@ def public_chat_scope_required(
             try:
                 conversation_id = data.get("conversation_id")
                 conversation = authorize_conversation(user_id, conversation_id) if conversation_id else None
-                sources = prepare_document_source_selection(data, user_id, get_settings(), conversation_id)
-                if sources is not None:
-                    g.document_source_scope = (user_id, sources)
-                prepare_public_chat_scope(data, user_id, get_settings(), resolve_workspace_ids, conversation)
-            except DocumentSourceSelectionError as error:
-                return jsonify({"error": error.public_message, "field": "document_source_selection"}), 400
-            except PublicChatScopeError as error:
-                return jsonify({"error": error.public_message, "error_code": error.code}), error.status_code
-            except LookupError:
-                return jsonify({"error": "Conversation not found"}), 404
-            except PermissionError:
-                return jsonify({"error": "Forbidden"}), 403
+                admit_request_sources(data, user_id, get_settings(), resolve_workspace_ids, conversation)
             except Exception as error:
-                log_event("[PUBLIC_CHAT_SCOPE] Could not resolve public chat scope.",
-                          extra={"error_type": type(error).__name__}, level=logging.ERROR)
-                return jsonify({"error": "Could not load the public chat scope. Please retry."}), 503
+                return source_admission_error(error, log_event)
             return function(*args, **kwargs)
         return wrapped
     return decorate

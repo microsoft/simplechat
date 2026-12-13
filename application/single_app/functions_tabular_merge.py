@@ -996,7 +996,7 @@ def _column_values(
 
 
 def prepared_table_parts(dataset, measure):
-    """What one prepared table's size is made of, in bytes, and its rows (from 1.0.192).
+    """What one prepared table's size is made of, in bytes, and its rows (from 1.0.202).
 
     The parts the preparation request controls: the whole cells of its context columns, the
     description of every column (with its listed text values), and its key profiles. ``measure`` counts a JSON value.
@@ -1242,7 +1242,7 @@ def prepare_tabular_source_context(
                     "calculation_context_too_large",
                     "The complete calculation context exceeds its retained-value limit.",
                     # The bound, its limit and the measure, so the request's author can ask for
-                    # fewer context columns (from 1.0.192). Counts and closed names only.
+                    # fewer context columns (from 1.0.202). Counts and closed names only.
                     details={
                         "bound": "table_context_values_bytes",
                         "limit": TABULAR_CALCULATION_CONTEXT_MAX_BYTES, "measure": retained_bytes,
