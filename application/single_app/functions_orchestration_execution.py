@@ -202,6 +202,7 @@ from functions_orchestration_schema import (
     PlanValidationError,
     safe_failure,
     summarize_plan,
+    turn_disposition,
 )
 from functions_orchestration_workflow_context import (
     resolve_turn_time_zone,
@@ -840,6 +841,9 @@ class HarnessExecution:
         self._saved_memory_citations = []
         self._execution_lock = threading.Lock()
         self._preparation_stage = "claim_validation"
+        # The server's decision on following this attempt if it fails, as the request that
+        # follows it applies it (``_follow_attempt``; from 1.0.190). Absent: nothing follows.
+        self.continuation_decider = None
 
     @property
     def service(self):
@@ -1869,6 +1873,32 @@ class HarnessExecution:
                 stage=_AFTER_CLOSE_QUESTION_SETTLE,
             )
 
+    def _turn_disposition(self, current, closed_fields):
+        """Who acts next after this failed attempt, and the recovery its closing is written from.
+
+        Decided on the record as this close saves it, released, by the decision the server that
+        follows the attempt acts on once it is released (``continuation_decider``). The request
+        corrects the saved fact if the server then does otherwise (from 1.0.190). A decision that
+        cannot be made here is no decision.
+        """
+        from functions_orchestration_recovery import recovery_projection
+
+        closed = {
+            **current, **closed_fields, "execution_lease": None,
+            "finalization_status": "saved", "message_saved": True,
+        }
+        recovery = recovery_projection(closed)
+        decision = None
+        if self.continuation_decider is not None:
+            try:
+                decision = self.continuation_decider(closed, recovery)
+            except Exception as exc:
+                _log_failure(
+                    "The server's decision on following a failed attempt could not be read at its close.",
+                    self.record, exc, stage="turn_disposition",
+                )
+        return turn_disposition(decision, recovery, closed_fields.get("failures")), recovery
+
     def _finalize(self, result, error, *, refreshes=0):
         # Recovery is an application-owned store dependency, not an import-time dependency.
         from functions_orchestration_recovery import public_execution_fields
@@ -2103,11 +2133,43 @@ class HarnessExecution:
             )
             if workflow_results:
                 content.append(workflow_results)
+        # Validation may fail before checkpoint restoration populates this context.
+        has_execution_state = self.context is not None and "task_results" in result
+        # The fields this close saves that say how the attempt ended. Who acts next after a
+        # failed attempt is decided on the record as they leave it (from 1.0.190).
+        closed_fields = {
+            "status": status, "outcome": outcome,
+            "failure": failures[0] if failures else None, "failures": failures,
+            "error": failures[0]["message"] if failures else None,
+            "completed_at": None if status == "waiting" else _now_iso(),
+            "execution_deadline_at": current.get("execution_deadline_at"),
+            "pending_results": deepcopy(
+                self.context.pending_results if has_execution_state else current.get("pending_results") or {},
+            ),
+            "task_results": (
+                {name: task.to_dict() for name, task in self.context.task_results.items()}
+                if has_execution_state else deepcopy(current.get("task_results") or {})
+            ),
+            "outputs": outputs, "artifacts": artifacts,
+            # Whether the answer shows each chart and diagram the user asked for, and the steps a
+            # retry runs again to make one it does not show.
+            "deliverable_states": visual_states, "redraw_step_ids": redraw,
+            "answer_qualified": answer_qualified,
+            # The steps' records keep each answer check as it stands once the steps have run.
+            **({"execution_steps": settled_steps} if settled_steps is not None else {}),
+        }
+        # Only a reply that states why its attempt failed carries a closing, so only such a
+        # reply carries the fact it is written from.
+        disposition, closing_recovery = (
+            self._turn_disposition(current, closed_fields) if status == "failed" and not answer_qualified
+            else (None, None)
+        )
         if status == "waiting":
             content.append(build_failure("result_not_ready")["message"])
         elif status in {"failed", "cancelled"} and not answer_qualified:
             explanation = failure_explanation(
                 failures, partial=outcome == "partial", cancelled=status == "cancelled", answered=bool(prepared),
+                disposition=disposition, recovery=closing_recovery,
             )
             if prepared or status == "cancelled":
                 # A stopped run says so after what it had already done, as before.
@@ -2160,35 +2222,16 @@ class HarnessExecution:
         )
         message_id = orchestration_answer_message_id(self.record["id"])
         timestamp = current.get("assistant_message_created_at") or _now_iso()
-        # Validation may fail before checkpoint restoration populates this context.
-        has_execution_state = self.context is not None and "task_results" in result
         updates = {
-            "status": status, "outcome": outcome, "message": answer,
-            "failure": failures[0] if failures else None, "failures": failures,
-            "error": failures[0]["message"] if failures else None,
-            "completed_at": None if status == "waiting" else _now_iso(),
-            "execution_deadline_at": current.get("execution_deadline_at"),
-            "pending_results": deepcopy(
-                self.context.pending_results if has_execution_state else current.get("pending_results") or {},
-            ),
-            "task_results": (
-                {name: task.to_dict() for name, task in self.context.task_results.items()}
-                if has_execution_state else deepcopy(current.get("task_results") or {})
-            ),
-            "outputs": outputs, "artifacts": artifacts, "citations": deepcopy(citations),
-            # Whether the answer shows each chart and diagram the user asked for, and the steps a
-            # retry runs again to make one it does not show.
-            "deliverable_states": visual_states, "redraw_step_ids": redraw,
+            **closed_fields, "message": answer, "citations": deepcopy(citations),
             "token_usage": combined_usage,
             "harness_prompt_token_usage": _usage(self.prompt_token_usage),
-            "answer_qualified": answer_qualified,
             "reasoning_adjustments": reasoning["reasoning_adjustments"],
             "assistant_message_created_at": timestamp,
             "message_saved": False, "finalization_status": "pending",
+            # Who acts next after a failed attempt; the reply's closing is written from it.
+            **({"turn_disposition": disposition} if disposition else {}),
         }
-        if settled_steps is not None:
-            # The steps' records keep each answer check as it stands once the steps have run.
-            updates["execution_steps"] = settled_steps
         if status == "waiting" and any(
             wait.get("kind") in {"action_credentials", "user_input"} for wait in updates["pending_results"].values()
         ):
@@ -2225,6 +2268,7 @@ class HarnessExecution:
                 "run_id": self.record["id"], "turn_id": self.record.get("turn_id"),
                 "plan_summary": summary, **public, "status": status, "outputs": outputs,
                 **({"generated_images": generated_images} if generated_images else {}),
+                **({"turn_disposition": disposition} if disposition else {}),
             },
             "token_usage": combined_usage, **reasoning,
             **({"evidence_status": evidence_status} if evidence_status and prepared and not output_check.blocked else {}),
