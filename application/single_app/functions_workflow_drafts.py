@@ -1961,6 +1961,9 @@ def _planned_outputs(prepared):
 
 def _handoff_output_errors(outputs):
     """Typed refusals for outputs a hand-off cannot make, each naming what it accepts (from 1.0.210)."""
+    if not outputs:
+        # A hand-off without files loads none of the file modules.
+        return []
     # Both read the export registry, which loads only for a hand-off with files.
     from functions_generated_export_registry import GENERATED_FILE_EXPORT_REGISTRY, get_generated_file_export_catalog
     # The error is caught as the deliverables module raises it.

@@ -208,10 +208,22 @@ render matches the digest saved for it.
 
 ### Known limitations
 
-- A hand-off cannot make a PowerPoint deck: a workflow output contract cannot
-  express the deck's schema.
-- A content task that fails halts the run (hand-off runs halt on the first
-  error), so its report is not delivered either.
+These three are known follow-ups, each planned as its own change after this one:
+
+- **No PowerPoint from a hand-off.** A workflow output contract cannot express
+  the deck's schema, so a hand-off output in PPTX is refused when it is drafted.
+- **The Merge action is unchanged.** Merge still publishes its files through
+  its own path, not through the bound file-task publish half: the version 2
+  binding authorizes by a node output receipt, and a Merge file is made from
+  workspace documents, so it needs a document-source binding of its own.
+- **A failed file task stops the run.** Error handling is set for a whole run,
+  and hand-off runs halt on the first error. A content or file task that fails
+  (not a refused render or an unreadable source, which only leave that file
+  out) halts the run, so its report is not delivered either. The follow-up ends
+  such a run partly complete, with the report and the files that were made.
+
+Also:
+
 - Plan replay and proposed recurring workflows do not declare file outputs yet.
 - The run makes its files in its own conversation; the chat that asked gets
   cards that point there.
