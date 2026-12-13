@@ -131,7 +131,16 @@ export function UserInputCard({ input, csrf, onRefresh }: {
                 <GlassButton size="sm" variant="ghost" aria-expanded={!collapsed}
                     onClick={() => setCollapsed((value) => !value)}>{collapsed ? 'Show questions' : 'Minimize'}</GlassButton>
             </div>
-            {collapsed ? null : input.status === 'pending' ? (
+            {collapsed ? null : input.status === 'pending' && !input.question ? (
+                // The content check withheld the question's text (from 1.0.195): the server's
+                // notice stands in for it, and the question can only be cancelled.
+                <section aria-label="Question withheld" className="space-y-3 rounded-2xl border border-edge-strong bg-surface-3 p-4">
+                    <p className="text-sm text-text-1">{input.display?.notice}</p>
+                    {draft.error ? <p role="alert" className="text-sm text-danger">{draft.error}</p> : null}
+                    <GlassButton variant="ghost" disabled={draft.submitting || streaming}
+                        onClick={() => void send({ action: 'cancel', content: {} })}>Cancel</GlassButton>
+                </section>
+            ) : input.status === 'pending' && input.question ? (
                 <ElicitationForm conversationId={input.conversation_id} elicitation={input.question}
                     draft={{ ...draft, submitting: draft.submitting || streaming }} onDraftChange={update}
                     onAnswer={(response, context) => void send(response, context)} />

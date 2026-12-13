@@ -100,12 +100,33 @@ def _timestamp(value):
     return text or None
 
 
+# Whether the text of what waits was shown to the person (from 1.0.195): in check-before-display
+# mode an agent's question passes the reply's content check. A withheld question can only be
+# stopped, so its wait offers the kind's stop choice alone.
+PERSON_WAIT_DISPLAY_STATES = ('shown', 'withheld')
+PERSON_WAIT_DISPLAY_REASONS = ('findings', 'not_checked')
+_WITHHELD_CHOICES = {'user_input': ('stop',)}
+
+
+def _display(value):
+    if value is None:
+        return None
+    if not isinstance(value, dict) or value.get('state') not in PERSON_WAIT_DISPLAY_STATES:
+        raise PersonWaitError('display_unknown')
+    if value['state'] == 'shown':
+        return {'state': 'shown', 'reason': None}
+    if value.get('reason') not in PERSON_WAIT_DISPLAY_REASONS:
+        raise PersonWaitError('display_reason_unknown')
+    return {'state': 'withheld', 'reason': value['reason']}
+
+
 def build_person_wait(kind, *, subject_type, subject_id, request_id=None, choices=None,
-                      since=None, expires_at=None):
+                      since=None, expires_at=None, display=None):
     """The one record of a wait on the person. Raises ``PersonWaitError`` outside the vocabulary.
 
     ``choices`` are the saved record's own (a gate's choices); they must be among the kind's.
-    Without them the kind's choices are used.
+    Without them the kind's choices are used. ``display`` says whether the waiting item's
+    text was shown or withheld by the content check; a withheld item can only be stopped.
     """
     if kind not in PERSON_WAIT_CHOICES:
         raise PersonWaitError('kind_unknown')
@@ -121,6 +142,11 @@ def build_person_wait(kind, *, subject_type, subject_id, request_id=None, choice
         selected = [choice for choice in allowed if choice in set(choices)]
         if set(choices) - set(allowed):
             raise PersonWaitError('choice_unknown')
+    shown = _display(display)
+    if shown is not None and shown['state'] == 'withheld':
+        if kind not in _WITHHELD_CHOICES:
+            raise PersonWaitError('display_not_checked_for_kind')
+        selected = [choice for choice in selected if choice in _WITHHELD_CHOICES[kind]]
     return {
         'kind': kind,
         'subject': {'type': subject_type, 'id': subject},
@@ -128,15 +154,22 @@ def build_person_wait(kind, *, subject_type, subject_id, request_id=None, choice
         'choices': selected,
         'since': _timestamp(since),
         'expires_at': _timestamp(expires_at),
+        **({'display': shown} if shown is not None else {}),
     }
 
 
 def is_person_wait(value):
     """Whether ``value`` is a record this module builds: the content check's one rule for it."""
-    if not isinstance(value, dict) or set(value) != {
+    if not isinstance(value, dict) or set(value) - {'display'} != {
         'kind', 'subject', 'request_id', 'choices', 'since', 'expires_at',
     }:
         return False
+    if 'display' in value:
+        try:
+            if _display(value['display']) != value['display']:
+                return False
+        except PersonWaitError:
+            return False
     subject = value.get('subject')
     return (
         value.get('kind') in PERSON_WAIT_CHOICES
@@ -171,6 +204,7 @@ def interaction_person_wait(event, *, subject_type, subject_id):
         kind, subject_type=subject_type, subject_id=subject_id,
         request_id=request.get('id'), expires_at=request.get('expires_at'),
         since=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        display=request.get('display') if kind == 'user_input' else None,
     )
 
 
