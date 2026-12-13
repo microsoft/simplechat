@@ -2,10 +2,11 @@
 #!/usr/bin/env python3
 """
 Functional test for the identifiers that let an orchestration turn be found again.
-Version: 0.261.415
+Version: 1.0.193
 Implemented in: 0.261.099
 Chat content-check metadata binding included in: 0.261.131
 Shared conversation question posting included in: 0.261.270
+Saved source scope returned with the question in: 1.0.193
 
 A run is only recoverable if its question can be found in the thread. The live card stamps
 ``orchestration_turn_id`` on its optimistic user bubble, but the server saved the same message
@@ -145,7 +146,7 @@ def test_run_record_keeps_the_turn_and_question_ids():
         def save_message(conversation_id, user_id, turn_id, message, **kwargs):
             saved_messages.append((conversation_id, user_id, turn_id, message))
             assert kwargs['previous'] is turn_context
-            return 'saved-question', 'question-fingerprint'
+            return 'saved-question', 'question-fingerprint', None
 
         def create_run(plan, user_id, **kwargs):
             created_runs.append((plan, user_id, {**kwargs, 'turn_context': dict(kwargs['turn_context'])}))

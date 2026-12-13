@@ -13,6 +13,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Whether a failed task may be repeated is derived from the task in one place. Analyze and Compare on a model with no chat capabilities and no Microsoft 365 source can act only inside the run's checkpoints, so a failure ends or retries instead of waiting at a gate. A task that queues a background tabular run records a possible effect first and keeps the gate.
     *   (Ref: `functions_workflow_runner.py`, `functions_workflow_structured_execution.py`, `functions_workflow_execution.py`, `functions_workflow_policy_errors.py`, `functions_workflow_runtime_store.py`, `route_backend_workflows.py`, `test_workflow_task_failure_facts.py`, `WORKFLOW_DOCUMENT_RUN_ITEM_IDENTITY_AND_TASK_FAILURE_FACTS_FIX.md`)
 
+### **(v1.0.193)**
+
+#### Bug Fixes
+
+*   **A Chat Keeps Its Sources From Turn To Turn**
+    *   In orchestration chat a follow-up lost the files the chat was working on. Run 23 showed forms that offered no files ("More than one previous source selection matches", "exceeds the available continuation context") and planner questions that offered 3 of 8 or 1 of 19 files, in chats where one selection had been made.
+    *   Each question now saves whether it stated its sources, cleared them or said nothing. A turn that says nothing reads the chat's latest stated sources, checked again against the person's access exactly as chips on screen are. The planner is told the scope and where it came from; earlier turns name their scope by reference, so no ledger budget cuts a selection, and what a plan read is never taken for a selection.
+    *   The source question is asked only when a follow-up names turns that read different sources, and it now offers those turns' files. A reopened chat shows its chips again, and removing every source tells the server so.
+    *   Replaying run 23's six affected turns: each now reads its full selection (34, 34, 8, 5, 8 and 19 files) with no form, where Development raised a form with no files, restored 1 to 3 files a plan had read, or dropped the selection.
+    *   (Ref: `functions_orchestration_context.py`, `route_backend_orchestration.py`, `public_chat_scope.py`, `functions_orchestration_planner.py`, `Composer.tsx`, `documentSourceSelection.ts`, `test_orchestration_source_scope_record.py`, `ORCHESTRATION_SOURCE_SCOPE_RECORD_FIX.md`)
+
 ### **(v1.0.190)**
 
 #### Bug Fixes
