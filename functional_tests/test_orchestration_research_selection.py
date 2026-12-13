@@ -422,18 +422,19 @@ class ResearchSelectionContracts(OfflineTestCase):
         self.assertEqual(offered["capability_the_step_names"], "deep_research")
         self.assertNotIn("deep_research", offered["capabilities_this_request_offers"])
 
-    def test_research_cap_is_one_and_does_not_require_a_preceding_web_step(self):
+    def test_research_has_no_count_and_does_not_require_a_preceding_web_step(self):
+        # From 1.0.199 research has no per-plan count: two research steps are one plan, bounded
+        # by the plan's step budget and run time (before, the second was refused).
         raw = model_plan("deep_research")
         duplicate = copy.deepcopy(raw["steps"][0])
         duplicate["step_id"] = "extra_research"
         raw["steps"].insert(1, duplicate)
-        with self.assertRaises(self.runtime.planner["PlannerError"]):
-            self.plan("broad-discovery-checking", [raw] * 3)
-        diagnostic = self.last_client.calls[0]["messages"][1]["content"]
-        self.assertIn("deep_research", diagnostic)
-        # 0.261.500: the planner is asked again only while it is told something new, so the
-        # same refused reply a second time is the last. The four counts below read the same.
-        self.assertEqual(len(self.last_client.calls), 2)
+        kind, document, _client = self.plan("broad-discovery-checking", [raw] * 3)
+        self.assertEqual(kind, "plan")
+        self.assertEqual(
+            sum(step["capability_id"] == "deep_research" for step in document["steps"]), 2,
+        )
+        self.assertEqual(len(self.last_client.calls), 1)
 
     def test_unparseable_completion_cannot_masquerade_as_a_direct_choice(self):
         with self.assertRaises(self.runtime.planner["PlannerError"]):
@@ -721,7 +722,8 @@ class EvaluationContracts(OfflineTestCase):
         self.assertEqual(report["results"][0]["fallback_classification"], "unparseable_reply")
         self.assertFalse(report["results"][0]["semantic_review_eligible"])
         raw = model_plan("deep_research")
-        raw["steps"].insert(1, {**copy.deepcopy(raw["steps"][0]), "step_id": "duplicate"})
+        # A step id used twice is invalid (from 1.0.199 a second research step alone is not).
+        raw["steps"].insert(1, copy.deepcopy(raw["steps"][0]))
         rejected = self.compare(ScriptedClient(*([raw] * 6)), call_cap=6)
         self.assertEqual(rejected["status"], "completed_with_planner_failures")
         self.assertEqual(rejected["results"][0]["fallback_classification"], "validation_failure")

@@ -22815,7 +22815,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a2b558c3b5f49091cc64dcc3baa0347c900c362b5e307c5ef20ba25b56580162"
+        "module_sha256": "22f0a8364a6433d6275f0367233d02330329065a64e4476acf22cdba70cac7e1"
       },
       "classification": "sdk-compatible",
       "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -22836,7 +22836,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a2b558c3b5f49091cc64dcc3baa0347c900c362b5e307c5ef20ba25b56580162"
+        "module_sha256": "22f0a8364a6433d6275f0367233d02330329065a64e4476acf22cdba70cac7e1"
       },
       "classification": "sdk-compatible",
       "contract": "_query_runs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
