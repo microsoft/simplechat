@@ -17,10 +17,8 @@ import importlib
 import os
 import sys
 from copy import deepcopy
-from types import SimpleNamespace
 
 import pytest
-from azure.core import MatchConditions
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
