@@ -66,7 +66,6 @@ from functions_orchestration_registry import (
     CAPABILITY_WORKFLOW_RESULTS,
     CAPABILITY_WORKFLOW_RUN,
     DEPENDENCY_PLAN_CONTRACT_VERSION,
-    WORKFLOW_RESULTS_MAX_PER_PLAN,
     WORKFLOW_RUNS_MAX_PER_PLAN,
     CapabilityResolutionError,
     build_planner_capability_projection,
@@ -631,9 +630,9 @@ run, or {{"workflow":<handle>,"selector":"completed_on","completed_on":"YYYY-MM-
 finished on that day in the user's own time zone; work the day out from
 workflow_planning.request_local_time, so "yesterday" is the day before that date. Add
 "status":"completed", "failed" or "cancelled" only when the user asks about runs with that outcome.
-Give it no "depends_on" and no "inputs". To compare runs, plan one step per run, at most
-{WORKFLOW_RESULTS_MAX_PER_PLAN} per plan, never the same workflow, selector, day and status twice, and
-never a workflow this plan also starts with workflow_run.
+Give it no "depends_on" and no "inputs". To compare runs, plan one step per run, never the same
+workflow, selector, day and status twice, and never a workflow this plan also starts with
+workflow_run.
 
 Only a compose step may take a workflow_results step as an input or name it in depends_on: no other
 step, file, input binding or final_response may use it. Bind each one to the compose step that
@@ -1881,8 +1880,7 @@ def _plan_repair_guidance(error, *, handoff_present=False, handoff_offered=True)
             'workflow_planning.catalog.workflows handle in arguments.workflow, with arguments.selector '
             '"latest", or "completed_on" plus arguments.completed_on as a YYYY-MM-DD day in the user\'s '
             'time zone that is not in the future; arguments.status, when given, is "completed", "failed" '
-            'or "cancelled". It takes no depends_on and no inputs, reads at most '
-            f'{WORKFLOW_RESULTS_MAX_PER_PLAN} results per plan, never repeats a read, never reads a '
+            'or "cancelled". It takes no depends_on and no inputs, never repeats a read, never reads a '
             'workflow this plan starts, and only a compose step may name it or its output. Plan no step '
             'for a workflow that is not in the catalog, and say why in the answer instead.\n'
             'Return the complete corrected plan as one JSON object for the same request.'

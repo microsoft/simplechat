@@ -32,7 +32,7 @@ appends the rows.
 | Inputs | `document_ids` (two or more, in merge order) **or** `inputs.sources` bound to a `source-set-v1`; `doc_scope`; `schema_policy` (`by_name` default, `exact_order`); optional `sheet`; `include_source_column` (default `true`); `source_column_name` (default `Source File`) |
 | Outputs | `records` (`records-v1`), `report` (`structured-v1`) |
 | Model | None. `tabular_merge` is not in `STEP_TASKS`, so Auto routing binds no model. |
-| Cost class | Medium; at most two merge steps per plan |
+| Cost class | Medium; from 1.0.199 no per-plan count (two before), each step keeps its document and row limits |
 
 A plan that names a non-tabular document for a merge is rejected with
 `source_kind_invalid` before it runs, and the adapter re-checks that every authorized

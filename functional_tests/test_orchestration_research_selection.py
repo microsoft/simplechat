@@ -2,7 +2,7 @@
 """
 Functional contracts for balanced orchestration research selection and its opt-in evaluator.
 
-Version: 1.0.97
+Version: 1.0.199
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Harness-boundary evaluation fixtures aligned in: 0.261.445
@@ -258,7 +258,8 @@ class ResearchSelectionContracts(OfflineTestCase):
         research = self.runtime.registry["get_capability"]("deep_research")
         web = self.runtime.registry["get_capability"]("web_search")
         self.assertEqual(research["cost_class"], "high")
-        self.assertEqual(research["max_per_plan"], 1)
+        # From 1.0.199 research is bounded by the plan's step budget and run time, not a count.
+        self.assertIsNone(research["max_per_plan"])
         self.assertEqual(web["cost_class"], "low")
         self.assertRegex((research["summary"] + research["when_to_use"]).lower(), r"quer(?:y|ies)")
 

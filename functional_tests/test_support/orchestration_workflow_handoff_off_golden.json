@@ -553,9 +553,9 @@
    "finished on that day in the user's own time zone; work the day out from",
    "workflow_planning.request_local_time, so \"yesterday\" is the day before that date. Add",
    "\"status\":\"completed\", \"failed\" or \"cancelled\" only when the user asks about runs with that outcome.",
-   "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, at most",
-   "2 per plan, never the same workflow, selector, day and status twice, and",
-   "never a workflow this plan also starts with workflow_run.",
+   "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, never the same",
+   "workflow, selector, day and status twice, and never a workflow this plan also starts with",
+   "workflow_run.",
    "",
    "Only a compose step may take a workflow_results step as an input or name it in depends_on: no other",
    "step, file, input binding or final_response may use it. Bind each one to the compose step that",
@@ -1772,9 +1772,9 @@
    "finished on that day in the user's own time zone; work the day out from",
    "workflow_planning.request_local_time, so \"yesterday\" is the day before that date. Add",
    "\"status\":\"completed\", \"failed\" or \"cancelled\" only when the user asks about runs with that outcome.",
-   "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, at most",
-   "2 per plan, never the same workflow, selector, day and status twice, and",
-   "never a workflow this plan also starts with workflow_run.",
+   "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, never the same",
+   "workflow, selector, day and status twice, and never a workflow this plan also starts with",
+   "workflow_run.",
    "",
    "Only a compose step may take a workflow_results step as an input or name it in depends_on: no other",
    "step, file, input binding or final_response may use it. Bind each one to the compose step that",
@@ -2321,9 +2321,9 @@
    "finished on that day in the user's own time zone; work the day out from",
    "workflow_planning.request_local_time, so \"yesterday\" is the day before that date. Add",
    "\"status\":\"completed\", \"failed\" or \"cancelled\" only when the user asks about runs with that outcome.",
-   "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, at most",
-   "2 per plan, never the same workflow, selector, day and status twice, and",
-   "never a workflow this plan also starts with workflow_run.",
+   "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, never the same",
+   "workflow, selector, day and status twice, and never a workflow this plan also starts with",
+   "workflow_run.",
    "",
    "Only a compose step may take a workflow_results step as an input or name it in depends_on: no other",
    "step, file, input binding or final_response may use it. Bind each one to the compose step that",
@@ -3337,9 +3337,9 @@
    "finished on that day in the user's own time zone; work the day out from",
    "workflow_planning.request_local_time, so \"yesterday\" is the day before that date. Add",
    "\"status\":\"completed\", \"failed\" or \"cancelled\" only when the user asks about runs with that outcome.",
-   "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, at most",
-   "2 per plan, never the same workflow, selector, day and status twice, and",
-   "never a workflow this plan also starts with workflow_run.",
+   "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, never the same",
+   "workflow, selector, day and status twice, and never a workflow this plan also starts with",
+   "workflow_run.",
    "",
    "Only a compose step may take a workflow_results step as an input or name it in depends_on: no other",
    "step, file, input binding or final_response may use it. Bind each one to the compose step that",
@@ -3577,7 +3577,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -3733,7 +3733,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -3850,7 +3850,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -6143,7 +6143,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -6330,7 +6330,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -6435,7 +6435,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -6494,7 +6494,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -6965,7 +6965,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "workflow-results-v1",
      "result_input_kinds": {},
@@ -7016,7 +7016,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -7084,7 +7084,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -8614,7 +8614,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -8770,7 +8770,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -8887,7 +8887,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -11180,7 +11180,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -11367,7 +11367,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -11472,7 +11472,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -11531,7 +11531,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -11788,7 +11788,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -11856,7 +11856,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -13142,7 +13142,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -13298,7 +13298,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -13415,7 +13415,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -15708,7 +15708,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -15895,7 +15895,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -16000,7 +16000,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -16059,7 +16059,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -16404,7 +16404,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -16472,7 +16472,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -17764,7 +17764,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -17920,7 +17920,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -18037,7 +18037,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -20330,7 +20330,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -20517,7 +20517,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -20622,7 +20622,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -20681,7 +20681,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -21078,7 +21078,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "workflow-results-v1",
      "result_input_kinds": {},
@@ -21129,7 +21129,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -21197,7 +21197,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -22653,7 +22653,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -22809,7 +22809,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -22926,7 +22926,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -25219,7 +25219,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -25406,7 +25406,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -25511,7 +25511,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -25570,7 +25570,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -26005,7 +26005,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "workflow-results-v1",
      "result_input_kinds": {},
@@ -26056,7 +26056,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -26124,7 +26124,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -27648,7 +27648,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -27804,7 +27804,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -27921,7 +27921,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -30214,7 +30214,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -30401,7 +30401,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -30506,7 +30506,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -30565,7 +30565,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -31031,7 +31031,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -31099,7 +31099,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -32623,7 +32623,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -32779,7 +32779,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -32896,7 +32896,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -35189,7 +35189,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -35376,7 +35376,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -35481,7 +35481,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -35540,7 +35540,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -35885,7 +35885,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -35953,7 +35953,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -37245,7 +37245,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -37401,7 +37401,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -37518,7 +37518,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -39811,7 +39811,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -39998,7 +39998,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -40103,7 +40103,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -40162,7 +40162,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -40507,7 +40507,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -40575,7 +40575,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -41836,7 +41836,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -42207,7 +42207,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "workflow-results-v1",
      "result_input_kinds": {},
@@ -43653,7 +43653,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -43809,7 +43809,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -43926,7 +43926,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -46219,7 +46219,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -46406,7 +46406,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -46511,7 +46511,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -46570,7 +46570,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -46967,7 +46967,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "workflow-results-v1",
      "result_input_kinds": {},
@@ -47018,7 +47018,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -47086,7 +47086,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -48554,7 +48554,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -48710,7 +48710,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -48827,7 +48827,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -51120,7 +51120,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -51307,7 +51307,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -51412,7 +51412,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -51471,7 +51471,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -51868,7 +51868,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "workflow-results-v1",
      "result_input_kinds": {},
@@ -51919,7 +51919,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -51987,7 +51987,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -53455,7 +53455,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 3,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -53611,7 +53611,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "analyze-final-v1",
      "result_input_kinds": {
@@ -53728,7 +53728,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 1,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "comparison-v1",
      "result_input_kinds": {},
@@ -56021,7 +56021,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-inspect-v1",
      "result_input_kinds": {
@@ -56208,7 +56208,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "tabular-merge-v1",
      "result_input_kinds": {
@@ -56313,7 +56313,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "document-merge-v1",
      "result_input_kinds": {
@@ -56372,7 +56372,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "orchestration-gathered-content-v1",
      "result_input_kinds": {},
@@ -56717,7 +56717,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-search-v1",
      "result_input_kinds": {},
@@ -56785,7 +56785,7 @@
      "produces": [
       "retained_results"
      ],
-     "max_per_plan": 2,
+     "max_per_plan": null,
      "plan_contract_version": 2,
      "result_contract_version": "conversation-read-v1",
      "result_input_kinds": {},
@@ -58759,7 +58759,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -58777,7 +58777,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -58963,7 +58963,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -59202,7 +59202,7 @@
         "validation_code": "workflow_blueprint_invalid",
         "validation_rule": "reference_unknown",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1877 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102"
+        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1877 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100"
        }
       },
       {
@@ -59432,7 +59432,7 @@
         "validation_code": "workflow_run_invalid",
         "validation_rule": "workflow_not_durable",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1760 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102"
+        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1760 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100"
        }
       },
       {
@@ -60018,7 +60018,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60036,7 +60036,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -60222,7 +60222,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -60767,7 +60767,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60785,7 +60785,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -60971,7 +60971,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -61777,7 +61777,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -61795,7 +61795,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -61979,7 +61979,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -63065,7 +63065,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -63083,7 +63083,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -63267,7 +63267,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -64353,7 +64353,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -64371,7 +64371,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -64555,7 +64555,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -65120,7 +65120,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65138,7 +65138,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -65324,7 +65324,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -65897,7 +65897,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65915,7 +65915,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -66101,7 +66101,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -67202,7 +67202,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -67220,7 +67220,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -67406,7 +67406,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -68123,7 +68123,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -68141,7 +68141,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -68327,7 +68327,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -69160,7 +69160,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -69178,7 +69178,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -69364,7 +69364,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -69951,7 +69951,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -69969,7 +69969,7 @@
        "The server rejected that plan: The complete source selection exceeds the document limit of one step.",
        "The server reports the first validation failure. Recheck every deliverable's kind-specific fields, source-type compatibility, all required outputs, and answer bindings, not just the first field reported above.",
        "Return the complete corrected plan as one JSON object for the same request. Keep every deliverable the user asked for. When one cannot be produced, mark it unavailable with the exact unavailable_reason capability_availability.deliverables gives, instead of dropping it or promising it.",
-       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\", \"steps_of_this_capability_a_plan_may_have\": 2}"
+       "What was wrong, by name (correct every item listed): {\"argument\": \"document_ids\", \"documents_the_step_may_name\": 3, \"documents_the_step_names\": 4, \"step\": \"analyze\"}"
       ]
      ],
      "normalize_errors": [
@@ -70155,7 +70155,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2270 < functions_orchestration_schema.py:normalize_plan:3640 < functions_orchestration_planner.py:_normalize:2695 < functions_orchestration_planner.py:plan_request:3102",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3641 < functions_orchestration_planner.py:_normalize:2693 < functions_orchestration_planner.py:plan_request:3100",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"

@@ -972,8 +972,9 @@ objective rather than duplicating research's discovery.
 
 The shared query generator retains model-planned queries and its existing supplemental
 and backup variants. Queries stay within the configured limit, and source review retains
-its URL, page, depth, domain, and robots policy. The capability remains high-cost and
-limited to one step per plan. Feature and role permission is rechecked before discovery
+its URL, page, depth, domain, and robots policy. The capability remains high-cost; from
+1.0.199 it has no per-plan count (one step before), and the plan's step budget and run time
+bound it. Feature and role permission is rechecked before discovery
 starts, not only when the planner sees the capability.
 
 Outbound query planning uses only the current user message. The orchestration objective

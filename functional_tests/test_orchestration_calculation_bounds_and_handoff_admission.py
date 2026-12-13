@@ -225,14 +225,16 @@ def test_trib10s_work_fits_chat_and_is_refused_with_its_numbers(modules):
 
     assert admitted is False
     assert facts == {
-        "request_delivery": "now", "narrative_documents_one_chat_plan_can_read": 6,
+        # 3 documents a step x 8 steps (from 1.0.199 document_analyze has no per-plan count).
+        "request_delivery": "now", "narrative_documents_one_chat_plan_can_read": 24,
         "documents_named": 19, "tabular_documents": 17, "narrative_documents": 2,
     }
 
 
 def test_a_hand_off_is_admitted_on_each_typed_fact(modules):
     assert _admit(["tabular"] * 3, delivery="later_or_unattended")[0] is True
-    assert _admit(["narrative"] * 7)[0] is True
+    assert _admit(["narrative"] * 25)[0] is True
+    assert _admit(["narrative"] * 24)[0] is False
     assert _admit(["tabular"] * 3, plan_limit_reached="plan_step_budget")[0] is True
     # Any other value of delivery reads as now.
     assert _admit(["tabular"] * 3, delivery="tomorrow")[0] is False

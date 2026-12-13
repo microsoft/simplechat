@@ -1,7 +1,7 @@
 # test_orchestration_workflow_results_capability.py
 """
 Functional test for the workflow_results orchestration capability (registry, gates, catalog, schema, planner).
-Version: 0.261.499
+Version: 1.0.199
 Implemented in: 0.261.217
 
 This test ensures stored workflow results are offered, planned, validated, degraded, and surfaced only through the approved read-only workflow_results path.
@@ -279,7 +279,8 @@ def test_the_registry_descriptor_is_read_only_dormant_and_ordered(registry, plan
     assert capability["role"] == "gather"
     assert capability.get("external_effects", False) is False
     assert "approval_floor" not in capability
-    assert capability["max_per_plan"] == registry.WORKFLOW_RESULTS_MAX_PER_PLAN == 2
+    # From 1.0.199 reading saved results has no per-plan count; the step budget bounds it.
+    assert capability["max_per_plan"] is None and not hasattr(registry, "WORKFLOW_RESULTS_MAX_PER_PLAN")
     assert capability["retry_on_transient"] is True
     assert capability["dormant_unless_setting"] == RESULTS
     assert capability["settings_gates"] == ("enable_chat_orchestration", "allow_user_workflows", RESULTS)
@@ -444,7 +445,8 @@ def test_duplicate_limit_and_same_plan_run_rules(schema, planning, wf):
         _result(handles[0], step_id="read_one"),
         _result(handles[0], step_id="read_again"),
     ])
-    limit = _rejection(schema, planning, [
+    # From 1.0.199 a plan reads as many distinct saved results as its step budget holds.
+    every = _normalize(schema, planning, [
         ANSWER,
         *[_result(handle, step_id=f"read_{index}") for index, handle in enumerate(handles)],
     ])
@@ -454,7 +456,7 @@ def test_duplicate_limit_and_same_plan_run_rules(schema, planning, wf):
         _result(same_handle),
     ], settings=RUNS_RESULTS)
     assert (duplicate.code, duplicate.rule) == (INVALID, "workflow_results_duplicate")
-    assert (limit.code, limit.rule) == (INVALID, "workflow_results_limit")
+    assert sum(step["capability_id"] == "workflow_results" for step in every["steps"]) == len(handles) > 2
     assert (same_plan_run.code, same_plan_run.rule) == (INVALID, "workflow_results_same_plan_run")
 
 

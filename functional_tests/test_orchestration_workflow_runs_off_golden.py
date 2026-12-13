@@ -2,7 +2,7 @@
 # test_orchestration_workflow_runs_off_golden.py
 """
 Functional test for the chat orchestration workflow runs setting-off golden.
-Version: 1.0.192
+Version: 1.0.199
 Implemented in: 0.261.212
 
 This test ensures that, with ``enable_chat_orchestration_workflow_runs`` off (the default) and
@@ -111,6 +111,11 @@ deliberate changes that apply whatever the gated setting says:
   column's decimal mark is read from the whole column;
 - error_site in planner logs: line numbers in functions_orchestration_schema.py, moved by the
   lines added to it.
+
+Recaptured in 1.0.199 (per-plan capability limits). Every difference is a capability's
+max_per_plan (null for every capability that only reads or computes), the per-step document
+refusal's feedback without a count that no longer exists, the workflow results instructions
+without a count, or a line number in a planner log site.
 
 Recaptured in 1.0.192 (calculation resource bounds and hand-off admission). The capture was
 diffed line by line against the fixture, and every difference is one of these deliberate changes:

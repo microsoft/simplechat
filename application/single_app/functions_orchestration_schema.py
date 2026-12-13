@@ -2019,7 +2019,8 @@ def validate_dependency_plan(
                                 'step': raw.get('step_id'), 'argument': name,
                                 'documents_the_step_names': len(arguments[name]),
                                 'documents_the_step_may_name': limit,
-                                'steps_of_this_capability_a_plan_may_have': capability['max_per_plan'],
+                                **({'steps_of_this_capability_a_plan_may_have': capability['max_per_plan']}
+                                   if capability['max_per_plan'] is not None else {}),
                             },
                         )
                     if authorized_document_ids is not None and set(arguments[name]) - set(authorized_document_ids):
