@@ -26,6 +26,11 @@ difference is the planner context's new ``source_scope`` field, each earlier run
 ``source_scope`` in place of ``requested_sources``, the rewritten descriptions of those fields in
 the planner and resolver instructions, and log-site line numbers that moved.
 
+Recaptured in 1.0.200 (earlier turns as typed planner facts). Every difference is the
+planner instructions' new description of each earlier run's ``outcome``, the sentence on
+selected answers bound to an answer step moved ahead of the conversation_only passage and
+stated for either source policy, and log-site line numbers that moved.
+
 Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
 native_evidence records). Every difference is the compose capability's when_to_use text and
 the error_site line numbers of functions_orchestration_schema.py.

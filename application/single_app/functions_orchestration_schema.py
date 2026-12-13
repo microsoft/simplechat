@@ -104,7 +104,7 @@ from functions_orchestration_result_contracts import (
 from functions_orchestration_deliverables import COMPLETED_WORK_ANSWER_ID, DeliverableError, compile_deliverables
 # The wait rules import this module lazily, so importing them here does not form a cycle.
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
-from functions_orchestration_source_names import source_coverage, source_coverage_review
+from functions_orchestration_source_names import scope_continued, source_coverage, source_coverage_review
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, display_header_name,
@@ -2674,6 +2674,7 @@ def validate_plan_requirements(
     stands = unused_sources_stand is True and not missing
     coverage = source_coverage(
         _string_list(seeds.get('document_ids')), used_documents, coverage_names,
+        continued=scope_continued(seeds),
     ) if coverage_names is not None and (allow_changes or stands) else None
     if coverage:
         plan['source_coverage'] = coverage
