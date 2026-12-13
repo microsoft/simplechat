@@ -134,7 +134,7 @@ NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN = frozenset({
     "native_source_table_invalid", "native_source_schema_mismatch", "native_source_changed",
     "native_formula_value_unavailable", "native_selection_unsupported", "native_inputs_unsupported",
     "native_outputs_invalid", "native_request_invalid", "native_arguments_invalid",
-    "native_query_unsupported",
+    "native_query_unsupported", "native_calculation_bound",
 })
 NATIVE_CODES_MAY_PASS = frozenset({
     "native_binding_required", "native_runtime_invalid", "native_model_unavailable",

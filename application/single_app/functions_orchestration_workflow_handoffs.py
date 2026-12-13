@@ -42,6 +42,7 @@ from functions_orchestration_results import NamedOutput, ResultUnavailableError
 from functions_orchestration_schema import (
     PLAN_DELIVERY_LATER_OR_UNATTENDED,
     PLAN_DELIVERY_NOW,
+    PLAN_DELIVERY_UNATTENDED_CAPABILITIES,
     PLAN_DELIVERY_VALUES,
     STEP_STATUS_COMPLETED,
     STEP_STATUS_FAILED,
@@ -455,6 +456,13 @@ def drop_workflow_handoffs(plan, *, workflow_planning=None, settings=None, drop_
     plan['steps'] = kept
     if isinstance(plan.get('final_response'), dict) and _named(plan['final_response'].get('step_id'), dropped_ids):
         plan.pop('final_response', None)
+    intent = plan.get('intent') if isinstance(plan.get('intent'), dict) else None
+    if intent is not None and intent.get('delivery') == PLAN_DELIVERY_LATER_OR_UNATTENDED and not any(
+        isinstance(step, dict) and step.get('capability_id') in PLAN_DELIVERY_UNATTENDED_CAPABILITIES
+        for step in kept
+    ):
+        # What is left of the plan runs now, in this chat (from 1.0.192).
+        intent['delivery'] = PLAN_DELIVERY_NOW
     return plan, notes, len(handoff_steps) - len(dropped_steps)
 
 
