@@ -22,6 +22,7 @@ This page includes the latest release notes inline. Older release sections are s
 | --- | --- |
 | v1.0.195 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.194 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.193 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.190 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.189 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.187 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -555,6 +556,17 @@ This page includes the latest release notes inline. Older release sections are s
     *   A new **Waiting on you** notification: always for workflow runs, and for chat turns and plans in personal conversations. It is removed when the wait ends.
     *   The classic interaction frames are still sent, now carrying the wait, so the classic page keeps working. They can go once the classic page reads the new frame.
     *   (Ref: `functions_person_wait.py`, `route_backend_chats.py`, `functions_chat_content_checks.py`, `functions_chat_retry.py`, `functions_workflow_chat_delivery_status.py`, `functions_workflow_runtime.py`, `WorkflowRunCard.tsx`, `WAITING_ON_PERSON_STATE_FIX.md`)
+
+### **(v1.0.193)**
+
+#### Bug Fixes
+
+*   **A Chat Keeps Its Sources From Turn To Turn**
+    *   In orchestration chat a follow-up lost the files the chat was working on. Run 23 showed forms that offered no files ("More than one previous source selection matches", "exceeds the available continuation context") and planner questions that offered 3 of 8 or 1 of 19 files, in chats where one selection had been made.
+    *   Each question now saves whether it stated its sources, cleared them or said nothing. A turn that says nothing reads the chat's latest stated sources, checked again against the person's access exactly as chips on screen are. The planner is told the scope and where it came from; earlier turns name their scope by reference, so no ledger budget cuts a selection, and what a plan read is never taken for a selection.
+    *   The source question is asked only when a follow-up names turns that read different sources, and it now offers those turns' files. A reopened chat shows its chips again, and removing every source tells the server so.
+    *   Replaying run 23's six affected turns: each now reads its full selection (34, 34, 8, 5, 8 and 19 files) with no form, where Development raised a form with no files, restored 1 to 3 files a plan had read, or dropped the selection.
+    *   (Ref: `functions_orchestration_context.py`, `route_backend_orchestration.py`, `public_chat_scope.py`, `functions_orchestration_planner.py`, `Composer.tsx`, `documentSourceSelection.ts`, `test_orchestration_source_scope_record.py`, `ORCHESTRATION_SOURCE_SCOPE_RECORD_FIX.md`)
 
 ### **(v1.0.190)**
 

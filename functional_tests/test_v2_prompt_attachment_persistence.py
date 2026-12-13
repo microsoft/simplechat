@@ -2,12 +2,13 @@
 #!/usr/bin/env python3
 """
 Functional regression for prompt attachments at actual message persistence boundaries.
-Version: 0.261.508
+Version: 1.0.193
 Implemented in: 0.261.096
 Turn-reuse integration coverage expanded in: 0.261.097
 Frozen turn-context persistence integration: 0.261.099
 Harness namespace re-synced with the routes in: 0.261.213
 Shared stream activity events added to the harness in: 0.261.255
+Source scope record names added to the harness in: 1.0.193
 
 Execute the shipping metadata helper, chat persistence statements, orchestration writer,
 and shared post/stream routes against in-memory Cosmos containers. Importing the full chat
@@ -378,6 +379,8 @@ def _orchestration_boundary(info, content):
         "exceptions": cosmos_exceptions,
         "cosmos_conversations_container": conversations,
         "is_orchestration_backing": collaboration.is_orchestration_backing,
+        "message_source_scope": context.message_source_scope,
+        "source_scope_record": context.source_scope_record,
         "log_mirror_failure": collaboration.log_mirror_failure,
         "planning_question_id": planning.planning_question_id,
         # No public workspace scope is bound outside a request.
@@ -389,7 +392,7 @@ def _orchestration_boundary(info, content):
     }
     _load_functions(
         "route_backend_orchestration.py", namespace,
-        "_now_iso", "_save_message", "_save_turn_message",
+        "_now_iso", "_save_message", "_save_turn_message", "_with_source_scope",
         "_validate_turn_memory_context", "_persist_planned_turn", "_mirror_planned_turn",
     )
     function = _function("route_backend_orchestration.py", "orchestration_plan")
@@ -613,6 +616,8 @@ def test_absent_or_unusable_metadata_does_not_change_messages(path, info):
             "workspace_search": {
                 "public_workspace_selection": None,
                 "public_source_policy": public_policy.current_public_source_policy(USER["user_id"]),
+                # The turn's source scope (from 1.0.193): this request stated no sources.
+                "source_scope": {"version": 1, "state": "none"},
             },
         }
         assert echo["metadata"] == stored["metadata"]

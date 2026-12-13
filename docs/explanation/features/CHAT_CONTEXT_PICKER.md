@@ -66,7 +66,13 @@ sources from the previous chat. Returning in the same browser tab restores the
 original pending selection, including its **Search all documents** choice.
 
 Removing a source or sending the turn keeps that local selection empty on return;
-old message metadata does not silently reattach it. These pending selections live
+old message metadata does not silently reattach it.
+
+Since **1.0.193**, an orchestration chat's sources are also a server record. Reopening a
+chat shows the latest question that stated or cleared sources, passing over questions that
+said nothing, and a turn sent with no chips reads the chat's latest stated sources. Removing
+every chip, or turning **Search all documents** off with no chips, tells the server the
+sources were cleared, so they are not continued. These pending selections live
 only in tab memory. They do not move stored files or add browser-refresh draft
 persistence.
 
