@@ -199,7 +199,7 @@ def sharing(management):
     cache_helpers = {
         "cosmos_search_cache_container": env.cache, "logger": logging.getLogger(__name__),
         "_debug_print": env.logs, "sanitize_log_message": real_sanitize_log_message(),
-        "log_event": Mock(),
+        "log_event": Mock(), "logging": logging,
     }
     execute_functions("utils_cache.py", {"invalidate_group_search_cache"}, cache_helpers)
     env.invalidate_cache = Mock(wraps=cache_helpers["invalidate_group_search_cache"])
