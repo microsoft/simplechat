@@ -5,6 +5,7 @@ from urllib.parse import quote
 import logging
 from io import BytesIO
 from azure.cosmos import exceptions
+from functions_settings import enabled_required
 from config import *
 import requests
 from datetime import datetime

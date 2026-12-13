@@ -5,6 +5,8 @@ import logging
 from content_screening.access import register_document_api_guards
 from content_screening.contracts import ScreeningError
 import tempfile
+import os
+from functions_document_access_index import validate_document_access_index_shadow
 from config import *
 import uuid
 from flask import jsonify, request

@@ -12,6 +12,10 @@ from content_screening.access import (
 from content_screening.contracts import SCREENING_FIELD, ScreeningError
 import tempfile
 from azure.cosmos import exceptions
+import json
+from content_screening.contracts import document_is_available
+from functions_document_access_index import sync_document_access_index_for_document_fail_open, validate_document_access_index_shadow
+from functions_logging import add_file_task_to_file_processing_log
 from config import *
 import traceback
 import uuid

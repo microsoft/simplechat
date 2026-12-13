@@ -46,7 +46,7 @@ from azure.ai.contentsafety import ContentSafetyClient
 from azure.storage.blob import BlobServiceClient
 
 # Names other modules take through `from config import *`. Keep this list exact:
-# functional_tests/test_config_all_exports.py fails when a module uses a config name
+# functional_tests/test_module_all_exports.py fails when a module uses a config name
 # that is missing here, or when a name here has no user. Modules import standard
 # library and SDK names themselves; they are not re-exported from config.
 __all__ = [
@@ -169,7 +169,7 @@ EXECUTOR_TYPE = 'thread'
 EXECUTOR_MAX_WORKERS = 30
 CHAT_STREAM_EXECUTOR_MAX_WORKERS = max(8, int(os.getenv('SIMPLECHAT_CHAT_STREAM_WORKERS', '32') or '32'))
 SESSION_TYPE = 'filesystem'
-VERSION = "1.0.198"
+VERSION = "1.0.204"
 IS_DEVELOPMENT = is_development_env_enabled()
 
 # Opt-out for deployments where App Service Easy Auth is active but the platform

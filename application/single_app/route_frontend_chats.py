@@ -9,6 +9,10 @@ from content_screening.access import (
 from content_screening.contracts import ScreeningError
 import mimetypes
 import tempfile
+import base64
+import json
+import os
+import time
 from config import *
 import fitz
 import random
