@@ -1,6 +1,6 @@
 # Orchestration One Turn Across Attempts
 
-Version: 0.261.506
+Version: 1.0.190
 Implemented in: 0.261.503
 
 ## Overview
@@ -62,6 +62,42 @@ a running turn.
 
 Only the mark is added. The message's content, timestamp and fingerprint are unchanged. A
 mark that cannot be saved is logged and changes nothing else.
+
+From 1.0.190 the classic chat page hides a replaced attempt by the same rule as the V2 thread
+(`chat-orchestration-lineage.js`): its own mark, or a later message's `retry_of_run_id`.
+
+### Who acts next (from 1.0.190)
+
+Every failed attempt's reply ends with a closing written from one typed fact,
+`turn_disposition`, saved on the run and in `metadata.orchestration`:
+
+| Value | When | The reply's last paragraph |
+| --- | --- | --- |
+| `server_continues` | The server's own decision is to follow the attempt | "The next attempt follows on its own." No next step. |
+| `person_may_act` | The server does not go on, and the attempt offers Retry, continuing with what was completed, a revised plan to approve, or a step taken by asking again | The next steps that apply now: a Retry step only while Retry is offered |
+| `nothing_to_do` | The server does not go on and offers nothing | None |
+
+The fact is written in three places, and the reply changes only when the fact does:
+
+```mermaid
+sequenceDiagram
+    participant A as Attempt (close)
+    participant S as Saved message and run
+    participant R as Request worker
+    A->>A: Decide on the record as closed (continuation_decider)
+    A->>S: Save the reply with its closing and turn_disposition
+    R->>R: Decide again once the attempt is released
+    alt Next attempt admitted
+        R->>S: superseded_by_run_id, server_continues (closing rewritten only if it changed)
+    else Server stops
+        R->>S: person_may_act or nothing_to_do, closing rewritten, then server_continuation_ended_at
+    end
+```
+
+A reply that does not end with the closing it was saved with (retracted, or replaced by its
+output check) keeps its text; the fact is still updated and a warning is logged. Messages
+saved before 1.0.190 have no `turn_disposition` and are left as they are
+([fix](../fixes/FAILED_ATTEMPT_REPLY_DISPOSITION_FIX.md)).
 
 ### The page
 

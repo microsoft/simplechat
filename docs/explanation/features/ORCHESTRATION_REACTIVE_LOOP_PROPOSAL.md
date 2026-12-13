@@ -819,6 +819,10 @@ First part, the turn as the person sees it:
 
 1. When the next attempt is prepared, the failed attempt's message is marked as replaced
    (`superseded_by_run_id`). Every reader that drops replaced attempts drops it from then on.
+   From 1.0.190 the failed attempt's reply also says who acts next (`turn_disposition`), decided
+   when it is closed: a followed attempt closes with "The next attempt follows on its own." and
+   names no step the person cannot take
+   ([fix](../fixes/FAILED_ATTEMPT_REPLY_DISPOSITION_FIX.md)).
 2. The stream that carried the failed attempt stays attached and carries the next one. A typed
    event, `orchestration_attempt`, says an attempt of the same turn has started: its run, the
    attempt it follows, its round and the limit, and the ledger's code for why.
