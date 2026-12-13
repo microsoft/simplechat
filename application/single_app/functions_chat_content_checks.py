@@ -24,6 +24,7 @@ from functions_content_safety import (
     get_content_safety_category_label,
     get_content_safety_category_threshold,
 )
+from functions_person_wait import carries_person_wait
 
 
 CHECK_METADATA = "chat_content_checks"
@@ -446,5 +447,10 @@ def should_withhold_chat_event(payload, settings):
         "user_message_persisted", "conversation_metadata", "m365_pending_action",
         "m365_approval_required", "m365_sign_in_required",
     ):
+        return False
+    # A frame that stands for a wait on the person carries the typed wait the server built, not
+    # reply text, so it is never held back (from 1.0.194; in run 23 an agent's question was
+    # withheld and the turn ended with no form and no reply).
+    if carries_person_wait(payload):
         return False
     return True

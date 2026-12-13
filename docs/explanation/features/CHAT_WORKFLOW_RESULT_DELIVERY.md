@@ -4,6 +4,10 @@ Implemented in version: **0.261.227**.
 
 V2 experience (6b-2) implemented in version: **0.261.251**.
 
+A failed task's recovery gate reads as waiting on the person, with the wait's
+`choices` on every waiting row, from version: **1.0.194**
+([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)).
+
 Application version tracking: `application\single_app\config.py`.
 
 Related issue: #1546 (part 6b-1), part of #1543. Builds on
@@ -562,8 +566,8 @@ Status mapping:
 | Runtime state | `status` | `phase` |
 | --- | --- | --- |
 | `queued` | `queued` | `running` |
-| `running`, `cancelling`, `waiting_recovery` and unknown states | `running` | `running` |
-| Other waiting states | `waiting` | `needs_you` |
+| `running`, `cancelling` and unknown states | `running` | `running` |
+| Waiting states, `waiting_recovery` included | `waiting` | `needs_you` |
 | `completed` | `completed` | `finished` |
 | `completed_partial` | `completed_partial` | `finished` |
 | `failed`, `invalid`, `incomplete`, `skipped` | `failed` | `failed` |
@@ -578,15 +582,23 @@ Waiting mapping:
 | `awaiting_sign_in` | `microsoft_365_reconnect` | `reconnect` | Runtime gate id or null |
 | Other Microsoft 365 waiting states | `microsoft_365_approval` | `open_run` | Runtime gate id or null |
 | `waiting_output` | `output_review` | `open_run` | Runtime gate id or null |
-| `waiting_recovery` | `recovery` | `open_run` | Runtime gate id or null |
+| `waiting_recovery` | `recovery` | `decide` | Runtime gate id or null |
 | `paused` with `deadline_exceeded` | `deadline_exceeded` | `open_run` | Runtime gate id or null |
 | Other `paused` | `paused` | `open_run` | Runtime gate id or null |
 
-`waiting` is null for every other state. It is not tied to `phase`: a
-`waiting_recovery` row reports `status: running` and `phase: running`, because
-the runtime recovers it without the user, but still carries
-`waiting: {reason: recovery, action: open_run}`. 6b-2 should show the waiting
-reason without treating the row as needing the user.
+`waiting` is null for every other state. Every waiting row also carries
+`waiting.choices`: what the person can do about the wait. A live read takes them
+from the runtime gate, keeping only the ones the page offers; a stored row takes
+the kind's own (for example `[retry, cancel]` for a recovery decision, or
+`[approve, reject]` for an approval). Rows from before 1.0.194 have no `choices`,
+and the page reads them as none.
+
+From 1.0.194 a `waiting_recovery` row reports `status: waiting` and
+`phase: needs_you` with `waiting: {reason: recovery, action: decide}`. Before,
+it reported `running`, because recovery once meant the runtime retrying on its
+own after an interruption. Task-failure gates reuse the state and wait for the
+person to retry or cancel, and in test run 23 such a run read as running for
+hours.
 
 Delivery mapping:
 
@@ -748,8 +760,8 @@ Once read, the row follows the status row's `phase` and `status`:
 
 | Status row | Badge | What the row says |
 | --- | --- | --- |
-| `queued` or `running` | **Queued** or **Running** | How far the run has got, for example "Step 2 of 5 · 4 min elapsed", and the waiting reason when the row has one. A queued run hasn't started a step, so it shows only the time elapsed. `waiting_recovery` reads "Recovering after an interruption." and still counts as running. |
-| `waiting` (`needs_you`) | **Needs you** | Why the run is waiting, for example "Waiting for your approval." or "Reconnect Microsoft 365 to continue." |
+| `queued` or `running` | **Queued** or **Running** | How far the run has got, for example "Step 2 of 5 · 4 min elapsed", and the waiting reason when the row has one. A queued run hasn't started a step, so it shows only the time elapsed. |
+| `waiting` (`needs_you`) | **Needs you**, or **Needs your decision** for the action `decide` | Why the run is waiting, for example "Waiting for your approval.", "Reconnect Microsoft 365 to continue." or "A task failed. Review it, then retry the task or cancel the run." |
 | `completed` or `completed_partial` | **Completed** or **Partly completed** | Where the results went (see below). |
 | `failed` or `expired` | **Failed** or **Timed out** | The row's fixed `error` text and, when `retry_blocked` is set, why Retry isn't offered. |
 | `cancelled` | **Cancelled** | The row's `error` text, or "The run was cancelled." when it has none. |
@@ -777,8 +789,9 @@ Retry show only while the tracker is reading; the two links don't depend on it.
 | **Cancel run** | `actions.cancel` is true and the run is queued, running or waiting | Asks first, then calls the run-level `POST /api/user/workflows/<workflow_id>/runs/<run_id>/cancel`. The workflow-level cancel is never used. |
 | **Retry** | `actions.retry` is true, the run failed, `retry_blocked` is null and the status response's `available` is true | Reads the run's runtime and checks the run can still be resumed, the same check the run's page makes. Then it calls `POST .../runtime/resume` with exactly `{expected_version, request_id}`: the runtime's current version and a fresh UUID per attempt. The run keeps its id, so its result still comes back to the chat. `/resume-failed` is never called. |
 | **Review and approve** | `actions.approve` is true, the run is waiting with the action `approve`, and the row has a `gate_id` | Opens the run in Workflows, where the gate's own prompt and choices are shown. Nothing is approved from the card, and this replaces **Open run**. |
+| **Review and decide** | The run is waiting with the action `decide` (a failed task's recovery gate, from 1.0.194) | Opens the run in Workflows, where the failed task and the gate's retry and cancel choices are shown. Nothing is retried from the card, and this replaces **Open run**. **Cancel run** stays. |
 | **Reconnect Microsoft 365** | The run is waiting with the action `reconnect` | Opens the Microsoft 365 connection settings in the profile. |
-| **Open run** | Always, unless **Review and approve** is shown | Opens the run deep link (see [Run links](#run-links)). |
+| **Open run** | Always, unless **Review and approve** or **Review and decide** is shown | Opens the run deep link (see [Run links](#run-links)). |
 
 When `available` is false, Retry is hidden and the card says "Starting workflows
 from chat is turned off, so Retry isn't available here." Cancel stays.
@@ -1213,8 +1226,8 @@ The implementation differs from the approved plan in these documented ways:
 - The delivery loop runs inside the Flask app context. Workflow reads in the
   worker are direct container reads.
 - Retry/Edit refusal payloads are `{error, code}` with HTTP 400.
-- Status-route errors are `{error, code}`. `cancelling` and `waiting_recovery`
-  report as running. Unknown runtime states fall back to stored status and then
+- Status-route errors are `{error, code}`. `cancelling` reports as running;
+  `waiting_recovery` reports as waiting on the person (from 1.0.194). Unknown runtime states fall back to stored status and then
   to `running` / `running`.
 - `step_label` is always `null` in the status route. The workflow-read cap is
   20, separate from the 10 live runtime reads.
