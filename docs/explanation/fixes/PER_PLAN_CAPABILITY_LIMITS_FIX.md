@@ -59,6 +59,7 @@ model call's own token budget.
 | `functions_orchestration_workflow_results.py` | Its own count of reads per plan is removed; a read must still be unique. |
 | `functions_orchestration_planner.py` | The workflow results instructions and correction no longer state a count. |
 | `functions_orchestration_schema.py` | A per-step document refusal states a capability's per-plan count only when one exists. |
+| `functional_tests/cosmos_response_boundaries.json` | The source review of the saved-results module's two Cosmos owners (`_point_read`, `_query_runs`) is renewed: their own code is unchanged, and only the module's fingerprint moved when its count check was removed. |
 
 What else reads `max_per_plan`, checked: the step checkpoint's capability binding (changes with the
 registry, as any registry change does), the planner's capability projection (goldens recaptured),
