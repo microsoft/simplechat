@@ -5,6 +5,7 @@ Functional test for the findings of the fifth test run (build 0.261.514).
 Version: 1.0.55
 Implemented in: 0.261.524
 A field declared non-nullable that holds no value is a counted finding, in: 1.0.55
+The route passes earlier results on its one planning path (1.0.193 removed the second), in: 1.0.200
 
 This test ensures that an evaluation finding names the field, the columns it reads and the rows
 it refused; that an empty cell in a number field that may be empty is no value, not an error;
@@ -404,9 +405,11 @@ def test_the_planner_is_told_what_an_earlier_result_is_and_reading_it_reads_its_
     assert "retained_results lists those aliases" in planner
     assert "result_documents=result_documents," in planner
     route = _read("route_backend_orchestration.py")
-    # Passed on both planning paths: the first, and the one that restores earlier sources.
-    assert route.count("context['retained_result_details'] = retained.get('details') or {}") == 2
-    assert route.count("context['retained_result_documents'] = retained.get('documents') or {}") == 2
+    # Passed on the one planning path. The second path, which restored earlier sources, was
+    # removed in 1.0.193: a turn that states no sources now reads the chat's stated ones
+    # before planning.
+    assert route.count("context['retained_result_details'] = retained.get('details') or {}") == 1
+    assert route.count("context['retained_result_documents'] = retained.get('documents') or {}") == 1
     assert "result_documents = context.pop('retained_result_documents', None)" in planner
     # What the planner is shown is bounded, the newest results first, and says what is left out.
     many = {
