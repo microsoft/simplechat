@@ -7716,10 +7716,10 @@
         "inherited_bases": [
           "AtomicMemoryContainer"
         ],
-        "imports_sha256": "e0f6647c33cdf1aa7693c1a578fda6831b563300c4e805b1ebce538716a47d82"
+        "imports_sha256": "5b60bf5ff69102db934ddcee8ced020af72f10e85398ed9b4c753bfa520beacb"
       },
       "classification": "sdk-default",
-      "contract": "Destination-control container for the typed-wait tests. Inherits installed CosmosDict point/write defaults, observed ETags and partition routing from AtomicMemoryContainer. Its only override is the query: plain JSON rows of one partition, filtered by the waiting request id the attempt store asks for, as the SDK returns query rows.",
+      "contract": "Destination-control container for the typed-wait tests. Inherits installed CosmosDict point/write defaults, observed ETags and partition routing from AtomicMemoryContainer. Its only override is the query: plain JSON rows of one partition, filtered by the waiting request id the attempt store asks for, as the SDK returns query rows. Re-reviewed 1.0.194: the class's own AST is unchanged; the module dropped two unused imports, which changed only its imports digest.",
       "tests": [
         "functional_tests/test_person_wait_state.py::test_a_turn_keeps_its_wait_until_the_continuation_ends",
         "functional_tests/test_person_wait_state.py::test_a_continuation_that_stops_again_moves_the_turn_to_its_new_wait"
@@ -7733,10 +7733,10 @@
         "inherited_bases": [
           "AtomicMemoryContainer"
         ],
-        "imports_sha256": "e0f6647c33cdf1aa7693c1a578fda6831b563300c4e805b1ebce538716a47d82"
+        "imports_sha256": "5b60bf5ff69102db934ddcee8ced020af72f10e85398ed9b4c753bfa520beacb"
       },
       "classification": "sdk-default",
-      "contract": "Message container for the typed-wait tests. AtomicMemoryContainer with no override: installed CosmosDict point/write defaults, observed ETags and partition routing.",
+      "contract": "Message container for the typed-wait tests. AtomicMemoryContainer with no override: installed CosmosDict point/write defaults, observed ETags and partition routing. Re-reviewed 1.0.194: the class's own AST is unchanged; the module dropped two unused imports, which changed only its imports digest.",
       "tests": [
         "functional_tests/test_person_wait_state.py::test_a_turn_keeps_its_wait_until_the_continuation_ends",
         "functional_tests/test_person_wait_state.py::test_a_continuation_that_stops_again_moves_the_turn_to_its_new_wait"
