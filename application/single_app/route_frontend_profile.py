@@ -1,6 +1,8 @@
 # route_frontend_profile.py
 
+import logging
 from config import *
+from flask import jsonify, render_template, request, session
 from functions_activity_logging import get_user_login_activity_summary
 from functions_appinsights import log_event
 from functions_authentication import *
@@ -123,7 +125,7 @@ def register_route_frontend_profile(bp):
                     
         except Exception as e:
             debug_print(f"Error refreshing profile image for user {user_id}: {e}")
-            log_event(f"Error refreshing profile image for user {user_id}: {str(e)}", level=logging.ERROR)
+            log_event("Error refreshing profile image", extra={"user_id": user_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({"error": "Internal server error"}), 500
     
     @bp.route('/api/user/activity-trends', methods=['GET'])

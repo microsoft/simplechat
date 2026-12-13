@@ -257,8 +257,6 @@ def test_config_version_update():
     try:
         config_file = os.path.join(REPO_ROOT, "application/single_app/config.py")
         if os.path.exists(config_file):
-            with open(config_file, 'r', encoding='utf-8') as f:
-                content = f.read()
                 
             if app_version_is_at_least("0.230.003"):
                 print("✅ Config version properly updated to 0.230.003")

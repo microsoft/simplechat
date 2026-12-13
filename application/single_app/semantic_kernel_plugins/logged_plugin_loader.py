@@ -78,7 +78,7 @@ class LoggedPluginLoader:
             return False
         
         # Debug logging
-        log_event(f"[LOGGED_PLUGIN_LOADER] Starting to load plugin: {plugin_name} (type: {plugin_type})")
+        log_event("[LOGGED_PLUGIN_LOADER] Starting to load plugin", extra={"plugin_name": plugin_name, "plugin_type": plugin_type})
         
         if not plugin_name:
             log_event(f"[LOGGED_PLUGIN_LOADER] Plugin manifest missing required 'name' field", level=logging.ERROR)
@@ -110,7 +110,7 @@ class LoggedPluginLoader:
                 self._auto_create_companion_schema_plugin(manifest, plugin_name)
             
             log_event(
-                f"[LOGGED_PLUGIN_LOADER] Successfully loaded plugin: {plugin_name}",
+                "[LOGGED_PLUGIN_LOADER] Successfully loaded plugin",
                 extra={
                     "plugin_name": plugin_name,
                     "plugin_type": plugin_type,
@@ -126,7 +126,7 @@ class LoggedPluginLoader:
             raise
         except Exception as e:
             log_event(
-                f"[LOGGED_PLUGIN_LOADER] Failed to load plugin: {plugin_name}",
+                "[LOGGED_PLUGIN_LOADER] Failed to load plugin",
                 extra={
                     "plugin_name": plugin_name,
                     "plugin_type": plugin_type,
@@ -142,7 +142,6 @@ class LoggedPluginLoader:
         """Create a plugin instance from manifest."""
         manifest = copy_action_manifest(manifest)
         manifest["type"] = resolve_action_type(manifest)
-        plugin_name = manifest.get('name')
         plugin_type = manifest.get('type')
         
         # Handle different plugin types
@@ -170,7 +169,6 @@ class LoggedPluginLoader:
                 discovered_plugins = discover_plugins()
                 plugin_type = manifest.get('type')
                 name = manifest.get('name')
-                description = manifest.get('description', '')
                 # Normalize for matching
                 def normalize(s):
                     return s.replace('_', '').replace('-', '').replace('plugin', '').lower() if s else ''
@@ -190,19 +188,20 @@ class LoggedPluginLoader:
                 if matched_class:
                     try:
                         plugin = matched_class(manifest) if 'manifest' in matched_class.__init__.__code__.co_varnames else matched_class()
-                        log_event(f"[LOGGED_PLUGIN_LOADER] Instanced plugin: {name} (type: {plugin_type})", {"plugin_name": name, "plugin_type": plugin_type}, level=logging.INFO)
+                        log_event("[LOGGED_PLUGIN_LOADER] Instanced plugin", {"plugin_name": name, "plugin_type": plugin_type}, level=logging.INFO)
                         return plugin
                     except Exception as e:
-                        log_event(f"[LOGGED_PLUGIN_LOADER] Failed to instantiate plugin: {name}: {e}", {"plugin_name": name, "plugin_type": plugin_type, "error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
+                        log_event("[LOGGED_PLUGIN_LOADER] Failed to instantiate plugin", {"plugin_name": name, "plugin_type": plugin_type, "error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
                 else:
-                    log_event(f"[LOGGED_PLUGIN_LOADER] Unknown plugin type: {plugin_type} for plugin '{name}'", {"plugin_name": name, "plugin_type": plugin_type}, level=logging.WARNING)
+                    log_event("[LOGGED_PLUGIN_LOADER] Unknown plugin type", {"plugin_name": name, "plugin_type": plugin_type}, level=logging.WARNING)
             except Exception as e:
                 log_event(f"[LOGGED_PLUGIN_LOADER] Error discovering plugin types: {e}", {"error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
+        return None
     
     def _create_openapi_plugin(self, manifest: Dict[str, Any]):
         """Create an OpenAPI plugin instance."""
         plugin_name = manifest.get('name')
-        log_event(f"[LOGGED_PLUGIN_LOADER] Attempting to create OpenAPI plugin: {plugin_name}", level=logging.DEBUG)
+        log_event("[LOGGED_PLUGIN_LOADER] Attempting to create OpenAPI plugin", extra={"plugin_name": plugin_name}, level=logging.DEBUG)
         
         try:
             log_event(f"[LOGGED_PLUGIN_LOADER] Creating OpenAPI plugin using factory",
@@ -381,7 +380,7 @@ class LoggedPluginLoader:
                 raise McpConfigurationError("MCP actions must use the MCP action type.")
             return plugin_class(manifest)
         except (ImportError, AttributeError) as e:
-            self.logger.error(f"Failed to create Python plugin {class_name} from {module_name}: {e}")
+            log_event("[LOGGED_PLUGIN_LOADER] Failed to create Python plugin", extra={"plugin_class": class_name, "module_name": module_name, "error": str(e)}, level=logging.ERROR)
             return None
     
     def _create_sql_plugin(self, manifest: Dict[str, Any]):
@@ -394,10 +393,10 @@ class LoggedPluginLoader:
             elif plugin_type == 'sql_query':
                 return SQLQueryPlugin(manifest)
             else:
-                self.logger.error(f"Unknown SQL plugin type: {plugin_type}")
+                log_event("[LOGGED_PLUGIN_LOADER] Unknown SQL plugin type", extra={"plugin_type": plugin_type}, level=logging.ERROR)
                 return None
         except ImportError as e:
-            self.logger.error(f"Failed to import SQL plugin class for {plugin_type}: {e}")
+            log_event("[LOGGED_PLUGIN_LOADER] Failed to import SQL plugin class", extra={"plugin_type": plugin_type, "error": str(e)}, level=logging.ERROR)
             return None
     
     def _auto_create_companion_schema_plugin(self, query_manifest: Dict[str, Any], query_plugin_name: str):
@@ -416,7 +415,7 @@ class LoggedPluginLoader:
             # Check if schema plugin already exists in kernel
             if schema_plugin_name in self.kernel.plugins:
                 log_event(
-                    f"[LOGGED_PLUGIN_LOADER] Companion schema plugin already exists: {schema_plugin_name}",
+                    "[LOGGED_PLUGIN_LOADER] Companion schema plugin already exists", extra={"schema_plugin": schema_plugin_name},
                     level=logging.DEBUG
                 )
                 return
@@ -445,7 +444,7 @@ class LoggedPluginLoader:
             )
             
             log_event(
-                f"[LOGGED_PLUGIN_LOADER] Auto-created companion SQL Schema plugin: {schema_plugin_name}",
+                "[LOGGED_PLUGIN_LOADER] Auto-created companion SQL Schema plugin",
                 extra={"query_plugin": query_plugin_name, "schema_plugin": schema_plugin_name},
                 level=logging.INFO
             )
@@ -641,18 +640,7 @@ class LoggedPluginLoader:
                             
                             # Log to Application Insights if logger is available
                             if hasattr(self, 'logger'):
-                                self.logger.info(
-                                    f"OpenAPI function {func_name} executed successfully",
-                                    extra={
-                                        'plugin_name': plugin_name,
-                                        'function_name': func_name,
-                                        'execution_time': execution_time,
-                                        'user_context': user_context,
-                                        'parameters': kwargs,
-                                        'result_length': len(str(result)),
-                                        'status': 'success'
-                                    }
-                                )
+                                log_event("[PLUGIN_FUNCTION_LOGGER] OpenAPI function executed successfully", extra={"plugin_name": plugin_name, "operation_name": func_name, "execution_time": execution_time, "result_length": len(str(result)), "status": "success"})
                             
                             return result
                             
@@ -671,18 +659,7 @@ class LoggedPluginLoader:
                             
                             # Log error to Application Insights if logger is available
                             if hasattr(self, 'logger'):
-                                self.logger.error(
-                                    f"OpenAPI function {func_name} failed",
-                                    extra={
-                                        'plugin_name': plugin_name,
-                                        'function_name': func_name,
-                                        'execution_time': execution_time,
-                                        'user_context': user_context,
-                                        'parameters': kwargs,
-                                        'error': str(e),
-                                        'status': 'failed'
-                                    }
-                                )
+                                log_event("[PLUGIN_FUNCTION_LOGGER] OpenAPI function failed", extra={"plugin_name": plugin_name, "operation_name": func_name, "execution_time": execution_time, "error": str(e), "status": "failed"}, level=logging.ERROR)
                             
                             raise
                     

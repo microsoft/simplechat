@@ -150,15 +150,3 @@ async function deletePlugin(name) {
     }
 }
 
-function showPluginModalError(msg) {
-    if (window.pluginModalStepper) {
-        window.pluginModalStepper.showError(msg);
-    } else {
-        // Fallback to legacy error display
-        const errDiv = document.getElementById('plugin-modal-error');
-        if (errDiv) {
-            errDiv.textContent = msg;
-            errDiv.classList.remove('d-none');
-        }
-    }
-}

@@ -22,7 +22,6 @@ def _read_workspace_file(*relative_parts: str) -> str:
 
 def test_chat_document_action_followups_are_persisted() -> None:
     route_content = _read_workspace_file('application', 'single_app', 'route_backend_chats.py')
-    config_content = _read_workspace_file('application', 'single_app', 'config.py')
 
     assert_app_version_at_least("0.241.023")
     assert 'def _build_document_action_hybrid_citations(execution_result):' in route_content, (

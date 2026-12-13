@@ -113,7 +113,6 @@ def test_version_bumped_for_prompt_toolbar_position_fix():
     """Verify config version was bumped for the prompt toolbar placement fix."""
     print('Testing config version bump...')
 
-    config_content = read_file(CONFIG_FILE)
     assert_app_version_at_least("0.241.030")
 
     print('Config version bump passed')

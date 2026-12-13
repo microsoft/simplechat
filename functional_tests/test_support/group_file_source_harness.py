@@ -23,7 +23,6 @@ import importlib.util
 import json
 import socket
 import sys
-import uuid
 from copy import deepcopy
 from functools import wraps
 from types import SimpleNamespace
@@ -41,7 +40,6 @@ from test_support.agent_delegation import (
     execute_functions,
     module_stub,
 )
-from test_support.versioning import assert_app_version_at_least
 
 
 LIST_PATH = "/api/groups/group-a/file-sources"

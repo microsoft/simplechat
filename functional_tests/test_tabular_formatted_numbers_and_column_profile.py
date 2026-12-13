@@ -2,10 +2,12 @@
 # test_tabular_formatted_numbers_and_column_profile.py
 """
 Functional test for formatted numbers in tabular calculations and the per-column value profile.
-Version: 1.0.11
+Version: 1.0.176
 Implemented in: 0.261.470
 ISO currency codes, declared comma-decimal columns and listed text values added in: 0.261.471
 A decimal comma declared over a column a point reads is a finding with both readings, in: 1.0.11
+The distinct values of a column of text alone listed too, in: 1.0.88
+Text longer than the short lists take listed apart (long_text_values), in: 1.0.176
 
 This test ensures that a number written with presentation marks is calculated as a number,
 that text which writes no number is still refused, that the preparation tells the author of a
@@ -212,7 +214,12 @@ def test_preparation_says_what_every_column_holds_without_being_asked():
     assert context["context_columns"] == []
     assert context["column_values"] == [
         # 0.261.524: reads_as is how every program reads the column, from all of its cells.
-        {"column": "vendor", "text": 4, "reads_as": "text"},
+        # 1.0.88: a column of text alone lists its distinct values too, after the text among
+        # numbers.
+        {"column": "vendor", "text": 4, "reads_as": "text", "text_values": [
+            {"value": "A", "count": 1}, {"value": "B", "count": 1},
+            {"value": "C", "count": 1}, {"value": "D", "count": 1},
+        ]},
         {
             "column": "amount", "numeric_text": 3, "text": 1, "reads_as": "mixed",
             "text_values": [{"value": "pending", "count": 1}],
@@ -220,7 +227,7 @@ def test_preparation_says_what_every_column_holds_without_being_asked():
         # 0.261.546: a column with date cells says the earliest and latest date they write.
         {"column": "paid_on", "blank": 1, "date_text": 3, "reads_as": "date",
          "earliest_date": "2026-09-01", "latest_date": "2026-09-04"},
-        {"column": "note", "blank": 3, "text": 1, "reads_as": "text"},
+        {"column": "note", "blank": 3, "text": 1, "reads_as": "text", "text_values": [{"value": "late", "count": 1}]},
     ]
     # The profile and the calculation agree cell by cell: what it counts as numeric is summed,
     # and the one cell it counts as text is the one that stops a sum.
@@ -232,19 +239,18 @@ def test_preparation_says_what_every_column_holds_without_being_asked():
     with pytest.raises(TabularTransformationEvaluationError):
         _run(_total_spec(), content)
     assert _run(_total_spec(), content.replace(b"D,pending", b"D,0"))["records"] == [{"total": "1350.25"}]
-    # Text is listed only where it sits among numbers: a column of text alone is counted, not listed.
-    # The cell value "late" is looked for as a whole value: latest_date (0.261.546) contains the word.
-    assert '"late"' not in json.dumps(context["column_values"]) and '"A"' not in json.dumps(context["column_values"])
 
 
 def test_the_text_among_a_columns_numbers_is_listed_with_how_often_it_occurs():
     rows = ["100"] * 40 + ["N/A"] * 5 + ["pending"] * 2 + ["TBD"] + ["x" * 121] * 3
     context = _profile(("amount\n" + "\n".join(rows) + "\n").encode())
     assert context["column_values"] == [{
-        "column": "amount", "numeric_text": 40, "text": 11, "text_longer_than_listed": 3, "reads_as": "mixed",
+        "column": "amount", "numeric_text": 40, "text": 11, "reads_as": "mixed",
         "text_values": [
             {"value": "N/A", "count": 5}, {"value": "pending", "count": 2}, {"value": "TBD", "count": 1},
         ],
+        # From 1.0.176 the longer text is listed apart instead of only counted.
+        "long_text_values": [{"value": "x" * 121, "count": 3}],
     }]
     # With the values named, a calculation can set them aside by name and sum the rest.
     spec = _total_spec()
@@ -292,12 +298,16 @@ def test_the_profile_does_not_grow_with_the_number_of_rows():
         lines = ["vendor,amount,region"] + [f'V{index},"$1,{index % 900 + 100}.00",R{index % 7}' for index in range(rows)]
         return ("\n".join(lines) + "\n").encode()
 
-    small, large = _profile(table(50)), _profile(table(50_000))
+    small, large = _profile(table(60)), _profile(table(50_000))
     assert large["physical_row_count"] == 50_000
     assert large["column_values"] == [
-        {"column": "vendor", "text": 50_000, "reads_as": "text"},
+        # 1.0.88: a text column lists its distinct values while they are few, and says when not.
+        {"column": "vendor", "text": 50_000, "reads_as": "text",
+         "text_values_not_listed": "more_distinct_values_than_listed"},
         {"column": "amount", "numeric_text": 50_000, "reads_as": "number"},
-        {"column": "region", "text": 50_000, "reads_as": "text"},
+        {"column": "region", "text": 50_000, "reads_as": "text", "text_values": [
+            *({"value": f"R{index}", "count": 7143} for index in range(6)), {"value": "R6", "count": 7142},
+        ]},
     ]
     size = lambda context: len(json.dumps(context, ensure_ascii=False).encode("utf-8"))
     # A thousand times the rows adds only the digits of the counts.

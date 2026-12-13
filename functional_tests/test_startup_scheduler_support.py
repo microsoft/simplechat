@@ -10,7 +10,6 @@ the dedicated scheduler entrypoint exists, and the deployment guidance
 documentation describes native Python and container startup behavior.
 """
 
-import os
 import sys
 from pathlib import Path
 from test_support.versioning import assert_app_version_at_least  # noqa: E402

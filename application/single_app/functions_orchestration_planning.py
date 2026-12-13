@@ -428,7 +428,10 @@ def public_planning_message(message):
         or metadata.get("masked") or metadata.get("masked_ranges") or is_soft_deleted_message(message)
     ):
         orchestration = dict(metadata.get("orchestration") or {})
-        for field in ("planning_status", "planning_submission_id", "planning_error", "planning_run_started"):
+        for field in (
+            "planning_status", "planning_submission_id", "planning_error", "planning_error_code",
+            "planning_error_rule", "planning_run_started",
+        ):
             orchestration.pop(field, None)
         metadata["orchestration"] = orchestration
     elif state:
@@ -440,6 +443,9 @@ def public_planning_message(message):
             "planning_submission_id": state["submission_id"],
             **({"run_id": state["run_id"]} if state.get("run_id") else {}),
             **({"planning_error": state["error"]} if state.get("error") else {}),
+            # The typed failure, shown as a detail line under the alert (from 1.0.99).
+            **({"planning_error_code": state["error_code"]} if state.get("error_code") else {}),
+            **({"planning_error_rule": state["error_rule"]} if state.get("error_rule") else {}),
             **({"planning_run_started": state["run_started"]} if "run_started" in state else {}),
         }
     if metadata or "metadata" in result:

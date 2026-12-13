@@ -31,7 +31,6 @@ def test_generic_workflow_ui_defaults_to_no_document_action() -> None:
     """New personal and group workflows must expose and default to no document action."""
     print("Testing generic workflow document-optional UI contract...")
 
-    config_content = read_text("application/single_app/config.py")
     feature_doc_content = read_text("docs/explanation/features/GENERIC_WORKFLOW_AUTOMATION.md")
     workflow_js_content = read_text("application/single_app/static/js/workspace/workspace_workflows.js")
 

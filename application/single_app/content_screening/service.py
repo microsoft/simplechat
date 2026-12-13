@@ -14,6 +14,7 @@ from pathlib import Path
 
 from azure.core.exceptions import AzureError
 
+from content_screening import contracts as screening_contracts
 from content_screening.contracts import (
     AVAILABLE_STATES,
     SCREENING_FIELD,
@@ -146,6 +147,10 @@ def document_requires_screening(document, settings=None, *, repository=None):
     """
     if not isinstance(document, dict):
         raise ScreeningValidationError("The document metadata is unavailable.")
+    if not screening_contracts.screening_active():
+        # Withheld: nothing is enrolled, and a marker left from before the
+        # release cleanup is not an enrollment.
+        return False
     if SCREENING_FIELD in document:
         return True
     if is_generated_screening_exempt(document):
@@ -189,6 +194,8 @@ def validate_screening_configuration(settings=None, *, repository=None, check_st
 
 
 def initial_document_marker(document, settings=None):
+    if not screening_contracts.screening_active():
+        return None
     if not document_requires_screening(document, settings):
         return None
     subject = subject_from_document(document)
@@ -421,6 +428,8 @@ def _document_for_upload(document_id, user_id, group_id=None, public_workspace_i
 
 def prepare_document_upload(document_id, user_id, temp_file_path, original_filename, group_id=None, public_workspace_id=None,
                             extraction_mode_override=None):
+    if not screening_contracts.screening_active():
+        return None
     settings = _settings()
     document = _document_for_upload(document_id, user_id, group_id, public_workspace_id)
     if not document_requires_screening(document, settings):
@@ -1005,7 +1014,7 @@ def scan_existing_document(subject, actor_id, job_id=None, *, repository=None, s
 def validate_screened_metadata_update(document, updates):
     """Metadata edits apply directly; a screened file keeps the source format it was inspected as."""
     if (
-        SCREENING_FIELD in document and updates.get("file_name") is not None
+        screening_contracts.screening_active() and SCREENING_FIELD in document and updates.get("file_name") is not None
         and Path(str(updates["file_name"])).suffix.lower() != Path(str(document.get("file_name") or "")).suffix.lower()
     ):
         raise ScreeningValidationError("Renaming a screened file cannot change its source format.")
@@ -1047,8 +1056,12 @@ def reprocess_document(subject, actor_id, extraction_mode, *, repository=None, s
 
 
 def prepare_document_deletion(document, actor_id, *, repository=None, storage=None):
-    """Revoke a screened document before removing private evidence and originals."""
-    if SCREENING_FIELD not in document:
+    """Revoke a screened document before removing private evidence and originals.
+
+    The Excel native inventory shares the private artifact storage, so its
+    revision is still removed while screening is withheld.
+    """
+    if not screening_contracts.screening_active() or SCREENING_FIELD not in document:
         if (
             "excel_native_inventory" in document
             or str(document.get("file_name") or "").lower().endswith((".xlsx", ".xlsm", ".xls"))

@@ -10,7 +10,6 @@ current-filename alias that can belong to a different revision.
 """
 
 import ast
-import sys
 from pathlib import Path
 
 import pytest

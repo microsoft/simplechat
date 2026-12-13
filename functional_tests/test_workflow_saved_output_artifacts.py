@@ -41,7 +41,6 @@ from content_screening.contracts import DocumentHeldError
 from functions_temp_files import scratch_file_dir
 from functions_workflow_artifacts import (
     WorkflowRecordExportSource,
-    authorize_workflow_saved_output_artifact,
     load_workflow_artifact_binding,
     materialize_workflow_saved_output,
 )
@@ -322,7 +321,7 @@ def test_lost_acknowledgements_reuse_the_prepared_bytes_and_address(saved_output
         original = services.publication.messages.create_item
 
         def lose_message_ack(body):
-            result = original(body)
+            original(body)
             monkeypatch.setattr(services.publication.messages, "create_item", original)
             raise TimeoutError("closed-fixture lost message acknowledgement")
 

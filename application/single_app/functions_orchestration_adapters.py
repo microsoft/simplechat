@@ -50,7 +50,7 @@ Charts, Mermaid diagrams and image proposals follow ``functions_orchestration_vi
 gathering steps keep what a planned visual needs, an action step can chart its exact
 results, and the compose step places those charts and writes the diagrams and proposals.
 
-Version: 0.261.437
+Version: 1.0.189
 Source-aware action admission and format rechecks added in: 0.261.437
 """
 
@@ -61,7 +61,11 @@ import re
 from copy import deepcopy
 
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
-from functions_orchestration_context import build_elicitation_user_request, execution_conversation_messages
+from functions_orchestration_context import (
+    build_current_message_search_text,
+    build_elicitation_user_request,
+    execution_conversation_messages,
+)
 from functions_orchestration_execution_policy import orchestration_file_policy
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCapture,
@@ -124,6 +128,7 @@ from functions_orchestration_schema import (
     failure_is_transient,
     transient_retry_wait_seconds,
 )
+from functions_provider_conditions import provider_condition_of_run, provider_run_condition_of
 from functions_orchestration_visuals import (
     agent_visual_note,
     image_proposals_available,
@@ -132,9 +137,6 @@ from functions_orchestration_visuals import (
 
 _LOG_PREFIX = '[ORCHESTRATION_ADAPTERS]'
 
-# The synthesis fallback when the model returns nothing. A visible sentence beats an empty
-# assistant turn, which reads as the feature having silently broken.
-_EMPTY_ANSWER = "I wasn't able to produce an answer for this request."
 
 
 # --------------------------------------------------------------------------------------
@@ -311,6 +313,22 @@ def _step_user_request(text, context):
     )
 
 
+def _web_search_context_allowed(settings):
+    return bool((settings or {}).get('enable_chat_orchestration_web_search_context'))
+
+
+def _current_message_search_text(context):
+    """The user's own words from this turn, for a search that may not carry context.
+
+    A workflow task's message also holds the earlier task's output and other context the
+    workflow appended, so the task sets ``web_search_request`` to its own instructions.
+    """
+    return build_current_message_search_text(
+        _ctx(context, 'web_search_request', None) or _ctx(context, 'user_message', ''),
+        _ctx(context, 'answered_questions', None),
+    )
+
+
 def _public_workspace_ids(context):
     return _ctx(context, 'active_public_workspace_ids', None) or _ctx(context, 'active_public_workspace_id', None)
 
@@ -466,7 +484,13 @@ def _failure_site(error):
 
 
 def _failed_result(summary, error, replan_hint=None):
-    failure = failure_from_exception(error) if isinstance(error, Exception) else build_failure()
+    # A failed provider run says why in its own record, as a code the error carries beside
+    # its sentence: a request limit or a refused request is typed by the one
+    # provider-condition policy (from 1.0.162). Any other error is typed as before.
+    failure = (
+        (provider_run_condition_of(error) or failure_from_exception(error))
+        if isinstance(error, Exception) else build_failure()
+    )
     result = build_step_result(
         status=STEP_STATUS_FAILED,
         summary=failure['message'],
@@ -1384,13 +1408,30 @@ def run_document_compare(step, context, *, settings, user_id, emit, cancel_reque
 # tabular_inspect and tabular_merge -> functions_tabular_merge through functions_orchestration_merge
 # --------------------------------------------------------------------------------------
 
-def _tabular_step_failure(exc, step, user_id, *, failure_code, label, error_type=None):
-    """The result for a refused or failed merge step; only catalog text reaches the user."""
+def _tabular_step_failure(exc, step, user_id, *, failure_code, label, error_type=None, repeats=None):
+    """The result for a refused or failed merge step; only catalog text reaches the user.
+
+    ``repeats(exc)`` says whether the same request fails this way again; the failure is marked
+    where it is made (``repeats_on_retry``; from 1.0.189). A name the step asked for that the
+    files do not hold is kept as the step's observation, with the names they do hold.
+    """
     if error_type is None:
         from functions_tabular_merge import TabularMergeError as error_type
 
     if isinstance(exc, error_type):
-        failure = build_failure(failure_code(exc))
+        from functions_orchestration_failures import observation_subject, request_names_observation
+        from functions_orchestration_merge import MERGE_REQUEST_NAME_KINDS
+
+        engine_code = exc.code if isinstance(exc.code, str) else None
+        details = getattr(exc, 'details', None) or {}
+        observation = request_names_observation(
+            MERGE_REQUEST_NAME_KINDS.get(engine_code), details.get('names_not_found'),
+            details.get('names_that_exist'), engine_code=engine_code,
+        ) if engine_code in MERGE_REQUEST_NAME_KINDS else None
+        failure = build_failure(
+            failure_code(exc), repeats_on_retry=True if callable(repeats) and repeats(exc) else None,
+            execution_code=engine_code, subject_sha256=observation_subject(observation),
+        )
         log_event(
             f'{_LOG_PREFIX} {label} was refused.',
             extra={
@@ -1399,9 +1440,12 @@ def _tabular_step_failure(exc, step, user_id, *, failure_code, label, error_type
             },
             level=logging.WARNING,
         )
-        return build_step_result(
+        result = build_step_result(
             status=STEP_STATUS_FAILED, summary=failure['message'], error=failure['message'], failure=failure,
         )
+        if observation is not None:
+            result['observation'] = observation
+        return result
     # Typed authority, cancellation and lifecycle controls belong to the owning runtime.
     from functions_orchestration_result_runtime import raise_source_service_failure
 
@@ -1472,10 +1516,11 @@ def run_tabular_inspect(step, context, *, settings, user_id, emit, cancel_reques
     except (MixedSourceCancellationError, TabularMergeCancelled):
         return _cancelled_result('Inspecting spreadsheets was cancelled.')
     except Exception as exc:
-        from functions_orchestration_merge import inspect_failure_code
+        from functions_orchestration_merge import inspect_failure_code, inspect_failure_repeats
 
         return _tabular_step_failure(
             exc, step, user_id, failure_code=inspect_failure_code, label='Spreadsheet inspection',
+            repeats=inspect_failure_repeats,
         )
     return build_step_result(status=STEP_STATUS_COMPLETED, summary=summary, task_result=task_result)
 
@@ -1543,9 +1588,12 @@ def run_tabular_merge(step, context, *, settings, user_id, emit, cancel_requeste
     except (MixedSourceCancellationError, TabularMergeCancelled):
         return _cancelled_result('Merging spreadsheets was cancelled.')
     except Exception as exc:
-        from functions_orchestration_merge import merge_failure_code
+        from functions_orchestration_merge import merge_failure_code, merge_failure_repeats
 
-        return _tabular_step_failure(exc, step, user_id, failure_code=merge_failure_code, label='Spreadsheet merge')
+        return _tabular_step_failure(
+            exc, step, user_id, failure_code=merge_failure_code, label='Spreadsheet merge',
+            repeats=merge_failure_repeats,
+        )
     return build_step_result(status=STEP_STATUS_COMPLETED, summary=summary, task_result=task_result)
 
 
@@ -1605,11 +1653,13 @@ def run_document_merge(step, context, *, settings, user_id, emit, cancel_request
     except (MixedSourceCancellationError, DocumentMergeCancelled):
         return _cancelled_result('Merging documents was cancelled.')
     except Exception as exc:
-        from functions_orchestration_document_merge import document_merge_failure_code
+        from functions_orchestration_document_merge import (
+            document_merge_failure_code, document_merge_failure_repeats,
+        )
 
         return _tabular_step_failure(
             exc, step, user_id, failure_code=document_merge_failure_code, label='Document merge',
-            error_type=DocumentMergeError,
+            error_type=DocumentMergeError, repeats=document_merge_failure_repeats,
         )
     return build_step_result(status=STEP_STATUS_COMPLETED, summary=summary, task_result=task_result)
 
@@ -1655,33 +1705,17 @@ def run_tabular_analyze(step, context, *, settings, user_id, emit, cancel_reques
 # web_search -> route_backend_chats.perform_web_search (lazy: circular import otherwise)
 # --------------------------------------------------------------------------------------
 
-# The run error codes the agent service documents: a limit that passes, and a request it
-# will not run. Read as names; no message is read.
-PROVIDER_RATE_LIMIT_CODES = frozenset({'rate_limit_exceeded'})
-PROVIDER_REQUEST_REFUSED_CODES = frozenset({'invalid_prompt'})
-
-
 def _web_search_failure(run):
-    """An application-owned failure for a web search run, from its structured facts only."""
-    run = run if isinstance(run, dict) else {}
-    if run.get('status') == 'agent_not_configured':
-        return build_failure('provider_not_configured')
-    provider_status = run.get('provider_status')
-    if isinstance(provider_status, int) and not isinstance(provider_status, bool) and 400 <= provider_status <= 599:
-        return build_failure('provider_http_error', provider_status=provider_status)
-    if run.get('provider_timeout'):
-        return build_failure('provider_timeout')
-    if run.get('provider_connection'):
-        return build_failure('connection_failed')
-    # The provider's own code for why its run ended (from 1.0.2). A limit passes and the
-    # step waits for it; a refused request is the same request the next time, so the plan
-    # is revised. Any other code, or none, is a provider failure as before.
-    provider_code = run.get('provider_code')
-    if provider_code in PROVIDER_RATE_LIMIT_CODES:
-        return build_failure('provider_rate_limited')
-    if provider_code in PROVIDER_REQUEST_REFUSED_CODES:
-        return build_failure('provider_request_refused', repeats_on_retry=True)
-    return build_failure('provider_failed')
+    """An application-owned failure for a web search run, from its structured facts only.
+
+    Typed by the one provider-condition policy (``provider_condition_of_run``, from
+    1.0.162), as a search classic chat makes directly is: an HTTP status, a timeout, a lost
+    connection, then the provider's own code for why its run ended (from 1.0.2). A limit
+    passes and the step waits for it, by the wait the provider asked for when it named one;
+    a refused request is the same request the next time, so the plan is revised. Any other
+    code, or none, is a provider failure.
+    """
+    return provider_condition_of_run(run)
 
 
 # A research step whose searches did not all return results (from 1.0.19). Before, the first
@@ -1781,7 +1815,12 @@ def _record_failed_searches(step, context, failed_searches, total, *, kept):
 
 def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
     arguments = _arguments(step)
-    query = _step_user_request(arguments.get('query'), context)
+    # Off (the default), the planner's query is not sent: it was written from the
+    # conversation. The search sends the user's own words from this turn instead.
+    query = (
+        _step_user_request(arguments.get('query'), context)
+        if _web_search_context_allowed(settings) else _current_message_search_text(context)
+    )
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Cancelled before web search.')
     if not query:
@@ -1829,6 +1868,7 @@ def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
             search_context_label='chat_orchestration',
             result_types=arguments.get('result_types'),
             cancel_requested=cancel_requested,
+            time_zone=_ctx(context, 'time_zone', None),
             **invocation_kwargs,
         )
         invocation_kwargs['invocation_capture'].require_valid(captured=True)
@@ -2088,6 +2128,7 @@ def run_url_fetch(step, context, *, settings, user_id, emit, cancel_requested):
             url_access_context=URL_ACCESS_CONTEXT_CHAT,
             include_direct_user_urls=False,
             additional_seed_urls=additional_seed_urls,
+            time_zone=_ctx(context, 'time_zone', None),
         )
     except OrchestrationInvocationCancelledError:
         return _cancelled_result('Linked page authorization was cancelled.')
@@ -2213,6 +2254,10 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
             ))
 
         active_group_ids = _ctx(context, 'active_group_ids', None) or []
+        search_request = (
+            user_message if _web_search_context_allowed(settings)
+            else _current_message_search_text(context)
+        )
         try:
             search_kwargs = {}
             execution_control = _ctx(context, '_execution_control', None)
@@ -2222,7 +2267,9 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                 settings=settings,
                 conversation_id=_ctx(context, 'conversation_id', None),
                 user_id=user_id,
-                user_message=user_message,
+                # The research query planner writes the searches from this text, so it gets
+                # only what the searches themselves may send.
+                user_message=search_request,
                 user_message_id=_ctx(context, 'user_message_id', None),
                 chat_type=_text(_ctx(context, 'chat_type', 'personal')) or 'personal',
                 document_scope=_ctx(context, 'doc_scope', 'all'),
@@ -2231,8 +2278,9 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                     else _ctx(context, 'active_group_id', None)
                 ),
                 active_public_workspace_id=_ctx(context, 'active_public_workspace_id', None),
-                # Use the resolved current request, not the step's context-derived objective.
-                web_search_query_text=build_web_search_query_text(user_message),
+                # Never the step's context-derived objective. With conversation context
+                # allowed, the resolved current request; otherwise the user's own words.
+                web_search_query_text=build_web_search_query_text(search_request),
                 result_types=arguments.get('result_types'),
                 system_messages_for_augmentation=[],
                 agent_citations_list=[],
@@ -2241,6 +2289,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                 deep_research_planner_client=planner_client,
                 deep_research_planner_model=planner_model,
                 cancel_requested=cancel_requested,
+                time_zone=_ctx(context, 'time_zone', None),
                 on_query_progress=query_progress,
                 invocation_capture=capture,
                 **search_kwargs,
@@ -2343,6 +2392,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
             include_direct_user_urls=False,
             additional_seed_urls=message_seed_urls,
             invocation_capture=capture,
+            time_zone=_ctx(context, 'time_zone', None),
         )
     except OrchestrationInvocationCancelledError:
         return _cancelled_result('Deep research authorization was cancelled.')
@@ -2474,7 +2524,7 @@ def _agent_citations(plugin_logger, user_id, conversation_id, seen_before, root_
             try:
                 return sanitize_plugin_invocation_value(make_json_serializable(value), max_string_length=None)
             except Exception:
-                pass
+                pass  # A value that cannot be serialized is recorded as None.
         return None
 
     citations = []

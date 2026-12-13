@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for paged action rows, truncation disclosure, and carried guidance.
-Version: 1.0.72
-Implemented in: 0.260.011
+Version: 1.0.90
+Implemented in: 0.260.011; rows from the result the agent names in 1.0.90
 
 A deployment test produced three defects that the log confirmed:
 
@@ -19,11 +19,14 @@ A deployment test produced three defects that the log confirmed:
   3. Those same calls reported `truncated=True`, yet the published file gave no
      indication that it covered only part of the matching data.
 
-This test ensures overlapping pages collapse to distinct rows, truncated source
-results are disclosed on the artifact, and the guidance format falls back to the
-clarification the reply is answering.
+This test ensures overlapping pages of the action result an agent names collapse to
+distinct rows, truncated source results are disclosed on the artifact, earlier turns are
+never read for rows (from 1.0.90), and the guidance format falls back to the clarification
+the reply is answering.
 """
 
+import inspect
+import json
 import sys
 import traceback
 from pathlib import Path
@@ -40,12 +43,13 @@ from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from functions_generated_file_exports import (  # noqa: E402
     GENERATED_FILE_PAGING_GUIDANCE,
     GENERATED_FILE_TRUNCATED_ROWS_NOTE,
+    NAMED_ACTION_RESULT_FUNCTION_NAME,
+    NAMED_ACTION_RESULT_PLUGIN_NAME,
     build_generated_file_artifact_metadata,
     build_generated_file_export,
     build_generated_file_output_guidance,
     build_structured_artifact_rows_payload,
-    extract_authorized_function_result_rows,
-    function_results_report_truncated_rows,
+    resolve_named_action_result,
 )
 
 
@@ -75,6 +79,16 @@ def _history_call(rows, truncated):
     }
 
 
+def _named(function_name='list_parameter_history'):
+    """The citation GeneratedFile.use_action_result leaves when the agent names a result."""
+    return {
+        'success': True,
+        'plugin_name': NAMED_ACTION_RESULT_PLUGIN_NAME,
+        'function_name': NAMED_ACTION_RESULT_FUNCTION_NAME,
+        'function_result': json.dumps({'selected': True, 'function_name': function_name, 'plugin_name': ''}),
+    }
+
+
 def test_overlapping_pages_collapse_to_distinct_rows():
     """Re-reading an action from the same start must not double the dataset."""
     print("Testing overlapping paged action results...")
@@ -82,10 +96,10 @@ def test_overlapping_pages_collapse_to_distinct_rows():
         full_page = _telemetry_rows(0, 500)
         # The agent narrowed only the stop time, so this page repeats the first 300 rows.
         overlapping_page = _telemetry_rows(0, 300)
-        rows = extract_authorized_function_result_rows([
+        rows = resolve_named_action_result([
             _history_call(full_page, True),
             _history_call(overlapping_page, False),
-        ])
+        ], 'list_parameter_history')['rows']
 
         assert len(rows) == 500, f'expected 500 distinct rows, got {len(rows)}'
         signatures = {tuple(sorted(row.items())) for row in rows}
@@ -102,10 +116,10 @@ def test_non_overlapping_pages_still_combine():
     """Genuine continuation pages must still extend the dataset."""
     print("Testing non-overlapping paged action results...")
     try:
-        rows = extract_authorized_function_result_rows([
+        rows = resolve_named_action_result([
             _history_call(_telemetry_rows(0, 500), True),
             _history_call(_telemetry_rows(500, 401), False),
-        ])
+        ], 'list_parameter_history')['rows']
 
         assert len(rows) == 901, f'expected 901 combined rows, got {len(rows)}'
         print("Test passed!")
@@ -120,13 +134,12 @@ def test_truncated_source_is_reported():
     """A capped action result must be recognizable as partial."""
     print("Testing truncation detection...")
     try:
-        assert function_results_report_truncated_rows([
+        assert resolve_named_action_result([
             _history_call(_telemetry_rows(0, 500), True),
-        ]) is True, 'truncated result was not detected'
-        assert function_results_report_truncated_rows([
+        ], 'list_parameter_history')['rows_truncated'] is True, 'truncated result was not detected'
+        assert resolve_named_action_result([
             _history_call(_telemetry_rows(0, 401), False),
-        ]) is False, 'complete result was reported as truncated'
-        assert function_results_report_truncated_rows([]) is False, 'empty results reported truncation'
+        ], 'list_parameter_history')['rows_truncated'] is False, 'complete result was reported as truncated'
         print("Test passed!")
         return True
     except Exception as e:
@@ -142,7 +155,7 @@ def test_csv_export_discloses_truncated_rows():
         export_payload = build_generated_file_export(
             'convert the parameter history to csv without changes',
             'Here is the telemetry export.',
-            function_results=[_history_call(_telemetry_rows(0, 500), True)],
+            function_results=[_history_call(_telemetry_rows(0, 500), True), _named()],
         )
 
         assert export_payload is not None, 'no CSV export was produced'
@@ -174,7 +187,7 @@ def test_complete_export_is_not_marked_partial():
         export_payload = build_generated_file_export(
             'convert the parameter history to csv without changes',
             'Here is the telemetry export.',
-            function_results=[_history_call(_telemetry_rows(0, 401), False)],
+            function_results=[_history_call(_telemetry_rows(0, 401), False), _named()],
         )
 
         assert export_payload is not None, 'no CSV export was produced'
@@ -196,9 +209,8 @@ def test_structured_payload_reports_truncation():
     try:
         for output_format in ('json', 'xml'):
             payload = build_structured_artifact_rows_payload(
-                f'convert the parameter history to {output_format} without changes',
                 output_format,
-                function_results=[_history_call(_telemetry_rows(0, 500), True)],
+                function_results=[_history_call(_telemetry_rows(0, 500), True), _named()],
             )
             assert payload is not None, f'no {output_format} payload was produced'
             assert payload['rows_truncated'] is True, f'{output_format} payload lost the truncation flag'
@@ -210,23 +222,17 @@ def test_structured_payload_reports_truncation():
         return False
 
 
-def test_reachback_rows_carry_prior_truncation():
-    """Rows recovered from an earlier turn must keep that turn's truncation signal."""
-    print("Testing reach-back truncation signal...")
+def test_earlier_turns_are_never_read_for_rows():
+    """From 1.0.90 a file's rows come from this turn's reply or a result it names, never earlier turns."""
+    print("Testing that no earlier turn is read...")
     try:
-        prior_results = [_history_call(_telemetry_rows(0, 500), True)]
+        assert 'prior_function_results_loader' not in inspect.signature(build_generated_file_export).parameters
         export_payload = build_generated_file_export(
             'convert those results to csv without changes',
             'Using the telemetry already retrieved.',
             function_results=[],
-            prior_function_results_loader=lambda: prior_results,
         )
-
-        assert export_payload is not None, 'no CSV export was produced from prior rows'
-        assert export_payload['row_source'] == 'earlier action result', (
-            f"unexpected row source {export_payload['row_source']}"
-        )
-        assert export_payload['rows_truncated'] is True, 'reach-back lost the truncation flag'
+        assert export_payload is None, 'a file was made with no rows this turn named'
         print("Test passed!")
         return True
     except Exception as e:
@@ -341,7 +347,7 @@ if __name__ == "__main__":
         test_csv_export_discloses_truncated_rows,
         test_complete_export_is_not_marked_partial,
         test_structured_payload_reports_truncation,
-        test_reachback_rows_carry_prior_truncation,
+        test_earlier_turns_are_never_read_for_rows,
         test_guidance_carries_pending_format,
         test_paging_guidance_reaches_prose_formats,
         test_route_resolves_guidance_format_from_clarification,

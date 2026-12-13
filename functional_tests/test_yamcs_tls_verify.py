@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional tests for the Yamcs action's TLS verification setting.
-Version: 0.261.442
+Version: 1.0.98
 Implemented in: 0.261.442
 
 Runs real plugin and connection-test bodies with the pinned Yamcs/Requests
@@ -24,7 +24,7 @@ from pathlib import Path
 import re
 import socket
 import sys
-from typing import Any, Callable, Dict, Iterable, List, Optional
+from typing import Annotated, Any, Callable, Dict, Iterable, List, Optional
 import unittest
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit

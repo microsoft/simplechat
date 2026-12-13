@@ -146,12 +146,14 @@ def configure_action_credential_runtime():
         publish_chat_result=publish_chat_result,
     ))
     from semantic_kernel_plugins.agent_scope_plugin import create_agent_scope_plugin
+    from semantic_kernel_plugins.generated_file_plugin import create_generated_file_plugin
 
     continuation.configure_action_credential_continuation_services(continuation.CredentialContinuationServices(
         collect_sources=access.current_request_source_provenance,
         authorize_source=access.assert_document_available,
         resolve_agent=resolve_agent,
         create_scope_plugin=create_agent_scope_plugin,
+        create_file_plugin=create_generated_file_plugin,
     ))
     # Bind initialized validators rather than importing orchestration/bootstrap in a tool.
     from functions_user_input import (
@@ -200,11 +202,18 @@ def configure_action_credential_runtime():
             raise UserInputError("input_invalid", 400) from error
 
     def capture_citations(frame):
+        """This turn's records, as citations: what the chat gathered for the agent before it
+        ran (kept on the turn's budget, from 1.0.160), then the calls made in the agent's run."""
         from functions_orchestration_adapters import _agent_citations
 
-        return _agent_citations(
-            None, frame.identity.user_id, frame.identity.conversation_id, set(),
-            root_id=frame.budget.root_id, scoped_invocations=frame.budget.invocations(),
-        )
+        return [
+            *frame.budget.turn_citations(),
+            *_agent_citations(
+                None, frame.identity.user_id, frame.identity.conversation_id, set(),
+                root_id=frame.budget.root_id, scoped_invocations=frame.budget.invocations(),
+            ),
+        ]
 
-    configure_user_input(UserInputServices(normalize_question, normalize_answer, capture_citations))
+    from functions_chat_content_checks import check_display_text
+
+    configure_user_input(UserInputServices(normalize_question, normalize_answer, check_display_text, capture_citations))

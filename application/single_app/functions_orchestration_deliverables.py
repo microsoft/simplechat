@@ -1,13 +1,14 @@
 # functions_orchestration_deliverables.py
 """What the user asked to receive, and whether the plan can actually deliver each part.
 
-Version: 1.0.10
+Version: 1.0.189
 Implemented in: 0.261.138
 Document merge recipes added in: 0.261.245
 One-sheet or sheet-per-file question for spreadsheet merges added in: 0.261.246
 Gathered results and charts must reach the answer or a file, with chart delivery notes, in: 0.261.293
 Explicit compose visual omission checks shared with final delivery in: 0.261.341
 An answer that reports a workflow proposal is told what its card shows in: 1.0.10
+A plan that proposes a workflow must select an answer in: 1.0.179
 
 The planner lists its plan's deliverables first: the answer, files, images, charts, and
 diagrams the user asked for (``requested: explicit``) and anything it adds on its own
@@ -100,6 +101,8 @@ REQUESTED_SUGGESTED = 'suggested'
 STATUS_PLANNED = 'planned'
 STATUS_UNAVAILABLE = 'unavailable'
 IMPLICIT_ANSWER_ID = 'answer'
+# The refusal of a plan that proposes a workflow and selects no answer (from 1.0.179).
+WORKFLOW_PROPOSAL_ANSWER_RULE = 'workflow_proposal_answer_required'
 # The step, and the answer it delivers, of a plan the server derives when a file cannot be made.
 COMPLETED_WORK_ANSWER_ID = 'answer_from_completed_work'
 MAX_DELIVERABLES = 12
@@ -196,7 +199,6 @@ _RESULT_KIND_FOR_SOURCE = {
     'records': 'records-v1', 'text': 'text-v1', 'markdown': 'markdown-v1',
     'structured_value': 'structured-v1',
 }
-_TEXT_OUTPUT_KINDS = ('text-v1', 'markdown-v1')
 _ANSWER_PRODUCERS = frozenset({CAPABILITY_COMPOSE, CAPABILITY_DOCUMENT_ANALYZE, CAPABILITY_DOCUMENT_COMPARE})
 _IMAGE_OPTION_NAMES = (('size', 'sizes'), ('quality', 'qualities'), ('background', 'backgrounds'))
 
@@ -212,6 +214,12 @@ VISUAL_DELIVERY_MESSAGES = {
     'not_in_answer': 'The answer did not include it.',
     'step_not_completed': 'The step that makes it did not finish.',
 }
+# Why a chart or diagram an answer step owed is missing although that step finished (from
+# 1.0.189). The step was told in place, while it wrote, which visual it owed and that a chart
+# it wrote held no values, or that correction did not fit its context, which another attempt
+# meets again; what it then wrote is its answer. Running it again repeats that exchange: in run 23 (NASA-09 t3) four attempts each wrote the answer again without the chart,
+# because the calculation had matched no rows. Such an answer is delivered with the app's note.
+VISUAL_REASONS_OF_A_FINISHED_ANSWER = frozenset({'not_in_answer', 'chart_without_values'})
 # The reply of a saved plan that gathered information but had no step to write an answer from it.
 UNREAD_GATHER_MESSAGE = (
     'The information was gathered, but this plan had no step that writes an answer from it. '
@@ -368,10 +376,10 @@ def build_deliverable_availability(settings, *, capabilities, unavailable=None, 
         if capability_id in available
     ]
     facts = [
-        'Only render_file creates a downloadable file. Text, CSV, or Markdown written into the chat '
-        'answer is not a file.',
-        'web_search, url_fetch, and deep_research return text and links only. They cannot retrieve, '
-        'download, or embed existing images or photographs.',
+        ('Only render_file creates a downloadable file. Text, CSV, or Markdown written into the chat '
+        'answer is not a file.'),
+        ('web_search, url_fetch, and deep_research return text and links only. They cannot retrieve, '
+        'download, or embed existing images or photographs.'),
     ]
     recipes = []
     if rendering:
@@ -437,11 +445,11 @@ def build_deliverable_availability(settings, *, capabilities, unavailable=None, 
             facts.append(MERGE_LAYOUT_FACT)
     if explicit_images['status'] == 'available':
         facts.extend([
-            'generate_image follows the visual style the user asks for, including photorealistic '
+            ('generate_image follows the visual style the user asks for, including photorealistic '
             'images. Every generated image is AI-generated and captioned as such; never present it '
-            'as a real photograph, as a depiction of a real event, or as something found on the web.',
-            'DOCX, PDF, and PPTX files embed the generated images their prepared content places. '
-            'Other formats do not contain images.',
+            'as a real photograph, as a depiction of a real event, or as something found on the web.'),
+            ('DOCX, PDF, and PPTX files embed the generated images their prepared content places. '
+            'Other formats do not contain images.'),
         ])
         recipes.append({'for': 'Images the user asked for', 'steps': (
             'one generate_image step per image, each with a self-contained prompt and title; bind '
@@ -1202,6 +1210,17 @@ def compile_deliverables(
             'The user selected the Image control: declare at least one explicit image deliverable.',
             rule='missing_selected_image',
         )
+    if strict and final_step is None and planned_workflows:
+        # The proposal card is shown after the answer, so a plan that proposes a workflow
+        # selects an answer too (from 1.0.179; run 22, OIG-10 t1, whose only step was the
+        # proposal and whose reply was the executor's "content is prepared" line).
+        raise DeliverableError(
+            'A workflow proposal is reviewed on a card shown after the answer, so this plan needs '
+            'an answer as well. Add a compose step that tells the user what is proposed, and answers '
+            'anything the request wants now, and select its answer as final_response.',
+            # A literal, as every deliverable refusal's rule is (WORKFLOW_PROPOSAL_ANSWER_RULE).
+            rule='workflow_proposal_answer_required',
+        )
     if strict:
         options = ((availability.get(KIND_IMAGE) or {}).get('explicit') or {}).get('options') or {}
         for step in steps:
@@ -1333,14 +1352,41 @@ def _workflow_proposal_guidance(entry, outcome):
     )
 
 
-def compose_deliverable_guidance(step, images, workflow_proposals=None):
+def _made_files_guidance(files):
+    """What the answer is told about the files this run has already made (from 1.0.87).
+
+    ``files`` are the run's committed file cards (``committed_artifact_card``), the render
+    steps' own results. Each named file is stored and listed after the answer, so the answer
+    describes it as made. Before, the answer step was given nothing about the run's files and
+    wrote that they were not ready while the list after it showed both (run 18A, FAA-02).
+    """
+    made = []
+    for card in files or ():
+        if not isinstance(card, dict) or not isinstance(card.get('file_name'), str) or not card['file_name']:
+            continue
+        line = f"- {card['file_name']}, a {_format_label(card.get('output_format'))}"
+        if type(card.get('row_count')) is int and card['row_count'] >= 0:
+            line += f", {card['row_count']} rows"
+        if line not in made:
+            made.append(line)
+    if not made:
+        return None
+    return '\n'.join((
+        'This run has already made these files. Each is stored and is listed with its download '
+        'link after your answer, so it is ready now; describe it as made:',
+        *made[:40],
+    ))
+
+
+def compose_deliverable_guidance(step, images, workflow_proposals=None, files=None):
     """System guidance for an answer step, from its deliverables and its bound images.
 
     ``images`` lists the generated images this step received as inputs, each a dict with
     ``asset_id`` and ``title``. ``workflow_proposals`` maps each proposal step's id to what became
     of it (``functions_orchestration_workflows.workflow_proposal_outcome``); a step that reports a
-    proposal is told what the card after it shows (from 1.0.10). The guidance is built from
-    structured plan and run data only.
+    proposal is told what the card after it shows (from 1.0.10). ``files`` are the files the run
+    has made before this step, from the render steps' results; the step is told they are made
+    (from 1.0.87). The guidance is built from structured plan and run data only.
     """
     brief = step.get('deliverable_context') or []
     kinds = {
@@ -1348,6 +1394,9 @@ def compose_deliverable_guidance(step, images, workflow_proposals=None):
         for output in step.get('outputs') or () if isinstance(output, dict)
     }
     lines = []
+    made = _made_files_guidance(files)
+    if made:
+        lines.append(made)
     rendered = [entry for entry in brief if entry['relation'] == 'rendered_as' and entry.get('enabled', True)]
     for entry in rendered:
         lines.append(_rendered_output_guidance(entry, kinds.get(entry.get('output'))))
@@ -1865,6 +1914,11 @@ def visual_delivery(plan, statuses, answer, charts, *, without_values=None):
     them, again. ``charts`` is ``gathered_charts``' result and ``answer`` the published text.
     ``without_values`` are the steps whose chart was left out because it held no number; a
     chart missing for that reason is reported as that.
+
+    A state that is not delivered carries its ``reason`` for finalization, which decides the
+    attempt's outcome from it and saves the state without it. A chart or diagram an answer step that
+    finished did not include (``VISUAL_REASONS_OF_A_FINISHED_ANSWER``) is not in ``redraw``: that
+    step was told in place and answered (from 1.0.189).
     """
     without_values = set(without_values or ())
     steps = [step for step in plan.get('steps') or () if step.get('enabled', True)]
@@ -1902,12 +1956,12 @@ def visual_delivery(plan, statuses, answer, charts, *, without_values=None):
                         'chart_without_values'
                         if kind == KIND_CHART and step['step_id'] in without_values else 'not_in_answer'
                     )
-                    again.append(step['step_id'])
         if shown:
             states.append({'id': deliverable['id'], 'state': 'delivered'})
         elif reasons:
             states.append({
-                'id': deliverable['id'], 'state': 'not_delivered', 'message': VISUAL_DELIVERY_MESSAGES[reasons[0]],
+                'id': deliverable['id'], 'state': 'not_delivered', 'reason': reasons[0],
+                'message': VISUAL_DELIVERY_MESSAGES[reasons[0]],
             })
             redraw.extend(again)
     return states, list(dict.fromkeys(redraw))

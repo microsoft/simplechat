@@ -1,10 +1,6 @@
 // chat-messages.js
 import { parseCitations, showCitedTextPopup } from "./chat-citations.js";
 import { renderFeedbackIcons } from "./chat-feedback.js";
-import {
-  showLoadingIndicatorInChatbox,
-  hideLoadingIndicatorInChatbox,
-} from "./chat-loading-indicator.js";
 import { getDocumentMetadata, fetchDocumentVersions, personalDocs, groupDocs, publicDocs, getSelectedTags, getEffectiveScopes, ensureDocumentPickerReady, isAssignedKnowledgeActive, isUserWorkspaceContextEnabled, activateUserWorkspaceContextForChatUpload, selectWorkspaceDocumentForChatUpload, registerConversationTaskDocument, updateConversationTaskDocumentsFromMessages, getConversationTaskDocumentIds, getConversationTaskDocumentSummary } from "./chat-documents.js";
 import { chatLinkRequestSelection, commitChatLinkReference, getChatLinkReferenceForRequest, hasActiveChatLinkBinding } from "./chat-links.js";
 import { promptSelect } from "./chat-prompts.js";
@@ -14,7 +10,6 @@ import {
   addConversationToList,
   loadConversations
 } from "./chat-conversations.js";
-import { updateSidebarConversationTitle } from "./chat-sidebar-conversations.js";
 import { getActiveConversationContext, getActiveConversationScope } from "./chat-conversation-scope.js";
 import { escapeHtml, isColorLight, addTargetBlankToExternalLinks, sanitizeHttpUrl } from "./chat-utils.js";
 import { showToast } from "./chat-toast.js";
@@ -26,6 +21,7 @@ import {
 import { autoplayTTSIfEnabled, isTTSAutoplayEnabled, playTTS } from "./chat-tts.js";
 import { saveUserSetting } from "./chat-layout.js";
 import { sendMessageWithStreaming } from "./chat-streaming.js";
+import { isSupersededOrchestrationAttempt, supersededOrchestrationRunIds } from "./chat-orchestration-lineage.js";
 import {
     applySavedAnalysisContext,
     disposeSavedAnalysisViews,
@@ -1264,10 +1260,6 @@ function syncComparisonLeftOptions(preferredSelection = '') {
   documentComparisonLeftSelect.disabled = getSelectedComparisonTargetIds().length === 0;
 }
 
-function addSelectedComparisonTarget(versionId) {
-  assignComparisonTarget(versionId);
-}
-
 function removeSelectedComparisonTarget(versionId) {
   const normalizedVersionId = String(versionId || '').trim();
   if (!normalizedVersionId) {
@@ -2395,6 +2387,8 @@ export function loadMessages(conversationId) {
           .filter(message => message?.role === 'assistant' && message?.id)
           .map(message => String(message.id))
       );
+      // Orchestration attempts a later attempt replaced, hidden as on the V2 page (from 1.0.190).
+      const supersededRunIds = supersededOrchestrationRunIds(data.messages);
       data.messages.forEach((msg) => {
         // Skip deleted messages (when conversation archiving is enabled)
         if (msg.metadata && msg.metadata.is_deleted === true) {
@@ -2403,6 +2397,10 @@ export function loadMessages(conversationId) {
         }
         // A workflow run's own post is replaced by its mirrored reply, which says the same.
         if (msg.metadata && msg.metadata.superseded_by_workflow_reply) {
+          return;
+        }
+        // An orchestration attempt the server or a retry followed is history, not the answer.
+        if (isSupersededOrchestrationAttempt(msg, supersededRunIds)) {
           return;
         }
         console.log(`[loadMessages Loop] -------- START Message ID: ${msg.id} --------`);
@@ -8607,7 +8605,7 @@ function loadUserMessageMetadata(messageId, container, retryCount = 0) {
             const collapseElement = document.getElementById(`${imageId}-info`);
 
             if (collapseElement) {
-              const bsCollapse = new bootstrap.Collapse(collapseElement, {
+              new bootstrap.Collapse(collapseElement, {
                 toggle: true
               });
 
@@ -9204,29 +9202,6 @@ function toggleImageInfo(messageDiv, messageId, fullMessageObject) {
       window.scrollTo(0, currentScrollTop);
     }
   }, 10);
-}
-
-/**
- * Toggle the metadata drawer for AI, image, and file messages
- */
-function toggleMessageMetadata(messageDiv, messageId) {
-  const existingDrawer = messageDiv.querySelector('.message-metadata-drawer');
-
-  if (existingDrawer) {
-    // Drawer exists, remove it
-    existingDrawer.remove();
-    return;
-  }
-
-  // Create new drawer
-  const drawerDiv = document.createElement('div');
-  drawerDiv.className = 'message-metadata-drawer mt-2 p-3 border rounded bg-light';
-  drawerDiv.innerHTML = '<div class="spinner-border spinner-border-sm" role="status"><span class="visually-hidden">Loading...</span></div>';
-
-  messageDiv.appendChild(drawerDiv);
-
-  // Load metadata
-  loadMessageMetadataForDisplay(messageId, drawerDiv);
 }
 
 /**
@@ -10053,7 +10028,6 @@ function executeMessageDeletion(deleteThread = false) {
   const {
     messageDiv,
     messageId,
-    messageType,
     conversationId,
     isCollaborativeConversation,
   } = pendingDeletion;
@@ -10145,12 +10119,10 @@ function executeMessageDeletion(deleteThread = false) {
 
     // If we got a 404, suggest reloading messages
     if (error.message && error.message.includes('not found')) {
-      showToast(error.message + ' Click here to reload messages.', 'error', 8000, () => {
-        // Reload messages when toast is clicked
-        if (window.currentConversationId) {
-          loadMessages(window.currentConversationId);
-        }
-      });
+      showToast(error.message + ' Reloading messages.', 'error');
+      if (window.currentConversationId) {
+        loadMessages(window.currentConversationId);
+      }
     } else {
       showToast(error.message || 'Failed to delete message', 'error');
     }

@@ -10,8 +10,6 @@ const maxRoundsGroup = document.getElementById('max_rounds_per_agent_group');
 const maxRoundsInput = document.getElementById('max_rounds_per_agent');
 const saveOrchBtn = document.getElementById('save-orchestration-settings-btn');
 const orchestrationTypeSelect = document.getElementById('orchestration_type');
-const selectedAgentDropdown = document.getElementById('default-agent-select');
-const agentModalSaveBtn = document.getElementById('agent-modal-save-btn');
 const perUserSKToggle = document.getElementById('toggle-per-user-sk');
 const agentsTableBody = document.getElementById('agents-table-body');
 const mergeGlobalToggle = document.getElementById('toggle-merge-global-sk');
@@ -19,12 +17,6 @@ let orchestrationTypes = [];
 let orchestrationSettings = {};
 let agents = [];
 let selectedAgent = null;
-
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text ?? '';
-    return div.innerHTML;
-}
 
 // --- Function Definitions ---
 
@@ -258,17 +250,6 @@ function governAgent(agent) {
     }
 }
 
-// Utility: Show agent modal error
-function showAgentModalError(msg) {
-    const errDiv = document.getElementById('agent-modal-error');
-    if (errDiv) {
-        errDiv.textContent = msg;
-        errDiv.style.display = 'block';
-    } else {
-        showToast(msg, 'danger');
-    }
-}
-
 // --- Orchestration Settings Logic ---
 async function loadOrchestrationSettings() {
     try {
@@ -476,38 +457,6 @@ async function toggleAgentEnabled(idx) {
         showToast(`Agent ${nextEnabledState ? 'enabled' : 'disabled'}!`, 'success');
     } catch (err) {
         showToast('Failed to update agent state.', 'danger');
-    }
-}
-
-// Helper to (re)attach change handler to dropdown
-function attachSelectedAgentDropdownHandler() {
-    const oldDropdown = document.getElementById('default-agent-select');
-    if (oldDropdown) {
-        // Clone the dropdown to remove all previous listeners
-        const newDropdown = oldDropdown.cloneNode(true);
-        oldDropdown.parentNode.replaceChild(newDropdown, oldDropdown);
-        newDropdown.addEventListener('change', async function () {
-            const newSelectedName = newDropdown.value;
-            if (!newSelectedName || (selectedAgent && newSelectedName === selectedAgent)) return;
-            try {
-                const resp = await fetch('/api/admin/agents/selected_agent', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name: newSelectedName })
-                });
-                if (!resp.ok) {
-                    const data = await resp.json();
-                    showToast(data.error || 'Failed to set selected agent.', 'danger');
-                    return;
-                }
-                // Wait a moment to ensure backend update, then reload
-                await new Promise(res => setTimeout(res, 150));
-                await loadAllAdminAgentData();
-                showToast('Selected agent updated!', 'success');
-            } catch (err) {
-                showToast('Failed to set selected agent.', 'danger');
-            }
-        });
     }
 }
 

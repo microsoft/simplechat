@@ -7,9 +7,7 @@ Implemented in: 0.230.024
 """
 
 import requests
-import json
 import sys
-import os
 
 def test_user_management_api():
     """Test the enhanced user management API endpoint"""

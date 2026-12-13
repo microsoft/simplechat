@@ -22,7 +22,12 @@ from app_settings_store import (
 )
 from model_catalog_runtime import configure_catalog_provider
 from model_catalog_updates import CatalogUpdates
+import base64
+from azure.cosmos import exceptions
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from bs4 import BeautifulSoup
+from cryptography.fernet import Fernet, InvalidToken
 from content_screening.contracts import (
     CONTENT_SCREENING_AVAILABLE,
     ScreeningCitationsRequiredError,
@@ -58,7 +63,7 @@ from functions_document_actions import get_default_document_action_capabilities
 # in a leaf module because admin_settings_fields needs them and cannot import
 # this one, which builds a Cosmos client at import time through config.
 from functions_group_assignment_ids import (
-    GROUP_WORKFLOW_ALLOWED_GROUP_ID_PARSE_DEPTH_LIMIT,
+    GROUP_WORKFLOW_ALLOWED_GROUP_ID_PARSE_DEPTH_LIMIT,  # noqa: F401 - re-exported for existing callers
     _iter_group_workflow_allowed_group_id_candidates,
     normalize_group_workflow_allowed_group_id,
     normalize_group_workflow_allowed_group_ids,
@@ -150,6 +155,100 @@ from support_menu_config import (
     normalize_support_latest_features_visibility,
 )
 
+# Names other modules take through `from functions_settings import *`. Keep this list exact:
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "AGENTS_PAGE_PROMOTED_POPULAR_TAG_LABEL_DEFAULT",
+    "CHAT_COMPLETION_AUDIO_SOUND_IDS",
+    "CONTENT_UNDERSTANDING_API_VERSION_DEFAULT",
+    "CONTENT_UNDERSTANDING_DOCUMENT_ANALYZER_DEFAULT",
+    "CONTENT_UNDERSTANDING_IMAGE_ANALYZER_DEFAULT",
+    "DOCUMENT_INTELLIGENCE_MANUAL_EXTRACTION_MODES",
+    "EMBEDDING_CHARS_PER_TOKEN",
+    "EMBEDDING_CHUNK_UTILIZATION",
+    "EMBEDDING_CONTEXT_FALLBACK_TOKENS",
+    "EXTRACTION_ENGINE_CONTENT_UNDERSTANDING",
+    "EXTRACTION_ENGINE_DOCUMENT_INTELLIGENCE",
+    "FONT_SIZE_PREFERENCES",
+    "WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT",
+    "add_search_to_history",
+    "build_migrated_model_endpoints_from_legacy",
+    "clear_user_search_history",
+    "coerce_multi_model_endpoint_enablement",
+    "configure_application_cache",
+    "configure_model_catalog_runtime",
+    "enabled_required",
+    "get_application_update_status",
+    "get_chunk_size_cap",
+    "get_chunk_size_caps_by_key",
+    "get_chunk_size_config",
+    "get_chunk_size_defaults",
+    "get_document_intelligence_auto_sample_pages",
+    "get_effective_document_intelligence_pdf_image_extraction_mode",
+    "get_embedding_safe_chunk_characters",
+    "get_embedding_safe_chunk_words",
+    "get_model_endpoint_default_custom_authority",
+    "get_model_endpoint_management_cloud_for_environment",
+    "get_rate_limit_message",
+    "get_settings",
+    "get_user_search_history",
+    "get_user_settings",
+    "has_chat_file_upload_app_role",
+    "invalidate_user_settings_caches",
+    "is_admin_review_assistant_enabled",
+    "is_chat_file_upload_enabled_for_user",
+    "is_content_understanding_supported_environment",
+    "is_enhanced_extraction_enabled",
+    "is_group_workflows_enabled_for_group",
+    "is_group_workspace_file_download_enabled",
+    "is_mixed_source_chat_search_enabled",
+    "is_mixed_source_conversation_continuity_enabled",
+    "is_mixed_source_relevance_candidates_enabled",
+    "is_personal_workspace_file_download_enabled",
+    "is_public_workspace_file_download_enabled",
+    "is_tabular_processing_enabled",
+    "is_user_workflows_enabled_for_user",
+    "is_workflow_assistant_enabled_for_user",
+    "merge_model_endpoint_payload",
+    "merge_model_endpoints_with_existing",
+    "normalize_agents_page_promoted_popular_agents",
+    "normalize_agents_page_promoted_popular_order",
+    "normalize_agents_page_promoted_popular_tag_label",
+    "normalize_content_understanding_analyzer_id",
+    "normalize_content_understanding_api_version",
+    "normalize_content_understanding_authentication_type",
+    "normalize_content_understanding_endpoint",
+    "normalize_document_intelligence_auto_sample_pages",
+    "normalize_document_intelligence_manual_extraction_mode",
+    "normalize_document_intelligence_pdf_image_extraction_mode",
+    "normalize_file_download_allowed_group_ids",
+    "normalize_file_download_allowed_public_workspace_ids",
+    "normalize_file_sync_allowed_group_ids",
+    "normalize_file_sync_allowed_public_workspace_ids",
+    "normalize_key_vault_reminder_settings",
+    "normalize_model_endpoint_identity_header_settings",
+    "normalize_model_endpoints",
+    "normalize_model_response_length",
+    "normalize_model_response_length_from_model",
+    "normalize_office_embedded_image_max_per_document",
+    "normalize_office_embedded_image_min_pixels",
+    "normalize_public_workspace_display_name",
+    "read_user_settings_snapshot",
+    "redact_admin_settings_secrets_for_form",
+    "resolve_admin_settings_secret_value",
+    "resolve_default_model_selection",
+    "resolve_model_endpoint_foundry_scope",
+    "sanitize_model_endpoints_for_frontend",
+    "sanitize_settings_for_logging",
+    "sanitize_settings_for_user",
+    "save_model_catalog_change",
+    "update_settings",
+    "update_user_settings",
+    "validate_model_endpoint_ca_choices",
+]
+
 
 USER_SETTINGS_REQUEST_CACHE_ATTR = "simplechat_user_settings_request_cache"
 _settings_store_init_lock = threading.Lock()
@@ -176,6 +275,36 @@ WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT = (
     "history is not sent for web search, but any sensitive content you paste into this "
     "message may be sent."
 )
+# The built-in wording when an administrator lets orchestrated searches carry
+# conversation context (enable_chat_orchestration_web_search_context, from 1.0.93).
+WEB_SEARCH_USER_NOTICE_CONVERSATION_CONTEXT_TEXT = (
+    "Your message will be sent to Microsoft Bing for web search. When Chat Orchestration "
+    "plans a search, the search request may also include details from earlier in this "
+    "conversation, such as a name or topic you mentioned before. The full conversation "
+    "history and your files are not sent, but any sensitive content in your message may be."
+)
+
+
+def resolve_web_search_user_notice_text(settings):
+    """Return the web search notice text that matches what searches actually send.
+
+    An administrator's own wording is shown unchanged. Left blank or at either built-in
+    wording, the notice follows the orchestration setting, so the default notice cannot
+    claim that no conversation context is sent while the deployment allows it.
+    """
+    settings = settings if isinstance(settings, dict) else {}
+    text = str(settings.get("web_search_user_notice_text") or "").strip()
+    if text and text not in (
+        WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT, WEB_SEARCH_USER_NOTICE_CONVERSATION_CONTEXT_TEXT,
+    ):
+        return text
+    if settings.get("enable_chat_orchestration") and settings.get(
+        "enable_chat_orchestration_web_search_context"
+    ):
+        return WEB_SEARCH_USER_NOTICE_CONVERSATION_CONTEXT_TEXT
+    return WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT
+
+
 USER_UI_SETTINGS_KEYS = (
     "preferredUiMode",
     "profileImage",
@@ -353,6 +482,11 @@ RETIRED_SETTING_KEYS = (
     # mixed-source Chat and Search all resolve their manifests for real now. Same one-time
     # fingerprint change as above.
     "enable_mixed_source_manifest",
+    # The answer check is made claim by claim, for chat and saved workflows (from 1.0.201).
+    # The check made on the whole answer, which the switch's off position chose, was removed
+    # with the word lists it read a requirement's wording with. Same one-time fingerprint
+    # change as above.
+    "enable_chat_orchestration_claim_check",
 )
 
 
@@ -829,6 +963,7 @@ def _apply_mixed_source_env_kill_switch(settings_payload):
 
 CHAT_FILE_UPLOAD_APP_ROLE = "ChatFileUploadUser"
 WORKFLOW_USER_APP_ROLE = "WorkflowUser"
+ORCHESTRATION_USER_APP_ROLE = "OrchestrationUser"
 DOCUMENT_INTELLIGENCE_PDF_IMAGE_EXTRACTION_MODES = {"read", "layout", "auto"}
 DOCUMENT_INTELLIGENCE_MANUAL_EXTRACTION_MODES = {"read", "layout"}
 DOCUMENT_INTELLIGENCE_AUTO_SAMPLE_PAGES_DEFAULT = 3
@@ -1200,6 +1335,12 @@ def has_workflow_user_app_role(user_roles):
     return WORKFLOW_USER_APP_ROLE.lower() in normalized_roles
 
 
+def has_orchestration_user_app_role(user_roles):
+    """Return True when authenticated claims include the chat orchestration app role."""
+    normalized_roles = {role.lower() for role in normalize_app_role_claims(user_roles)}
+    return ORCHESTRATION_USER_APP_ROLE.lower() in normalized_roles
+
+
 def normalize_group_workflow_assignment_settings(settings):
     """Normalize persisted group workflow assignment settings in-place."""
     if not isinstance(settings, dict):
@@ -1366,6 +1507,23 @@ def is_chat_file_upload_enabled_for_user(settings, user_roles=None, authorizatio
         source_settings.get('require_member_of_chat_file_upload_user', False)
         and not authorization_prechecked
         and not has_chat_file_upload_app_role(user_roles)
+    ):
+        return False
+    return True
+
+
+def is_chat_orchestration_enabled_for_user(settings, user_roles=None):
+    """Return True when chat orchestration is on and the optional app role policy admits the user.
+
+    Orchestration is a deployment-wide switch; ``require_member_of_orchestration_user`` narrows
+    who may use it to holders of the OrchestrationUser app role.
+    """
+    source_settings = settings or {}
+    if not source_settings.get('enable_chat_orchestration'):
+        return False
+    if (
+        source_settings.get('require_member_of_orchestration_user', False)
+        and not has_orchestration_user_app_role(user_roles)
     ):
         return False
     return True
@@ -1789,6 +1947,8 @@ def get_settings(use_cosmos=False, include_source=False):
         # This is the plan/approve/execute layer over chat, and an administrator reading
         # the settings document should not have to guess which is which.
         'enable_chat_orchestration': False,
+        # Narrows chat orchestration to holders of the OrchestrationUser app role (from 1.0.142).
+        'require_member_of_orchestration_user': False,
         'enable_chat_orchestration_completeness_check': True,
         # The next four are part of orchestration and on by default from 0.261.506. Each
         # switch remains so one can be turned off while its effect is measured.
@@ -1806,16 +1966,10 @@ def get_settings(use_cosmos=False, include_source=False):
         # the project owner's decision; no test run had measured it. Needs the reactive loop.
         'enable_chat_orchestration_plan_revision': True,
         # An answer whose check says it could only state that something was not found is
-        # held, and the planner is asked once for a plan that gathers more (from
-        # 0.261.555). On from 1.0.4 by the project owner's decision; no test run had measured
-        # it. Needs the two settings above.
+        # put to the planner, which decides whether another gather can fill it; the answer
+        # is held for its plan that does (from 0.261.555; the planner decides from 1.0.145).
+        # On from 1.0.4 by the project owner's decision. Needs the two settings above.
         'enable_chat_orchestration_gather_again': True,
-        # The answer check asks about each claim of the answer in turn (loop proposal,
-        # section 6.3), corrections act on its findings (6.4) and the answer step writes from
-        # its inputs in as many calls as they need (6.5). On from 1.0.8 by the project owner's
-        # decision; no test run had measured it. A deployment that saved this setting off
-        # keeps it off.
-        'enable_chat_orchestration_claim_check': True,
         # Keeps one record per message of what was done to answer it
         # (calls, findings, attempts, step outcomes) as codes and counts, with the
         # conversation's own run records.
@@ -1835,6 +1989,10 @@ def get_settings(use_cosmos=False, include_source=False):
         'chat_orchestration_timed_approval_seconds': 10,
         'chat_orchestration_allow_user_approval_override': True,
         'chat_orchestration_show_manual_controls': True,
+        # Off: an orchestrated web search or Deep Research search sends only the user's
+        # current message and the answers they gave to its questions, never a query the
+        # planner wrote from the conversation (from 1.0.93).
+        'enable_chat_orchestration_web_search_context': False,
         # Empty means every capability the deployment's other settings already allow.
         # A non-empty list narrows the registry the planner is shown.
         'chat_orchestration_enabled_capabilities': [],
@@ -3106,7 +3264,7 @@ def get_chunk_size_cap(settings=None, unit=None):
         if base_context and base_context > 0:
             return base_context * 2
     except Exception:
-        pass
+        pass  # Fall back to the default chunk size below.
 
     return CHUNK_SIZE_STRUCTURAL_FALLBACK_CAP
 

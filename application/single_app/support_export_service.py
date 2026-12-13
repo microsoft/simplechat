@@ -351,7 +351,7 @@ class SupportExportService:
         self.audit("requested", actor=actor, export_id=job_id, transcripts=plan["include_transcripts"])
         job = self.store.create(job)
         if plan["include_transcripts"]:
-            consent = self.store.create({
+            self.store.create({
                 "id": "consent-" + job_id, "partition_key": plan["user_id"], "record_kind": "consent",
                 "owner_id": plan["user_id"], "requester_id": actor, "job_id": job_id,
                 "plan_fingerprint": job["fingerprint"], "status": "pending", "purpose": plan["purpose"],

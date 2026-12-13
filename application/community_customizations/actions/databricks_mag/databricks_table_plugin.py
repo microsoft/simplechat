@@ -12,7 +12,6 @@ import re
 import sqlglot
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from typing import Annotated, List, Optional, Required
-from functions_appinsights import log_event
 from semantic_kernel.functions import kernel_function
 
 class DatabricksTablePlugin(BasePlugin):

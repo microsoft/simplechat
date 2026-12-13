@@ -1,0 +1,176 @@
+{
+  "about": "Run 21 (build 1.0.139, 2026-12-09), two turns as the run saved them: the approved plan, the answer step's check and the files the run produced. Identifiers, document names, the action reference and the person's name are replaced with placeholders; the structure, the step and deliverable ids, the file names and the check's own words are as saved.",
+  "army08_t3": {
+    "request": "Export the resource checklist and a simple timeline.",
+    "answer_step": "prepare_setup_report",
+    "completed_before_answer": ["read_setup_sources"],
+    "files_made_before_answer": [],
+    "plan": {
+      "deliverables": [
+        {"description": "A DOCX export containing the resource checklist and simple tabletop setup timeline.", "format": "docx", "id": "setup_report", "kind": "file", "quantity": 1, "requested": "explicit", "status": "planned"},
+        {"description": "A simple dependency timeline for the documented tabletop setup sequence, embedded in the report and shown in the chat answer.", "id": "setup_timeline", "kind": "diagram", "requested": "explicit", "status": "planned"},
+        {"description": "A concise source-grounded summary of the exported checklist, timeline, and review constraints.", "id": "answer", "kind": "answer", "requested": "explicit", "status": "planned"}
+      ],
+      "final_response": {"existing_result": null, "output_name": "report", "step_id": "prepare_setup_report", "version": "orchestration-input-binding-v1"},
+      "steps": [
+        {
+          "step_id": "read_setup_sources", "capability_id": "action_invoke", "role": "gather", "enabled": true,
+          "title": "Read selected tabletop setup materials", "depends_on": [], "inputs": {},
+          "outputs": [{"kind": "structured-v1", "name": "prepared"}],
+          "arguments": {
+            "action_ref": "action-ref-placeholder",
+            "document_ids": ["document-1", "document-2", "document-3", "document-4"],
+            "document_read_mode": "mixed", "execution_intent": "gather",
+            "task": "Read the selected synthetic training-site tabletop materials in full."
+          }
+        },
+        {
+          "step_id": "prepare_setup_report", "capability_id": "compose", "role": "reason", "enabled": true,
+          "title": "Prepare checklist and timeline report", "depends_on": ["read_setup_sources"],
+          "delivers": ["answer", "setup_timeline"],
+          "deliverable_context": [
+            {"description": "A concise source-grounded summary of the exported checklist, timeline, and review constraints.", "id": "answer", "kind": "answer", "relation": "delivers", "requested": "explicit"},
+            {"description": "A simple dependency timeline for the documented tabletop setup sequence, embedded in the report and shown in the chat answer.", "id": "setup_timeline", "kind": "diagram", "relation": "delivers", "requested": "explicit"},
+            {"description": "A DOCX export containing the resource checklist and simple tabletop setup timeline.", "enabled": true, "file_name": "preferred-training-site-tabletop-setup-checklist-and-timeline.docx", "format": "docx", "id": "setup_report", "kind": "file", "output": "report", "quantity": 1, "relation": "rendered_as", "requested": "explicit"}
+          ],
+          "inputs": {"setup_findings": {"allow_partial": true, "binding": {"existing_result": null, "output_name": "prepared", "step_id": "read_setup_sources", "version": "orchestration-input-binding-v1"}}},
+          "outputs": [{"kind": "markdown-v1", "name": "report"}],
+          "arguments": {
+            "content_intent": "substantive",
+            "instruction": "Create a finished Markdown report for the requester titled \"Preferred Training-Site Tabletop Setup: Resource Checklist and Timeline.\" Use only the bound source findings.",
+            "knowledge_basis": "sources", "response_policy": "available_information", "visuals": ["diagram"]
+          }
+        },
+        {
+          "step_id": "render_setup_report", "capability_id": "render_file", "role": "render", "enabled": true,
+          "title": "Export setup checklist and timeline report", "depends_on": ["prepare_setup_report"],
+          "delivers": ["setup_report"],
+          "inputs": {"source": {"allow_partial": true, "binding": {"existing_result": null, "output_name": "report", "step_id": "prepare_setup_report", "version": "orchestration-input-binding-v1"}}},
+          "outputs": [],
+          "arguments": {
+            "file_name": "preferred-training-site-tabletop-setup-checklist-and-timeline.docx",
+            "options": {"title": "Preferred Training-Site Tabletop Setup: Resource Checklist and Timeline"},
+            "output_format": "docx", "profile": "prepared_report_v1"
+          }
+        }
+      ]
+    },
+    "saved_step_statuses": {"read_setup_sources": "completed", "prepare_setup_report": "completed", "render_setup_report": "completed"},
+    "saved_check": {
+      "status": "incomplete", "reason_code": "completeness_correction_repeated", "checks": 2, "corrections": 1,
+      "delivered_with_gaps": true, "evidence_basis": "mixed",
+      "requirements": [
+        {"id": "requested_content", "met_by": "not_met", "status": "missing",
+         "reason": "No part of the answer addresses: DOCX export containing the resource checklist and tabletop setup timeline.",
+         "shown": "Part of what you asked for may not be covered: \"Export a resource checklist and a simple timeline for the preferred training-site tabletop setup sequence, using the established people, supplies, task depende…\"."},
+        {"id": "supported_claims", "met_by": "answer", "status": "satisfied", "reason": "Each of the 56 claims holds."},
+        {"id": "information_limits", "met_by": "answer", "status": "satisfied",
+         "reason": "A statement that the sources do not hold something is checked as a claim of the answer."}
+      ]
+    },
+    "saved_item": "DOCX export containing the resource checklist and tabletop setup timeline",
+    "saved_outputs": [
+      {"step_id": "render_setup_report", "file_name": "preferred-training-site-tabletop-setup-checklist-and-timeline.docx",
+       "output_format": "docx", "profile": "prepared_report_v1", "state": "completed", "available": true}
+    ]
+  },
+  "faa10_t2": {
+    "request": "Create the summary CSV, a Word brief, and five slides.",
+    "answer_step": "draft_word_brief",
+    "completed_before_answer": [
+      "prepare_tabular_context", "calculate_summary", "analyze_narrative_guidance", "draft_slide_deck",
+      "render_summary_csv", "render_slide_deck"
+    ],
+    "files_made_before_answer": [
+      {"file_name": "daily_exercise_performance_summary.csv", "output_format": "csv", "profile": "exact_tabular_records_v1"},
+      {"file_name": "daily_exercise_performance_briefing.pptx", "output_format": "pptx", "profile": "prepared_slide_deck_v1"}
+    ],
+    "plan": {
+      "deliverables": [
+        {"description": "Calculated synthetic exercise performance summary CSV", "format": "csv", "id": "summary_csv", "kind": "file", "requested": "explicit", "status": "planned"},
+        {"description": "Word briefing document with findings, data gaps, and interpretation limits", "format": "docx", "id": "word_brief", "kind": "file", "requested": "explicit", "status": "planned"},
+        {"description": "Five-slide synthetic exercise performance presentation", "format": "pptx", "id": "slide_deck", "kind": "file", "requested": "explicit", "status": "planned"},
+        {"description": "Brief completion summary and the grounded briefing content", "id": "answer", "kind": "answer", "requested": "suggested", "status": "planned"}
+      ],
+      "final_response": {"existing_result": null, "output_name": "brief", "step_id": "draft_word_brief", "version": "orchestration-input-binding-v1"},
+      "steps": [
+        {"step_id": "prepare_tabular_context", "capability_id": "tabular_analyze", "role": "reason", "enabled": true,
+         "title": "Prepare exercise-data calculation context", "depends_on": [], "inputs": {},
+         "outputs": [{"kind": "structured-v1", "name": "context"}, {"kind": "structured-v1", "name": "coverage"}], "arguments": {}},
+        {"step_id": "calculate_summary", "capability_id": "tabular_analyze", "role": "reason", "enabled": true,
+         "title": "Calculate briefing summary records", "depends_on": ["prepare_tabular_context"],
+         "inputs": {"preparation": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "context", "step_id": "prepare_tabular_context", "version": "orchestration-input-binding-v1"}}},
+         "outputs": [{"kind": "records-v1", "name": "records"}, {"kind": "records-v1", "name": "lineage"}, {"kind": "structured-v1", "name": "coverage"}], "arguments": {}},
+        {"step_id": "analyze_narrative_guidance", "capability_id": "document_analyze", "role": "reason", "enabled": true,
+         "title": "Analyze source definitions and interpretation limits", "depends_on": [], "inputs": {},
+         "outputs": [{"kind": "records-v1", "name": "findings"}, {"kind": "structured-v1", "name": "coverage"}], "arguments": {}},
+        {"step_id": "draft_slide_deck", "capability_id": "compose", "role": "reason", "enabled": true,
+         "title": "Prepare five-slide presentation", "depends_on": ["calculate_summary", "analyze_narrative_guidance"],
+         "deliverable_context": [
+           {"description": "Five-slide synthetic exercise performance presentation", "enabled": true, "file_name": "daily_exercise_performance_briefing.pptx", "format": "pptx", "id": "slide_deck", "kind": "file", "output": "deck", "relation": "rendered_as", "requested": "explicit"}
+         ],
+         "inputs": {
+           "calculated_records": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "records", "step_id": "calculate_summary", "version": "orchestration-input-binding-v1"}},
+           "narrative_findings": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "findings", "step_id": "analyze_narrative_guidance", "version": "orchestration-input-binding-v1"}}
+         },
+         "outputs": [{"kind": "structured-v1", "name": "deck", "profile": "prepared_slide_deck_v1"}],
+         "arguments": {"content_intent": "substantive", "knowledge_basis": "sources",
+                       "instruction": "Create a complete structured prepared_slide_deck_v1 PowerPoint deck with exactly five wide slides for the requester, titled \"Daily Exercise Performance Briefing.\""}},
+        {"step_id": "render_summary_csv", "capability_id": "render_file", "role": "render", "enabled": true,
+         "title": "Render summary CSV", "delivers": ["summary_csv"], "depends_on": ["calculate_summary"],
+         "inputs": {"source": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "records", "step_id": "calculate_summary", "version": "orchestration-input-binding-v1"}}},
+         "outputs": [],
+         "arguments": {"file_name": "daily_exercise_performance_summary.csv", "options": {}, "output_format": "csv", "profile": "exact_tabular_records_v1"}},
+        {"step_id": "render_slide_deck", "capability_id": "render_file", "role": "render", "enabled": true,
+         "title": "Render five-slide presentation", "delivers": ["slide_deck"], "depends_on": ["draft_slide_deck"],
+         "inputs": {"source": {"allow_partial": true, "binding": {"existing_result": null, "output_name": "deck", "step_id": "draft_slide_deck", "version": "orchestration-input-binding-v1"}}},
+         "outputs": [],
+         "arguments": {"file_name": "daily_exercise_performance_briefing.pptx", "options": {}, "output_format": "pptx", "profile": "prepared_slide_deck_v1"}},
+        {"step_id": "draft_word_brief", "capability_id": "compose", "role": "reason", "enabled": true,
+         "title": "Prepare Word briefing content", "delivers": ["answer"], "depends_on": ["calculate_summary", "analyze_narrative_guidance"],
+         "deliverable_context": [
+           {"description": "Brief completion summary and the grounded briefing content", "id": "answer", "kind": "answer", "relation": "delivers", "requested": "suggested"},
+           {"description": "Word briefing document with findings, data gaps, and interpretation limits", "enabled": true, "file_name": "daily_exercise_performance_briefing.docx", "format": "docx", "id": "word_brief", "kind": "file", "output": "brief", "relation": "rendered_as", "requested": "explicit"}
+         ],
+         "inputs": {
+           "calculated_records": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "records", "step_id": "calculate_summary", "version": "orchestration-input-binding-v1"}},
+           "narrative_findings": {"allow_partial": false, "binding": {"existing_result": null, "output_name": "findings", "step_id": "analyze_narrative_guidance", "version": "orchestration-input-binding-v1"}}
+         },
+         "outputs": [{"kind": "markdown-v1", "name": "brief"}],
+         "arguments": {"content_intent": "substantive", "knowledge_basis": "sources",
+                       "instruction": "Write a polished Word-ready Markdown briefing for the requester titled \"Daily Exercise Performance Briefing\" based only on the bound calculated records, lineage, coverage, and narrative-source observations."}},
+        {"step_id": "render_word_brief", "capability_id": "render_file", "role": "render", "enabled": true,
+         "title": "Render Word briefing", "delivers": ["word_brief"], "depends_on": ["draft_word_brief"],
+         "inputs": {"source": {"allow_partial": true, "binding": {"existing_result": null, "output_name": "brief", "step_id": "draft_word_brief", "version": "orchestration-input-binding-v1"}}},
+         "outputs": [],
+         "arguments": {"file_name": "daily_exercise_performance_briefing.docx", "options": {"title": "Daily Exercise Performance Briefing"}, "output_format": "docx", "profile": "prepared_report_v1"}}
+      ]
+    },
+    "saved_step_statuses": {
+      "prepare_tabular_context": "completed", "calculate_summary": "completed", "analyze_narrative_guidance": "completed",
+      "draft_slide_deck": "completed", "render_summary_csv": "completed", "render_slide_deck": "completed",
+      "draft_word_brief": "completed", "render_word_brief": "completed"
+    },
+    "saved_check": {
+      "status": "incomplete", "reason_code": "completeness_correction_repeated", "checks": 2, "corrections": 1,
+      "delivered_with_gaps": true, "gather_again": "delivered", "gather_again_skipped": "no_gather_step", "evidence_basis": "mixed",
+      "requirements": [
+        {"id": "i1", "met_by": "stated_gap", "status": "satisfied", "gap_kinds": ["information_missing"], "gap_deliverables": [],
+         "requirement": "Brief completion summary and grounded briefing content"},
+        {"id": "i2", "met_by": "stated_gap", "status": "satisfied", "gap_kinds": ["deliverable_missing"], "gap_deliverables": ["word_brief"],
+         "requirement": "Word briefing document covering findings, data gaps, and interpretation limits"},
+        {"id": "claims_hold", "met_by": "not_met", "status": "conflicting",
+         "requirement": "Every claim of the answer holds against what it was written from.",
+         "differences": ["The answer says \"Word briefing made: `daily_exercise_performance_briefing.docx`.\"; this run's record shows \"\"state\":\"not_run_yet\"\"."],
+         "shown": "Some statements could not be confirmed against the sources: \"A separately licensed weather source matched to both the reporting date and station would be required for the specified weather analysis.\"; \"Current public KSEA or KPDX snapshots must not be joined to fictional EX-A or EX-B records or to this historical exercise date.\"."}
+      ]
+    },
+    "saved_statement": "Word briefing made: `daily_exercise_performance_briefing.docx`.",
+    "saved_gap_statement": "They do not establish why a flight was delayed, cancelled, or diverted.",
+    "saved_outputs": [
+      {"step_id": "render_summary_csv", "file_name": "daily_exercise_performance_summary.csv", "output_format": "csv", "profile": "exact_tabular_records_v1", "state": "completed", "available": true},
+      {"step_id": "render_slide_deck", "file_name": "daily_exercise_performance_briefing.pptx", "output_format": "pptx", "profile": "prepared_slide_deck_v1", "state": "completed", "available": true},
+      {"step_id": "render_word_brief", "file_name": "daily_exercise_performance_briefing.docx", "output_format": "docx", "profile": "prepared_report_v1", "state": "completed", "available": true}
+    ]
+  }
+}

@@ -142,9 +142,10 @@ def local_capture(gather_modules, monkeypatch):
         if state.refusal == ("preflight" if source is None else "resolved"):
             return False
         if source is None:
-            return
+            return None
         state.attestor.capture(source_type, producer=state.producer, **kwargs)
         state.sources.append(deepcopy(source))
+        return None
 
     state.capture = capture_types.OrchestrationInvocationCapture(capture)
     try:

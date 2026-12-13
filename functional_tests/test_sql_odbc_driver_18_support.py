@@ -210,7 +210,6 @@ def test_version_updated():
     print("Testing version update...")
 
     try:
-        config_content = read_repo_file('application', 'single_app', 'config.py')
         assert_app_version_at_least("0.241.018")
 
         print("Version updated to 0.241.018.")

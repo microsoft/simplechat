@@ -113,7 +113,7 @@ class FakeTargetContainer:
             try:
                 self.write_barrier.wait(timeout=1.0)
             except threading.BrokenBarrierError:
-                pass
+                pass  # The barrier only widens the overlap; a broken barrier does not end the write.
             time.sleep(0.03)
             if response_hook:
                 response_hook({"x-ms-request-charge": "3.5"}, document)

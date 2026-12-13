@@ -29,7 +29,6 @@ def read_text(relative_path: str) -> str:
 def test_workflow_auto_invoke_attempt_settings_wiring() -> None:
     print("Testing workflow auto-invoke attempt settings wiring...")
 
-    config_content = read_text("application/single_app/config.py")
     settings_content = read_text("application/single_app/functions_settings.py")
     admin_route_content = read_text("application/single_app/route_frontend_admin_settings.py")
     admin_template_content = read_text("application/single_app/templates/admin_settings.html")

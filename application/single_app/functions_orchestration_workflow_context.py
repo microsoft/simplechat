@@ -60,6 +60,7 @@ from functions_orchestration_registry import (
     WORKFLOW_TASK_ACTION_KINDS as WORKFLOW_ACTION_KINDS,
     WORKSPACE_SCOPE_SETTINGS,
 )
+from functions_tabular_merge import tabular_merge_format_for_file_name
 from functions_workflow_limits import (
     get_chat_orchestration_max_workflows_per_user,
     get_orchestration_workflow_min_interval_seconds,
@@ -99,6 +100,10 @@ WORKFLOW_NAME_MATCH_MIN_LENGTH = 3
 NAME_MAX_LENGTH = 80
 AGENT_DESCRIPTION_MAX_LENGTH = 200
 WORKFLOW_DESCRIPTION_MAX_LENGTH = 160
+# The saved limits of a task's name and instructions (functions_personal_workflows), which an
+# answer that states an existing workflow is given whole (from 1.0.97).
+TASK_NAME_MAX_LENGTH = 120
+TASK_INSTRUCTIONS_MAX_LENGTH = 12000
 DOCUMENT_NAME_MAX_LENGTH = 120
 ACTION_NAME_MAX_LENGTH = 80
 SOURCE_TYPE_MAX_LENGTH = 40
@@ -115,6 +120,7 @@ WORKFLOW_SCOPE_TYPES = ('personal', 'group', 'public')
 
 _HANDLE_PREFIXES = {
     'agents': 'agent', 'documents': 'doc', 'sources': 'source', 'workflows': 'workflow', 'scopes': 'scope',
+    'proposals': 'proposal',
 }
 _HANDLE_RE = re.compile(r'^[a-z][a-z0-9_-]{0,63}$')
 # Control, zero-width, line/paragraph separator and bidirectional formatting characters.
@@ -473,22 +479,64 @@ def _read_sources(user_id, settings, user_info):
     return sources
 
 
+# What the workflows catalog reads of each saved workflow (from 1.0.156): the name a catalog row
+# holds it under, and the Cosmos expression that selects it. The catalog query is written from
+# these, and ``_workflow_catalog_row`` keeps only these names, so the catalog is built from
+# exactly what the query selects, whoever supplies the rows. Before, the documents a workflow
+# reads were taken from ``reference_inputs`` and ``tasks``, which the query did not select: every
+# handle record held no document ids, and the check that an answer naming a saved workflow reads
+# its selected sources never found any (run 21, FAA-10). The two arrays are selected narrowly, as
+# the ids of the reference inputs and the tasks' document actions, because up to
+# WORKFLOW_SCAN_LIMIT workflows are read and a task's instructions can be long.
+WORKFLOW_CATALOG_COLUMNS = (
+    ('id', 'c.id'),
+    ('name', 'c.name'),
+    ('description', 'c.description'),
+    ('trigger_type', 'c.trigger_type'),
+    ('schedule', 'c.schedule'),
+    ('is_enabled', 'c.is_enabled'),
+    ('durable_execution', 'c.durable_execution'),
+    ('deleting', 'c.deleting'),
+    ('updated_at', 'c.updated_at'),
+    ('created_at', 'c.created_at'),
+    ('file_sync', 'c.file_sync'),
+    ('one_time', 'c.origin.one_time AS one_time'),
+    (
+        'reference_document_ids',
+        'ARRAY(SELECT VALUE r.document_id FROM r IN c.reference_inputs) AS reference_document_ids',
+    ),
+    (
+        'task_document_actions',
+        'ARRAY(SELECT VALUE t.document_action FROM t IN c.tasks) AS task_document_actions',
+    ),
+)
+WORKFLOW_CATALOG_QUERY = (
+    f'SELECT TOP {WORKFLOW_SCAN_LIMIT} '
+    + ', '.join(expression for _, expression in WORKFLOW_CATALOG_COLUMNS)
+    + ' FROM c WHERE c.user_id = @user_id'
+)
+
+
 def _read_workflows(user_id):
     from config import cosmos_personal_workflows_container
     return list(cosmos_personal_workflows_container.query_items(
-        query=(
-            f'SELECT TOP {WORKFLOW_SCAN_LIMIT} c.id, c.name, c.description, c.trigger_type, c.schedule, '
-            'c.is_enabled, c.durable_execution, c.deleting, c.updated_at, c.created_at, c.file_sync, '
-            'c.origin.one_time AS one_time '
-            'FROM c WHERE c.user_id = @user_id'
-        ),
+        query=WORKFLOW_CATALOG_QUERY,
         parameters=[{'name': '@user_id', 'value': user_id}],
         partition_key=user_id,
     ))
 
 
+def _workflow_catalog_row(workflow):
+    """One saved workflow as the catalog query selects it: the catalog columns and nothing else."""
+    return {name: workflow[name] for name, _ in WORKFLOW_CATALOG_COLUMNS if name in workflow}
+
+
 def _read_wait_workflows(user_id, workflow_ids):
-    """The full saved definitions of the catalog's workflows, read only to decide which are quick."""
+    """The full saved definitions of the named catalog workflows.
+
+    Read to decide which are quick, and, from 1.0.97, to give an answer step the workflows its
+    plan names (``existing_workflow_reports``).
+    """
     from config import cosmos_personal_workflows_container
     ids = [value for value in workflow_ids or () if isinstance(value, str)]
     if not ids:
@@ -896,6 +944,10 @@ def _document_entries(user_id, documents, taken):
         entries.append({
             'entry': {'handle': workflow_handle('documents', key, name, taken), 'name': name},
             'record': {'document_id': document_id, 'scope_type': scope_type, 'scope_id': scope_id},
+            # What the hand-off admission counts against chat's own limits (from 1.0.208): the
+            # server's own rule for a table it can calculate over. Kept beside the record, which
+            # the draft service accepts with its own fields only.
+            'source_kind': 'tabular' if tabular_merge_format_for_file_name(document.get('name')) else 'narrative',
         })
         if len(entries) >= CATALOG_MAX_DOCUMENTS:
             break
@@ -923,6 +975,40 @@ def _workflow_source_keys(workflow):
     return keys
 
 
+# Placeholder a File Sync workflow's document action holds for the document each run syncs.
+_DYNAMIC_DOCUMENT_ID = '__dynamic_file_sync_document__'
+# The most document ids the server-only handle record keeps for one saved workflow (from 1.0.133).
+WORKFLOW_RECORD_MAX_DOCUMENTS = 100
+
+
+def _workflow_document_ids(workflow):
+    """The ids of the documents a saved workflow reads, from its catalog row (from 1.0.133).
+
+    Its shared reference inputs and each task's document action name them, and the catalog query
+    selects exactly those (``reference_document_ids`` and ``task_document_actions``, from
+    1.0.156). Kept only in the server-side handle record, never in the planner-facing catalog:
+    the plan check reads them to find which of the turn's selected sources a workflow the answer
+    names uses (run 20, FAA-10).
+    """
+    references = workflow.get('reference_document_ids')
+    document_ids = list(references) if isinstance(references, list) else []
+    actions = workflow.get('task_document_actions')
+    for action in actions if isinstance(actions, list) else ():
+        if not isinstance(action, dict):
+            continue
+        document_ids.extend(action.get('document_ids') if isinstance(action.get('document_ids'), list) else ())
+        document_ids.extend(
+            action.get('right_document_ids') if isinstance(action.get('right_document_ids'), list) else (),
+        )
+        document_ids.append(action.get('left_document_id'))
+    kept = []
+    for value in document_ids:
+        document_id = _record_id(value, DOCUMENT_ID_MAX_LENGTH)
+        if document_id and document_id != _DYNAMIC_DOCUMENT_ID and document_id not in kept:
+            kept.append(document_id)
+    return kept[:WORKFLOW_RECORD_MAX_DOCUMENTS]
+
+
 def _match_text(value):
     """Casefolded text with whitespace runs collapsed, for finding a workflow's name in a request."""
     if not isinstance(value, str):
@@ -948,7 +1034,7 @@ def _named_by(request_text):
 
 def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_text=None):
     workflows = [
-        workflow for workflow in readers['workflows'](user_id) or ()
+        _workflow_catalog_row(workflow) for workflow in readers['workflows'](user_id) or ()
         if isinstance(workflow, dict) and _record_id(workflow.get('id')) and workflow.get('deleting') is not True
     ]
     workflows.sort(
@@ -978,7 +1064,7 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
             entry['one_time'] = True
         entries.append({
             'entry': entry,
-            'record': {'id': workflow_id},
+            'record': {'id': workflow_id, 'document_ids': _workflow_document_ids(workflow)},
             'snapshot': {
                 'name': name,
                 'trigger_type': trigger_type,
@@ -988,6 +1074,11 @@ def _workflow_entries(user_id, readers, taken, *, rank_for_runs=False, request_t
             },
         })
     return entries
+
+
+def _reading_documents(entries):
+    """How many catalog workflows' handle records name documents, for the context log (a count only)."""
+    return sum(1 for item in entries if item['record']['document_ids'])
 
 
 def _catalog_size(catalog):
@@ -1203,7 +1294,8 @@ def _with_run_catalog(context, *, user_id, readers, request_text, runs=True, res
     workflows = _bounded_catalog({'workflows': entries, 'documents': [], 'sources': [], 'agents': []})['workflows']
     _log_context(
         'Workflow run planning context built.', logging.INFO,
-        workflow_count=len(workflows), duration_ms=int((time.monotonic() - started) * 1000),
+        workflow_count=len(workflows), workflows_reading_documents=_reading_documents(entries),
+        duration_ms=int((time.monotonic() - started) * 1000),
     )
     return _with_workflow_markers({
         **context,
@@ -1282,6 +1374,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
         'Workflow planning context built.', logging.INFO,
         agent_count=len(catalog['agents']), source_count=len(catalog['sources']),
         document_count=len(catalog['documents']), workflow_count=len(catalog['workflows']),
+        workflows_reading_documents=_reading_documents(groups['workflows']),
         duration_ms=int((time.monotonic() - started) * 1000),
     )
     return context
@@ -1457,6 +1550,7 @@ def _with_handoff_marker(context, *, settings, user_id, readers, documents, scop
             kind: {item['entry']['handle']: item['record'] for item in items} for kind, items in groups.items()
         },
         'agent_local': {item['entry']['handle']: item['entry']['local'] for item in groups['agents']},
+        'document_kinds': {item['entry']['handle']: item['source_kind'] for item in groups['documents']},
     }
     _log_context(
         'Workflow hand-off planning context built.', logging.INFO,
@@ -1522,6 +1616,12 @@ def workflow_planner_projection(context):
     if model_kinds:
         # The Microsoft 365 a task on the default model can read, from Enterprise Connections.
         projection['default_model'] = {'action_kinds': list(model_kinds)}
+    # This conversation's latest proposals and their states (from 1.0.179). Absent when there are
+    # none, so a conversation without proposals plans exactly as before.
+    facts = context.get('conversation_proposals')
+    entries = facts.get('entries') if isinstance(facts, dict) else None
+    if isinstance(entries, list) and entries:
+        projection['conversation_proposals'] = entries
     return deepcopy(projection)
 
 
@@ -1702,6 +1802,62 @@ def workflow_answer_time_line(workflow_planning, time_zone, now=None):
     if not workflow_planning_ready(workflow_planning):
         return ''
     return request_local_time_line(resolve_turn_time_zone(time_zone, workflow_planning.get('time_zone')), now)
+
+
+def existing_workflow_reports(workflow_planning, handles, *, user_id, readers=None):
+    """What an answer step is given of each saved workflow its plan names, or None (from 1.0.97).
+
+    ``handles`` are the step's ``workflows`` argument, handles from the turn's
+    ``workflow_planning.catalog.workflows``. Each workflow is read as it is saved now, in one
+    query of the user's own partition, and given in the order named as
+    ``{'name', 'schedule', 'enabled', 'tasks': [{'name', 'instructions'}]}``: no record, task,
+    agent or document id. A workflow deleted since the turn was planned is given as
+    ``{'name': <its catalog name>, 'saved': False}``. Returns None when a handle names no
+    workflow the turn's catalog offered. A failed read raises.
+
+    Before 1.0.97 an answer that relied on a saved workflow was given nothing of it, so it could
+    neither state nor cite the workflow (run 19, FAA-10).
+    """
+    # The catalog lookup lives with the plan checks, which name the same workflows.
+    from functions_orchestration_schema import workflow_run_catalog_entry
+
+    named = []
+    for handle in handles or ():
+        entry = workflow_run_catalog_entry(workflow_planning, handle)
+        if entry is None:
+            return None
+        named.append((entry, workflow_planning['handles']['workflows'][handle]['id']))
+    if not named:
+        return []
+    saved = {
+        workflow['id']: workflow
+        for workflow in _readers(readers)['wait_workflows'](user_id, sorted({record_id for _, record_id in named})) or ()
+        if isinstance(workflow, dict) and isinstance(workflow.get('id'), str) and workflow.get('user_id') == user_id
+        and workflow.get('deleting') is not True
+    }
+    reports = []
+    for entry, record_id in named:
+        workflow = saved.get(record_id)
+        name = clean_catalog_text(entry.get('name'), NAME_MAX_LENGTH) or 'Workflow'
+        if workflow is None:
+            reports.append({'name': name, 'saved': False})
+            continue
+        reports.append({
+            'name': clean_catalog_text(workflow.get('name'), NAME_MAX_LENGTH) or name,
+            'schedule': _trigger_summary(workflow.get('trigger_type'), workflow.get('schedule')),
+            'enabled': workflow.get('is_enabled') is True,
+            'tasks': [
+                {
+                    'name': clean_catalog_text(task.get('name'), TASK_NAME_MAX_LENGTH)
+                    or f'Task {position}',
+                    'instructions': clean_catalog_text(task.get('instructions'), TASK_INSTRUCTIONS_MAX_LENGTH),
+                }
+                for position, task in enumerate(
+                    (task for task in workflow.get('tasks') or () if isinstance(task, dict)), start=1,
+                )
+            ],
+        })
+    return reports
 
 
 def workflow_draft_handles(context):

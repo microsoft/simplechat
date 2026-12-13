@@ -39,7 +39,6 @@ def test_profile_feedback_table_contract():
 
     profile_html = _read_file(PROFILE_TEMPLATE)
     profile_script = _read_file(PROFILE_SCRIPT)
-    config_py = _read_file(CONFIG_FILE)
     render_feedback_body = _extract_function(profile_script, "renderFeedbackTableRows")
     load_feedback_body = _extract_function(profile_script, "loadProfileFeedbackTable")
 

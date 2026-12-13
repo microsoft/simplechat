@@ -1,8 +1,13 @@
 # test_chat_reasoning_runtime.py
 """Functional tests for ordinary-chat reasoning integration.
 
-Version: 0.261.505
+Version: 1.0.128
 Implemented in: 0.261.104
+
+From 1.0.98 the streaming branch makes its answer request through
+``call_after_provider_wait_with_notice``: a rate limit is waited out once (the wait is
+recorded here, never slept) and the request made again before the limit is raised. From
+1.0.128 it is made again while the waits fit in the budget every model call shares.
 
 Executes the actual nonstreaming invocation and streaming branch through shared
 policy/retry functions. Azure seams and sockets are blocked; API errors use the
@@ -97,6 +102,21 @@ class ChatReasoningRuntimeTests(unittest.TestCase):
             guard_model_callable=screening.guard_model_callable,
             assert_current_request_sources_available=screening.assert_current_request_sources_available,
             routing_schema_version=importlib.import_module('functions_model_endpoint_urls').routing_schema_version,
+        )
+        provider_waits = importlib.import_module('functions_orchestration_model_failures')
+        self.namespace.update({
+            name: getattr(provider_waits, name) for name in (
+                'call_after_provider_wait_with_notice', 'PROVIDER_WAIT_CANCELLED', 'provider_wait_failure',
+            )
+        })
+        # The answer made without streaming waits by the same policy (1.0.162), under the
+        # name the route imports the model call's loop by, and records each wait as a thought.
+        provider_conditions = importlib.import_module('functions_provider_conditions')
+        self.namespace.update(
+            call_model_after_provider_wait=provider_waits.call_after_provider_wait,
+            provider_wait_notice=provider_conditions.provider_wait_notice,
+            SERVICE_MODEL=provider_conditions.SERVICE_MODEL,
+            thought_tracker=Mock(),
         )
         vision = importlib.import_module('functions_chat_vision')
         self.namespace.update({
@@ -240,9 +260,24 @@ class ChatReasoningRuntimeTests(unittest.TestCase):
                 with self.subTest(streaming=streaming, error=type(error).__name__):
                     self.create.reset_mock()
                     self.create.side_effect = error
-                    with self.assertRaises(type(error)):
-                        self.invoke(streaming)
-                    self.create.assert_called_once()
+                    waits = []
+                    with patch(
+                        'functions_provider_conditions._wait_unless_cancelled',
+                        lambda seconds, cancel_requested, **_clock: waits.append(seconds) or True,
+                    ), patch('functions_provider_conditions._wait', waits.append):
+                        with self.assertRaises(type(error)):
+                            self.invoke(streaming)
+                    if isinstance(error, RateLimitError):
+                        # Classic chat waits out a limit and makes the same request again
+                        # (1.0.98), while the waits fit in the budget: three waits of a minute
+                        # (1.0.128). The answer made without streaming does the same (1.0.162).
+                        self.assertEqual(self.create.call_count, 4)
+                        self.assertEqual(waits, [60, 60, 60])
+                        first, *others = [call.kwargs for call in self.create.call_args_list]
+                        self.assertTrue(all(other == first for other in others))
+                    else:
+                        self.create.assert_called_once()
+                        self.assertEqual(waits, [])
 
     def test_second_reasoning_failure_is_not_retried_again(self):
         self.create.side_effect = [sdk_error(), sdk_error()]

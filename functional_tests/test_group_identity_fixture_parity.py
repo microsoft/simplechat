@@ -29,7 +29,6 @@ handler calls, with a tiny fake page and route that only capture the fulfilled s
 import sys
 from pathlib import Path
 
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 for candidate in (ROOT, ROOT / "ui_tests", ROOT / "ui_tests" / "fixtures"):

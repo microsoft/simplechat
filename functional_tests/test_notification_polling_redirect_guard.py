@@ -22,7 +22,6 @@ def read_text(relative_path: str) -> str:
 
 
 def test_notification_polling_redirect_guard_contract() -> None:
-    config_content = read_text('application/single_app/config.py')
     base_template_content = read_text('application/single_app/templates/base.html')
     notifications_js_content = read_text('application/single_app/static/js/notifications.js')
 

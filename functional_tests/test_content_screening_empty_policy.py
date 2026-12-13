@@ -1,12 +1,18 @@
 # test_content_screening_empty_policy.py
 """
 Functional tests for enabled-empty Content Screening configuration.
-Version: 0.261.127
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.114
 
 Exercise real policy persistence and shared settings writes behind isolated
 Cosmos, Blob, and authenticated route fixtures. No deployed services are used.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy

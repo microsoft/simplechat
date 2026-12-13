@@ -82,7 +82,6 @@ def test_config_version_is_bumped_for_chat_tag_reset_fix():
     """Verify config version was bumped for the new conversation tag reset fix."""
     print('🔍 Testing config version bump...')
 
-    config_content = read_file(CONFIG_FILE)
     assert_app_version_at_least("0.240.026")
 
     print('✅ Config version bump passed')

@@ -2,17 +2,18 @@
 # test_orchestration_stated_gaps_gather_again.py
 """
 Functional test for answers that state a gap in what was gathered, after test run 18A.
-Version: 1.0.83
+Version: 1.0.201
 Implemented in: 1.0.83
+A whole-answer check read as it was saved, and turns checked by the claim check stand-in: 1.0.201
 
 This test ensures that:
 
-- an answer whose check says it met a requirement by stating a gap is held to gather again
-  whether or not its other requirements were met. An answer that could be delivered with a
-  difference stated, or with what the check could not confirm, is held like one whose check
-  passed. When no plan gathers more, the next attempt delivers it from its saved check, with its
-  note and no model call. FDA-10 turn 1 stated a gap, had a claim no source supported, and was
-  delivered without gathering again;
+- an answer whose check says it met a requirement by stating a gap is put to the planner, and
+  held when its plan gathers again, whether or not its other requirements were met. An answer
+  that could be delivered with a difference stated, or with what the check could not confirm, is
+  held like one whose check passed. When that plan cannot run, the next attempt delivers it from
+  its saved check, with its note and no model call. FDA-10 turn 1 stated a gap, had a claim no
+  source supported, and was delivered without gathering again;
 - a requested item the answer says, even in part, that what was gathered does not hold is met by
   a stated gap. OWEB-05 and W-09 turn 1 gave one figure, said the others were not in the
   retrieved material, and were recorded as answered. It is read from the kinds the labels call
@@ -148,26 +149,30 @@ ANSWER = "Three sites are listed. The register does not give the 2025 figures."
 
 
 def _whole_answer_check(other_status):
-    """A check made on the whole answer with no correction allowed: one requirement met by a stated
-    gap, and one the check left with ``other_status``."""
-    reply = {"requirements": [
+    """A check made on the whole answer, as it was saved until 1.0.201, with no correction left:
+    one requirement met by a stated gap, and one the check left with ``other_status``. No check
+    is made this way from 1.0.201; a saved one is still read."""
+    requirements = [
         {"id": "figures", "requirement": "Give the 2025 figures.", "status": "satisfied", "met_by": "stated_gap",
          "reason": "The answer says the register does not give them.", "evidence_refs": [],
-         "answer_quote": "The register does not give the 2025 figures.", "aspect": "content"},
+         "answer_quote": "The register does not give the 2025 figures.", "aspect": "content",
+         "gap_kinds": ["information_missing"], "gap_deliverables": []},
         {"id": "sites", "requirement": "Name each site's owner.", "status": other_status, "met_by": "not_met",
          "reason": "Not settled.", "evidence_refs": [], "answer_quote": "", "aspect": "content"},
-    ]}
+    ]
     policy = {
-        **completeness.completeness_policy({"enable_chat_orchestration_gather_again": True}, "chat_orchestration"),
-        "max_corrections": 0,
+        key: value for key, value in completeness.completeness_policy(
+            {"enable_chat_orchestration_gather_again": True}, "chat_orchestration",
+        ).items() if key != completeness.CLAIM_CHECK_POLICY_KEY
     }
-    _answer, state = completeness.check_and_correct(
-        ANSWER, instruction={"instruction": "Say what the register holds."},
-        contract={"outputs": [{"name": "answer", "kind": "markdown-v1"}]}, evidence={},
-        policy=policy, invoke=lambda messages, stage, response_format=None: json.dumps(reply),
-        validate=lambda candidate: [],
-    )
-    return state
+    return {
+        "status": "incomplete", "deterministic_status": "passed", "candidate": ANSWER,
+        "policy": {**policy, "max_corrections": 0}, "requirements": requirements,
+        "attempts": [{
+            "candidate_sha256": completeness._digest(ANSWER),
+            "deficiencies": [{"id": "sites", "status": other_status, "aspect": "content"}],
+        }],
+    }
 
 
 def test_an_answer_delivered_with_what_its_check_left_has_its_stated_gaps():
@@ -175,6 +180,8 @@ def test_an_answer_delivered_with_what_its_check_left_has_its_stated_gaps():
     stated = [{
         "id": "figures", "requirement": "Give the 2025 figures.",
         "reason": "The answer says the register does not give them.",
+        # What would fill the gap, as the check typed it (from 1.0.132).
+        "gap_kinds": ["information_missing"], "gap_deliverables": [],
     }]
     # Something asked for that is missing: the answer is delivered with that stated, and before
     # it is, it may be held to gather what it says the register does not give.
@@ -245,6 +252,10 @@ def test_an_answer_with_a_difference_is_held_and_then_delivered_from_its_check(h
     harness.create([compose_step()], replies=[models] * 12, final_response=input_binding("prepare", "answer"))
     execution = harness.prepare()
     execution.context.failure_followed = True
+    # The planner's decision, as the route gives it once it has saved a plan that gathers again
+    # (from 1.0.145; test_orchestration_gather_again covers the route's planning call).
+    asked = []
+    execution.context.gap_decider = lambda facts: asked.append(facts) or {"outcome": "gather", "gather_step_ids": ["look"]}
     execution.execute()
 
     parent = harness.read()
@@ -265,22 +276,23 @@ def test_an_answer_with_a_difference_is_held_and_then_delivered_from_its_check(h
     # Held, not delivered: nothing says it was delivered, and the turn's ledger says it was held.
     assert "delivered_with_gaps" not in report and "gather_again_skipped" not in report
     assert _observations(execution.context, harness.run_id) == [("held", None, 1)]
+    assert report["gap_decision"] == {"outcome": "gather", "round": 1, "gather_step_count": 1}
+    # The planner was asked about the stated gap only; the difference is the note's.
+    [facts] = asked
+    assert [gap["id"] for gap in facts["gaps"]] == [item["id"]] and facts["round"] == 1
     calls = [_format(call) for call in harness.model_calls]
     assert calls == [None, "requested_items", "answer_part_labels", "claim_verdicts", "corrected_answer"]
 
-    # The planner is asked first. It writes no plan that gathers more, so the same plan follows.
-    projection = harness.recovery.recovery_projection(parent)
-    assert projection["eligible"] is True and projection["can_revise_plan"] is True
+    # When the plan cannot run, as when the turn's model calls are spent and the route offers no
+    # revised plan, the same plan follows and delivers the held answer from its saved check.
+    projection = {
+        **harness.recovery.recovery_projection(parent),
+        "can_revise_plan": False, "revised_plan_ready": False, "can_use_available_information": False,
+    }
+    assert projection["eligible"] is True
     decision, reason = progress.automatic_continuation(parent, projection, harness.settings)
-    assert reason is None and decision["kind"] == "revise_plan"
-    harness.run_store.update_orchestration_run(
-        harness.run_id, "owner", {"plan_revision": harness.recovery.refused_plan_revision("revision_failed")},
-        conversation_id="conversation-1",
-    )
-    refused = harness.read()
-    projection = harness.recovery.recovery_projection(refused)
-    decision, reason = progress.automatic_continuation(refused, projection, harness.settings)
     assert reason is None and decision["kind"] == "retry"
+    refused = parent
     authorize = lambda: harness.bootstrap.read_owned_conversation("owner", "conversation-1")
     probe = copy(execution.context)
     probe.result_service = harness.services().results
@@ -309,15 +321,15 @@ def test_an_answer_with_a_difference_is_held_and_then_delivered_from_its_check(h
     assert delivered["status"] == "completed" and not delivered.get("failure")
     report = delivered["task_completeness"]
     assert (report["status"], report["checks"], report["delivered_with_gaps"]) == ("incomplete", 1, True)
-    # It states the same gap, and this attempt may not hold it: the planner is asked once per turn.
-    assert report["gather_again_skipped"] == "attempt_not_admitted"
-    assert _observations(resumed.context, child["id"]) == [("delivered", "attempt_not_admitted", 1)]
+    # It states the same gap, and this attempt runs no round of the gap loop, so it may not hold it.
+    assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", "not_first_attempt")
+    assert _observations(resumed.context, child["id"]) == [("delivered", "not_first_attempt", 1)]
     [skipped] = [extra for message, extra in logged if "delivered without gathering again" in message]
     assert {key: skipped[key] for key in (
         "stage", "gather_again_skipped", "stated_gap_requirement_count", "attempt_index", "failure_followed",
         "check_status", "delivered_with_gaps",
     )} == {
-        "stage": "gather_again", "gather_again_skipped": "attempt_not_admitted", "stated_gap_requirement_count": 1,
+        "stage": "gather_again", "gather_again_skipped": "not_first_attempt", "stated_gap_requirement_count": 1,
         "attempt_index": 2, "failure_followed": True, "check_status": "incomplete", "delivered_with_gaps": True,
     }
     # The reply is the answer, then the difference: information, never a failure.
@@ -347,8 +359,9 @@ def test_an_answer_that_states_a_gap_and_is_not_held_says_why(harness, monkeypat
     [row] = _stored_steps(harness)
     report = row["task_completeness"]
     assert report["delivered_with_gaps"] is True
-    assert report["gather_again_skipped"] == "attempt_not_admitted"
-    assert _observations(execution.context, harness.run_id) == [("delivered", "attempt_not_admitted", 1)]
+    # Nothing follows this attempt, so it may not hold its answer: the record names that condition.
+    assert (report["gather_again"], report["gather_again_skipped"]) == ("delivered", "not_followed")
+    assert _observations(execution.context, harness.run_id) == [("delivered", "not_followed", 1)]
     [skipped] = [extra for message, extra in logged if "delivered without gathering again" in message]
     assert (skipped["attempt_index"], skipped["failure_followed"], skipped["check_status"]) == (1, False, "incomplete")
     content = harness.assistant_messages()[-1]["content"]
@@ -367,18 +380,22 @@ def test_a_step_that_does_not_write_the_turns_answer_is_not_held(initialized_app
     answer = {"step_id": "answer", "capability_id": "compose"}
     assert not progress.answer_is_held(context, notes) and progress.answer_is_held(context, answer)
     stated = [{"id": "figures", "requirement": "Give the 2025 figures.", "reason": "Not in the register."}]
-    for step, admitted, expected in (
-        (notes, True, composition.GAP_NOT_HELD_NOT_THE_TURNS_ANSWER),
-        (answer, False, composition.GAP_NOT_HELD_ATTEMPT_NOT_ADMITTED),
+    # The executor records why an attempt may not hold its answer; the record names that condition.
+    for step, reason_not_admitted, expected in (
+        (notes, None, composition.GAP_NOT_HELD_NOT_THE_TURNS_ANSWER),
+        (answer, progress.GATHER_AGAIN_NO_GATHER_STEP, "no_gather_step"),
+        (answer, progress.GATHER_AGAIN_NOT_FOLLOWED, "not_followed"),
     ):
-        context.gather_again_admitted = admitted
+        context.gather_again_reason = reason_not_admitted
+        context.gather_again_admitted = reason_not_admitted is None
         report = {}
         reason = composition._gap_not_held(
             step, context, {"status": "complete"}, report, stated, delivered_with_gaps=False,
         )
         assert reason == report["gather_again_skipped"] == expected
+        assert report["gather_again"] == composition.GATHER_AGAIN_DELIVERED == "delivered"
     assert _observations(context, "run-1") == [
-        ("delivered", "not_the_turns_answer", 1), ("delivered", "attempt_not_admitted", 1),
+        ("delivered", "not_the_turns_answer", 1), ("delivered", "no_gather_step", 1), ("delivered", "not_followed", 1),
     ]
     print("Test passed!")
 
@@ -389,15 +406,11 @@ def test_a_retained_final_report_that_states_a_gap_says_why_it_is_not_held(harne
     harness.settings.update({"enable_chat_orchestration_completeness_check": True, **ON})
 
     def model_reply():
-        if harness.model_calls[-1]["messages"][0]["content"].startswith("Independently check"):
-            return json.dumps({"requirements": [{
-                "id": "details", "requirement": "Retain every original finding, including the last item.",
-                "status": "satisfied", "met_by": "stated_gap",
-                "reason": "The report says the document gives no date for the last item.",
-                "evidence_refs": ["records"], "answer_quote": "Complete finding 006.", "aspect": "content",
-            }]})
         return narrative_io["reply"]()
 
+    # The report says of each finding that its optional field is not specified: the claim check
+    # (its stand-in) reads those parts as a gap a source could fill.
+    harness.claim_gaps = {"**optional:** Not specified": "information_missing"}
     harness.create([{
         "step_id": "analyze", "capability_id": "document_analyze",
         "arguments": {
@@ -419,7 +432,8 @@ def test_a_retained_final_report_that_states_a_gap_says_why_it_is_not_held(harne
     assert harness.read()["status"] == "completed", harness.read().get("failure")
     [row] = _stored_steps(harness)
     report = row["task_completeness"]
-    assert report["status"] == "complete" and [item["met_by"] for item in report["requirements"]] == ["stated_gap"]
+    assert report["status"] == "complete"
+    assert [item["met_by"] for item in report["requirements"]] == ["stated_gap", "answer"]
     assert report["gather_again_skipped"] == "retained_final_answer"
     assert _observations(execution.context, harness.run_id) == [("delivered", "retained_final_answer", 1)]
     print("Test passed!")

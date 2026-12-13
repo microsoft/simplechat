@@ -1,7 +1,7 @@
 # test_source_review_deep_traversal.py
 """
 Functional test for Deep Source Review archive traversal and link planning.
-Version: 0.241.063
+Version: 1.0.101
 Implemented in: 0.241.062
 
 This test ensures Deep Source Review prioritizes source-archive child links over
@@ -18,7 +18,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP_ROOT))
 
+from datetime import datetime, timezone  # noqa: E402
+
 from functions_source_review import (  # noqa: E402
+    build_research_temporal_context,
     extract_source_review_evidence_from_html,
     get_source_review_config,
     _plan_child_candidates_with_llm,
@@ -199,6 +202,10 @@ def test_llm_planner_can_reorder_only_existing_candidates():
         child_candidates=child_candidates,
         max_select=1,
         source_settings={"source_review_enable_llm_planning": True, "enable_deep_source_review": True},
+        temporal_context=build_research_temporal_context(
+            datetime(2026, 12, 8, 1, 3, tzinfo=timezone.utc),
+            "America/Chicago",
+        ),
     )
     reordered_candidates = _reorder_child_candidates_from_planner(
         child_candidates,

@@ -11,8 +11,6 @@ properly converted and rendered as HTML tables.
 """
 
 import sys
-import os
-import json
 from pathlib import Path
 
 # Add the application directory to the path

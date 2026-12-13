@@ -4,7 +4,13 @@ import logging
 
 from content_screening.access import register_document_api_guards
 from content_screening.contracts import ScreeningError
+import tempfile
+import os
+from functions_document_access_index import validate_document_access_index_shadow
 from config import *
+import uuid
+from flask import jsonify, request
+from werkzeug.utils import secure_filename
 from functions_authentication import *
 from functions_settings import *
 from functions_public_workspaces import *
@@ -22,6 +28,7 @@ from functions_activity_logging import log_document_metadata_update_transaction
 from swagger_wrapper import swagger_route, get_auth_security
 from flask import current_app
 from functions_document_readiness import documents_ready_required
+from functions_route_errors import log_route_exception
 
 
 PUBLIC_WORKSPACE_EXTERNAL_READER_ROLES = ("Owner", "Admin", "DocumentManager", "User")
@@ -131,10 +138,11 @@ def register_route_external_public_documents(bp):
 
             try:
                 with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp_file:
-                    file.save(tmp_file.name)
                     temp_file_path = tmp_file.name
+                    file.save(tmp_file.name)
             except Exception as e:
-                upload_errors.append(f"Failed to save temporary file for {original_filename}: {e}")
+                log_route_exception('external_upload_public_document', e)
+                upload_errors.append(f"Failed to save temporary file for {original_filename}.")
                 if temp_file_path and os.path.exists(temp_file_path):
                     os.remove(temp_file_path)
                 continue
@@ -164,7 +172,7 @@ def register_route_external_public_documents(bp):
                     original_filename=original_filename,
                     public_workspace_id=active_workspace_id,
                 )
-                future = current_app.extensions['executor'].submit_stored(
+                current_app.extensions['executor'].submit_stored(
                     parent_document_id, 
                     process_document_upload_background, 
                     document_id=parent_document_id, 
@@ -347,7 +355,7 @@ def register_route_external_public_documents(bp):
                 extra={'public_workspace_id': active_workspace_id, 'error': str(e)},
                 level=logging.ERROR,
             )
-            return jsonify({"error": f"Error fetching documents: {str(e)}"}), 500
+            return jsonify({"error": "Error fetching documents."}), 500
 
         
         # --- new: do we have any legacy documents? ---
@@ -539,7 +547,8 @@ def register_route_external_public_documents(bp):
                 **delete_result,
             }), 200
         except Exception as e:
-            return jsonify({'error': f'Error deleting public document: {str(e)}'}), 500
+            log_route_exception('external_delete_public_document', e)
+            return jsonify({'error': 'Error deleting public document.'}), 500
 
 
     @bp.route('/external/public_documents/<document_id>/extract_metadata', methods=['POST'])
@@ -567,7 +576,7 @@ def register_route_external_public_documents(bp):
             return doc_response, status_code
 
         # Queue the public metadata extraction task
-        future = current_app.extensions['executor'].submit_stored(
+        current_app.extensions['executor'].submit_stored(
             f"{document_id}_public_metadata",
             process_metadata_extraction_background,
             document_id=document_id,
@@ -600,4 +609,5 @@ def register_route_external_public_documents(bp):
                 "message": f"Upgraded {count} public document(s) to the new format."
             }), 200
         except Exception as e:
-            return jsonify({'error': str(e)}), 500
+            log_route_exception('external_upgrade_legacy_public_documents', e)
+            return jsonify({'error': 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500

@@ -2,7 +2,7 @@
 # test_orchestration_run7_findings.py
 """
 Functional test for the 30 November 2026 third-run findings.
-Version: 1.0.8
+Version: 1.0.201
 Implemented in: 0.261.509; image tokens kept under the claim check in 1.0.8
 
 This test ensures that each finding the third run lost a turn to now reaches the author that
@@ -159,8 +159,8 @@ def test_the_answer_check_reads_a_chart_token_as_its_author_wrote_it():
     source = _read(str(APP_ROOT), "functions_orchestration_composition.py")
     begin = source.index("def normalized_candidate(candidate):")
     # From 1.0.8 the same call also keeps an image token where it was written, under the claim
-    # check (loop proposal, item 51).
-    assert "prepared_values(candidate, placed=False, images_placed=not tokens_read)" in source[begin:begin + 400]
+    # check (loop proposal, item 51), the only check from 1.0.201.
+    assert "prepared_values(candidate, placed=False, images_placed=False)" in source[begin:begin + 400]
     assert "if placed and charts and len(markdown_names) == 1" in source
     # The delivered values are still placed: every other call uses the default.
     assert source.count("prepared_values(response)") >= 3
@@ -215,7 +215,10 @@ def test_a_plan_that_names_a_result_it_was_not_offered_is_told_which():
         "existing_result_named": "reconciliation_rows", "existing_results_offered": [],
     }
     assert "reconciliation_rows" not in json.dumps(error.value.diagnostics)
-    assert "('result_reference_untrusted', 'existing_result_unknown')" in planner_source
+    # From 1.0.158 every refusal of the planner's own plan is returned unless it is on the closed list.
+    planner = importlib.import_module("functions_orchestration_planner")
+    assert planner.plan_refusal_correctable("result_reference_untrusted", "existing_result_unknown")
+    assert "plan_refusal_correctable(code, rule)" in planner_source
     assert "feedback=getattr(exc, 'feedback', None)," in schema_source
 
 

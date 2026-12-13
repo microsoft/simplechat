@@ -6894,7 +6894,6 @@ export class PluginModalStepper {
 
   updateSqlAuthInfo() {
     const authType = document.getElementById('sql-auth-type').value;
-    const dbType = document.querySelector('input[name="sql-database-type"]:checked')?.value;
     const infoDiv = document.getElementById('sql-auth-info');
     const infoText = document.getElementById('sql-auth-info-text');
 
@@ -7933,7 +7932,6 @@ export class PluginModalStepper {
     const authTypeMap = {
       'none': 'No Authentication',
       'api_key': 'API Key',
-      'bearer': 'Bearer Token',
       'oauth2': 'OAuth2',
       'windows': 'Windows Authentication',
       'sql': 'SQL Authentication',
@@ -9174,7 +9172,6 @@ export class PluginModalStepper {
   // Build the additional fields UI from a JSON schema
   buildAdditionalFieldsUI(schema, parentDiv) {
     // Utility to create a labeled field
-    const self = this;
     // Render title and description
     const title = document.createElement('h6');
     title.textContent = schema.title || 'Additional Settings';
@@ -9398,7 +9395,7 @@ export class PluginModalStepper {
 
   async getAdditionalSettingsSchema(type, options = {}) {
     if (!type) return null;
-    const { useLegacyPattern = false, forceReload = false } = options;
+    const { forceReload = false } = options;
     // Normalize type for filename
     const safeType = this.getSafeType(type);
     // Choose filename pattern

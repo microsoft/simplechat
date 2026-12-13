@@ -23,7 +23,6 @@ def _read(relative_path):
 
 def test_activity_button_does_not_redirect_current_tab():
     """Workspace workflow Activity buttons should not use current-tab fallback navigation."""
-    config = _read('application/single_app/config.py')
     workflow_js = _read('application/single_app/static/js/workspace/workspace_workflows.js')
 
     assert_app_version_at_least("0.241.189")

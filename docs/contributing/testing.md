@@ -119,7 +119,9 @@ a test file when:
   * A test refers to a module by importing it, quoting its name
     (`import_module("x")`, `sys.modules["x"]`) or using its path (`x.py`), in
     its own text or in the helper code it imports from other test files and
-    from `test_support` (a fixture, a harness class and what those use).
+    from `test_support` (a fixture, a harness class and what those use). A
+    Node probe in `test_support` that the test names by file name counts as
+    its own text.
   * A test uses a name alone or after a dot (`planner.plan_request`), in its own
     text or in that helper code.
 

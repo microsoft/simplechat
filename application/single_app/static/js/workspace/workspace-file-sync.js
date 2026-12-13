@@ -280,21 +280,6 @@ function initializeFileSyncRoot(root) {
         return { wrapper, input };
     };
 
-    const buildLabeledTextarea = (id, labelText, value = '') => {
-        const wrapper = createElement('div', { className: 'col-md-6' });
-        const label = createElement('label', { className: 'form-label', text: labelText, attributes: { for: id } });
-        const textarea = createElement('textarea', {
-            className: 'form-control',
-            attributes: {
-                id,
-                rows: '3',
-            },
-        });
-        textarea.value = value;
-        appendChildren(wrapper, [label, textarea]);
-        return { wrapper, textarea };
-    };
-
     const buildCheckbox = (id, labelText, checked = false) => {
         const wrapper = createElement('div', { className: 'form-check form-switch mb-2' });
         const input = createElement('input', {
@@ -399,7 +384,7 @@ function initializeFileSyncRoot(root) {
     };
 
     const showFallbackTagPicker = async (selectedTags, onChange) => {
-        await loadAvailableTags(true);
+        await loadAvailableTags();
         const modal = createElement('div', { className: 'modal fade', attributes: { tabindex: '-1', 'aria-hidden': 'true' } });
         const dialog = createElement('div', { className: 'modal-dialog modal-dialog-scrollable' });
         const content = createElement('div', { className: 'modal-content' });
@@ -494,7 +479,7 @@ function initializeFileSyncRoot(root) {
         createButton.addEventListener('click', async () => {
             const adapter = getTagModalAdapter();
             if (adapter?.openManager) {
-                adapter.openManager({ onTagsChanged: () => loadAvailableTags(true) });
+                adapter.openManager({ onTagsChanged: () => loadAvailableTags() });
                 return;
             }
             if (typeof window.showGroupTagManagementModal === 'function') {
@@ -1440,191 +1425,6 @@ function initializeFileSyncRoot(root) {
         }
         modalElement.classList.add('show', 'd-block');
         modalElement.removeAttribute('aria-hidden');
-    };
-
-    const openIdentitiesModal = async () => {
-        await loadIdentities(true);
-        const modal = createElement('div', { className: 'modal fade', attributes: { tabindex: '-1', 'aria-hidden': 'true' } });
-        const dialog = createElement('div', { className: 'modal-dialog modal-xl modal-dialog-scrollable' });
-        const content = createElement('div', { className: 'modal-content' });
-        const header = createElement('div', { className: 'modal-header' });
-        const title = createElement('h5', { className: 'modal-title', text: 'Workspace Identities' });
-        const closeButton = createElement('button', { className: 'btn-close', attributes: { type: 'button', 'data-bs-dismiss': 'modal', 'aria-label': 'Close' } });
-        const body = createElement('div', { className: 'modal-body' });
-        const status = createElement('div', { className: 'alert d-none', attributes: { role: 'alert' } });
-        const formCard = createElement('div', { className: 'card border-0 shadow-sm mb-3' });
-        const formBody = createElement('div', { className: 'card-body' });
-        const formTitle = createElement('h6', { className: 'card-title', text: 'Add Identity' });
-        const formGrid = createElement('div', { className: 'row g-3' });
-        const nameField = buildLabeledInput('file-sync-identity-name', 'Identity name', 'text', '');
-        const descriptionField = buildLabeledInput('file-sync-identity-description', 'Description', 'text', '');
-        const authWrapper = createElement('div', { className: 'col-md-6' });
-        const authLabel = createElement('label', { className: 'form-label', text: 'Authentication', attributes: { for: 'file-sync-identity-auth-type' } });
-        const authSelect = createElement('select', { className: 'form-select', attributes: { id: 'file-sync-identity-auth-type' } });
-        [
-            ['username_password', 'Username and password', false],
-            ['anonymous', 'Anonymous', false],
-            ['managed_identity', 'Managed identity', false],
-        ].forEach(([value, text, disabled]) => {
-            const option = createElement('option', { text, attributes: { value } });
-            option.disabled = disabled;
-            authSelect.appendChild(option);
-        });
-        appendChildren(authWrapper, [authLabel, authSelect]);
-        const usernameField = buildLabeledInput('file-sync-identity-username', 'Username', 'text', '');
-        const domainField = buildLabeledInput('file-sync-identity-domain', 'Domain', 'text', '');
-        const passwordField = buildLabeledInput('file-sync-identity-password', 'Password', 'password', '');
-        const formActions = createElement('div', { className: 'd-flex gap-2 mt-3' });
-        const saveButton = createElement('button', { className: 'btn btn-success', text: 'Add Identity', attributes: { type: 'button' } });
-        const clearButton = createElement('button', { className: 'btn btn-outline-secondary', text: 'Clear', attributes: { type: 'button' } });
-        const tableWrap = createElement('div', { className: 'table-responsive' });
-        const table = createElement('table', { className: 'table table-sm align-middle mb-0' });
-        const editing = { id: null };
-
-        const setIdentityStatus = (message, type = 'info') => {
-            status.textContent = message;
-            status.className = `alert alert-${type}`;
-        };
-        const clearIdentityStatus = () => {
-            status.textContent = '';
-            status.className = 'alert d-none';
-        };
-        const resetForm = () => {
-            editing.id = null;
-            formTitle.textContent = 'Add Identity';
-            saveButton.textContent = 'Add Identity';
-            nameField.input.value = '';
-            descriptionField.input.value = '';
-            authSelect.value = 'username_password';
-            usernameField.input.value = '';
-            domainField.input.value = '';
-            passwordField.input.value = '';
-            passwordField.wrapper.querySelector('label').textContent = 'Password';
-            clearIdentityStatus();
-            updateIdentityCredentialVisibility();
-        };
-        const renderIdentityTable = () => {
-            table.replaceChildren();
-            const thead = createElement('thead');
-            const headRow = createElement('tr');
-            ['Name', 'Type', 'Authentication', 'Username', 'Updated', ''].forEach((heading) => {
-                headRow.appendChild(createElement('th', { text: heading }));
-            });
-            thead.appendChild(headRow);
-            const tbody = createElement('tbody');
-            if (state.identities.length === 0) {
-                const row = createElement('tr');
-                const cell = createElement('td', { className: 'text-muted', text: 'No reusable identities yet.', attributes: { colspan: '6' } });
-                row.appendChild(cell);
-                tbody.appendChild(row);
-            } else {
-                state.identities.forEach((identity) => {
-                    const row = createElement('tr');
-                    const credentials = identity.credentials || {};
-                    const actions = createElement('td', { className: 'text-end text-nowrap' });
-                    const editButton = createElement('button', { className: 'btn btn-sm btn-outline-primary me-2', text: 'Edit', attributes: { type: 'button' } });
-                    const deleteButton = createElement('button', { className: 'btn btn-sm btn-outline-danger', text: 'Delete', attributes: { type: 'button' } });
-                    editButton.addEventListener('click', () => {
-                        editing.id = identity.id;
-                        formTitle.textContent = 'Edit Identity';
-                        saveButton.textContent = 'Save Identity';
-                        nameField.input.value = identity.name || '';
-                        descriptionField.input.value = identity.description || '';
-                        authSelect.value = credentials.auth_type || 'username_password';
-                        usernameField.input.value = credentials.username || '';
-                        domainField.input.value = credentials.domain || '';
-                        passwordField.input.value = '';
-                        passwordField.wrapper.querySelector('label').textContent = credentials.password_stored ? 'Password (stored)' : 'Password';
-                        updateIdentityCredentialVisibility();
-                        clearIdentityStatus();
-                    });
-                    deleteButton.addEventListener('click', async () => {
-                        try {
-                            deleteButton.disabled = true;
-                            await fetchJson(`${identityApiBase}/identities/${identity.id}`, { method: 'DELETE' });
-                            await loadIdentities(true);
-                            renderIdentityTable();
-                            resetForm();
-                            setIdentityStatus('Identity deleted.', 'success');
-                        } catch (error) {
-                            setIdentityStatus(error.message, 'danger');
-                        } finally {
-                            deleteButton.disabled = false;
-                        }
-                    });
-                    appendChildren(actions, [editButton, deleteButton]);
-                    appendChildren(row, [
-                        createElement('td', { text: identity.name || '' }),
-                        createElement('td', { text: formatSourceType(identity.source_type || 'smb') }),
-                        createElement('td', { text: formatAuthType(credentials.auth_type || 'username_password') }),
-                        createElement('td', { text: credentials.username || '' }),
-                        createElement('td', { text: formatDate(identity.updated_at) }),
-                        actions,
-                    ]);
-                    tbody.appendChild(row);
-                });
-            }
-            appendChildren(table, [thead, tbody]);
-        };
-        const updateIdentityCredentialVisibility = () => {
-            const noSecretAuth = authSelect.value === 'anonymous' || authSelect.value === 'managed_identity';
-            usernameField.wrapper.classList.toggle('d-none', noSecretAuth);
-            domainField.wrapper.classList.toggle('d-none', noSecretAuth);
-            passwordField.wrapper.classList.toggle('d-none', noSecretAuth);
-        };
-
-        authSelect.addEventListener('change', updateIdentityCredentialVisibility);
-        clearButton.addEventListener('click', resetForm);
-        saveButton.addEventListener('click', async () => {
-            const payload = {
-                name: nameField.input.value.trim(),
-                description: descriptionField.input.value.trim(),
-                provider: 'smb',
-                source_type: 'smb',
-                usage_contexts: ['file_sync'],
-                supported_source_types: ['smb', 'azure_files'],
-                credentials: {
-                    auth_type: authSelect.value,
-                    username: usernameField.input.value.trim(),
-                    domain: domainField.input.value.trim(),
-                    password: passwordField.input.value,
-                },
-            };
-            try {
-                saveButton.disabled = true;
-                const url = editing.id ? `${identityApiBase}/identities/${editing.id}` : `${identityApiBase}/identities`;
-                await fetchJson(url, {
-                    method: editing.id ? 'PATCH' : 'POST',
-                    body: JSON.stringify(payload),
-                });
-                await loadIdentities(true);
-                renderIdentityTable();
-                resetForm();
-                setIdentityStatus('Identity saved.', 'success');
-            } catch (error) {
-                setIdentityStatus(error.message, 'danger');
-            } finally {
-                saveButton.disabled = false;
-            }
-        });
-
-        appendChildren(formGrid, [nameField.wrapper, descriptionField.wrapper, authWrapper, usernameField.wrapper, domainField.wrapper, passwordField.wrapper]);
-        appendChildren(formActions, [saveButton, clearButton]);
-        appendChildren(formBody, [formTitle, formGrid, formActions]);
-        formCard.appendChild(formBody);
-        tableWrap.appendChild(table);
-        appendChildren(body, [status, formCard, tableWrap]);
-        appendChildren(header, [title, closeButton]);
-        const footer = createElement('div', { className: 'modal-footer' });
-        footer.appendChild(createElement('button', { className: 'btn btn-outline-secondary', text: 'Close', attributes: { type: 'button', 'data-bs-dismiss': 'modal' } }));
-        appendChildren(content, [header, body, footer]);
-        dialog.appendChild(content);
-        modal.appendChild(dialog);
-        modal.addEventListener('hidden.bs.modal', () => modal.remove());
-        document.body.appendChild(modal);
-        renderIdentityTable();
-        updateIdentityCredentialVisibility();
-        window.bootstrap.Modal.getOrCreateInstance(modal, { backdrop: 'static' }).show();
     };
 
     const formatDate = (value) => {

@@ -11,11 +11,17 @@ asked for files outside its purpose instead of saying the request was outside it
 
 This module states the agent's scope from its configuration: its description, the actions
 attached to it (callable on every turn, whatever the chat's search toggle), and its assigned
-knowledge. Values come from the agent's record and the loaded action manifests; nothing is
-inferred from the request's text.
+knowledge. Values come from the agent's record and the trusted manifests its actions were
+registered with (``action_bound_registry.bound_actions``); nothing is inferred from the
+request's text.
+
+Stating the scope did not make an agent read its documents before it asked for them (runs 18
+to 21), and neither did a typed finding given at its first end. The agent's own document search
+is run for the request before its first model call instead
+(``functions_agent_source_search``, from 1.0.160).
 """
 
-from functions_action_manifest import get_action_origin
+from action_bound_registry import bound_actions
 
 AGENT_SCOPE_VERSION = 1
 # Bounds for the scope inside the turn context; the context itself is bounded again.
@@ -32,27 +38,22 @@ def _text(value, limit=MAX_SCOPE_TEXT):
 def _attached_actions(kernel):
     """Actions bound to the agent from its configuration, read from their trusted manifests.
 
-    Built-in plugins (time, math, tabular files, charts) have no manifest and are not listed:
-    they are the application's, not the agent's configuration.
+    Built-in plugins (time, math, tabular files, charts) are not registered as configured actions
+    and are not listed: they are the application's, not the agent's configuration.
     """
-    actions = {}
+    actions = []
     plugins = getattr(kernel, "plugins", None) or {}
-    for plugin_name, plugin in plugins.items():
-        for function_name, function in (getattr(plugin, "functions", None) or {}).items():
-            instance = getattr(getattr(function, "method", None), "__self__", None)
-            manifest = getattr(instance, "manifest", None)
-            if not isinstance(manifest, dict) or get_action_origin(manifest) is None:
-                continue
-            action = actions.setdefault(plugin_name, {
-                "name": _text(manifest.get("name") or plugin_name, 200),
-                "type": _text(manifest.get("type"), 100),
-                "description": _text(manifest.get("description")),
-                "callable": True,
-                "functions": [],
-            })
-            if len(action["functions"]) < MAX_SCOPE_FUNCTIONS:
-                action["functions"].append(_text(function_name, 200))
-    return list(actions.values())[:MAX_SCOPE_ACTIONS]
+    for bound in bound_actions(kernel)[:MAX_SCOPE_ACTIONS]:
+        manifest = bound.manifest
+        functions = getattr(plugins[bound.plugin_name], "functions", None) or {}
+        actions.append({
+            "name": _text(manifest.get("name") or bound.plugin_name, 200),
+            "type": _text(manifest.get("type"), 100),
+            "description": _text(manifest.get("description")),
+            "callable": True,
+            "functions": [_text(name, 200) for name in list(functions)[:MAX_SCOPE_FUNCTIONS]],
+        })
+    return actions
 
 
 def describe_agent_scope(agent):

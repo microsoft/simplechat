@@ -104,8 +104,8 @@ def test_backend_chats_swagger_integration():
                         security_count += 1
                         print(f"  ✅ Security configured for authentication")
                         break
-                except Exception as ex:
-                    pass
+                except Exception:
+                    pass  # The security check is optional; the count stays unchanged.
         
         if security_count > 0:
             print(f"  ✅ Authentication security properly configured")

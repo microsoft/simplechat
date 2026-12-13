@@ -310,7 +310,6 @@ def create_orchestration_run(
         'token_usage': {},
         # Read back into the planner's ledger; present from creation so a run that is read
         # before it finishes does not look malformed to the ledger builder.
-        'unresolved': [],
         'answered_questions': [],
         'generated_plan_admission': generated_plan_admission_stamp(plan),
         'generated_plan_origin': plan_origin,
@@ -321,10 +320,16 @@ def create_orchestration_run(
         'resolved_message', 'planning_token_usage', 'original_seeds', 'prompt_selection',
         'memory_audience', 'memory_scope',
         'result_aliases', 'time_zone', 'workflow_planning',
-        'regeneration_of_run_id', 'requires_fresh_review',
+        'regeneration_of_run_id', 'requires_fresh_review', 'web_search_request',
+        # The person's display name, which the answer check is given (from 1.0.132).
+        'user_display_name',
     ):
         if isinstance(turn_context, dict) and key in turn_context:
             record[key] = deepcopy(turn_context[key])
+    # When the turn began: the first attempt's creation, kept by every later attempt and revision
+    # of the turn, so the answer check is given the same turn context on each (from 1.0.132).
+    started = turn_context.get('turn_started_at') if isinstance(turn_context, dict) else None
+    record['turn_started_at'] = started if isinstance(started, str) and started else now
     protected = {
         'id', 'record_type', 'run_id', 'conversation_id', 'user_id', 'created_at',
         'planner_contract_version', 'result_aliases', 'generated_plan_admission',
@@ -426,6 +431,7 @@ def _publish_replanned_run(record, expected_previous_run, *, idempotent=False):
     for key in (
         'user_message', 'user_message_id', 'user_message_fingerprint', 'turn_id',
         'original_seeds', 'conversation_context', 'snapshot', 'request_fingerprint',
+        'turn_started_at',
     ):
         if key in previous:
             record[key] = deepcopy(previous[key])
@@ -499,8 +505,8 @@ def get_orchestration_run(run_id, user_id, conversation_id=None, *, strict=False
         return None
     except Exception as exc:
         log_event(
-            f'{_LOG_PREFIX} Error fetching run {run_id}: {exc}',
-            extra={'user_id': user_id, 'run_id': run_id},
+            f"{_LOG_PREFIX} Error fetching run",
+            extra={"error": str(exc), 'user_id': user_id, 'run_id': run_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -515,7 +521,7 @@ def get_orchestration_run(run_id, user_id, conversation_id=None, *, strict=False
         # Not an error the caller can act on, but worth a trail: an id resolved to a run the
         # requester does not own.
         log_event(
-            f'{_LOG_PREFIX} Ownership mismatch reading run {run_id}; refusing.',
+            f"{_LOG_PREFIX} Ownership mismatch reading run; refusing.",
             extra={'user_id': user_id, 'run_id': run_id},
             level=logging.WARNING,
         )
@@ -721,8 +727,8 @@ def list_conversation_runs(conversation_id, user_id, limit=10, *, strict=False):
         return []
     except Exception as exc:
         log_event(
-            f'{_LOG_PREFIX} Error listing runs for conversation {conversation_id}: {exc}',
-            extra={'conversation_id': conversation_id, 'user_id': user_id},
+            f"{_LOG_PREFIX} Error listing runs for conversation",
+            extra={"error": str(exc), 'conversation_id': conversation_id, 'user_id': user_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -758,8 +764,8 @@ def next_turn_index(conversation_id, user_id):
         return 0
     except Exception as exc:
         log_event(
-            f'{_LOG_PREFIX} Error resolving next turn index for {conversation_id}: {exc}',
-            extra={'conversation_id': conversation_id, 'user_id': user_id},
+            f"{_LOG_PREFIX} Error resolving next turn index",
+            extra={"error": str(exc), 'conversation_id': conversation_id, 'user_id': user_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -1101,8 +1107,8 @@ def save_orchestration_step(run_id, step_record):
         result = cosmos_orchestration_run_steps_container.upsert_item(body=step_record)
     except Exception as exc:
         log_event(
-            f'{_LOG_PREFIX} Failed to save step {step_id} for run {run_id}: {exc}',
-            extra={'run_id': run_id, 'step_id': step_id},
+            f"{_LOG_PREFIX} Failed to save step",
+            extra={"error": str(exc), 'run_id': run_id, 'step_id': step_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -1161,8 +1167,8 @@ def list_run_steps(run_id, user_id=None, conversation_id=None, *, strict=False):
         return []
     except Exception as exc:
         log_event(
-            f'{_LOG_PREFIX} Error listing steps for run {run_id}: {exc}',
-            extra={'run_id': run_id},
+            f"{_LOG_PREFIX} Error listing steps for run",
+            extra={"error": str(exc), 'run_id': run_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )

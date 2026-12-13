@@ -14,7 +14,6 @@ Refs: https://github.com/microsoft/simplechat/issues/1257
 """
 
 import json
-import re
 import shutil
 import subprocess
 import sys

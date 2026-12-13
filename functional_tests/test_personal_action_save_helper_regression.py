@@ -22,7 +22,7 @@ from unittest.mock import Mock
 import pytest
 from flask import Flask, jsonify, request
 
-from test_support.agent_delegation import APP_ROOT, execute_functions
+from test_support.agent_delegation import execute_functions
 from test_support.versioning import assert_app_version_at_least
 
 

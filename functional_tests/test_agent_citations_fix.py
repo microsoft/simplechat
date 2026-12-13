@@ -15,7 +15,7 @@ import sys
 import time
 from datetime import datetime
 from typing import Dict, Any, List, Optional
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 
 @dataclass
 class PluginInvocation:

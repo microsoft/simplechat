@@ -1,7 +1,8 @@
 # test_orchestration_harness_routes.py
 """
 Real authenticated routes and bootstrap for orchestration file admission.
-Version: 0.261.482
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Paused run continued by the request that started it: 0.261.482
 Initial-claim timing coverage added in: 0.261.129
@@ -12,6 +13,11 @@ Execution stream keepalive for silent steps added in: 0.261.141
 Only external settings/storage I/O is replaced. The production Flask routes,
 Blueprint guards, result services and shared format registry run unchanged.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import importlib
 import json
@@ -798,7 +804,6 @@ def real_http_harness(modules, monkeypatch):
         ("cosmos_messages_container", harness.messages),
         ("cosmos_orchestration_runs_container", harness.runs),
         ("get_settings", lambda: dict(harness.settings)),
-        ("get_user_settings", lambda user_id: {"settings": {}}),
     ):
         monkeypatch.setattr(modules.route, name, value)
     app = Flask(__name__)

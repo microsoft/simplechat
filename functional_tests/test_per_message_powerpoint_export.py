@@ -168,6 +168,7 @@ def _load_powerpoint_helpers():
         '_clean_export_visual_text',
         '_normalize_export_visual_id',
         '_normalize_export_prompt',
+        '_describe_powerpoint_inline_image',
         '_sanitize_powerpoint_source_content',
         '_load_powerpoint_export_message_for_user',
         '_load_generated_markdown_artifact_for_user',

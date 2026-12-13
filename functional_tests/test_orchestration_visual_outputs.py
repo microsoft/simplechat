@@ -24,7 +24,7 @@ from unittest.mock import patch
 
 import pytest
 
-from test_support.app_stubs import APP_ROOT, stubbed_app_imports, stubbed_config
+from test_support.app_stubs import APP_ROOT, stubbed_config
 from test_support.orchestration_research import document_action_policy_module
 from test_support.versioning import assert_app_version_at_least
 

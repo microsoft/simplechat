@@ -6,7 +6,17 @@ import re
 
 from azure.core.exceptions import AzureError
 
+import json
+import logging
+from functions_debug import debug_print
+from functions_group_assignment_ids import normalize_group_workflow_allowed_group_ids
+from functions_model_endpoint_identity_header import (
+    DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_NAME,
+    normalize_model_endpoint_identity_header_name,
+    normalize_model_endpoint_identity_header_value_type,
+)
 from config import *
+from flask import flash, redirect, render_template, session, url_for
 from functions_documents import *
 from functions_authentication import *
 from flask import current_app, jsonify, request
@@ -511,6 +521,7 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
 
     return {
         'enable_chat_orchestration': form_data.get('enable_chat_orchestration') == 'on',
+        'require_member_of_orchestration_user': form_data.get('require_member_of_orchestration_user') == 'on',
         'enable_chat_orchestration_completeness_check': form_data.get('enable_chat_orchestration_completeness_check') == 'on',
         'enable_chat_orchestration_reactive_loop': form_data.get('enable_chat_orchestration_reactive_loop') == 'on',
         'chat_orchestration_max_recovery_rounds': _clamped('chat_orchestration_max_recovery_rounds', 2, 0, 5),
@@ -520,9 +531,6 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
         ),
         'enable_chat_orchestration_gather_again': (
             form_data.get('enable_chat_orchestration_gather_again') == 'on'
-        ),
-        'enable_chat_orchestration_claim_check': (
-            form_data.get('enable_chat_orchestration_claim_check') == 'on'
         ),
         'enable_chat_orchestration_turn_ledger': form_data.get('enable_chat_orchestration_turn_ledger') == 'on',
         'enable_chat_orchestration_sources_by_name': (
@@ -561,6 +569,9 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
         ),
         'chat_orchestration_show_manual_controls': (
             form_data.get('chat_orchestration_show_manual_controls') == 'on'
+        ),
+        'enable_chat_orchestration_web_search_context': (
+            form_data.get('enable_chat_orchestration_web_search_context') == 'on'
         ),
         'chat_orchestration_enabled_capabilities': selected,
         'chat_orchestration_max_steps': _clamped('chat_orchestration_max_steps', 8, 1, 30),
@@ -1115,9 +1126,6 @@ def register_route_frontend_admin_settings(bp):
             
         if request.method == 'GET':
             # --- Model fetching logic remains the same ---
-            gpt_deployments = []
-            embedding_deployments = []
-            image_deployments = []
             # (Keep your existing try...except blocks for fetching models)
             # Example (simplified):
             try:
@@ -1346,8 +1354,6 @@ def register_route_frontend_admin_settings(bp):
             enable_extract_meta_data = form_data.get('enable_extract_meta_data') == 'on'
             
             # Vision settings
-            enable_multimodal_vision = form_data.get('enable_multimodal_vision') == 'on'
-            multimodal_vision_model = form_data.get('multimodal_vision_model', '')
 
             require_member_of_create_group = form_data.get('require_member_of_create_group') == 'on'
             require_owner_for_group_agent_management = form_data.get('require_owner_for_group_agent_management') == 'on'
@@ -3288,7 +3294,6 @@ def register_route_frontend_admin_settings(bp):
 
                     current_version = settings.get('logo_version', 1) # Get version from settings loaded at start
                     new_settings['logo_version'] = current_version + 1 # Increment
-                    new_logo_processed = True
 
 
                 except Exception as e:
@@ -3298,7 +3303,6 @@ def register_route_frontend_admin_settings(bp):
 
             # Process dark mode logo file upload
             logo_dark_file = request.files.get('logo_dark_file')
-            new_dark_logo_processed = False
             if logo_dark_file and allowed_file(logo_dark_file.filename, ALLOWED_EXTENSIONS_IMG):
                 try:
                     # 1) Read file fully into memory:
@@ -3328,7 +3332,6 @@ def register_route_frontend_admin_settings(bp):
 
                     current_version = settings.get('logo_dark_version', 1) # Get version from settings loaded at start
                     new_settings['logo_dark_version'] = current_version + 1 # Increment
-                    new_dark_logo_processed = True
 
 
                 except Exception as e:

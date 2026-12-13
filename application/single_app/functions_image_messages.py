@@ -10,7 +10,6 @@ from functions_message_image_revisions import (
     resolve_current_revision,
     read_image_revisions,
     resolve_image_message_content,
-    revision_blob_location,
     serialize_image_revisions,
 )
 

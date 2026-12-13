@@ -4193,7 +4193,7 @@ def count_document_access_index_repair_documents():
             _try_write_repair_backlog_state(False, repair_required_count=0, reason='repair_count')
             return 0
         _try_write_repair_backlog_state(
-            repair_count > 0,
+            True,
             repair_required_count=repair_count,
             reason='repair_count',
         )

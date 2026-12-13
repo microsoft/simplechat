@@ -645,7 +645,7 @@ export function shouldExpandAdvanced(agent) {
 			const arr = JSON.parse(actions);
 			hasActions = Array.isArray(arr) && arr.length > 0;
 		} catch { hasActions = !!actions.trim(); }
-	} else if (actions && actions !== null && actions !== undefined) {
+	} else if (actions) {
 		hasActions = true;
 	}
 	// Check other_settings
@@ -656,7 +656,7 @@ export function shouldExpandAdvanced(agent) {
 			const obj = JSON.parse(settings);
 			hasSettings = obj && typeof obj === 'object' && Object.keys(obj).length > 0;
 		} catch { hasSettings = !!settings.trim(); }
-	} else if (settings && settings !== null && settings !== undefined) {
+	} else if (settings) {
 		hasSettings = true;
 	}
 	return hasActions || hasSettings;

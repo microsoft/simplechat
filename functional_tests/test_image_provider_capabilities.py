@@ -258,7 +258,7 @@ class ImageProviderCapabilityTests(unittest.TestCase):
                 self.assertIn(profile_id, profiles)
         for profile in profiles.values():
             self.assertIn(profile["api"], images.IMAGE_APIS)
-            self.assertTrue(set(profile["sourceIds"]) <= sources)
+            self.assertLessEqual(set(profile["sourceIds"]), sources)
             self.assertIs(type(profile["editing"]), bool)
             self.assertIs(type(profile["masking"]), bool)
             self.assertTrue(not profile["masking"] or profile["editing"])

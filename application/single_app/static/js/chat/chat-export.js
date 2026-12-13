@@ -2,7 +2,6 @@
 import { showToast } from "./chat-toast.js";
 import { buildConversationVisualAssets } from "./chat-visual-rasterizer.js";
 
-'use strict';
 
 /**
  * Conversation Export Wizard Module

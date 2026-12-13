@@ -24,38 +24,6 @@ def test_external_links_new_window():
         # the addTargetBlankToExternalLinks function behavior
         
         # Test cases for the JavaScript function
-        test_cases = [
-            {
-                "name": "Simple external HTTP link",
-                "input": '<a href="http://example.com">Example</a>',
-                "expected_target": "_blank",
-                "expected_rel": "noopener noreferrer"
-            },
-            {
-                "name": "Simple external HTTPS link", 
-                "input": '<a href="https://example.com">Example</a>',
-                "expected_target": "_blank",
-                "expected_rel": "noopener noreferrer"
-            },
-            {
-                "name": "Internal link should not be modified",
-                "input": '<a href="/internal/page">Internal</a>',
-                "expected_target": None,
-                "expected_rel": None
-            },
-            {
-                "name": "External link with existing target should not be changed",
-                "input": '<a href="https://example.com" target="_self">Example</a>',
-                "expected_target": "_self",
-                "expected_rel": "noopener noreferrer"
-            },
-            {
-                "name": "External link with partial rel should be enhanced",
-                "input": '<a href="https://example.com" rel="nofollow">Example</a>',
-                "expected_target": "_blank",
-                "expected_rel": "nofollow noopener noreferrer"
-            }
-        ]
         
         print("✅ Test case definitions validated!")
         

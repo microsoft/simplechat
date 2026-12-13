@@ -266,6 +266,20 @@ def test_colliding_date_ranges_are_counted_for_the_whole_join():
             "one_ends_on_the_date_the_next_starts": 1, "one_ends_after_the_next_starts": 1,
             "one_has_no_end_and_another_follows": 1,
         },
+        # From 1.0.95 (run 19, TRE-14) the colliding right rows are named too.
+        "colliding_right_rows": [
+            {"right_key_values": {"catalog.currency": "EUR"}, "how": "one_ends_on_the_date_the_next_starts",
+             "rows": [{"right_row_position": 0, "start": "2026-03-01", "end": "2026-03-31"},
+                      {"right_row_position": 1, "start": "2026-03-31", "end": "2026-04-30"}]},
+            {"right_key_values": {"catalog.currency": "USD"}, "how": "one_ends_after_the_next_starts",
+             "rows": [{"right_row_position": 2, "start": "2026-01-01", "end": "2026-06-30"},
+                      {"right_row_position": 3, "start": "2026-03-01", "end": "2026-12-31"}]},
+            {"right_key_values": {"catalog.currency": "GBP"}, "how": "one_has_no_end_and_another_follows",
+             "rows": [{"right_row_position": 4, "start": "2026-01-01", "end": None},
+                      {"right_row_position": 5, "start": "2026-02-01", "end": "2026-03-01"}]},
+        ],
+        "colliding_pairs_not_listed": 0,
+        "right_row_position_is": "the row's position in the join's right input, counted from 0",
     }
     # With an exclusive end, a range that ends on the day the next begins is not a collision.
     spec = _effective_spec()
@@ -607,17 +621,24 @@ def test_a_finding_with_nothing_to_act_on_is_counted_and_logged(monkeypatch):
 
 def test_a_directly_made_web_search_that_fails_is_made_again():
     chats = _read("application", "single_app", "route_backend_chats.py")
-    assert "WEB_SEARCH_RETRY_WAIT_SECONDS = (3, 10)" in chats
-    retry = chats[chats.index("search_waits = WEB_SEARCH_RETRY_WAIT_SECONDS if ("):]
-    retry = retry[:retry.index("except FoundryAgentInvocationError as exc:")]
+    # From 1.0.162 the wait is the one provider-condition policy's, not a fixed 3 and 10
+    # seconds (run 21: four searches spent those 13 seconds inside a three-minute limit).
+    assert "WEB_SEARCH_RETRY_WAIT_SECONDS" not in chats
+    search = chats[chats.index("def perform_web_search("):]
+    retry = search[search.index("def search_with_provider_wait(search):"):]
+    retry = retry[:retry.index("def search_gave_up(")]
     # Only a search made directly; one inside an orchestration step is that step's single invocation.
-    assert "invocation_capture is None and _execution_control is None" in retry
-    assert "for search_attempt in range(len(search_waits) + 1):" in retry
-    # A stop is never retried, and neither is a refusal of the request itself.
-    assert retry.index("except OrchestrationExecutionStopped:") < retry.index("except Exception as search_error:")
-    assert "refused = isinstance(status, int) and 400 <= status <= 499 and status not in (408, 429)" in retry
-    assert "if search_attempt >= len(search_waits) or refused:" in retry
-    assert "time.sleep(search_waits[search_attempt])" in retry
+    assert "direct_search = invocation_capture is None and _execution_control is None" in search
+    assert "if not direct_search:\n            return search()" in retry
+    assert "call_after_provider_wait(\n                search, failure_of=search_condition_of, stage='web_search'," in retry
+    assert "budget=provider_wait.budget, cancel_requested=provider_wait.cancel_requested," in retry
+    # A refusal of the request itself is not made again: the policy types a 4xx that is not
+    # a limit, and a request the provider says it will not run, as failures that do not pass.
+    conditions = importlib.import_module("functions_provider_conditions")
+    for facts in ({"status": 400}, {"status": 403}, {"provider_code": "invalid_prompt"}):
+        refused = conditions.provider_condition(conditions.provider_facts(**facts))
+        assert conditions.ProviderWaitBudget().next_wait(refused) is None
+    assert "time.sleep(" not in retry
 
 
 def test_a_listed_source_takes_the_name_its_run_holds():

@@ -31,7 +31,6 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 import pytest
 
-from test_support.agent_delegation import APP_ROOT
 from test_support.app_source import definitions, run_definitions
 
 

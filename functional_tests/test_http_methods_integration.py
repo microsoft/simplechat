@@ -15,7 +15,7 @@ import os
 # Add the application directory to the path
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app'))
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify
 from swagger_wrapper import swagger_route, extract_route_info
 
 def test_http_methods_integration():

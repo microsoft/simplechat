@@ -31,7 +31,6 @@ These checks pin what the gate relies on:
   Vite already brings in.
 """
 
-import json
 import os
 import re
 import subprocess

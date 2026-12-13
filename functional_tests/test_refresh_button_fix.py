@@ -10,7 +10,6 @@ Implemented in: 0.230.024
 """
 
 import sys
-import os
 
 def test_refresh_button_fix():
     """Provide instructions for testing the refresh button fix."""

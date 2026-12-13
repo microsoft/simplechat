@@ -18,7 +18,6 @@ from swagger_wrapper import (
     swagger_route, 
     register_swagger_routes, 
     create_parameter,
-    get_auth_security,
     COMMON_SCHEMAS
 )
 

@@ -375,7 +375,7 @@ def test_agent_catalog_usage_windows_rank_independently():
             "get_user_settings": lambda *args, **kwargs: {"settings": {}},
             "normalize_agents_page_promoted_popular_agents": normalize_promoted_agents,
             "normalize_agents_page_promoted_popular_order": normalize_promotion_order,
-            "normalize_agents_page_promoted_popular_tag_enabled": lambda value: bool(value),
+            "normalize_agents_page_promoted_popular_tag_enabled": bool,
             "normalize_agents_page_promoted_popular_tag_label": normalize_promotion_tag_label,
             "normalize_agents_page_promoted_popular_window": normalize_promotion_window,
             "normalize_model_endpoints": lambda endpoints: (endpoints or [], []),

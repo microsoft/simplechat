@@ -6,14 +6,16 @@ The revision store owns concurrency and publication. This module prepares the sc
 request, reuses the planner and source authorization boundaries, and never executes work
 or writes conversation messages.
 
-Version: 0.261.140
+Version: 1.0.145
 """
 
 import json
+import time
 from copy import deepcopy
 from datetime import datetime, timezone
 
 from functions_assist_references import REQUEST_REFERENCE_LIMIT
+from functions_gap_loop import GAP_REPLY_CANNOT_BE_FILLED
 import functions_conversation_reference_runtime as _conversation_reference_runtime
 from functions_conversation_references import (
     ConversationReferenceError,
@@ -61,6 +63,7 @@ from functions_orchestration_schema import (
     plan_document_ids,
     validate_plan_document_source_kinds,
     validate_plan_requirements,
+    retained_result_producers,
 )
 from functions_orchestration_workflow_context import workflow_planning_configured, workflow_planning_option
 from functions_orchestration_workflow_run_wait import with_headless_capability_ids
@@ -72,6 +75,7 @@ TURN_CONTEXT_FIELDS = (
     'planning_token_usage', 'prompt_selection', 'edit_user_urls',
     'reasoning_adjustments', 'memory_audience', 'memory_scope',
     'planner_contract_version', 'result_aliases', 'time_zone', 'workflow_planning',
+    'web_search_request', 'user_display_name', 'turn_started_at',
 )
 
 
@@ -405,7 +409,7 @@ def validate_edited_plan(
     capture_external_source_configuration=None,
     document_transform_source_reader=None, document_transform_source_resolver=None,
     document_transform_candidate_reader=None,
-    selected_source_context_reader=None,
+    selected_source_context_reader=None, result_alias_facts=None,
 ):
     """Recheck a restored/generated plan using its saved contract and current access.
 
@@ -419,11 +423,25 @@ def validate_edited_plan(
     discovery, never executed or saved in admission context. The shared context helper
     validates the service instance and requires all four external callbacks to
     be callable together, without acquiring sources or reading configuration.
+
+    ``result_alias_facts`` describes the earlier results the plan may read, as for a revised
+    plan: the plan rules and the source coverage count the documents behind each (from
+    1.0.171). Before, an edited plan that read an earlier calculation was refused, or listed
+    the files that calculation was made from as unread.
     """
     contract_version = plan_revision_contract_version(plan, context)
     existing_results = resolve_revision_result_aliases(
         context, user_id, result_alias_resolver=result_alias_resolver,
     )
+    result_producers, result_documents = {}, {}
+    if callable(result_alias_facts) and existing_results:
+        facts = result_alias_facts(existing_results)
+        if isinstance(facts, dict):
+            result_producers = retained_result_producers(existing_results, facts.get('details'))
+            result_documents = {
+                alias: [item for item in value if isinstance(item, str)]
+                for alias, value in (facts.get('documents') or {}).items() if isinstance(value, list)
+            }
     admitted_catalog = resolve_revision_export_catalog(export_catalog)
     seeds = deepcopy(context.get('seeds') or {})
     resolve_elicitation_references(
@@ -487,7 +505,8 @@ def validate_edited_plan(
             item['document_id']: item['source_kind']
             for item in candidates if item.get('source_kind')
         }, selected_document_ids=(seeds or {}).get('document_ids'),
-           required_capabilities=required_capability_ids(seeds))
+           required_capabilities=required_capability_ids(seeds),
+           result_producers=result_producers, result_documents=result_documents)
     except PlanValidationError as exc:
         raise PlanRevisionError(
             'That version cannot be used with the current capabilities. Your current plan is unchanged.',
@@ -507,6 +526,7 @@ def validate_edited_plan(
         coverage_names={
             item['document_id']: item.get('file_name') for item in candidates
         } if sources_by_name_enabled(settings) else None,
+        result_documents=result_documents, result_producers=result_producers,
     )
     if seeds.get('model_routing') == 'auto':
         # normalize_plan strips server-owned bindings. Re-bind an Auto plan to the current
@@ -532,7 +552,7 @@ def build_plan_edit_outcome(
     document_transform_source_reader=None, document_transform_source_resolver=None,
     document_transform_candidate_reader=None,
     selected_source_context_reader=None,
-    successor=None, turn_ledger=None, result_alias_facts=None,
+    successor=None, turn_ledger=None, result_alias_facts=None, phase_seconds=None,
 ):
     """Prepare a revision without changing its admitted contract or executing work.
 
@@ -551,7 +571,25 @@ def build_plan_edit_outcome(
     ``references`` are an Ask request's `#` documents and tags as returned by
     ``resolve_plan_edit_references``: already authorized for this user. They are merged
     into this revision's seeds, and shown on its user turn, exactly once.
+
+    ``phase_seconds``, a dict, receives how long each part of the build took before the
+    planner is called (``plan_inputs``, ``memory``, ``sources``, ``catalogs``,
+    ``planner_context``), for the caller's log (from 1.0.165). When it holds ``started``,
+    the monotonic time at which the caller began reading this call's inputs, it also
+    receives ``inputs``: the time until this call started.
     """
+    phases = phase_seconds if isinstance(phase_seconds, dict) else {}
+    phase_started = time.monotonic()
+    if isinstance(phases.get('started'), float):
+        # The caller marked when it began reading the inputs it passes here.
+        phases['inputs'] = phase_started - phases.pop('started')
+
+    def phase_ended(name):
+        nonlocal phase_started
+        ended = time.monotonic()
+        phases[name] = ended - phase_started
+        phase_started = ended
+
     context = _turn_context(record)
     context['conversation_context'] = conversation_context
     validate_memory_audience(conversation, user_id, context.get('memory_audience'))
@@ -632,6 +670,9 @@ def build_plan_edit_outcome(
         ]
         if validated['action'] == 'accept':
             context['seeds'] = merge_elicitation_context(context.get('seeds'), answer_context)
+            # Sources an answer adds restate the turn's source scope (from 1.0.193).
+            if any((item or {}).get('references') for item in (answer_context or {}).values()):
+                context['source_scope_restated'] = True
         allow_elicitation = validated['action'] == 'accept'
         answer_text = json.dumps(validated['content'], ensure_ascii=False)
         user_content = (
@@ -657,6 +698,7 @@ def build_plan_edit_outcome(
     validate_clarification_answers(context.get('answered_questions') or [])
     if ask_references:
         context['seeds'] = _merge_ask_references(context, current_plan, ask_references, user_id)
+        context['source_scope_restated'] = True
     ask_conversation_refs = (
         conversation_references if conversation_references is not None else data.get('conversation_references')
     ) if action == 'ask' else None
@@ -679,6 +721,7 @@ def build_plan_edit_outcome(
         f'Current task:\n{current_request}\n\n'
         f'User-requested change (takes precedence where it changes the task):\n{instruction}'
     )
+    phase_ended('plan_inputs')
     memory_context = load_orchestration_memory(
         user_id, conversation,
         build_elicitation_user_request(changed_request, context.get('answered_questions')),
@@ -687,6 +730,7 @@ def build_plan_edit_outcome(
     )
     context['memory_audience'] = memory_context['audience']
     context['memory_scope'] = memory_context['scope']
+    phase_ended('memory')
     resolution = context.get('request_resolution') or {}
     candidates = []
     # A revision reads the sources its attempt was approved with; nothing is retrieved anew.
@@ -727,6 +771,7 @@ def build_plan_edit_outcome(
         seeds['document_transform_references'] = document_transform_candidate_reader(
             [item['document_id'] for item in candidates],
         )
+    phase_ended('sources')
     agents, actions, caller = _revision_catalogs(
         context, user_id, settings, identity, contract_version=contract_version,
         native_bridge_for_step=native_bridge_for_step,
@@ -738,6 +783,7 @@ def build_plan_edit_outcome(
         document_transform_source_reader=document_transform_source_reader,
         document_transform_source_resolver=document_transform_source_resolver,
     )
+    phase_ended('catalogs')
     signals = build_conversation_signals(
         conversation_context['messages'], context['user_message'],
         truncated=conversation_context.get('truncated', False),
@@ -760,6 +806,7 @@ def build_plan_edit_outcome(
         if isinstance(facts, dict):
             planner_context['retained_result_details'] = facts.get('details') or {}
             planner_context['retained_result_documents'] = facts.get('documents') or {}
+    phase_ended('planner_context')
     edit_context = {
         'current_plan': {
             key: deepcopy(current_plan[key])
@@ -823,6 +870,9 @@ def build_plan_edit_outcome(
         document.get('reasoning_adjustments'),
     )
     if revising:
+        if kind == GAP_REPLY_CANNOT_BE_FILLED and getattr(successor, 'gap', None) is not None:
+            # The planner's word that no gather can fill the gap it was asked about (1.0.145).
+            return {'kind': kind, 'reason': document['reason'], 'turn_context': context}
         if kind != 'plan':
             raise PlanRevisionError('A revision is a plan.', code='plan_changed')
         return {'kind': 'plan', 'document': document, 'turn_context': context, 'origin': 'ai'}

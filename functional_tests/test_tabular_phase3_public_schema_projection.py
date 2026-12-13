@@ -2,12 +2,12 @@
 # test_tabular_phase3_public_schema_projection.py
 """
 Functional test for Phase 3 public schema projection and passthrough safety.
-Version: 0.261.127
-Implemented in: 0.250.173; request-order and unchanged-copy guard compatibility updated in 0.250.182; exhaustive Markdown updated in 0.250.201
+Version: 1.0.90
+Implemented in: 0.250.173; request-order and unchanged-copy guard compatibility updated in 0.250.182; exhaustive Markdown updated in 0.250.201; typed row-source checks and named action rows in 1.0.90
 
 This test ensures generated tabular artifacts expose only the persisted public
-schema while retaining internal checkpoint lineage, and that raw row passthrough
-is refused for derived generated-output requests.
+schema while retaining internal checkpoint lineage, and that action rows become a
+generated file only when the reply names them, checked by type and public schema.
 """
 
 import ast
@@ -40,7 +40,7 @@ from functions_assistant_table_exports import (  # noqa: E402
 )
 from functions_generated_file_exports import (  # noqa: E402
     build_generated_file_export,
-    evaluate_generated_file_passthrough_eligibility,
+    evaluate_generated_file_row_source,
     get_requested_artifact_formats,
 )
 
@@ -303,48 +303,26 @@ def test_exact_row_markdown_serializes_all_200_rows_and_eight_answers():
     assert_false("<img" in markdown, "raw image tags excluded")
 
 
-def test_passthrough_eligibility_and_generic_finalizer_guard():
-    print("Testing passthrough eligibility and generic finalizer guard...")
-    assert_app_version_at_least("0.250.182")
+def test_row_source_checks_and_generic_finalizer_guard():
+    print("Testing row-source checks and generic finalizer guard...")
+    assert_app_version_at_least("1.0.90")
     rows = [{"Case": "A", "Amount": 100}]
     ordered_formats = get_requested_artifact_formats("Create XML and JSON files from these rows.")
     assert_equal(ordered_formats, ["xml", "json"], "format token request order")
 
-    allowed = evaluate_generated_file_passthrough_eligibility(
-        "Export these results as CSV.",
-        rows=rows,
+    # Typed checks only (from 1.0.90): rows present, and the public schema when one is declared.
+    # The request's wording is no longer read to decide whether rows may become the file.
+    allowed = evaluate_generated_file_row_source(rows=rows)
+    assert_true(allowed["allowed"], "complete row result")
+    assert_equal(allowed["reason_code"], "complete_row_result", "complete row reason")
+    assert_equal(
+        evaluate_generated_file_row_source(rows=[])["reason_code"], "source_result_incomplete", "no rows reason",
     )
-    assert_true(allowed["allowed"], "explicit serialization passthrough")
-    assert_equal(allowed["reason_code"], "explicit_format_conversion", "serialization reason")
-
-    unchanged = evaluate_generated_file_passthrough_eligibility(
-        "Download an unchanged copy of the source rows as CSV.",
-        rows=rows,
-    )
-    assert_true(unchanged["allowed"], "explicit unchanged copy passthrough")
-    assert_equal(unchanged["reason_code"], "explicit_unchanged_copy", "unchanged reason")
-
-    unchanged_risk_status = evaluate_generated_file_passthrough_eligibility(
-        "Download an unchanged copy of the risk status rows as CSV.",
-        rows=rows,
-    )
-    assert_true(unchanged_risk_status["allowed"], "descriptive risk/status unchanged copy passthrough")
-    assert_equal(unchanged_risk_status["reason_code"], "explicit_unchanged_copy", "risk/status unchanged reason")
-
-    derived = evaluate_generated_file_passthrough_eligibility(
-        "Create a CSV with exactly one output row for each source row and classify risk.",
-        rows=rows,
-    )
-    assert_false(derived["allowed"], "derived passthrough rejection")
-    assert_equal(derived["reason_code"], "derived_output_requires_transform", "derived reason")
-
-    schema_mismatch = evaluate_generated_file_passthrough_eligibility(
-        "Export these results as CSV.",
-        rows=rows,
-        public_output_schema=["Risk"],
-    )
-    assert_false(schema_mismatch["allowed"], "schema mismatch passthrough rejection")
+    schema_mismatch = evaluate_generated_file_row_source(rows=rows, public_output_schema=["Risk"])
+    assert_false(schema_mismatch["allowed"], "schema mismatch rejection")
     assert_equal(schema_mismatch["reason_code"], "schema_not_satisfied", "schema mismatch reason")
+    schema_match = evaluate_generated_file_row_source(rows=rows, public_output_schema=["Case", "Amount"])
+    assert_true(schema_match["allowed"], "schema match")
 
     function_results = [{
         "success": True,
@@ -353,22 +331,28 @@ def test_passthrough_eligibility_and_generic_finalizer_guard():
         "function_result": json.dumps({"rows": rows}),
     }]
     guarded_payload = build_generated_file_export(
-        "Create a CSV with exactly these columns: Risk, Reason.",
-        "",
-        function_results=function_results,
-    )
-    assert_equal(guarded_payload, None, "derived function rows are not serialized")
-
-    passthrough_payload = build_generated_file_export(
         "Export these results as CSV.",
         "",
         function_results=function_results,
     )
-    assert_true(passthrough_payload, "explicit function row serialization")
+    assert_equal(guarded_payload, None, "function rows nobody named are not serialized")
+
+    named = {
+        "success": True,
+        "plugin_name": "GeneratedFile",
+        "function_name": "use_action_result",
+        "function_result": json.dumps({"selected": True, "function_name": "lookup_rows", "plugin_name": ""}),
+    }
+    passthrough_payload = build_generated_file_export(
+        "Create a CSV with exactly these columns: Risk, Reason.",
+        "",
+        function_results=function_results + [named],
+    )
+    assert_true(passthrough_payload, "named function row serialization")
     assert_equal(passthrough_payload["row_source"], "structured function result", "function row source")
     assert_equal(
         passthrough_payload["passthrough_reason_code"],
-        "explicit_format_conversion",
+        "named_action_result",
         "function passthrough reason",
     )
 
@@ -378,7 +362,7 @@ def run_all_tests():
         test_contract_separates_public_internal_and_lineage_schema,
         test_public_projection_drives_csv_json_xml_and_preview,
         test_exact_row_markdown_serializes_all_200_rows_and_eight_answers,
-        test_passthrough_eligibility_and_generic_finalizer_guard,
+        test_row_source_checks_and_generic_finalizer_guard,
     ]
     results = []
     for test in tests:

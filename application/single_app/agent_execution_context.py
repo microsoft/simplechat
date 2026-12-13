@@ -44,6 +44,10 @@ class DelegationBudget:
     root_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     records: list = field(default_factory=list)
     _tool_invocations: list = field(default_factory=list, repr=False)
+    # What the chat turn gathered for its agent before the agent ran, as the citations the reply
+    # carries: the chat's own tabular results and context reads (from 1.0.160). They are part of
+    # the turn's records, so a question the agent asks keeps them for its continuation.
+    _turn_citations: list = field(default_factory=list, repr=False)
     _authentication_requirement: Optional[Exception] = field(default=None, repr=False)
     _authentication_published: bool = field(default=False, repr=False)
     _drained_records: dict = field(default_factory=dict, repr=False)
@@ -71,6 +75,16 @@ class DelegationBudget:
     def invocations(self):
         with self._lock:
             return list(self._tool_invocations)
+
+    def keep_turn_citations(self, citations):
+        """Keep what the turn gathered before its agent ran; replaces any kept before."""
+        kept = deepcopy([citation for citation in citations or () if isinstance(citation, dict)])
+        with self._lock:
+            self._turn_citations = kept
+
+    def turn_citations(self):
+        with self._lock:
+            return deepcopy(self._turn_citations)
 
     def require_authentication(self, error):
         with self._lock:

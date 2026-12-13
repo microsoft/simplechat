@@ -190,7 +190,7 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
             "get_secret_field_keys": self.fields_module.get_secret_field_keys,
             "get_secret_storage_paths": self.fields_module.get_secret_storage_paths,
             "get_admin_settings_api_secret_fields": lambda: (),
-            "redact_admin_settings_secrets_for_api": lambda values: copy.deepcopy(values),
+            "redact_admin_settings_secrets_for_api": copy.deepcopy,
             "resolve_admin_settings_secret_value": lambda _k, val, _cur: val,
             # Admin reads pass include_hidden_persona_text=True (e7c179a0f).
             "sanitize_model_endpoints_for_frontend": lambda endpoints, **_kwargs: copy.deepcopy(endpoints),

@@ -127,7 +127,6 @@ def test_collaboration_file_rendering_contract():
 def test_version_bump_contract():
     """Validate the feature version is recorded in config.py."""
     print("🔍 Testing version bump contract...")
-    config_source = read_repo_file('application/single_app/config.py')
     assert_app_version_at_least("0.241.176")
     print("✅ Version bump contract is present")
     return True

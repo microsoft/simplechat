@@ -33,7 +33,6 @@ def read_text(relative_path: str) -> str:
 def test_admin_document_action_capabilities_card_location() -> None:
     print("🔍 Testing admin document action capabilities card placement...")
 
-    config_content = read_text("application/single_app/config.py")
     template_content = read_text("application/single_app/templates/admin_settings.html")
 
     assert_app_version_at_least("0.241.095")

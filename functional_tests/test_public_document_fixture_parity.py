@@ -1,7 +1,8 @@
 # test_public_document_fixture_parity.py
 """
 Per-route shape parity between the M9B public document UI fixtures and the real routes.
-Version: 0.261.448
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.179
 A generated artifact awaiting publication is held for managers and absent for everyone else
 (decision 27): 0.261.183
@@ -50,6 +51,11 @@ reader it does not exist. The rule is pinned against the real routes below, with
 it held to the server's predicate.
 """
 
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
+
 import json
 import sys
 from copy import deepcopy
@@ -71,7 +77,7 @@ from ui_tests.fixtures.public_documents import (  # noqa: E402
     document,
 )
 from ui_tests.fixtures.public_document_management import (  # noqa: E402
-    DOCUMENT_ACTIONS, DOWNLOAD_HEADERS, DOWNLOADS_UNAVAILABLE_ERROR, OPERATION_UNAVAILABLE_ERROR, PUBLIC_ARCHIVE_NAME,
+    DOCUMENT_ACTIONS, DOWNLOAD_HEADERS, DOWNLOADS_UNAVAILABLE_ERROR, PUBLIC_ARCHIVE_NAME,
     PublicDocumentManagementFixture, attachment, batch_error, bulk_tag_result, delete_result, metadata_result,
     operation_path, propagation_incomplete, queue_result, tag_created, tag_result, tag_vocabulary_conflict,
     tag_vocabulary_refusal, upgrade_failure, upgrade_legacy_result, upload_refusal, upload_result,

@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "0.261.411"
+version: "1.0.195"
 ---
 
 ## Give the facts that change the answer
@@ -35,6 +35,43 @@ filename as if that granted access.
 At **Review answers**, check the complete set and use **Edit** beside an answer
 that needs changing. **Use these answers** submits once. Moving between questions
 does not call the model or send partial answers.
+
+## What the agent keeps after you answer
+
+Implemented in version: **1.0.160** (`application/single_app/config.py`).
+
+After you answer, a local agent continues the same turn with the same actions,
+and with the results the turn computed before it asked. For example, it keeps the
+rows the chat filtered from a spreadsheet you selected. If you asked for a file,
+such as a CSV, the agent can name those rows as the file's rows, and the reply
+cites them.
+
+From 1.0.194 that includes the files the turn already made or queued before
+it asked. If the agent finishes without writing anything and the turn already
+made the file you asked for, the reply names that file instead of saying none was
+made. If the file is still being written in the background, the reply says so.
+
+## When a question appears
+
+Implemented in version: **1.0.194** (`application/single_app/config.py`).
+
+The question shows as soon as the agent asks it, also when your administrator has
+set chat to check replies before showing them. The page doesn't report the turn as
+an error: the turn is waiting for you. If you reload or come back later, the
+question is still there. In your personal conversations you also get a
+notification that a question is waiting, and it goes away once you answer.
+
+Sometimes an agent's reply is sent back to it to correct, for example after a call
+it made with a wrong argument. If the agent then ends without writing anything,
+you get the reply it wrote before, not an empty answer. The same holds when it asks
+you a question in between.
+
+When your administrator has set chat to check replies before showing them, the
+question's own text is checked the same way first (from 1.0.195). A question that
+does not pass is not shown: the agent is told and can ask differently or carry on.
+If it can't, you get the notice a removed reply shows. If a waiting question no
+longer passes because the content settings changed, you see that notice in its
+place and can only cancel it.
 
 ## Decide not to answer
 

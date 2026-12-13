@@ -785,7 +785,8 @@ def test_removing_members_and_approving_requests_work_in_every_status(environmen
     login(environment, caller)
     members, requests, _owner = status_paths(workspace_id)
     assert environment.client.post(f"{requests}/{PENDING}/approve").status_code == 200
-    assert environment.client.delete(f"{members}/{MANAGER}").status_code == 200
+    delete_response = environment.client.delete(f"{members}/{MANAGER}")
+    assert delete_response.status_code == 200
     stored = environment.store[workspace_id]
     assert {entry["userId"] for entry in stored["documentManagers"]} == {PENDING}
     assert not stored["pendingDocumentManagers"]

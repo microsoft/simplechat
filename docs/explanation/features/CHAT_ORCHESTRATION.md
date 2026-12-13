@@ -690,6 +690,19 @@ enablement lives in a nested capability record rather than a flag.
 - **The run ledger.** A compact, byte-bounded activity summary covering earlier searches,
   produced artifacts, and answered questions. It helps avoid unnecessary repeated work,
   but does not replace message history or prove that source evidence is available.
+  Each earlier run names its turn's source scope by reference (state, origin and counts,
+  never document ids), so the byte budget never cuts a selection. Since **1.0.200** the
+  ledger has one entry per turn, from its last attempt, with an `outcome` of codes, counts
+  and booleans: how the turn ended, its attempts, whether its answer is kept and passed its
+  check, its files, how many selected sources it read and its typed failure. An earlier
+  answer the resolver names is bound to an answer step with no inputs under either source
+  policy. See [Orchestration Earlier Turn Facts](ORCHESTRATION_EARLIER_TURN_FACTS.md).
+- **The source scope.** Since **1.0.193** every question saves whether it stated its
+  sources, cleared them or said nothing. A turn that says nothing reads the chat's latest
+  stated sources, admitted again exactly as page-sent sources are, and the planner is told
+  the scope and its origin (`continued`). A follow-up that names turns which read different
+  sources asks the person, offering those turns' files. See
+  [Orchestration Source Scope Record Fix](../fixes/ORCHESTRATION_SOURCE_SCOPE_RECORD_FIX.md).
 - **Saved memory.** Since **0.261.104**, enabled Fact Memory supplies up to eight instruction
   memories and four relevant embedded facts for planning, planner edits, and answering.
   Current instructions take precedence. Private conversations use the caller's memory, or
@@ -1591,9 +1604,12 @@ research-selection rate is not itself a quality improvement.
   after the user approves each card, so a file rendered during the run cannot contain them.
   A chart renders at most 200 points per series; longer series are reduced to each segment's
   highest and lowest values.
-- **One agent per plan.** Loading an agent resolves Key Vault secrets, hydrates every plugin
-  it declares, and introspects SQL and Cosmos schemas. There is no working kernel cache, so
-  each agent step pays that cost in full.
+- **Each agent step loads its agent.** Loading an agent resolves Key Vault secrets, hydrates
+  every plugin it declares, and introspects SQL and Cosmos schemas. There is no kernel cache,
+  so each agent step pays that cost in full. Since **1.0.178** a plan may hold several agent
+  steps, bounded only by the plan's step limit; each load is recorded as
+  `[AGENT_DELEGATION] Agent kernel built.` with its time (see
+  [Agent Steps Bounded by the Plan Step Limit](../fixes/AGENT_STEPS_BOUNDED_BY_PLAN_LIMIT_FIX.md)).
 - **Steps run sequentially.** The executor orders steps by dependency but does not run
   independent steps in parallel.
 - **Recovery is step-level.** It reuses valid completed checkpoints, not an agent's

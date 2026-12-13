@@ -114,6 +114,8 @@ import { completionCitations } from '../lib/messageDetails';
 import type { RunStreamEvent } from '../lib/orchestration';
 import type { CredentialRequest } from '../lib/actionCredentialTypes';
 import { openCredentialContinuation } from '../lib/actionCredentials';
+import type { PersonWait } from '../lib/personWait';
+import { syncPersonWait } from '../lib/personWaitSync';
 import {
     applySelection,
     pruneSelection,
@@ -1874,6 +1876,8 @@ async function runChatStream(
         );
     let preflightRejected = false;
     let reloadAfterInterruption = false;
+    // The turn stopped for the person (from 1.0.194): the server's typed wait.
+    let waiting: PersonWait | undefined;
     if (options.transport) {
         await options.transport(handlers, controller.signal);
     } else if (requestBody) {
@@ -1882,6 +1886,7 @@ async function runChatStream(
         }, handlers, controller.signal, options.stream);
         preflightRejected = result.preflightRejected === true;
         reloadAfterInterruption = result.errored && !preflightRejected;
+        waiting = result.waiting;
     }
 
     // Only tear down if this stream is still the active one; a newer send may already have
@@ -1902,8 +1907,12 @@ async function runChatStream(
     // has to be re-read rather than patched locally. Skipped when the reader is elsewhere,
     // since reloadMessages reads whatever is on screen and would refetch a thread this
     // stream never touched.
-    if ((options.reloadOnDone || reloadAfterInterruption) && wasCurrent) {
+    if ((options.reloadOnDone || reloadAfterInterruption || waiting) && wasCurrent) {
         await getState().reloadMessages();
+    }
+    // A wait is shown from the server's saved state, whichever frame carried it.
+    if (waiting) {
+        void syncPersonWait(waiting, conversationId, options.kind ?? 'personal').catch(() => undefined);
     }
 
     // Refresh the rail so a newly created conversation appears with its server-side

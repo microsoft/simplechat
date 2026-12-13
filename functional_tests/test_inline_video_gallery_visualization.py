@@ -89,7 +89,6 @@ def test_chat_renderer_wires_inline_video_galleries():
     videos_js = read_text("application/single_app/static/js/chat/chat-inline-videos.js")
     chats_css = read_text("application/single_app/static/css/chats.css")
     workflow_runner_source = read_text("application/single_app/functions_workflow_runner.py")
-    config_py = read_text("application/single_app/config.py")
 
     assert_app_version_at_least("0.241.066")
     assert "import { renderInlineVideoGalleries } from './chat-inline-videos.js';" in messages_js

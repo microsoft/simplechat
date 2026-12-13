@@ -24,7 +24,6 @@ import json
 import logging
 import socket
 import sys
-from contextlib import nullcontext
 from copy import deepcopy
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -118,7 +117,7 @@ def stub_modules(state):
         "functions_settings": module(
             "functions_settings", get_settings=lambda: deepcopy(state.settings),
             get_user_settings=lambda user_id: {"id": user_id, "settings": {}},
-            update_settings=lambda payload: True, sanitize_settings_for_user=lambda values: dict(values),
+            update_settings=lambda payload: True, sanitize_settings_for_user=dict,
         ),
         "functions_authentication": module(
             "functions_authentication", AZURE_ENVIRONMENT="public", CUSTOM_GRAPH_URL_VALUE="",

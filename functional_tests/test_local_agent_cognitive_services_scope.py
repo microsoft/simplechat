@@ -34,7 +34,6 @@ def test_local_agent_cognitive_services_scope() -> None:
     print("🔍 Validating local agent cognitive services scope resolution...")
 
     loader_content = read_text(LOADER_FILE)
-    config_content = read_text(CONFIG_FILE)
     fix_doc_content = read_text(FIX_DOC_FILE)
 
     assert "from config import cognitive_services_scope" in loader_content, (

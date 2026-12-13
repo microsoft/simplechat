@@ -26,7 +26,9 @@ from azure.cosmos import exceptions
 from functions_control_center_dashboard import CONTROL_CENTER_ACTION_TYPE
 from functions_orchestration_invocation_capture import OrchestrationInvocationControlError
 from functions_orchestration_schema import build_failure, step_input_specs
-from functions_orchestration_registry import build_planner_capability_projection, get_capability
+from functions_orchestration_registry import (
+    COMPOSE_WORKFLOWS_ARGUMENT, build_planner_capability_projection, get_capability,
+)
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, ResultRef, TaskResult, canonical_bytes, digest as validate_result_digest,
 )
@@ -261,6 +263,9 @@ def _context_binding_payload(context, plan, settings):
     inputs = {key: getattr(context, key, None) for key in INPUT_FIELDS}
     if getattr(context, 'analysis_result_contexts', None):
         inputs['analysis_result_contexts'] = context.analysis_result_contexts
+    # Only when a workflow set it, so every other run keeps its fingerprint (from 1.0.93).
+    if getattr(context, 'web_search_request', None):
+        inputs['web_search_request'] = context.web_search_request
     return {
         'plan': effective_plan(plan),
         'inputs': inputs,
@@ -366,6 +371,17 @@ def _legacy_compose_capability_inputs(schema):
     return projected
 
 
+def _compose_inputs_without_workflows(schema):
+    """Compose's argument contract without "workflows", for a step that names no saved workflow.
+
+    The argument is from 1.0.97. Leaving it out keeps the fingerprint of a compose step saved by
+    an earlier version, so a run that waits across the upgrade still resumes.
+    """
+    projected = deepcopy(schema)
+    (projected.get('properties') or {}).pop(COMPOSE_WORKFLOWS_ARGUMENT, None)
+    return projected
+
+
 def step_input_fingerprint(step, context, binding, *, settings=None):
     """The exact inputs, request, model, settings and capability one step ran with."""
     references = {}
@@ -432,6 +448,8 @@ def step_input_fingerprint(step, context, binding, *, settings=None):
         capability_binding['inputs'] = _legacy_compose_capability_inputs(
             capability_binding.get('inputs'),
         )
+    if step['capability_id'] == 'compose' and COMPOSE_WORKFLOWS_ARGUMENT not in arguments:
+        capability_binding['inputs'] = _compose_inputs_without_workflows(capability_binding.get('inputs'))
     return fingerprint({
         'plan_contract_version': 2,
         'step': effective_plan({'planner_contract_version': 2, 'steps': [step]})[0],
@@ -599,7 +617,7 @@ def restore_context(context, payload):
 class CheckpointStore:
     def __init__(
         self, container, *, run_id, user_id, conversation_id, turn_id, authorize,
-        token=None, claim_id=None, plan_contract_version=2, prior_run_id=None,
+        token=None, claim_id=None, plan_contract_version=2, prior_run_id=None, authorize_write=None,
     ):
         if type(plan_contract_version) is not int or plan_contract_version != 2:
             raise CheckpointError('checkpoint_invalid')
@@ -612,12 +630,17 @@ class CheckpointStore:
             'turn_id': turn_id, 'schema_version': CHECKPOINT_VERSION,
         }
         self.authorize = authorize
+        # The check before a write (from 1.0.165). An attempt's ``authorize`` may accept a
+        # confirmation of the last second (``ExecutionLease.confirmed``); a write is checked by
+        # a read made now (``ExecutionLease.read``). Without one, writes use ``authorize``.
+        self.authorize_write = authorize if authorize_write is None else authorize_write
         self.token = token
         self.claim_id = claim_id
         self._storage_error_code = 'checkpoint_storage_unavailable'
 
-    def _authorized(self):
-        if not callable(self.authorize) or self.authorize() is False:
+    def _authorized(self, *, writable=False):
+        authorize = self.authorize_write if writable else self.authorize
+        if not callable(authorize) or authorize() is False:
             raise CheckpointError('context_unavailable')
 
     def _verify(self, document):
@@ -637,7 +660,7 @@ class CheckpointStore:
             raise CheckpointError(self._storage_error_code) from exc
 
     def initialize(self):
-        self._authorized()
+        self._authorized(writable=True)
         if not self.token:
             raise CheckpointError('ownership_lost')
         document = {
@@ -662,7 +685,7 @@ class CheckpointStore:
         if not self.token or not self.claim_id:
             raise CheckpointError('ownership_lost')
         for _ in range(8):
-            self._authorized()
+            self._authorized(writable=True)
             guard = self._read(LIFECYCLE_ID)
             if guard.get('deleted') or guard.get('token') != self.token:
                 raise CheckpointError('ownership_lost')
@@ -684,11 +707,13 @@ class CheckpointStore:
         raise CheckpointError('ownership_lost')
 
     def _write(self, document, *, immutable=True):
-        self._authorized()
         document = {**document, **self.identity}
         if len(json_bytes(document)) > MAX_DOCUMENT_BYTES:
             raise CheckpointError('checkpoint_invalid')
         for _ in range(8):
+            # Each attempt at the batch is a write, so each is checked on a read made now: the
+            # lifecycle's etag guards the checkpoint, not the conversation's access.
+            self._authorized(writable=True)
             guard = self._read(LIFECYCLE_ID)
             if (
                 guard.get('deleted') or guard.get('token') != self.token or not self.token
@@ -1083,7 +1108,7 @@ class CheckpointStore:
     def fence(self, *, deleted=False, allow_missing=False):
         """Revoke the partition writer before recovery publication or cleanup."""
         for _ in range(8):
-            self._authorized()
+            self._authorized(writable=True)
             try:
                 guard = self._verify(self.container.read_item(
                     item=LIFECYCLE_ID, partition_key=self.identity['run_id'],

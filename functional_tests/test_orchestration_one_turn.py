@@ -2,18 +2,20 @@
 # test_orchestration_one_turn.py
 """
 Functional test for one turn across its attempts.
-Version: 1.0.85
+Version: 1.0.201
 Implemented in: 0.261.503
 
 This test ensures that, with the setting on, a failed attempt the server goes on from says so
 on its last frame and on its saved run, that its saved message is marked as replaced when the
 next attempt starts so every reader hides it at once, that an attempt whose turn ends with it
-says nothing, that a later attempt which was prepared and never started does not count, and
+says nothing, that a later attempt which was prepared and never started does not count, that a
+later attempt created in a later minute is checked with the time the turn began (1.0.132), and
 that none of this happens while the setting is off.
 """
 
 import importlib
 import json
+from datetime import timedelta
 import os
 import sys
 
@@ -22,7 +24,7 @@ import pytest
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_harness_routes import modules, real_http_harness  # noqa: E402,F401 (fixtures)
-from test_orchestration_server_continuation import _answer_report, _wait_for_attempts  # noqa: E402
+from test_orchestration_server_continuation import _check_unavailable, _wait_for_attempts  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 
 ONE_TURN = "enable_chat_orchestration_one_turn"
@@ -38,20 +40,17 @@ def answer(run_id, **orchestration):
 
 
 def failing_then_completing(harness, **settings):
-    """A run whose first attempt fails its answer check and whose next attempt passes it."""
+    """A run whose first attempt cannot check its answer and whose next attempt checks it.
+
+    Until 1.0.201 the first attempt failed with the whole-answer check's findings; under the
+    claim check an attempt fails only when its check cannot be made."""
     harness.settings.update({
         "enable_chat_orchestration_completeness_check": True,
         "chat_orchestration_max_recovery_rounds": 1, **settings,
     })
     return harness.create(
         steps=[compose_step()],
-        replies=[
-            "Evaluation", _answer_report("unsupported"), "Evaluation first", _answer_report("unsupported"),
-            "Evaluation final", _answer_report("unsupported"),
-            _answer_report("unsupported"), "Evaluation third", _answer_report("unsupported"),
-            "Evaluation fourth", _answer_report("unsupported"),
-            _answer_report("satisfied"),
-        ],
+        replies=["Evaluation"], claim_replies=_check_unavailable(2),
         final_response=input_binding("prepare"),
     )
 
@@ -141,6 +140,28 @@ def test_a_failed_attempt_the_server_goes_on_from_is_one_turn(real_http_harness)
     assert [(entry["run_id"], entry["kind"], entry["outcome"]) for entry in marks] == [
         (first["id"], "observation", "marked"),
     ]
+
+
+def test_a_later_attempt_is_checked_with_the_time_the_turn_began(real_http_harness, monkeypatch):
+    """A later attempt keeps the turn's start, so its answer check resumes the saved one.
+
+    Before, the piece held each attempt's own creation time: a second attempt created in a later
+    minute changed the check's evidence, the check the first attempt saved was asked again from
+    the start, and the second attempt failed.
+    """
+    print("Testing that a later attempt keeps the turn's start...")
+    recovery = importlib.import_module("functions_orchestration_recovery")
+    clock = recovery._now
+    # Every attempt the server prepares is created two minutes after the turn began.
+    monkeypatch.setattr(recovery, "_now", lambda: clock() + timedelta(minutes=2))
+    harness_ = real_http_harness.harness
+    record = failing_then_completing(harness_, **{LOOP: True, ONE_TURN: True})
+    run(real_http_harness, record)
+    first, second = _wait_for_attempts(harness_, 2)
+    assert (first["status"], second["status"]) == ("failed", "completed")
+    assert second["created_at"] > first["created_at"]
+    assert first["turn_started_at"] == second["turn_started_at"] == first["created_at"]
+    print("Test passed!")
 
 
 def test_with_the_setting_off_a_failed_attempt_is_presented_as_before(real_http_harness):

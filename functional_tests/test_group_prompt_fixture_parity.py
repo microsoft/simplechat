@@ -31,7 +31,6 @@ code, exercised through the same ``_dispatch`` entry the Playwright route handle
 import sys
 from pathlib import Path
 
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 for candidate in (ROOT, ROOT / "ui_tests", ROOT / "ui_tests" / "fixtures"):

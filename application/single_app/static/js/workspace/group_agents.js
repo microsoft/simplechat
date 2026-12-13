@@ -45,12 +45,6 @@ function groupAllowsModifications() {
   return groupStatus === 'active';
 }
 
-function truncateName(name, maxLength = 18) {
-  // Kept for backward compat; prefer humanizeName for display
-  if (!name || name.length <= maxLength) return name || "";
-  return `${name.substring(0, maxLength)}…`;
-}
-
 function updatePermissionUI() {
   const canManage = canManageAgents();
   if (createButton) {

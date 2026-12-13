@@ -234,7 +234,7 @@ def test_callback_cannot_swallow_its_sticky_failure_and_return_success(modules):
         try:
             capture.fail(errors.ExternalConfigurationServiceError("external_configuration_timeout"))
         except errors.ExternalConfigurationServiceError:
-            pass
+            pass  # The capture records the failure; the callback still completes.
         return True
 
     capture = capture_types.OrchestrationInvocationCapture(callback)

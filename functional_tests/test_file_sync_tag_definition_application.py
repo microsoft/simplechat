@@ -36,7 +36,6 @@ def get_function_source(relative_path, function_name):
 
 def test_config_version_updated():
     """Validate the fix version is tracked in config.py."""
-    config_text = read_text("application/single_app/config.py")
     assert_app_version_at_least("0.241.178")
 
 

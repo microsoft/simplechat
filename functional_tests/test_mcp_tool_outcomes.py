@@ -1,8 +1,8 @@
 # test_mcp_tool_outcomes.py
 """
 Functional regressions for outbound MCP protocol and invocation outcomes.
-Version: 0.261.371
-Implemented in: 0.261.371
+Version: 1.0.102
+Implemented in: 0.261.371; refusals in the shared argument shape in 1.0.102
 
 Real modules and MCP response types run in fresh normal/optimized processes.
 Only external I/O is mocked. Application imports are deferred until the offline
@@ -161,7 +161,8 @@ async def _exercise(logger):
             before = len(logger.invocations)
             with patch.object(McpPluginFactory, "create_connector", return_value=connector) as create:
                 result = await invoke(plugin, dynamic, {})
-            _check(result["error_type"] == "validation" and create.call_count == 0,
+            _check(result["error_type"] == "invalid_argument" and result["code"] == "arguments_failed_input_schema"
+                   and create.call_count == 0,
                    "local validation invoked an external tool")
             check_records(before, result, count, False)
 
@@ -234,16 +235,17 @@ async def _exercise(logger):
                        "result policy replayed a tool or lost cleanup")
 
         for name, manifest, expected in (
-            ("", _manifest(), "validation"),
-            ("unknown", _manifest(), "not_configured"),
+            ("", _manifest(), "tool_name_required"),
+            ("unknown", _manifest(), "tool_not_configured"),
             ("unknown", {**_manifest(), "additionalFields": {
                 **_manifest()["additionalFields"], "allowed_tool_names": ["echo"],
-            }}, "not_allowed"),
+            }}, "tool_not_allowed"),
         ):
             before = len(logger.invocations)
             with patch.object(McpPluginFactory, "create_connector") as create:
                 result = await McpPlugin(manifest).call_tool(name, {"text": "rejected"})
-            _check(result["error_type"] == expected and create.call_count == 0,
+            _check(result["error_type"] == "invalid_argument" and result["code"] == expected
+                   and result["argument"] == "tool_name" and create.call_count == 0,
                    "local tool admission behavior changed")
             check_records(before, result, 1, False)
 

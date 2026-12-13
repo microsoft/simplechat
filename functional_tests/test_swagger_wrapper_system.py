@@ -13,7 +13,6 @@ import sys
 import os
 import requests
 import json
-import time
 import urllib3
 
 # Disable SSL warnings since we're testing with self-signed certificates

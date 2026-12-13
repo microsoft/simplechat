@@ -2,10 +2,11 @@
 """
 Functional contracts for balanced orchestration research selection and its opt-in evaluator.
 
-Version: 0.261.500
+Version: 1.0.97
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Harness-boundary evaluation fixtures aligned in: 0.261.445
+Planner projection narrowed by the workflow catalog in: 1.0.97
 
 Runs actual planner, capability projection, request gates and plan normalization with
 controlled completions. Azure-dependent imports are excluded through AST extraction.
@@ -191,10 +192,10 @@ class ResearchSelectionContracts(OfflineTestCase):
 
     def test_balanced_fixture_has_evidence_based_review_not_a_research_quota(self):
         self.assertEqual(len(self.cases), len(self.suite["cases"]))
-        self.assertTrue({
+        self.assertLessEqual({
             "coastal-tide-planning", "short-tide-question", "coastal-planning-paraphrase",
             "explicit-web-selection", "explicit-research-selection", "neutral-web-selection",
-        } <= set(self.cases))
+        }, set(self.cases))
         self.assertEqual(
             set(self.cases["original-playlist"]["acceptable_choices"]),
             {"web_search", "deep_research"},
@@ -299,9 +300,13 @@ class ResearchSelectionContracts(OfflineTestCase):
                     settings, allowed_ids=settings["chat_orchestration_enabled_capabilities"],
                     request_context=request_context,
                 )
+                # Compose's "workflows" argument is shown only with a workflow catalog (1.0.97).
                 self.assertEqual(
                     payload["capabilities"],
-                    self.runtime.registry["build_planner_capability_projection"](available),
+                    self.runtime.registry["planner_capabilities_for_workflows"](
+                        self.runtime.registry["build_planner_capability_projection"](available),
+                        payload.get("workflow_planning"),
+                    ),
                 )
                 self.assertNotIn("acceptable_choices", payload)
                 self.assertNotIn("evidence_objectives", payload)
@@ -335,9 +340,10 @@ class ResearchSelectionContracts(OfflineTestCase):
                     self.assertEqual(len(client.calls), 2)
                     continue
                 if case_id == "research-allowlist-excluded":
+                    # From 1.0.158 the unoffered step is returned once; the same reply again ends planning.
                     with self.assertRaises(self.runtime.planner["PlannerError"]):
-                        self.plan(case_id, [model_plan()])
-                    self.assertEqual(len(self.last_client.calls), 1)
+                        self.plan(case_id, [model_plan(), model_plan()])
+                    self.assertEqual(len(self.last_client.calls), 2)
                     continue
                 _, document, client = self.plan(case_id, [model_plan()])
                 self.assertEqual([step["capability_id"] for step in document["steps"]], ["compose"])
@@ -354,14 +360,18 @@ class ResearchSelectionContracts(OfflineTestCase):
         for case_id in ("research-disabled", "research-role-missing", "research-allowlist-excluded"):
             for hint in (None, "Check whether additional discovery is justified."):
                 with self.subTest(case=case_id, replan_hint=hint):
+                    # From 1.0.158 the gated step is returned once with what the request offers;
+                    # the same reply again ends planning, and no call ever offers the gated step.
                     with self.assertRaises(self.runtime.planner["PlannerError"]):
-                        self.plan(case_id, [model_plan("deep_research")], replan_hint=hint)
+                        self.plan(case_id, [model_plan("deep_research")] * 2, replan_hint=hint)
                     client = self.last_client
-                    payload = json.JSONDecoder().raw_decode(client.calls[0]["messages"][1]["content"])[0]
+                    self.assertEqual(len(client.calls), 2)
                     expected = ["web_search"] if case_id == "research-allowlist-excluded" else [
                         "web_search", "compose",
                     ]
-                    self.assertEqual([item["id"] for item in payload["capabilities"]], expected)
+                    for call in client.calls:
+                        payload = json.JSONDecoder().raw_decode(call["messages"][1]["content"])[0]
+                        self.assertEqual([item["id"] for item in payload["capabilities"]], expected)
 
     def test_role_policy_is_actual_fail_closed_claim_normalization(self):
         for roles, allowed in (
@@ -370,11 +380,13 @@ class ResearchSelectionContracts(OfflineTestCase):
         ):
             with self.subTest(roles=roles):
                 if not allowed:
+                    # From 1.0.158 the gated step is returned once; the same reply again ends planning.
                     with self.assertRaises(self.runtime.planner["PlannerError"]):
                         self.plan(
-                            "original-playlist", [model_plan("deep_research")],
+                            "original-playlist", [model_plan("deep_research")] * 2,
                             request_overrides={"user_roles": roles},
                         )
+                    self.assertEqual(len(self.last_client.calls), 2)
                     continue
                 _, document, _ = self.plan(
                     "original-playlist", [model_plan("deep_research")],
@@ -393,13 +405,21 @@ class ResearchSelectionContracts(OfflineTestCase):
                 "type": "object", "properties": {"nested": {"type": "object"}},
             },
         }
+        # From 1.0.158 the unoffered deep_research step is returned to the planner with the
+        # capabilities the request offers; naming it again ends planning.
         with self.assertRaises(self.runtime.planner["PlannerError"]):
-            self.plan("research-role-missing", [invalid_question, model_plan("deep_research")])
+            self.plan("research-role-missing", [
+                invalid_question, model_plan("deep_research"), model_plan("deep_research"),
+            ])
         client = self.last_client
-        self.assertEqual(len(client.calls), 2)
+        self.assertEqual(len(client.calls), 3)
         for call in client.calls:
             payload = json.loads(call["messages"][1]["content"])
             self.assertNotIn("deep_research", [item["id"] for item in payload["capabilities"]])
+        correction = client.calls[2]["messages"][-1]["content"]
+        offered = json.loads(correction.split("correct every item listed): ", 1)[1])
+        self.assertEqual(offered["capability_the_step_names"], "deep_research")
+        self.assertNotIn("deep_research", offered["capabilities_this_request_offers"])
 
     def test_research_cap_is_one_and_does_not_require_a_preceding_web_step(self):
         raw = model_plan("deep_research")

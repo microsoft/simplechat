@@ -156,7 +156,6 @@ def test_group_document_metrics():
         
         # Check that the flat fields are also updated correctly
         flat_doc_count = enhanced_group.get('document_count', 0)
-        flat_storage_size = enhanced_group.get('storage_size', 0)
         
         if flat_doc_count != total_docs:
             print(f"❌ Flat document_count ({flat_doc_count}) doesn't match activity metrics ({total_docs})")

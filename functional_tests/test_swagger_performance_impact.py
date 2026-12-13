@@ -12,7 +12,6 @@ to ensure it doesn't negatively affect user experience.
 import sys
 import os
 import requests
-import json
 import time
 import urllib3
 from statistics import mean, median, stdev

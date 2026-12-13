@@ -15,7 +15,6 @@ This test validates that the Control Center metrics caching system works correct
 
 import sys
 import os
-import json
 from datetime import datetime, timezone, timedelta
 import requests
 import time
@@ -218,7 +217,7 @@ def test_metrics_caching_functionality():
                     test_user['settings']['metrics'] = metrics_with_old_timestamp
                     
                     start_time = time.time()
-                    enhanced_user = enhance_user_with_activity(test_user, force_refresh=False)
+                    enhance_user_with_activity(test_user, force_refresh=False)
                     calc_time = time.time() - start_time
                     
                     print(f"✅ Expired cache triggered recalculation in {calc_time:.3f}s")

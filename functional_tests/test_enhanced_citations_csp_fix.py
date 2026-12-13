@@ -222,8 +222,6 @@ def test_version_update():
             print(f"❌ Config file not found: {config_path}")
             return False
         
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config_content = f.read()
         
         # Check that version is updated to 0.241.010
         if not app_version_is_at_least("0.241.010"):

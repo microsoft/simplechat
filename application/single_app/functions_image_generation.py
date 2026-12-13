@@ -3,7 +3,6 @@
 
 import base64
 import hashlib
-import mimetypes
 import random
 import re
 import time
@@ -28,7 +27,6 @@ from functions_appinsights import log_event
 from functions_image_adapters import edit_image, generate_image
 from functions_image_capabilities import resolve_image_endpoint_context, resolve_image_model_capability, validate_image_options
 from functions_image_api_route import (
-    DEFAULT_IMAGES_API_VERSION,
     IMAGE_API_ROUTE_RESPONSES,
     IMAGE_API_ROUTE_MAI,
     IMAGE_API_ROUTE_FLUX,
@@ -546,7 +544,7 @@ def extract_generated_image_source(image_response):
             if parsed_url.scheme in ('http', 'https') and parsed_url.hostname:
                 return url.strip()
         except ValueError:
-            pass
+            pass  # An unparseable URL is not used.
 
     source = extract_responses_image_source({
         'output': [{'type': 'image_generation_call', 'result': image_data.get('b64_json')}],

@@ -228,7 +228,8 @@ function mayOwnPlanningSurface(conversationId: string): boolean {
 }
 
 function updateQuestionPlanning(turn: Pick<SavedPlanningTurn,
-    'conversation_id' | 'turn_id' | 'submission_id' | 'status' | 'run_id' | 'run_started' | 'error'>): void {
+    'conversation_id' | 'turn_id' | 'submission_id' | 'status' | 'run_id' | 'run_started' | 'error'
+    | 'error_code' | 'error_rule'>): void {
     useChatStore.setState((state) => {
         if (state.activeConversationId !== turn.conversation_id) return state;
         let changed = false;
@@ -239,8 +240,12 @@ function updateQuestionPlanning(turn: Pick<SavedPlanningTurn,
             const previous = value && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
             if (previous.planning_status === turn.status && previous.planning_submission_id === turn.submission_id
                 && previous.run_id === turn.run_id && previous.planning_error === turn.error
+                && previous.planning_error_code === turn.error_code && previous.planning_error_rule === turn.error_rule
                 && previous.planning_run_started === turn.run_started) return message;
-            const { run_id: _run, planning_error: _error, planning_run_started: _started, ...retained } = previous;
+            const {
+                run_id: _run, planning_error: _error, planning_error_code: _code, planning_error_rule: _rule,
+                planning_run_started: _started, ...retained
+            } = previous;
             changed = true;
             return {
                 ...message, metadata: {
@@ -249,6 +254,8 @@ function updateQuestionPlanning(turn: Pick<SavedPlanningTurn,
                         planning_submission_id: turn.submission_id,
                         ...(turn.run_id ? { run_id: turn.run_id } : {}),
                         ...(turn.error ? { planning_error: turn.error } : {}),
+                        ...(turn.error_code ? { planning_error_code: turn.error_code } : {}),
+                        ...(turn.error_rule ? { planning_error_rule: turn.error_rule } : {}),
                         ...(turn.run_started !== undefined ? { planning_run_started: turn.run_started } : {}),
                     },
                 },
@@ -842,6 +849,7 @@ async function dispatchPlan(
                     updateQuestionPlanning({
                         conversation_id: currentConversationId, turn_id: currentTurnId,
                         submission_id: context.submissionId ?? '', status: 'failed', error: message,
+                        error_code: error?.code, error_rule: error?.rule,
                     });
                 }
                 useChatStore
@@ -1633,6 +1641,11 @@ function holdFailedAttempt(
     const key = scopeKey(conversationId, runId);
     if (heldAttempts.has(key)) return;
     heldAttempts.add(key);
+    // The server streams the attempt's reply before its last frame says the turn goes on, so
+    // the reply area holds "I couldn't finish..." here. It is not shown while the turn goes on
+    // (from 1.0.175: run 22 showed it until the next attempt's answer replaced it). The reply
+    // stays with `settleFailed`, which shows it if no attempt follows.
+    if (turnId) useChatStore.getState().pushOrchestrationContent(conversationId, '', turnId);
     if (turnId) {
         const { round, round_limit: limit } = continuation;
         useChatStore.getState().pushOrchestrationThought(conversationId, {
@@ -1648,6 +1661,11 @@ function holdFailedAttempt(
         // No attempt follows after all: this attempt is the turn's end, and its reply shows why.
         useOrchestrationStore.getState().updateRunRecovery(runId, { turn_continues: undefined });
         settleFailed();
+        // The streamed reply said the next attempt follows. Once the server stops, it writes the
+        // reply again for what the person can do now (from 1.0.190), so the saved one is read.
+        if (useChatStore.getState().activeConversationId === conversationId) {
+            void useChatStore.getState().reloadMessages();
+        }
     });
 }
 

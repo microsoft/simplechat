@@ -35,7 +35,6 @@ def test_new_foundry_ui_visibility() -> None:
     agent_modal = ROOT / "application" / "single_app" / "templates" / "_agent_modal.html"
     endpoint_modal = ROOT / "application" / "single_app" / "templates" / "_multiendpoint_modal.html"
     settings_file = ROOT / "application" / "single_app" / "functions_settings.py"
-    config_file = ROOT / "application" / "single_app" / "config.py"
 
     assert_contains(agent_modal, 'id="agent-type-new-foundry"')
     assert_not_contains(agent_modal, '{% if false %}')

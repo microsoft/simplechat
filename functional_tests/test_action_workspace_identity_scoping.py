@@ -35,7 +35,6 @@ def function_names(parsed):
 
 def test_version_and_schema_contract():
     """Validate version bump and explicit action identity schema fields."""
-    config_text = read_text("application/single_app/config.py")
     schema = json.loads(read_text("application/single_app/static/json/schemas/plugin.schema.json"))
     properties = schema["definitions"]["Plugin"]["properties"]
 

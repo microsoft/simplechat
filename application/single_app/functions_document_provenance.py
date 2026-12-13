@@ -883,8 +883,8 @@ def origin_list_filter(user_id, args, *, group_id=None, settings=None, user_role
             raise DocumentOriginFilterError(ORIGIN_NOT_FOUND_MESSAGE, 404)
         conditions = [
             "c.origin.kind = @origin_kind",
-            "(c.origin.conversation_id = @origin_conversation_id "
-            "OR c.origin.collaboration_conversation_id = @origin_conversation_id)",
+            ("(c.origin.conversation_id = @origin_conversation_id "
+            "OR c.origin.collaboration_conversation_id = @origin_conversation_id)"),
         ]
         parameters = [
             {"name": "@origin_kind", "value": ORIGIN_KIND_CHAT},

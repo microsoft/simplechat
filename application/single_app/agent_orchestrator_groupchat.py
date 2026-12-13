@@ -97,7 +97,7 @@ class OrchestratorAgent(GroupChatOrchestration):
         return self.scratchpad
 
     def log_agent_event(self, event: str, **kwargs):
-        self._logger.info(f"[ORCHESTRATOR_EVENT] {event} | {kwargs}")
+        log_event("[ORCHESTRATOR_EVENT] Agent event", extra={"event": event, "detail_count": len(kwargs)})
 
     def agent_response_callback(self, message: ChatMessageContent) -> None:
         # Robust error/type checking and logging for debugging orchestration failures
@@ -118,10 +118,7 @@ class OrchestratorAgent(GroupChatOrchestration):
                 level=logging.INFO,
             )
             # Optionally, also log to the orchestrator logger
-            self._logger.info(
-                f"[AGENT_RESPONSE_CALLBACK] {getattr(message, 'name', None)} "
-                f"content_length={len(str(getattr(message, 'content', '') or ''))}"
-            )
+            log_event("[AGENT_RESPONSE_CALLBACK] Agent response received", extra={"agent_name": getattr(message, 'name', None), "content_length": len(str(getattr(message, 'content', '') or ''))})
         except Exception as e:
             log_event(
                 f"[AGENT_RESPONSE_CALLBACK][EXCEPTION] Exception in agent_response_callback: {e}",

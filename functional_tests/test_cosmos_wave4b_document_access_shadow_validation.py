@@ -673,17 +673,21 @@ def test_shadow_validation_skips_when_settings_are_unavailable():
 
 def test_wave4b_admin_routes_and_version_are_wired():
     """Contract test for Wave 4B UI setting, route hooks, and version."""
-    config_source = open(os.path.join(SINGLE_APP_DIR, "config.py"), "r", encoding="utf-8").read()
-    route_settings_source = open(
+    with open(
         os.path.join(SINGLE_APP_DIR, "route_frontend_admin_settings.py"),
         "r",
         encoding="utf-8",
-    ).read()
+    ) as source_file:
+        route_settings_source = source_file.read()
     admin_template = read_admin_settings_template()
-    personal_route = open(os.path.join(SINGLE_APP_DIR, "route_backend_documents.py"), "r", encoding="utf-8").read()
-    group_route = open(os.path.join(SINGLE_APP_DIR, "route_backend_group_documents.py"), "r", encoding="utf-8").read()
-    public_route = open(os.path.join(SINGLE_APP_DIR, "route_external_public_documents.py"), "r", encoding="utf-8").read()
-    functions_documents = open(os.path.join(SINGLE_APP_DIR, "functions_documents.py"), "r", encoding="utf-8").read()
+    with open(os.path.join(SINGLE_APP_DIR, "route_backend_documents.py"), "r", encoding="utf-8") as source_file:
+        personal_route = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "route_backend_group_documents.py"), "r", encoding="utf-8") as source_file:
+        group_route = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "route_external_public_documents.py"), "r", encoding="utf-8") as source_file:
+        public_route = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_documents.py"), "r", encoding="utf-8") as source_file:
+        functions_documents = source_file.read()
 
     assert_app_version_at_least("0.250.047")
     assert "'enable_dai_debug': dai_debug_enabled" in route_settings_source
@@ -710,7 +714,8 @@ def test_wave4b_admin_routes_and_version_are_wired():
     assert "cosmos_container.upsert_item(document_item)" not in normalize_source
     assert "cosmos_container.upsert_item(document_metadata)\n        sync_document_access_index_for_document_fail_open" not in functions_documents
     assert "document_for_sync = persisted_document if isinstance(persisted_document, dict) else document_item" in personal_route
-    index_source = open(os.path.join(SINGLE_APP_DIR, "functions_document_access_index.py"), "r", encoding="utf-8").read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_document_access_index.py"), "r", encoding="utf-8") as source_file:
+        index_source = source_file.read()
     # Only the candidate query itself: 95df035d6 added a deliberately bounded query after it.
     candidate_start = index_source.index("def _query_candidate_projection_rows_for_scope")
     candidate_query_source = index_source[

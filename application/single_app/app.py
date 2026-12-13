@@ -23,7 +23,23 @@ if sys.platform == 'win32':
 
 import app_settings_cache
 from chat_link_contract import chat_link_reference_from_path
+import re
+from functions_appinsights import log_event
 from config import *
+import markdown2
+from flask import (
+    Flask,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
+from flask_executor import Executor
+from flask_session import Session
+from markupsafe import Markup
 from semantic_kernel import Kernel
 from semantic_kernel_loader import initialize_semantic_kernel
 
@@ -265,7 +281,6 @@ register_route_blueprint('backend_tts', register_route_backend_tts, user_require
 from swagger_wrapper import register_swagger_routes
 register_swagger_routes(app)
 
-from flask_session import Session
 import functions_redis_client
 from functions_settings import get_settings
 from functions_ai_connection_migration import initialize_ai_connections
@@ -1132,7 +1147,7 @@ def enforce_idle_session_timeout():
                     remember_pending_chat_link_path(request.path, now=now_epoch)
 
                 log_event(
-                    f"Session expired due to {idle_timeout_minutes} minute inactivity timeout for user {user_id or 'unknown'}.",
+                    "Session expired due to inactivity timeout", extra={"idle_timeout_minutes": idle_timeout_minutes, "user_id": user_id},
                     level=logging.INFO
                 )
 
@@ -1726,7 +1741,7 @@ if __name__ == '__main__':
     if use_gunicorn and debug_mode:
         print("⚠️  WARNING: Both Gunicorn and Flask debug mode are enabled, which is not supported. Please disable one of them, app will not run until resolved.")
         log_event("WARNING: Running with both Gunicorn and Flask debug mode is not supported. Please disable one of them, app will not run until resolved.", level=logging.WARNING)
-        exit(1)
+        sys.exit(1)
 
     initialize_application(force=True)
 

@@ -69,7 +69,6 @@ def test_prompt_scope_filtering_and_searchable_picker_implementation():
         prompts_content = read_file(CHAT_PROMPTS_FILE)
         global_content = read_file(CHAT_GLOBAL_FILE)
         template_content = read_file(CHAT_TEMPLATE_FILE)
-        config_content = read_file(CONFIG_FILE)
 
         required_global_snippets = [
             'let publicPrompts = [];',

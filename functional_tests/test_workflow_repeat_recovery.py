@@ -26,7 +26,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "si
 # Production imports follow the isolated worktree import setup.
 from functions_workflow_execution import WorkflowSuspended
 from functions_workflow_execution_history import workflow_execution_history
-from functions_workflow_identity import workflow_execution_id
 from functions_workflow_node_results import load_workflow_node_input
 from functions_workflow_repeat_history import workflow_repeat_iterations_page, workflow_repeat_state_page
 from functions_workflow_result_store import WorkflowResultStore

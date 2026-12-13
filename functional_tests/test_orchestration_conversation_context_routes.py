@@ -1,7 +1,7 @@
 # test_orchestration_conversation_context_routes.py
 """
 Functional tests for conversation context across current orchestration HTTP/SSE routes.
-Version: 1.0.50
+Version: 1.0.193
 Implemented in: 0.261.096
 Prompt attachment integration: 0.261.097
 Direct action integration: 0.261.098
@@ -10,6 +10,7 @@ Authorized model routing and completion metadata: 0.261.103
 Atomic plan revision persistence: 0.261.102
 Single orchestration contract updated in: 0.261.139
 Scoped saved planning identity added in: 0.261.325
+Read failures refused before the plan stream (source scope record): 1.0.193
 
 Uses the production Flask orchestration Blueprint through the initialized offline
 Gather / Reason / Render harness. The tests keep the route-level conversation
@@ -17,12 +18,11 @@ context guarantees that still apply after legacy plan execution was removed.
 """
 
 import json
-import importlib
 import sys
 import unittest
 from types import ModuleType
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
 from azure.core.exceptions import AzureError
@@ -207,6 +207,10 @@ class ConversationRouteTests(unittest.TestCase):
                 "functions_settings", get_settings=lambda: dict(self.settings),
                 get_user_settings=lambda user_id: {"settings": {}},
                 enabled_required=lambda *args: identity, workflow_user_required=identity,
+                # The deployment switch alone: these tests set no role requirement (1.0.142).
+                is_chat_orchestration_enabled_for_user=lambda settings, user_roles=None: bool(
+                    (settings or {}).get("enable_chat_orchestration")
+                ),
             ),
             "functions_public_workspaces": fake_module(
                 "functions_public_workspaces",
@@ -349,7 +353,7 @@ class ConversationRouteTests(unittest.TestCase):
                             system_messages_for_augmentation=augmentation,
                         )
                     except Exception:
-                        pass
+                        pass  # Web search failures leave the augmentation empty, as the route does.
                     if augmentation:
                         claimed["resolved_message"] = (
                             f"{claimed.get('resolved_message')}\n"
@@ -880,12 +884,22 @@ def test_new_conversation_second_question_accepts_unused_null_clarification(real
 def test_history_and_conversation_read_failures_do_not_fallback_or_recreate(real_http_harness, monkeypatch):
     runtime = real_http_harness
     harness = runtime.harness
+    # The chat's source scope is read (conversation, then messages) before the plan stream opens
+    # (1.0.193), so a failed read refuses the request outright instead of streaming an error.
+    def refused(turn_id):
+        response = runtime.client.post("/api/v2/orchestration/plan", json={
+            "conversation_id": "conversation-1", "turn_id": turn_id,
+            "message": LATEST, "approval_mode": "manual",
+        }, buffered=True)
+        return response.status_code == 503
+
     harness.messages.fail_queries = True
-    assert any(event.get("error") for event in _plan(runtime))
+    assert refused("turn-1")
     assert harness.model_calls == []
     harness.messages.fail_queries = False
     harness.conversations.fail_reads = True
-    assert any(event.get("error") for event in _plan(runtime, turn_id="conv-fail"))
+    assert refused("conv-fail")
+    assert harness.model_calls == []
     assert len(harness.conversations.items) == 1
 
 

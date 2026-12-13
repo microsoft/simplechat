@@ -175,7 +175,6 @@ def test_fix_version_and_documentation_exist():
     """Version and fix documentation must track this security change."""
     print("Testing version bump and fix documentation...")
 
-    config_source = _read_text(CONFIG_PATH)
     assert app_version_is_at_least(EXPECTED_VERSION)
     assert FIX_DOC_PATH.exists(), f"Expected fix documentation at {FIX_DOC_PATH}"
 

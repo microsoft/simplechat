@@ -14,7 +14,6 @@ let imageAll      = window.imageAll || [];
 let classificationCategories = window.classificationCategories || [];
 
 let externalLinks = window.externalLinks || [];
-let externalLinksMenuName = window.externalLinksMenuName || 'External Links';
 let agentsPagePromotedPopularAgents = Array.isArray(window.agentsPagePromotedPopularAgents)
     ? window.agentsPagePromotedPopularAgents
     : [];
@@ -11055,7 +11054,7 @@ function initializeTooltips() {
     
     // Initialize Bootstrap tooltips
     if (tooltipTriggerList.length > 0) {
-        const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+        [...tooltipTriggerList].forEach(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
     }
 }
 

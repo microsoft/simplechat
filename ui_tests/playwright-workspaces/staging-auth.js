@@ -1,11 +1,31 @@
 // staging-auth.js
 /*
 Pinned, CI-identity-only onboarding for staging browser tests.
-Version: 0.261.402
+Version: 1.0.116
 Implemented in: 0.261.401
+Modern interface terms pages added in: 1.0.116
 */
 
 import { createHash } from 'node:crypto';
+
+// The terms pages a signed-in browser can be sent to. The server renders /terms-of-use with the
+// classic or the Modern template, depending on the interface the user is on; the Modern
+// interface's own app shows it at /v2/terms-of-use. The accept button's text is an admin
+// setting, so the Modern app's button is found by its test id rather than by its words.
+const TERMS_PAGES = {
+    '/terms-of-use': {
+        message: (page) => page.locator('.terms-message, .ms-terms-message'),
+        accept: (page) => page.getByRole('button', { name: 'Accept and continue', exact: true }),
+    },
+    '/v2/terms-of-use': {
+        message: (page) => page.getByTestId('v2-terms-of-use-message'),
+        accept: (page) => page.getByTestId('v2-terms-accept'),
+    },
+};
+
+export function isStagingTermsPath(pathname) {
+    return Object.hasOwn(TERMS_PAGES, pathname);
+}
 
 function stagingOrigin(baseUrl) {
     const target = new URL(baseUrl);
@@ -25,9 +45,10 @@ export async function prepareStagingBrowser(context, baseUrl) {
 
 export async function completeStagingTermsOnboarding(page, { baseUrl, accessToken = '', termsSha256 = '' }) {
     const current = new URL(page.url());
-    if (current.pathname !== '/terms-of-use') {
+    if (!isStagingTermsPath(current.pathname)) {
         return false;
     }
+    const termsPage = TERMS_PAGES[current.pathname];
 
     const targetOrigin = stagingOrigin(baseUrl);
     if (current.origin !== targetOrigin) {
@@ -42,7 +63,7 @@ export async function completeStagingTermsOnboarding(page, { baseUrl, accessToke
         throw new Error('The CI identity needs a reviewed SIMPLECHAT_UI_TERMS_SHA256 before onboarding.');
     }
 
-    const message = page.locator('.terms-message');
+    const message = termsPage.message(page);
     await message.waitFor({ state: 'visible', timeout: 30000 });
     const text = (await message.innerText()).replace(/[ \t\r\n\f\v]+/g, ' ').replace(/^ +| +$/g, '');
     const actualHash = createHash('sha256').update(text, 'utf8').digest('hex');
@@ -54,8 +75,8 @@ export async function completeStagingTermsOnboarding(page, { baseUrl, accessToke
         throw new Error('Terms with links or active content require manual review.');
     }
 
-    await page.getByRole('button', { name: 'Accept and continue', exact: true }).click();
-    await page.waitForURL((value) => value.pathname !== '/terms-of-use', { timeout: 30000 });
+    await termsPage.accept(page).click();
+    await page.waitForURL((value) => !isStagingTermsPath(value.pathname), { timeout: 30000 });
     if (new URL(page.url()).origin !== targetOrigin) {
         throw new Error('Terms onboarding returned outside the configured staging origin.');
     }

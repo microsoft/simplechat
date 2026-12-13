@@ -12,7 +12,6 @@ analytical chat and workflow outputs can proactively include inline charts.
 """
 
 import ast
-import os
 import re
 import sys
 import traceback

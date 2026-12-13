@@ -51,7 +51,10 @@ Some runs keep results that are authorized against the person's session
 - The run is waiting, needs a session, has no cancellation requested, and is before its
   deadline.
 - It is not waiting for the person's own answer or credentials. Those waits are continued by
-  the answer's own signed-in request.
+  the answer's own signed-in request. From 1.0.194 the run's question and credential events,
+  and its run rows, carry the typed wait (`waiting`, subject `orchestration_run`), and a run
+  in a personal conversation raises a `waiting_on_you` notification
+  ([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)).
 - It holds no live lease.
 - Nothing has written it for more than 60 seconds. That is twice the longest pause of the
   request that continues it.
@@ -270,7 +273,8 @@ These changes are small and sit in code that other work owns:
 - `functions_orchestration_rendering.py`: `_read_record_state` checks the wait limit, and
   `_fail_unattended` fails the file. `render_failure_code` maps the new code.
 - `functions_orchestration_output_store.py`: a message for `output_wait_limit`.
-- `functions_orchestration_schema.py`: `FAILURE_MESSAGES['output_wait_limit']`.
+- `functions_orchestration_schema.py`: `FAILURE_MESSAGES['output_wait_limit']` (in
+  `functions_orchestration_failures.py` from 1.0.181).
 - `functions_orchestration_executor.py`: records when a file step starts waiting, and keeps a
   research step's observation on its saved step.
 - `functions_orchestration_planner.py`: the accepted-plan record.

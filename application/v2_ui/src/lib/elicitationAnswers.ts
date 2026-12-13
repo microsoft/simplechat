@@ -25,6 +25,7 @@ export type ElicitationFieldKind =
     | 'suggestedMultiple'
     | 'boolean'
     | 'number'
+    | 'time'
     | 'arrayText'
     | 'text';
 
@@ -65,6 +66,9 @@ export function elicitationFieldKind(
     if (field.type === 'boolean') {
         return 'boolean';
     }
+    if (field.type === 'string' && field.format === 'time') {
+        return 'time';
+    }
     return field.type === 'number' || field.type === 'integer' ? 'number' : 'text';
 }
 
@@ -83,7 +87,7 @@ export function createElicitationDraft(elicitation: Elicitation): ElicitationDra
                 editor.text = Array.isArray(field.default)
                     ? field.default.join('\n')
                     : String(field.default);
-            } else if (kind === 'number' || kind === 'arrayText') {
+            } else if (kind === 'number' || kind === 'time' || kind === 'arrayText') {
                 values[name] = Array.isArray(field.default)
                     ? field.default.join('\n')
                     : String(field.default);
@@ -106,6 +110,34 @@ export function createElicitationDraft(elicitation: Elicitation): ElicitationDra
         submissionId: null,
         submissionFingerprint: null,
     };
+}
+
+/** The answer a single-choice field holds in the draft, as its own value. */
+function draftChoice(elicitation: Elicitation, name: string, draft: ElicitationDraft): unknown {
+    if (elicitationFieldKind(elicitation, name) === 'suggestedSingle' && draft.customFields?.[name]) {
+        return undefined;
+    }
+    return draft.values[name];
+}
+
+/** Whether a field applies to the answers so far: it has no condition, or its condition holds. */
+export function elicitationFieldApplies(
+    elicitation: Elicitation,
+    name: string,
+    draft: ElicitationDraft,
+): boolean {
+    const condition = elicitation.ui_hints.fields?.[name]?.applies_when;
+    if (!condition) {
+        return true;
+    }
+    return condition.in.includes(draftChoice(elicitation, condition.field, draft));
+}
+
+/** The pages to show for the answers so far: a field that does not apply is left out. */
+export function elicitationVisiblePages(elicitation: Elicitation, draft: ElicitationDraft): string[][] {
+    return elicitationPages(elicitation)
+        .map((page) => page.filter((name) => elicitationFieldApplies(elicitation, name, draft)))
+        .filter((page) => page.length > 0);
 }
 
 export function elicitationPages(elicitation: Elicitation): string[][] {
@@ -202,6 +234,10 @@ export function buildElicitationAnswer(
 
     for (const [name, field] of Object.entries(elicitation.requested_schema.properties)) {
         const kind = elicitationFieldKind(elicitation, name);
+        const conditional = Boolean(elicitation.ui_hints.fields?.[name]?.applies_when);
+        if (!elicitationFieldApplies(elicitation, name, draft)) {
+            continue;
+        }
         const editor = draft.editors[name] ?? createComposerDraft();
         const references = elicitationFieldReferences(elicitation, name, draft);
         const submitted = buildComposerDraftSubmission(editor, {
@@ -283,10 +319,21 @@ export function buildElicitationAnswer(
                     content[name] = raw;
                 }
             }
+        } else if (kind === 'time') {
+            if (typeof raw === 'string' && raw.trim()) {
+                if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(raw.trim())) {
+                    errors[name] = 'Enter a time of day.';
+                } else {
+                    content[name] = raw.trim();
+                }
+            }
         } else if (raw !== undefined && raw !== '') {
             const value = parseScalar(raw, field.type);
             if (value === undefined) {
                 errors[name] = `Enter a valid ${field.type}.`;
+            } else if (typeof value === 'number' && ((field.minimum !== undefined && value < field.minimum)
+                || (field.maximum !== undefined && value > field.maximum))) {
+                errors[name] = `Enter a number from ${field.minimum ?? ''} to ${field.maximum ?? ''}.`;
             } else {
                 content[name] = value;
             }
@@ -297,7 +344,8 @@ export function buildElicitationAnswer(
             if (values.length < (field.minItems ?? 0)) errors[name] = `Choose at least ${field.minItems} answers.`;
             if (values.length > (field.maxItems ?? 100)) errors[name] = `Choose at most ${field.maxItems ?? 100} answers.`;
         }
-        if (elicitation.requested_schema.required.includes(name) && !(name in content) && !errors[name]) {
+        const required = conditional || elicitation.requested_schema.required.includes(name);
+        if (required && !(name in content) && !errors[name]) {
             errors[name] = kind === 'files' ? 'Choose, reference, or upload a file.' : 'An answer is required.';
         }
     }

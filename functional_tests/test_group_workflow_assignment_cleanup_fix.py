@@ -231,7 +231,6 @@ def test_settings_and_admin_ui_wiring():
 
     _, settings_source = load_settings_normalizer_symbols()
     admin_js_source = read_text(ADMIN_SETTINGS_JS_PATH)
-    config_source = read_text(CONFIG_PATH)
 
     required_settings_markers = [
         "assignment_settings_updated = normalize_group_workflow_assignment_settings(merged)",

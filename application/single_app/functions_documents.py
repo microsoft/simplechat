@@ -1,5 +1,6 @@
 # functions_documents.py that has some changes I need to merge into Development
 
+import glob
 import re
 import shutil
 import subprocess
@@ -7,6 +8,8 @@ import time
 import traceback
 import zipfile
 import hashlib
+import pandas
+import ffmpeg as ffmpeg_py
 from functools import partial
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
@@ -27,6 +30,7 @@ from content_screening.contracts import (
     document_is_available,
     is_generated_screening_exempt,
     require_document_available,
+    screening_active,
     subject_from_document,
 )
 from content_screening.access import (
@@ -49,7 +53,34 @@ from content_screening.service import (
     reprocess_document,
     validate_screened_metadata_update,
 )
+import mimetypes
+import tempfile
+from azure.identity import DefaultAzureCredential
+import base64
+import json
+import logging
+import os
+import threading
+from functions_ai_connections import AIConnectionError
 from config import *
+import fitz
+import math
+import requests
+import uuid
+from azure.ai.contentsafety.models import AnalyzeTextOptions
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from azure.identity import get_bearer_token_provider
+from bs4 import BeautifulSoup
+from datetime import datetime, timedelta, timezone
+from flask import current_app, jsonify
+from langchain_text_splitters import (
+    MarkdownHeaderTextSplitter,
+    RecursiveCharacterTextSplitter,
+    RecursiveJsonSplitter,
+)
+from openai import AzureOpenAI
+from typing import List
+from werkzeug.utils import secure_filename
 from functions_appinsights import log_event
 from functions_document_status import (
     is_document_processing_complete,
@@ -140,6 +171,8 @@ from functions_search import *
 from functions_logging import *
 from functions_authentication import *
 from functions_debug import *
+# After the star imports: functions_search passes on functions_content's get_settings wrapper.
+from functions_settings import get_settings
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
 from functions_model_endpoint_runtime import (
@@ -175,6 +208,50 @@ from functions_model_endpoint_types import (
 from functions_tabular_csv_query import read_tabular_csv
 from model_endpoint_clients import MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI, infer_model_endpoint_protocol
 import azure.cognitiveservices.speech as speechsdk
+from functions_route_errors import log_route_exception
+
+# Names other modules take through `from functions_documents import *`. Keep this list exact:
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "ALLOWED_DOCUMENT_SORT_FIELDS",
+    "DEFAULT_DOCUMENT_SORT_FIELD",
+    "DocumentMutationPropagationError",
+    "DocumentSearchAclProjectionDeferredError",
+    "DocumentSearchAclProjectionError",
+    "XsdIngestionCapabilityError",
+    "allowed_file",
+    "build_chat_upload_workspace_tags",
+    "build_document_download_response",
+    "build_documents_zip_download_response",
+    "create_document",
+    "delete_document_revision",
+    "describe_document_search_acl_error",
+    "get_document",
+    "get_document_metadata",
+    "get_document_record",
+    "get_document_versions",
+    "get_ordered_document_chunks",
+    "get_shared_users_for_document",
+    "peek_audio_runtime_capabilities",
+    "process_document_reprocess_extraction_background",
+    "process_document_upload_background",
+    "process_metadata_extraction_background",
+    "project_document_acl_to_chunks",
+    "queue_group_workspace_upload_from_temp_file",
+    "queue_personal_workspace_upload_from_temp_file",
+    "reproject_document_search_acl",
+    "resolve_vision_model_endpoint",
+    "select_current_documents",
+    "share_document_with_user",
+    "sort_documents",
+    "sync_chat_upload_workspace_document_sharing_for_collaboration",
+    "unshare_document_from_user",
+    "update_document",
+    "upgrade_legacy_documents",
+    "validate_document_reprocess_source",
+]
 
 _AUDIO_RUNTIME_CAPABILITIES_CACHE = None
 
@@ -813,8 +890,7 @@ def _build_office_embedded_image_chunks(
                     office_embedded_image_skipped=image_diagnostics.get('skipped', 0),
                 )
                 log_event(
-                    f"[OFFICE_EMBEDDED_IMAGES] {os.path.basename(file_path)}: "
-                    f"{candidate_count} candidate(s), none analyzable. {image_diagnostics}",
+                    "[OFFICE_EMBEDDED_IMAGES] Candidate images found, none analyzable", extra={"candidate_count": candidate_count, "skipped_count": image_diagnostics.get('skipped', 0)},
                     level=logging.WARNING,
                 )
             else:
@@ -850,7 +926,7 @@ def _build_office_embedded_image_chunks(
                 if current_extraction() is not None:
                     raise ScreeningError(code="screening_embedded_image_failed") from image_error
                 log_event(
-                    f"[OFFICE_EMBEDDED_IMAGES] Failed to analyze {embedded_image.get('name')}: {image_error}",
+                    "[OFFICE_EMBEDDED_IMAGES] Failed to analyze an embedded image", extra={"error": str(image_error)},
                     level=logging.WARNING,
                 )
                 analysis_text = ''
@@ -933,8 +1009,7 @@ def _build_office_embedded_image_chunks(
             )
             raise ScreeningError(code="screening_embedded_image_failed") from embedded_image_error
         log_event(
-            f"[OFFICE_EMBEDDED_IMAGES] Embedded image analysis failed for "
-            f"{os.path.basename(file_path)}: {embedded_image_error}",
+            "[OFFICE_EMBEDDED_IMAGES] Embedded image analysis failed", extra={"error": str(embedded_image_error)},
             level=logging.WARNING,
         )
     finally:
@@ -1070,8 +1145,7 @@ def _build_word_comment_chunks(file_path, file_ext=None, update_callback=None):
         if current_extraction() is not None:
             raise ScreeningError(code="screening_word_comment_extraction_failed") from comment_error
         log_event(
-            f"[DOCUMENTS] Word comment extraction failed for "
-            f"{os.path.basename(str(file_path or ''))}: {comment_error}",
+            "[DOCUMENTS] Word comment extraction failed", extra={"error": str(comment_error)},
             level=logging.WARNING,
         )
         return [], 0, 0
@@ -1217,9 +1291,7 @@ def _assert_unique_chunk_page_numbers(chunks, document_id):
 
     if duplicates:
         log_event(
-            f"[OFFICE_EMBEDDED_IMAGES] Duplicate chunk page numbers for document {document_id}: "
-            f"{sorted(duplicates)}. Chunk ids are derived from the page number, so these would "
-            "overwrite each other in the search index.",
+            "[OFFICE_EMBEDDED_IMAGES] Duplicate chunk page numbers for document. Chunk ids are derived from the page number, so these would overwrite each other in the search index.", extra={"document_id": document_id, "duplicate_page_count": len(duplicates)},
             level=logging.ERROR,
         )
     return not duplicates
@@ -2110,6 +2182,13 @@ def _upsert_document_and_sync_access_index(cosmos_container, document_item, oper
         )
     except CosmosResourceNotFoundError:
         current_document = None
+    if (
+        SCREENING_FIELD in document_item and not screening_active()
+        and not (current_document and SCREENING_FIELD in current_document)
+    ):
+        # While screening is withheld a write never brings back a marker that the
+        # release cleanup removed (a stale read written after the cleanup).
+        document_item = {key: value for key, value in document_item.items() if key != SCREENING_FIELD}
     coordinated_group = bool(document_item.get("group_id")) and not document_item.get("public_workspace_id")
     if current_document and coordinated_group:
         assert_group_document_source_writable(current_document)
@@ -2881,7 +2960,7 @@ def save_video_chunk(
         except Exception as e:
             debug_print(f"[VIDEO_CHUNK] Embedding generation failed: {str(e)}")
             print(f"[VIDEO_CHUNK] EMBEDDING ERROR for {document_id}@{start_time}: {e}", flush=True)
-            return
+            return None
 
         # 2) build chunk document
         try:
@@ -2946,7 +3025,7 @@ def save_video_chunk(
         except Exception as e:
             debug_print(f"[VIDEO_CHUNK] Error building chunk document: {str(e)}")
             print(f"[VIDEO_CHUNK] CHUNK BUILD ERROR for {document_id}@{start_time}: {e}", flush=True)
-            return
+            return None
 
         # 3) upload to search index
         try:
@@ -2973,6 +3052,7 @@ def save_video_chunk(
     except Exception as e:
         debug_print(f"[VIDEO_CHUNK] Unexpected error processing chunk: {str(e)}")
         print(f"[VIDEO_CHUNK] UNEXPECTED ERROR for {document_id}@{start_time}: {e}", flush=True)
+    return None
 
 def process_video_document(
     document_id,
@@ -4188,17 +4268,10 @@ def update_document(**kwargs):
             user_id=public_workspace_id if is_public_workspace else (group_id if is_group else user_id),
             content=error_msg
         )
-        # Optionally update status to failure here if the exception is critical
-        # try:
-        #    existing_document['status'] = f"Update failed: {str(e)[:100]}" # Truncate error
-        #    existing_document['percentage_complete'] = calculate_processing_percentage(existing_document) # Recalculate % based on failure
-        #    documents_container.upsert_item(existing_document)
-        # except Exception as inner_e:
-        #    print(f"Failed to update status to error state for {document_id}: {inner_e}")
         raise # Re-raise the original exception
 
 def _require_screening_chunk_write(metadata):
-    if metadata and SCREENING_FIELD in metadata:
+    if metadata and screening_active() and SCREENING_FIELD in metadata:
         marker = metadata.get(SCREENING_FIELD) or {}
         if (
             marker.get("state") != "publishing"
@@ -4287,11 +4360,11 @@ def save_chunks(page_text_content, page_number, file_name, user_id, document_id,
 
     # Choose the correct cosmos_container and query parameters
     if is_public_workspace:
-        cosmos_container = cosmos_public_documents_container
+        pass
     elif is_group:
-        cosmos_container = cosmos_group_documents_container
+        pass
     else:
-        cosmos_container = cosmos_user_documents_container
+        pass
 
     try:
         # Update document status
@@ -4583,7 +4656,7 @@ def save_chunks_batch(chunks_data, user_id, document_id, group_id=None, public_w
 
         version = metadata.get("version") if metadata.get("version") else 1
     except Exception as e:
-        log_event(f"[SAVE_CHUNKS_BATCH] Error retrieving metadata for document {document_id}: {repr(e)}", level=logging.ERROR)
+        log_event("[SAVE_CHUNKS_BATCH] Error retrieving metadata for document", extra={"document_id": document_id, "error": repr(e)}, level=logging.ERROR)
         raise
 
     _require_screening_chunk_write(metadata)
@@ -4614,7 +4687,7 @@ def save_chunks_batch(chunks_data, user_id, document_id, group_id=None, public_w
     try:
         embedding_results = generate_embeddings_batch(texts)
     except Exception as e:
-        log_event(f"[SAVE_CHUNKS_BATCH] Error generating batch embeddings for document {document_id}: {e}", level=logging.ERROR)
+        log_event("[SAVE_CHUNKS_BATCH] Error generating batch embeddings for document", extra={"document_id": document_id, "error": str(e)}, level=logging.ERROR)
         raise
 
     # Build all chunk documents
@@ -4723,7 +4796,7 @@ def save_chunks_batch(chunks_data, user_id, document_id, group_id=None, public_w
             )
 
     except Exception as e:
-        log_event(f"[SAVE_CHUNKS_BATCH] Error uploading batch to AI Search for document {document_id}: {e}", level=logging.ERROR)
+        log_event("[SAVE_CHUNKS_BATCH] Error uploading batch to AI Search for document", extra={"document_id": document_id, "error": str(e)}, level=logging.ERROR)
         raise
 
     return total_token_usage
@@ -6149,7 +6222,8 @@ def get_documents(user_id, group_id=None, public_workspace_id=None):
         )
         return jsonify({"documents": [public_document_payload(item) for item in current_documents]}), 200
     except Exception as e:
-        return jsonify({'error': f'Error retrieving documents: {str(e)}'}), 500
+        log_route_exception('get_documents', e)
+        return jsonify({'error': 'Error retrieving documents.'}), 500
 
 
 def _indexed_chunk_count_for_document(document):
@@ -6318,7 +6392,8 @@ def get_document_version(user_id, document_id, version, group_id=None, public_wo
         return jsonify(public_document_payload(_normalize_document_enhanced_citations(document_results[0]))), 200
 
     except Exception as e:
-        return jsonify({'error': f'Error retrieving document version: {str(e)}'}), 500
+        log_route_exception('get_document_version', e)
+        return jsonify({'error': 'Error retrieving document version.'}), 500
 
 def delete_from_blob_storage(
     document_item, user_id=None, group_id=None, public_workspace_id=None, *, strict=False, operation_guard=None,
@@ -6512,7 +6587,7 @@ def delete_document(
         # Then delete from Cosmos DB
         if operation_guard is not None:
             operation_guard(document_id=document_id)
-        if SCREENING_FIELD in document_item:
+        if screening_active() and SCREENING_FIELD in document_item:
             current_document = cosmos_container.read_item(item=document_id, partition_key=document_id)
             if (
                 subject_from_document(current_document) != subject_from_document(document_item)
@@ -6972,8 +7047,8 @@ def sync_chat_upload_workspace_document_sharing_for_collaboration(conversation_d
             )
         except Exception as chunk_sync_error:
             log_event(
-                f"[CHAT_UPLOAD_COLLABORATION_SHARING] Failed to sync search chunks for document {document_id}: {chunk_sync_error}",
-                extra={
+                "[CHAT_UPLOAD_COLLABORATION_SHARING] Failed to sync search chunks for document",
+                extra={"error": str(chunk_sync_error),
                     'document_id': document_id,
                     'collaboration_conversation_id': normalized_collaboration_conversation_id,
                 },
@@ -7075,9 +7150,10 @@ def delete_chat_upload_workspace_documents_for_conversation(user_id, conversatio
             )
             deleted_document_ids.extend(delete_result.get('deleted_document_ids', []))
         except Exception as delete_error:
+            log_route_exception('delete_chat_upload_workspace_documents_for_conversation', delete_error, extra={'document_id': document_id})
             failed_documents.append({
                 'document_id': document_id,
-                'error': str(delete_error),
+                'error': 'This document could not be deleted.',
             })
 
     return {
@@ -7187,8 +7263,8 @@ def detect_doc_type(document_id, user_id=None):
             pass
         else:
             return "personal", doc_item['user_id']
-    except Exception as ex:
-        pass
+    except Exception:
+        pass  # Not a personal document; check group and public documents below.
 
     try:
         group_doc_item = cosmos_group_documents_container.read_item(
@@ -7196,8 +7272,8 @@ def detect_doc_type(document_id, user_id=None):
             partition_key=document_id
         )
         return "group", group_doc_item['group_id']
-    except Exception as ex:
-        pass
+    except Exception:
+        pass  # Not a group document; try the public workspaces next.
 
     try:
         public_doc_item = cosmos_public_documents_container.read_item(
@@ -7205,8 +7281,8 @@ def detect_doc_type(document_id, user_id=None):
             partition_key=document_id
         )
         return "public", public_doc_item['public_workspace_id']
-    except Exception as ex:
-        pass
+    except Exception:
+        pass  # Not a public document either; the caller gets no workspace.
 
     return None
 
@@ -7275,6 +7351,8 @@ def extract_document_metadata(
         _update_document_for_job, operation_guard=operation_guard, safe_errors=safe_errors,
     )
     screening_document = get_document_metadata(document_id, user_id, group_id, public_workspace_id)
+    if not screening_active():
+        screening_document = None
     if screening_document and SCREENING_FIELD in screening_document:
         require_document_available(screening_document)
     settings = get_settings()
@@ -7284,16 +7362,10 @@ def extract_document_metadata(
 
     if is_public_workspace:
         cosmos_container = cosmos_public_documents_container
-        id_key = "public_workspace_id"
-        id_value = public_workspace_id
     elif is_group:
         cosmos_container = cosmos_group_documents_container
-        id_key = "group_id"
-        id_value = group_id
     else:
         cosmos_container = cosmos_user_documents_container
-        id_key = "user_id"
-        id_value = user_id
 
     add_file_task_to_file_processing_log(
         document_id=document_id,
@@ -10516,7 +10588,7 @@ def _build_compact_tabular_preview(df_preview):
 
     for column in preview_df.columns:
         preview_df[column] = preview_df[column].map(
-            lambda value: _compact_tabular_schema_value(value)
+            _compact_tabular_schema_value
         )
 
     panalysis_text = preview_df.to_string(index=False)
@@ -10541,7 +10613,7 @@ def _build_minimal_tabular_summary(temp_file_path, original_filename, file_ext):
             if compact_columns:
                 column_summary = ", ".join(compact_columns)
         except Exception:
-            pass
+            pass  # Keep the default column summary.
 
         return (
             f"Tabular data file: {original_filename}\n"
@@ -10565,7 +10637,7 @@ def _build_minimal_tabular_summary(temp_file_path, original_filename, file_ext):
                 if omitted_sheet_count:
                     sheet_summary += f", ... +{omitted_sheet_count} more sheets"
         except Exception:
-            pass
+            pass  # The sheet summary is optional; keep the default.
 
         return (
             f"Tabular workbook: {original_filename}\n"
@@ -10639,8 +10711,6 @@ def _build_tabular_schema_summary(temp_file_path, original_filename, file_ext):
 
 def process_single_tabular_sheet(df, document_id, user_id, file_name, update_callback, group_id=None, public_workspace_id=None, page_number_offset=0):
     """Chunks a pandas DataFrame from a CSV or Excel sheet."""
-    is_group = group_id is not None
-    is_public_workspace = public_workspace_id is not None
 
     total_chunks_saved = 0
     total_embedding_tokens = 0
@@ -10860,7 +10930,7 @@ def process_tabular(document_id, user_id, temp_file_path, original_filename, fil
             update_callback(number_of_pages=1, status=f"Indexing schema summary for {original_filename}...")
         except Exception as schema_error:
             log_event(
-                f"[PROCESS_TABULAR] Error building bounded schema summary for {original_filename}; using compact fallback summary: {schema_error}",
+                "[PROCESS_TABULAR] Error building bounded schema summary; using compact fallback summary", extra={"error": str(schema_error)},
                 level=logging.WARNING,
             )
             schema_summary = _build_minimal_tabular_summary(
@@ -10886,7 +10956,7 @@ def process_tabular(document_id, user_id, temp_file_path, original_filename, fil
                 ) from schema_index_error
 
             log_event(
-                f"[PROCESS_TABULAR] Retrying compact schema summary for {original_filename} after schema summary indexing error: {schema_index_error}",
+                "[PROCESS_TABULAR] Retrying compact schema summary after schema summary indexing error", extra={"error": str(schema_index_error)},
                 level=logging.WARNING,
             )
             update_callback(number_of_pages=1, status=f"Retrying compact schema summary for {original_filename}...")
@@ -10977,7 +11047,7 @@ def process_tabular(document_id, user_id, temp_file_path, original_filename, fil
                 total_chunks_saved = accumulated_total_chunks
 
         except pandas.errors.EmptyDataError:
-            log_event(f"[PROCESS_TABULAR] Warning: Tabular file or sheet is empty: {original_filename}", level=logging.WARNING)
+            log_event("[PROCESS_TABULAR] Warning: Tabular file or sheet is empty", level=logging.WARNING)
             update_callback(status=f"Warning: File/sheet is empty - {original_filename}", number_of_pages=0)
         except Exception as e:
             raise Exception(f"Failed processing Tabular file {original_filename}: {e}")
@@ -11261,7 +11331,7 @@ def process_visio(document_id, user_id, temp_file_path, original_filename, enabl
                     update_callback(status="Final metadata extraction yielded no new info")
         except Exception as metadata_error:
             log_event(
-                f"[PROCESS_VISIO] Error extracting final metadata for Visio document {document_id}: {metadata_error}",
+                "[PROCESS_VISIO] Error extracting final metadata for Visio document", extra={"document_id": document_id, "error": str(metadata_error)},
                 level=logging.WARNING,
             )
             update_callback(status="Processing complete (metadata extraction warning)")
@@ -12949,7 +13019,7 @@ def sync_chat_upload_workspace_attachment_status(document_metadata):
         return True
     except Exception as sync_error:
         log_event(
-            f"[CHAT_UPLOAD] Unable to sync workspace attachment status for document {document_id}: {sync_error}",
+            "[CHAT_UPLOAD] Unable to sync workspace attachment status for document", extra={"document_id": document_id, "error": str(sync_error)},
             level=logging.WARNING,
             exceptionTraceback=True,
         )
@@ -13422,7 +13492,7 @@ def process_document_upload_background(
         if not should_process:
             if temp_file_path and os.path.exists(temp_file_path):
                 os.remove(temp_file_path)
-            return
+            return None
     if document_requires_screening(document, get_settings()):
         return process_screened_upload(
             document_id, user_id, temp_file_path, original_filename,
@@ -13976,6 +14046,7 @@ def _process_document_upload_background_impl(
                 print(f"Cleaned up original temporary file: {temp_file_path}")
             except Exception as cleanup_e:
                  print(f"Warning: Failed to clean up original temp file {temp_file_path}: {cleanup_e}")
+    return None
 
 def upgrade_legacy_documents(user_id, group_id=None, public_workspace_id=None):
     """
@@ -14706,15 +14777,12 @@ def get_workspace_tags(user_id, group_id=None, public_workspace_id=None):
     if is_public_workspace:
         cosmos_container = cosmos_public_documents_container
         partition_key = public_workspace_id
-        workspace_type = 'public'
     elif is_group:
         cosmos_container = cosmos_group_documents_container
         partition_key = group_id
-        workspace_type = 'group'
     else:
         cosmos_container = cosmos_user_documents_container
         partition_key = user_id
-        workspace_type = 'personal'
 
     try:
         # Query documents with enough metadata to collapse revisions to the current version.
@@ -14981,7 +15049,7 @@ def propagate_tags_to_blob_metadata(document_id, tags, user_id, group_id=None, p
             or (public_workspace_id is not None and doc_item.get("public_workspace_id") != public_workspace_id)
         ):
             return False
-        if SCREENING_FIELD in doc_item:
+        if screening_active() and SCREENING_FIELD in doc_item:
             # A screened release pins its blob by ETag and content hash. Rewriting the blob's
             # metadata would make the released file unreadable, so tags stay in Cosmos and Search.
             return False

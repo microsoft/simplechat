@@ -165,9 +165,10 @@ def test_user_is_refused_all_three_writes(environment):
     assert environment.client.patch(
         f"{LIST_PATH}/p1", json={"name": "z", "expected_etag": etag}
     ).status_code == 403
-    assert environment.client.delete(
+    delete_response = environment.client.delete(
         f"{LIST_PATH}/p1", json={"expected_etag": etag}
-    ).status_code == 403
+    )
+    assert delete_response.status_code == 403
     # No write reached storage.
     assert environment.group_container.records["p1"]["name"] == "Prompt p1"
 
@@ -183,9 +184,10 @@ def test_writes_denied_when_not_active(environment, grp):
     assert environment.client.patch(
         f"/api/groups/{grp}/prompts/p1", json={"name": "z", "expected_etag": etag}
     ).status_code == 403
-    assert environment.client.delete(
+    delete_response = environment.client.delete(
         f"/api/groups/{grp}/prompts/p1", json={"expected_etag": etag}
-    ).status_code == 403
+    )
+    assert delete_response.status_code == 403
 
 
 def test_reader_prompt_actions_are_empty(environment):
@@ -221,7 +223,8 @@ def test_patch_stale_etag_is_409_with_no_partial_write(environment):
 def test_delete_missing_expected_etag_is_400(environment):
     seed_prompt(environment.group_container, "p1")
     as_user(environment, "owner")
-    assert environment.client.delete(f"{LIST_PATH}/p1", json={}).status_code == 400
+    delete_response = environment.client.delete(f"{LIST_PATH}/p1", json={})
+    assert delete_response.status_code == 400
     assert "p1" in environment.group_container.records
 
 
@@ -249,9 +252,10 @@ def test_update_and_delete_of_missing_prompt_is_404(environment):
     assert environment.client.patch(
         f"{LIST_PATH}/ghost", json={"name": "z", "expected_etag": '"x"'}
     ).status_code == 404
-    assert environment.client.delete(
+    delete_response = environment.client.delete(
         f"{LIST_PATH}/ghost", json={"expected_etag": '"x"'}
-    ).status_code == 404
+    )
+    assert delete_response.status_code == 404
 
 
 # --------------------------------------------------------------------------

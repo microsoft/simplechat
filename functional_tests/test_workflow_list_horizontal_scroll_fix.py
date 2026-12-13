@@ -52,7 +52,6 @@ def test_workflow_list_horizontal_scroll_fix_contract():
     try:
         template_content = read_file(WORKSPACE_TEMPLATE_FILE)
         workflows_content = read_file(WORKFLOWS_JS_FILE)
-        config_content = read_file(CONFIG_FILE)
 
         required_template_snippets = [
             '#workflows-table {',

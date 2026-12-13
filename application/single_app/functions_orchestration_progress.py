@@ -22,7 +22,7 @@ turn in one place.
 
 The loop is off unless ``enable_chat_orchestration_reactive_loop`` is set.
 
-Version: 0.261.501
+Version: 1.0.189
 Implemented in: 0.261.457
 """
 
@@ -30,12 +30,15 @@ import logging
 from datetime import datetime, timezone
 
 from functions_appinsights import log_event, workflow_log_context
+from functions_claim_check import GAP_INFORMATION, GAP_PERSON
+from functions_orchestration_failures import failure_signature
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, ROLE_GATHER, approval_floor_capability_ids,
     external_effect_capability_ids, get_capability,
 )
-from functions_orchestration_schema import failure_is_transient
+from functions_orchestration_schema import ANSWER_STATES_GAP_CODE, failure_is_transient
 from functions_orchestration_turn_ledger import ledger_of
+from functions_task_completeness import CORRECTION_REPEATED
 
 REACTIVE_LOOP_SETTING = 'enable_chat_orchestration_reactive_loop'
 # A failed attempt the server goes on from is presented as part of one turn, not as its end.
@@ -54,7 +57,19 @@ PLAN_REVISION_SETTING = 'enable_chat_orchestration_plan_revision'
 # An answer that states a gap in what was gathered is held, and the planner is asked for a
 # plan that gathers more (from 0.261.555). Off unless an administrator turns it on.
 GATHER_AGAIN_SETTING = 'enable_chat_orchestration_gather_again'
-ANSWER_STATES_GAP_CODE = 'answer_states_gap'
+# Why an attempt may not hold an answer that states a gap, one code for each condition of
+# ``gather_again_decision`` (from 1.0.96). Before, every one was recorded as
+# ``attempt_not_admitted``, and run 19 could not tell a plan with nothing that gathers from a
+# later attempt.
+GATHER_AGAIN_SETTING_OFF = 'setting_off'
+GATHER_AGAIN_NOT_FOLLOWED = 'not_followed'
+GATHER_AGAIN_NOT_FIRST_ATTEMPT = 'not_first_attempt'
+GATHER_AGAIN_NO_ROUNDS = 'no_rounds'
+GATHER_AGAIN_ACTING_STEP = 'acting_step'
+GATHER_AGAIN_NO_GATHER_STEP = 'no_gather_step'
+# A step runs after the answer step without reading what it writes (from 1.0.145). The planner
+# is asked while the answer step runs, so what the attempt completes must be known then.
+GATHER_AGAIN_STEP_AFTER_ANSWER = 'step_after_answer'
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'
@@ -151,29 +166,62 @@ def gather_again_enabled(settings):
     )
 
 
-def gather_again_admitted(settings, steps, *, attempt_index, followed):
-    """Whether this attempt may hold an answer that states a gap, so the turn can gather again.
+def _reads(step_id, by_id, seen=None):
+    """The steps one step reads, directly or through the steps it reads."""
+    seen = set() if seen is None else seen
+    for dependency in (by_id.get(step_id) or {}).get('depends_on') or ():
+        if isinstance(dependency, str) and dependency not in seen:
+            seen.add(dependency)
+            _reads(dependency, by_id, seen)
+    return seen
 
-    Every condition is a fact the server holds before the answer step runs:
 
-    - The setting is on, and at least one more attempt is allowed.
-    - This is the turn's first attempt. The planner is asked once per turn.
-    - The server follows this attempt when it ends (``followed``). An attempt nothing
-      follows, such as one the scheduler resumed, delivers its answer as it always did.
-    - The plan has a step that gathers, so a revised plan has something it may gather with.
-    - No step of the plan acts outside the conversation or needs the person to start it. The
-      server never starts such a step again by itself, and an attempt it could not follow
-      would leave the held answer undelivered.
+def gather_again_decision(settings, steps, *, attempt_index, followed, final_step_id=None, gap_round=None):
+    """Why this attempt may not hold an answer that states a gap, or None when it may.
+
+    Every condition is a fact the server holds before the answer step runs, and each has its
+    own code, in the order they are read (from 1.0.96):
+
+    - ``setting_off``: the setting is off, or the loop or the planner's revision it needs.
+    - ``not_followed``: the server does not follow this attempt when it ends. An attempt
+      nothing follows, such as one the scheduler resumed, delivers its answer as it always did.
+    - ``not_first_attempt``: a later attempt that does not run a round of the gap loop
+      (``gap_round``; from 1.0.145), such as a retry after another failure. Before 1.0.145 the
+      planner was asked once per turn, and every later attempt delivered its answer.
+    - ``no_rounds``: no further attempt is allowed (``chat_orchestration_max_recovery_rounds``):
+      the attempt that would follow this one is past the round limit.
+    - ``acting_step``: a step of the plan acts outside the conversation or needs the person to
+      start it. The server never starts such a step again by itself, and an attempt it could
+      not follow would leave the held answer undelivered.
+    - ``no_gather_step``: the plan has no step that gathers, so a revised plan has nothing it
+      may gather with. A plan whose only reads are analyses is one.
+    - ``step_after_answer``: a step after the answer step (``final_step_id``) does not read it
+      (from 1.0.145). The planner decides while the answer step runs, so every step the attempt
+      completes has to have run by then.
     """
-    if not gather_again_enabled(settings) or followed is not True:
-        return False
-    if attempt_index != 1 or round_limit(settings) < 1:
-        return False
+    if not gather_again_enabled(settings):
+        return GATHER_AGAIN_SETTING_OFF
+    if followed is not True:
+        return GATHER_AGAIN_NOT_FOLLOWED
+    if attempt_index != 1 and not isinstance(gap_round, dict):
+        return GATHER_AGAIN_NOT_FIRST_ATTEMPT
+    if int(attempt_index or 1) > round_limit(settings):
+        return GATHER_AGAIN_NO_ROUNDS
     enabled = [step for step in steps or () if isinstance(step, dict) and step.get('enabled', True)]
     acting = external_effect_capability_ids() | approval_floor_capability_ids()
     if any(step.get('capability_id') in acting for step in enabled):
-        return False
-    return any(step.get('role') == ROLE_GATHER for step in enabled)
+        return GATHER_AGAIN_ACTING_STEP
+    if not any(step.get('role') == ROLE_GATHER for step in enabled):
+        return GATHER_AGAIN_NO_GATHER_STEP
+    order = [step.get('step_id') for step in enabled]
+    if final_step_id in order:
+        by_id = {step.get('step_id'): step for step in enabled}
+        if any(
+            final_step_id not in _reads(step_id, by_id)
+            for step_id in order[order.index(final_step_id) + 1:]
+        ):
+            return GATHER_AGAIN_STEP_AFTER_ANSWER
+    return None
 
 
 def answer_is_held(context, step):
@@ -182,6 +230,38 @@ def answer_is_held(context, step):
         getattr(context, 'gather_again_admitted', False) is True
         and step.get('step_id') == getattr(context, 'completeness_final_step', None)
     )
+
+
+# Why an answer that states a gap is delivered without asking the planner, from what would fill
+# each gap it states (``gap_kinds``; from 1.0.132):
+# - ``person_only``: only the person can supply what is missing, such as their own location.
+# - ``deliverable_made_by_its_step``: what is missing is a chart, diagram, image or file. The
+#   step that makes it does: a render step runs once the answer is delivered (holding the answer
+#   skipped it). A chart the answer step was told it owed and still did not show is delivered
+#   as the app's note, and nothing runs again for it (from 1.0.189).
+# A gap another gather could fill is the planner's to decide (functions_gap_loop; from 1.0.145).
+# From 1.0.132 until 1.0.145 the server decided it instead: ``nothing_new_to_gather`` when the
+# attempt had left no selected document and no web capability unused.
+GAP_NOT_HELD_PERSON_ONLY = 'person_only'
+GAP_NOT_HELD_DELIVERABLE = 'deliverable_made_by_its_step'
+
+
+def gap_not_held_reason(stated_gaps):
+    """Why an answer stating ``stated_gaps`` is delivered without asking the planner, or None to ask.
+
+    Decided from what would fill each gap (``gap_kinds``; from 1.0.132). A gap a source could
+    fill (``information_missing``) is the planner's to decide (from 1.0.145). A gap only the
+    person can fill (``person_only``) and a missing chart, diagram, image or file
+    (``deliverable_made_by_its_step``) never hold the answer: gathering again fills neither. A
+    stated gap saved before 1.0.132 has no kinds and is read as ``information_missing``
+    (``stated_gap_requirements``).
+    """
+    kinds = {kind for gap in stated_gaps or () for kind in gap.get('gap_kinds') or (GAP_INFORMATION,)}
+    if GAP_INFORMATION in kinds:
+        return None
+    if GAP_PERSON in kinds:
+        return GAP_NOT_HELD_PERSON_ONLY
+    return GAP_NOT_HELD_DELIVERABLE
 
 
 def answer_held(record):
@@ -210,12 +290,80 @@ def partial_input_accepted(context, step_id, producer_step_id):
     return isinstance(accepted, set) and (step_id, producer_step_id) in accepted
 
 
+def correction_repeated(step):
+    """Whether this saved step's answer check ended on a finding its correction was already given.
+
+    The check's own report says so (``completeness_correction_repeated``). The prepared answer
+    is unchanged, so checking it again returns the same finding, and the check stops at once
+    without a correction (run 18: USFS-03, ARMY-10, FDA-10 and TRE-10, from 1.0.89).
+    """
+    report = step.get('task_completeness') if isinstance(step, dict) else None
+    return (
+        step.get('status') == 'failed' if isinstance(step, dict) else False
+    ) and isinstance(report, dict) and report.get('reason_code') == CORRECTION_REPEATED
+
+
+def repeated_correction_finding(step):
+    """What the planner is told about such a step: the check's findings, as the run saved them.
+
+    Each requirement the answer did not meet, with its status and what the check found. None
+    for any other step.
+    """
+    if not correction_repeated(step):
+        return None
+    unmet = [
+        {
+            'requirement': item.get('requirement'), 'status': item.get('status'),
+            'what_the_check_found': item.get('reason'),
+        }
+        for item in step['task_completeness'].get('requirements') or ()
+        if isinstance(item, dict) and item.get('status') != 'satisfied'
+    ]
+    return {
+        'author': 'planner', 'code': CORRECTION_REPEATED,
+        'detail': {'the_answer_check_returned_these_again_after_a_correction': unmet},
+    }
+
+
 def _failed_steps(record):
     return frozenset(
         (step.get('step_id'), (step.get('failure') or {}).get('code'))
         for step in (record or {}).get('execution_steps') or []
         if isinstance(step, dict) and step.get('status') == 'failed'
     )
+
+
+# An answer step's check is judged again from the answer it writes on each attempt; its code
+# does not say which requirement was unmet. Its failures are compared on the step, as before
+# 1.0.189, so the answer check's own recovery and the gather-again loop are unchanged.
+_COMPARED_ON_THE_STEP = frozenset({ANSWER_STATES_GAP_CODE, 'completeness_incomplete', 'completeness_unavailable'})
+
+
+def _failed_signatures(record):
+    """What failed in an attempt, without the names of the steps that failed (from 1.0.189).
+
+    Each failed step's ``failure_signature``: capability, code, cause, engine code and subject. A
+    step that only waited on a failed one is not counted. An attempt that failed with no failed
+    step, such as a file its steps did not deliver, is one signature of its own failure. Until
+    1.0.189 attempts were compared by step ID and code, and a revised plan that renamed its steps
+    and failed the same way was followed by the same plan again (run 23, NASA-09 t2).
+    """
+    capabilities = {
+        step.get('step_id'): step.get('capability_id')
+        for step in ((record or {}).get('plan') or {}).get('steps') or () if isinstance(step, dict)
+    }
+    found = set()
+    for step in (record or {}).get('execution_steps') or ():
+        if not isinstance(step, dict) or step.get('status') != 'failed':
+            continue
+        failure = step['failure'] if isinstance(step.get('failure'), dict) else {}
+        if failure.get('code') == 'dependency_unavailable':
+            continue
+        signature = failure_signature(step.get('capability_id') or capabilities.get(step.get('step_id')), failure)
+        found.add((step.get('step_id'), *signature) if failure.get('code') in _COMPARED_ON_THE_STEP else signature)
+    if not found and isinstance((record or {}).get('failure'), dict):
+        found.add(('attempt', *failure_signature(None, record['failure'])))
+    return frozenset(found)
 
 
 def _failed_transiently(record):
@@ -270,13 +418,11 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         return None, OUTCOME_NEEDS_APPROVAL
     may_revise = plan_revision_enabled(settings) and recovery.get('can_revise_plan') is True
     if revised:
+        # A held answer's attempt ends with the planner's plan that gathers again already
+        # accepted (functions_gap_loop; from 1.0.145): the planner decided while the answer
+        # step waited. An attempt that holds one without such a plan is followed as any other,
+        # by the same plan again, which delivers the held answer from its saved check.
         kind, recovery_id = 'available_information', RECOVERY_REVISE_PLAN
-    elif may_revise and answer_held(record):
-        # The attempt holds an answer that states a gap in what was gathered (from
-        # 0.261.555). The planner is asked first for a plan that gathers more. Once it has
-        # been asked, with or without a plan accepted, this is no longer chosen: the same
-        # plan again then delivers the held answer.
-        kind, recovery_id = 'revise_plan', RECOVERY_REVISE_PLAN
     elif recovery.get('eligible') is True:
         kind, recovery_id = 'retry', RECOVERY_CONTINUE_ATTEMPT
     elif recovery.get('can_use_available_information') is True:
@@ -332,11 +478,14 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         return {'kind': kind, 'recovery': recovery_id, 'round': rounds + 1, 'round_limit': limit}, None
     if any(
         isinstance(step, dict) and step.get('status') == 'failed'
-        and (step.get('failure') or {}).get('repeats_on_retry') is True
+        and ((step.get('failure') or {}).get('repeats_on_retry') is True or correction_repeated(step))
         for step in record.get('execution_steps') or []
     ):
         # A step said the same inputs fail the same way, such as a file refused for its content.
         # The server does not start that attempt by itself; the person may still ask for it.
+        # An answer whose check returned a finding its correction was already given is the
+        # same: checking that answer again returns the same finding (from 1.0.89). The plan
+        # that follows is the server's own or the planner's, which is given the findings.
         return answer_instead('repeats')
     if rounds >= limit:
         return None, OUTCOME_ROUND_LIMIT
@@ -347,8 +496,27 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
             return None, OUTCOME_STALLED
         failed = _failed_steps(record)
         before = _failed_steps(parent)
-        if failed and failed == before and not _failed_transiently(record):
+        signatures = _failed_signatures(record)
+        if signatures and signatures == _failed_signatures(parent) and not _failed_transiently(record):
+            # The attempt failed the way the one before it did, whatever its steps are called
+            # (from 1.0.189). The same plan does not follow a third time; another plan follows
+            # where there is one.
             return answer_instead(OUTCOME_STALLED)
+        if (
+            kind == 'retry' and failed and _failed_transiently(record)
+            and {step_id for step_id, _ in failed} == {step_id for step_id, _ in before}
+            and recovery.get('can_use_available_information') is True
+        ):
+            # The same steps stayed unavailable on a provider condition on two attempts, each
+            # after its retries in place, and the server has a plan that answers from what
+            # the attempt completed: a web search left out, or a file's content written as the
+            # reply. That plan follows, not the approved one a third time (from 1.0.89). In
+            # run 18 one web search failed on all three attempts and the turn ended with no
+            # answer although the documents had been analyzed (OWEB-02).
+            return {
+                'kind': 'available_information', 'recovery': RECOVERY_CONTINUE_AVAILABLE,
+                'round': rounds + 1, 'round_limit': limit,
+            }, None
         if (
             failed and {step_id for step_id, _ in failed} == {step_id for step_id, _ in before}
             and not _failed_transiently(record)

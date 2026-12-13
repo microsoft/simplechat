@@ -1,8 +1,8 @@
 // static/js/workspace/workspace-documents.js
 
 import { escapeHtml, getDocumentSyncBadgeHtml, getDocumentSyncDetailsHtml, setDocumentSyncStatusElement } from "./workspace-utils.js";
-import { initializeTags, renderTagBadges, loadWorkspaceTags, currentView } from "./workspace-tags.js";
-import { getSelectedTagsArray, setSelectedTags, clearSelectedTags, updateDocumentTagsDisplay, loadWorkspaceTags as loadTagManagementTags } from './workspace-tag-management.js';
+import { renderTagBadges, loadWorkspaceTags, currentView } from "./workspace-tags.js";
+import { getSelectedTagsArray, setSelectedTags, updateDocumentTagsDisplay, loadWorkspaceTags as loadTagManagementTags } from './workspace-tag-management.js';
 
 // ------------- State Variables -------------
 let docsCurrentPage = 1;
@@ -24,7 +24,6 @@ const documentsCardView = document.getElementById("documents-card-view");
 const docsPaginationContainer = document.getElementById("docs-pagination-container");
 const docsPageSizeSelect = document.getElementById("docs-page-size-select");
 const fileInput = document.getElementById("workspace-file-input");
-const uploadBtn = document.getElementById("upload-btn");
 const uploadStatusSpan = document.getElementById("upload-status");
 const docMetadataModalEl = document.getElementById("docMetadataModal") ? new bootstrap.Modal(document.getElementById("docMetadataModal")) : null;
 const docMetadataForm = document.getElementById("doc-metadata-form");
@@ -2265,7 +2264,6 @@ function pollDocumentStatus(documentId) {
                     }, 5000);
 
                      if (docRow) { // Found the main row, let's replace it with the final version
-                        const parent = docRow.parentNode;
                         const detailsRow = document.getElementById(`details-row-${documentId}`); // Check if details row exists from a previous render
                         docRow.remove(); // Remove old main row
                         if (detailsRow) detailsRow.remove(); // Remove old details row if it existed
@@ -2435,7 +2433,7 @@ window.onEditDocument = function(docId) {
             console.error("Error retrieving document for edit:", err);
             showToast("Error retrieving document details: " + (err.error || err.message || "Unknown error"), 'danger');
         });
-}
+};
 
 
 window.onExtractMetadata = function (docId, event) {
@@ -2511,7 +2509,7 @@ window.deleteDocument = async function(documentId, event) {
             deleteTrigger.innerHTML = originalDeleteTriggerHtml;
         }
     }
-}
+};
 
 window.removeSelfFromDocument = function(documentId, event) {
     if (!confirm("Are you sure you want to remove yourself from this shared document? You will no longer have access to it.")) return;
@@ -2560,12 +2558,12 @@ window.removeSelfFromDocument = function(documentId, event) {
                 removeBtn.innerHTML = '<i class="bi bi-x-circle"></i>';
             }
         });
-}
+};
 
 window.redirectToChat = function(documentId) {
     if (window.ContentScreening && !window.ContentScreening.checkUsable([documentId])) return;
     window.location.href = `/chats?search_documents=true&doc_scope=personal&document_id=${documentId}`;
-}
+};
 
 window.chatWithSelected = function() {
     if (window.ContentScreening && !window.ContentScreening.checkUsable(selectedDocuments)) return;
@@ -2573,7 +2571,7 @@ window.chatWithSelected = function() {
     if (docIds.length === 0) return;
     const idsParam = encodeURIComponent(docIds.join(','));
     window.location.href = `/chats?search_documents=true&doc_scope=personal&document_ids=${idsParam}`;
-}
+};
 
 async function requestDocumentExtractionReprocess(documentIds, extractionMode) {
     const response = await fetch('/api/documents/reprocess_extraction', {

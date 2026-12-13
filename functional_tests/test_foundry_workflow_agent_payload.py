@@ -48,7 +48,6 @@ from foundry_agent_runtime import (  # noqa: E402
     _build_foundry_workflow_response_urls,
     _build_foundry_workflow_agent_reference,
     execute_foundry_workflow_agent_stream,
-    FoundryAgentStreamMessage,
     _normalize_foundry_workflow_rest_protocol,
     _extract_new_foundry_event_error,
     _extract_new_foundry_stream_text,

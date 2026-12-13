@@ -12,7 +12,6 @@ serve browser-safe image bytes without leaking unauthorized workspace documents.
 import ast
 import base64
 import io
-import os
 import socket
 import sys
 import unittest

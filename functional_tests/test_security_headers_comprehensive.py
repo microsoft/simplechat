@@ -12,7 +12,6 @@ MIME sniffing attacks, XSS attacks, clickjacking, and other web vulnerabilities.
 import sys
 import os
 import requests
-import time
 import urllib3
 
 # Suppress SSL warnings for local testing

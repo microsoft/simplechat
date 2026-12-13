@@ -40,7 +40,7 @@ from content_screening.access import (
     read_available_document_bytes,
     resolve_available_blob_location,
 )
-from content_screening.contracts import SCREENING_FIELD, ScreeningConflictError, ScreeningError
+from content_screening.contracts import SCREENING_FIELD, ScreeningConflictError, ScreeningError, screening_active
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id
 from functions_tabular_csv_query import (
@@ -561,7 +561,7 @@ class TabularProcessingPlugin:
             blob_size = blob_size if blob_size is not None else blob_properties.get('size')
         if not blob_etag:
             raise ValueError('Tabular source version could not be determined')
-        if document is not None and SCREENING_FIELD in document:
+        if document is not None and screening_active() and SCREENING_FIELD in document:
             if str(blob_etag) != str(document[SCREENING_FIELD]["active_blob"]["etag"]):
                 self._evict_screened_blob_cache(container_name, blob_name)
                 raise ScreeningConflictError()
@@ -2622,7 +2622,7 @@ class TabularProcessingPlugin:
             if int(max_rows or 0) <= 0:
                 normalized_max_rows = 0
         except (TypeError, ValueError):
-            pass
+            pass  # Keep the parsed row page when max_rows is not a number.
 
         paged_matched_df = matched_df.iloc[normalized_start_row:normalized_start_row + normalized_max_rows]
         output_records = self._build_row_output_records(
@@ -3633,8 +3633,7 @@ class TabularProcessingPlugin:
         )
         if cache_key in self._df_cache:
             log_event(
-                f"[TABULAR_PROCESSING_PLUGIN] Cache hit for {blob_name}"
-                + (f" [{resolved_sheet_name}]" if resolved_sheet_name else ''),
+                "[TABULAR_PROCESSING_PLUGIN] DataFrame cache hit",
                 level=logging.DEBUG,
             )
             return self._df_cache[cache_key].copy()
@@ -3687,9 +3686,7 @@ class TabularProcessingPlugin:
         self._assert_blob_screening_access(container_name, blob_name)
         self._df_cache[cache_key] = df
         log_event(
-            f"[TABULAR_PROCESSING_PLUGIN] Cached DataFrame for {blob_name}"
-            + (f" [{resolved_sheet_name}]" if resolved_sheet_name else '')
-            + f" ({len(df)} rows)",
+            "[TABULAR_PROCESSING_PLUGIN] Cached DataFrame", extra={"row_count": len(df)},
             level=logging.DEBUG,
         )
         return df.copy()
@@ -3731,7 +3728,7 @@ class TabularProcessingPlugin:
             try:
                 df[col] = pandas.to_numeric(df[col])
             except (ValueError, TypeError):
-                pass
+                pass  # Leave columns that are not numeric unchanged.
         return df
 
     def _parse_datetime_like_series(self, series: pandas.Series) -> pandas.Series:
@@ -4002,7 +3999,7 @@ class TabularProcessingPlugin:
             primary = self._resolve_blob_location(user_id, conversation_id, filename, source, group_id, public_workspace_id)
             attempts.append(primary)
         except ValueError:
-            pass
+            pass  # The primary location is invalid; try the fallback locations below.
 
         # Fallback attempts in priority order (skip the primary source)
         if source != 'workspace':
@@ -4021,7 +4018,7 @@ class TabularProcessingPlugin:
                 if blob_client.exists():
                     container, blob_path = resolve_available_blob_location(container, blob_path, user_id=user_id)
                     self._assert_blob_screening_access(container, blob_path)
-                    log_event(f"[TABULAR_PROCESSING_PLUGIN] Found blob at {container}/{blob_path}", level=logging.DEBUG)
+                    log_event("[TABULAR_PROCESSING_PLUGIN] Found blob", extra={"container": container}, level=logging.DEBUG)
                     return container, blob_path
             except (ScreeningError, PermissionError):
                 self._evict_screened_blob_cache(container, blob_path)

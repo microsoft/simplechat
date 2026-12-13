@@ -2,8 +2,9 @@
 # test_agent_paths_run17.py
 """
 Functional test for the run 17 agent-path fixes.
-Version: 1.0.59
+Version: 1.0.194
 Implemented in: 1.0.59
+The continued reply reads the turn's earlier outputs from: 1.0.194
 
 This test ensures that:
 - an agent's turn context states its scope as typed data: its description, the actions
@@ -29,7 +30,13 @@ CHAT_ROUTE_FILE = SINGLE_APP_DIR / "route_backend_chats.py"
 sys.path.insert(0, str(SINGLE_APP_DIR))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE, AGENT_EMPTY_REPLY_NOTE  # noqa: E402
+from semantic_kernel import Kernel  # noqa: E402
+from semantic_kernel.functions import kernel_function  # noqa: E402
+from agent_interaction_contracts import (  # noqa: E402
+    AGENT_EMPTY_REPLY_NO_FILE_NOTE, AGENT_EMPTY_REPLY_NOTE, REPLY_NO_FILE_NOTE,
+)
+from functions_generated_file_exports import has_generated_file_output  # noqa: E402
+from action_runtime_contracts import register_action_plugin  # noqa: E402
 from functions_action_manifest import bind_action_origin  # noqa: E402
 from functions_agent_turn_scope import describe_agent_scope  # noqa: E402
 from functions_assigned_knowledge import describe_assigned_knowledge  # noqa: E402
@@ -60,16 +67,19 @@ class _ActionPlugin:
     def __init__(self, manifest):
         self.manifest = manifest
 
-    def search(self):
-        return None
+    @kernel_function(description="Search documents.")
+    def search(self) -> str:
+        return ""
 
-    def read(self):
-        return None
+    @kernel_function(description="Read a document.")
+    def read(self) -> str:
+        return ""
 
 
 class _BuiltInPlugin:
-    def now(self):
-        return None
+    @kernel_function(description="The current time.")
+    def now(self) -> str:
+        return ""
 
 
 def _kernel():
@@ -77,18 +87,12 @@ def _kernel():
         "id": "action-1", "name": "document_search", "type": "document_search",
         "description": "Search and read documents in my personal workspace.",
     }, "personal", "owner")
-    action = _ActionPlugin(manifest)
-    built_in = _BuiltInPlugin()
-
-    def plugin(instance, names):
-        return SimpleNamespace(functions={
-            name: SimpleNamespace(method=getattr(instance, name)) for name in names
-        })
-
-    return SimpleNamespace(plugins={
-        "document_search": plugin(action, ["search", "read"]),
-        "Time": plugin(built_in, ["now"]),
-    })
+    kernel = Kernel()
+    # Registered as the loader registers a configured action; the built-in plugin is added
+    # directly, as the loader adds the application's own plugins.
+    register_action_plugin(kernel, _ActionPlugin(manifest), manifest)
+    kernel.add_plugin(_BuiltInPlugin(), plugin_name="Time")
+    return kernel
 
 
 def _agent():
@@ -123,7 +127,7 @@ def test_scope_lists_only_attached_actions_as_callable():
     assert scope["actions"] == [{
         "name": "document_search", "type": "document_search",
         "description": "Search and read documents in my personal workspace.",
-        "callable": True, "functions": ["search", "read"],
+        "callable": True, "functions": ["read", "search"],
     }]
     assert scope["assigned_knowledge"]["enabled"] is False
     # A request-owned facade forwards to its agent; a plain dict is not a loaded agent.
@@ -159,11 +163,17 @@ def test_chat_route_passes_the_agent_scope_to_the_context():
     assert loader.count("agent_obj.assigned_knowledge_scope = describe_assigned_knowledge(agent_cfg)") == 2
 
 
-def _finalizer(generated=None, assistant_file=None, owed="csv", background=""):
+def _finalizer(generated=None, assistant_file=None, owed="csv", background="", withheld=False):
     calls = []
     namespace = {
+        "deepcopy": __import__("copy").deepcopy,
+        "get_tabular_generated_output_run_status": lambda user_id, run_id: None,
         "AGENT_EMPTY_REPLY_NOTE": AGENT_EMPTY_REPLY_NOTE,
         "AGENT_EMPTY_REPLY_NO_FILE_NOTE": AGENT_EMPTY_REPLY_NO_FILE_NOTE,
+        "REPLY_NO_FILE_NOTE": REPLY_NO_FILE_NOTE,
+        "ACTION_FILE_EXPORT": "file_export",
+        "action_withheld": lambda message, action, conversation_id=None: withheld,
+        "has_generated_file_output": has_generated_file_output,
         "XsdGeneratedOutputValidationError": type("XsdGeneratedOutputValidationError", (ValueError,), {}),
         "_resolve_generated_file_guidance_format": lambda message, conversation_id, user_id: owed,
         "maybe_create_generated_file_output": lambda **kwargs: calls.append(("file", kwargs)) or generated,
@@ -177,15 +187,24 @@ def _finalizer(generated=None, assistant_file=None, owed="csv", background=""):
         },
     }
     tree = ast.parse(CHAT_ROUTE_FILE.read_text(encoding="utf-8"), filename=str(CHAT_ROUTE_FILE))
-    nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
-             and node.name in {"finalize_resumed_agent_reply", "_build_assistant_file_output_handoff"}]
-    assert len(nodes) == 2
+    # The owed-file outcome and its note (from 1.0.90) run with the finalizer.
+    names = {
+        "finalize_resumed_agent_reply", "_build_assistant_file_output_handoff",
+        "resolve_owed_file_outcome", "note_owed_file_not_made",
+        "_generated_output_failed", "_generated_output_attached", "_generated_output_pending",
+        # The turn's own earlier outputs, re-read when the turn resumes (from 1.0.194).
+        "_current_turn_outputs",
+    }
+    nodes = [node for node in tree.body if (isinstance(node, ast.FunctionDef) and node.name in names) or (
+        isinstance(node, ast.Assign) and any(getattr(target, "id", "") == "OWED_FILE_NOTE_FORMATS" for target in node.targets)
+    )]
+    assert len(nodes) == 9
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
     return namespace["finalize_resumed_agent_reply"], calls
 
 
 def test_a_continued_csv_request_ends_with_the_file():
-    csv_file = {"output_format": "csv", "file_name": "exceptions.csv"}
+    csv_file = {"output_format": "csv", "file_name": "exceptions.csv", "artifact_message_id": "c1_generated_file_1"}
     finalize, calls = _finalizer(generated=csv_file)
     citations = [{"function_name": "list_parameter_history"}]
     finished = finalize(user_message="Put the exceptions in a CSV.", reply="", conversation_id="c1",
@@ -196,7 +215,8 @@ def test_a_continued_csv_request_ends_with_the_file():
     assert '"exceptions.csv"' in finished["content"] and "CSV" in finished["content"]
     assert finished["metadata"]["generated_tabular_outputs"] == [csv_file]
     assert finished["metadata"]["agent_reply_outcome"] == {
-        "reply_written": False, "owed_file_format": "csv", "file_created": True,
+        "reply_written": False, "owed_file_format": "csv", "file_created": True, "file_pending": False,
+        "file_failure_reported": False, "file_export_withheld": False,
     }
     # A written reply is kept beside the file.
     finish_written, _ = _finalizer(generated=csv_file)
@@ -210,7 +230,7 @@ def test_a_continued_request_whose_file_cannot_be_made_says_so():
     finished = finalize(user_message="Put the exceptions in a CSV.", reply="  ", conversation_id="c1",
                         user_id="owner", agent_citations=[])
     assert finished["content"] == AGENT_EMPTY_REPLY_NO_FILE_NOTE.format(output_format="CSV")
-    assert "CSV file this request asked for could not be made" in finished["content"]
+    assert "no CSV file was made" in finished["content"]
     assert finished["metadata"]["agent_reply_outcome"]["file_created"] is False
     # No file asked for: the existing note.
     plain, calls = _finalizer(owed="")

@@ -1625,7 +1625,8 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Enable Web Search",
             "help": (
                 "Routes web search queries through the selected provider. Only the "
-                "user's current message is sent; conversation history is not."
+                "user's current message is sent; conversation history is not, unless "
+                "Allow Conversation Context In Web Searches is on under Chat Orchestration."
             ),
             "default": False,
             "role": "capability",
@@ -1928,6 +1929,14 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Notice Text",
             "help": "Shown once per session, the first time a user runs a web search.",
             "default": WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT,
+            "notice_level": "info",
+            "notice": (
+                "What is sent: a web search sends the user's current message. An orchestrated "
+                "search can also include details from earlier in the conversation when Allow "
+                "Conversation Context In Web Searches is on under Chat Orchestration. Left at "
+                "its built-in wording, this notice switches to say so; custom text is shown "
+                "as written, so check it still matches."
+            ),
             "rows": 3,
             "max_length": 1000,
             "fallback_when_empty": True,
@@ -4448,6 +4457,20 @@ ADMIN_SETTINGS_FIELDS = {
             "default": False,
             "role": "capability",
         },
+        {
+            "key": "require_member_of_orchestration_user",
+            "type": "switch",
+            "label": "Require OrchestrationUser App Role",
+            "help": (
+                "Narrows chat orchestration to holders of the OrchestrationUser app role, "
+                "so it can be rolled out to a named audience first. Everyone else keeps "
+                "the ordinary chat composer. Assign the role in the Enterprise App before "
+                "turning this on, or nobody will be able to use orchestration."
+            ),
+            "default": False,
+            "group": {"id": "access", "label": "Access", "variant": "access"},
+            "depends_on": {"key": "enable_chat_orchestration", "equals": True},
+        },
     ],
     "chat-orchestration-approval-section": [
         {
@@ -4692,6 +4715,37 @@ ADMIN_SETTINGS_FIELDS = {
             ],
             "depends_on": {"key": "enable_chat_orchestration", "equals": True},
         },
+        {
+            "key": "enable_chat_orchestration_web_search_context",
+            "type": "switch",
+            "label": "Allow Conversation Context In Web Searches",
+            "help": (
+                "When off, an orchestrated web search or Deep Research search sends only the "
+                "user's current message and the answers they gave to its questions. When on, "
+                "the plan can write a search request that stands on its own, so a follow-up "
+                "such as \"what about their pricing?\" is searched with the name from earlier "
+                "in the conversation. The full conversation history, files and documents are "
+                "never sent either way. Workflow tasks follow this too: off, a task's search "
+                "sends only that task's own instructions, never the earlier task's output."
+            ),
+            "default": False,
+            "notice_level": "info",
+            "notice": (
+                "This decides what leaves the tenant for web search. Trade-off when off: a "
+                "follow-up that depends on earlier messages is searched with just its own "
+                "words, so results can be weaker, and if a plan has several web search "
+                "steps, they all send the same text. Example: a user asks \"Tell me about "
+                "Contoso's new tablet\", then \"what do reviewers say about its battery?\". "
+                "Off, the search sends \"what do reviewers say about its battery?\", which "
+                "doesn't name the product. On, it can send \"Contoso tablet battery life "
+                "reviews\". A web search notice left at its built-in wording tells users "
+                "which applies; custom notice text under Web Search is shown as written."
+            ),
+            "depends_on": [
+                {"key": "enable_chat_orchestration", "equals": True},
+                {"key": "enable_web_search", "equals": True},
+            ],
+        },
     ],
     "chat-orchestration-limits-section": [
         {
@@ -4781,30 +4835,15 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Gather Again When The Answer States A Gap",
             "help": (
                 "When the check of an answer reports that the answer could only say that "
-                "something asked for was not in what was gathered, the answer is held and the "
-                "planner is asked once for a plan that gathers more. If it has none, the held "
-                "answer is delivered as it stands. Adds planner calls and time to those turns. "
-                "Has no effect unless Recover From Step Failures and Revise The Plan After A "
-                "Failed Step are on."
+                "something asked for was not in what was gathered, the planner is asked, while "
+                "the answer waits, whether another search or read can find it. If it plans one, "
+                "the answer is held and the next attempt gathers again; if it says none can, the "
+                "answer is delivered at once with the gap stated. Adds a planner decision to "
+                "those turns, and an attempt where it gathers again. Has no effect unless "
+                "Recover From Step Failures and Revise The Plan After A Failed Step are on."
             ),
             "default": True,
             "depends_on": {"key": "enable_chat_orchestration_plan_revision", "equals": True},
-        },
-        {
-            "key": "enable_chat_orchestration_claim_check",
-            "type": "switch",
-            "label": "Check Answers Claim By Claim",
-            "help": (
-                "The check of an answer lists what the request asks for and every claim the "
-                "answer makes, then asks the gathered evidence about each claim, in as many "
-                "model calls as the evidence needs. A claim no evidence supports or a source "
-                "contradicts is edited out of the answer, and a requested item no claim "
-                "addresses sends the answer step back to its inputs for it. The answer step "
-                "writes from its inputs in as many calls as they need. Adds model calls to each "
-                "checked answer. Off: the answer is written and checked in one call each, with "
-                "all the evidence."
-            ),
-            "default": True,
         },
         {
             "key": "enable_chat_orchestration_sources_by_name",
@@ -10724,7 +10763,7 @@ _DELEGATED_NORMALIZERS = {
     "rate_limit_message": lambda value, field: normalize_rate_limit_message(value),
     "admin_review_ai_guidance": lambda value, field: normalize_admin_review_guidance(value),
     # This component builds an editable text setting, not a separately persisted resource.
-    "speech_service_resource_id": lambda value, field: _normalize_text(value, field),
+    "speech_service_resource_id": _normalize_text,
     # Declared as a component field, so it never reaches the type-driven
     # normalization below and would otherwise be written through unvalidated.
     "agents_page_promoted_popular_agents": lambda value, field: (

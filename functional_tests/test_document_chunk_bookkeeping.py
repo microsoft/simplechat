@@ -1,7 +1,8 @@
 # test_document_chunk_bookkeeping.py
 """
 Functional regressions for indexed chunk counts and obsolete metadata warnings.
-Version: 0.261.402
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.400
 Acknowledged deletion entry-point coverage added in: 0.261.401
 SDK delete-response deserialization aligned in: 0.261.402
@@ -10,6 +11,11 @@ Execute the real single/batch/video writers, upload/reprocess finalizers, detail
 projection and conditional metadata update with offline Search and Cosmos.
 Counts come from version/scoped keys and acknowledged mutations, not estimates.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import copy
 import json
@@ -35,7 +41,6 @@ from document_chunk_counts import (
     count_indexed_chunks,
     end_chunk_tracking,
     record_chunk_deletions,
-    record_chunk_uploads,
     chunk_count_for_response,
 )
 from content_screening import access

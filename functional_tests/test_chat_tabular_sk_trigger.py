@@ -51,8 +51,6 @@ def test_chat_tabular_file_detection():
         # Simulate the conversation history building logic (streaming path)
         conversation_history_for_api = []
         allowed_roles_in_history = ['user', 'assistant']
-        max_file_content_length_in_history = 50000
-        max_tabular_content_length_in_history = 50000
         chat_tabular_files = set()
 
         for message in recent_messages:
@@ -66,7 +64,6 @@ def test_chat_tabular_file_detection():
                 })
             elif role == 'file':
                 filename = message.get('filename', 'uploaded_file')
-                file_content = message.get('file_content', '')
                 is_table = message.get('is_table', False)
                 file_content_source = message.get('file_content_source', '')
 

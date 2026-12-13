@@ -1,6 +1,10 @@
 # route_backend_prompts.py
 
+import logging
+
+from functions_appinsights import log_event
 from config import *
+from flask import jsonify, request
 from flask import current_app
 
 from functions_authentication import *
@@ -81,7 +85,7 @@ def register_route_backend_prompts(bp):
                 return jsonify({"error":"Prompt not found or access denied"}), 404
             return jsonify(item), 200
         except Exception as e:
-            current_app.logger.error(f"Unexpected error getting prompt {prompt_id}: {e}")
+            log_event("Unexpected error getting prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({"error": "An unexpected error occurred"}), 500
 
     @bp.route('/api/prompts/<prompt_id>', methods=['PATCH'])
@@ -107,7 +111,7 @@ def register_route_backend_prompts(bp):
                 return jsonify({"error":"Prompt not found or access denied"}), 404
             return jsonify(result), 200
         except Exception as e:
-            current_app.logger.error(f"Unexpected error updating prompt {prompt_id}: {e}")
+            log_event("Unexpected error updating prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({"error":"An unexpected error occurred"}), 500
 
     @bp.route('/api/prompts/<prompt_id>', methods=['DELETE'])
@@ -126,5 +130,5 @@ def register_route_backend_prompts(bp):
                 return jsonify({"error":"Prompt not found or access denied"}), 404
             return jsonify({"message":"Prompt deleted successfully"}), 200
         except Exception as e:
-            current_app.logger.error(f"Unexpected error deleting prompt {prompt_id}: {e}")
+            log_event("Unexpected error deleting prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({"error":"An unexpected error occurred"}), 500

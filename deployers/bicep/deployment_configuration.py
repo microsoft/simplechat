@@ -193,7 +193,7 @@ def ensure_search_indexes(client, schemas_directory=None):
             client.get_index(name)
             continue
         except ResourceNotFoundError:
-            pass
+            pass  # The index does not exist yet; create it below.
         try:
             client.create_index(SearchIndex.deserialize(schema))
             created.append(name)

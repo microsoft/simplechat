@@ -152,10 +152,11 @@ function renderConversationDetailsActions(metadata, conversationId) {
   }
 
   const actionButtons = [];
+  const safeConversationId = escapeHtml(conversationId);
 
   if (window.chatExport?.openExportWizard) {
     actionButtons.push(`
-      <button type="button" class="btn btn-outline-primary btn-sm" data-conversation-action="export" data-conversation-id="${conversationId}">
+      <button type="button" class="btn btn-outline-primary btn-sm" data-conversation-action="export" data-conversation-id="${safeConversationId}">
         <i class="bi bi-download me-1"></i>Export
       </button>
     `);
@@ -171,7 +172,7 @@ function renderConversationDetailsActions(metadata, conversationId) {
       ? (metadata.can_delete_conversation ? 'Delete / Leave' : 'Leave')
       : 'Delete';
     actionButtons.push(`
-      <button type="button" class="btn btn-outline-danger btn-sm" data-conversation-action="delete" data-conversation-id="${conversationId}">
+      <button type="button" class="btn btn-outline-danger btn-sm" data-conversation-action="delete" data-conversation-id="${safeConversationId}">
         <i class="bi bi-trash me-1"></i>${deleteLabel}
       </button>
     `);
@@ -544,13 +545,14 @@ function formatCollaborationRole(currentUserRole, canDeleteConversation, canLeav
 }
 
 function renderCollaborationActionButtons(conversationId, metadata) {
+  const safeConversationId = escapeHtml(conversationId);
   if (metadata.can_accept_invite) {
     return `
       <div class="d-flex gap-2">
-        <button type="button" class="btn btn-light btn-sm" data-collaboration-action="accept-invite" data-conversation-id="${conversationId}">
+        <button type="button" class="btn btn-light btn-sm" data-collaboration-action="accept-invite" data-conversation-id="${safeConversationId}">
           <i class="bi bi-check-circle me-1"></i>Accept
         </button>
-        <button type="button" class="btn btn-outline-light btn-sm" data-collaboration-action="decline-invite" data-conversation-id="${conversationId}">
+        <button type="button" class="btn btn-outline-light btn-sm" data-collaboration-action="decline-invite" data-conversation-id="${safeConversationId}">
           <i class="bi bi-x-circle me-1"></i>Decline
         </button>
       </div>
@@ -559,7 +561,7 @@ function renderCollaborationActionButtons(conversationId, metadata) {
 
   if (metadata.can_manage_members) {
     return `
-      <button type="button" class="btn btn-light btn-sm" data-collaboration-action="add-participant" data-conversation-id="${conversationId}">
+      <button type="button" class="btn btn-light btn-sm" data-collaboration-action="add-participant" data-conversation-id="${safeConversationId}">
         <i class="bi bi-person-plus me-1"></i>Add participant
       </button>
     `;

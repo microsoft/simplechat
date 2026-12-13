@@ -278,7 +278,7 @@ def _real_catalog(stored):
             "get_user_settings": lambda *a, **k: {"settings": {}},
             "normalize_agents_page_promoted_popular_agents": lambda value: value or [],
             "normalize_agents_page_promoted_popular_order": lambda value: value or "before",
-            "normalize_agents_page_promoted_popular_tag_enabled": lambda value: bool(value),
+            "normalize_agents_page_promoted_popular_tag_enabled": bool,
             "normalize_agents_page_promoted_popular_tag_label": lambda value: value or "Promoted",
             "normalize_agents_page_promoted_popular_window": lambda value: value or "both",
             "normalize_model_endpoints": lambda endpoints: (endpoints or [], []),

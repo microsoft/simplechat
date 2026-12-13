@@ -189,7 +189,7 @@ def test_caught_authority_failure_is_checked_before_accepting_adapter_result(
         try:
             raise_source_authority_error(authority_failure)
         except ScreeningError:
-            pass
+            pass  # The error is raised only to exercise the authority check; the step continues.
         return runtime.schema.build_step_result(
             status="failed", failure=runtime.schema.build_failure("result_unavailable"),
         )
@@ -218,7 +218,7 @@ def test_already_fenced_authority_does_not_enter_another_adapter(runtime, author
         try:
             raise_source_authority_error(authority_failure)
         except ScreeningError:
-            pass
+            pass  # A caught authority error must still fail the strict run below.
         execute(runtime, case, get_adapter=lambda capability: adapter)
     assert_current_request_sources_available("owner")
     assert raised.value is authority_failure
@@ -240,7 +240,7 @@ def test_caught_source_admission_failure_stops_the_adapter_before_effects(
         try:
             raise_source_authority_error(authority_failure)
         except ScreeningError:
-            pass
+            pass  # The error is raised only to exercise the authority check; resolution continues.
         return manifest
 
     def adapter(step, context, **kwargs):
@@ -271,7 +271,7 @@ def test_caught_recovered_receipt_failure_cannot_promote_cached_success_or_repla
         try:
             raise_source_authority_error(authority_failure)
         except ScreeningError:
-            pass
+            pass  # The error is raised only to exercise the authority check; recovery continues.
         return recovered if receipt_found else None
 
     monkeypatch.setattr(case.context.result_service, "recover_task_result", recover)

@@ -233,8 +233,8 @@ def test_group_member_deleted_logging():
                     item=log['id'],
                     partition_key=log['user_id']
                 )
-            except Exception as ex:
-                pass
+            except Exception:
+                pass  # Test cleanup is best effort.
         print("✓ Activity logs cleaned up")
         
         print("\n✅ All tests passed! Group member deletion activity logging is working correctly.")

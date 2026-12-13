@@ -9,7 +9,6 @@ agent scope, converted into trusted runtime search filters, and keeps
 user workspace context and assigned web sources governed by agent policy.
 """
 
-import os
 import sys
 from pathlib import Path
 from unittest.mock import patch

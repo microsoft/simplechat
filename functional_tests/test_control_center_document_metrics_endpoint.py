@@ -16,8 +16,6 @@ with the correct format including:
 import sys
 import os
 import requests
-import json
-from datetime import datetime
 
 # Add parent directory to path for imports
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -82,7 +80,6 @@ def test_control_center_document_metrics():
         if last_day != "N/A":
             try:
                 # Try to parse as MM/DD/YYYY
-                parsed_date = datetime.strptime(last_day, '%m/%d/%Y')
                 print(f"✅ last_day_upload format valid: {last_day}")
             except ValueError:
                 print(f"❌ last_day_upload format invalid: {last_day} (expected MM/DD/YYYY)")

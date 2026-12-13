@@ -2,9 +2,10 @@
 # test_orchestration_unfound_source_handling.py
 """
 Functional test for orchestrator unfound source information handling and linked PDF page coverage.
-Version: 1.0.51
+Version: 1.0.201
 Implemented in: 0.261.385
 Correction replies as {"candidate": text}: 1.0.51
+The answer checked claim by claim, through its stand-in: 1.0.201
 
 This test ensures that when a user asks a question about a linked PDF or document
 and the searched content does not contain the requested information:
@@ -21,7 +22,6 @@ and the searched content does not contain the requested information:
 import importlib
 import json
 import sys
-from copy import deepcopy
 from pathlib import Path
 
 import fitz
@@ -32,8 +32,8 @@ APP_ROOT = TEST_ROOT.parent / "application" / "single_app"
 sys.path.insert(0, str(TEST_ROOT))
 sys.path.insert(0, str(APP_ROOT))
 
-from test_orchestration_dependency_runtime import binding, compose, execute, runtime, source_input  # noqa: E402
-from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402
+from test_orchestration_dependency_runtime import binding, compose, execute, runtime, source_input  # noqa: E402, F401 - runtime is a pytest fixture
+from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402, F401 - pytest fixtures
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
@@ -156,49 +156,26 @@ def test_completeness_and_compose_policies_accept_unfound_source_answer_with_cov
 
     assert "state that the searched content does not contain it" in composition.KNOWLEDGE_POLICIES["sources"]
     assert "report the inspected page or source coverage" in composition.KNOWLEDGE_POLICIES["sources"]
-    assert "status:\n\"satisfied\"" in completeness.CHECK_POLICY or 'status: "satisfied"' in completeness.CHECK_POLICY
-    assert "reports the available source/page coverage" in completeness.CHECK_POLICY
     assert "report the source\nand page or excerpt coverage" in completeness.CORRECTION_POLICY
 
     harness.settings["enable_chat_orchestration_completeness_check"] = True
-    initial_draft = "The manual does not mention a 10-seconds-on and 10-seconds-off program."
-    missing_coverage_report = json.dumps({"requirements": [{
-        "id": "program_lookup",
-        "requirement": "Identify the 10s-on/10s-off program or report that it is absent with page coverage and evidence.",
-        "status": "missing",
-        "reason": "The manual does not contain that setting, so the answer must also state how many pages were inspected and what programs were found.",
-        "evidence_refs": [],
-        "answer_quote": "",
-        "aspect": "content",
-    }]})
-    corrected_answer = (
+    # An answer that says the manual does not hold the program, with the pages inspected, is
+    # checked claim by claim (from 1.0.201; the check's calls are answered by its stand-in)
+    # and delivered as a completed answer.
+    answer = (
         "The provided Cycle Timer User Manual does not contain a program that alternates 10 seconds on and "
         "10 seconds off. I inspected all 5 of 5 pages in the manual: Page 2 covers Program P1 (30s on / 30s off), "
         "Page 3 covers Program P2 (60s on / 60s off), and Page 4 covers Program P3 (15 minutes continuous)."
     )
-    satisfied_report = json.dumps({"requirements": [{
-        "id": "program_lookup",
-        "requirement": "Identify the 10s-on/10s-off program or report that it is absent with page coverage and evidence.",
-        "status": "satisfied",
-        "reason": "The answer accurately explains that the setting is not in the manual and cites all 5 of 5 inspected pages and the programs found.",
-        "evidence_refs": [],
-        "answer_quote": "I inspected all 5 of 5 pages in the manual",
-        "aspect": "content",
-    }]})
-
     step = compose_step()
     step["arguments"]["knowledge_basis"] = "sources"
-    harness.create(
-        [step],
-        # A correction replies with the corrected answer as its one key, candidate (from 1.0.51).
-        replies=[initial_draft, missing_coverage_report, json.dumps({"candidate": corrected_answer}), satisfied_report],
-        final_response=input_binding("prepare", "answer"),
-    )
+    harness.create([step], replies=[answer], final_response=input_binding("prepare", "answer"))
     harness.prepare().execute()
     saved = harness.read()
 
     assert saved["status"] == "completed", saved.get("failure")
     assert "inspected all 5 of 5 pages" in saved["message"]
+    assert harness.claim_calls and len(harness.model_calls) == 1
 
 
 def test_empty_search_and_analyze_surface_source_coverage_to_compose(runtime, monkeypatch):

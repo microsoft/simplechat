@@ -22,13 +22,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "si
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from functions_conversation_handoffs import (
-    ConversationHandoffError,
     ConversationHandoffService,
     ConversationHandoffStore,
 )
 from functions_conversation_references import normalize_conversation_references
 from functions_orchestration_conversation_capabilities import (
-    normalize_conversation_send,
     run_conversation_capability,
     validate_conversation_send_approval,
 )

@@ -13,7 +13,6 @@ Implemented in: 0.230.034
 import requests
 import json
 import sys
-import os
 
 def test_live_refresh_mechanism():
     """Test the refresh mechanism against the running Flask app."""

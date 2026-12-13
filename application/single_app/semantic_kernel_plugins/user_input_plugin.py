@@ -1,5 +1,12 @@
 # user_input_plugin.py
-"""Interactive questions, scoped to a retained V2 local-agent execution."""
+"""Interactive questions, scoped to a retained V2 local-agent execution.
+
+A question opens when the agent asks it. From 1.0.90 to 1.0.149 the first question an agent
+asked before it had consulted its own sources was returned to it with the typed finding
+``knowledge_not_consulted``; no agent searched after it (run 21), and the agent's own document
+search is now run for the request before its first model call
+(``functions_agent_source_search``, from 1.0.160).
+"""
 
 import json
 import logging
@@ -13,6 +20,10 @@ from functions_appinsights import exception_log_fields, log_event, workflow_log_
 from functions_orchestration_correction import finding_identity
 from functions_orchestration_turn_ledger import FINDING_ASKED_AGAIN, FINDING_CEILING, current_ledger
 from functions_user_input import question_run_state, request_user_input
+
+
+USER_INPUT_PLUGIN_NAME = "UserInput"
+REQUEST_FUNCTION_NAME = "request_user_input"
 
 
 INTERACTIVE_INPUT_INSTRUCTIONS = (
@@ -127,7 +138,7 @@ class UserInputPlugin:
         return json.dumps({"finding": finding}, ensure_ascii=True)
 
     @kernel_function(
-        name="request_user_input",
+        name=REQUEST_FUNCTION_NAME,
         description=(
             "Ask only for facts needed to continue the user's task. Collect all currently missing facts "
             "(usually 2-4) in one request. specification is JSON with message, requested_schema "

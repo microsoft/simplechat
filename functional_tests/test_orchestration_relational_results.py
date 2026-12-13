@@ -1,9 +1,12 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 1.0.55
+Version: 1.0.189
 Implemented in: 0.261.437; 0.261.446
+A finding given before goes back with a closer look; a rule its program states keeps a reviewed
+result; a rule stands only for an author with no program; a published figure keeps its value, in: 1.0.161
 A statement that stands names an operation the schema lacks (pivot is one from 1.0.55) in: 1.0.55
+A missing rule stated again after it was refuted is refused with its program's gap in: 1.0.88
 Schema finding returned to the authoring model with its location added in: 0.261.495
 Evaluation findings returned to the authoring model added in: 0.261.470
 Previous attempt's program carried forward, incomplete replies asked again added in: 0.261.478
@@ -247,6 +250,25 @@ def test_relational_arguments_and_legacy_single_source_contracts_are_distinct():
         # 1.0.46: an operation named in the author's own words is given every operation's
         # contract once; a statement after that stands, in whatever words.
         "statement_paraphrased",
+        # 1.0.88 (run 18, TRIB-04): a rule refuted as declarable and stated again is refused
+        # again with what the author's last program lacks to state it; another rule stands;
+        # the same refusal given twice ends the step.
+        "rule_stated_again", "rule_stands", "rule_repeated_unchanged",
+        # 1.0.95 (run 19, TRE-14 and TRE-10): a rule stated again that the last program already
+        # states fully is answered with the finding that program was returned for; a next
+        # attempt starts from that program and finding, not from the refused statement.
+        "rule_after_program_finding", "prior_attempt_refused_after_program",
+        # 1.0.161 (run 21, TRE-14 and TRE-09): a finding given before goes back once more with
+        # a closer look at the place it names; a field written with a null expression holds no
+        # value; a rule the program that ran already states keeps its result; a rule stated at
+        # a result that does not state it is refused, and the result is still its author's to
+        # keep; a rule under another name does not stand while a program is held; a figure an
+        # earlier question published keeps its value.
+        "repeat_then_corrected", "null_expression", "rule_restated_at_review",
+        "rule_at_review_then_accepted", "rule_other_name_with_program", "established_figure_changed",
+        # 1.0.161: a finding that names a rule and holds nothing to act on is given with its
+        # closer look the first time, and so are the first few others of its pass.
+        "finding_without_detail",
     ],
 )
 def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(monkeypatch, mutation):
@@ -385,7 +407,53 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             "evaluation_correction": 1, "evaluation_exhausted": 3, "schema_correction": 1,
             "reply_cut_off_after_finding": 1,
             "four_corrections": 4, "correction_ceiling": 9, "prior_attempt_repeated": 3,
+            "repeat_then_corrected": 2,
         }.get(mutation, 0)
+
+        def totals(filtered=False):
+            """A program whose result is two figures: the total amount and the line count."""
+            program = deepcopy(spec)
+            if filtered:
+                program["steps"].append({
+                    "id": "kept", "op": "filter", "input": "priced",
+                    "predicate": {"op": "eq", "left": {"source": "sales.code"}, "right": {"value": "007"}},
+                })
+            program["steps"].append({
+                "id": "totals", "op": "aggregate", "input": "kept" if filtered else "priced", "by": [],
+                "measures": [
+                    {"name": "total_amount", "operation": "sum", "column": "priced.amount"},
+                    {"name": "line_count", "operation": "count"},
+                ],
+            })
+            program["result"] = "totals"
+            program["output"] = {"version": "tabular-transform-v2", "fields": [
+                {"name": "total_amount", "type": "number", "expression": {"source": "totals.total_amount"}},
+                {"name": "line_count", "type": "integer", "expression": {"source": "totals.line_count"}},
+            ]}
+            return program
+
+        def stating(rule, *, column="catalog.sku"):
+            """The program with a rule stated, and the field it leaves without a value."""
+            program = deepcopy(spec)
+            program["rules_not_defined"] = [{
+                "name": rule, "reason": "No source states one.", "fields": ["material"],
+            }]
+            program["output"]["fields"].append({
+                "name": "material", "type": "boolean", "nullable": True, "expression": {"value": None},
+            })
+            program["steps"][0]["on"][0]["right"] = column
+            return program
+
+        unvalued = deepcopy(spec)
+        # TRE-14 t1: a field left without a value, written with a null expression.
+        unvalued["steps"][1]["transform"]["fields"].append(
+            {"name": "exposure", "type": "number", "nullable": True, "expression": None},
+        )
+        unvalued["output"]["fields"].extend([
+            {"name": "exposure", "type": "number", "nullable": True, "expression": {"source": "priced.exposure"}},
+            {"name": "absolute_exposure", "type": "number", "nullable": True, "expression": None},
+        ])
+        threshold = {"missing": "rule", "name": "materiality threshold", "reason": "No source states one."}
         # These authors name a different missing column on every call, so each finding is new.
         new_finding_each_call = mutation in ("two_corrections", "four_corrections", "correction_ceiling")
         # The harness's own error names its rule as ``validation_rule``. Its module needs the
@@ -425,6 +493,9 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                     return json.dumps({"cannot_be_written": {
                         "missing": "operation", "name": "join", "reason": "The tables cannot be joined.",
                     }})
+                if mutation in ("rule_restated_at_review", "rule_at_review_then_accepted") and len(reviews) == 1:
+                    # TRE-14 t1: the author answers its result with a rule no source defines.
+                    return json.dumps({"cannot_be_written": threshold})
                 return json.dumps({"result_accepted": True})
             calls.append((stage, metadata))
             prompts.append(json.loads(prompt))
@@ -440,6 +511,72 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 }})
             if mutation == "statement_unnamed":
                 return json.dumps({"cannot_be_written": {"reason": "It cannot be done."}})
+            if mutation == "null_expression":
+                return json.dumps(unvalued)
+            if mutation == "finding_without_detail" and len(calls) == 1:
+                # Two steps read an input no step or dataset is: a finding that says which
+                # check and which step, and nothing about what was written there.
+                unread = deepcopy(spec)
+                unread["steps"][1]["input"] = "matched_rows"
+                unread["steps"].append({"id": "extra", "op": "filter", "input": "priced_rows", "predicate": True})
+                return json.dumps(unread)
+            if mutation == "rule_restated_at_review":
+                return json.dumps(stating(threshold["name"]))
+            if mutation == "rule_at_review_then_accepted":
+                # The program, and then the reply to the refused statement: the word that
+                # keeps the result.
+                return json.dumps({"result_accepted": True} if len(calls) == 2 else spec)
+            if mutation == "rule_other_name_with_program":
+                # TRE-14 t1 a3: the rule is stated (call 1) and declared in a program that has
+                # a column to correct (call 2). The author then states a rule under another
+                # name (call 3), which stood until 1.0.161, and corrects its program (call 4).
+                if len(calls) in (1, 3):
+                    return json.dumps({"cannot_be_written": {
+                        **threshold, **({"name": "exception taxonomy"} if len(calls) == 3 else {}),
+                    }})
+                return json.dumps(stating(
+                    threshold["name"], column="catalog.missing" if len(calls) == 2 else "catalog.sku",
+                ))
+            if mutation == "established_figure_changed":
+                # TRE-09: the first program selects another population for a figure an earlier
+                # question published; the second keeps the established one.
+                return json.dumps(totals(filtered=len(calls) == 1))
+            if mutation == "rule_after_program_finding":
+                # TRE-14 t1: the rule is stated (call 1), then declared fully in a program that
+                # has another finding, a column the input does not hold (call 2). The author
+                # states the declared rule again twice (calls 3, 4), then corrects the column.
+                rule = {"missing": "rule", "name": "materiality threshold", "reason": "No source states one."}
+                if len(calls) in (1, 3, 4):
+                    return json.dumps({"cannot_be_written": {
+                        **rule, **({"reason": "Still no source states one."} if len(calls) == 4 else {}),
+                    }})
+                declared = deepcopy(spec)
+                declared["rules_not_defined"] = [{
+                    "name": rule["name"], "reason": rule["reason"], "fields": ["material"],
+                }]
+                declared["output"]["fields"].append({
+                    "name": "material", "type": "boolean", "nullable": True, "expression": {"value": None},
+                })
+                if len(calls) == 2:
+                    declared["steps"][0]["on"][0]["right"] = "catalog.missing"
+                return json.dumps(declared)
+            if (mutation or "").startswith("rule_"):
+                # TRIB-04 a1: the rule is stated, then declared in a program whose output does
+                # not write the field it names, then stated again, then declared correctly.
+                rule = {"missing": "rule", "name": "currency conversion basis", "reason": "No source states one."}
+                if mutation == "rule_stands" and len(calls) == 2:
+                    rule = {**rule, "name": "invoice rounding policy"}
+                if mutation != "rule_stated_again" or len(calls) in (1, 3):
+                    return json.dumps({"cannot_be_written": rule})
+                declared = deepcopy(spec)
+                declared["rules_not_defined"] = [{
+                    "name": rule["name"], "reason": rule["reason"], "fields": ["amount_usd"],
+                }]
+                if len(calls) == 4:
+                    declared["output"]["fields"].append({
+                        "name": "amount_usd", "type": "number", "nullable": True, "expression": {"value": None},
+                    })
+                return json.dumps(declared)
             if mutation == "statement_paraphrased":
                 return json.dumps({"cannot_be_written": {
                     "missing": "operation", "name": "union (row stacking)",
@@ -516,6 +653,18 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 "step_index": 0, "program": rejected,
                 "feedback": {"missing_columns": ["catalog.missing"]},
             }
+            if mutation == "prior_attempt_refused_after_program":
+                # TRE-14 a1 ended on the declared rule stated again, after its program was
+                # returned for a column the input does not hold. The refusal holds that finding.
+                last_failure = {
+                    "category": "relational_statement_refuted", "check": "statement_rule_declarable",
+                    "step_index": 0, "program": rejected,
+                    "feedback": {"rule": "materiality threshold", "statement_made_again": True},
+                    "program_finding": {
+                        "category": "relational_column_missing", "check": "column_missing",
+                        "step_index": 0, "feedback": {"missing_columns": ["catalog.missing"]},
+                    },
+                }
             if mutation == "prior_attempt_repeated":
                 # The finding exactly as the previous attempt saved it, so that meeting it
                 # again is recognised: the one the validator raises for this program.
@@ -592,6 +741,11 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
         runtime.native.patcher.setattr(
             module, "log_event", lambda _message, extra=None, **_kwargs: failures.append(extra),
         )
+        if mutation == "established_figure_changed":
+            # What an earlier question of the conversation had accepted over these sources.
+            runtime.native.patcher.setattr(module, "_established_programs", lambda *_args, **_kwargs: [
+                {"question": "Total the order amounts.", "program": totals()},
+            ])
         initial_commits = len(commits(runtime))
         if mutation == "body":
             key = ("user-documents", documents["source-2"]["blob_path"])
@@ -676,14 +830,20 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 logged = json.dumps(failures, default=str)
                 assert "row stacking" not in logged and "outer join" not in logged and "anti" not in logged
             elif mutation == "statement_unnamed":
-                # A statement that names nothing the server can check is returned once; the
-                # same statement again is the same finding, which ends the step.
+                # A statement that names nothing the server can check is returned once, with
+                # what a name of each kind is checked against; the same statement again stands
+                # (from 1.0.189). Its step ends not revisable, so the next attempt is the
+                # planner's, given the author's reason, and not the same plan again (run 23,
+                # TRE-14 t1 and t5).
                 assert result["status"] == "failed", result
                 assert len(calls) == 2
-                assert [item["statement_check"] for item in checked] == ["statement_names_nothing"] * 2
-                assert [item["statement_kind"] for item in checked] == ["not_named"] * 2
-                # The step ended on a finding its author is given, so a next attempt authors again.
-                assert result["failure"].get("calculation_revisable") is True
+                assert [item["statement_check"] for item in checked] == ["statement_names_nothing"]
+                assert [item["statement_kind"] for item in stated] == ["not_named"]
+                feedback = prompts[1]["rejection"]["feedback"]
+                assert feedback["statement_stands_when_made_again"] is True
+                assert set(feedback["what_each_kind_names"]) == {"operation", "dataset", "column", "limit", "rule"}
+                assert result["failure"]["calculation_cause"] == "calculation_program_invalid"
+                assert result["failure"].get("calculation_revisable") is not True
                 assert len(commits(runtime)) == initial_commits
             else:
                 # The program ran and its author then said no program can be written. The
@@ -695,6 +855,155 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 assert len(reviews) == 1 and len(calls) == 2
                 assert prompts[1]["rejected_program"]["steps"][0]["op"] == "join"
             assert "The schema cannot join" not in json.dumps(failures, default=str)
+            return
+        if (mutation or "").startswith("rule_"):
+            checked = [
+                (item["statement_check"], item["statement_made_again"])
+                for item in failures if (item or {}).get("statement_check")
+            ]
+            stated = [item for item in failures if (item or {}).get("statement_kind") and not item.get("statement_check")]
+            if mutation == "rule_stated_again":
+                # Before 1.0.88 the third call's statement stood and the step ended
+                # calculation_rule_undefined. Now it is refused again, with the gap of the
+                # program the author wrote, and the author's next program states the rule.
+                assert result["status"] == "completed", result
+                assert len(calls) == 4 and not stated
+                assert checked == [("statement_rule_declarable", False), ("statement_rule_declarable", True)]
+                assert prompts[1]["rejection"]["feedback"]["last_program"] == {"written": False}
+                assert "check rule_fields" in prompts[2]["instructions"]
+                assert prompts[2]["rejection"]["feedback"]["rule"] == "currency conversion basis"
+                assert prompts[2]["rejection"]["feedback"]["fields_the_output_does_not_write"] == ["amount_usd"]
+                again = prompts[3]["rejection"]["feedback"]
+                assert again["statement_made_again"] is True and again["statement_stands_when_made_again"] is False
+                assert again["last_program"] == {
+                    "written": True, "rules_not_defined": ["currency conversion basis"],
+                    "fields_the_output_writes": ["code", "amount"],
+                    "rule_fields_gap": [{
+                        "rule": "currency conversion basis", "fields_the_output_does_not_write": ["amount_usd"],
+                    }],
+                    "expression_for_no_value": {"value": None},
+                    "rule_broken": prompts[2]["rejection"]["feedback"]["rule_broken"],
+                }
+                # The author holds the program the gap is about.
+                assert prompts[3]["rejected_program"]["rules_not_defined"][0]["fields"] == ["amount_usd"]
+                saved = checkpoint_store.load_lowering_state(
+                    runtime.step["step_id"], binding=binding,
+                    input_fingerprint=fingerprint(runtime.step, runtime.context),
+                )
+                assert saved["program"]["rules_not_defined"][0]["name"] == "currency conversion basis"
+            elif mutation == "rule_after_program_finding":
+                # Before 1.0.95 each restatement was told only that the rule was declarable,
+                # which the program already did, and TRE-14 spent its calls on it. Now each
+                # refusal carries the finding the last program was returned for, and the
+                # author's next program corrects it.
+                assert result["status"] == "completed", result
+                assert len(calls) == 5 and not stated
+                assert checked == [("statement_rule_declarable", False)] + [("statement_rule_declarable", True)] * 2
+                assert "check column_missing" in prompts[2]["instructions"]
+                for later in prompts[3:5]:
+                    feedback = later["rejection"]["feedback"]
+                    assert feedback["statement_made_again"] is True
+                    assert feedback["last_program_states_this_rule"] is True
+                    assert feedback["last_program"]["rule_fields_gap"] == []
+                    finding = feedback["last_program_finding"]
+                    assert (finding["category"], finding["check"]) == ("relational_column_missing", "column_missing")
+                    assert finding["feedback"]["missing_columns"] == ["catalog.missing"]
+                    assert "last_program_finding" in feedback["what_blocks_the_last_program"]
+                    assert later["rejected_program"]["steps"][0]["on"][0]["right"] == "catalog.missing"
+                given = [item for item in failures if "last_program_finding_given" in (item or {})]
+                assert [item["last_program_finding_given"] for item in given] == [False, True, True]
+                saved = checkpoint_store.load_lowering_state(
+                    runtime.step["step_id"], binding=binding,
+                    input_fingerprint=fingerprint(runtime.step, runtime.context),
+                )
+                assert saved["program"]["steps"][0]["on"][0]["right"] == spec["steps"][0]["on"][0]["right"]
+                assert saved["program"]["rules_not_defined"][0]["name"] == "materiality threshold"
+            elif mutation == "rule_stands":
+                # Another rule, after the author was given the program part, is a statement
+                # the server cannot refute: it stands as its own outcome, not retried.
+                assert result["status"] == "failed", result
+                assert len(calls) == 2 and checked == [("statement_rule_declarable", False)]
+                assert [item["statement_kind"] for item in stated] == ["rule"]
+                assert result["failure"]["calculation_cause"] == "calculation_rule_undefined"
+                assert result["failure"].get("calculation_revisable") is not True
+            elif mutation == "rule_restated_at_review":
+                # TRE-14 t1: the program stated the rule and ran, and its author answered the
+                # result with that rule. Until 1.0.161 that was refused as a rule a program can
+                # state, which this one did, and the step ended with no result. The reply now
+                # keeps the result: it is not judged as a statement and costs no further call.
+                assert result["status"] == "completed", json.dumps(
+                    {"result": result, "diagnostics": failures}, default=str, indent=2,
+                )
+                assert len(calls) == 1 and len(reviews) == 1 and not checked and not stated
+                reviewed = [item for item in failures if (item or {}).get("review_outcome")]
+                assert [(item["review_outcome"], item["after_refused_statement"]) for item in reviewed] == [
+                    ("rule_already_stated", False),
+                ]
+                saved = checkpoint_store.load_lowering_state(
+                    runtime.step["step_id"], binding=binding,
+                    input_fingerprint=fingerprint(runtime.step, runtime.context),
+                )
+                assert saved["phase"] == "retained" and saved["calls_used"] == 2
+                assert saved["program"]["rules_not_defined"][0]["name"] == "materiality threshold"
+                assert reviews[0]["result_review"]["rules_not_defined"][0]["fields"] == ["material"]
+            elif mutation == "rule_at_review_then_accepted":
+                # The program ran and does not state the rule its author answers the result
+                # with. The statement is refused with how a program states it, and the result
+                # is still the author's to keep: the word that keeps it does, in the next reply.
+                assert result["status"] == "completed", result
+                assert len(calls) == 2 and len(reviews) == 1 and not stated
+                assert checked == [("statement_rule_declarable", False)]
+                feedback = prompts[1]["rejection"]["feedback"]
+                assert feedback["last_program_ran"] is True and "last_program_finding" not in feedback
+                assert feedback["statement_stands_when_made_again"] is False
+                assert '{"result_accepted": true}' in feedback["what_keeps_or_changes_its_result"]
+                assert prompts[1]["rejected_program"]["result"] == spec["result"]
+                reviewed = [item for item in failures if (item or {}).get("review_outcome")]
+                assert [(item["review_outcome"], item["after_refused_statement"]) for item in reviewed] == [
+                    ("revised", False), ("accepted", True),
+                ]
+                saved = checkpoint_store.load_lowering_state(
+                    runtime.step["step_id"], binding=binding,
+                    input_fingerprint=fingerprint(runtime.step, runtime.context),
+                )
+                assert saved["phase"] == "retained" and saved["calls_used"] == 3
+                assert saved["program_sha256"] == hashlib.sha256(contracts.canonical_bytes(spec)).hexdigest()
+            elif mutation == "rule_other_name_with_program":
+                # TRE-14 t1 a3 and t3 a2: a rule under another name, stated by an author that
+                # held a program with a finding to correct, stood and the step ended
+                # calculation_rule_undefined. It is now refused with that finding, whatever the
+                # name, and the author's next program corrects it.
+                assert result["status"] == "completed", json.dumps(
+                    {"result": result, "diagnostics": failures}, default=str, indent=2,
+                )
+                assert len(calls) == 4 and len(reviews) == 1 and not stated
+                assert checked == [("statement_rule_declarable", False)] * 2
+                feedback = prompts[3]["rejection"]["feedback"]
+                assert feedback["rule"] == "exception taxonomy" and "statement_made_again" not in feedback
+                assert feedback["statement_stands_when_made_again"] is False
+                assert feedback["last_program_states_this_rule"] is False
+                assert feedback["last_program"]["rules_not_defined"] == ["materiality threshold"]
+                finding = feedback["last_program_finding"]
+                assert (finding["category"], finding["check"]) == ("relational_column_missing", "column_missing")
+                assert "State this rule in that program's rules_not_defined" in feedback["what_blocks_the_last_program"]
+                assert prompts[3]["rejected_program"]["steps"][0]["on"][0]["right"] == "catalog.missing"
+            else:
+                # 1.0.161: an author that holds no program, told once what a program can do, is
+                # taken at its word when it states the rule again, under the same name as under
+                # another. Until then the same name was refused for as long as the reason was
+                # worded differently (ten times in TRE-14 t3) and ended as a program fault.
+                assert result["status"] == "failed", result
+                assert len(calls) == 2 and checked == [("statement_rule_declarable", False)]
+                assert [item["statement_kind"] for item in stated] == ["rule"]
+                assert prompts[1]["rejection"]["feedback"]["statement_stands_when_made_again"] is True
+                assert result["failure"]["calculation_cause"] == "calculation_rule_undefined"
+                assert result["failure"].get("calculation_revisable") is not True
+            if result["status"] == "failed":
+                assert len(commits(runtime)) == initial_commits
+            # The author's words are not logged.
+            logged = json.dumps(failures, default=str)
+            assert "conversion basis" not in logged and "rounding policy" not in logged
+            assert "materiality" not in logged and "taxonomy" not in logged
             return
         if mutation == "source_labels":
             # The preparation the author read names documents by label and never by ID, and
@@ -744,21 +1053,152 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert len(commits(runtime)) == initial_commits
             return
         if mutation in ("correction_exhausted", "evaluation_exhausted"):
-            # 0.261.500: the same finding a second time ends the step. The author was told
-            # nothing new, so a third call would be asked the same thing again.
+            # 0.261.500: the same finding a second time ended the step. From 1.0.161 it goes back
+            # once more, with a closer look at the place it names. The same closer look again
+            # says the part came back as it was: nothing new, and the step ends there.
             assert result["status"] == "failed", result
-            assert len(calls) == 2
+            assert len(calls) == 3
             returned = [item for item in failures if "finding_new" in (item or {})]
-            assert [item["finding_new"] for item in returned] == [True, False]
-            assert [item["correction_repeated"] for item in returned] == [False, True]
+            assert [item["finding_new"] for item in returned] == [True, True, False]
+            assert [item["correction_repeated"] for item in returned] == [False, True, True]
+            assert [item["closer_look_given"] for item in returned] == [False, True, True]
+            assert [item["finding_given_before"] for item in returned] == [False, True, True]
+            assert "closer_look" not in prompts[1]["rejection"].get("feedback", {})
+            look = prompts[2]["rejection"]["feedback"]["closer_look"]
+            assert look["part"] == "step" and look["given_before"] is True
+            assert look["part_changed_since_last_given"] is False
+            assert "closer_look" in prompts[2]["instructions"] and "closer_look" not in prompts[1]["instructions"]
+            if mutation == "evaluation_exhausted":
+                # The row the data refused: the step, and how each column its field reads is read.
+                assert (look["step"], look["step_index"]) == ("priced", 1)
+                assert look["field_as_written"]["name"] == "amount"
+                assert look["rows_in_the_input"] == 2
+                assert look["how_each_column_the_field_reads_is_read"] == [
+                    {"column": "catalog.price", "reads_as": "number", "cells": {"numeric_text": 2}},
+                    {"column": "sales.quantity", "reads_as": "number", "cells": {"numeric_text": 2}},
+                ]
+            else:
+                assert (look["step"], look["step_index"]) == ("matched", 0)
+                assert look["as_written"]["on"] == [{"left": "sales.code", "right": "catalog.missing"}]
+                assert look["contract"]["operation"] == "join" and "on" in look["contract"]["required"]
             assert len(commits(runtime)) == initial_commits
+            # Nothing of a closer look is logged: it holds the author's program.
             assert "catalog.missing" not in json.dumps(failures, default=str)
+            assert "as_written" not in json.dumps(failures, default=str)
             # The stop is saved: the step entered again does not call its author again.
             state = checkpoint_store.load_lowering_state(
                 "compute", binding=binding, input_fingerprint=fingerprint(runtime.step, runtime.context),
             )
-            assert (state["phase"], state["finding_repeated"], len(state["findings"])) == ("failure_saved", True, 2)
-            assert execute(runtime)["status"] == "failed" and len(calls) == 2
+            assert (state["phase"], state["finding_repeated"], len(state["findings"])) == ("failure_saved", True, 3)
+            # The saved findings keep which part a closer look showed, not the part itself.
+            kept = state["told"][-1]["feedback"]["closer_look"]
+            assert kept == {
+                "part": "step", "step": look["step"], "step_index": look["step_index"],
+                "given_before": True, "part_changed_since_last_given": False,
+            }
+            assert execute(runtime)["status"] == "failed" and len(calls) == 3
+            return
+        if mutation == "repeat_then_corrected":
+            # TRE-14 t1 and FDA-06 t1: the finding came back, and with the closer look the
+            # author corrected the part. Until 1.0.161 the second finding ended the step.
+            assert result["status"] == "completed", result
+            assert len(calls) == 3 and len(reviews) == 1
+            returned = [item for item in failures if "finding_new" in (item or {})]
+            assert [item["finding_new"] for item in returned] == [True, True]
+            assert [item["closer_look_given"] for item in returned] == [False, True]
+            look = prompts[2]["rejection"]["feedback"]["closer_look"]
+            assert look["given_before"] is True and look["part_changed_since_last_given"] is False
+            assert look["as_written"] == prompts[2]["rejected_program"]["steps"][0]
+            state = checkpoint_store.load_lowering_state(
+                "compute", binding=binding, input_fingerprint=fingerprint(runtime.step, runtime.context),
+            )
+            assert (state["phase"], state["calls_used"]) == ("retained", 4)
+            assert state["program_sha256"] == hashlib.sha256(contracts.canonical_bytes(spec)).hexdigest()
+            return
+        if mutation == "finding_without_detail":
+            # The first finding of its kind: nothing was given before, and it holds no detail
+            # of its own, so it goes back with the step as written and what its operation takes.
+            assert result["status"] == "completed", result
+            assert len(calls) == 2 and len(reviews) == 1
+            rejection = prompts[1]["rejection"]
+            assert "check unknown_input" in prompts[1]["instructions"]
+            assert set(rejection["feedback"]) == {"closer_look"}
+            look = rejection["feedback"]["closer_look"]
+            assert (look["part"], look["step"], look["step_index"]) == ("step", "priced", 1)
+            assert look["as_written"]["input"] == "matched_rows" and look["contract"]["operation"] == "derive"
+            assert "given_before" not in look and "part_changed_since_last_given" not in look
+            # The other bare finding of the pass shows its step too, without the contract; a
+            # finding that holds its own detail is as it was.
+            others = {item["check"]: item for item in prompts[1]["other_rejections"]}
+            other = others["unknown_input"]["feedback"]["closer_look"]
+            assert (other["step"], other["as_written"]["input"]) == ("extra", "priced_rows")
+            assert "contract" not in other
+            assert "closer_look" not in others["result_sources"]["feedback"]
+            returned = [item for item in failures if "finding_new" in (item or {})]
+            assert [(item["closer_look_given"], item["finding_given_before"]) for item in returned] == [(True, False)]
+            assert "matched_rows" not in json.dumps(failures, default=str)
+            return
+        if mutation == "null_expression":
+            # TRE-14 t1: a field written with a null expression holds no value. It was read as
+            # a field a model writes and returned as relational_expression_invalid with a step
+            # number and nothing else, four times, and the step ended on the repeat.
+            assert result["status"] == "completed", result
+            assert len(calls) == 1 and len(reviews) == 1
+            assert [item for item in failures if "finding_new" in (item or {})] == []
+            fields = {item["name"]: item for item in reviews[0]["result_review"]["output_fields"]}
+            records = reviews[0]["result_review"]["records_returned"]
+            assert records >= 1
+            assert fields["exposure"]["records_without_a_value"] == records
+            assert fields["absolute_exposure"]["records_without_a_value"] == records
+            assert fields["amount"]["records_without_a_value"] == 0
+            state = checkpoint_store.load_lowering_state(
+                "compute", binding=binding, input_fingerprint=fingerprint(runtime.step, runtime.context),
+            )
+            # The program is kept as its author wrote it.
+            assert state["phase"] == "retained"
+            assert state["program"]["output"]["fields"][-1]["expression"] is None
+            return
+        if mutation == "established_figure_changed":
+            # TRE-09: the result changed two figures an earlier question had published. That is
+            # a finding for its author, with both values and the step that differs; the program
+            # that keeps the established steps is accepted.
+            assert result["status"] == "completed", result
+            assert len(calls) == 2 and len(reviews) == 1
+            assert "relational_established_figure_changed" in prompts[1]["instructions"]
+            feedback = prompts[1]["rejection"]["feedback"]
+            assert feedback["figures_that_changed"] == [
+                {"field": "total_amount", "this_result": "0.3",
+                 "established": [{"established_program": 0, "value": "0.7"}]},
+                {"field": "line_count", "this_result": "1",
+                 "established": [{"established_program": 0, "value": "2"}]},
+            ]
+            assert feedback["questions_the_established_programs_answered"] == [
+                {"established_program": 0, "question": "Total the order amounts."},
+            ]
+            (differs,) = feedback["steps_the_figures_derive_from_that_both_programs_name_and_define_differently"]
+            assert differs["step"] == "totals"
+            assert (differs["established"]["input"], differs["this_program"]["input"]) == ("priced", "kept")
+            # The author was given the established program with the figures it published, by
+            # name and value, before it wrote anything.
+            for prompt in prompts:
+                (given,) = prompt["established_programs"]
+                assert given["program"]["result"] == "totals" and given["question"] == "Total the order amounts."
+                assert given["figures"] == {"total_amount": "0.7", "line_count": "2"}
+            assert "in figures" in prompts[0]["instructions"]
+            returned = [item for item in failures if "finding_new" in (item or {})]
+            assert [(item["correction_category"], item["correction_check"]) for item in returned] == [
+                ("relational_established_figure_changed", "established_figure"),
+            ]
+            # The established program is run for its figures once for the step.
+            figures = [item for item in failures if "figure_count" in (item or {})]
+            assert [(item["figure_count"], item["evaluation_outcome"]) for item in figures] == [(2, "evaluated")]
+            # No figure is logged, nor the question.
+            logged = json.dumps(failures, default=str)
+            assert '"0.7"' not in logged and "total_amount" not in logged and "Total the order" not in logged
+            state = checkpoint_store.load_lowering_state(
+                "compute", binding=binding, input_fingerprint=fingerprint(runtime.step, runtime.context),
+            )
+            assert state["phase"] == "retained" and state["program"]["steps"][-1]["input"] == "priced"
             return
         if mutation == "correction_ceiling":
             # Every finding is new, so the author is asked until the turn's budget of calls
@@ -773,17 +1213,32 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             return
         if mutation == "prior_attempt_repeated":
             # The previous attempt ended on this finding and the author was given it. Meeting
-            # it again on the first call is a repeat, so this attempt spends one call, not all.
+            # it again on the first call is a repeat. The record here was saved without a
+            # closer look, as one from before 1.0.161 is, so the finding goes back with one
+            # once; the same closer look again ends the attempt, on two calls, not all.
             assert result["status"] == "failed", result
-            assert len(calls) == 1
+            assert len(calls) == 2
             returned = [item for item in failures if "finding_new" in (item or {})]
-            assert [item["finding_new"] for item in returned] == [False]
+            assert [item["finding_new"] for item in returned] == [True, False]
+            assert [item["finding_given_before"] for item in returned] == [True, True]
+            look = prompts[1]["rejection"]["feedback"]["closer_look"]
+            # The carried program is the one the author held, and the part is as it was there.
+            assert look["given_before"] is True and look["part_changed_since_last_given"] is False
             return
         if (mutation or "").startswith("prior_attempt"):
             assert result["status"] == "completed", result
             carried = [item for item in failures if (item or {}).get("stage") == "tabular_program_lowering"
                        and "calls_used" not in (item or {}) and "correction_category" in (item or {})]
-            if mutation == "prior_attempt":
+            if mutation == "prior_attempt_refused_after_program":
+                # Before 1.0.95 the refusal was carried and the next author stated the rule
+                # again. Now it starts from the program and the finding it was returned for.
+                assert len(calls) == 1
+                assert prompts[0]["rejected_program"]["steps"][0]["on"][0]["right"] == "catalog.missing"
+                assert "check column_missing" in prompts[0]["instructions"]
+                assert prompts[0]["rejection"]["feedback"] == {"missing_columns": ["catalog.missing"]}
+                assert "program_finding" not in json.dumps(prompts[0]["rejection"])
+                assert len(carried) == 1 and carried[0]["correction_category"] == "relational_column_missing"
+            elif mutation == "prior_attempt":
                 # The first call of the new attempt is given the previous attempt's last
                 # program and what it was told, and uses none of this attempt's calls for it.
                 assert len(calls) == 1

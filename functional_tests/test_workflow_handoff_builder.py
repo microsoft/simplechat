@@ -1189,7 +1189,7 @@ PARITY_IGNORED = frozenset({
 SECRET_REFERENCE = {"id": "secret", "name": "secret", "document_id": "forbidden-doc", "scope_type": "personal"}
 RACE_CREATES = {
     "blueprint": lambda harness, payload: _create(harness, DOCS, DOC_HANDLES),
-    "payload": lambda harness, payload: _create_from_payload(harness, payload),
+    "payload": _create_from_payload,
 }
 
 

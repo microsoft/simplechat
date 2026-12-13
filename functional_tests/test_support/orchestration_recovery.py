@@ -87,7 +87,6 @@ class RecoveryFixture(unittest.TestCase):
         self.monkeypatch.setattr(self.route, 'cosmos_conversations_container', self.harness.conversations)
         self.monkeypatch.setattr(self.route, 'cosmos_messages_container', self.harness.messages)
         self.monkeypatch.setattr(self.route, 'get_settings', lambda: dict(self.settings))
-        self.monkeypatch.setattr(self.route, 'get_user_settings', lambda user_id: {'settings': {}})
         for module in (self.route, self.harness.execution, self.harness.bootstrap):
             if hasattr(module, 'resolve_agent_catalog'):
                 self.monkeypatch.setattr(

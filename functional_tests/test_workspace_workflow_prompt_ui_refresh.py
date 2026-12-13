@@ -82,7 +82,6 @@ def test_workspace_workflow_prompt_ui_refresh_contract():
         prompts_content = read_file(PROMPTS_JS_FILE)
         agents_content = read_file(AGENTS_JS_FILE)
         view_utils_content = read_file(VIEW_UTILS_JS_FILE)
-        config_content = read_file(CONFIG_FILE)
 
         required_template_snippets = [
             'id="workflows-view-list"',

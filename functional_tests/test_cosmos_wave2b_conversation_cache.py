@@ -392,11 +392,12 @@ def test_conversation_cache_metrics_track_rolling_events():
 
 def test_conversation_cache_route_and_mutation_hooks_are_wired():
     """Contract test for list/search/feed cache usage and invalidation hooks."""
-    route_source = open(
+    with open(
         os.path.join(SINGLE_APP_DIR, "route_backend_conversations.py"),
         "r",
         encoding="utf-8",
-    ).read()
+    ) as source_file:
+        route_source = source_file.read()
     assert "build_conversation_cache_key(user_id, \"list\"" in route_source
     assert "_build_conversation_cache_access_parameters(user_id)" in route_source
     assert "get_conversation_cache_settings(settings)" in route_source
@@ -408,11 +409,14 @@ def test_conversation_cache_route_and_mutation_hooks_are_wired():
     assert "set_cached_conversation_payload" in route_source
     assert "invalidate_conversation_cache_for_item(conversation_item, reason=\"conversation_chat_type_normalized\")" in route_source
 
-    settings_source = open(os.path.join(SINGLE_APP_DIR, "functions_settings.py"), "r", encoding="utf-8").read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_settings.py"), "r", encoding="utf-8") as source_file:
+        settings_source = source_file.read()
     assert "'enable_conversation_cache': True" in settings_source
 
-    cache_source = open(os.path.join(SINGLE_APP_DIR, "functions_conversation_cache.py"), "r", encoding="utf-8").read()
-    maintenance_source = open(os.path.join(SINGLE_APP_DIR, "functions_app_maintenance.py"), "r", encoding="utf-8").read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_conversation_cache.py"), "r", encoding="utf-8") as source_file:
+        cache_source = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_app_maintenance.py"), "r", encoding="utf-8") as source_file:
+        maintenance_source = source_file.read()
     assert "def get_conversation_cache_metrics()" in cache_source
     assert "bump_shared_cache_version" not in cache_source
     assert "get_shared_cache_version" not in cache_source
@@ -431,7 +435,8 @@ def test_conversation_cache_route_and_mutation_hooks_are_wired():
         "functions_collaboration.py": "invalidate_conversation_cache_for_item(conversation_doc, reason=\"collaboration_message_saved\")",
         "route_backend_notifications.py": "bump_conversation_cache_version(user_id, reason=\"notification_marked_read\")",
     }.items():
-        source = open(os.path.join(SINGLE_APP_DIR, file_name), "r", encoding="utf-8").read()
+        with open(os.path.join(SINGLE_APP_DIR, file_name), "r", encoding="utf-8") as source_file:
+            source = source_file.read()
         assert marker in source, f"Missing conversation cache hook marker in {file_name}: {marker}"
         if file_name == "route_backend_chats.py":
             assert source.count("reason=\"chat_image_generated\"") == 1

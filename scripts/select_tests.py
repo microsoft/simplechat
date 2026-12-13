@@ -41,7 +41,8 @@ selected when it:
   own text (imports, the quoted name, ``execute_functions("x.py")``, the path)
   or through the helper code it can run: the definitions it imports from other
   test files and from ``test_support``, what those use, and so on (see
-  ``Helpers``). It uses a name in its own text, alone or after a dot
+  ``Helpers``). The non-Python scripts in ``test_support`` it runs (a Node
+  probe it names by file name) count as its own text (see ``SupportScripts``). It uses a name in its own text, alone or after a dot
   (``planner.plan_request``), or through that helper code;
 - names a changed non-Python file (a template, script, stylesheet or V2 UI
   source) by its file name;
@@ -629,6 +630,43 @@ class Helpers:
         return self._evidence[reached]
 
 
+class SupportScripts:
+    """The non-Python scripts in ``test_support`` a test runs, read as its own text.
+
+    A test that runs a probe such as ``workflow_handoff_client_probe.mjs`` depends on the
+    server modules the probe reads (by quoted name or path) and the names it reads from them,
+    exactly as if the test held that text. A script is run when the test, or a script it runs,
+    names its file (from 1.0.184). Data files (golden JSON) are not scripts.
+    """
+
+    SUFFIXES = (".mjs", ".cjs", ".js", ".ts")
+
+    def __init__(self):
+        self.texts = {path.name: read(path) for path in sorted(SUPPORT.iterdir())
+                      if path.is_file() and path.suffix in self.SUFFIXES}
+        self.pattern = (
+            re.compile(rf"(?<![\w.-])({_alternation(self.texts)})(?![\w-])") if self.texts else None
+        )
+        self._cache = {}
+
+    def run_by(self, text):
+        """The script names ``text`` runs, directly or through the scripts it runs."""
+        if self.pattern is None:
+            return []
+        found, pending = [], [text]
+        while pending:
+            for name in self.pattern.findall(pending.pop()):
+                if name not in found:
+                    found.append(name)
+                    pending.append(self.texts[name])
+        return found
+
+    def with_scripts(self, text):
+        if text not in self._cache:
+            self._cache[text] = "\n".join([text, *(self.texts[name] for name in self.run_by(text))])
+        return self._cache[text]
+
+
 def tests_for_modules(affected, modules, tests):
     """The test files that depend on what changed in the ``affected`` application modules.
 
@@ -652,9 +690,10 @@ def tests_for_modules(affected, modules, tests):
     # inside "/api/groups/agents/".
     prefix_pattern = re.compile(rf"(?=({_alternation(every_prefix)}))") if every_prefix else None
     helpers = Helpers()
+    scripts = SupportScripts()
     selected = set()
     for path in tests:
-        text = read(path)
+        text = scripts.with_scripts(read(path))
         referred, resolved, helper_prefixes = helpers.evidence(path, module_pattern, prefix_pattern)
         for name in modules_referred(text, module_pattern) | referred:
             names = affected[name]

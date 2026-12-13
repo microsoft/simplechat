@@ -458,6 +458,7 @@ def run_workflow_result_follow_up(services, data, *, publish_background_event=No
             conversation_id=conversation_id, user_message_id=user_message_id,
             current_user_thread_id=thread_id, previous_thread_id=previous_thread_id,
             retry_thread_attempt=None, is_retry=False, user_id=user_id, settings=settings,
+            stored_user_message=user_doc,
         )
         if getattr(tracker, "enabled", False):
             tracker.add_thought("generation", "Answering from the stored workflow result without re-running the workflow")

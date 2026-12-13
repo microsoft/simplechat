@@ -297,7 +297,6 @@ def test_config_version_is_bumped_for_post_response_scope_sync_fix():
     """Verify config version was bumped for the post-response scope sync fix."""
     print('🔍 Testing config version bump...')
 
-    config_content = read_file(CONFIG_FILE)
     assert_app_version_at_least("0.241.133")
 
     print('✅ Config version bump passed')

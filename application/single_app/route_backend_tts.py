@@ -1,6 +1,9 @@
 # route_backend_tts.py
 
+import logging
+from functions_rate_limit import build_rate_limit_error_payload
 from config import *
+from flask import jsonify, request, send_file
 from functions_authentication import *
 from functions_appinsights import log_event
 from functions_documents import get_speech_synthesis_config

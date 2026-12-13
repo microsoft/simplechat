@@ -9,7 +9,6 @@ Implemented in: 0.230.024
 """
 
 import os
-import sys
 import azure.cosmos as azure_cosmos
 
 def test_fixed_queries():

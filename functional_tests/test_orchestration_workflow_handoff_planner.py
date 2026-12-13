@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_planner.py
 """
 Functional test for the chat orchestration workflow hand-off planner guidance.
-Version: 0.261.515
+Version: 1.0.208
 Implemented in: 0.261.250
 
 This test ensures that the planner offers ``workflow_handoff`` only when every hand-off gate
@@ -136,13 +136,19 @@ def _handoff_step(loop, tasks=None, **fields):
     }
 
 
+# A hand-off plan states that its work is for later or unattended (from 1.0.208 hand-off is admitted
+# only on a typed fact: test_orchestration_calculation_bounds_and_handoff_admission.py).
+HANDOFF_INTENT = {"summary": "Review every contract.", "delivery": "later_or_unattended"}
+
+
 def _handoff_plan(step, **fields):
-    return {"kind": "plan", "intent": {"summary": "Review every contract."}, "steps": [step], **fields}
+    return {"kind": "plan", "intent": deepcopy(HANDOFF_INTENT), "steps": [step], **fields}
 
 
 def _mixed_plan(step):
     return {
-        "kind": "plan", "intent": {"summary": "Review every contract and say what to do first."},
+        "kind": "plan",
+        "intent": {"summary": "Review every contract and say what to do first.", "delivery": "later_or_unattended"},
         "steps": [deepcopy(ANSWER_STEP), step], "final_response": deepcopy(FINAL_RESPONSE),
     }
 
@@ -498,12 +504,11 @@ def test_a_budget_overflow_is_repaired_once_when_hand_off_is_offered(plan_with):
         f"The step repair must name hand-off: {step_repair!r}",
     )
     _same(_step_capabilities(_document(steps)), ["compose"], "the repaired plan")
-    _same(_codes(documents), [("plan_budget_exceeded", "plan_document_budget")], "the document overflow errors")
-    _require(
-        "The complete source selection exceeds the document limit. Reduce the plan, or hand the work off "
-        "with one workflow_handoff step." in document_repair,
-        f"The document repair must name hand-off: {document_repair!r}",
-    )
+    # From 1.0.208 a step over its own document limit is refused with its measure whether or not
+    # hand-off is offered, and never names hand-off: more steps of the plan can share the documents.
+    _same(_codes(documents), [("source_binding_invalid", "document_limit_exceeded")], "the document overflow errors")
+    _require("documents_the_step_may_name" in document_repair, f"The document repair: {document_repair!r}")
+    _require(HANDOFF_CAPABILITY not in document_repair, f"The document repair named workflow_handoff: {document_repair!r}")
     _same(_step_capabilities(_document(documents)), ["compose"], "the repaired plan")
 
 
@@ -536,9 +541,14 @@ def test_a_budget_overflow_without_hand_off_fails_as_before(plan_with, key_state
     )
     _require(HANDOFF_CAPABILITY not in step_repair, f"The step repair named workflow_handoff: {step_repair!r}")
     _same(_step_capabilities(_document(steps)), ["compose"], "the repaired plan")
+    # From 1.0.158 a document overflow is returned too, with the documents the step may name.
+    document_repair = _repair(documents)
     _same(_codes(documents), [("source_binding_invalid", "document_limit_exceeded")], "the document overflow errors")
-    _same(len(documents["calls"]), 1, "the planner calls for a document overflow")
-    _same(documents["outcome"], expected, "the document overflow outcome")
+    _same(len(documents["calls"]), 2, "the planner calls for a document overflow")
+    _require("documents_the_step_may_name" in document_repair, f"The document repair: {document_repair!r}")
+    _require(HANDOFF_CAPABILITY not in document_repair, f"The document repair named workflow_handoff: {document_repair!r}")
+    _same(_step_capabilities(_document(documents)), ["compose"], "the repaired document plan")
+    _require(expected["planner_error"]["message"] == GENERIC_FAILURE, "The generic failure message is unchanged.")
 
 
 def test_the_missing_answer_steer_is_only_for_a_plan_that_hands_work_off(plan_with):

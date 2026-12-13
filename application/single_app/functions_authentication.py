@@ -6,6 +6,7 @@ import re
 import time
 from urllib.parse import unquote, urlparse
 
+import jwt
 from flask import has_request_context
 
 from chat_link_contract import (
@@ -14,7 +15,14 @@ from chat_link_contract import (
     chat_link_reference_from_path,
     normalize_chat_link_reference,
 )
+from azure.identity import DefaultAzureCredential
+import logging
 from config import *
+import requests
+from datetime import datetime, timezone
+from flask import jsonify, redirect, request, session, url_for
+from functools import wraps
+from msal import ConfidentialClientApplication, SerializableTokenCache
 from functions_access_restriction import (
     ACCESS_RESTRICTED_ERROR,
     ACCESS_STATE_EXPIRED,
@@ -27,8 +35,41 @@ from functions_access_restriction import (
     public_access_restriction,
 )
 from functions_appinsights import log_event
+from functions_route_errors import log_route_exception
 from functions_settings import *
 from functions_debug import debug_print
+
+# Names other modules take through `from functions_authentication import *`. Keep this list exact:
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "accesstoken_required",
+    "admin_required",
+    "admin_required_blueprint",
+    "apply_blueprint_auth",
+    "control_center_required",
+    "create_group_role_required",
+    "create_public_workspace_role_required",
+    "feedback_admin_required",
+    "file_upload_required",
+    "get_current_user_id",
+    "get_current_user_id_or_none",
+    "get_current_user_info",
+    "get_graph_authority",
+    "get_graph_base_url",
+    "get_graph_endpoint",
+    "get_signed_in_account_display",
+    "get_user_profile_image",
+    "get_valid_access_token",
+    "get_video_indexer_account_token",
+    "login_required",
+    "login_required_blueprint",
+    "remember_pending_chat_link_path",
+    "safety_violation_admin_required",
+    "user_required",
+    "user_required_blueprint",
+]
 
 # Default redirect path for OAuth consent flow (must match your Azure AD app registration)
 REDIRECT_PATH = getattr(globals(), 'REDIRECT_PATH', '/getAToken')
@@ -630,7 +671,8 @@ def validate_bearer_token(token):
     except jwt.exceptions.InvalidTokenError as e:
         return False, f"Invalid token: {e}"
     except Exception as e:
-        return False, f"An unexpected error occurred during token validation: {e}"
+        log_route_exception('validate_bearer_token', e)
+        return False, "An unexpected error occurred during token validation."
 
 def _extract_easy_auth_claims():
     """Extract claims injected by App Service Authentication after token validation."""

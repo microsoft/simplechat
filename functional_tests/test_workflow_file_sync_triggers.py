@@ -10,7 +10,6 @@ monitor File Sync sources for changes, record per-document batch items,
 and expose resume-failed item support.
 """
 
-import os
 import sys
 from pathlib import Path
 from test_support.versioning import assert_app_version_at_least  # noqa: E402

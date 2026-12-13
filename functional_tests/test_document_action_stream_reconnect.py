@@ -37,7 +37,6 @@ def slice_between(content: str, start_marker: str, end_marker: str) -> str:
 def test_document_action_stream_reconnect_wiring() -> None:
     print("🔍 Testing document action stream reconnect wiring...")
 
-    config_content = read_text("application/single_app/config.py")
     route_content = read_text("application/single_app/route_backend_chats.py")
 
     document_action_stream_block = slice_between(

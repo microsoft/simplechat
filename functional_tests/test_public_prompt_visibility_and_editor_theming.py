@@ -93,7 +93,6 @@ def test_simplemde_override_styles_cover_icons_and_dark_mode():
 
 
 def test_config_version_is_bumped_for_follow_up_fix():
-    config_text = (ROOT_DIR / "application/single_app/config.py").read_text(encoding="utf-8")
     assert_app_version_at_least("0.239.199")
 
 

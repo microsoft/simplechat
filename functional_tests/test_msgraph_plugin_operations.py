@@ -159,8 +159,6 @@ def test_msgraph_plugin_marks_messages_as_read() -> bool:
     plugin = MSGraphPlugin({"name": "msgraph_plugin"})
     original_token_helper = msgraph_module.get_valid_access_token_for_plugins
     original_request = msgraph_module.requests.request
-    original_current_user_info = msgraph_module.get_current_user_info
-    original_create_pending_action = msgraph_module.create_msgraph_pending_action
 
     request_log = []
 

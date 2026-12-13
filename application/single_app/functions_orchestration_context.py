@@ -1369,6 +1369,37 @@ def _elicitation_answer_text(context):
     return f'{prompt_text}\n\n{text}' if text else prompt_text
 
 
+def build_current_message_search_text(user_message, answered_questions):
+    """The user's own words from this turn: what a web search may send without context.
+
+    Used when ``enable_chat_orchestration_web_search_context`` is off. It holds the
+    original message and the values the user gave to accepted questions. It leaves out
+    everything a model wrote (the resolved request, the planner's query, the question
+    text) and everything selected rather than typed (file and document answers, prompt
+    snapshots), because those can carry details from earlier in the conversation.
+    """
+    parts = [_text(user_message)]
+    for answer in answered_questions or []:
+        if not isinstance(answer, dict) or answer.get('action', 'accept') != 'accept':
+            continue
+        content = answer.get('answer')
+        if not isinstance(content, dict):
+            continue
+        context = answer.get('context') if isinstance(answer.get('context'), dict) else {}
+        for name, value in content.items():
+            field_context = context.get(name) if isinstance(context.get(name), dict) else {}
+            if field_context.get('references') or field_context.get('prompt_info'):
+                continue
+            values = value if isinstance(value, list) else [value]
+            for item in values:
+                if isinstance(item, bool) or not isinstance(item, (str, int, float)):
+                    continue
+                text = _text(str(item))
+                if text:
+                    parts.append(text)
+    return '\n'.join(part for part in parts if part)
+
+
 def build_elicitation_user_request(user_message, answered_questions):
     accepted = []
     for answer in answered_questions or []:
@@ -1685,6 +1716,9 @@ def enrich_planner_candidates(
         {
             **candidate,
             'file_name': _text(available[candidate['document_id']].get('file_name'), 500),
+            # The document's own stored title, not the composer's label (from 1.0.100).
+            **({'title': _text(available[candidate['document_id']]['title'], CANDIDATE_TITLE_LENGTH)}
+               if available[candidate['document_id']].get('title') else {}),
             'source_kind': available[candidate['document_id']].get('source_kind'),
             **({'planning_source': planning_sources[candidate['document_id']]}
                if candidate['document_id'] in planning_sources else {}),
@@ -1803,237 +1837,490 @@ def resolve_action_catalog(user_id, seeds=None, settings=None, user_groups=None,
     )
 
 
-def _requested_source_context(run):
-    """Keep requested identities independently of which reads eventually succeeded."""
-    seeds = run.get('seeds') if isinstance(run.get('seeds'), dict) else {}
-    plan = run.get('plan') if isinstance(run.get('plan'), dict) else {}
-    inputs = plan.get('inputs') if isinstance(plan.get('inputs'), dict) else {}
-    document_ids = _string_list([
-        *_string_list(seeds.get('document_ids')),
-        *(item.get('document_id') for item in inputs.get('documents') or [] if isinstance(item, dict)),
-    ])
-    result = {'document_ids': document_ids, 'source_count': len(document_ids), 'truncated': False}
-    if not document_ids:
-        return result
-    result['selection'] = {
-        'doc_scope': seeds.get('doc_scope') or 'all',
-        'document_filter_mode': seeds.get('document_filter_mode') or 'intersection',
-        **{
-            key: _string_list(seeds.get(key)) for key in (
-                'tags', 'active_group_ids', 'active_public_workspace_ids',
-            )
-        },
-    }
-    result['references'] = [
-        {
-            'kind': item['kind'], 'id': item['id'],
-            'scope': {key: item['scope'].get(key) for key in ('kind', 'id')},
-        }
-        for item in seeds.get('elicitation_references') or []
-        if isinstance(item, dict) and item.get('kind') in ('document', 'chat_attachment')
-        and item.get('id') in document_ids and isinstance(item.get('scope'), dict)
-    ]
-    resolved_attachments = set(seeds.get('resolved_attachment_ids') or [])
-    result['attachments'] = [
-        {key: item.get(key) for key in ('document_id', 'message_id')}
-        for item in seeds.get('conversation_attachments') or []
-        if isinstance(item, dict) and item.get('document_id') in resolved_attachments.intersection(document_ids)
-    ]
-    result['planning_revisions'] = {
-        document_id: seeds['planning_source_revisions'][document_id]
-        for document_id in document_ids
-        if isinstance(seeds.get('planning_source_revisions'), dict)
-        and isinstance(seeds['planning_source_revisions'].get(document_id), str)
-    }
-    if (
-        len(document_ids) > ELICITATION_REFERENCE_LIMIT
-        or any(len(identifier) > ELICITATION_IDENTIFIER_LIMIT for identifier in document_ids)
-        or _byte_length(result) > ELICITATION_CONTEXT_BYTE_LIMIT
-    ):
-        return {'source_count': len(document_ids), 'truncated': True}
-    return result
+# --------------------------------------------------------------------------------------
+# Source scope record
+# --------------------------------------------------------------------------------------
+#
+# Which sources a chat's turns read is a fact the server holds (from 1.0.193, run 23 fix A).
+# Each orchestrated question saves, in ``metadata.workspace_search.source_scope``, whether its
+# request stated sources, cleared them, or said nothing. A turn that says nothing reads the
+# conversation's latest stated sources, reauthorized as now. The planner's run ledger names
+# that record instead of copying its document ids, so no byte budget can cut a selection, and
+# what a plan read is never taken for what the person selected.
+
+SOURCE_SCOPE_VERSION = 1
+SOURCE_SCOPE_CLEARED = 'cleared'
+# The request fields that say which sources a turn reads. A turn whose request carries none
+# of them states nothing; an inherited scope replaces all of them, as the composer does.
+SOURCE_SCOPE_REQUEST_FIELDS = (
+    'document_source_selection', 'public_workspace_selection', 'doc_scope',
+    'selected_document_id', 'selected_document_ids', 'tags', 'document_filter_mode',
+    'active_group_id', 'active_group_ids', 'active_public_workspace_id',
+    'active_public_workspace_ids',
+)
+SOURCE_SCOPE_AMBIGUOUS = 'source_continuation_ambiguous'
+SOURCE_SCOPE_CHANGED = 'source_continuation_changed'
+SOURCE_SCOPE_FORM_CODES = (SOURCE_SCOPE_AMBIGUOUS, SOURCE_SCOPE_CHANGED)
 
 
-def _unordered(items):
-    """Members of an unordered selection in one canonical order, whatever JSON was stored."""
-    return sorted(json.dumps(item, sort_keys=True) for item in (items if isinstance(items, list) else []))
+class SourceScopeError(ValueError):
+    """A request whose source fields contradict each other."""
+
+    def __init__(self, message):
+        super().__init__(message)
+        self.message = message
 
 
-def _source_set_parts(requested):
-    """One requested source set's identity, per dimension.
+def request_source_scope_state(data):
+    """``stated``, ``cleared`` or ``none``, read from the request's typed fields only.
 
-    Only the order in which the same members were listed is ignored. A different member, workspace
-    scope, filter, reference or attachment message remains a different set.
+    The page default (``doc_scope`` and the active group, no selection) states nothing.
+    ``source_scope: "cleared"`` is sent by the page when the person removed every source.
     """
-    selection = requested.get('selection') if isinstance(requested.get('selection'), dict) else {}
+    marker = data.get('source_scope')
+    if marker not in (None, SOURCE_SCOPE_CLEARED):
+        raise SourceScopeError('The source scope value is invalid.')
+    stated = (
+        data.get('document_source_selection') is not None
+        or data.get('public_workspace_selection') not in (None, '')
+        or bool(_string_list(data.get('selected_document_ids')) or _text(data.get('selected_document_id')))
+        or bool(_string_list(data.get('tags')))
+    )
+    if marker == SOURCE_SCOPE_CLEARED:
+        if stated:
+            raise SourceScopeError('Sources cannot be cleared and selected in one request.')
+        return 'cleared'
+    return 'stated' if stated else 'none'
+
+
+def _reference_source(reference):
+    """A context reference as a document source, or None for a chat attachment."""
+    scope = reference.get('scope') if isinstance(reference.get('scope'), dict) else {}
+    if scope.get('kind') not in ('personal', 'group', 'public') or not reference.get('id'):
+        return None
+    owner = {'kind': 'personal'} if scope['kind'] == 'personal' else {'kind': scope['kind'], 'id': scope.get('id')}
+    if scope['kind'] != 'personal' and not owner['id']:
+        return None
+    if reference.get('kind') == 'document':
+        return {'kind': 'document', 'id': reference['id'], 'scope': owner}
+    if reference.get('kind') == 'tag':
+        return {'kind': 'tag', 'tag': reference['id'], 'scope': owner}
+    if reference.get('kind') == 'scope':
+        return {'kind': 'workspace', 'scope': owner}
+    return None
+
+
+def source_scope_request(seeds):
+    """The request fields that read this turn's sources again, or None when it names none.
+
+    A selection is kept as the document-source selection the page sends; sources a form
+    answer added join it. Public search is kept as its selection. Sources named only by
+    bare ids, which the V2 page never sends, cannot be replayed and are not recorded.
+    """
+    seeds = seeds or {}
+    selection = seeds.get('document_source_selection')
+    if selection is None and seeds.get('public_workspace_selection') not in (None, ''):
+        return {'public_workspace_selection': deepcopy(seeds['public_workspace_selection'])}
+    if isinstance(selection, dict) and selection.get('mode') == 'all':
+        return {'document_source_selection': {'version': 1, 'mode': 'all', 'sources': []}}
+    sources = deepcopy((selection or {}).get('sources') or []) if isinstance(selection, dict) else []
+    for reference in seeds.get('elicitation_references') or []:
+        source = _reference_source(reference) if isinstance(reference, dict) else None
+        if source is not None and source not in sources:
+            sources.append(source)
+    if not sources:
+        return None
+    return {'document_source_selection': {'version': 1, 'mode': 'selected', 'sources': sources}}
+
+
+def source_scope_record(state, *, origin=None, request=None, continued_from=None):
+    """The record saved on a turn's question."""
+    record = {'version': SOURCE_SCOPE_VERSION, 'state': state}
+    if state == 'stated':
+        record['origin'] = origin or 'request'
+        record['request'] = deepcopy(request)
+    elif state == 'none' and continued_from:
+        record['origin'] = 'continued'
+        record['continued_from'] = continued_from
+    return record
+
+
+def message_source_scope(message):
+    """A saved question's scope record, or None when it holds none.
+
+    A classic chat message has no record but saves the selection it sent, which states it.
+    """
+    metadata = message.get('metadata') if isinstance(message.get('metadata'), dict) else {}
+    search = metadata.get('workspace_search') if isinstance(metadata.get('workspace_search'), dict) else {}
+    record = search.get('source_scope')
+    if isinstance(record, dict) and record.get('version') == SOURCE_SCOPE_VERSION and record.get('state') in (
+        'stated', 'cleared', 'none',
+    ):
+        return record
+    if search.get('document_source_selection') is not None and not metadata.get('orchestration_turn_id'):
+        return source_scope_record(
+            'stated', request={'document_source_selection': search['document_source_selection']},
+        )
+    return None
+
+
+def latest_stated_scope(messages):
+    """The latest question that stated sources, as ``(message_id, request)``, or None.
+
+    ``messages`` are the conversation's visible questions, newest first. A question that
+    stated nothing is passed over; a cleared one, or one from before records, ends the search.
+    """
+    for message in messages or ():
+        record = message_source_scope(message)
+        if record is not None and record['state'] == 'none':
+            continue
+        if record is not None and record['state'] == 'stated' and record.get('request'):
+            return message['id'], deepcopy(record['request'])
+        return None
+    return None
+
+
+def effective_source_scopes(messages):
+    """For each visible question, the request fields of the sources it read, or None."""
+    records = {message['id']: message_source_scope(message) for message in messages or ()}
+    effective = {}
+    for message_id, record in records.items():
+        if record is None or record['state'] == 'cleared':
+            effective[message_id] = None
+        elif record['state'] == 'stated':
+            effective[message_id] = record.get('request')
+        else:
+            target = records.get(record.get('continued_from'))
+            effective[message_id] = (
+                target.get('request') if target and target['state'] == 'stated' else None
+            )
+    return effective
+
+
+def _scope_counts(request):
+    request = request or {}
+    selection = request.get('document_source_selection')
+    if isinstance(selection, dict):
+        sources = selection.get('sources') or []
+        return {
+            'selection': selection.get('mode'),
+            'source_count': len(sources),
+            'document_count': sum(source.get('kind') == 'document' for source in sources),
+        }
+    if request.get('public_workspace_selection') not in (None, ''):
+        return {'selection': 'public', 'source_count': 0, 'document_count': 0}
+    return {'selection': None, 'source_count': 0, 'document_count': 0}
+
+
+def source_scope_summary(record, request=None, *, message_id=None):
+    """What the planner and resolver are told about one turn's scope: never its ids.
+
+    ``scope_message_id`` names the question whose statement the turn read.
+    """
+    record = record or {}
+    state = record.get('state')
+    scope_message = (
+        message_id if state == 'stated'
+        else record.get('continued_from') if state == 'none' and request else None
+    )
     return {
-        'document_ids': _unordered(requested.get('document_ids')),
-        'selection': {
-            key: _unordered(value) if isinstance(value, list) else value for key, value in selection.items()
-        },
-        'references': _unordered(requested.get('references')),
-        'attachments': _unordered(requested.get('attachments')),
-        'planning_revisions': sorted((requested.get('planning_revisions') or {}).items()),
+        'state': state,
+        'origin': record.get('origin') if state == 'stated' or scope_message else None,
+        'scope_message_id': scope_message,
+        **_scope_counts(request),
     }
 
 
-def exact_requested_source_matches(resolution, ledger):
-    """The one server-ledger set referenced by exact historical message identities."""
+def _canonical_scope(request):
+    request = deepcopy(request or {})
+    selection = request.get('document_source_selection')
+    if isinstance(selection, dict):
+        selection['sources'] = sorted(
+            selection.get('sources') or [], key=lambda item: json.dumps(item, sort_keys=True),
+        )
+    return json.dumps(request, sort_keys=True)
+
+
+def referenced_source_scopes(resolution, ledger):
+    """Earlier runs the resolution names whose scope named documents."""
     message_ids = set(resolution.get('message_ids') or [])
     return [
         entry for entry in (ledger or {}).get('runs') or []
         if message_ids.intersection(entry.get('source_message_ids') or [])
-        and (entry.get('requested_sources') or {}).get('source_count')
+        and ((entry.get('source_scope') or {}).get('document_count') or 0) > 0
     ]
 
 
-def _log_source_continuation_conflict(
-    matches, parts, distinct_sets, *, conversation_id=None, turn_id=None,
+def _scope_candidates(requests, user_id, conversation_id, settings):
+    references = []
+    for request in requests:
+        for source in ((request or {}).get('document_source_selection') or {}).get('sources') or []:
+            if source.get('kind') != 'document':
+                continue
+            scope = source['scope']
+            reference = {
+                'kind': 'document', 'id': source['id'],
+                'scope': {'kind': scope['kind'], 'id': scope.get('id')},
+            }
+            if reference not in references:
+                references.append(reference)
+    if not references or len(references) > ELICITATION_REFERENCE_LIMIT:
+        return []
+    return resolve_elicitation_references(references, user_id, conversation_id, settings=settings)
+
+
+def check_referenced_source_scopes(
+    resolution, ledger, effective, *, state, current, user_id, conversation_id,
+    settings=None, turn_id=None, required=False,
 ):
-    """Say how competing source selections differ, never which documents they name."""
-    requested = [entry['requested_sources'] for entry in matches]
-    sets = [set(_string_list(item.get('document_ids'))) for item in requested]
+    """Raise the source question when a follow-up names turns that read other sources.
+
+    ``effective`` maps each visible question to the sources it read (``effective_source_scopes``);
+    ``state`` and ``current`` are this turn's scope state and the sources it reads. A turn that
+    stated its own sources is never questioned. The question is asked only when the named turns
+    read different sources from each other, or from this turn (after the person cleared them);
+    its candidates are the documents those turns read. ``required`` is set when the planner
+    itself asked for sources the named turns had; otherwise only a resolution that needs the
+    original sources is checked.
+    """
+    if state == 'stated':
+        return
+    if not required and (
+        resolution.get('relationship') not in ('follow_up', 'clarification')
+        or resolution.get('source_requirement') != 'historical_originals'
+    ):
+        return
+    named = set(resolution.get('message_ids') or [])
+    for entry in (ledger or {}).get('runs') or []:
+        message_ids = entry.get('source_message_ids') or []
+        if message_ids and named.intersection(message_ids):
+            named.add(message_ids[0])
+    requests = {}
+    for message_id in named:
+        request = (effective or {}).get(message_id)
+        if request:
+            requests.setdefault(_canonical_scope(request), request)
+    if not requests or (len(requests) == 1 and current and _canonical_scope(current) in requests):
+        return
+    code = SOURCE_SCOPE_AMBIGUOUS if len(requests) > 1 else SOURCE_SCOPE_CHANGED
     log_event(
-        '[ORCHESTRATION_CONTEXT] A follow-up matches more than one previous source selection.',
+        '[ORCHESTRATION_CONTEXT] A follow-up names turns that read other sources.',
         level=logging.WARNING, extra={
             **workflow_log_context(conversation_id=conversation_id, turn_id=turn_id),
-            'reason': 'source_continuation_ambiguous',
-            'match_count': len(matches), 'distinct_set_count': distinct_sets,
-            'shared_document_count': len(set.intersection(*sets)),
-            'smallest_set_size': min(len(item) for item in sets), 'largest_set_size': max(len(item) for item in sets),
-            **{
-                f'{name}_differ': len({json.dumps(part[name], sort_keys=True) for part in parts}) > 1
-                for name in ('document_ids', 'selection', 'references', 'attachments')
-            },
+            'reason': code, 'distinct_scope_count': len(requests), 'scope_state': state,
+            'current_scope_present': bool(current), 'planner_requested': required,
         },
     )
-
-
-def continue_requested_sources(
-    seeds, resolution, ledger, *, user_id, conversation_id, settings=None, turn_id=None,
-):
-    """Restore one clearly referenced source set, never historical access or arbitrary context.
-
-    The ledger owner must already have checked conversation ownership and source-message
-    visibility. Returned document IDs still require the normal current manifest resolution.
-    """
-    resolved = deepcopy(seeds or {})
-    source_required = (
-        resolution.get('requires_retrieval') is not False
-        or resolution.get('source_requirement') == 'historical_originals'
+    raise CatalogResolutionError(
+        'This follow-up refers to more than one earlier source selection. '
+        'Select the documents to use before continuing.'
+        if code == SOURCE_SCOPE_AMBIGUOUS else
+        'This follow-up refers to earlier sources that are no longer selected. '
+        'Select the documents to use before continuing.',
+        code=code,
+        continuation_candidates=_scope_candidates(
+            list(requests.values()), user_id, conversation_id, settings,
+        ),
     )
-    if (
-        resolution.get('relationship') not in ('follow_up', 'clarification')
-        or not source_required
-        or any(resolved.get(key) for key in (
-            'document_ids', 'tags', 'document_source_selection', 'conversation_references',
-            'image_references', 'image_generation',
-        ))
-    ):
-        return resolved
-    message_ids = set(resolution.get('message_ids') or [])
-    matches = exact_requested_source_matches(resolution, ledger)
-    if not matches:
-        return resolved
-    if any((entry.get('requested_sources') or {}).get('truncated') for entry in matches):
-        raise CatalogResolutionError(
-            'The referenced source set exceeds the available continuation context. '
-            'Select the complete intended set again; no sources were silently omitted.',
-            code='source_continuation_limited',
-        )
-    parts = [_source_set_parts(entry['requested_sources']) for entry in matches]
-    source_sets = {json.dumps(part, sort_keys=True) for part in parts}
-    if len(source_sets) != 1:
-        _log_source_continuation_conflict(
-            matches, parts, len(source_sets),
-            conversation_id=conversation_id, turn_id=turn_id,
-        )
-        candidates = []
-        seen = set()
-        for match in matches:
-            references = resolve_elicitation_references(
-                (match.get('requested_sources') or {}).get('references') or [],
-                user_id, conversation_id, settings=settings,
-            )
-            for reference in references:
-                key = (
-                    reference['kind'], reference['id'],
-                    reference['scope']['kind'], reference['scope']['id'],
-                )
-                if key not in seen:
-                    candidates.append(reference)
-                    seen.add(key)
-        raise CatalogResolutionError(
-            'More than one previous source selection matches this follow-up. '
-            'Select the intended documents before continuing.',
-            code='source_continuation_ambiguous',
-            continuation_candidates=candidates,
-        )
-    previous = matches[-1]
-    requested = previous['requested_sources']
-    selection = requested.get('selection') or {}
-    if (
-        resolved.get('doc_scope') not in (None, '', 'all', selection.get('doc_scope'))
-        or any(
-            resolved.get(key) and set(resolved[key]) != set(selection.get(key) or [])
-            for key in ('active_group_ids', 'active_public_workspace_ids')
-        )
-    ):
-        return resolved
-    references = resolve_elicitation_references(
-        requested.get('references') or [], user_id, conversation_id, settings=settings,
-    )
-    attachments = []
-    for attachment in requested.get('attachments') or []:
-        message = validate_conversation_attachment(attachment['message_id'], user_id, conversation_id)
-        if (_workspace_document_id(message) or message['id']) != attachment['document_id']:
-            raise CatalogResolutionError(
-                'A referenced attachment changed. Review your document selection.',
-                code='selected_source_unavailable',
-            )
-        attachments.append({
-            **attachment, 'file_name': _message_file_name(message),
-            'media_kind': 'image' if message.get('role') == 'image' else 'file',
-            'availability': 'available',
-        })
-    resolved['document_ids'] = list(requested['document_ids'])
-    for key in ('doc_scope', 'document_filter_mode', 'tags', 'active_group_ids', 'active_public_workspace_ids'):
-        if key in selection:
-            resolved[key] = deepcopy(selection[key])
-    resolved['document_labels'] = {item['id']: item.get('label', '') for item in references}
-    resolved['elicitation_references'] = [
-        *(resolved.get('elicitation_references') or []), *references,
+
+
+_CODE_TEXT = re.compile(r'[a-z][a-z0-9_]{0,79}')
+_OUTCOME_MAX_DELIVERABLES = 8
+_OUTCOME_MAX_GAP_KINDS = 6
+# How an earlier turn ended, from its last attempt's run record (from 1.0.200).
+TURN_OUTCOME_ENDED = (
+    'completed', 'delivered_with_note', 'failed', 'waiting', 'cancelled', 'not_run', 'running',
+)
+
+
+def _code(value):
+    """A closed code from a saved record, or None: never free text."""
+    return value if isinstance(value, str) and _CODE_TEXT.fullmatch(value) else None
+
+
+def _answer_report(run):
+    """The answer step's saved check: the last step row on the run that holds one."""
+    reports = [
+        row['task_completeness'] for row in run.get('execution_steps') or ()
+        if isinstance(row, dict) and isinstance(row.get('task_completeness'), dict)
     ]
-    inventory = {item['document_id']: item for item in resolved.get('conversation_attachments') or []}
-    inventory.update({item['document_id']: item for item in attachments})
-    resolved['conversation_attachments'] = list(inventory.values())
-    resolved['resolved_attachment_ids'] = [item['document_id'] for item in attachments]
-    if requested.get('planning_revisions'):
-        resolved['planning_source_revisions'] = {
-            **(resolved.get('planning_source_revisions') or {}),
-            **deepcopy(requested['planning_revisions']),
+    return reports[-1] if reports else None
+
+
+def _composes_answer(run):
+    plan = run.get('plan') if isinstance(run.get('plan'), dict) else {}
+    return bool(run.get('final_response')) or any(
+        isinstance(step, dict) and step.get('enabled', True) and step.get('capability_id') == 'compose'
+        for step in plan.get('steps') or ()
+    )
+
+
+def _outcome_answer(run):
+    report = _answer_report(run)
+    check = (
+        'unavailable' if report is None or not isinstance(report.get('status'), str)
+        else 'complete' if report['status'] == 'complete' else 'incomplete'
+    )
+    answer = {
+        'result': run.get('status') == 'completed' and bool(run.get('final_response')),
+        'check': check,
+        'delivered_with_gaps': bool((report or {}).get('delivered_with_gaps')),
+    }
+    decision = (report or {}).get('gap_decision') if isinstance((report or {}).get('gap_decision'), dict) else None
+    if decision:
+        kinds = []
+        for requirement in (report or {}).get('requirements') or ():
+            for kind in (requirement or {}).get('gap_kinds') or () if isinstance(requirement, dict) else ():
+                if _code(kind) and kind not in kinds:
+                    kinds.append(kind)
+        answer['gap'] = {
+            'decision': _code(decision.get('outcome')),
+            'reason': _code(decision.get('reason')),
+            'kinds': kinds[:_OUTCOME_MAX_GAP_KINDS],
         }
-    resolved['continued_source_run_id'] = previous.get('run_id')
-    return resolved
+    return answer
+
+
+def _outcome_deliverables(run):
+    deliverables = []
+    for output in run.get('outputs') or ():
+        if isinstance(output, dict):
+            deliverables.append({
+                'kind': 'file',
+                'format': _code(output.get('output_format')),
+                'state': _code(output.get('state')),
+                **({'error_code': _code(output['error_code'])} if _code(output.get('error_code')) else {}),
+            })
+    for state in run.get('deliverable_states') or ():
+        if isinstance(state, dict):
+            deliverables.append({'kind': 'visual', 'state': _code(state.get('state'))})
+    return deliverables[:_OUTCOME_MAX_DELIVERABLES]
+
+
+def _outcome_sources(run):
+    plan = run.get('plan') if isinstance(run.get('plan'), dict) else {}
+    coverage = plan.get('source_coverage') if isinstance(plan.get('source_coverage'), dict) else None
+    if coverage and type(coverage.get('selected_count')) is int:
+        unused = [row for row in coverage.get('unused') or () if isinstance(row, dict)]
+        return {'selected': coverage['selected_count'], 'read': max(0, coverage['selected_count'] - len(unused))}
+    seeds = run.get('seeds') if isinstance(run.get('seeds'), dict) else {}
+    selected = len(_string_list(seeds.get('document_ids')))
+    # A plan with no coverage record read every selected source.
+    return {'selected': selected, 'read': selected} if selected else None
+
+
+def _outcome_failure(run):
+    failure = run.get('failure') if isinstance(run.get('failure'), dict) else {}
+    return {
+        'stage': 'execution',
+        'code': _code(failure.get('code')),
+        'capability': _code(failure.get('capability_id')),
+        **({'repeats_on_retry': failure['repeats_on_retry']}
+           if type(failure.get('repeats_on_retry')) is bool else {}),
+        **({'execution_code': _code(failure['execution_code'])} if _code(failure.get('execution_code')) else {}),
+    }
+
+
+def turn_outcome(attempts):
+    """How one earlier turn ended, as typed facts for the planner (from 1.0.200).
+
+    ``attempts`` are the turn's run records, oldest first; the last one says how it ended.
+    Codes, counts and booleans only: no message text, file names or document ids. A member is
+    present only when its record exists.
+    """
+    attempts = [run for run in attempts or () if isinstance(run, dict)]
+    if not attempts:
+        return None
+    last = attempts[-1]
+    status = last.get('status')
+    outcome = {'attempts': len(attempts)}
+    answer = _outcome_answer(last) if _composes_answer(last) else None
+    deliverables = _outcome_deliverables(last)
+    if status == 'failed':
+        ended = 'failed'
+    elif status in ('waiting', 'cancelled', 'running'):
+        ended = status
+    elif status == 'completed':
+        noted = (
+            (answer is not None and (answer['delivered_with_gaps'] or answer['check'] == 'incomplete'))
+            or any(item.get('state') not in ('completed', 'delivered') for item in deliverables)
+        )
+        ended = 'delivered_with_note' if noted else 'completed'
+    else:
+        ended = 'not_run'
+    outcome['ended'] = ended
+    if answer is not None:
+        outcome['answer'] = answer
+    if deliverables:
+        outcome['deliverables'] = deliverables
+    sources = _outcome_sources(last)
+    if sources:
+        outcome['sources'] = sources
+    if ended == 'failed':
+        outcome['failure'] = _outcome_failure(last)
+    return outcome
+
+
+def planning_failure_outcome(question):
+    """A turn whose plan was refused has no run: its question holds the typed failure."""
+    metadata = question.get('metadata') if isinstance(question, dict) else None
+    state = (metadata or {}).get('_orchestration_planning') if isinstance(metadata, dict) else None
+    if not isinstance(state, dict) or state.get('status') != 'failed':
+        return None
+    return {
+        'attempts': 1, 'ended': 'failed',
+        'failure': {
+            'stage': 'planning', 'code': _code(state.get('error_code')), 'rule': _code(state.get('error_rule')),
+        },
+    }
 
 
 def _compact_run_entry(entry):
-    """Reduce a ledger entry to one line, for when the ledger is over budget."""
+    """Reduce a ledger entry to one line, for when the ledger is over budget.
+
+    Compaction drops detail, never a fact a rule or a binding depends on: how the turn
+    ended, how many attempts it took and whether its answer is kept (from 1.0.200).
+    """
+    outcome = entry.get('outcome') if isinstance(entry.get('outcome'), dict) else None
     return {
         'run_id': entry.get('run_id'),
         'turn_index': entry.get('turn_index'),
         'intent_summary': _text(entry.get('intent_summary'), 120),
         'status': entry.get('status'),
         'source_message_ids': entry.get('source_message_ids') or [],
-        'requested_sources': {
-            'source_count': (entry.get('requested_sources') or {}).get('source_count', 0),
-            'truncated': True,
-        },
+        'source_scope': entry.get('source_scope'),
+        **({'outcome': {
+            'ended': outcome.get('ended'), 'attempts': outcome.get('attempts'),
+            **({'answer': {'result': (outcome.get('answer') or {}).get('result') is True}}
+               if isinstance(outcome.get('answer'), dict) else {}),
+        }} if outcome else {}),
     }
 
 
-def build_run_ledger(runs, settings=None, answered_questions=None):
+def _turns(runs):
+    """Run records grouped by turn, oldest turn first; a run with no turn is its own turn."""
+    turns = {}
+    for run in runs:
+        key = run.get('turn_id') or run.get('id') or run.get('run_id') or id(run)
+        turns.setdefault(key, []).append(run)
+    for attempts in turns.values():
+        attempts.sort(key=lambda run: (
+            run.get('attempt_index') if type(run.get('attempt_index')) is int else 0,
+            str(run.get('created_at') or ''),
+        ))
+    return list(turns.values())
+
+
+def build_run_ledger(runs, settings=None, answered_questions=None, source_scopes=None, planning_questions=None):
     """Summarise a conversation's earlier orchestration runs for the planner.
+
+    ``source_scopes`` maps a run's question to its ``source_scope_summary``: which sources the
+    turn read, named by reference. A run whose question has none gets None.
+
+    Each entry is one turn, written from its last attempt, with ``outcome``: how the turn
+    ended, as typed facts (``turn_outcome``). ``planning_questions`` are the conversation's
+    visible questions with their saved metadata: a turn whose plan was refused has no run,
+    and its question's typed planning failure is its entry (from 1.0.200).
 
     ``runs`` are records from ``functions_orchestration_runs.list_conversation_runs``,
     newest last. Trimming happens oldest-first and in two passes -- drop the oldest runs
@@ -2066,11 +2353,26 @@ def build_run_ledger(runs, settings=None, answered_questions=None):
     # Zero runs is a real configuration: it makes every turn plan from scratch.
     if max_runs == 0:
         return {'runs': [], 'answered_questions': [], 'truncated': bool(ordered)}
-    truncated = len(ordered) > max_runs
-    ordered = ordered[-max_runs:]
+    # One entry per turn, from its last attempt (from 1.0.200): a turn that took four attempts
+    # no longer reads as three failures and a success, or takes four of the entries.
+    turns = _turns(ordered)
+    run_questions = {run.get('user_message_id') for run in ordered}
+    for question in planning_questions or ():
+        outcome = planning_failure_outcome(question)
+        if outcome and question.get('id') and question['id'] not in run_questions:
+            turns.append([{
+                'user_message_id': question['id'], 'status': 'failed', 'planning_outcome': outcome,
+                'created_at': question.get('timestamp'),
+            }])
+    turns.sort(key=lambda attempts: (
+        min(str(run.get('created_at') or run.get('started_at') or '') for run in attempts),
+    ))
+    truncated = len(turns) > max_runs
+    turns = turns[-max_runs:]
 
     entries = []
-    for run in ordered:
+    for attempts in turns:
+        run = attempts[-1]
         summary = run.get('plan_summary') if isinstance(run.get('plan_summary'), dict) else {}
         entries.append({
             'run_id': run.get('id') or run.get('run_id'),
@@ -2083,7 +2385,7 @@ def build_run_ledger(runs, settings=None, answered_questions=None):
             'source_message_ids': _string_list([
                 run.get('user_message_id'), run.get('assistant_message_id'),
             ]),
-            'requested_sources': _requested_source_context(run),
+            'source_scope': deepcopy((source_scopes or {}).get(run.get('user_message_id'))),
             'capabilities_used': _string_list(
                 summary.get('capabilities_used') or run.get('capabilities_used'), limit=8
             ),
@@ -2103,7 +2405,7 @@ def build_run_ledger(runs, settings=None, answered_questions=None):
                 for item in (run.get('artifacts') or ())[:LEDGER_MAX_DOCUMENTS_PER_RUN]
                 if isinstance(item, dict)
             ],
-            'unresolved': _string_list(run.get('unresolved'), limit=4),
+            'outcome': run.get('planning_outcome') or turn_outcome(attempts),
         })
 
     answered = []
@@ -2129,13 +2431,6 @@ def build_run_ledger(runs, settings=None, answered_questions=None):
     # Still over budget: drop the oldest outright rather than return something unbounded.
     while _byte_length(ledger) > max_bytes and len(entries) > 1:
         entries.pop(0)
-        ledger['truncated'] = True
-
-    if _byte_length(ledger) > max_bytes and entries:
-        requested = entries[-1]['requested_sources']
-        entries[-1]['requested_sources'] = {
-            'source_count': requested.get('source_count', 0), 'truncated': True,
-        }
         ledger['truncated'] = True
 
     return ledger
@@ -2744,6 +3039,7 @@ def build_planner_context(
             document_transform_candidates if document_transform_candidates is not None
             else seeds.get('document_transform_references') or []
         ),
+        'source_scope': deepcopy(seeds.get('source_scope') or source_scope_summary({'state': 'none'})),
         'user_selected': {
             'documents': seeds.get('document_ids') or [],
             'conversation_references': deepcopy(seeds.get('conversation_references') or []),

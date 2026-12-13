@@ -56,11 +56,14 @@ GATHERED_WRITE_POLICY = (
     'you would from the inputs. The citations of a statement are citation values of its input: '
     'copy them as you would copy the input\'s own.'
 )
+# An unsupported finding may name ``unlinked`` web pages (from 1.0.96; functions_claim_check).
 ANSWER_AGAIN_POLICY = (
     'previous_answer is an earlier answer to this request, and findings lists what a check found in '
     'it. Each finding has a kind. missing: no part of the answer addresses requested_item, which the '
     'request asks for in the words of asked. unsupported: no input was found to hold sentence, a '
-    'statement of the answer, found at where when where is given. contradicted: an input states '
+    'statement of the answer, found at where when where is given; unlinked, when given, names inputs '
+    'from the public web that state it of something other than what sentence names, and no input '
+    'states that the two are the same. contradicted: an input states '
     'otherwise than sentence; source_wording is that input\'s own words and pieces names it. '
     'does_not_follow: the conclusion sentence does not follow from the statements in rests_on, for '
     'the reason in why. emptied: the last rewrite left the structure it names without content; rule '

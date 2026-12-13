@@ -151,7 +151,8 @@ def test_a_reader_may_not_create_update_or_delete(environment):
 
     assert environment.client.post(LIST_PATH, json={"name": "n", "content": "c"}).status_code == 403
     assert environment.client.patch(item_path("p1"), json={"name": "n", "expected_etag": etag}).status_code == 403
-    assert environment.client.delete(item_path("p1"), json={"expected_etag": etag}).status_code == 403
+    delete_response = environment.client.delete(item_path("p1"), json={"expected_etag": etag})
+    assert delete_response.status_code == 403
 
 
 @pytest.mark.parametrize("role", MANAGER_ROLES)

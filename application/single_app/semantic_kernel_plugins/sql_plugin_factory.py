@@ -4,7 +4,7 @@ SQL Plugin Factory and Utilities
 Helper functions for creating and registering SQL plugins with Semantic Kernel
 """
 
-from typing import Dict, Any, List, Optional, Union
+from typing import Dict, Any, List, Optional
 import os
 import json
 from .sql_schema_plugin import SQLSchemaPlugin

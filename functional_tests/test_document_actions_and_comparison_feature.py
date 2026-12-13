@@ -21,7 +21,6 @@ def read_text(relative_path):
 
 
 def test_document_actions_and_comparison_wiring():
-    config_content = read_text("application/single_app/config.py")
     document_actions_content = read_text("application/single_app/functions_document_actions.py")
     comparison_service_content = read_text("application/single_app/functions_document_comparison.py")
     documents_route_content = read_text("application/single_app/route_backend_documents.py")

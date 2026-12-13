@@ -88,7 +88,6 @@ def test_chat_renderer_wires_inline_image_galleries():
     messages_js = read_text("application/single_app/static/js/chat/chat-messages.js")
     images_js = read_text("application/single_app/static/js/chat/chat-inline-images.js")
     chats_css = read_text("application/single_app/static/css/chats.css")
-    config_py = read_text("application/single_app/config.py")
 
     assert_app_version_at_least("0.241.066")
     assert "import { renderInlineImageGalleries } from './chat-inline-images.js';" in messages_js

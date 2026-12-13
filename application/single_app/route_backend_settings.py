@@ -1,6 +1,21 @@
 # route_backend_settings.py
 
+import base64
+from azure.core.credentials import AzureKeyCredential
+from azure.ai.contentsafety import ContentSafetyClient
+from azure.ai.documentintelligence import DocumentIntelligenceClient
+import json
+import os
 from config import *
+from azure.ai.contentsafety.models import AnalyzeTextOptions
+from azure.core.exceptions import ResourceNotFoundError
+from azure.identity import get_bearer_token_provider
+from azure.search.documents.indexes import SearchIndexClient
+from azure.search.documents.indexes.models import SearchField
+from datetime import datetime, timezone
+from flask import current_app, jsonify, request, session
+from openai import AzureOpenAI
+from werkzeug.utils import secure_filename
 from blob_container_readiness import BlobContainerUnavailableError, create_missing_blob_container
 from functions_documents import *
 from functions_authentication import *
@@ -928,7 +943,7 @@ def register_route_backend_settings(bp):
             
             # Check if index already exists
             try:
-                existing_index = client.get_index(index_definition['name'])
+                client.get_index(index_definition['name'])
                 return jsonify({
                     'error': f'Index "{index_definition["name"]}" already exists',
                     'indexExists': True
@@ -1910,6 +1925,7 @@ def _test_gpt_connection(payload):
     except Exception as e:
         print(str(e))
         return jsonify({'error': f'Error generating model response: {str(e)}'}), 500
+    return None
 
 
 def _test_redis_connection(payload):
@@ -2123,6 +2139,7 @@ def _test_safety_connection(payload):
             return jsonify({'message': 'Safety connection successful'}), 200
     except Exception as e:
         return jsonify({'error': f'Safety connection error: {str(e)}'}), 500
+    return None
 
 
 def _test_web_search_connection(payload):

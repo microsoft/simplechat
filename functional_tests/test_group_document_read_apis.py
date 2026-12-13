@@ -1,7 +1,8 @@
 # test_group_document_read_apis.py
 """
 Functional tests for explicitly scoped group document browsing.
-Version: 0.261.407
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.128
 
 The real group read module, route registrar, group membership helpers, document
@@ -10,6 +11,11 @@ app. Existing functions_documents definitions execute unchanged without its
 unrelated ingestion imports. Cosmos, authentication configuration, and telemetry
 are local test seams; network access and source writes are prohibited.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 from collections import Counter

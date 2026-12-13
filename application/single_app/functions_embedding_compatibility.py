@@ -203,7 +203,7 @@ def inspect_empty_embedding_stores(settings, profile, *, index_client=None, fact
                     "embedding_rebuild_required",
                 )
         except ResourceNotFoundError:
-            pass
+            pass  # The fact-memory index does not exist yet, so nothing needs rebuilding.
         return index_metadata
     except AzureError as exc:
         log_event("[EMBEDDING] Compatibility inspection failed", extra={"error_type": type(exc).__name__})
@@ -336,7 +336,7 @@ def record_embedding_index_schema(index, settings, *, expected_etag=None):
     """Persist admin-observed schema metadata; inference keeps its data-plane-only roles."""
     expected = _optional_profile(settings)
     if expected is None:
-        return
+        return None
     _check_index_dimensions(index, expected.dimensions)
     def record_observation(current):
         actual = active_embedding_profile(current)

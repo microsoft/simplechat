@@ -633,7 +633,6 @@ def test_version_bumped_for_grouped_chat_selector_change():
     print('🔍 Testing config version bump...')
 
     try:
-        config_content = read_file(CONFIG_FILE)
         assert_app_version_at_least("0.242.017")
 
         print('✅ Config version bump passed')

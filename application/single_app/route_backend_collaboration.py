@@ -14,7 +14,9 @@ from azure.core import MatchConditions
 from azure.cosmos.exceptions import CosmosAccessConditionFailedError
 from flask import Response, current_app, jsonify, redirect, request, session, stream_with_context
 
+import logging
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from collaboration_models import (
     COLLABORATION_KIND, MEMBERSHIP_STATUS_PENDING, MESSAGE_KIND_AI_REQUEST,
     add_seconds_to_iso, build_collaboration_message_doc_from_legacy,
@@ -422,7 +424,7 @@ class CollaborationAiActivity:
             )
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Could not publish {event_type} for {self.conversation_id}: {exc}',
+                "[COLLABORATION] Could not publish event", extra={"event_type": event_type, "conversation_id": self.conversation_id, "error": str(exc)},
                 level=logging.WARNING,
             )
 
@@ -1375,7 +1377,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to load conversation {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to load conversation", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1426,7 +1428,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403 if isinstance(exc, PermissionError) else 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to respond to invite for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to respond to invite", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1488,7 +1490,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to invite members for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to invite members", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1571,7 +1573,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to convert personal conversation {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to convert personal conversation", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1657,7 +1659,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to convert group conversation {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to convert group conversation", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1703,7 +1705,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to remove member for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to remove member", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1756,7 +1758,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to update member role for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to update member role", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1805,7 +1807,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to update title for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to update title", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1830,7 +1832,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to toggle pin for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to toggle pin", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1855,7 +1857,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to toggle hide for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to toggle hide", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1937,7 +1939,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to complete delete action for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to complete delete action", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1982,7 +1984,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to load messages for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to load messages", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2025,13 +2027,13 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
             log_event(
-                f'[COLLABORATION] Permission denied while listing generated documents for {conversation_id}: {exc}',
+                "[COLLABORATION] Permission denied while listing generated documents", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.WARNING,
             )
             return jsonify({'error': 'You do not have access to this conversation'}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to list generated documents for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to list generated documents", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2086,13 +2088,13 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': 'Collaborative conversation not found'}), 404
         except PermissionError as exc:
             log_event(
-                f'[COLLABORATION] Permission denied while downloading a generated document for {conversation_id}: {exc}',
+                "[COLLABORATION] Permission denied while downloading a generated document", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.WARNING,
             )
             return jsonify({'error': 'You do not have permission to download this document'}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to download generated document for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to download generated document", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2175,7 +2177,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_MASKING] Failed to update mask state for {message_id}: {exc}',
+                "[COLLABORATION_MASKING] Failed to update mask state", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2251,7 +2253,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_BLOCK_REVISION] Failed to store a revision for {message_id}: {exc}',
+                "[COLLABORATION_BLOCK_REVISION] Failed to store a revision", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2308,7 +2310,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_BLOCK_REVISION] Failed to restore a revision for {message_id}: {exc}',
+                "[COLLABORATION_BLOCK_REVISION] Failed to restore a revision", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2474,7 +2476,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_BLOCK_REVISION] Assist raised for {message_id}: {exc}',
+                "[COLLABORATION_BLOCK_REVISION] Assist raised", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2610,7 +2612,7 @@ def register_route_backend_collaboration(bp):
                         source_doc, 'assistant', result['prompt'], submission_id=submission_id
                     )
                 except ImageRevisionError:
-                    pass
+                    pass  # A revision without a stored prompt adds no chat turns.
 
             revisions = _save_collaboration_image_revisions(
                 conversation_id,
@@ -2639,7 +2641,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_IMAGE_REVISION] Failed to store a version for {message_id}: {exc}',
+                "[COLLABORATION_IMAGE_REVISION] Failed to store a version", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2700,7 +2702,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_IMAGE_REVISION] Failed to restore a version for {message_id}: {exc}',
+                "[COLLABORATION_IMAGE_REVISION] Failed to restore a version", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2797,7 +2799,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION_VISUAL_STYLE] Failed to update block style for {message_id}: {exc}',
+                "[COLLABORATION_VISUAL_STYLE] Failed to update block style", extra={"message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2883,7 +2885,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 400
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to load image {message_id} for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to load image", extra={"conversation_id": conversation_id, "message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -2952,7 +2954,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to post message for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to post message", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3282,7 +3284,7 @@ def register_route_backend_collaboration(bp):
                                     }
                                     cosmos_collaboration_messages_container.upsert_item(saved_user_message_doc)
                                 except Exception:
-                                    pass
+                                    pass  # Linking the source message is best effort; the message is already saved.
 
                             try:
                                 source_message_doc = _read_source_message_doc(source_conversation_id, source_message_id)
@@ -3407,7 +3409,7 @@ def register_route_backend_collaboration(bp):
                                 yield transformed_block
                 except Exception as exc:
                     log_event(
-                        f'[COLLABORATION] Failed to stream AI message for {conversation_id}: {exc}',
+                        "[COLLABORATION] Failed to stream AI message", extra={"conversation_id": conversation_id, "error": str(exc)},
                         level=logging.ERROR,
                         exceptionTraceback=True,
                     )
@@ -3428,7 +3430,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to start AI stream for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to start AI stream", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3511,7 +3513,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to cancel AI stream for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to cancel AI stream", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3570,7 +3572,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to delete message {message_id} for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to delete message", extra={"conversation_id": conversation_id, "message_id": message_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3610,7 +3612,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to mark conversation {conversation_id} read: {exc}',
+                "[COLLABORATION] Failed to mark conversation read", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3652,7 +3654,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to publish typing event for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to publish typing event", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -3695,7 +3697,7 @@ def register_route_backend_collaboration(bp):
             return jsonify({'error': str(exc)}), 403
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to attach event stream for {conversation_id}: {exc}',
+                "[COLLABORATION] Failed to attach event stream", extra={"conversation_id": conversation_id, "error": str(exc)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )

@@ -2,7 +2,7 @@
 # test_orchestration_question_planning_status.py
 """
 Functional test for the planning status saved on a person's question.
-Version: 0.261.552
+Version: 1.0.189
 Implemented in: 0.261.552
 
 This test ensures that a question's saved planning status follows the latest attempt of
@@ -13,6 +13,7 @@ which cannot be read never fails the run that ended.
 """
 
 import importlib
+import json
 import os
 import sys
 from copy import copy
@@ -26,7 +27,7 @@ from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
 
-from test_orchestration_compose_output_retry import _store_visual  # noqa: E402
+from test_orchestration_compose_output_retry import TIMELINE, _store_visual  # noqa: E402
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402,F401
 from test_orchestration_deliverables import _claim_retry  # noqa: E402
 
@@ -128,14 +129,16 @@ def test_a_question_that_cannot_be_read_never_fails_the_run_that_ended(harness):
 
 def test_every_attempt_settles_its_question_when_it_ends(harness):
     """A failed attempt, then a retry no planning worker reads: the question follows both."""
-    _store_visual(harness, [f"{PROSE}\n\n{EMPTY}", f"{PROSE}\n\n{EMPTY}"], kind="chart")
+    # An answer that is not the declared JSON, twice, fails the attempt. Until 1.0.189 this test
+    # used a chart with no values, which no longer fails one (the answer is delivered with a note).
+    _store_visual(harness, ["Not JSON.", "Not JSON."], multiple_outputs=True)
     _question_state(harness)
 
     execution = harness.prepare()
     execution.execute()
 
     parent = harness.read()
-    assert parent["status"] == "failed" and parent["failure"]["code"] == "visual_not_delivered"
+    assert parent["status"] == "failed" and parent["failure"]["code"] == "result_invalid"
     assert _saved_state(harness)["status"] == "failed"
 
     authorize = lambda: harness.bootstrap.read_owned_conversation("owner", "conversation-1")
@@ -151,9 +154,9 @@ def test_every_attempt_settles_its_question_when_it_ends(harness):
             record, probe, harness.settings, authorize, source_run_id=record["id"],
         ),
     )
-    # The step that left its chart out runs again, this time with the figures.
+    # The step that failed runs again, this time with the declared outputs.
     assert child["retry_reused_step_ids"] == []
-    harness.replies = [f"The deficits are charted below.\n\n{DRAWN}"]
+    harness.replies = [json.dumps({"answer": TIMELINE, "notes": "Keep existing quantities."})]
     _claim_retry(harness, child).execute()
 
     saved = harness.recovery._owned(child["id"], "owner", "conversation-1", authorize)

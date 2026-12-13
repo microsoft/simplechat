@@ -125,8 +125,8 @@ startxref
             # Clean up temp file
             try:
                 os.unlink(temp_file_path)
-            except Exception as ex:
-                pass
+            except Exception:
+                pass  # Test cleanup is best effort.
                 
     except ImportError as e:
         print(f"⚠️  Could not import required modules: {e}")

@@ -46,7 +46,6 @@ def function_names(parsed):
 
 def test_version_and_dependency_pin():
     """Validate the app version and Azure Files SDK dependency pin."""
-    config_text = read_text("application/single_app/config.py")
     requirements_text = read_text("application/single_app/requirements.txt")
 
     assert_app_version_at_least("0.250.072")

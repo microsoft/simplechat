@@ -57,6 +57,7 @@ from functions_m365_data_lifecycle import (
     strip_m365_runtime_references,
     validate_m365_admin_record_edit,
 )
+from content_screening.contracts import screening_active
 from content_screening.repository import preserve_screening_on_transfer
 from functions_cosmos_throughput import (
     CosmosThroughputError,
@@ -79,7 +80,6 @@ from functions_data_management_backup_state import (
     BACKUP_RESOURCE_STATUS_CANCELED,
     BACKUP_RESOURCE_STATUS_COMPLETED,
     BACKUP_RESOURCE_STATUS_FAILED,
-    BACKUP_RESOURCE_STATUS_SKIPPED,
     build_backup_configuration_fingerprint,
     complete_backup_attempt,
     complete_backup_resource,
@@ -132,7 +132,6 @@ from functions_migration_provenance import (
     is_successful_migration_record,
     merge_blob_migration_metadata,
     migration_record_matches_source,
-    should_skip_migration_record,
 )
 
 
@@ -501,6 +500,25 @@ DATA_MANAGEMENT_COSMOS_ARTIFACTS = [
     {"name": "public_workspace_identities", "container_attr": "cosmos_public_workspace_identities_container", "container_name_attr": "cosmos_public_workspace_identities_container_name", "partition_key_path": "/public_workspace_id", "category": "identities"},
     {"name": "global_workspace_identities", "container_attr": "cosmos_global_workspace_identities_container", "container_name_attr": "cosmos_global_workspace_identities_container_name", "partition_key_path": "/id", "category": "identities"},
 ]
+
+SCREENING_CONTAINER_ATTR = "cosmos_content_screening_container"
+
+
+def _without_withheld_screening(definitions):
+    """Content Screening is withheld: its container is neither created nor read,
+    so backup, restore and migration leave it out while ``screening_active()`` is False."""
+    if screening_active():
+        return list(definitions)
+    return [definition for definition in definitions if definition["container_attr"] != SCREENING_CONTAINER_ATTR]
+
+
+def data_management_cosmos_artifacts():
+    return _without_withheld_screening(DATA_MANAGEMENT_COSMOS_ARTIFACTS)
+
+
+def data_management_migration_cosmos_containers(target_type):
+    return _without_withheld_screening(DATA_MANAGEMENT_MIGRATION_COSMOS_CONTAINERS.get(target_type, []))
+
 
 DATA_MANAGEMENT_COSMOS_EDITOR_EMPTY_QUERY = "SELECT * FROM c"
 DATA_MANAGEMENT_COSMOS_EDITOR_EMPTY_QUERY_LIMIT = 100
@@ -1485,7 +1503,7 @@ def _iter_migration_cosmos_container_definitions(migration_plan):
         selection = (migration_plan or {}).get(target_type) or {}
         if selection.get("mode") == "none":
             continue
-        for container_definition in DATA_MANAGEMENT_MIGRATION_COSMOS_CONTAINERS[target_type]:
+        for container_definition in data_management_migration_cosmos_containers(target_type):
             if container_definition.get("documents") and not selection.get("include_documents"):
                 continue
             yield target_type, container_definition
@@ -2557,7 +2575,7 @@ def _inspect_backup_source_capacity(backup_plan):
         })
     else:
         seen_container_names = set()
-        for artifact in DATA_MANAGEMENT_COSMOS_ARTIFACTS:
+        for artifact in data_management_cosmos_artifacts():
             container_name = _safe_text(
                 getattr(app_config, artifact["container_name_attr"], artifact["name"])
             )
@@ -3455,7 +3473,7 @@ def _drain_migration_futures_with_heartbeat(
             try:
                 persist_stopped_results()
             except Exception:
-                pass
+                pass  # Saving partial results is best effort; the stop error is raised next.
         raise stop_error
 
 
@@ -3629,7 +3647,7 @@ def _copy_cosmos_records_to_target(
     )
     parallel_operations = _get_migration_parallel_operations(settings)
     retry_count = _get_migration_retry_count(settings)
-    for container_definition in DATA_MANAGEMENT_MIGRATION_COSMOS_CONTAINERS[target_type]:
+    for container_definition in data_management_migration_cosmos_containers(target_type):
         if container_definition.get("documents") and not selection.get("include_documents"):
             continue
         target_container_name = _target_cosmos_container_name(container_definition)
@@ -4825,12 +4843,12 @@ def _copy_ai_search_to_target(
                                 upload_manifest_contexts,
                                 deferred_outcomes,
                             ) = prepare_upload_batch(source_batch)
-                            for field_name in (
+                            for outcome_field in (
                                 "skipped_count",
                                 "unchanged_count",
                                 "destination_provenance_skip_count",
                             ):
-                                page_outcomes[field_name] += deferred_outcomes[field_name]
+                                page_outcomes[outcome_field] += deferred_outcomes[outcome_field]
                             page_outcomes["manifest_entries"].extend(
                                 deferred_outcomes["manifest_entries"]
                             )
@@ -5029,7 +5047,7 @@ def _iter_selected_document_records_for_blob_migration(migration_plan, source_cu
         container_definition = next(
             (
                 definition
-                for definition in DATA_MANAGEMENT_MIGRATION_COSMOS_CONTAINERS[target_type]
+                for definition in data_management_migration_cosmos_containers(target_type)
                 if definition.get("documents")
             ),
             None,
@@ -5042,7 +5060,7 @@ def _iter_selected_document_records_for_blob_migration(migration_plan, source_cu
             source_cutoff_epoch=source_cutoff_epoch,
         ) or []:
             yield document
-            if "content_screening" in document:
+            if screening_active() and "content_screening" in document:
                 yield from _iter_screening_blob_migration_records(document)
 
 
@@ -5400,7 +5418,7 @@ def _copy_source_blob_migration_record(
             try:
                 target_blob_client.delete_blob(**delete_kwargs)
             except Exception:
-                pass
+                pass  # Best-effort cleanup of a failed copy; the failure is already recorded.
 
     return {
         "status": "failed",
@@ -5646,7 +5664,7 @@ def _copy_source_blobs_to_target(settings, migration_plan, job, migration_state,
                 reference_key = f"{container_name}\n{blob_path}"
                 if reference_key in pending_reference_keys:
                     continue
-                artifact = container_stats.setdefault(container_name, {
+                container_stats.setdefault(container_name, {
                     "name": container_name,
                     "type": "source_blob_container",
                     "container_name": container_name,
@@ -5664,7 +5682,7 @@ def _copy_source_blobs_to_target(settings, migration_plan, job, migration_state,
                 try:
                     target_client.create_container(container_name)
                 except ResourceExistsError:
-                    pass
+                    pass  # The container already exists in the target account.
                 source_blob_client = source_client.get_blob_client(
                     container=container_name,
                     blob=blob_path,
@@ -5962,7 +5980,7 @@ def _reconcile_cosmos_migration(
         selection = migration_plan.get(target_type) or {}
         if selection.get("mode") == "none":
             continue
-        for container_definition in DATA_MANAGEMENT_MIGRATION_COSMOS_CONTAINERS[target_type]:
+        for container_definition in data_management_migration_cosmos_containers(target_type):
             if container_definition.get("documents") and not selection.get("include_documents"):
                 continue
             container_name = _target_cosmos_container_name(container_definition)
@@ -6242,7 +6260,7 @@ def _source_blob_reference_exists_in_plan(
         return False
     container_definition = next((
         definition
-        for definition in DATA_MANAGEMENT_MIGRATION_COSMOS_CONTAINERS.get(target_type, [])
+        for definition in data_management_migration_cosmos_containers(target_type)
         if definition.get("documents")
     ), None)
     source_container = (
@@ -6466,10 +6484,7 @@ def _source_blob_identity_exists(candidate):
 
 
 def _get_migration_cosmos_container_definition(target_type, container_name):
-    for container_definition in DATA_MANAGEMENT_MIGRATION_COSMOS_CONTAINERS.get(
-        _safe_text(target_type),
-        [],
-    ):
+    for container_definition in data_management_migration_cosmos_containers(_safe_text(target_type)):
         if _target_cosmos_container_name(container_definition) == _safe_text(container_name):
             return container_definition
     return None
@@ -8513,7 +8528,7 @@ def _iter_backup_manifest_entries(backup_job_id, service=None, resource_name=Non
 
 def _get_restore_cosmos_artifact_by_resource(resource_name):
     normalized_resource = _safe_text(resource_name)
-    for artifact in DATA_MANAGEMENT_COSMOS_ARTIFACTS:
+    for artifact in data_management_cosmos_artifacts():
         if normalized_resource == f"cosmos:{artifact['name']}":
             return artifact
     return None
@@ -8645,7 +8660,7 @@ def _run_data_management_restore_preflight(settings, restore_plan, backup_job, m
         try:
             database = _get_existing_target_cosmos_database(settings)
             cosmos_collisions = []
-            for artifact in DATA_MANAGEMENT_COSMOS_ARTIFACTS:
+            for artifact in data_management_cosmos_artifacts():
                 container_name = getattr(app_config, artifact["container_name_attr"], artifact["name"])
                 container = database.get_container_client(container_name)
                 try:
@@ -9281,6 +9296,7 @@ def _query_data_management_history_items(query, parameters, max_item_count=None)
                 level=logging.WARNING,
             )
             time.sleep(retry_delay)
+    return None
 
 
 
@@ -12261,7 +12277,7 @@ def _count_preview_source_cosmos_records(migration_plan, source_cutoff_at):
         selection = migration_plan.get(target_type) or {}
         if selection.get("mode") == "none":
             continue
-        for container_definition in DATA_MANAGEMENT_MIGRATION_COSMOS_CONTAINERS[target_type]:
+        for container_definition in data_management_migration_cosmos_containers(target_type):
             if container_definition.get("documents") and not selection.get("include_documents"):
                 continue
             record_count += sum(
@@ -13548,7 +13564,7 @@ def _iter_cosmos_container_items(container, since_epoch=None):
 def _export_cosmos_artifacts(container_client, base_prefix, settings, job, fernet=None):
     artifacts = []
     since_epoch = _get_partial_since_epoch(settings, job)
-    for artifact in DATA_MANAGEMENT_COSMOS_ARTIFACTS:
+    for artifact in data_management_cosmos_artifacts():
         container = getattr(app_config, artifact["container_attr"], None)
         if not container:
             artifacts.append({
@@ -13615,6 +13631,15 @@ def _source_blob_container_names():
     ]
 
 
+def _screening_scan_probe(references):
+    """The probe of screening's own container; built only while screening is active."""
+    return (
+        "cosmos_content_screening_container",
+        f"(c.kind = @scan_kind AND (NOT IS_DEFINED(c.state) OR NOT IS_STRING(c.state) OR c.state != @deleted_state)) OR {references}",
+        [{"name": "@scan_kind", "value": "scan"}, {"name": "@deleted_state", "value": "deleted"}],
+    )
+
+
 def _can_skip_unused_screening_container(job, source_container_name, source_read_count, error):
     """Only an absent, provably unused screening namespace is an empty backup."""
     screening_container_name = getattr(
@@ -13639,11 +13664,8 @@ def _can_skip_unused_screening_container(job, source_container_name, source_read
         f"(IS_DEFINED(c.{field}) AND NOT IS_NULL(c.{field}))"
         for field in ("source_ref", "units_ref", "result_ref", "canonical_ref", "evidence_ref")
     )
-    probes.append((
-        "cosmos_content_screening_container",
-        f"(c.kind = @scan_kind AND (NOT IS_DEFINED(c.state) OR NOT IS_STRING(c.state) OR c.state != @deleted_state)) OR {references}",
-        [{"name": "@scan_kind", "value": "scan"}, {"name": "@deleted_state", "value": "deleted"}],
-    ))
+    if screening_active():
+        probes.append(_screening_scan_probe(references))
     for attribute, predicate, parameters in probes:
         container = getattr(app_config, attribute, None)
         if container is None:
@@ -17405,7 +17427,7 @@ def _execute_backup_cosmos_resources(
                 settings,
                 backup_plan,
             )
-        for artifact in DATA_MANAGEMENT_COSMOS_ARTIFACTS:
+        for artifact in data_management_cosmos_artifacts():
             resource_name = f"cosmos:{artifact['name']}"
             if is_backup_resource_completed(backup_state, resource_name):
                 existing_resource = get_backup_resource(backup_state, resource_name)
@@ -18003,7 +18025,7 @@ def _execute_restore_source_blob_resources(job, state, settings, restore_plan, c
             if not target_container.exists():
                 target_container.create_container()
         except ResourceExistsError:
-            pass
+            pass  # Another restore created the container first.
         result = {
             "name": container_name,
             "type": "source_blob_restore",

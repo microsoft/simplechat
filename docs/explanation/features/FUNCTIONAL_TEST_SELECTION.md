@@ -10,6 +10,10 @@ Updated in **0.261.531**: the decorators of a top-level function or class are
 part of its definition. See
 [FUNCTIONAL_TEST_SELECTION_DECORATOR_CHANGES_FIX.md](../fixes/FUNCTIONAL_TEST_SELECTION_DECORATOR_CHANGES_FIX.md).
 
+Updated in **1.0.184**: the Node probes in `test_support` that a test runs are read
+as part of the test, so the server modules a probe reads as text select it. See
+[FUNCTIONAL_TEST_SELECTION_NODE_PROBES_FIX.md](../fixes/FUNCTIONAL_TEST_SELECTION_NODE_PROBES_FIX.md).
+
 ## Overview and Purpose
 
 Since 0.261.494, every pull request ran all 2,000 Python functional test files,
@@ -83,6 +87,10 @@ Development:
        what they import in turn, and the module-level code of each file on the
        way. A test that imports one fixture from a test file depends on that
        fixture, not on the whole file.
+     * The `.mjs`, `.cjs`, `.js` and `.ts` scripts in `test_support` that a test
+       names by file name, and the scripts those name, count as the test's own
+       text (1.0.184). A Python test that runs a Node probe reading the server's
+       constants from source therefore depends on what the probe reads.
      * It uses a name in its own text, where the name counts as a whole word
        alone or after a dot (`planner.plan_request`, 0.261.530), or through that
        helper code. In helper code the name must be one Python resolves when the

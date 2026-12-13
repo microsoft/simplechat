@@ -1,7 +1,8 @@
 # test_group_document_publication.py
 """
 Functional tests for scoped generated-artifact publication decisions.
-Version: 0.261.131
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.131
 
 Real Flask routes, publication adapters, canonical durable receipt functions and
@@ -9,6 +10,11 @@ revision cleanup run against conditional local stores and exact source bytes.
 The shared management fixture blocks sockets and restores bootstrap seams.
 No Azure, model, provider or filesystem-based artifact processing is performed.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from copy import deepcopy
 import hashlib

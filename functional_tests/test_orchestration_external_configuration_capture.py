@@ -161,6 +161,7 @@ def capture_runtime(gather_modules, monkeypatch):
         if source_type != "web" or source is not None and source.get("phase") == "run":
             revision = hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()
             state.private[producer] = {"identity": hashlib.sha256(source_type.encode()).hexdigest(), "revision": revision}
+        return None
 
     state.definition = Agent({
         "id": "original-agent", "name": "Original", "model": "provider-model",

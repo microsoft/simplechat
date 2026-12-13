@@ -196,7 +196,7 @@ def _load_first_frame(image, max_edge):
     try:
         image.seek(0)
     except EOFError:
-        pass
+        pass  # Single-frame images have no frame to seek to.
     if image.format in ('JPEG', 'MPO') and image.mode in ('RGB', 'L') and max_edge:
         # draft() keeps both edges at or above the request, so the later resize stays exact.
         image.draft(image.mode, (max_edge, max_edge))

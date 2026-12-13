@@ -1,13 +1,20 @@
 # test_content_screening_analyze_merge.py
 """
 Regression coverage for screening combined with durable React V2 Analyze.
-Version: 0.261.113
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.113
 
 Run the real analysis producer and screening guards against mutable fake Cosmos
 records. Held sources must not be sent, returned, or reused from a checkpoint.
 No live documents, model calls, or Azure services are used (Refs #1476).
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
+
 
 from concurrent.futures import ThreadPoolExecutor
 

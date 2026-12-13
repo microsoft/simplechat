@@ -280,7 +280,7 @@ class TestModelCatalogRebaseIntegration(unittest.TestCase):
         for model_id in REASONING_ONLY_IDS:
             with self.subTest(model=model_id):
                 record = self.models[model_id]
-                self.assertTrue(set(record) <= {"id", "aliases", "reasoningPolicy"})
+                self.assertLessEqual(set(record), {"id", "aliases", "reasoningPolicy"})
                 self.assertIsNone(capabilities.get_model_catalog_capabilities(model_id))
                 self.assertEqual(
                     capabilities.resolve_model_vision_support(model_id)[1], "inferred"

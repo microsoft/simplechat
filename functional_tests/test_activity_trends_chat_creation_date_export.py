@@ -12,7 +12,6 @@ in addition to all other raw data fields.
 import sys
 import os
 import requests
-import json
 from datetime import datetime, timedelta
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))

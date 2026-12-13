@@ -16,6 +16,9 @@ from collaboration_models import (
     is_shared_conversation_backing,
 )
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from datetime import datetime
+from flask import jsonify, redirect
 from functions_appinsights import log_event
 from functions_chat_content_checks import CHECK_METADATA, attach_chat_check, check_chat_content, strip_private_chat_checks
 from functions_chat_content_review import patch_chat_message_metadata, record_blocked_chat_attempt
@@ -1454,7 +1457,7 @@ def _load_scope_lock_conversation(conversation_id, user_id):
                 raise PermissionError('Forbidden')
             return conversation_item, 'personal'
     except CosmosResourceNotFoundError:
-        pass
+        pass  # Not a personal conversation; look for a shared one below.
 
     try:
         conversation_item = get_collaboration_conversation(conversation_id)
@@ -2201,13 +2204,13 @@ def register_route_backend_conversations(bp):
                     invalidate_personal_search_cache(conversation_item.get('user_id'))
                 if workspace_delete_result.get('failed_documents'):
                     log_event(
-                        f"[CONVERSATION_DELETE] Failed to delete some selected linked workspace documents for {conversation_id}",
-                        workspace_delete_result,
+                        "[CONVERSATION_DELETE] Failed to delete some selected linked workspace documents",
+                        {**(workspace_delete_result or {}), "conversation_id": conversation_id},
                         level=logging.WARNING,
                     )
             except Exception as workspace_delete_error:
                 log_event(
-                    f"[CONVERSATION_DELETE] Failed to delete selected linked workspace documents for {conversation_id}: {workspace_delete_error}",
+                    "[CONVERSATION_DELETE] Failed to delete selected linked workspace documents", extra={"conversation_id": conversation_id, "error": str(workspace_delete_error)},
                     level=logging.WARNING,
                     exceptionTraceback=True,
                 )
@@ -2670,7 +2673,7 @@ def register_route_backend_conversations(bp):
                 )
             except Exception as linked_documents_error:
                 log_event(
-                    f"[CONVERSATION_METADATA] Failed to list linked workspace documents for {conversation_id}: {linked_documents_error}",
+                    "[CONVERSATION_METADATA] Failed to list linked workspace documents", extra={"conversation_id": conversation_id, "error": str(linked_documents_error)},
                     level=logging.WARNING,
                     exceptionTraceback=True,
                 )
@@ -2854,7 +2857,7 @@ def register_route_backend_conversations(bp):
             conversation_item = None
         except Exception as e:
             log_event(
-                f"[CONVERSATION_KIND] Failed to read personal conversation {conversation_id}: {e}",
+                "[CONVERSATION_KIND] Failed to read personal conversation", extra={"conversation_id": conversation_id, "error": str(e)},
                 level=logging.WARNING,
                 exceptionTraceback=True,
             )
@@ -2894,7 +2897,7 @@ def register_route_backend_conversations(bp):
             return personal_or(*not_found_response)
         except Exception as e:
             log_event(
-                f"[CONVERSATION_KIND] Failed to resolve shared conversation {conversation_id}: {e}",
+                "[CONVERSATION_KIND] Failed to resolve shared conversation", extra={"conversation_id": conversation_id, "error": str(e)},
                 level=logging.WARNING,
                 exceptionTraceback=True,
             )

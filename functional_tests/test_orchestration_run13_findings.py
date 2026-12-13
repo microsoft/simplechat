@@ -2,7 +2,7 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.48
+Version: 1.0.208
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
 instance refusal retired in 1.0.48
 
@@ -185,7 +185,9 @@ def test_a_plan_over_its_budget_is_told_the_counts(runtime):
     assert first != second, "a plan that came back smaller is a new finding, so planning goes on"
     schema = _read("application", "single_app", "functions_orchestration_schema.py")
     assert schema.count("'steps_in_the_plan': len(raw_steps)") == 1
-    assert schema.count("'documents_the_step_names'") == 2
+    # From 1.0.158 a step over its document limit is told the names too. From 1.0.208 that is one
+    # refusal, whether or not hand-off is offered, and a calculation has no document count.
+    assert schema.count("'documents_the_step_names'") == 1
 
 
 def test_an_expression_that_names_an_undefined_field_says_which(runtime):
@@ -299,11 +301,11 @@ def test_the_check_is_told_what_other_steps_deliver(runtime):
     assert composition._step_scope(steps[0], alone) == {}
     source = _read("application", "single_app", "functions_orchestration_composition.py")
     assert "**_step_scope(step, context)," in source
-    assert "IMAGE_REPRESENTATION if tokens_read else IMAGE_PLACED_REPRESENTATION" in source
-    assert "holds no image token" in composition.IMAGE_PLACED_REPRESENTATION
-    # From 1.0.8, under the claim check, the check reads an image token where its author wrote
-    # it, as it reads a chart token (loop proposal, item 51), and is told that the server places
-    # the image after it.
+    assert "{'image_representation': IMAGE_REPRESENTATION} if images else {}" in source
+    assert not hasattr(composition, "IMAGE_PLACED_REPRESENTATION")
+    # From 1.0.8 the check reads an image token where its author wrote it, as it reads a chart
+    # token (loop proposal, item 51), and is told that the server places the image after it.
+    # From 1.0.201 there is no other check, which read the images placed.
     assert "the token its author wrote" in composition.IMAGE_REPRESENTATION
 
 
@@ -456,7 +458,11 @@ def test_a_revised_plan_is_told_what_its_earlier_results_are(runtime):
     editing = _read("application", "single_app", "functions_orchestration_plan_editing.py")
     assert "planner_context['retained_result_details'] = facts.get('details') or {}" in editing
     route = _read("application", "single_app", "route_backend_orchestration.py")
-    assert route.count("result_alias_facts=_result_alias_facts(conversation_id, user_id),") == 2
+    # The plan revision after a failed attempt (_revise_failed_plan), the person's revision of a
+    # plan (orchestration_revise_plan) and, from 1.0.145, the planner's decision about a gap an
+    # answer states (_decide_gap), and from 1.0.177 the check of that revised plan
+    # (validate_edited_plan), so an edited plan counts the documents behind earlier results.
+    assert route.count("result_alias_facts=_result_alias_facts(conversation_id, user_id),") == 4
 
 
 def test_an_input_whose_producer_is_not_found_says_what_it_named():
@@ -483,7 +489,9 @@ def test_read_only_is_the_actions_own_type_never_the_plans_word(runtime):
     for other in ({"type": "msgraph"}, {"type": "openapi"}, {"type": "snowflake"}, {"type": ""}, {}, None, "yamcs",
                   {"type": "servicenow", "execution_intent": "gather", "read_only": True}):
         assert action_type_is_read_only(other) is False, other
-    assert READ_ONLY_ACTION_TYPES == frozenset({"yamcs"}), "a type is added only after its plugin is read"
+    assert READ_ONLY_ACTION_TYPES == frozenset({"yamcs", "documentsearch", "documentsearchplugin", "search"}), (
+        "a type is added only after its plugin is read"
+    )
     plugin = _read("application", "single_app", "semantic_kernel_plugins", "yamcs_plugin.py")
     assert "_validate_read_only_statement(statement)" in plugin, "its one SQL function refuses a write"
 

@@ -2,7 +2,6 @@
 # filename: functions_plugins.py
 import os
 import json
-import jsonschema
 from functions_security import is_safe_slug
 
 def load_plugin_schema(plugin_type, schema_dir):

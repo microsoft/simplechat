@@ -45,8 +45,10 @@ What this version adds:
   the workspaces the conversation may search, and the requester's agents, all
   by handle. The planner never sees an id.
 - **Plan limits in the planner prompt.** When hand-off is offered, the prompt
-  lists the budgets the plan checks enforce, and a plan over them fails with a
-  new `plan_budget_exceeded` code whose repair message names hand-off.
+  lists the budgets the plan checks enforce, and a plan over the plan-wide step
+  budget fails with a new `plan_budget_exceeded` code whose repair message names
+  hand-off. From **1.0.208** a per-step limit never names hand-off, and a
+  hand-off is admitted only on typed facts (see [Admission](#admission-from-1-0-192)).
 - **A dry-run step.** The step builds the workflow without saving it, keeps a
   card for the user and a server-only sidecar, and the answer says nothing runs
   until the user approves the card.
@@ -93,9 +95,11 @@ flowchart TD
     C --> D[Planner: Plan limits and one workflow_handoff step with a static blueprint]
     D --> E{Passes plan checks?}
     E -- after one repair, no --> F[Drop the step: workflow_handoff_notes record why]
-    E -- yes --> G[Approval floor: the plan waits for the user]
+    E -- yes --> AD{Admitted? delivery later_or_unattended, documents over chat limits, or step budget passed this turn}
+    AD -- no --> FC[Refused with the counts: plan it in chat]
+    AD -- yes --> G[Approval floor: the plan waits for the user]
     G --> H[The step dry-runs: a card result and a server-only sidecar]
-    H --> I[Answer note: nothing runs until the card is approved]
+    H --> I[Answer note: what it reviews, one written report, no files, nothing runs until approved]
     I --> J[Requester accepts as proposed or edited]
     J --> K[Re-authorize, rebuild, daily limit, claim]
     K --> L[Create the disabled one-time workflow under a deterministic id]
@@ -209,15 +213,52 @@ workflow_run step, or remove the workflow_handoff step." A blueprint failure
 lists the draft errors as "The workflow_handoff blueprint breaks these rules:"
 followed by each code, path and message.
 
-When the request offered hand-off, a plan over its budget fails with
-`plan_budget_exceeded`:
+When the request offered hand-off, a plan over the plan-wide step budget fails
+with `plan_budget_exceeded`:
 
 | Rule | Message |
 | --- | --- |
 | `plan_step_budget` | "The complete plan exceeds the available step budget. Reduce the plan, or hand the work off with one workflow_handoff step." |
-| `plan_document_budget` | "The complete source selection exceeds the document limit. Reduce the plan, or hand the work off with one workflow_handoff step." |
 
-When it didn't, the budget checks keep their old codes and messages.
+When it didn't, the budget checks keep their old codes and messages. Until
+**1.0.208** a step over its own document limit also failed with
+`plan_budget_exceeded` (`plan_document_budget`) and named hand-off as the way
+out. From 1.0.208 a per-step limit is refused as `document_limit_exceeded` with
+its measure, never naming hand-off: more steps of the same plan can share the
+documents, and a calculation has no document count at all.
+
+### Admission (from 1.0.208)
+
+A `workflow_handoff` step is accepted only on a typed fact:
+
+- the plan's `intent.delivery` is `later_or_unattended`: the person asks for the
+  work to run later, in the background or without them (the planner states it on
+  every plan, `now` otherwise);
+- the documents named are more than one chat plan can read by the server's own
+  limits: narrative documents over `document_analyze`'s per-step limit times its
+  per-plan limit, or a workspace search bound over the 15 candidates a plan is
+  offered (tables have no count bound, so they never count here); or
+- a plan earlier in the same turn passed the plan-wide step budget.
+
+`intent.delivery` holds only `now` or `later_or_unattended` (anything else is
+refused as `plan_intent_invalid` / `delivery_invalid`; a plan that states none
+reads as `now`). A plan that says `later_or_unattended` must hold a
+`workflow_handoff`, `workflow_propose` or `workflow_run` step
+(`delivery_inconsistent`), and a revised plan keeps the approved plan's value
+(`delivery_changed`), so a failed chat attempt can't turn itself into an
+unattended run. With `now`, only the two limit facts admit a hand-off.
+
+Otherwise the step is refused as `workflow_handoff_invalid` with rule
+`handoff_work_fits_chat`, and the planner is given the facts: the delivery, the
+documents named, how many are tables and how many narrative, and the chat
+capacity. A plan that does not repair it drops the step with the reason "This
+work fits in this chat, so it was not handed off to a workflow."
+
+In run 23 (TRIB-10) a request for a council PDF, a Word memo, a CSV and an
+agenda over 19 selected documents (17 tables) was handed off because one
+calculation was refused above 10 tables. A hand-off returns one written report
+and makes no files, so none of the four were made. The same plan is now refused
+at admission and planned in chat.
 
 The planner gets one repair round for `workflow_handoff_invalid` and
 `plan_budget_exceeded`, and the repair message names hand-off. A
@@ -382,7 +423,7 @@ as planned." with the reason:
 Each completed hand-off step adds a line to the answer:
 
 ```text
-Prepared a one-time workflow for this request. Nothing runs until you approve it on the hand-off card.
+Prepared a one-time workflow for this request. It reviews 19 documents. Once you approve it, it runs on its own and posts one written report in this chat when it finishes. It does not make files. Nothing runs until you approve it on the hand-off card.
 ```
 
 A hand-off that can't be accepted says "No workflow was handed off." followed by

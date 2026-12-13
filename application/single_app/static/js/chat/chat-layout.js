@@ -3,8 +3,6 @@
 // Sidebar is always docked: remove all toggle, split, and user settings logic
 
 // DOM elements
-const leftPane = document.getElementById('left-pane');
-const rightPane = document.getElementById('right-pane');
 
 // Layout initialization is now handled in base.html to prevent shifting
 // No need for DOMContentLoaded listener here since early initialization prevents the issue

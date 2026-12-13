@@ -81,12 +81,12 @@ def build_visual_output_policy(visuals, *, has_existing_charts=False):
             'user approves before any image is generated.'
             if visuals.get('image') else '.'
         ),
-        '- Saved instruction memories about visuals (for example avoiding charts or images, preferred '
+        ('- Saved instruction memories about visuals (for example avoiding charts or images, preferred '
         'chart types, colors, or diagram styles) take precedence over the visual guidance in this '
         "conversation unless the user's current message explicitly asks otherwise. Apply saved style "
-        'preferences to every visual you write.',
-        "- Base every chart value, diagram node, and image detail on the gathered evidence or the user's "
-        'own description.',
+        'preferences to every visual you write.'),
+        ("- Base every chart value, diagram node, and image detail on the gathered evidence or the user's "
+        'own description.'),
     ]
     if has_existing_charts:
         lines.append(

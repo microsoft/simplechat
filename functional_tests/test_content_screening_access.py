@@ -1,7 +1,8 @@
 # test_content_screening_access.py
 """
 Behavioral regression tests for authoritative document quarantine access.
-Version: 0.261.190
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Same-name revision location ownership added in: 0.261.189 (the React V2 branch's 0.261.141)
 Provenance-authoritative revision checks and conflict reasons added in: 0.261.190 (the React V2 branch's 0.261.143)
@@ -10,6 +11,11 @@ Request-source re-checks gated on the content screening toggle in: 1.0.38
 Uses fake Cosmos/Blob containers, injected canonical storage, and a local Flask
 test client. No Azure resources, credentials, or application startup are used.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import asyncio
 from collections import Counter
@@ -283,7 +289,7 @@ class AuthoritativeAvailabilityTests(ScreeningAccessFixture):
             try:
                 access.assert_document_available("document-1", "user-1", metadata_reader=failed_reader)
             except DocumentHeldError:
-                pass
+                pass  # Catching the hold must not make the document available afterwards.
             with self.assertRaises(DocumentHeldError):
                 access.assert_current_request_sources_available("user-1")
 
@@ -518,7 +524,7 @@ class AuthoritativeAvailabilityTests(ScreeningAccessFixture):
             try:
                 access.assert_document_available("document-1", user_id="user-1")
             except DocumentHeldError:
-                pass
+                pass  # Catching the hold must not make the document available afterwards.
             with self.assertRaises(DocumentHeldError):
                 access.assert_current_request_sources_available()
 

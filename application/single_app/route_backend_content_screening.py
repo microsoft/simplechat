@@ -100,7 +100,9 @@ from content_screening.contracts import (
     ScreeningValidationError,
     Subject,
     normalize_identifier,
+    ScreeningUnavailableError,
     public_screening_summary,
+    screening_active,
     subject_from_document,
 )
 from content_screening.permissions import (
@@ -320,6 +322,20 @@ def _safe_job(job):
 
 def register_route_backend_content_screening(bp):
     bp.before_request(user_required_blueprint())
+
+    @bp.before_request
+    def content_screening_withheld():
+        # Withheld from 1.0: every screening API answers "not available" without
+        # reading screening's storage.
+        if screening_active() or not request.path.startswith("/api/content-screening/"):
+            return None
+        response = jsonify({
+            "error": "Content Screening is not available in this release.",
+            "code": ScreeningUnavailableError.code,
+        })
+        response.status_code = 404
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
 
     @bp.after_request
     def screening_private_response(response):
@@ -643,7 +659,7 @@ def register_route_backend_content_screening(bp):
             assert_scope_access(actor, scope_type, scope_id)
             can_review = bool(summary.get("review_id"))
         except ScreeningPermissionError:
-            pass
+            pass  # A user without scope access sees the summary but cannot review it.
         return jsonify({
             "document_id": document_id, **summary, "can_review": can_review,
             "review_url": (

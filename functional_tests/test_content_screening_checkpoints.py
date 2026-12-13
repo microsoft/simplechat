@@ -1,12 +1,19 @@
 # test_content_screening_checkpoints.py
 """
 Functional tests for private model-window checkpoints.
-Version: 0.261.106
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 
 Completed windows are immutable, revision/policy/check bound, and available only
 to the active scan lease. Sensitive evidence is kept out of Cosmos metadata.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
+
 
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
@@ -36,7 +43,7 @@ def checkpoint_runtime():
     policy = compose_policy(raw)
     check = policy["ai_checks"][0]
     content_hash = content_fingerprint([ContentUnit("unit", "source")])
-    scan = repository.create({
+    repository.create({
         "id": "scan", "partition_key": "scan", "kind": "scan",
         "subject": subject.to_dict(), "state": "scanning",
         "content_fingerprint": content_hash, "policy": policy, "policy_fingerprint": hash_payload(policy),

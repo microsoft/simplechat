@@ -117,7 +117,6 @@ def test_config_version_is_bumped_for_chat_scope_tag_filter_fix():
     """Verify config version was bumped for the scoped chat tag filter fix."""
     print("🔍 Testing config version bump...")
 
-    config_content = read_file(CONFIG_FILE)
     assert_app_version_at_least("0.240.029")
 
     print("✅ Config version bump passed")

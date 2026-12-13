@@ -179,7 +179,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             });
       initializeReasoningToggle(userSettings);
 
-      const [docsResult, userPromptsResult, groupPromptsResult] = await Promise.all([
+      await Promise.all([
           docsPromise,
           userPromptsPromise,
           groupPromptsPromise

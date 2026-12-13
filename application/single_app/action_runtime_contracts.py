@@ -8,6 +8,7 @@ import re
 
 from semantic_kernel.functions import KernelPlugin
 
+from action_bound_registry import record_bound_action
 from functions_action_manifest import get_action_origin
 from action_usage import bind_prepared_action
 
@@ -113,4 +114,5 @@ def register_action_plugin(kernel, plugin, manifest, *, runtime_role=None, usage
         raise ValueError("Action has no functions or an unsupported qualified tool name.")
     bind_prepared_action(prepared, manifest if usage_manifest is None else usage_manifest)
     kernel.add_plugin(prepared)
+    record_bound_action(kernel, name, manifest)
     return name

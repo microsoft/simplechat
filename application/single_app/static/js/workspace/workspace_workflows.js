@@ -3286,14 +3286,6 @@ async function loadWorkflowComparisonVersionTargets({
     setWorkflowComparisonTargetOptions(comparisonGroups, selectedTargetIds, preferredLeftId);
 }
 
-function getSelectedWorkspaceDocumentIds() {
-    if (typeof workflowWorkspaceConfig.getSelectedDocumentIds === "function") {
-        return workflowWorkspaceConfig.getSelectedDocumentIds().map((value) => normalizeText(value)).filter(Boolean);
-    }
-
-    return [];
-}
-
 function getDocumentActionConfig(workflow) {
     const actionConfig = workflow?.document_action && typeof workflow.document_action === "object"
         ? workflow.document_action

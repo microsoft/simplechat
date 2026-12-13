@@ -150,7 +150,6 @@ from functions_model_persona import (
 )
 from functions_settings import (
     ADMIN_SETTINGS_SECRET_REDACTED_VALUE,
-    WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT,
     build_migrated_model_endpoints_from_legacy,
     enabled_required,
     get_admin_settings_api_secret_fields,
@@ -162,6 +161,7 @@ from functions_settings import (
     is_admin_settings_redacted_secret,
     is_agent_assistant_enabled,
     is_chat_file_upload_enabled_for_user,
+    is_chat_orchestration_enabled_for_user,
     is_chat_workflow_results_enabled_for_user,
     is_content_understanding_supported_environment,
     is_user_workflows_enabled_for_user,
@@ -174,6 +174,7 @@ from functions_settings import (
     resolve_admin_settings_secret_value,
     resolve_default_model_selection,
     resolve_metadata_extraction_model_selection,
+    resolve_web_search_user_notice_text,
     sanitize_settings_for_user,
     sanitize_model_endpoints_for_frontend,
     update_settings,
@@ -619,7 +620,7 @@ def _build_capabilities(settings):
     }
 
 
-def _build_orchestration(settings, public_settings):
+def _build_orchestration(settings, public_settings, enabled_for_user=None):
     """Describe the chat orchestration surface the SPA has to render.
 
     ``features`` forwards every ``enable_*`` boolean, so ``enable_chat_orchestration``
@@ -635,6 +636,10 @@ def _build_orchestration(settings, public_settings):
     classes so the plan card can name a step it did not choose.
     """
     enabled = bool(public_settings.get('enable_chat_orchestration'))
+    # The caller's answer, when the bootstrap has it: the OrchestrationUser app role may
+    # narrow a deployment-wide switch to a named audience.
+    if enabled_for_user is not None:
+        enabled = enabled and bool(enabled_for_user)
 
     # Resolved from raw settings: the document action gate reads a nested record that
     # sanitization leaves alone but which the public view is not guaranteed to carry.
@@ -703,15 +708,13 @@ def _build_notices(public_settings, user_settings_dict):
         )
         and public_settings.get("enable_web_search_user_notice")
     )
-    web_search_notice_text = str(
-        public_settings.get("web_search_user_notice_text") or ""
-    ).strip()
-
     return {
         "ai": ai_notice,
         "web_search": {
             "enabled": web_search_notice_enabled,
-            "text": web_search_notice_text or WEB_SEARCH_USER_NOTICE_DEFAULT_TEXT,
+            # Built-in wording follows whether orchestrated searches may carry
+            # conversation context; an administrator's own text is shown as written.
+            "text": resolve_web_search_user_notice_text(public_settings),
         },
     }
 
@@ -1157,6 +1160,13 @@ def register_route_backend_v2(bp):
                     settings,
                     user_roles=current_user_roles,
                 ),
+                # Hides the Orchestrate mode; every orchestration route re-checks the role.
+                "enable_chat_orchestration": measure(
+                    "chat_orchestration",
+                    is_chat_orchestration_enabled_for_user,
+                    settings,
+                    user_roles=current_user_roles,
+                ),
                 "enable_workflow_alert_sounds": (
                     settings.get("enable_workflow_alert_sounds", True) is not False
                 ),
@@ -1316,7 +1326,11 @@ def register_route_backend_v2(bp):
             timer.mark("capabilities")
             control_center = get_control_center_capabilities(session_user, settings)
             timer.mark("control_center")
-            orchestration = _build_orchestration(settings, public_settings)
+            orchestration = _build_orchestration(
+                settings,
+                public_settings,
+                enabled_for_user=per_user_overrides.get("enable_chat_orchestration"),
+            )
             timer.mark("orchestration")
             notices = _build_notices(public_settings, user_settings_dict)
             timer.mark("notices")
@@ -2955,7 +2969,7 @@ def register_route_backend_v2_admin(bp):
                 level=logging.WARNING,
             )
             return (
-                jsonify({"error": f"That image could not be processed: {exc}"}),
+                jsonify({"error": "That image could not be processed."}),
                 400,
             )
 
@@ -3092,7 +3106,7 @@ def register_route_backend_v2_admin(bp):
                 expected_etag=settings_snapshot.get("_etag"),
             )
             log_event(
-                f"[V2_ADMIN_ENDPOINTS] Created model endpoint {endpoint_id}",
+                "[V2_ADMIN_ENDPOINTS] Created model endpoint", extra={"endpoint_id": endpoint_id},
                 level=logging.INFO,
             )
             return _model_endpoint_response(saved, endpoint_id, 201)
@@ -3181,7 +3195,7 @@ def register_route_backend_v2_admin(bp):
                 expected_etag=settings_snapshot.get("_etag"),
             )
             log_event(
-                f"[V2_ADMIN_ENDPOINTS] Updated model endpoint {endpoint_id}",
+                "[V2_ADMIN_ENDPOINTS] Updated model endpoint", extra={"endpoint_id": endpoint_id},
                 level=logging.INFO,
             )
             return _model_endpoint_response(saved, current.get("id"), 200)
@@ -3235,7 +3249,7 @@ def register_route_backend_v2_admin(bp):
                 expected_etag=settings_snapshot.get("_etag"),
             )
             log_event(
-                f"[V2_ADMIN_ENDPOINTS] Deleted model endpoint {endpoint_id}",
+                "[V2_ADMIN_ENDPOINTS] Deleted model endpoint", extra={"endpoint_id": endpoint_id},
                 level=logging.INFO,
             )
             return jsonify({"success": True}), 200
@@ -3634,8 +3648,7 @@ def register_route_backend_v2_admin(bp):
                 return jsonify({"error": "Failed to store the default model"}), 500
 
             log_event(
-                "[V2_ADMIN_DEFAULT_MODEL] Default model set to "
-                f"{resolved['endpoint_id'] or 'none'}/{resolved['model_id'] or 'none'}",
+                "[V2_ADMIN_DEFAULT_MODEL] Default model set", extra={"endpoint_id": resolved['endpoint_id'] or None, "model_id": resolved['model_id'] or None},
                 level=logging.INFO,
             )
             return jsonify({"selection": resolved}), 200

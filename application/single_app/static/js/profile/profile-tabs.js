@@ -418,17 +418,6 @@
         },
     };
 
-    function getWorkspaceConfigFromType(workspaceType) {
-        if (workspaceType === 'groups') {
-            return workspaceTabConfigs.groups;
-        }
-        if (workspaceType === 'publicWorkspaces') {
-            return workspaceTabConfigs.publicWorkspaces;
-        }
-
-        return null;
-    }
-
     function getWorkspaceId(item) {
         return item && item.id ? String(item.id) : '';
     }

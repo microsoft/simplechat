@@ -1,6 +1,7 @@
 # route_frontend_support.py
 
 from config import *
+from flask import render_template, session
 from functions_authentication import *
 from functions_settings import *
 from swagger_wrapper import swagger_route, get_auth_security

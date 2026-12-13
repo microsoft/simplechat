@@ -65,7 +65,8 @@ def test_descriptors_are_well_formed_for_the_single_contract():
             for name in schema.get('required') or ():
                 assert name in (schema.get('properties') or {})
 
-        source = open(os.path.join(APP_ROOT, REGISTRY), encoding='utf-8').read()
+        with open(os.path.join(APP_ROOT, REGISTRY), encoding='utf-8') as source_file:
+            source = source_file.read()
         assert 'def _render_file_descriptor' in source
         assert 'capabilities.append(_render_file_descriptor())' in source
         description = registry.describe_registry()

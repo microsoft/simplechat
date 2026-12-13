@@ -1130,7 +1130,7 @@ def _process_item(repository, job, item, owner, processor, *, completion_only=Fa
             expires_at = exc.expires_at if isinstance(exc, _ScanLeaseBusy) else _active_scan_lease(repository, item)
             if expires_at is not None:
                 _defer_scan_lease(repository, current_job, item, owner, expires_at, claimed=True)
-                return
+                return None
         _keep_held(repository, item, code)
         if current_job.get("cancel_requested") or isinstance(exc, ScreeningJobStopped):
             status = "incomplete"
@@ -1151,6 +1151,7 @@ def _process_item(repository, job, item, owner, processor, *, completion_only=Fa
             next_attempt_at=(_now() + timedelta(seconds=30 * max(1, item.get("attempts", 1)))).isoformat() if status == "retry" else None,
         )
         _log("job_item_incomplete", job_id=job["id"], error_type=type(exc).__name__)
+    return None
 
 
 def _reconcile_scan_completion(repository, scan_id):

@@ -2,7 +2,7 @@
 """
 Offline source loading and synthetic inputs for research-planner evaluation.
 
-Version: 1.0.50
+Version: 1.0.181
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Workflow run wait rules seeded in: 0.261.309
@@ -11,6 +11,9 @@ Planner refusal-site helper seeded in: 0.261.495
 Section-built planner prompt and source matches seeded in: 0.261.497
 Accepted-plan record seeded (as disabled telemetry) in: 1.0.19
 Approval modes and states seeded from the approval module in: 1.0.50
+Provider wait around the planner's call seeded (as a single call) in: 1.0.89
+Native evidence output constants seeded in: 1.0.180
+Failure vocabulary module seeded for the schema in: 1.0.181
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -164,8 +167,14 @@ def _definitions(filename, seed=None, names=None):
         run_wait = _definitions(
             "functions_orchestration_workflow_run_wait.py", seed={"datetime": datetime, "timedelta": timedelta},
         )
+        # The failure vocabulary is its own module (from 1.0.181); the schema binds its names
+        # from it. Loaded from source with the storage code it reads, like the schema itself.
+        failures = _definitions("functions_orchestration_failures.py", seed=storage)
+        failures_module = types.ModuleType("functions_orchestration_failures")
+        failures_module.__dict__.update(failures)
         seed = {
-            **contracts, **storage, **web_iq, **analysis,
+            **contracts, **storage, **web_iq, **analysis, **failures,
+            "orchestration_failures": failures_module,
             # The plan's check states which selected sources a plan does not read. Pure
             # functions of the standard library, so the real ones are loaded.
             **{
@@ -179,6 +188,11 @@ def _definitions(filename, seed=None, names=None):
                     "APPROVAL_MODE_AUTO", "APPROVAL_MODE_MANUAL", "APPROVAL_MODE_TIMED", "APPROVAL_MODES",
                     "APPROVAL_STATE_APPROVED", "APPROVAL_STATE_PENDING",
                 },
+            ),
+            # The native evidence output's name, kind and columns are constants (from 1.0.180).
+            **_definitions(
+                "functions_native_audit.py",
+                names={"NATIVE_EVIDENCE_COLUMNS", "NATIVE_EVIDENCE_KIND", "NATIVE_EVIDENCE_OUTPUT"},
             ),
             "compute_workflow_run_waits": run_wait["compute_workflow_run_waits"],
             "stored_workflow_run_waits": run_wait["stored_workflow_run_waits"],
@@ -201,7 +215,11 @@ def _definitions(filename, seed=None, names=None):
             "assign_step_models": lambda *_args, **_kwargs: None,
             "authorized_routing_candidates": lambda *_args, **_kwargs: [],
             "ModelCatalogError": RuntimeError,
-            **_definitions("functions_orchestration_source_context.py"),
+            # The source context reads the question-choice limits (from 1.0.100).
+            **_definitions(
+                "functions_orchestration_source_context.py",
+                seed=_definitions("elicitation_choices.py"),
+            ),
             **_definitions(
                 "functions_document_analysis_results.py",
                 seed=_definitions(
@@ -224,6 +242,10 @@ def _definitions(filename, seed=None, names=None):
             # (see ``log_event`` below); it never changes the plan. Its own behaviour is
             # checked in test_orchestration_plan_shape_logging.py.
             "log_accepted_plan": lambda *_args, **_kwargs: None,
+            # The wait after a provider's rate limit or outage. No evaluation call meets one,
+            # so the call is made once. Its own behaviour is checked in
+            # test_orchestration_run18_transient_waits.py.
+            "call_after_provider_wait": lambda call, **_kwargs: call(),
             # The rule that decides whether the planner is asked again. It depends on nothing
             # but the standard library, so the real functions are loaded, not doubled.
             **_definitions("functions_orchestration_correction.py"),
@@ -232,8 +254,14 @@ def _definitions(filename, seed=None, names=None):
                 name: value for name, value in _definitions("functions_orchestration_source_names.py").items()
                 if name in (
                     "SOURCE_COVERAGE_OBSERVATION", "ActionNames", "BoundaryNames", "SourceNames",
-                    "sources_by_name_enabled",
+                    "sources_by_name_enabled", "scope_continued",
                 )
+            },
+            # The reply the planner may give about a gap an answer states (from 1.0.145). The
+            # gap loop reads nothing but the standard library, so its names are loaded real.
+            **{
+                name: value for name, value in _definitions("functions_gap_loop.py").items()
+                if name in ("CANNOT_BE_FILLED_REASONS", "GAP_REPLY_CANNOT_BE_FILLED")
             },
             # The planner's calls and findings go through an exchange of the turn's ledger.
             # With no store it records in memory, so the real class is loaded, not doubled.
@@ -351,14 +379,15 @@ def planner_runtime():
         "SELECTED_PROMPT_LENGTH", "_text", "_string_list", "_history_text",
         "_extract_urls", "_selected_prompt", "build_conversation_signals", "resolve_seeds",
         "build_planner_context", "conversation_reference_messages",
-        "_elicitation_answer_text", "build_elicitation_user_request", "exact_requested_source_matches",
+        "_elicitation_answer_text", "build_elicitation_user_request", "referenced_source_scopes",
+        "source_scope_summary", "_scope_counts",
     })
     planner = _definitions(PLANNER_FILE, seed={
         **registry, **schema,
         **_visual_output_seed(),
         "build_model_reasoning_metadata": events["build_model_reasoning_metadata"],
         "conversation_reference_messages": context["conversation_reference_messages"],
-        "exact_requested_source_matches": context["exact_requested_source_matches"],
+        "referenced_source_scopes": context["referenced_source_scopes"],
         "APIError": getattr(sys.modules.get("openai"), "APIError", OfflineAPIError),
         "BadRequestError": getattr(sys.modules.get("openai"), "BadRequestError", OfflineBadRequestError),
         "AzureError": OfflineAzureError,

@@ -10,6 +10,11 @@ on:
       - synchronize
       - edited
 
+permissions:
+  contents: read
+  # The job comments on the pull request when release notes are missing.
+  pull-requests: write
+
 jobs:
   check-release-notes:
     runs-on: ubuntu-24.04

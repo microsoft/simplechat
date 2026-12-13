@@ -80,7 +80,7 @@ def _stop_worker(process: subprocess.Popen) -> None:
     try:
         process.kill()
     except ProcessLookupError:
-        pass
+        pass  # The worker process already exited.
 
 
 def _capture_pipe(

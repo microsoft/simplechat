@@ -1,7 +1,7 @@
 # functions_orchestration_plan_successor.py
 """The plan that follows a failed attempt, and the one check every such plan passes.
 
-Version: 0.261.552
+Version: 1.0.189
 Implemented in: 0.261.552
 
 A failed attempt has one kind of successor: a plan, and the completed steps it keeps. The
@@ -24,9 +24,37 @@ Whoever wrote it, a successor that is not the approved plan passes ``check_succe
 - No step names a source outside the approved plan's sources and the person's selection.
 - Every deliverable of the approved plan is still planned, or is stated as not delivered.
   The reply then says so.
+- Every document the approved plan required a calculation for (a ``tabular_requirement`` in
+  mode ``calculation`` or ``calculation_answer``) is still required in one of those modes
+  (``calculation_requirement_dropped``; from 1.0.176). A calculation step that failed may be
+  written again, with another question; it is not left out. Until 1.0.176 a revision could
+  answer from the prepared rows instead: in run 21 (TRE-14) and run 22 (TRE-10 t1) a
+  calculation that ended ``calculation_rule_undefined`` was followed by a plan with no
+  calculation step and the requirement lowered to ``overview``, and the answer's figures were
+  the composing model's own.
+
+A revision is also refused when a new preparation asks a document, read the same way, for a
+column a failed preparation of the attempt was told the table does not have
+(``failed_request_repeated``; from 1.0.189). The failed step's observation holds the columns
+that do exist, and the planner is shown them. In run 23 (NASA-09 t2) a revision asked for the
+same missing column under new step names and was run twice more.
 
 A plan that breaks one of these is refused with what broke it, by name. The planner is told
 through the same bounded correction as for a first plan.
+
+A revision asked for at an answer that states a gap in what was gathered (``gap``; from 1.0.145,
+functions_gap_loop) is the planner's decision about that gap, made while the answer waits. The
+planner is given the gap and what each completed step read and returned, and replies with a
+plan that gathers again or with ``cannot_be_filled``. A plan here runs a step of role gather
+that is not a completed step again (``no_new_gather_step``): its capability, arguments and
+inputs are not those of any completed step. Another query, another source, or a deeper read of
+a source already read is new. A plan without one is refused with what the attempt gathered, as
+any other finding is, within the planner's correction allowance.
+
+Before 1.0.145 this rule was applied after the attempt ended, outside the correction: a plan
+without a new gather step was final, and from 1.0.132 so was one whose new steps read no source
+the server counted as unread. In run 21 three such refusals delivered answers the attempt
+already had, 96 to 275 seconds later.
 
 Nothing here reads storage or calls a model. Design: section 7.5 of
 docs/explanation/features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md.
@@ -35,11 +63,14 @@ docs/explanation/features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md.
 import json
 from copy import deepcopy
 
+from functions_gap_loop import CANNOT_BE_FILLED_REASONS, step_definition
 from functions_orchestration_registry import (
-    CAPABILITY_COMPOSE, approval_floor_capability_ids, external_effect_capability_ids,
+    CAPABILITY_COMPOSE, ROLE_GATHER, approval_floor_capability_ids, external_effect_capability_ids,
 )
+from functions_orchestration_failures import REQUEST_NAMES_NOT_FOUND
 from functions_orchestration_schema import (
-    PlanValidationError, plan_document_ids, safe_failure, validate_generated_plan_tabular_admission,
+    ANSWER_STATES_GAP_CODE, PLAN_DELIVERY_NOW, PlanValidationError, plan_document_ids, preparation_columns_not_found,
+    safe_failure, validate_generated_plan_tabular_admission,
 )
 
 PLAN_REVISION_CODE = 'plan_revision_invalid'
@@ -54,11 +85,46 @@ _RETAINED = ('completed', 'partial')
 _PLANNER_PLAN_FIELDS = (
     'planner_contract_version', 'intent', 'assumptions', 'deliverables', 'steps', 'final_response',
 )
-_FAILURE_FIELDS = ('code', 'message', 'calculation_cause', 'provider_status', 'repeats_on_retry')
+_FAILURE_FIELDS = (
+    'code', 'message', 'calculation_cause', 'provider_status', 'repeats_on_retry', 'execution_code',
+)
+# A failed request asked again by a successor plan (from 1.0.189).
+FAILED_REQUEST_REPEATED = 'failed_request_repeated'
+# How a dataset of a preparation request reads its table: the same values read the same header.
+_DATASET_READ_FIELDS = ('sheet', 'header_row', 'cell_range', 'table_id')
 
 
 def _steps(plan):
     return [step for step in (plan or {}).get('steps') or [] if isinstance(step, dict)]
+
+
+def _dataset_read(dataset):
+    read = {**{name: dataset.get(name) for name in _DATASET_READ_FIELDS}, 'header_row': dataset.get('header_row', 1)}
+    return tuple(json.dumps(read[name], sort_keys=True, default=str) for name in _DATASET_READ_FIELDS)
+
+
+def _returned(row, output_names):
+    """What a completed step returned, by output name: its item count and completeness (1.0.145).
+
+    Read from the step's saved task result. An output the result does not hold is left as it
+    was declared. Counts and server codes only.
+    """
+    task = row.get('task_result') if isinstance(row, dict) else None
+    saved = {
+        output.get('output_name'): output for output in (task or {}).get('outputs') or ()
+        if isinstance(output, dict)
+    } if isinstance(task, dict) else {}
+    returned = {}
+    for name in output_names:
+        output = saved.get(name)
+        if not isinstance(output, dict):
+            continue
+        completeness = output.get('completeness') if isinstance(output.get('completeness'), dict) else {}
+        returned[name] = {
+            **({'items': output['item_count']} if type(output.get('item_count')) is int else {}),
+            **({'completeness': completeness['status']} if isinstance(completeness.get('status'), str) else {}),
+        }
+    return returned
 
 
 def _same_step(left, right):
@@ -84,6 +150,35 @@ def _planned_deliverables(plan):
         if isinstance(item, dict) and isinstance(item.get('id'), str)
         and item.get('status') == 'planned' and item.get('implicit') is not True
     }
+
+
+# The tabular requirement modes the plan validation binds to a calculation step's results.
+CALCULATION_REQUIREMENT_MODES = ('calculation', 'calculation_answer')
+
+
+def calculation_requirements(plan):
+    """The documents a plan's enabled steps require a calculation for, each with its mode (1.0.176)."""
+    found = {}
+    for step in _steps(plan):
+        arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+        requirement = arguments.get('tabular_requirement')
+        if (
+            not step.get('enabled', True) or not isinstance(requirement, dict)
+            or requirement.get('mode') not in CALCULATION_REQUIREMENT_MODES
+        ):
+            continue
+        for document_id in requirement.get('document_ids') or ():
+            if isinstance(document_id, str):
+                found.setdefault(document_id, requirement['mode'])
+    return found
+
+
+def _by_mode(requirements):
+    """``{document: mode}`` as the planner reads it: each mode with its documents, sorted."""
+    return [
+        {'mode': mode, 'document_ids': sorted(doc for doc, held in requirements.items() if held == mode)}
+        for mode in CALCULATION_REQUIREMENT_MODES if mode in requirements.values()
+    ]
 
 
 def stated_not_delivered(plan):
@@ -248,6 +343,18 @@ def check_successor_plan(approved, plan, kept, *, selected_document_ids=(), wide
             'deliverable_changed', 'A deliverable kept its id and changed its kind or format.',
             deliverables_whose_kind_or_format_changed=altered,
         )
+    required = calculation_requirements(approved)
+    dropped = sorted(set(required) - set(calculation_requirements(plan)))
+    if dropped:
+        raise _refused(
+            'calculation_requirement_dropped',
+            'A document the plan as approved required a calculation for is no longer required in one. '
+            'Keep a tabular_requirement of that mode for it, read from a calculation step. A '
+            'calculation step that failed may be written again with another question; it is not '
+            'left out.',
+            documents_no_longer_calculated=_by_mode({doc: required[doc] for doc in dropped}),
+            calculation_required_for=_by_mode(required),
+        )
 
 
 def _finding_shown(finding):
@@ -271,10 +378,16 @@ class PlanRevision:
     attempt reuses, and ``findings`` what each failed step's author was last told, by step ID.
     ``reusable`` answers, for a candidate plan, which saved results a next attempt of it
     would reuse; a plan for which that is not exactly ``kept`` cannot be prepared.
+
+    ``gap`` makes it the planner's decision about a gap an answer states (from 1.0.145;
+    functions_gap_loop), asked while the attempt is still running: ``step_id``, the answer step;
+    ``gaps``, the requirements its check says it met only by stating the gap; ``gathered``, what
+    each gather step returned, by step ID. The answer step is then the one held.
     """
 
     def __init__(
         self, record, steps, kept, *, findings=None, round_number=None, round_limit=None, reusable=None,
+        gap=None,
     ):
         self.approved = record['plan']
         self.rows = {row.get('step_id'): row for row in steps or () if isinstance(row, dict)}
@@ -296,6 +409,12 @@ class PlanRevision:
         self._wider_told = False
         self.declared_not_delivered = []
         self._not_delivered_invalid = False
+        # The gap the planner decides about, and the answer step that waits for it (from
+        # 1.0.145). A plan given for a gap gathers again (``check``: ``no_new_gather_step``).
+        self.gap = deepcopy(gap) if isinstance(gap, dict) and isinstance(gap.get('step_id'), str) else None
+        self.held = [self.gap['step_id']] if self.gap else []
+        # The steps of the last plan checked that gather again.
+        self.new_gather = None
 
     # What the planner reads ---------------------------------------------------------
 
@@ -314,6 +433,7 @@ class PlanRevision:
                 if not (isinstance(item, dict) and item.get('implicit') is True)
             ]
         completed, failed, not_run = [], [], []
+        gathered = (self.gap or {}).get('gathered') if isinstance((self.gap or {}).get('gathered'), dict) else {}
         for step in _steps(self.approved):
             if not step.get('enabled', True):
                 continue
@@ -326,14 +446,23 @@ class PlanRevision:
             observed = _finding_shown(row.get('observation'))
             observed = {'observation': observed} if observed else {}
             if step_id in self.kept:
+                declared = [output for output in step.get('outputs') or () if isinstance(output, dict)]
+                # What each output returned, and how many sources a gather step's result cited
+                # (from 1.0.145): what the planner weighs a gap against.
+                returned = _returned(row, [output.get('name') for output in declared])
+                sources = (gathered.get(step_id) or {}).get('sources')
                 completed.append({
                     **entry, 'result': 'partial' if row.get('status') == 'partial' else 'complete',
                     'outputs': [
-                        {'name': output.get('name'), 'kind': output.get('kind')}
-                        for output in step.get('outputs') or () if isinstance(output, dict)
+                        {'name': output.get('name'), 'kind': output.get('kind'), **returned.get(output.get('name'), {})}
+                        for output in declared
                     ],
+                    **({'sources_returned': sources} if type(sources) is int else {}),
                     **observed,
                 })
+            elif step_id in self.held:
+                # The answer that waits for this decision: its gaps are in ``gap``.
+                failed.append({**entry, 'failure': {'code': ANSWER_STATES_GAP_CODE}})
             elif row.get('status') == 'failed' and failure.get('code') != 'dependency_unavailable':
                 public = safe_failure(failure)
                 shown = _finding_shown(self.findings.get(step_id))
@@ -359,6 +488,8 @@ class PlanRevision:
                    if type(self.round_number) is int and type(self.round_limit) is int else {}),
             },
             'completed_steps': completed, 'failed_steps': failed, 'steps_not_run': not_run,
+            # The gap the planner decides about (from 1.0.145; functions_gap_loop).
+            **({'gap': self._gap_context()} if self.gap else {}),
             'deliverables': [
                 {
                     'id': identifier, 'kind': item.get('kind'),
@@ -367,12 +498,102 @@ class PlanRevision:
                 }
                 for identifier, item in _planned_deliverables(self.approved).items()
             ],
+            # What the next plan must still calculate (from 1.0.176; ``check_successor_plan``).
+            **({'calculation_required_for': _by_mode(required)}
+               if (required := calculation_requirements(self.approved)) else {}),
         }
+
+    def _observed_headers(self):
+        """The complete headers failed preparations of the attempt observed, by document and read.
+
+        Each is the ``names_that_exist`` of a step's ``request_names_not_found`` observation of
+        kind column, for the dataset of that step's request in that document, read the same way.
+        A listing cut short is not a complete header and is left out.
+        """
+        headers = {}
+        for step in _steps(self.approved):
+            row = self.rows.get(step.get('step_id')) or {}
+            observed = row.get('observation') if isinstance(row.get('observation'), dict) else {}
+            if (
+                row.get('status') != 'failed' or observed.get('code') != REQUEST_NAMES_NOT_FOUND
+                or observed.get('kind') != 'column' or observed.get('names_that_exist_not_all_listed')
+                or not isinstance(observed.get('document_id'), str)
+            ):
+                continue
+            request = (step.get('arguments') or {}).get('preparation_request')
+            for dataset in (request or {}).get('datasets') or () if isinstance(request, dict) else ():
+                if isinstance(dataset, dict) and dataset.get('document_id') == observed['document_id']:
+                    headers[(observed['document_id'], _dataset_read(dataset))] = list(observed.get('names_that_exist') or ())
+        return headers
 
     def failed_step_count(self):
         return sum(
             1 for row in self.rows.values()
             if row.get('status') == 'failed' and (row.get('failure') or {}).get('code') != 'dependency_unavailable'
+        )
+
+    def _gap_context(self):
+        """The gap the planner decides about, as it reads it (from 1.0.145).
+
+        The answer step that waits, each requirement its check says it met only by stating
+        what was not found, with what the check found and what would fill it, the round, and
+        the reasons a ``cannot_be_filled`` reply may give.
+        """
+        return {
+            'answer_step_id': self.gap['step_id'],
+            'the_answer_met_these_only_by_stating_what_was_not_found': [
+                {
+                    'id': item.get('id'), 'requirement': item.get('requirement'),
+                    'what_the_check_found': item.get('reason'),
+                    'gap_kinds': list(item.get('gap_kinds') or ()),
+                }
+                for item in self.gap.get('gaps') or () if isinstance(item, dict)
+            ],
+            **({'round': self.round_number, 'last_round': self.round_limit}
+               if type(self.round_number) is int and type(self.round_limit) is int else {}),
+            'cannot_be_filled_reasons': list(CANNOT_BE_FILLED_REASONS),
+        }
+
+    def new_gather_steps(self, plan):
+        """The steps of ``plan`` that gather again, by step ID (from 1.0.96).
+
+        Each is enabled, of role gather and to run now, not a kept step, and not a step the
+        attempt completed written again: its capability, arguments and inputs are not those of
+        any completed step, whatever its step ID (``step_definition``). Such a copy reads what
+        was read before. Another query, another source or a deeper read is not a copy.
+        """
+        ran = {
+            step_definition(step) for step in _steps(self.approved) if step.get('step_id') in self.completed
+        }
+        return [
+            step.get('step_id') for step in _steps(plan)
+            if step.get('enabled', True) and step.get('role') == ROLE_GATHER
+            and step.get('step_id') not in self.kept and step_definition(step) not in ran
+        ]
+
+    def _require_gather(self, final):
+        """Refuse a plan given for a gap that gathers nothing again (from 1.0.145).
+
+        A finding like any other, inside the planner's correction: it names the gather steps
+        the attempt completed, whose definitions a new step must not repeat, and the reasons a
+        ``cannot_be_filled`` reply may give instead. Before 1.0.145 this was asked after the
+        planner's correction, and its refusal was final.
+        """
+        self.new_gather = self.new_gather_steps(final)
+        if self.new_gather:
+            return
+        raise _refused(
+            'no_new_gather_step',
+            'The answer states a gap in what was gathered, and this plan runs no step of role gather '
+            'that is not a completed step again. A step with the capability, arguments and inputs '
+            'of a completed step reads what it read. Run another query, another source, or a deeper '
+            'read of a source already read; or, when no gather can fill the gap, reply '
+            '{"kind": "cannot_be_filled", "reason": "<one of cannot_be_filled_reasons>"}.',
+            completed_gather_steps=sorted(
+                step.get('step_id') for step in _steps(self.approved)
+                if step.get('step_id') in self.completed and step.get('role') == ROLE_GATHER
+            ),
+            cannot_be_filled_reasons=list(CANNOT_BE_FILLED_REASONS),
         )
 
     # What the planner wrote ---------------------------------------------------------
@@ -476,6 +697,16 @@ class PlanRevision:
                 ids_that_are_not_deliverables=unknown, deliverables_of_the_approved_plan=sorted(before),
             )
         final = self.finish(plan)
+        # A revision keeps the approved plan's delivery (from 1.0.208): a chat attempt that
+        # failed cannot turn itself into work that runs later or without the person, which is
+        # what admits a hand-off.
+        approved_delivery = ((self.approved or {}).get('intent') or {}).get('delivery', PLAN_DELIVERY_NOW)
+        revised_delivery = ((final or {}).get('intent') or {}).get('delivery', PLAN_DELIVERY_NOW)
+        if revised_delivery != approved_delivery:
+            raise _refused(
+                'delivery_changed', 'A revised plan keeps the delivery of the plan as approved.',
+                delivery_of_the_approved_plan=approved_delivery, delivery_of_this_plan=revised_delivery,
+            )
         # A plan that reaches for a capability or a source outside the approved plan is
         # not refused: it is kept for the person's approval (open item 75, from 1.0.3).
         added = {}
@@ -509,6 +740,9 @@ class PlanRevision:
                     step_id for step_id, row in self.rows.items() if row.get('status') == 'failed'
                 ),
             )
+        if self.gap:
+            # A plan given for a gap gathers again (from 1.0.145).
+            self._require_gather(final)
         # Content a renderer refused renders the same way again. In one test run a Word file
         # and a PDF were refused on each of three attempts: every revision kept the content
         # and gave the file step a new name (from 1.0.2).
@@ -531,6 +765,21 @@ class PlanRevision:
                 'refused_content_rendered_again',
                 'A file step reads content that the same file format was refused for in this attempt.',
                 file_steps_that_read_refused_content=again,
+            )
+        # A preparation that asks again for columns a failed one was told its table does not have
+        # fails the same way (from 1.0.189). In run 23 (NASA-09 t2) the revision repeated the
+        # request under new step names and was run, and failed, twice more.
+        observed = self._observed_headers()
+        repeated = preparation_columns_not_found(
+            {'steps': [step for step in _steps(final) if step.get('step_id') not in self.kept]},
+            lambda dataset: observed.get((dataset.get('document_id'), _dataset_read(dataset))),
+        ) if observed else []
+        if repeated:
+            raise _refused(
+                FAILED_REQUEST_REPEATED,
+                'A preparation step asks a table for a column that a failed step of this attempt was told '
+                'the table does not have. Use the table\'s columns as they are named in columns_that_exist.',
+                datasets=repeated,
             )
         validate_generated_plan_tabular_admission(final)
         if callable(self.reusable):

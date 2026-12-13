@@ -12,9 +12,7 @@ and generates valid YAML output alongside the JSON format.
 import sys
 import os
 import yaml
-import json
 import requests
-from urllib.parse import urljoin
 
 # Add the application directory to the path
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'application', 'single_app'))
@@ -33,6 +31,7 @@ def test_yaml_openapi_generation():
         
         # Test JSON endpoint (existing functionality)
         print("  • Testing JSON endpoint...")
+        json_spec = None
         try:
             json_response = requests.get(json_endpoint, timeout=10)
             print(f"    JSON Status Code: {json_response.status_code}")

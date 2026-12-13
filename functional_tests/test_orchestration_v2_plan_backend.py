@@ -632,9 +632,10 @@ class V2PlanBackendTests(unittest.TestCase):
                     reply['planner_contract_version'] = 1
                 else:
                     reply['steps'][0]['inputs']['evidence']['binding']['existing_result'] = 'invented'
-                    # From 0.261.509 the planner is told the name and asked once more. The same
-                    # reply again is a refusal it has been given, which ends planning.
-                    self.responses.append(deepcopy(reply))
+                # From 0.261.509 (an alias) and 1.0.158 (any refusal of the planner's own reply,
+                # the contract version included) the planner is told and asked once more. The
+                # same reply again is a refusal it has been given, which ends planning.
+                self.responses.append(deepcopy(reply))
                 with self.assertRaises(self.planner.PlannerError):
                     self.edit(record, reply)
         current = self.read()
@@ -790,7 +791,9 @@ class V2PlanBackendTests(unittest.TestCase):
             self.edit(record, self.reply(record), export_catalog=narrowed, rendering_service=rendering)
         self.assertEqual(failure.exception.code, 'capability_unavailable')
         self.assertEqual(checked['steps'], record['plan']['steps'])
-        self.assertEqual(checked['steps'][1]['arguments']['profile'], 'exact_records_v1')
+        # The file reads a saved result, not the answer, so it runs before the answer (from 1.0.87).
+        file_step = next(step for step in checked['steps'] if step['step_id'] == 'file')
+        self.assertEqual(file_step['arguments']['profile'], 'exact_records_v1')
         current = self.read()
         self.assertEqual(current, record)
         self.assertEqual(self.model_calls, [])

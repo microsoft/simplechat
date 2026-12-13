@@ -15,6 +15,7 @@ import logging
 import time
 import re
 import datetime
+from urllib.parse import urlparse
 from typing import Dict, Any, List, Optional, Union
 import json
 from semantic_kernel_plugins.base_plugin import BasePlugin
@@ -72,12 +73,11 @@ class AzureBillingPlugin(BasePlugin):
             client_id = self.auth.get('identity')
             client_secret = self.auth.get('key')
 
-            # Determine AAD authority host based on management endpoint (public, gov, china)
-            host = self.endpoint.lower()
-            if "management.usgovcloudapi.net" in host:
+            # Determine the sign-in authority from the management endpoint's host name (public or
+            # government cloud). The parsed host is compared, not a substring of the whole URL.
+            host = (urlparse(self.endpoint).hostname or "").lower()
+            if host == "management.usgovcloudapi.net":
                 aad_authority_host = "login.microsoftonline.us"
-            elif "management.azure.com" in host:
-                aad_authority_host = "login.microsoftonline.com"
             else:
                 aad_authority_host = "login.microsoftonline.com"
 

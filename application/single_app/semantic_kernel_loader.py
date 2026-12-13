@@ -65,8 +65,8 @@ from model_endpoint_clients import (
     resolve_model_inference_endpoint,
     resolve_openai_style_request_api_version,
 )
-from functions_appinsights import log_event, get_appinsights_logger
 from functions_action_guidance import build_agent_action_reference, verified_agent_context
+from functions_appinsights import log_event, get_appinsights_logger
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCaptureError, require_invocation_capture,
 )
@@ -1456,7 +1456,7 @@ def initialize_semantic_kernel(user_id: str=None, redis_client=None):
         level=logging.INFO
     )
     settings = app_settings_cache.get_settings_cache()
-    log_event(f"[SK_LOADER] Settings check - per_user_semantic_kernel: {settings.get('per_user_semantic_kernel', False)}, user_id: {user_id}", level=logging.INFO)
+    log_event("[SK_LOADER] Settings check", extra={"per_user_semantic_kernel": bool(settings.get('per_user_semantic_kernel', False)), "user_id": user_id}, level=logging.INFO)
     
     if settings.get('per_user_semantic_kernel', False) and user_id is not None:
         debug_print(f"[SK_LOADER] Using per-user semantic kernel mode")
@@ -1488,7 +1488,7 @@ def initialize_semantic_kernel(user_id: str=None, redis_client=None):
         else:
             agent_names = [getattr(agent, 'name', 'unnamed') for agent in kernel_agents]
         print(f"[SK_LOADER] Successfully loaded {len(kernel_agents)} agents: {agent_names}")
-        log_event(f"[SK_LOADER] Successfully loaded {len(kernel_agents)} agents: {agent_names}", level=logging.INFO)
+        log_event("[SK_LOADER] Successfully loaded agents", extra={"agent_count": len(kernel_agents)}, level=logging.INFO)
     else:
         debug_print(f"[SK_LOADER] No agents loaded - kernel_agents is None")
         log_event("[SK_LOADER] No agents loaded - kernel_agents is None", level=logging.WARNING)
@@ -1944,7 +1944,6 @@ def _load_agent_plugins_original_method(kernel, plugin_manifests, mode_label="gl
                 _log_unavailable_mcp_action(manifest)
                 continue
             name = manifest.get('name')
-            description = manifest.get('description', '')
             
             # Normalize for matching
             def normalize(s):
@@ -2000,19 +1999,19 @@ def _load_agent_plugins_original_method(kernel, plugin_manifests, mode_label="gl
                     register_action_plugin(kernel, plugin, manifest)
                     
                     print(f"[SK_LOADER] Successfully loaded agent plugin: {name} (type: {plugin_type})")
-                    log_event(f"[SK_LOADER] Successfully loaded agent plugin: {name} (type: {plugin_type}) [{mode_label}]",
-                            {"plugin_name": name, "plugin_type": plugin_type}, level=logging.INFO)
+                    log_event("[SK_LOADER] Successfully loaded agent plugin",
+                            {"mode": mode_label, "plugin_name": name, "plugin_type": plugin_type}, level=logging.INFO)
                             
                 except (ActionCredentialsRequired, M365PolicyError):
                     raise
                 except Exception as e:
                     print(f"[SK_LOADER] Failed to load agent plugin {name}: {e}")
-                    log_event(f"[SK_LOADER] Failed to load agent plugin: {name}: {e}",
+                    log_event("[SK_LOADER] Failed to load agent plugin",
                             {"plugin_name": name, "plugin_type": plugin_type, "error": str(e)}, 
                             level=logging.ERROR, exceptionTraceback=True)
             else:
                 print(f"[SK_LOADER] No matching plugin class found for: {name} (type: {plugin_type})")
-                log_event(f"[SK_LOADER] No matching plugin class found for: {name} (type: {plugin_type})",
+                log_event("[SK_LOADER] No matching plugin class found for agent plugin",
                         {"plugin_name": name, "plugin_type": plugin_type}, level=logging.WARNING)
                         
     except (ActionCredentialsRequired, M365PolicyError):
@@ -2020,6 +2019,7 @@ def _load_agent_plugins_original_method(kernel, plugin_manifests, mode_label="gl
     except Exception as e:
         print(f"[SK_LOADER] Error loading agent-specific plugins: {e}")
         log_event(f"[SK_LOADER] Error loading agent-specific plugins: {e}", level=logging.ERROR, exceptionTraceback=True)
+
 
 def _loaded_action_function_names(kernel, manifest):
     """Return only the exact function names the loaded kernel exposes to the model."""
@@ -2077,6 +2077,7 @@ def _build_loaded_action_context(kernel, plugin_manifests) -> str:
             level=logging.WARNING,
         )
     return context
+
 
 def _extract_sql_schema_for_instructions(kernel) -> str:
     """
@@ -2379,7 +2380,7 @@ def load_single_agent_for_kernel(
         ):
             invocation_capture.refuse()
     print(f"[SK_LOADER] load_single_agent_for_kernel starting - agent: {agent_cfg.get('name')}, mode: {mode_label}")
-    log_event(f"[SK_LOADER] load_single_agent_for_kernel starting - agent: {agent_cfg.get('name')}, mode: {mode_label}", level=logging.INFO)
+    log_event("[SK_LOADER] load_single_agent_for_kernel starting", extra={"agent_id": agent_cfg.get('id'), "mode": mode_label}, level=logging.INFO)
     
     # Redis is now optional for per-user mode
     if mode_label == "per-user":
@@ -2422,8 +2423,8 @@ def load_single_agent_for_kernel(
         endpoint = resolve_foundry_endpoint_from_settings(foundry_settings, settings)
         if not endpoint:
             log_event(
-                f"[SK_LOADER] Foundry endpoint missing for agent: {agent_config.get('name')} ({mode_label})",
-                {
+                "[SK_LOADER] Foundry endpoint missing for agent",
+                {"mode": mode_label,
                     "agent_name": agent_config.get("name"),
                     "agent_id": agent_config.get("id"),
                     "is_global": agent_config.get("is_global", False),
@@ -2442,8 +2443,8 @@ def load_single_agent_for_kernel(
             foundry_agent = AzureAIFoundryChatCompletionAgent(agent_config, settings)
         agent_objs[agent_config["name"]] = foundry_agent
         log_event(
-            f"[SK_LOADER] Registered Foundry agent: {agent_config['name']} ({mode_label})",
-            {
+            "[SK_LOADER] Registered Foundry agent",
+            {"mode": mode_label,
                 "agent_name": agent_config["name"],
                 "agent_id": agent_config.get("id"),
                 "is_global": agent_config.get("is_global", False),
@@ -2453,7 +2454,7 @@ def load_single_agent_for_kernel(
         )
         return kernel, agent_objs
 
-    log_event(f"[SK_LOADER] Agent config resolved for {agent_cfg.get('name')} - endpoint: {bool(agent_config.get('endpoint'))}, key: {bool(agent_config.get('key'))}, deployment: {agent_config.get('deployment')}, max_completion_tokens: {agent_config.get('max_completion_tokens')}", level=logging.INFO)
+    log_event("[SK_LOADER] Agent config resolved", extra={"agent_id": agent_cfg.get('id'), "endpoint_configured": bool(agent_config.get('endpoint')), "key_configured": bool(agent_config.get('key')), "deployment": agent_config.get('deployment'), "max_completion_tokens": agent_config.get('max_completion_tokens')}, level=logging.INFO)
     
     token_provider_present = bool(agent_config.get("token_provider"))
     has_auth = bool(agent_config.get("key")) or token_provider_present
@@ -2462,8 +2463,8 @@ def load_single_agent_for_kernel(
         print(f"[SK_LOADER] Model endpoint config valid for {agent_config['name']}, creating chat service...")
         if apim_enabled:
             log_event(
-                f"[SK_LOADER] Initializing APIM chat completion for agent: {agent_config['name']} ({mode_label})",
-                {
+                "[SK_LOADER] Initializing APIM chat completion for agent",
+                {"agent_id": agent_config.get('id'), "mode": mode_label,
                     "aoai_endpoint": agent_config["endpoint"],
                     "has_aoai_key": bool(agent_config.get("key")),
                     "aoai_deployment": agent_config["deployment"],
@@ -2475,8 +2476,8 @@ def load_single_agent_for_kernel(
             chat_service = create_chat_completion_service()
         else:
             log_event(
-                f"[SK_LOADER] Initializing GPT Direct chat completion for agent: {agent_config['name']} ({mode_label})",
-                {
+                "[SK_LOADER] Initializing GPT Direct chat completion for agent",
+                {"agent_id": agent_config.get('id'), "mode": mode_label,
                     "aoai_endpoint": agent_config["endpoint"],
                     "has_aoai_key": bool(agent_config.get("key")),
                     "aoai_deployment": agent_config["deployment"],
@@ -2490,8 +2491,8 @@ def load_single_agent_for_kernel(
             if invocation_capture is not None:
                 invocation_capture.refuse()
             log_event(
-                f"[SK_LOADER] Chat completion service could not be created for agent: {agent_config['name']} ({mode_label})",
-                {
+                "[SK_LOADER] Chat completion service could not be created for agent",
+                {"agent_id": agent_config.get('id'), "mode": mode_label,
                     "agent_name": agent_config["name"],
                     "aoai_endpoint": agent_config.get("endpoint"),
                     "aoai_deployment": agent_config.get("deployment"),
@@ -2542,8 +2543,8 @@ def load_single_agent_for_kernel(
                 maximum_auto_invoke_attempts=get_max_auto_invoke_attempts(settings),
             )
         log_event(
-            f"[SK_LOADER] Chat completion service registered for agent: {agent_config['name']} ({mode_label})",
-            {
+            "[SK_LOADER] Chat completion service registered for agent",
+            {"agent_id": agent_config.get('id'), "mode": mode_label,
                 "aoai_endpoint": agent_config["endpoint"],
                 "has_aoai_key": bool(agent_config.get("key")),
                 "aoai_deployment": agent_config["deployment"],
@@ -2564,8 +2565,8 @@ def load_single_agent_for_kernel(
         print(f"  - token_provider: {token_provider_present}")
         print(f"  - deployment: {bool(agent_config.get('deployment'))}")
         log_event(
-            f"[SK_LOADER] AzureChatCompletion or configuration not resolved for agent: {agent_config['name']} ({mode_label})",
-            {
+            "[SK_LOADER] AzureChatCompletion or configuration not resolved for agent",
+            {"agent_id": agent_config.get('id'), "mode": mode_label,
                 "agent_name": agent_config["name"],
                 "aoai_endpoint": agent_config["endpoint"],
                 "has_aoai_key": bool(agent_config.get("key")),
@@ -2768,8 +2769,8 @@ def load_single_agent_for_kernel(
             agent_objs[agent_config["name"]] = agent_obj
             print(f"[SK_LOADER] Successfully created agent {agent_config['name']}")
             log_event(
-                f"[SK_LOADER] ChatCompletionAgent initialized for agent: {agent_config['name']} ({mode_label})",
-                {
+                "[SK_LOADER] ChatCompletionAgent initialized for agent",
+                {"agent_id": agent_config.get('id'), "mode": mode_label,
                     "aoai_endpoint": agent_config["endpoint"],
                     "has_aoai_key": bool(agent_config.get("key")),
                     "aoai_deployment": agent_config["deployment"],
@@ -2786,8 +2787,8 @@ def load_single_agent_for_kernel(
                 invocation_capture.fail(e)
             print(f"[SK_LOADER] EXCEPTION creating agent {agent_config['name']}: {e}")
             log_event(
-                f"[SK_LOADER] Failed to initialize ChatCompletionAgent for agent: {agent_config['name']} ({mode_label}): {e}",
-                {"error": str(e), "agent_name": agent_config["name"]},
+                "[SK_LOADER] Failed to initialize ChatCompletionAgent for agent",
+                {"agent_id": agent_config.get('id'), "mode": mode_label, "error": str(e), "agent_name": agent_config["name"]},
                 level=logging.ERROR,
                 exceptionTraceback=True
             )
@@ -2798,8 +2799,8 @@ def load_single_agent_for_kernel(
             invocation_capture.refuse()
         print(f"[SK_LOADER] Cannot create agent - LoggingChatCompletionAgent available: {bool(LoggingChatCompletionAgent)}, chat_service available: {bool(chat_service)}")
         log_event(
-            f"[SK_LOADER] ChatCompletionAgent or AzureChatCompletion not available for agent: {agent_config['name']} ({mode_label})",
-            {"agent_name": agent_config["name"]},
+            "[SK_LOADER] ChatCompletionAgent or AzureChatCompletion not available for agent",
+            {"agent_id": agent_config.get('id'), "mode": mode_label, "agent_name": agent_config["name"]},
             level=logging.ERROR,
             exceptionTraceback=True
         )
@@ -2807,7 +2808,7 @@ def load_single_agent_for_kernel(
         return None, None
     
     print(f"[SK_LOADER] load_single_agent_for_kernel completed - returning {len(agent_objs)} agents: {list(agent_objs.keys())}")
-    log_event(f"[SK_LOADER] load_single_agent_for_kernel completed - returning {len(agent_objs)} agents: {list(agent_objs.keys())}", level=logging.INFO)
+    log_event("[SK_LOADER] load_single_agent_for_kernel completed", extra={"agent_count": len(agent_objs)}, level=logging.INFO)
     return kernel, agent_objs
 
 def _get_plugin_secret_context(plugin_manifest):
@@ -2998,8 +2999,8 @@ def resolve_key_vault_secrets_in_plugins(plugin_manifest, settings):
                 if mcp_action:
                     raise McpConfigurationError("MCP action credentials could not be resolved.") from exc
                 log_event(
-                    f"[SK_LOADER] Blocked plugin additionalField secret resolution for '{field_name}': {exc}",
-                    extra={
+                    "[SK_LOADER] Blocked plugin additionalField secret resolution",
+                    extra={"error": str(exc),
                         "plugin_name": plugin_manifest.get("name"),
                         "plugin_id": plugin_manifest.get("id"),
                         "scope": scope,
@@ -3216,7 +3217,6 @@ def _load_plugins_original_method(kernel, plugin_manifests, settings, mode_label
             if plugin_type == 'agent':
                 continue
             name = manifest.get('name')
-            description = manifest.get('description', '')
             # Normalize for matching
             def normalize(s):
                 return s.replace('_', '').replace('-', '').replace('plugin', '').lower() if s else ''
@@ -3258,8 +3258,8 @@ def _load_plugins_original_method(kernel, plugin_manifests, settings, mode_label
                         
                         if plugin_instance is None:
                             # Try fallback plugin if main plugin fails
-                            log_event(f"[SK_LOADER] Creating fallback plugin for {name} due to instantiation failures: {'; '.join(instantiation_errors)}",
-                                    {"plugin_name": name, "plugin_type": plugin_type, "errors": instantiation_errors}, level=logging.WARNING)
+                            log_event("[SK_LOADER] Creating fallback plugin due to instantiation failures",
+                                    {"error": '; '.join(instantiation_errors), "plugin_name": name, "plugin_type": plugin_type, "errors": instantiation_errors}, level=logging.WARNING)
                             plugin_instance = PluginErrorRecovery.create_fallback_plugin(name, plugin_type)
                         
                         if plugin_instance is None:
@@ -3271,29 +3271,29 @@ def _load_plugins_original_method(kernel, plugin_manifests, settings, mode_label
                     if hasattr(plugin, 'get_functions'):
                         try:
                             functions = plugin.get_functions()
-                            log_event(f"[SK_LOADER] Plugin {name} exposes {len(functions) if functions else 0} functions",
+                            log_event("[SK_LOADER] Plugin functions listed",
                                     {"plugin_name": name, "plugin_type": plugin_type, "function_count": len(functions) if functions else 0}, 
                                     level=logging.DEBUG)
                         except (ActionCredentialsRequired, M365PolicyError):
                             raise
                         except Exception as e:
-                            log_event(f"[SK_LOADER] Warning: Plugin {name} get_functions() failed: {e}",
+                            log_event("[SK_LOADER] Plugin get_functions() failed",
                                     {"plugin_name": name, "plugin_type": plugin_type, "error": str(e)}, level=logging.WARNING)
                     
                     register_action_plugin(kernel, plugin, manifest)
-                    log_event(f"[SK_LOADER] Successfully loaded plugin: {name} (type: {plugin_type}) [{mode_label}]",
-                            {"plugin_name": name, "plugin_type": plugin_type}, level=logging.INFO)
+                    log_event("[SK_LOADER] Successfully loaded plugin",
+                            {"mode": mode_label, "plugin_name": name, "plugin_type": plugin_type}, level=logging.INFO)
                 except (ActionCredentialsRequired, M365PolicyError):
                     raise
                 except Exception as e:
-                    log_event(f"[SK_LOADER] Failed to instantiate plugin: {name}: {e}",
+                    log_event("[SK_LOADER] Failed to instantiate plugin",
                             {"plugin_name": name, "plugin_type": plugin_type, "error": str(e), "error_type": type(e).__name__}, 
                             level=logging.ERROR, exceptionTraceback=True)
                     # Continue with other plugins instead of failing completely
                     continue
             else:
-                log_event(f"[SK_LOADER] Unknown plugin type: {plugin_type} for plugin '{name}' [{mode_label}]",
-                        {"plugin_name": name, "plugin_type": plugin_type}, level=logging.WARNING)
+                log_event("[SK_LOADER] Unknown plugin type",
+                        {"mode": mode_label, "plugin_name": name, "plugin_type": plugin_type}, level=logging.WARNING)
     except (ActionCredentialsRequired, M365PolicyError):
         raise
     except Exception as e:
@@ -3318,7 +3318,7 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
     
     if force_enable_agents:
         enable_agents = True
-        log_event(f"[SK_LOADER] Force enabling agents due to request agent_info (agent: {request_agent_name})", level=logging.INFO)
+        log_event("[SK_LOADER] Force enabling agents due to request agent_info", extra={"agent_name": request_agent_name}, level=logging.INFO)
     
     selected_agent = user_settings.get('selected_agent')
     
@@ -3327,19 +3327,19 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
         if not isinstance(request_agent_info, dict):
             request_agent_info = {"name": request_agent_info}
         selected_agent = request_agent_info
-        log_event(f"[SK_LOADER] Using agent from request: {request_agent_info}", level=logging.INFO)
+        log_event("[SK_LOADER] Using agent from request", extra={"agent_id": request_agent_info.get('id'), "is_global": bool(request_agent_info.get('is_global')), "is_group": bool(request_agent_info.get('is_group'))}, level=logging.INFO)
     
     # If agents are disabled or no agent is selected, skip agent loading entirely
     if not enable_agents:
         print(f"[SK_LOADER] User {user_id} has agents disabled. Proceeding in model-only mode.")
-        log_event(f"[SK_LOADER] User {user_id} has agents disabled. Proceeding in model-only mode.", level=logging.INFO)
+        log_event("[SK_LOADER] User has agents disabled. Proceeding in model-only mode.", extra={"user_id": user_id}, level=logging.INFO)
         # Still load core plugins for basic functionality
         load_core_plugins_only(kernel, settings)
         return kernel, None
         
     if not selected_agent:
         print(f"[SK_LOADER] User {user_id} has no agent selected. Proceeding in model-only mode.")
-        log_event(f"[SK_LOADER] User {user_id} has no agent selected. Proceeding in model-only mode.", level=logging.INFO)
+        log_event("[SK_LOADER] User has no agent selected. Proceeding in model-only mode.", extra={"user_id": user_id}, level=logging.INFO)
         # Still load core plugins for basic functionality
         load_core_plugins_only(kernel, settings)
         return kernel, None
@@ -3500,12 +3500,12 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
                 ):
                     agents_cfg.append(group_agent_cfg)
                 log_event(
-                    f"[SK_LOADER] Added group agent '{group_agent_cfg.get('name')}' from group {effective_group_id} to candidate list.",
+                    "[SK_LOADER] Added group agent to candidate list", extra={"agent_id": group_agent_cfg.get('id'), "group_id": effective_group_id},
                     level=logging.INFO
                 )
             else:
                 log_event(
-                    f"[SK_LOADER] Selected group agent '{selected_agent_data.get('name')}' not found for group {effective_group_id}.",
+                    "[SK_LOADER] Selected group agent not found for group", extra={"agent_id": selected_agent_data.get('id'), "group_id": effective_group_id},
                     level=logging.WARNING
                 )
 
@@ -3538,9 +3538,9 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
         agents_cfg = list(all_agents.values())
         print(f"[SK_LOADER] After merging: {len(agents_cfg)} total agents")
         debug_print(f"[SK_LOADER] Merged agents: {[(a.get('name'), a.get('is_global', False)) for a in agents_cfg]}")
-        log_event(f"[SK_LOADER] Merged global agents into per-user agents: {[a.get('name') for a in agents_cfg]}", level=logging.INFO)
+        log_event("[SK_LOADER] Merged global agents into per-user agents", extra={"agent_count": len(agents_cfg)}, level=logging.INFO)
 
-    log_event(f"[SK_LOADER] Found {len(agents_cfg)} agents for user '{user_id}'.",
+    log_event("[SK_LOADER] Found agents for user",
         extra={
             "user_id": user_id,
             "agents_count": len(agents_cfg),
@@ -3558,7 +3558,7 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
         all_plugins = {p.get('name'): p for p in plugin_manifests}
         all_plugins.update({p.get('name'): p for p in global_plugins})
         plugin_manifests = list(all_plugins.values())
-        log_event(f"[SK_LOADER] Merged global plugins into per-user plugins: {[p.get('name') for p in plugin_manifests]}", level=logging.INFO)
+        log_event("[SK_LOADER] Merged global plugins into per-user plugins", extra={"plugin_count": len(plugin_manifests)}, level=logging.INFO)
     
     # DON'T load all user plugins globally - only load core plugins for per-user mode
     # Agent-specific plugins will be loaded by the agent itself based on actions_to_load
@@ -3585,7 +3585,7 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
     else:
         debug_print(f"[SK_LOADER] User {user_id} selected_agent is not a dict: {selected_agent}. Using None.")
         log_event(
-            f"[SK_LOADER] User {user_id} selected_agent is not a dict: {selected_agent}. Using None.",
+            "[SK_LOADER] User selected_agent is not a dict. Using None.", extra={"user_id": user_id, "selected_agent_type": type(selected_agent).__name__},
             level=logging.ERROR
         )
         selected_agent_name = None
@@ -3626,7 +3626,7 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
         else:
             print(f"[SK_LOADER] User {user_id} No agent found matching user-selected agent: {selected_agent_name}")
             log_event(
-                f"[SK_LOADER] User {user_id} No agent found matching user-selected agent: {selected_agent_name}",
+                "[SK_LOADER] No agent found matching user-selected agent", extra={"user_id": user_id, "agent_id": selected_agent_id},
                 level=logging.WARNING
             )
     # If not found, try global selected agent
@@ -3645,7 +3645,7 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
             else:
                 print(f"[SK_LOADER] User {user_id} No agent found matching global selected agent: {global_selected_agent_name}")
                 log_event(
-                    f"[SK_LOADER] User {user_id} No agent found matching global selected agent: {global_selected_agent_name}",
+                    "[SK_LOADER] No agent found matching global selected agent", extra={"user_id": user_id, "agent_name": global_selected_agent_name},
                     level=logging.WARNING
                 )
 
@@ -3656,7 +3656,7 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
         debug_print(f"[SK_LOADER] User {user_id} Requested agent: '{selected_agent_name}' with is_global={is_global_flag}")
         print(f"[SK_LOADER] User {user_id} No agent selected. Proceeding in model-only mode - no agents loaded.")
         log_event(
-            f"[SK_LOADER] User {user_id} No agent selected. Proceeding in model-only mode - no agents loaded.",
+            "[SK_LOADER] No agent selected. Proceeding in model-only mode - no agents loaded.", extra={"user_id": user_id},
             level=logging.INFO
         )
         return kernel, None
@@ -3680,9 +3680,9 @@ def load_user_semantic_kernel(kernel: Kernel, settings, user_id: str, redis_clie
         kernel, agent_objs = load_single_agent_for_kernel(kernel, agent_cfg, settings, g, redis_client=redis_client, mode_label="per-user", group_scope_id=effective_group_id, construction_profile="per-user")
     else:
         log_event(
-            f"[SK_LOADER] Unsupported agent_type '{agent_type}' for agent '{agent_cfg.get('name')}'. Defaulting to local path.",
+            "[SK_LOADER] Unsupported agent_type. Defaulting to local path.",
             level=logging.WARNING,
-            extra={'agent_type': agent_type, 'agent_name': agent_cfg.get('name')}
+            extra={"agent_id": agent_cfg.get('id'), 'agent_type': agent_type, 'agent_name': agent_cfg.get('name')}
         )
         kernel, agent_objs = load_single_agent_for_kernel(kernel, agent_cfg, settings, g, redis_client=redis_client, mode_label="per-user", group_scope_id=effective_group_id, construction_profile="per-user")
     print(f"[SK_LOADER] User {user_id} Agent loading completed. Agent objects: {type(agent_objs)} with {len(agent_objs) if agent_objs else 0} items")
@@ -3707,7 +3707,7 @@ def load_semantic_kernel(kernel: Kernel, settings):
     enable_multi_agent_orchestration = settings.get('enable_multi_agent_orchestration', False)
     merge_global = settings.get('merge_global_semantic_kernel_with_workspace', False)
     
-    log_event(f"[SK_LOADER] Configuration check - agents_cfg count: {len(agents_cfg)}, enable_multi_agent_orchestration: {enable_multi_agent_orchestration}, merge_global: {merge_global}", level=logging.INFO)
+    log_event("[SK_LOADER] Configuration check", extra={"agent_count": len(agents_cfg), "enable_multi_agent_orchestration": bool(enable_multi_agent_orchestration), "merge_global": bool(merge_global)}, level=logging.INFO)
     
     # PATCH: Merge global agents if enabled
     if merge_global:
@@ -3726,7 +3726,7 @@ def load_semantic_kernel(kernel: Kernel, settings):
             if not any(a.get('name') == ga.get('name') for a in merged_agents):
                 merged_agents.append(ga)
         agents_cfg = merged_agents
-        log_event(f"[SK_LOADER] Merged global agents into workspace agents: {[a.get('name') for a in agents_cfg]}", level=logging.INFO)
+        log_event("[SK_LOADER] Merged global agents into workspace agents", extra={"agent_count": len(agents_cfg)}, level=logging.INFO)
     # END PATCH
     
     agent_objs = None
@@ -3752,8 +3752,8 @@ def load_semantic_kernel(kernel: Kernel, settings):
                         chat_service = kernel.get_service(service_id=service_id)
                     except Exception:
                         log_event(
-                            f"[SK_LOADER] Creating chat completion service {service_id} for agent: {agent_config['name']}",
-                            {
+                            "[SK_LOADER] Creating chat completion service for agent",
+                            {"agent_id": agent_config.get('id'),
                                 "aoai_endpoint": agent_config["endpoint"],
                                 "has_aoai_key": bool(agent_config.get("key")),
                                 "aoai_deployment": agent_config["deployment"],
@@ -3775,7 +3775,7 @@ def load_semantic_kernel(kernel: Kernel, settings):
                             )
                             kernel.add_service(guard_chat_service(chat_service))
                 except Exception as e:
-                    log_event(f"[SK_LOADER] Failed to create or get AzureChatCompletion for agent: {agent_config['name']}: {e}", {"error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
+                    log_event("[SK_LOADER] Failed to create or get AzureChatCompletion for agent", {"agent_id": agent_config.get('id'), "error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
             if LoggingChatCompletionAgent and chat_service:
                 try:
                     if should_apply_prompt_settings(agent_config, settings):
@@ -3813,12 +3813,12 @@ def load_semantic_kernel(kernel: Kernel, settings):
                     # PATCH: Badge global agents
                     if agent_cfg.get('is_global'):
                         agent_obj.is_global = True
-                        log_event(f"[SK_LOADER] Agent '{agent_obj.name}' is marked as global.", level=logging.INFO)
+                        log_event("[SK_LOADER] Agent is marked as global", extra={"agent_id": agent_config.get('id')}, level=logging.INFO)
                     agent_objs[agent_config["name"]] = agent_obj
                     specialist_agents.append(agent_obj)
                     log_event(
-                        f"[SK_LOADER] ChatCompletionAgent initialized for agent: {agent_config['name']}",
-                        {
+                        "[SK_LOADER] ChatCompletionAgent initialized for agent",
+                        {"agent_id": agent_config.get('id'),
                             "aoai_endpoint": agent_config["endpoint"],
                             "has_aoai_key": bool(agent_config.get("key")),
                             "aoai_deployment": agent_config["deployment"],
@@ -3832,8 +3832,8 @@ def load_semantic_kernel(kernel: Kernel, settings):
                     raise
                 except Exception as e:
                     log_event(
-                        f"[SK_LOADER] Failed to initialize ChatCompletionAgent for agent: {agent_config['name']}: {e}",
-                        extra={"error": str(e), "agent_name": agent_config["name"]},
+                        "[SK_LOADER] Failed to initialize ChatCompletionAgent for agent",
+                        extra={"agent_id": agent_config.get('id'), "error": str(e), "agent_name": agent_config["name"]},
                         level=logging.ERROR,
                         exceptionTraceback=True
                     )
@@ -3841,13 +3841,13 @@ def load_semantic_kernel(kernel: Kernel, settings):
             else:
                 if chat_service is None:
                     log_event(
-                        f"[SK_LOADER] No AzureChatCompletion service {service_id} available for agent: {agent_config['name']}",
-                        extra={"agent_name": agent_config["name"]},
+                        "[SK_LOADER] No AzureChatCompletion service available for agent",
+                        extra={"agent_id": agent_config.get('id'), "agent_name": agent_config["name"]},
                         level=logging.ERROR
                     )
                 log_event(
-                    f"[SK_LOADER] ChatCompletionAgent or AzureChatCompletion not available for agent: {agent_config['name']}",
-                    extra={"agent_name": agent_config["name"], },
+                    "[SK_LOADER] ChatCompletionAgent or AzureChatCompletion not available for agent",
+                    extra={"agent_id": agent_config.get('id'), "agent_name": agent_config["name"], },
                     level=logging.WARNING
                 )
                 continue
@@ -3863,8 +3863,8 @@ def load_semantic_kernel(kernel: Kernel, settings):
                         chat_service = kernel.get_service(service_id=service_id)
                     except Exception:
                         log_event(
-                            f"[SK_LOADER] Creating chat completion service {service_id} for orchestrator agent: {orchestrator_config['name']}",
-                            {
+                            "[SK_LOADER] Creating chat completion service for orchestrator agent",
+                            {"agent_id": orchestrator_config.get('id'),
                                 "aoai_endpoint": orchestrator_config["endpoint"],
                                 "aoai_key": f"{orchestrator_config['key'][:3]}..." if orchestrator_config["key"] else None,
                                 "aoai_deployment": orchestrator_config["deployment"],
@@ -3900,8 +3900,8 @@ def load_semantic_kernel(kernel: Kernel, settings):
                     max_rounds=max_rounds,
                     prompt_execution_settings=prompt_settings)
                 log_event(
-                    f"[SK_LOADER] SCGroupChatManager created for orchestrator agent: {orchestrator_cfg.get('name')}",
-                    {
+                    "[SK_LOADER] SCGroupChatManager created for orchestrator agent",
+                    {"agent_id": orchestrator_cfg.get('id'),
                         "orchestrator_name": orchestrator_cfg.get('name'),
                         "num_specialist_agents": num_agents,
                         "max_rounds": max_rounds
@@ -3917,8 +3917,8 @@ def load_semantic_kernel(kernel: Kernel, settings):
                 orchestrator_logger = ai_logger or fallback_logger
                 orchestrator_desc = orchestrator_cfg.get("description") or orchestrator_cfg.get("name") or "No description provided"
                 log_event(
-                    f"[SK_LOADER] Creating OrchestratorAgent: {orchestrator_cfg.get('name')}",
-                    {
+                    "[SK_LOADER] Creating OrchestratorAgent",
+                    {"agent_id": orchestrator_cfg.get('id'),
                         "orchestrator_name": orchestrator_cfg.get('name'),
                         "description": orchestrator_desc,
                         "specialist_agents": [a.name for a in specialist_agents]
@@ -3942,8 +3942,8 @@ def load_semantic_kernel(kernel: Kernel, settings):
                 orchestrator.id = orchestrator_config.get('id') or orchestrator_config.get('name') or "orchestrator"
                 agent_objs[orchestrator_cfg.get("name")] = orchestrator
                 log_event(
-                    f"[SK_LOADER] OrchestratorAgent initialized: {orchestrator_cfg.get('name')}",
-                    {
+                    "[SK_LOADER] OrchestratorAgent initialized",
+                    {"agent_id": orchestrator_cfg.get('id'),
                         "orchestrator_id": orchestrator.id,
                         "orchestrator_name": orchestrator_cfg.get('name'),
                         "description": orchestrator_desc
@@ -3956,7 +3956,7 @@ def load_semantic_kernel(kernel: Kernel, settings):
                 log_event(f"[SK_LOADER] Failed to initialize OrchestratorAgent: {e}", {"error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
 # region Single-agent orchestration
     else:
-        log_event(f"[SK_LOADER] Multi-agent orchestration check: enable_multi_agent_orchestration={enable_multi_agent_orchestration}, agents_cfg_count={len(agents_cfg)}", level=logging.INFO)
+        log_event("[SK_LOADER] Multi-agent orchestration check", extra={"enable_multi_agent_orchestration": bool(enable_multi_agent_orchestration), "agent_count": len(agents_cfg)}, level=logging.INFO)
         
         if enable_multi_agent_orchestration:
             # Multi-agent orchestration is enabled but no agents defined
@@ -3968,23 +3968,23 @@ def load_semantic_kernel(kernel: Kernel, settings):
         global_selected_agent_cfg = None
         global_selected_agent_info = settings.get('global_selected_agent')
         
-        log_event(f"[SK_LOADER] Single-agent mode - agents_cfg count: {len(agents_cfg)}, global_selected_agent_info: {global_selected_agent_info}", level=logging.INFO)
+        log_event("[SK_LOADER] Single-agent mode", extra={"agent_count": len(agents_cfg), "global_selected_agent_present": bool(global_selected_agent_info)}, level=logging.INFO)
         
         if global_selected_agent_info:
             global_selected_agent_cfg = next((a for a in agents_cfg if a.get('name') == global_selected_agent_info.get('name')), None)
             if not global_selected_agent_cfg:
-                log_event(f"[SK_LOADER] global_selected_agent name '{global_selected_agent_info.get('name')}' not found in semantic_kernel_agents. Fallback to first agent.", level=logging.WARNING)
+                log_event("[SK_LOADER] global_selected_agent not found in semantic_kernel_agents. Fallback to first agent.", extra={"agent_id": global_selected_agent_info.get('id')}, level=logging.WARNING)
                 if agents_cfg:
                     global_selected_agent_cfg = agents_cfg[0]
             else:
-                log_event(f"[SK_LOADER] Found global_selected_agent config: {global_selected_agent_cfg.get('name')}", level=logging.INFO)
+                log_event("[SK_LOADER] Found global_selected_agent config", extra={"agent_id": global_selected_agent_cfg.get('id')}, level=logging.INFO)
         else:
             if agents_cfg:
                 global_selected_agent_cfg = agents_cfg[0]
-                log_event(f"[SK_LOADER] No global_selected_agent_info, using first agent: {global_selected_agent_cfg.get('name')}", level=logging.INFO)
+                log_event("[SK_LOADER] No global_selected_agent_info, using first agent", extra={"agent_id": global_selected_agent_cfg.get('id')}, level=logging.INFO)
                 
         if global_selected_agent_cfg:
-            log_event(f"[SK_LOADER] Using global_selected_agent: {global_selected_agent_cfg.get('name')}", level=logging.INFO)
+            log_event("[SK_LOADER] Using global_selected_agent", extra={"agent_id": global_selected_agent_cfg.get('id')}, level=logging.INFO)
             agent_type = (global_selected_agent_cfg.get('agent_type') or 'local').lower()
             global_selected_agent_cfg['agent_type'] = agent_type
             if agent_type == 'local':
@@ -3993,9 +3993,9 @@ def load_semantic_kernel(kernel: Kernel, settings):
                 kernel, agent_objs = load_single_agent_for_kernel(kernel, global_selected_agent_cfg, settings, builtins, redis_client=None, mode_label="global", construction_profile="global")
             else:
                 log_event(
-                    f"[SK_LOADER] Unsupported agent_type '{agent_type}' for global agent '{global_selected_agent_cfg.get('name')}'. Defaulting to local path.",
+                    "[SK_LOADER] Unsupported agent_type for global agent. Defaulting to local path.",
                     level=logging.WARNING,
-                    extra={'agent_type': agent_type, 'agent_name': global_selected_agent_cfg.get('name')}
+                    extra={"agent_id": global_selected_agent_cfg.get('id'), 'agent_type': agent_type, 'agent_name': global_selected_agent_cfg.get('name')}
                 )
                 kernel, agent_objs = load_single_agent_for_kernel(kernel, global_selected_agent_cfg, settings, builtins, redis_client=None, mode_label="global", construction_profile="global")
             log_event(f"[SK_LOADER] load_single_agent_for_kernel returned agent_objs: {type(agent_objs)} with {len(agent_objs) if agent_objs else 0} agents", level=logging.INFO)
@@ -4047,7 +4047,7 @@ def load_semantic_kernel(kernel: Kernel, settings):
     log_event(f"[SK_LOADER] load_semantic_kernel final return - agent_objs: {type(agent_objs)} with {len(agent_objs) if agent_objs else 0} agents", level=logging.INFO)
     if agent_objs:
         agent_names = list(agent_objs.keys()) if isinstance(agent_objs, dict) else [getattr(agent, 'name', 'unnamed') for agent in agent_objs]
-        log_event(f"[SK_LOADER] Returning agent names: {agent_names}", level=logging.INFO)
+        log_event("[SK_LOADER] Returning agents", extra={"agent_count": len(agent_names)}, level=logging.INFO)
     else:
         log_event("[SK_LOADER] Returning None for agent_objs", level=logging.WARNING)
     return kernel, agent_objs
@@ -4063,7 +4063,7 @@ def set_prompt_settings_for_agent(chat_service, agent_config: dict):
     from the chat_service itself.
     """
     if not (chat_service and agent_config):
-        return
+        return None
 
     PromptExecutionSettingsClass = chat_service.get_prompt_execution_settings_class()
 
@@ -4135,7 +4135,6 @@ def set_prompt_settings_for_agent(chat_service, agent_config: dict):
             print(f"[SK_LOADER] Set reasoning_effort={reasoning_effort} for agent: {agent_config.get('name')}")
         except Exception as e:
             print(f"[SK_LOADER] Failed to set reasoning_effort for agent {agent_config.get('name')}: {e}")
-            pass
     
     if hasattr(prompt_exec_settings, 'function_choice_behavior'):
         if getattr(prompt_exec_settings, 'function_choice_behavior', None) is None:

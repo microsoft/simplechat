@@ -160,12 +160,12 @@ def test_debug_print_forwards_tagged_appinsights_trace():
     """Verify debug_print preserves console output and forwards a tagged debug trace."""
     print("🔍 Testing debug_print App Insights trace forwarding...")
     saved_modules = _install_logging_stubs(debug_enabled=True)
+    original_level = logging.getLogger('azure_monitor').level
 
     try:
         functions_appinsights = importlib.import_module('functions_appinsights')
         parent_logger = logging.getLogger('azure_monitor')
         capture_handler = _CaptureHandler()
-        original_level = parent_logger.level
 
         parent_logger.setLevel(logging.INFO)
         parent_logger.addHandler(capture_handler)

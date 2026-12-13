@@ -1,6 +1,10 @@
 # route_backend_public_prompts.py
 
+import logging
+
+from functions_appinsights import log_event
 from config import *
+from flask import jsonify, request
 from flask import current_app
 
 from functions_authentication import *
@@ -147,7 +151,7 @@ def register_route_backend_public_prompts(bp):
                 return jsonify({'error':'Not found'}), 404
             return jsonify(item), 200
         except Exception as e:
-            current_app.logger.error(f"Error fetching public prompt {prompt_id}: {e}")
+            log_event("Error fetching public prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({'error':'Unexpected error'}), 500
 
     @bp.route('/api/public_prompts/<prompt_id>', methods=['PATCH'])
@@ -186,7 +190,7 @@ def register_route_backend_public_prompts(bp):
                 return jsonify({'error':'Not found'}), 404
             return jsonify(result), 200
         except Exception as e:
-            current_app.logger.error(f"Error updating public prompt {prompt_id}: {e}")
+            log_event("Error updating public prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({'error':'Unexpected error'}), 500
 
     @bp.route('/api/public_prompts/<prompt_id>', methods=['DELETE'])
@@ -218,5 +222,5 @@ def register_route_backend_public_prompts(bp):
                 return jsonify({'error':'Not found'}), 404
             return jsonify({'message':'Deleted'}), 200
         except Exception as e:
-            current_app.logger.error(f"Error deleting public prompt {prompt_id}: {e}")
+            log_event("Error deleting public prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({'error':'Unexpected error'}), 500

@@ -39,7 +39,6 @@ shaped like the real ones, including the legacy shape that has no ``percentage_c
 """
 
 import ast
-import json
 import re
 import subprocess
 import sys

@@ -179,8 +179,8 @@ def test_azure_di_api_call():
             try:
                 os.unlink(test_pdf_path)
                 print(f"✅ Cleaned up test file: {test_pdf_path}")
-            except Exception as ex:
-                pass
+            except Exception:
+                pass  # Test cleanup is best effort.
         
     except Exception as e:
         print(f"❌ Test setup failed: {e}")

@@ -11,7 +11,6 @@ requests, application initialization, or real retry waits.
 import ast
 import email.utils
 import random
-import sys
 import time
 import types
 import unittest

@@ -59,9 +59,13 @@ const INLINE_CHART_FENCE = new RegExp(
     'gim',
 );
 
-/** A markdown table cell, with pipes escaped so one value cannot split the row. */
+/**
+ * A markdown table cell. Backslashes are escaped before pipes, so a backslash just before a pipe
+ * cannot cancel the pipe's escape and split the row.
+ */
 function tableCell(value: unknown): string {
     return String(value ?? '')
+        .replace(/\\/g, '\\\\')
         .replace(/\|/g, '\\|')
         .replace(/\n/g, ' ')
         .trim();

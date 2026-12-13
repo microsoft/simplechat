@@ -486,7 +486,6 @@ function loadGroupInfo(doneCallback) {
     const admins = group.admins || [];
     const docManagers = group.documentManagers || [];
     const groupStatus = group.status || 'active';
-    const isGroupEditable = (groupStatus === 'active' || groupStatus === 'upload_disabled');
     const isGroupLocked = (groupStatus === 'locked' || groupStatus === 'inactive');
 
     if (userId === group.owner?.id) {

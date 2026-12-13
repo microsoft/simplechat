@@ -162,7 +162,7 @@ def test_group_participant_management_wiring():
 
     assert 'group-single-user' in collaboration_source
     assert 'group_multi_user' in collaboration_source
-    assert '/api/collaboration/conversations/from-group/${conversationId}/members' in collaboration_source
+    assert '/api/collaboration/conversations/from-group/${encodeURIComponent(conversationId)}/members' in collaboration_source
     assert 'searchConversationParticipantCandidates' in collaboration_source
 
     assert 'group-single-user' in conversation_source

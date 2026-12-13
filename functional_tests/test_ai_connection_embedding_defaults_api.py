@@ -266,14 +266,14 @@ class AdminApiHarness:
             "keyvault_model_endpoint_delete_helper": lambda *_args, **_kwargs: self.events.append("delete"),
             "normalize_admin_settings_updates": lambda updates, _current: (copy.deepcopy(updates), {}, []),
             "get_admin_settings_api_secret_fields": lambda: [],
-            "get_secret_field_keys": lambda: set(),
+            "get_secret_field_keys": set,
             "_seed_connections_on_first_enable": lambda *_args: self.events.append("seed"),
             "_log_governance_setting_changes": lambda *_args: None,
             "_refresh_branding_static_files": lambda: None,
             "ensure_m365_workflow_encryption_key": lambda _settings: {
                 "status": "not_configured", "reason": "key_vault_disabled", "message": "",
             },
-            "_redact_admin_settings_for_v2": lambda updates: copy.deepcopy(updates),
+            "_redact_admin_settings_for_v2": copy.deepcopy,
             # Settings and endpoint saves now also run these real checks.
             "AZURE_ENVIRONMENT": "public",
             "ScreeningValidationError": ScreeningValidationError,

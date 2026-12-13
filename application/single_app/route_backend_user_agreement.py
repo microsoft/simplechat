@@ -1,6 +1,9 @@
 # route_backend_user_agreement.py
 
+import logging
+from functions_appinsights import log_event
 from config import *
+from flask import jsonify, request
 from functions_authentication import *
 from functions_settings import get_settings
 from functions_public_workspaces import find_public_workspace_by_id
@@ -163,5 +166,5 @@ def register_route_backend_user_agreement(bp):
             log_event(f"Error recording user agreement acceptance: {str(e)}", level=logging.ERROR)
             return jsonify({
                 "success": False,
-                "error": f"Failed to record acceptance: {str(e)}"
+                "error": "Failed to record acceptance."
             }), 500

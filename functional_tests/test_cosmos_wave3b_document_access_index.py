@@ -311,10 +311,14 @@ def test_projection_repair_clear_removes_stale_backlog_state_when_false_write_fa
 
 def test_wave3b_container_flags_and_hooks_are_wired():
     """Contract test for Wave 3B config, settings, and write-through hook markers."""
-    config_source = open(os.path.join(SINGLE_APP_DIR, "config.py"), "r", encoding="utf-8").read()
-    settings_source = open(os.path.join(SINGLE_APP_DIR, "functions_settings.py"), "r", encoding="utf-8").read()
-    documents_source = open(os.path.join(SINGLE_APP_DIR, "functions_documents.py"), "r", encoding="utf-8").read()
-    personal_route_source = open(os.path.join(SINGLE_APP_DIR, "route_backend_documents.py"), "r", encoding="utf-8").read()
+    with open(os.path.join(SINGLE_APP_DIR, "config.py"), "r", encoding="utf-8") as source_file:
+        config_source = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_settings.py"), "r", encoding="utf-8") as source_file:
+        settings_source = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "functions_documents.py"), "r", encoding="utf-8") as source_file:
+        documents_source = source_file.read()
+    with open(os.path.join(SINGLE_APP_DIR, "route_backend_documents.py"), "r", encoding="utf-8") as source_file:
+        personal_route_source = source_file.read()
 
     assert "cosmos_document_access_index_container_name = \"document_access_index\"" in config_source
     assert "PartitionKey(path=\"/scope_key\")" in config_source

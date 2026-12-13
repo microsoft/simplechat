@@ -175,9 +175,6 @@ def test_version_updated():
     
     try:
         # Read config.py to check version
-        config_path = os.path.join(parent_dir, 'config.py')
-        with open(config_path, 'r', encoding='utf-8') as f:
-            content = f.read()
         
         expected_version = "0.226.103"
         if app_version_is_at_least(expected_version):

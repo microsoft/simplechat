@@ -20,6 +20,7 @@ from functions_workspace_identities import (
     update_workspace_identity,
 )
 from swagger_wrapper import get_auth_security, swagger_route
+from functions_route_errors import log_route_exception
 
 
 WORKSPACE_IDENTITY_MANAGER_ROLES = ("Owner", "Admin", "DocumentManager")
@@ -46,7 +47,8 @@ def register_route_backend_workspace_identities(bp):
             return _error(str(error), 404)
         if isinstance(error, ValueError):
             return _error(str(error), 400)
-        return _error(str(error), 500)
+        log_route_exception('workspace_identities', error)
+        return _error("An unexpected error occurred. Try again, or contact an administrator if it continues.", 500)
 
     def _require_personal_context():
         return _current_user_id()

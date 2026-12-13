@@ -1,12 +1,14 @@
 # functions_orchestration_execution.py
 """Headless preparation and guarded publication for saved orchestration attempts.
 
-Version: 0.261.446
+Version: 1.0.189
 Implemented in: 0.261.127
+What an answer's check waited for is settled against the files the run produced in: 1.0.147
 Shared conversation answers mirrored into the shared thread in: 0.261.270
 Charts gather steps drew are shown, and chart and diagram delivery is checked, in: 0.261.293
 Saved reply verification tolerates lossless Cosmos numeric round trips in: 0.261.380
 Prepared program completion gating added in: 0.261.446
+An attempt carries the round of the gap loop it runs in: 1.0.145
 
 Every saved attempt uses the Gather / Reason / Render contract; a run from the removed
 legacy contract is refused before any preparation. The ``Harness*`` names below are the
@@ -132,8 +134,8 @@ from functions_orchestration_context import (
     validate_conversation_snapshot,
 )
 from functions_orchestration_deliverables import (
-    UNREAD_GATHER_MESSAGE, delivery_notes, gathered_charts, generated_image_assets, project_generated_images,
-    show_gathered_charts, unread_gather_steps, visual_delivery,
+    UNREAD_GATHER_MESSAGE, VISUAL_REASONS_OF_A_FINISHED_ANSWER, delivery_notes, gathered_charts,
+    generated_image_assets, project_generated_images, show_gathered_charts, unread_gather_steps, visual_delivery,
 )
 from functions_orchestration_events import (
     build_content_event,
@@ -149,6 +151,9 @@ from functions_orchestration_events import (
 from functions_orchestration_executor import RunContext, execute_plan
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCancelledError, OrchestrationInvocationControlError,
+)
+from functions_orchestration_model_failures import (
+    ModelProviderUnavailableError, log_model_provider_failure, model_provider_failure,
 )
 from functions_orchestration_memory import (
     OrchestrationMemoryError,
@@ -197,6 +202,7 @@ from functions_orchestration_schema import (
     PlanValidationError,
     safe_failure,
     summarize_plan,
+    turn_disposition,
 )
 from functions_orchestration_workflow_context import (
     resolve_turn_time_zone,
@@ -210,10 +216,12 @@ from functions_workflow_context import (
     calculate_workflow_context_budget,
 )
 from functions_orchestration_final_attempt import final_attempt_note
-from functions_task_completeness import CompletenessError, unmet_requirements_note
+from functions_task_completeness import (
+    SETTLED_MADE, SETTLED_NOT_MADE, person_only_note, settle_awaited, unmet_requirements_note,
+)
 from model_endpoint_clients import (
     ModelEndpointBehavior, create_completion_with_response_format,
-    extract_chat_completion_response_text, is_transient_model_error,
+    extract_chat_completion_response_text,
 )
 
 
@@ -286,7 +294,7 @@ def _is_invocation_cancellation(error):
 def _failure(error):
     if _is_invocation_cancellation(error):
         return build_failure("user_cancelled")
-    if isinstance(error, (CheckpointError, HarnessExecutionError)):
+    if isinstance(error, (CheckpointError, HarnessExecutionError, ModelProviderUnavailableError)):
         return safe_failure(error.failure)
     if isinstance(error, (
         ConversationContextError, OrchestrationMemoryError, PermissionError,
@@ -527,15 +535,22 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                     max_tokens=reply_tokens,
                 )
             except Exception as exc:
-                transient_check = stage == "completeness_check" and is_transient_model_error(exc)
-                if transient_check or isinstance(exc, (OpenAIError, AzureError)):
+                # A rate limit, an outage, a timeout or a lost connection passes: the step that
+                # made this request settles as failed with its typed code and is retried after
+                # the provider's wait (from 1.0.89). Before, it ended the turn as model_failed
+                # and left the step running (run 18: FDA-11). The answer check's calls are model
+                # calls like any other: until 1.0.201 the check made on the whole answer turned
+                # such a failure into its own code.
+                provider = model_provider_failure(exc)
+                if provider is not None or isinstance(exc, (OpenAIError, AzureError)):
                     log_event(
                         "[ORCHESTRATION] The answer model request failed.",
                         level=logging.WARNING,
                         extra={"stage": stage, "error_type": type(exc).__name__},
                     )
-                    if transient_check:
-                        raise CompletenessError("completeness_checker_unavailable") from exc
+                    if provider is not None:
+                        log_model_provider_failure(provider, stage=stage)
+                        raise ModelProviderUnavailableError.from_failure(provider, stage=stage) from exc
                     raise HarnessExecutionError("model_failed", rule="request_failed", stage=stage) from exc
                 raise
             usage = getattr(response, "usage", None)
@@ -556,8 +571,6 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
             revalidate()
             assert_current_request_sources_available()
             if not response or not response.choices:
-                if stage == "completeness_check":
-                    raise CompletenessError("completeness_report_invalid")
                 raise HarnessExecutionError("model_failed", rule="reply_empty", stage=stage)
             choice = response.choices[0]
             finish_reason = getattr(choice, "finish_reason", None)
@@ -598,15 +611,11 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                 "model_failed", rule="generation_incomplete", stage=stage,
             )
         if finish_reason not in (None, "stop"):
-            if stage == "completeness_check":
-                raise CompletenessError("completeness_report_invalid")
             raise HarnessExecutionError(
                 "model_failed", rule="incomplete_completion", stage=stage,
             )
         text = extract_chat_completion_response_text(response)
         if not text.strip():
-            if stage == "completeness_check":
-                raise CompletenessError("completeness_report_invalid")
             raise HarnessExecutionError("model_failed", rule="reply_empty", stage=stage)
         return text
 
@@ -718,6 +727,49 @@ def _readable_size(size_bytes):
     return f"{size:.1f}".rstrip("0").rstrip(".") + f" {units[0]}"
 
 
+def settle_answer_checks(execution_steps, outputs, delivered_output_ids):
+    """The run's step records with each answer check settled against the files the run produced.
+
+    An answer's check is made when its step runs, and some of what it judges is a later step's:
+    a requested item a render step's file provides, and a statement about the run's own work
+    that rests on such a step (``awaits``; functions_task_completeness.settle_awaited). Once the
+    run's steps have run, a step made its file when the output service holds it completed,
+    available and committed (``outputs`` and ``delivered_output_ids``, as the reply's file list
+    reads them), and a step that makes no file did its work when its record says it completed.
+    Returns ``(steps, reports, counts)``: ``steps`` is None when no check waited
+    for anything, else the records with their settled reports; ``reports`` are every step's
+    report, settled; ``counts`` is how many awaited judgments each outcome settled.
+
+    Deterministic and model-free (from 1.0.147). In run 21 the note after an answer said part
+    of the request may not be covered while the next step made the file (ARMY-08), and stated
+    as a difference that the run's record showed a file's step had not run (FAA-10).
+    """
+    made = {
+        output.get("step_id") for output in outputs or ()
+        if isinstance(output, dict) and output.get("state") == "completed"
+        and output.get("available") is not False and output.get("output_id") in delivered_output_ids
+    }
+    completed = {
+        row.get("step_id") for row in execution_steps or ()
+        if isinstance(row, dict) and row.get("status") == "completed"
+    }
+    steps, reports, changed = [], [], False
+    counts = {SETTLED_MADE: 0, SETTLED_NOT_MADE: 0}
+    for row in execution_steps or ():
+        if not isinstance(row, dict):
+            steps.append(row)
+            continue
+        report, settled = settle_awaited(row.get("task_completeness"), made, completed)
+        reports.append(report)
+        if sum(settled.values()):
+            changed = True
+            row = {**row, "task_completeness": report}
+            for outcome, count in settled.items():
+                counts[outcome] += count
+        steps.append(row)
+    return (steps if changed else None), reports, counts
+
+
 def _delivery_summary(outputs, artifacts):
     """Describe only durable, public file facts; artifact cards provide the links."""
     delivered = {artifact["output_id"] for artifact in artifacts}
@@ -777,6 +829,9 @@ class HarnessExecution:
         self._bootstrap = None
         self._closed = False
         self._released = False
+        # The turn's ledger while this attempt executes, and whether its end is in it yet.
+        self._turn_ledger = None
+        self._attempt_end_recorded = False
         self._required_capabilities = None
         self._capability_context = None
         self._delivery_only = False
@@ -786,13 +841,16 @@ class HarnessExecution:
         self._saved_memory_citations = []
         self._execution_lock = threading.Lock()
         self._preparation_stage = "claim_validation"
+        # The server's decision on following this attempt if it fails, as the request that
+        # follows it applies it (``_follow_attempt``; from 1.0.190). Absent: nothing follows.
+        self.continuation_decider = None
 
     @property
     def service(self):
         return self.services
 
     def _read_conversation(self):
-        self.lease.read()
+        self.lease.confirmed()
         return self._bootstrap.read_owned_conversation(
             self.record["user_id"], self.record["conversation_id"],
         )
@@ -1042,6 +1100,7 @@ class HarnessExecution:
             seeds=seeds,
             original_seeds=self.record.get("original_seeds") or {},
             resolved_message=self.record.get("resolved_message") or user_message,
+            web_search_request=self.record.get("web_search_request"),
             conversation_context=snapshot, analysis_result_contexts=self.record.get("analysis_result_contexts"),
             context_message_ids=(self.record.get("request_resolution") or {}).get("message_ids"),
             allowed_user_urls=allowed_urls, revalidate_conversation_context=self._revalidate_context,
@@ -1070,8 +1129,17 @@ class HarnessExecution:
             # The turn's zone on every turn: Microsoft 365 times are shown and bounded in it (from
             # 1.0.6; before, only while a workflow proposal or results feature was on).
             **workflow_run_options(workflow_planning, self.record.get("time_zone")),
+            # The person and when the turn began, which the answer check is given as the turn's
+            # own context (from 1.0.132).
+            user_display_name=self.record.get("user_display_name"),
+            turn_started_at=self.record.get("turn_started_at"),
         )
         self._bind_public_chat_scope(self.context, conversation_id)
+        # The round of the gap loop this attempt runs, as its plan's acceptance saved it (from
+        # 1.0.145; functions_gap_loop): the executor reads it to decide another round.
+        self.context.gap_round = deepcopy(self.record.get("gap_round")) if isinstance(
+            self.record.get("gap_round"), dict,
+        ) else None
         self.context.read_conversation_messages = lambda: _conversation_context(
             self.record, self.lease.message_container, self._read_conversation,
             full_message_ids=self.context.context_message_ids or [],
@@ -1290,6 +1358,7 @@ class HarnessExecution:
             user_message=self.record.get("user_message") or "",
             user_message_id=self.record.get("user_message_id"),
             resolved_message=self.record.get("resolved_message") or self.record.get("user_message"),
+            web_search_request=self.record.get("web_search_request"),
             answered_questions=self.record.get("answered_questions") or [],
             conversation_context=snapshot, original_seeds=self.record.get("original_seeds") or {},
             elicitation_references=seeds.get("elicitation_references") or [],
@@ -1313,6 +1382,8 @@ class HarnessExecution:
             plan_contract_version=2, result_service=self.services.results,
             task_results={name: TaskResult.from_dict(value) for name, value in tasks.items()},
             execution_deadline_at=self.record["execution_deadline_at"],
+            user_display_name=self.record.get("user_display_name"),
+            turn_started_at=self.record.get("turn_started_at"),
         )
         self._bind_public_chat_scope(self.context, conversation_id)
         self.context.pending_results = deepcopy(pending)
@@ -1389,8 +1460,19 @@ class HarnessExecution:
     def _progress(self, event):
         if type(event) is dict and event.get("type") in {"action_credentials_required", "user_input_required"}:
             from functions_orchestration_events import serialize_sse
+            from functions_person_wait import interaction_person_wait
+            from functions_person_wait_alerts import alert_person_wait
 
-            self._send(serialize_sse(event))
+            # The frame carries the run's typed wait, so the content check lets it through, and
+            # the person is told once, under the reply-complete notice's rule (from 1.0.194).
+            waiting = interaction_person_wait(event, subject_type="orchestration_run", subject_id=self.record["id"])
+            request = event.get("input_request") or event.get("credential_request") or {}
+            if request.get("conversation_kind", "personal") == "personal":
+                alert_person_wait(
+                    self.record["user_id"], waiting,
+                    link_url=f"/chats?conversationId={request.get('conversation_id') or self.record['conversation_id']}",
+                )
+            self._send(serialize_sse({**event, "waiting": waiting}))
             return
         if type(event) is dict and event.get("type") == "m365_pending_action_reference":
             self._pending_action_created(event)
@@ -1802,6 +1884,32 @@ class HarnessExecution:
                 stage=_AFTER_CLOSE_QUESTION_SETTLE,
             )
 
+    def _turn_disposition(self, current, closed_fields):
+        """Who acts next after this failed attempt, and the recovery its closing is written from.
+
+        Decided on the record as this close saves it, released, by the decision the server that
+        follows the attempt acts on once it is released (``continuation_decider``). The request
+        corrects the saved fact if the server then does otherwise (from 1.0.190). A decision that
+        cannot be made here is no decision.
+        """
+        from functions_orchestration_recovery import recovery_projection
+
+        closed = {
+            **current, **closed_fields, "execution_lease": None,
+            "finalization_status": "saved", "message_saved": True,
+        }
+        recovery = recovery_projection(closed)
+        decision = None
+        if self.continuation_decider is not None:
+            try:
+                decision = self.continuation_decider(closed, recovery)
+            except Exception as exc:
+                _log_failure(
+                    "The server's decision on following a failed attempt could not be read at its close.",
+                    self.record, exc, stage="turn_disposition",
+                )
+        return turn_disposition(decision, recovery, closed_fields.get("failures")), recovery
+
     def _finalize(self, result, error, *, refreshes=0):
         # Recovery is an application-owned store dependency, not an import-time dependency.
         from functions_orchestration_recovery import public_execution_fields
@@ -1906,15 +2014,29 @@ class HarnessExecution:
             )
             if error is None and status not in {"waiting", "cancelled"} else ([], [])
         )
-        if status == "completed" and any(state["state"] == "not_delivered" for state in visual_states):
+        missing_visuals = [state for state in visual_states if state["state"] == "not_delivered"]
+        if status == "completed" and any(
+            state.get("reason") not in VISUAL_REASONS_OF_A_FINISHED_ANSWER for state in missing_visuals
+        ):
             status = "failed"
             failures.append(build_failure("visual_not_delivered"))
+        elif status == "completed" and missing_visuals:
+            # The answer step finished and was told in place what it owed; the answer is
+            # delivered with the app's note of what it does not show, and nothing runs again
+            # (from 1.0.189). Before, the attempt failed and the same plan ran until the round
+            # limit (run 23, NASA-09 t3: four attempts, 930 seconds).
+            self._record_visuals_delivered_with_note(missing_visuals)
+        # The reason decides the outcome here; the saved and published states keep their shape.
+        visual_states = [
+            {name: value for name, value in state.items() if name != "reason"} for state in visual_states
+        ]
         outcome = status if status in {"waiting", "cancelled", "completed"} else (
             "partial" if ready or prepared or result.get("outcome") == "partial" else "failed"
         )
         if status == "failed" and not failures:
             failures.append(build_failure("execution_interrupted"))
         content = [prepared] if prepared else []
+        settled_steps = None
         files = _delivery_summary(outputs, artifacts)
         if files:
             content.append(files)
@@ -1939,6 +2061,29 @@ class HarnessExecution:
                 step.get("task_completeness") for step in current.get("execution_steps") or []
                 if isinstance(step, dict)
             ]
+            if prepared:
+                # What a check waited for is a later step's, settled now that the steps have run
+                # (from 1.0.147): the notes below are built from the settled reports. Only a
+                # reply that carries the answer settles them, so an answer held to gather again
+                # keeps its check as it was made.
+                settled_steps, reports, settled_counts = settle_answer_checks(
+                    current.get("execution_steps"), outputs, delivered,
+                )
+                if settled_steps is not None:
+                    log_event(
+                        "[ORCHESTRATION_EXECUTOR] Answer check settled against the files the run produced.",
+                        level=logging.WARNING if settled_counts[SETTLED_NOT_MADE] else logging.INFO,
+                        extra={
+                            **workflow_log_context(
+                                run_id=self.record["id"], conversation_id=self.record.get("conversation_id"),
+                                turn_id=self.record.get("turn_id"),
+                            ),
+                            "stage": "task_completeness",
+                            "awaited_made_count": settled_counts[SETTLED_MADE],
+                            "awaited_not_made_count": settled_counts[SETTLED_NOT_MADE],
+                            "file_output_count": len(outputs),
+                        },
+                    )
             unmet = unmet_requirements_note(reports) if prepared else ""
             if unmet:
                 content.append(unmet)
@@ -1947,6 +2092,11 @@ class HarnessExecution:
             final_draft = final_attempt_note(reports) if prepared else ""
             if final_draft:
                 content.append(final_draft)
+            # Deterministic, model-free: what only the person can give, which the answer says it
+            # is missing (from 1.0.132). No form follows a run, so this note is how they are asked.
+            asked = person_only_note(reports) if prepared else ""
+            if asked:
+                content.append(asked)
         # Only a reply that carries the composed answer names the results it read; any other reply
         # keeps just the fixed lines about results that were not read. The same flag tells a waited
         # run step's note whether its result reached this answer, so "used in this answer" is never
@@ -1994,11 +2144,43 @@ class HarnessExecution:
             )
             if workflow_results:
                 content.append(workflow_results)
+        # Validation may fail before checkpoint restoration populates this context.
+        has_execution_state = self.context is not None and "task_results" in result
+        # The fields this close saves that say how the attempt ended. Who acts next after a
+        # failed attempt is decided on the record as they leave it (from 1.0.190).
+        closed_fields = {
+            "status": status, "outcome": outcome,
+            "failure": failures[0] if failures else None, "failures": failures,
+            "error": failures[0]["message"] if failures else None,
+            "completed_at": None if status == "waiting" else _now_iso(),
+            "execution_deadline_at": current.get("execution_deadline_at"),
+            "pending_results": deepcopy(
+                self.context.pending_results if has_execution_state else current.get("pending_results") or {},
+            ),
+            "task_results": (
+                {name: task.to_dict() for name, task in self.context.task_results.items()}
+                if has_execution_state else deepcopy(current.get("task_results") or {})
+            ),
+            "outputs": outputs, "artifacts": artifacts,
+            # Whether the answer shows each chart and diagram the user asked for, and the steps a
+            # retry runs again to make one it does not show.
+            "deliverable_states": visual_states, "redraw_step_ids": redraw,
+            "answer_qualified": answer_qualified,
+            # The steps' records keep each answer check as it stands once the steps have run.
+            **({"execution_steps": settled_steps} if settled_steps is not None else {}),
+        }
+        # Only a reply that states why its attempt failed carries a closing, so only such a
+        # reply carries the fact it is written from.
+        disposition, closing_recovery = (
+            self._turn_disposition(current, closed_fields) if status == "failed" and not answer_qualified
+            else (None, None)
+        )
         if status == "waiting":
             content.append(build_failure("result_not_ready")["message"])
         elif status in {"failed", "cancelled"} and not answer_qualified:
             explanation = failure_explanation(
                 failures, partial=outcome == "partial", cancelled=status == "cancelled", answered=bool(prepared),
+                disposition=disposition, recovery=closing_recovery,
             )
             if prepared or status == "cancelled":
                 # A stopped run says so after what it had already done, as before.
@@ -2051,31 +2233,15 @@ class HarnessExecution:
         )
         message_id = orchestration_answer_message_id(self.record["id"])
         timestamp = current.get("assistant_message_created_at") or _now_iso()
-        # Validation may fail before checkpoint restoration populates this context.
-        has_execution_state = self.context is not None and "task_results" in result
         updates = {
-            "status": status, "outcome": outcome, "message": answer,
-            "failure": failures[0] if failures else None, "failures": failures,
-            "error": failures[0]["message"] if failures else None,
-            "completed_at": None if status == "waiting" else _now_iso(),
-            "execution_deadline_at": current.get("execution_deadline_at"),
-            "pending_results": deepcopy(
-                self.context.pending_results if has_execution_state else current.get("pending_results") or {},
-            ),
-            "task_results": (
-                {name: task.to_dict() for name, task in self.context.task_results.items()}
-                if has_execution_state else deepcopy(current.get("task_results") or {})
-            ),
-            "outputs": outputs, "artifacts": artifacts, "citations": deepcopy(citations),
-            # Whether the answer shows each chart and diagram the user asked for, and the steps a
-            # retry runs again to make one it does not show.
-            "deliverable_states": visual_states, "redraw_step_ids": redraw,
+            **closed_fields, "message": answer, "citations": deepcopy(citations),
             "token_usage": combined_usage,
             "harness_prompt_token_usage": _usage(self.prompt_token_usage),
-            "answer_qualified": answer_qualified,
             "reasoning_adjustments": reasoning["reasoning_adjustments"],
             "assistant_message_created_at": timestamp,
             "message_saved": False, "finalization_status": "pending",
+            # Who acts next after a failed attempt; the reply's closing is written from it.
+            **({"turn_disposition": disposition} if disposition else {}),
         }
         if status == "waiting" and any(
             wait.get("kind") in {"action_credentials", "user_input"} for wait in updates["pending_results"].values()
@@ -2113,6 +2279,7 @@ class HarnessExecution:
                 "run_id": self.record["id"], "turn_id": self.record.get("turn_id"),
                 "plan_summary": summary, **public, "status": status, "outputs": outputs,
                 **({"generated_images": generated_images} if generated_images else {}),
+                **({"turn_disposition": disposition} if disposition else {}),
             },
             "token_usage": combined_usage, **reasoning,
             **({"evidence_status": evidence_status} if evidence_status and prepared and not output_check.blocked else {}),
@@ -2278,6 +2445,9 @@ class HarnessExecution:
             **self._pending_action_payload(saved_record),
         })
         frames = [build_content_event(answer), serialize_sse(strip_private_chat_checks(payload))]
+        # The attempt's end goes into the turn's ledger before its lease is released, so whoever
+        # sees the run released also sees how it ended there (from 1.0.167).
+        self._record_attempt_ended(result, saved_record)
         finalized = self.lease.close(release=True)
         self._released = True
         self._final_record = finalized
@@ -2442,6 +2612,7 @@ class HarnessExecution:
             # This attempt in the turn's ledger: its start, every step, and how it ended.
             turn_ledger = self._open_turn_ledger()
             self.context.turn_ledger = turn_ledger
+            self._turn_ledger = turn_ledger
             # Which approval it runs under: its own, or for an attempt the server started
             # itself, the one a person gave an earlier attempt (from 1.0.50).
             turn_ledger.append(
@@ -2471,10 +2642,36 @@ class HarnessExecution:
             try:
                 return self._finish(result, error)
             finally:
-                self._record_attempt_ended(turn_ledger, result)
+                # Recorded already if the close released the lease; otherwise the lease is
+                # released after this, by close().
+                self._record_attempt_ended(result)
         finally:
             self.close()
             self._execution_lock.release()
+
+    def _record_visuals_delivered_with_note(self, states):
+        """A chart or diagram a finished answer step did not show, delivered with the note (1.0.189).
+
+        One WARNING record and one turn-ledger observation per attempt, with the deliverable
+        count and the closed reasons; the note itself is the reply's ``delivery_notes``.
+        """
+        reasons = sorted({state.get("reason") for state in states if isinstance(state.get("reason"), str)})
+        log_event(
+            "[ORCHESTRATION_EXECUTOR] A requested visual was delivered as a note.",
+            level=logging.WARNING,
+            extra={
+                **workflow_log_context(
+                    run_id=self.record.get("id"), conversation_id=self.record.get("conversation_id"),
+                    turn_id=self.record.get("turn_id"),
+                ),
+                "stage": "visual_delivery", "visual_count": len(states), "visual_reasons": ",".join(reasons),
+            },
+        )
+        if self._turn_ledger is not None:
+            self._turn_ledger.append(
+                "attempt", "server", "observation", run_id=self.record.get("id"),
+                code="visual_not_delivered", outcome="delivered_with_note", count=len(states),
+            )
 
     def _open_turn_ledger(self):
         """The ledger of the turn this attempt belongs to. It is saved only while its setting is on."""
@@ -2484,9 +2681,20 @@ class HarnessExecution:
             self.record.get("conversation_id"), self.record.get("user_id"), self.record.get("turn_id"),
         )
 
-    def _record_attempt_ended(self, turn_ledger, result):
-        """How this attempt ended, as saved: its status and the failure it closed with."""
-        saved = self._final_record if type(self._final_record) is dict else {}
+    def _record_attempt_ended(self, result, saved=None):
+        """How this attempt ended, as saved: its status and the failure it closed with.
+
+        Recorded once, before the attempt's lease is released (from 1.0.167). Until then the
+        close released the lease first, and a reader who saw the run finished could read the
+        turn's ledger without this attempt's end. ``saved`` is the run as the close saved it;
+        otherwise the record ``_finish`` saved.
+        """
+        turn_ledger = self._turn_ledger
+        if turn_ledger is None or self._attempt_end_recorded:
+            return
+        self._attempt_end_recorded = True
+        if type(saved) is not dict:
+            saved = self._final_record if type(self._final_record) is dict else {}
         outcome = saved if saved.get("status") else result if type(result) is dict else {}
         failure = outcome.get("failure") if type(outcome.get("failure")) is dict else {}
         turn_ledger.append(

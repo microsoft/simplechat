@@ -20,12 +20,6 @@ _GPT_FIELDS = [
     "azure_openai_gpt_deployment",
     "azure_openai_gpt_api_version",
 ]
-_FREE_FORM_TEXT = [
-    "name",
-    "display_name",
-    "description",
-    "instructions",
-]
 _TEXT_FIELDS = [
     "name",
     "display_name",

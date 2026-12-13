@@ -134,7 +134,6 @@ def test_web_search_notice_uses_class_based_visibility():
 def test_config_version_updated():
     """Verify config.py reflects the action-state reset implementation version."""
     print("Testing config.py version update...")
-    config_source = read_file(CONFIG_FILE)
     assert_app_version_at_least("0.241.106")
     print("Config version update verified.")
     return True

@@ -368,7 +368,7 @@ def _log_resolution(references, prepared):
             debug_only=True,
         )
     except Exception:
-        pass
+        pass  # Debug logging is best effort.
 
 
 def resolve_image_references(

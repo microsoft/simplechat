@@ -41,7 +41,6 @@ from functions_message_visual_styles import (  # noqa: E402
     MAX_SERIES_COLOR_OVERRIDES,
     MAX_STORED_ENTRIES,
     THEME_BACKGROUND,
-    VISUAL_STYLE_KINDS,
     VISUAL_STYLE_PALETTES,
     VISUAL_STYLES_METADATA_KEY,
     VisualStyleError,

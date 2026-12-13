@@ -50,6 +50,8 @@ REQUIRED_ADMIN_ROLE_SNIPPETS = [
     "Required app role value: <code>UrlAccessUser</code>.",
     "Require DeepResearchUser App Role",
     "Required app role value: <code>DeepResearchUser</code>.",
+    "Require OrchestrationUser App Role",
+    "Required app role value: <code>OrchestrationUser</code>.",
 ]
 
 DISALLOWED_ADMIN_COPY_SNIPPETS = [
@@ -81,6 +83,7 @@ REQUIRED_APP_ROLE_VALUES = {
     "ChatFileUploadUser",
     "UrlAccessUser",
     "DeepResearchUser",
+    "OrchestrationUser",
     "PersonalFileSyncUser",
 }
 
@@ -144,7 +147,6 @@ def test_versions_are_updated():
     """Verify app and deployer versions were bumped for this change."""
     print("Testing version updates...")
 
-    current_version = read_current_version()
 
     assert_app_version_at_least(CURRENT_VERSION)
 

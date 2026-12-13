@@ -74,6 +74,12 @@ required calculations, and complete-only transformations keep their stricter rul
 | Check Answer Completeness | Assess requested content and attempt grounded corrections using authorized inputs. | On | `enable_chat_orchestration_completeness_check`; model-assisted, not a deterministic guarantee. |
 | Maximum Answer Corrections | Bound the shared format, visual and completeness repair allowance per composition. | 2 | `chat_orchestration_completeness_max_corrections`; 0-5, zero means check-only. |
 
+Since **1.0.201** the answer is always checked claim by claim
+([the claim check](../explanation/features/ORCHESTRATION_CLAIM_CHECK.md)). The
+**Check Answers Claim By Claim** switch was removed with the check its off position
+chose, which checked the whole answer in one call; a saved value is dropped when the
+settings load.
+
 Every answer correction is checked again and uses the same bounded allowance.
 Since **0.261.416**, one malformed assessment may be checked
 again without changing the answer or consuming an answer correction. This protocol
@@ -151,6 +157,7 @@ uses Auto (or the default model when Auto cannot be used) regardless of a saved 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Enable Chat Orchestration | Makes orchestration mode available in the V2 chat composer. New plans use Gather / Reason / Render whenever this is on. | Off | `enable_chat_orchestration` |
+| Require OrchestrationUser App Role | Narrows orchestration to holders of the `OrchestrationUser` app role, so you can turn it on for the deployment and roll it out to a named audience. Users without the role keep the ordinary chat composer and never see Orchestrate mode; every orchestration request they send is refused. Conversations they already orchestrated stay readable. Assign the role in the Enterprise App before turning this on, or nobody will be able to use orchestration. | Off | `require_member_of_orchestration_user`; requires Chat Orchestration. Since **1.0.142** |
 
 ### Single Gather / Reason / Render contract
 
@@ -196,6 +203,20 @@ Each access still rechecks conversation ownership, Control Center access
 restrictions, capability settings, and agent or action governance. A role change in
 Entra ID takes effect when the user's session is refreshed, for example at their next
 sign-in, as it does for classic chat.
+
+Within a running plan, a check of the plan's own progress that only reads (its saved
+step checkpoints, whether it was cancelled) accepts the plan's confirmation of the
+conversation and its run from the last second, and every check before a write reads
+them again (since **1.0.165**). So a deleted conversation, a cancelled plan or another
+owner is seen within a second by those checks, and nothing is saved on a
+confirmation. Each read of a saved result still checks the conversation and its run
+at once. Since **1.0.166**, when a plan opens a saved result it has already verified
+in the same attempt, it rereads only the result's lifecycle record (the one that
+changes when the result is deleted, stopped or taken over), not the records that
+never change once written. Every open still checks access at once. Since **1.0.168**,
+one check of a saved result reads the plan's run and conversation once, not again for
+each part of the result it reads, and a longer read of several results checks them once
+more before it returns.
 
 Since **0.261.270**, agent and action steps trust the signed-in session the way manual
 chat does. When the step runs, orchestration checks the user's current access to the
@@ -379,17 +400,21 @@ silently reordering phases, dropping documents, or appending an answer step.
 
 #### The more expensive capabilities
 
-Three capabilities cost noticeably more than the rest and are each limited to one use per
-plan:
+Three capabilities cost noticeably more than the rest:
 
 - **Deep research** discovers sources through a bounded set of web queries, then reads
   and follows sources. It is useful when broader discovery, detailed reading, or
   reconciling independent evidence would materially improve the answer. Web search is
   still the cheaper choice for focused lookups, even when it returns several sources.
-- **Agents** load the agent's tools, connections and instructions before running. That
-  setup is the expensive part of the turn, so a plan uses at most one agent.
-- **Reading linked pages** uses links the user pasted in the current request or an
-  explicitly referenced recent user message, including links supplied in accepted
+  A plan uses it at most once.
+- **Agents** load the agent's tools, connections and instructions before running, and
+  each agent step does that again. A plan may ask several agents, or one agent more than
+  once (from 1.0.178); the plan's step limit (**Maximum steps in a plan**, default 8, at most 30) is the only bound.
+  In the test deployment the load took about one second of an agent step that ran for
+  tens of seconds; the server records each load's time as
+  `[AGENT_DELEGATION] Agent kernel built.`
+- **Reading linked pages** is used at most once per plan. It uses links the user pasted
+  in the current request or an explicitly referenced recent user message, including links supplied in accepted
   clarification answers. A rewritten request, a clarification question, or an earlier
   assistant suggestion cannot authorize a new link.
 
@@ -686,9 +711,12 @@ results must be read by a step that writes the answer or prepares a file or imag
 chart or diagram must end up in the answer or a file. Starting a saved workflow is the one
 exception. Since **0.261.422**, recognized plan errors share at most two planner
 corrections without widening source permissions. A chart
-an action drew is always shown, and one the answer doesn't show is listed in the delivery
+an action drew is always shown, and one the action could not draw is listed in the delivery
 notes and makes the run partially completed, so **Retry from failed step** can draw it
-again. Retrying runs the action again, so the user confirms it first.
+again. Retrying runs the action again, so the user confirms it first. Since **1.0.189**, a
+chart or diagram the answer step was told it owed and still did not show, for example
+because the results held no values to chart, is listed in the delivery notes and the answer
+is delivered; nothing runs again for it.
 
 ### Limits {#chat-orchestration-limits-section}
 
@@ -942,6 +970,11 @@ upload extraction and bounded planning previews are separate from approved step
 execution. For repeat failures, enable the existing debug logging setting and
 compare the initial proposal, normalized source bindings, and specific rejection
 rule in [selected-document planning diagnostics]({{ '/reference/logging-tags/#selected-document-planning-diagnostics' | relative_url }}).
+
+Since **1.0.158**, any refusal of the planner's own plan gets a correction within the
+planner's allowance. A turn that ends "The request could not be planned" after one
+planner call is now one of a closed list of server-side refusals (recorded
+`not_correctable` in the turn ledger), not a draft mistake the planner was never told about.
 Do not treat a limited preview as proof that the file is missing or ask for a
 blanket re-upload. Turn debug logging off after collecting the needed evidence.
 
@@ -1004,6 +1037,8 @@ names the check that failed in `sc_reason`. It shares `sc_run_id_hash` and
 | Plans start a workflow but never wait for it | Wait For Quick Workflows In Chat or one of the settings it requires is off, Require WorkflowUser App Role is on, the workflow isn't quick, the plan also uses a step that needs the user's sign-in, or less than a minute of the plan's time would be left for the wait. | Check the settings, then the workflow in its editor: durable execution on, one to five tasks, and no loop, approval, Microsoft 365 run-as user, File Sync or review publication. Ask for only that workflow and what to do with its result. |
 | An answer says a waited workflow was still running | The run didn't finish within **Wait for a workflow from chat** or the time the plan had left. | Expected. Its result is posted to the chat when the run finishes. Raise the limit only if the workflow's runs routinely finish soon after. |
 | A plan stops waiting before its limit | A check while waiting failed: the setting was turned off, the chat was shared or deleted, the workflow was deleted, changed so it's no longer quick, or the user lost access. | Expected. The post-back's own rules decide whether the run's result is posted. |
+| Before 1.0.177, a follow-up such as "Export the summary and the underlying exceptions" ends with "The plan could not connect its steps or validate their inputs and outputs", error code `plan_arguments_invalid (tabular_requirement_sources_invalid)` | The plan read the table through a result an earlier turn kept, and the tabular requirement rules counted only the plan's own steps. The planner was told to read a table it had already bound, and returned the same plan. | Upgrade to 1.0.177 or later. Earlier kept results now count as sources in every plan rule, and a refusal lists the earlier results that hold each named document. See the [earlier results as sources fix](https://github.com/microsoft/simplechat/blob/main/docs/explanation/fixes/EARLIER_RESULTS_AS_SOURCES_FIX.md). |
+| Before 1.0.189, a turn runs the same failing plan several times, for example a calculation preparation that fails four times with "The operation did not produce the complete named results declared by the plan", or an answer whose chart is missing repeated until the attempts run out | The failure did not say that the same inputs fail again, so the server ran the same plan again. The planner, when asked, was not given what the source holds, and a revision that renamed its steps was not recognized as the same failure. | Upgrade to 1.0.189 or later. A failure states where it is made whether the same inputs fail again; such a failure goes to the planner at once, with what the step asked for and what the source holds, and a revision that asks for the same missing columns is refused. A chart the answer step could not show is stated in the delivery notes. See the [failure kinds fix](https://github.com/microsoft/simplechat/blob/main/docs/explanation/fixes/RUN23_FAILURE_KINDS_FIX.md). |
 | Plans never hand large work off to a workflow | Hand Off Large Work From Chat or one of the settings it requires is off, the **Hand off large work** capability is excluded, the user lacks the `WorkflowUser` role your deployment requires, or the conversation is shared. The capability is left out without a reason, so the planner can't say which. | Check Hand Off Large Work From Chat, personal workflows, Propose Workflows From Chat, Run Workflows From Chat and Use Workflow Results In Chat, then the capability selection and the user's role, and ask from the user's own conversation. If all of them pass, look for `workflow_context_unavailable` on `[ORCHESTRATION_WORKFLOWS]` log events. |
 | Accepting a hand-off says "You reached the daily limit for workflow hand-offs. Try again later." | The user already has as many hand-off workflows from the last 24 hours as **Hand-offs from chat per user per day** allows. | Wait, or raise the limit. Deleting a hand-off workflow frees its place. |
 | A hand-off run pauses before reviewing any document | A workspace query for all matching documents matched more than the hand-off may review. A best-matches query reviews only its best N, so more matches don't pause it. The run's deadline doesn't expire the pause. | Cancel the run with **Cancel run** on the hand-off card, which says why it paused, or from Workflows, and ask again with a narrower request. The hand-off workflow can't be resumed, and it still counts toward the daily limit. |

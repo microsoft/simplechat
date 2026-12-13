@@ -1,6 +1,7 @@
 # route_frontend_group_workspaces.py
 
 from config import *
+from flask import redirect, render_template, request, url_for
 from functions_authentication import *
 from functions_group import get_group_model_endpoints, require_active_group, update_active_group_for_user
 from functions_governance import filter_governed_model_endpoints, is_action_scope_access_allowed, is_governance_access_allowed
@@ -18,7 +19,7 @@ def register_route_frontend_group_workspaces(bp):
         """Render the Group workspaces page for the current active group."""
         user_id = get_current_user_id()
         settings = get_settings()
-        user_settings = get_user_settings(user_id)
+        get_user_settings(user_id)
         public_settings = sanitize_settings_for_user(settings)
         try:
             active_group_id = require_active_group(user_id)

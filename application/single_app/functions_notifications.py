@@ -46,6 +46,9 @@ M365_APPROVAL_UPDATED_NOTIFICATION_TYPE = 'm365_approval_updated'
 # Pinned by a parity test to functions_workflow_chat_delivery.NOTIFICATION_TYPE, which this module
 # does not import so its import graph stays unchanged.
 WORKFLOW_CHAT_DELIVERY_NOTIFICATION_TYPE = 'workflow_chat_delivery'
+# Pinned by a parity test to functions_person_wait.WAITING_NOTIFICATION_TYPE (from 1.0.194): a chat
+# turn, orchestration run or workflow run waits on the person.
+WAITING_ON_YOU_NOTIFICATION_TYPE = 'waiting_on_you'
 MAX_NOTIFICATION_IDEMPOTENCY_KEY_LENGTH = 512
 WORKFLOW_ALERT_PRIORITY_CONFIG = {
     'info': {
@@ -269,6 +272,10 @@ NOTIFICATION_TYPES = {
     },
     KEY_VAULT_SECRET_REMINDER_NOTIFICATION_TYPE: {
         'icon': 'bi-safe',
+        'color': 'warning'
+    },
+    WAITING_ON_YOU_NOTIFICATION_TYPE: {
+        'icon': 'bi-hourglass-split',
         'color': 'warning'
     }
 }
@@ -1221,7 +1228,6 @@ def get_user_notifications(
         filtered_notifications = []
         for notif in all_notifications:
             notif = sanitize_workflow_alert_record(notif)
-            notif_id = notif.get('id', 'unknown')
             read_by = notif.get('read_by', [])
             dismissed_by = notif.get('dismissed_by', [])
             

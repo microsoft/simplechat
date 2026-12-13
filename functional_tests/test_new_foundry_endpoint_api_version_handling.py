@@ -31,7 +31,6 @@ def test_new_foundry_endpoint_api_version_handling() -> None:
     agent_modal_js = ROOT / "application" / "single_app" / "static" / "js" / "agent_modal_stepper.js"
     loader_py = ROOT / "application" / "single_app" / "semantic_kernel_loader.py"
     endpoint_modal = ROOT / "application" / "single_app" / "templates" / "_multiendpoint_modal.html"
-    config_file = ROOT / "application" / "single_app" / "config.py"
 
     assert_contains(endpoint_js, 'const DEFAULT_AOAI_OPENAI_API_VERSION = "2024-05-01-preview";')
     assert_contains(endpoint_js, 'const DEFAULT_FOUNDRY_OPENAI_API_VERSION = "v1";')

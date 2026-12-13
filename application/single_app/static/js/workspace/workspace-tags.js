@@ -909,7 +909,6 @@ async function renderFolderContents(tagName) {
     }
 
     // Update view info
-    const viewInfo = document.getElementById('docs-view-info');
     //if (viewInfo) viewInfo.textContent = `Viewing: ${displayName}`;
 
     // Show breadcrumb + loading spinner

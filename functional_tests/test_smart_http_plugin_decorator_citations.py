@@ -15,7 +15,6 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'application', 'single_app'))
 
 import asyncio
-import time
 
 # Add the application path for imports
 app_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'application', 'single_app')

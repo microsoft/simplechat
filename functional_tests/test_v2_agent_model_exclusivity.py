@@ -2,8 +2,11 @@
 """
 Functional test for V2 agent / model / reasoning exclusivity.
 
-Version: 0.261.544
+Version: 1.0.98
 Implemented in: 0.261.034
+
+From 1.0.98 the streamed direct-model request is returned from ``create_answer_stream``,
+so the source check reads that call rather than an assignment.
 
 In the V2 chat composer the Model, Agent and Reasoning pickers were all independently live.
 Selecting an agent left a model showing as selected and left a reasoning level selectable,
@@ -129,7 +132,8 @@ def test_an_agent_supplies_its_own_model_and_takes_no_reasoning_level():
         )
         # It only ever lands on the direct-model call parameters.
         assert "response, reasoning_resolution = _create_chat_completion_with_reasoning(" in route
-        assert "stream, reasoning_resolution = _create_chat_completion_with_reasoning(" in route
+        assert "gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name," in route
+        assert "stream, reasoning_resolution = answer_call" in route
 
         print("  ok  the agent path takes neither the picked model nor a reasoning level")
         return True

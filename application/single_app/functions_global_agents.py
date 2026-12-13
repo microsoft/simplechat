@@ -183,7 +183,7 @@ def get_global_agent(agent_id, return_type=SecretReturnType.TRIGGER):
         raise
     except Exception as e:
         log_event(
-            f"Error getting global agent {agent_id}: {e}",
+            "Error getting global agent",
             extra={"agent_id": agent_id, "exception": str(e)},
             level=logging.ERROR,
             exceptionTraceback=True
@@ -223,7 +223,7 @@ def save_global_agent(agent_data, user_id=None):
                 partition_key=cleaned_agent['id']
             )
         except Exception:
-            pass
+            pass  # No readable existing agent; treat this as a new one.
 
         validate_agent_delegation_bindings(
             cleaned_agent, user_id=user_id, scope_type="global", scope_id="global",
@@ -317,7 +317,7 @@ def delete_global_agent(agent_id):
         return True
     except Exception as e:
         log_event(
-            f"Error deleting global agent {agent_id}: {e}",
+            "Error deleting global agent",
             extra={"agent_id": agent_id, "exception": str(e)},
             level=logging.ERROR,
             exceptionTraceback=True
@@ -359,7 +359,7 @@ def update_global_agent_enabled(agent_id, is_enabled, user_id=None):
         return result
     except Exception as e:
         log_event(
-            f"Error updating enabled state for global agent {agent_id}: {e}",
+            "Error updating enabled state for global agent",
             extra={"agent_id": agent_id, "exception": str(e), "is_enabled": bool(is_enabled)},
             level=logging.ERROR,
             exceptionTraceback=True

@@ -238,6 +238,7 @@ def _build_env():
         "bump_chat_bootstrap_global_cache_version": lambda *, reason: bumps.append(reason),
         "log_event": lambda message, *args, **kw: logs.append((message, kw.get("level"))),
         "debug_print": lambda *args, **kwargs: None,
+        "log_route_exception": lambda context, exc, extra=None: logs.append((context, logging.ERROR)),
         "delete_document": lambda *args, **kwargs: None,
         "delete_document_chunks": lambda *args, **kwargs: None,
     }

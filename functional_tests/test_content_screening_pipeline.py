@@ -1,7 +1,8 @@
 # test_content_screening_pipeline.py
 """
 Functional integration tests for workspace admission and reviewed publication.
-Version: 0.261.505
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 The exec namespace carries ONENOTE_EXTENSIONS, which the upload path reads from 0.261.189: 0.261.189
 Enabled-empty upload admission implemented in: 0.261.114
@@ -13,9 +14,13 @@ Runs the real durable job, scanner, repository, private storage, TXT extraction,
 and publication services against fake Azure boundaries. No live data is used.
 """
 
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
+
 import ast
 import copy
-import hashlib
 import importlib
 import json
 import logging
@@ -62,7 +67,6 @@ from document_chunk_counts import begin_chunk_tracking, end_chunk_tracking, reco
 from functions_document_transform_sources import OFFICE_REFERENCE_MIME_TYPES, TEMPLATE_EXTENSIONS, native_template_pages
 from functions_artifact_publication_readiness import (
     PUBLICATION_BINDING, begin_publication_processing, finish_publication_processing,
-    inspect_publication_readiness,
 )
 from functions_group_document_projection_fence import (
     GroupDocumentProjectionConflict, hold_group_document_projection,
@@ -278,6 +282,7 @@ def pipeline(monkeypatch):
         "begin_publication_processing": begin_publication_processing,
         "finish_publication_processing": finish_publication_processing,
         "SCREENING_FIELD": SCREENING_FIELD, "DocumentHeldError": DocumentHeldError,
+        "screening_active": lambda: True,
         "is_publication": is_publication, "subject_from_document": service.subject_from_document,
         "cosmos_user_documents_container": containers["personal"],
         "cosmos_group_documents_container": containers["group"],
@@ -740,7 +745,7 @@ def test_scanning_error_retains_known_evidence_for_a_clean_looking_retry(pipelin
 
 
 def test_deleted_document_recovery_requires_a_real_started_deletion(pipeline, monkeypatch):
-    document = seed(pipeline)
+    seed(pipeline)
     subject = Subject("personal", "owner", "document", "1")
     scan = service.begin_scan(subject, "owner", repository=pipeline.repository)
     pipeline.repository.document_container("personal").documents.pop(("document", "document"))

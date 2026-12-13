@@ -1,7 +1,7 @@
 # functions_orchestration_native_results.py
 """Native computation to retained orchestration results, without publication.
 
-Version: 0.261.446
+Version: 1.0.189
 Implemented in: 0.261.127
 Typed, bounded cross-file computation added in: 0.261.437
 Complete preparation and bounded prepared lowering added in: 0.261.446
@@ -30,6 +30,7 @@ from content_screening.contracts import ScreeningError
 from functions_analysis_access import analysis_source_snapshot
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_execution_policy import orchestration_file_policy
+from functions_orchestration_failures import observation_subject, request_names_observation
 from functions_orchestration_result_contracts import (
     Completeness,
     Coverage,
@@ -75,6 +76,10 @@ _MESSAGES = {
         "The step selected values outside the range its columns hold, so no row was kept. "
         "No empty result was published."
     ),
+    "native_calculation_bound": (
+        "The calculation's preparation is larger than one calculation can carry. No shortened "
+        "result was used."
+    ),
     "native_storage_unavailable": STORAGE_FAILURE_MESSAGE,
     "native_retention_failed": "The complete native output could not be retained. No preview was substituted.",
     "native_cancelled": "Native computation was canceled.",
@@ -89,7 +94,59 @@ _MESSAGES = {
         "A selected formula has no saved result. Save recalculated values in Excel before calculating; "
         "no empty value or zero was substituted."
     ),
+    # From 1.0.189: what the step asked of its table, by name, is not in it.
+    "native_source_request_mismatch": (
+        "The step asked its table for a column, sheet or named table the table does not hold. "
+        "No result was published."
+    ),
+    # From 1.0.189: the table cannot be read the way the step asked (its headers, layout or format).
+    "native_source_table_invalid": (
+        "The step's table could not be read the way the step asked. No result was published."
+    ),
 }
+_CLOSED_CODE = re.compile(r"[a-z][a-z0-9_]{0,79}")
+# Engine codes that name what a step asked of its table and the table does not hold (from 1.0.189).
+_REQUEST_MISMATCH_CODES = {"column_not_found": "column", "sheet_not_found": "sheet", "table_not_found": "table"}
+# Engine codes about the table itself or how the step asked to read it (from 1.0.189). The
+# engine reads the same bytes the same way, so the same request meets the same refusal.
+_TABLE_INVALID_CODES = frozenset({
+    "sheet_required", "ambiguous_headers", "duplicate_columns", "header_too_long", "too_many_columns",
+    "empty_source", "row_has_extra_values", "invalid_options", "invalid_source", "unsupported_format",
+    "unreadable_csv", "unreadable_workbook", "count_mismatch",
+})
+# Engine codes of a limit on the sources: the same sources exceed it again (from 1.0.189).
+_SOURCE_LIMIT_CODES = frozenset({
+    "too_many_sources", "row_limit_exceeded", "cell_too_large", "source_too_large",
+    "workbook_too_large", "too_many_sheets", "calculation_context_too_large",
+    "calculation_context_work_limit",
+})
+# What the same request meets when it is made again, by the native code its failure is given
+# (from 1.0.189). These fail again: the step's arguments, its sources, or a limit on those
+# sources decide them, and nothing about them changes when the same plan runs again. Every other
+# native code may pass and is left unmarked: a time or memory limit, storage, a model that was
+# unavailable, a wait, an execution the engine did not explain, and the bridge's own checks of
+# what the native service returned (``native_result_invalid``, ``native_binding_required``,
+# ``native_runtime_invalid``), which no author of the plan wrote; those are tried once more and
+# then stop as stalled. A calculation that failed on its program is decided by its own rule:
+# it is authored again on each attempt (``failure_repeats_on_retry``).
+NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN = frozenset({
+    "native_query_name_unknown", "native_filter_outside_data_range", "native_source_request_mismatch",
+    "native_source_table_invalid", "native_source_schema_mismatch", "native_source_changed",
+    "native_formula_value_unavailable", "native_selection_unsupported", "native_inputs_unsupported",
+    "native_outputs_invalid", "native_request_invalid", "native_arguments_invalid",
+    "native_query_unsupported", "native_calculation_bound",
+})
+NATIVE_CODES_MAY_PASS = frozenset({
+    "native_binding_required", "native_runtime_invalid", "native_model_unavailable",
+    "native_wait_invalid", "native_result_invalid", "native_execution_failed",
+    "native_storage_unavailable", "native_retention_failed",
+})
+# Decided elsewhere: by the calculation's own rule, by the recovery's refusal of a changed
+# context or ownership, or by the cancellation.
+NATIVE_CODES_DECIDED_ELSEWHERE = frozenset({
+    "native_relational_ambiguous", "native_relational_invalid", "native_access_unavailable",
+    "native_guard_unavailable", "native_cancelled",
+})
 # Service codes meaning the approved source no longer matches what would be read.
 _SOURCE_CHANGED_CODES = frozenset({"native_compute_source_identity_mismatch"})
 
@@ -132,6 +189,43 @@ class FilterOutsideDataRangeError(NativeOrchestrationBridgeError):
     def __init__(self, observation):
         super().__init__("native_filter_outside_data_range")
         self.observation = observation
+
+
+# How many tables a bound's facts list, largest first.
+CALCULATION_BOUND_TABLES_LISTED = 20
+
+
+class CalculationBoundError(NativeOrchestrationBridgeError):
+    """A calculation passed a resource bound: which bound, its limit and the measure (from 1.0.208).
+
+    ``observation`` is typed (``calculation_bound``): ``bound``, ``limit``, ``measure``, the
+    table count, and for the preparation the parts of the largest tables, so the planner can
+    ask for less of each table or give the tables to more than one calculation. Until 1.0.208
+    the step said only "exceeds its processing limits", and a calculation over 10 tables was
+    refused by a count that protected nothing; its correction named hand-off as the way out
+    (run 23, TRIB-10).
+    """
+
+    def __init__(self, observation):
+        super().__init__("native_calculation_bound")
+        self.observation = observation
+
+
+def calculation_bound_observation(bound, limit, measure, *, tables, by_table=None):
+    """The typed facts of one passed calculation bound, largest tables first."""
+    listed = sorted(
+        (dict(item) for item in by_table or () if isinstance(item, dict)),
+        key=lambda item: -int(item.get("bytes") or 0),
+    )
+    observation = {
+        "code": "calculation_bound", "bound": bound, "limit": int(limit), "measure": int(measure),
+        "tables": int(tables),
+    }
+    if listed:
+        observation["by_table"] = listed[:CALCULATION_BOUND_TABLES_LISTED]
+        if len(listed) > CALCULATION_BOUND_TABLES_LISTED:
+            observation["tables_not_listed"] = len(listed) - CALCULATION_BOUND_TABLES_LISTED
+    return observation
 
 
 @dataclass(frozen=True)
@@ -600,14 +694,12 @@ def _failure(step, exc, stage, context=None):
         code = "native_source_schema_mismatch"
     elif service_code and service_code.startswith("relational_"):
         code = "native_relational_limit" if service_code.endswith("_limit") else "native_relational_invalid"
-    elif service_code in {
-        "too_many_sources", "row_limit_exceeded", "cell_too_large", "source_too_large",
-        "workbook_too_large", "too_many_sheets", "calculation_context_too_large",
-        "calculation_context_work_limit",
-    }:
+    elif service_code in _SOURCE_LIMIT_CODES:
         code = "native_relational_limit"
-    elif service_code == "sheet_required":
-        code = "native_relational_invalid"
+    elif service_code in _REQUEST_MISMATCH_CODES:
+        code = "native_source_request_mismatch"
+    elif service_code in _TABLE_INVALID_CODES:
+        code = "native_source_table_invalid"
     elif service_code == "native_compute_query_name_unknown":
         code = "native_query_name_unknown"
     elif service_code == "formula_cache_missing":
@@ -625,7 +717,9 @@ def _failure(step, exc, stage, context=None):
         else "analysis_result_not_saved" if code == "native_retention_failed"
         else "source_schema_mismatch" if code == "native_source_schema_mismatch"
         else "filter_outside_data_range" if code == "native_filter_outside_data_range"
+        else "calculation_bound_passed" if code == "native_calculation_bound"
         else STORAGE_FAILURE_CODE if code == "native_storage_unavailable"
+        else "source_request_mismatch" if code == "native_source_request_mismatch"
         else "result_invalid"
     )
     step_id = step.get("step_id") if isinstance(step, dict) else None
@@ -656,17 +750,35 @@ def _failure(step, exc, stage, context=None):
         summary=_MESSAGES[code], error=_MESSAGES[code], failure=build_failure(failure_code),
     )
     result["failure"].update({"native_code": code, "retryable": code == "native_storage_unavailable"})
-    if code == "native_query_name_unknown":
-        # The expression is the plan's. The same plan fails the same way, so the next attempt
-        # is the planner's revision of it, which is told this message (from 0.261.553).
+    # The engine's or the bridge's own closed code: with the capability it says what failed,
+    # whatever the step was called (from 1.0.189).
+    result["failure"]["execution_code"] = service_code if service_code and _CLOSED_CODE.fullmatch(service_code) else code
+    if _same_request_fails_again(code, service_code):
+        # The kind is set where the failure is made (from 1.0.189): the same plan fails the
+        # same way, so the next attempt is the planner's revision of it. Before, only an
+        # unknown row expression and a filter outside the data range were marked, and a
+        # preparation that asked for a column its table does not have was run four times.
         result["failure"]["repeats_on_retry"] = True
+    if code == "native_query_name_unknown":
+        # The expression is the plan's; the planner's revision is told this message (from 0.261.553).
         result["failure"]["message"] = _MESSAGES[code]
     if code == "native_filter_outside_data_range":
-        # The values the step selects are the plan's, and the data does not hold them: the
-        # same plan keeps no row again. The planner's revision is given the observation,
-        # which the step record keeps (from 1.0.58).
-        result["failure"]["repeats_on_retry"] = True
+        # The values the step selects are the plan's, and the data does not hold them. The
+        # planner's revision is given the observation, which the step record keeps (from 1.0.58).
         result = _with_step_observation(result, exc.observation, step, context)
+    if code == "native_calculation_bound":
+        # The bound is passed by what the plan asked of these tables: the same plan passes it
+        # again. The planner's revision is given the bound, its limit and the measure.
+        result["failure"]["repeats_on_retry"] = True
+        result = _with_bound_observation(result, exc.observation, step, context)
+    if code == "native_source_request_mismatch":
+        # What the step asked for that the table does not hold, and what it holds (from 1.0.189).
+        details = getattr(exc, "details", None) or {}
+        result = _with_request_observation(result, request_names_observation(
+            _REQUEST_MISMATCH_CODES[service_code], details.get("names_not_found"),
+            details.get("names_that_exist"), document_id=details.get("document_id"),
+            dataset=details.get("dataset"), engine_code=service_code,
+        ), step, context)
     calculation_cause = None
     if _failure_rule(exc) in {"lowering_call_limit", "lowering_call_uncertain", *_REPLY_INCOMPLETE_RULES}:
         calculation_cause = "generation_incomplete"
@@ -692,6 +804,47 @@ def _failure(step, exc, stage, context=None):
         result["summary"] = build_failure(calculation_cause)["message"]
         result["error"] = result["summary"]
     return result
+
+
+def _same_request_fails_again(code, service_code):
+    """Whether the same request fails this way again (``NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN``).
+
+    A limit on the sources fails again; a limit the engine met on its time or memory may pass,
+    and a limit a calculation's program reached is its program's, decided by its own rule.
+    """
+    if code == "native_relational_limit":
+        return not (service_code and service_code.startswith("relational_"))
+    return code in NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN
+
+
+def _with_request_observation(result, observation, step, context):
+    """``result`` with what its request named that the source does not hold (from 1.0.189)."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    if observation is None:
+        return result
+    log_event(
+        "[ORCHESTRATION_NATIVE] A step asked its table for names the table does not hold.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step.get("step_id"),
+            ),
+            # Counts and the closed kind only: names are the source's own text.
+            "stage": "tabular_preparation", "observation_code": observation["code"],
+            "name_kind": observation["kind"], "names_not_found_count": len(observation["names_not_found"]),
+            "names_that_exist_count": len(observation["names_that_exist"]),
+        },
+        level=logging.WARNING,
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step.get("step_id"), capability_id=step.get("capability_id"),
+        code=observation["code"], count=len(observation["names_not_found"]),
+    )
+    result["failure"]["subject_sha256"] = observation_subject(observation)
+    return {**result, "observation": observation}
 
 
 def _runtime(step, context, user_id, binding):
@@ -986,7 +1139,7 @@ def _zero_rows_observer(step, context, manifest, settings, producer, binding, ca
         return None
 
     def observe():
-        from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+        from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
         from functions_tabular_csv_query import tabular_csv_query_conditions
         from functions_tabular_merge import TabularMergeError, read_tabular_source_records
         from functions_tabular_relational import RelationalRow, filter_conditions_observation
@@ -996,7 +1149,7 @@ def _zero_rows_observer(step, context, manifest, settings, producer, binding, ca
                 manifest, producer.user_id, byte_reader=getattr(context, "merge_source_reader", None),
             )
             with read_tabular_source_records(
-                sources[0], sheet=arguments.get("selected_sheet"), limits=tabular_merge_limits(settings),
+                sources[0], sheet=arguments.get("selected_sheet"), limits=tabular_calculation_limits(settings),
                 cancel_requested=cancel_requested,
             ) as (columns, records, _selected):
                 condition = tabular_csv_query_conditions(expression, columns)
@@ -1026,14 +1179,12 @@ def _zero_rows_observer(step, context, manifest, settings, producer, binding, ca
 
 def _execute_relational(step, context, service, producer, manifest, snapshots, binding, settings, cancel_requested):
     """Run the bounded deterministic extension without a provider or native job."""
-    from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
     from functions_tabular_merge import read_tabular_source_records
     from functions_tabular_relational import calculate_relational_sources
 
     arguments = validate_native_orchestration_arguments(step["arguments"])
-    limits = tabular_merge_limits(settings)
-    if len(manifest) > limits.max_sources:
-        raise NativeOrchestrationBridgeError("native_relational_limit")
+    limits = tabular_calculation_limits(settings)
     fingerprint = _input_fingerprint(step, context, binding)
     sources = build_tabular_merge_sources(
         manifest, producer.user_id, byte_reader=getattr(context, "merge_source_reader", None),
@@ -1085,12 +1236,122 @@ def _execute_relational(step, context, service, producer, manifest, snapshots, b
     )
 
 
+# Where a finding holds its closer look, and what is kept of one once it has been given: which
+# part it showed, and whether that part had changed. The part as written is about a program
+# its author no longer holds, and the step's saved state has a size limit.
+CLOSER_LOOK = "closer_look"
+_CLOSER_LOOK_KEPT = ("part", "step", "step_index", "given_before", "part_changed_since_last_given")
+# How many other findings of one pass are shown with their part as written. They go back in the
+# same message as the first, which is saved with the step, so they are shown without the
+# operation's contract and only the first few.
+CLOSER_LOOK_OTHERS = 3
+
+
 def _told(finding):
     """What one finding said, without its program or its position in that program."""
-    return {
+    told = {
         key: deepcopy(finding[key]) for key in ("category", "check", "location", "feedback")
         if key in finding
     }
+    look = told["feedback"].get(CLOSER_LOOK) if isinstance(told.get("feedback"), dict) else None
+    if isinstance(look, dict):
+        told["feedback"][CLOSER_LOOK] = {key: look[key] for key in _CLOSER_LOOK_KEPT if key in look}
+    return told
+
+
+def _without_closer_look(told):
+    """A finding as it was told, less the closer look it may have been given with."""
+    feedback = told.get("feedback") if isinstance(told, dict) else None
+    if not isinstance(feedback, dict) or CLOSER_LOOK not in feedback:
+        return told
+    plain = {key: value for key, value in told.items() if key != "feedback"}
+    rest = {key: value for key, value in feedback.items() if key != CLOSER_LOOK}
+    if rest:
+        # A finding with no detail of its own has no feedback but its closer look.
+        plain["feedback"] = rest
+    return plain
+
+
+def _server_words(told):
+    """A finding as it was told, less its closer look and what it repeats of its author's words."""
+    plain = _without_closer_look(told)
+    feedback = plain.get("feedback") if isinstance(plain, dict) else None
+    if not isinstance(feedback, dict) or not any(name in feedback for name in _AUTHOR_WORDS):
+        return plain
+    return {**plain, "feedback": {key: value for key, value in feedback.items() if key not in _AUTHOR_WORDS}}
+
+
+def _given_before(told, finding):
+    """Whether this step's author has been told this finding, with or without a closer look."""
+    plain = _server_words(_told(finding))
+    return any(_server_words(item) == plain for item in told or () if isinstance(item, dict))
+
+
+def _part_changed(look, before, now):
+    """Whether the part a closer look shows differs from the same part of the program before it.
+
+    ``None`` when the program before holds no such part to compare: a step is found by its ID,
+    since its position may have moved.
+    """
+    if not isinstance(before, dict) or not isinstance(now, dict):
+        return None
+    part = look.get("part")
+    if part == "step":
+        mine = next((
+            step for step in now.get("steps") or () if isinstance(step, dict) and step.get("id") == look.get("step")
+        ), None)
+        theirs = next((
+            step for step in before.get("steps") or ()
+            if isinstance(step, dict) and step.get("id") == look.get("step")
+        ), None)
+        return None if mine is None or theirs is None else mine != theirs
+    if part in ("output", "rules_not_defined"):
+        return before.get(part) != now.get(part)
+    return before != now
+
+
+def _closer_look(candidate, place, error=None, *, again=False, before=None):
+    """A closer look at the place a finding names, or None when there is nothing to show.
+
+    A finding its author has been given before, and one that names a rule and holds nothing
+    to act on, go back with more (from 1.0.161): the part of the program the finding is about
+    as its author wrote it, what the schema allows there, and for a row the data refused, how
+    each column the field reads is read. A finding given before (``again``) also says whether
+    that part changed since. ``place`` is the finding whose place is shown: the finding itself,
+    or for a refused statement the finding its author's last program was returned for.
+    ``before`` is the program the author held when it wrote ``candidate``.
+
+    Until then a finding given before ended the step. In run 21 that ended five calculation
+    steps of thirty, one of them after two of its 24 calls (FDA-06), and the one finding that
+    held no detail ended TRE-14's first attempt on its fourth call.
+    """
+    from functions_tabular_relational import relational_closer_look
+
+    try:
+        look = relational_closer_look(
+            candidate, check=place.get("check"), step_index=place.get("step_index"),
+            location=place.get("location"),
+        ) or {}
+    except Exception as exc:
+        # A closer look is more of a finding that already stands. One that cannot be built
+        # leaves the finding as it is, and is recorded.
+        log_event(
+            "[ORCHESTRATION_NATIVE] A finding's closer look could not be built.",
+            level=logging.WARNING,
+            extra={"stage": "tabular_program_lowering", "error_type": type(exc).__name__},
+        )
+        look = {}
+    readings = getattr(error, "closer_look", None)
+    if isinstance(readings, dict):
+        look.update(deepcopy(readings))
+    if not look:
+        return None
+    if again:
+        look["given_before"] = True
+        changed = _part_changed(look, before, candidate)
+        if isinstance(changed, bool):
+            look["part_changed_since_last_given"] = changed
+    return look
 
 
 def _pass_findings(errors, first=None, *, told=()):
@@ -1284,6 +1545,32 @@ def _refuse_outside_data_range(observation, record_count):
 
     if record_count == 0 and isinstance(observation, dict) and observation.get("code") == FILTER_OUTSIDE_DATA_RANGE:
         raise FilterOutsideDataRangeError(observation)
+
+
+def _with_bound_observation(result, observation, step, context):
+    """``result`` with a passed bound's typed facts, logged and in the ledger (from 1.0.208)."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    log_event(
+        "[ORCHESTRATION_NATIVE] A calculation passed a resource bound.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step["step_id"],
+            ),
+            "stage": "tabular_calculation", "observation_code": observation["code"],
+            "bound": observation["bound"], "bound_limit": observation["limit"],
+            "bound_measure": observation["measure"], "table_count": observation["tables"],
+        },
+        level=logging.WARNING,
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step["step_id"], capability_id=step.get("capability_id"),
+        code=observation["code"], count=observation["tables"],
+    )
+    return {**result, "observation": observation}
 
 
 def _with_step_observation(result, observation, step, context):
@@ -1504,13 +1791,73 @@ def _established_programs(context, store, step, arguments, user_id, prepared_sou
     return found
 
 
+# How long one established program may run to state its figures. It ran inside the step limit
+# when it was accepted; here it is run once more for each later calculation, before that
+# calculation's author is called, so it is given less. One that takes longer states no figure.
+ESTABLISHED_FIGURES_SECONDS = 30
+
+
+def _established_program_figures(program, datasets, limits, cancel_requested, context, step):
+    """The figures an established program publishes on these sources now, or none when it does not run.
+
+    The program was accepted for an earlier question and is restated in this turn's names. It is
+    run here on the same tables the step's own program reads, so the figures are the earlier
+    definition applied to today's data, never a number remembered from an earlier day. They
+    are given to the step's author with the program, and every result of the step is checked
+    against them (from 1.0.161). Nothing else it produces is kept. A program the data now
+    refuses, or one that runs too long, publishes no figure, which is recorded. A run the
+    person stopped stops here too.
+    """
+    from functions_tabular_relational import (
+        TabularRelationalError, calculate_relational_sources, relational_result_figures,
+    )
+    from functions_tabular_transformations import TabularTransformationEvaluationError
+
+    started = time.monotonic()
+    figures, outcome = {}, "evaluated"
+    try:
+        figures = relational_result_figures(calculate_relational_sources(
+            # An established program reads every dataset it declares: _established_programs
+            # admits only one that passes normalization without allow_unread.
+            program, {item["alias"]: datasets[item["alias"]] for item in program["datasets"]},
+            limits=limits, cancel_requested=cancel_requested, max_seconds=ESTABLISHED_FIGURES_SECONDS,
+        ))
+    except (TabularRelationalError, TabularTransformationEvaluationError) as exc:
+        if getattr(exc, "code", None) == "relational_cancelled":
+            raise
+        outcome = getattr(exc, "code", None) or type(exc).__name__
+    except Exception as exc:
+        # An earlier program is something the author is given, never something this step
+        # depends on: one that cannot be run here states no figure, and the step goes on.
+        outcome = type(exc).__name__
+    log_event(
+        "[ORCHESTRATION_NATIVE] Established program evaluated for the figures it publishes.",
+        level=logging.INFO if outcome == "evaluated" else logging.WARNING,
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step["step_id"],
+            ),
+            "stage": "tabular_program_lowering",
+            "evaluation_ms": int((time.monotonic() - started) * 1000),
+            "evaluation_outcome": str(outcome)[:80], "figure_count": len(figures),
+            "program_step_count": len(program.get("steps") or []),
+        },
+    )
+    return figures
+
+
 _ESTABLISHED_INSTRUCTIONS = (
     " established_programs holds programs accepted for earlier questions in this conversation "
     "over these sources or some of them, written with this preparation's dataset names, each "
-    "with the question it answered. A figure this question "
-    "shares with an earlier one must come out the same: where this question needs the same "
-    "population, joins or derived values, use the same steps, and change only what this "
-    "question asks for."
+    "with the question it answered and, in figures, each number field that holds one value in "
+    "every record of its result on these sources now: the figures it published. A figure this "
+    "question shares with an earlier one must come out the same: where this question needs the "
+    "same population, joins or derived values, use the same steps, and change only what this "
+    "question asks for. That is checked: a program that writes a field under the name of one "
+    "of those figures must give it that value, however this question words it. A different "
+    "figure takes another field name."
 )
 
 
@@ -1582,6 +1929,15 @@ def _prepared_program_prompt(
                 " other_rejections lists every other fault the same pass found in the same "
                 "program, each with its step index. Correct all of them in the program you "
                 "return."
+            )
+        if isinstance((correction.get("feedback") or {}).get(CLOSER_LOOK), dict):
+            instructions += (
+                " rejection.feedback.closer_look is a closer look at the place that finding "
+                "names: that part of the rejected program as it was written, what the schema "
+                "allows there, and for a row the data refused how each column its field reads "
+                "is read. Where it says given_before, this finding was given before, and "
+                "part_changed_since_last_given says whether that part differs from the program "
+                "it was last given for."
             )
         if earlier:
             instructions += (
@@ -1736,6 +2092,17 @@ STATEMENT_REFUTED = "relational_statement_refuted"
 STATEMENT_KINDS = ("operation", "column", "dataset", "limit", "rule")
 STATEMENT_RULE = "rule"
 STATEMENT_NAME_CHARS = 200
+# A statement of no kind the server checks, made again after it was answered (from 1.0.189).
+STATEMENT_NOT_NAMED = "not_named"
+
+
+def _names_nothing_was_answered(told):
+    """Whether this step's author was told once that its statement named nothing (from 1.0.189)."""
+    return any(
+        isinstance(item, dict) and item.get("category") == STATEMENT_REFUTED
+        and item.get("check") == "statement_names_nothing"
+        for item in told or ()
+    )
 
 
 def _operation_contracts_were_given(told):
@@ -1756,6 +2123,16 @@ def _rule_contract_was_given(told):
     )
 
 
+def _rules_refuted_as_declarable(told):
+    """The rules this step's author stated that the server answered as declarable (from 1.0.88)."""
+    return {
+        item["feedback"].get("rule")
+        for item in told or ()
+        if isinstance(item, dict) and item.get("category") == STATEMENT_REFUTED
+        and item.get("check") == "statement_rule_declarable" and isinstance(item.get("feedback"), dict)
+    }
+
+
 def _limit_was_reached(told, name):
     """Whether a program of this step was returned for being longer than the named limit."""
     return any(
@@ -1766,12 +2143,96 @@ def _limit_was_reached(told, name):
     )
 
 
-def _judge_author_statement(program, source_headers, told):
+# The finding a program was returned for, kept with a refused statement that its author made
+# after it (from 1.0.95): what a rule stated again is answered with, and what the next attempt
+# starts from.
+OPEN_FINDING_KEYS = ("category", "check", "step_index", "location", "feedback", "also", "origin")
+PROGRAM_FINDING = "program_finding"
+
+
+def _program_open_finding(correction):
+    """The finding the author's last program stands on, or None when it has none.
+
+    A program the server returned for a finding stands on that finding. A refused statement
+    made after it leaves it standing: the refusal carries it. A program that ran and was given
+    for review has none.
+    """
+    if not isinstance(correction, dict) or not isinstance(correction.get("program"), dict):
+        return None
+    category = correction.get("category")
+    if category == STATEMENT_REFUTED:
+        carried = correction.get(PROGRAM_FINDING)
+        return deepcopy(carried) if isinstance(carried, dict) else None
+    if category in (RESULT_REVIEW, "generation_incomplete") or not isinstance(category, str):
+        return None
+    return {key: deepcopy(correction[key]) for key in OPEN_FINDING_KEYS if key in correction}
+
+
+def _declares_rule(rule_fields_gap, name):
+    """Whether a program's rules_not_defined states the named rule with no rule_fields gap."""
+    return (
+        rule_fields_gap.get("written") is True
+        and name in (rule_fields_gap.get("rules_not_defined") or ())
+        and not any(gap.get("rule") == name for gap in rule_fields_gap.get("rule_fields_gap") or ())
+    )
+
+
+# Kept with a refused statement made about a program that ran (from 1.0.161): its result is
+# still its author's to keep.
+PROGRAM_RAN = "program_ran"
+
+
+def _program_ran(correction):
+    """Whether the program its author holds ran and its result is still that author's to keep.
+
+    True while the result is under review, and after a statement about it was refused: the
+    refusal changes nothing about the result, which had passed every check and run.
+    """
+    if not isinstance(correction, dict) or not isinstance(correction.get("program"), dict):
+        return False
+    category = correction.get("category")
+    return category == RESULT_REVIEW or (category == STATEMENT_REFUTED and correction.get(PROGRAM_RAN) is True)
+
+
+def _statement_name(said):
+    name = said.get("name") if isinstance(said, dict) else None
+    return " ".join(name.split())[:STATEMENT_NAME_CHARS] if isinstance(name, str) else ""
+
+
+def _rule_a_program_states(reply, program):
+    """The rule a reply states that ``program`` already states fully, or None.
+
+    The reply is the author's statement that no program can be written for want of a rule;
+    ``program`` is the one whose result it was given to read. A rule that program names in
+    ``rules_not_defined``, with every field it names written by the output and free to hold no
+    value, is already everything the statement says. The name is compared as written.
+
+    From 1.0.161. In run 21 a program that stated its rule this way ran four times in one
+    attempt, and each time its author answered the result with the same rule (TRE-14 t1). The
+    statement was refused as one a program can state, which this program did, until the same
+    refusal came back and the step ended with no result.
+    """
+    from functions_tabular_relational import relational_rule_fields_gap
+
+    said = reply.get("cannot_be_written") if isinstance(reply, dict) and set(reply) == {"cannot_be_written"} else None
+    if not isinstance(said, dict) or said.get("missing") != STATEMENT_RULE:
+        return None
+    name = _statement_name(said)
+    return name if name and _declares_rule(relational_rule_fields_gap(program), name) else None
+
+
+def _judge_author_statement(
+    program, source_headers, told, *, last_program=None, last_finding=None, last_program_ran=False,
+):
     """Check what an author's statement names. Returns what stands, or raises the finding.
 
     What stands is the statement with the fact that was checked: an operation the schema does
-    not have, a column or dataset the preparation does not hold, or a limit a program of this
-    step has reached. Anything else is refuted with what the schema or the preparation holds.
+    not have, a column or dataset the preparation does not hold, a limit a program of this
+    step has reached, or a rule the server cannot refute. Anything else is refuted with what
+    the schema or the preparation holds. ``last_program`` is the program its author holds: the
+    last one it wrote in this step, or None. ``last_finding`` is the finding that program was
+    returned for, or None. ``last_program_ran`` says that program ran and its result was
+    given to its author to review.
 
     An operation is named in the author's words, and its name says nothing of what it means.
     From 1.0.46 an operation the schema names is refuted with that operation's contract, and
@@ -1783,7 +2244,7 @@ def _judge_author_statement(program, source_headers, told):
     """
     from functions_tabular_relational import (
         TabularRelationalError, relational_operation_contracts, relational_operation_names,
-        relational_program_limits, relational_spec_schema,
+        relational_program_limits, relational_rule_fields_gap, relational_spec_schema,
     )
 
     said = program.get("cannot_be_written") if isinstance(program, dict) else None
@@ -1797,15 +2258,38 @@ def _judge_author_statement(program, source_headers, told):
         )
 
     if kind not in STATEMENT_KINDS or not name:
+        if _names_nothing_was_answered(told):
+            # Answered once with what each kind names; made again, it is the author's standing
+            # statement, which the planner is given with its reason (from 1.0.189). Before, the
+            # same refusal came back, the step ended revisable and the same plan ran again: in
+            # run 23 (TRE-14 t1 and t5) each such attempt repeated the same two calls.
+            return {"missing": STATEMENT_NOT_NAMED, "name": ""}
         raise refuted(
             "statement_names_nothing", kinds=list(STATEMENT_KINDS),
             given_kind=kind if isinstance(kind, str) else type(kind).__name__,
             name_given=bool(name),
+            # What a name of each kind is checked against (from 1.0.189).
+            what_each_kind_names={
+                "operation": {"one_of": list(relational_operation_names())},
+                "dataset": {"one_of": sorted(source_headers or {})},
+                "column": {"a_header_of": {
+                    alias: list(names) for alias, names in (source_headers or {}).items()
+                    if isinstance(names, (list, tuple))
+                }},
+                "limit": {"one_of": sorted(relational_program_limits())},
+                "rule": {"stated_in": "rules_not_defined"},
+            },
+            statement_stands_when_made_again=True,
         )
     headers = {
         alias: tuple(names) for alias, names in (source_headers or {}).items()
         if isinstance(names, (list, tuple))
     }
+    # The datasets that hold a column of the stated name, as alias.header or as the header.
+    holders = sorted(
+        alias for alias, names in headers.items()
+        if name in names or any(name == f"{alias}.{column}" for column in names)
+    )
     if kind == "operation":
         operations = relational_operation_names()
         if name in operations:
@@ -1825,18 +2309,45 @@ def _judge_author_statement(program, source_headers, told):
         if name in (source_headers or {}):
             raise refuted("statement_dataset_exists", dataset=name, datasets=sorted(source_headers))
     elif kind == "column":
-        holders = sorted(
-            alias for alias, names in headers.items()
-            if name in names or any(name == f"{alias}.{column}" for column in names)
-        )
         if holders:
             raise refuted("statement_column_exists", column=name, datasets=holders)
     elif kind == STATEMENT_RULE:
         # A rule no source defines cannot be checked against the schema. The first such
         # statement is answered with the program part that states it, because most of what a
-        # question asks can still be computed; made again, it stands as its own outcome.
-        if not _rule_contract_was_given(told):
+        # question asks can still be computed.
+        #
+        # Until 1.0.88 a rule stated again stood as its own outcome. In run 18 an author was
+        # told a rule was declarable, wrote a program whose rules_not_defined named fields its
+        # output did not write (rule_fields), then stated the same rule again, and the step
+        # ended calculation_rule_undefined (TRIB-04). Now the refuted statement does not
+        # stand when it is made again: the refusal is returned with what the author's last
+        # program lacks to state the rule. A rule the preparation holds as a column is refuted
+        # too (TRE-14 stated "source_rule", a column whose values it had not been shown). What
+        # stood until 1.0.161 was another rule, after the author was given the program part.
+        # Each refusal costs a call, so the step's call budget, and the rule on a finding given
+        # before, bound how often it is made.
+        #
+        # From 1.0.95 a rule made again that the last program already states fully is
+        # answered with the finding that program was returned for. In run 19 (TRE-14, TRE-10)
+        # an author declared the rule, was given an effective_interval_overlap or rule_fields
+        # finding, and stated the declared rule five to seventeen times: each refusal told it
+        # only that the rule was declarable, which its program already did.
+        #
+        # From 1.0.161 whether a rule statement stands is decided by what its author holds, not
+        # by the name it gives the rule. A program is where a rule the sources do not define is
+        # stated, so an author that holds a program is answered with that program: what it
+        # lacks to state the rule, and the finding it was returned for or that it ran. Only an
+        # author with no program, told once what a program can do, is taken at its word. In
+        # run 21 two statements stood under another name while their authors held programs
+        # with findings to correct (TRE-14 t1 and t3), and one author that never wrote a
+        # program stated one rule ten times because the name was the same.
+        made_again = name in _rules_refuted_as_declarable(told)
+        holds_a_program = isinstance(last_program, dict)
+        if holds_a_program or holders or not _rule_contract_was_given(told):
             schema = relational_spec_schema()["properties"]
+            gap = relational_rule_fields_gap(last_program)
+            states_it = _declares_rule(gap, name)
+            returned_for = isinstance(last_finding, dict)
             raise refuted(
                 "statement_rule_declarable", rule=name,
                 rules_not_defined=_parameter_contract_of(schema["rules_not_defined"]),
@@ -1845,7 +2356,36 @@ def _judge_author_statement(program, source_headers, told):
                     "the fields that do without a value, and state the rule in rules_not_defined; the "
                     "answer then states it as a gap."
                 ),
-                statement_stands_when_made_again=True,
+                # What the same statement meets next: it stands only for an author with no program.
+                statement_stands_when_made_again=not holds_a_program and not holders,
+                **({"statement_made_again": True} if made_again else {}),
+                **({"datasets_holding_a_column_of_this_name": holders} if holders else {}),
+                last_program=gap,
+                **({
+                    "last_program_states_this_rule": states_it,
+                    "last_program_finding": {
+                        key: deepcopy(last_finding[key])
+                        for key in ("category", "check", "step_index", "location", "feedback", "also")
+                        if key in last_finding
+                    },
+                    "what_blocks_the_last_program": (
+                        "The last program already states this rule in rules_not_defined. It was "
+                        "returned for last_program_finding, not for the rule. Return that program "
+                        "with last_program_finding corrected."
+                    ) if states_it else (
+                        "The last program was returned for last_program_finding. State this rule in "
+                        "that program's rules_not_defined, correct last_program_finding and return "
+                        "the program."
+                    ),
+                } if returned_for else {}),
+                **({
+                    "last_program_ran": True,
+                    "what_keeps_or_changes_its_result": (
+                        'The last program ran and its result was given for review. Return exactly '
+                        '{"result_accepted": true} to keep that result, or return that program with '
+                        "this rule stated in rules_not_defined to state the rule with it."
+                    ),
+                } if last_program_ran and not returned_for else {}),
             )
     else:
         limits = relational_program_limits()
@@ -1896,6 +2436,18 @@ def _prior_attempt_correction(context, store, step):
     if not isinstance(prior, dict):
         return None
     correction = deepcopy(prior["last_failure"])
+    # An attempt that ended on a refused statement after its program was returned starts the
+    # next one from that program and the finding it was returned for (from 1.0.95). Carrying
+    # the refusal instead had the next author state the same rule again, and attempts 2 and 3
+    # of TRE-14 and TRE-10 in run 19 ended within one or two calls.
+    if correction.get("category") == STATEMENT_REFUTED and isinstance(correction.get(PROGRAM_FINDING), dict):
+        correction = deepcopy(correction[PROGRAM_FINDING])
+    correction.pop(PROGRAM_FINDING, None)
+    if correction.pop(PROGRAM_RAN, None) is True and isinstance(correction.get("feedback"), dict):
+        # The result that refused statement was about belonged to the previous attempt. This
+        # attempt holds no result to keep, so the refusal is carried without the offer to keep it.
+        for name in ("last_program_ran", "what_keeps_or_changes_its_result"):
+            correction["feedback"].pop(name, None)
     correction["program"] = deepcopy(prior["program"])
     # What the previous attempt's author had been given, for this attempt's author to hold.
     correction["told_before"] = [
@@ -1924,15 +2476,25 @@ def _prior_attempt_correction(context, store, step):
     return correction
 
 
+# What a finding repeats of its author's own words. They are not something the server found, so
+# they are no part of what makes a finding the same one again (from 1.0.161). In run 21 an
+# author stated one rule ten times and was given one refusal ten times: each counted as new,
+# because it quoted the reason back and the reason was worded differently (TRE-14 t3).
+_AUTHOR_WORDS = ("author_reason",)
+
+
 def _finding_identity(correction):
     """What the author is told by one finding, as the ledger's key. The program is not part of it."""
     from functions_orchestration_correction import finding_identity
 
-    return finding_identity({
+    told = {
         key: correction[key] for key in (
             "category", "check", "step_index", "location", "feedback", "reply_tokens", "also", "review",
         ) if key in correction
-    })
+    }
+    if isinstance(told.get("feedback"), dict) and any(name in told["feedback"] for name in _AUTHOR_WORDS):
+        told["feedback"] = {key: value for key, value in told["feedback"].items() if key not in _AUTHOR_WORDS}
+    return finding_identity(told)
 
 
 def _unread_stands(error, told):
@@ -2035,6 +2597,12 @@ def _log_program_returned(context, step, correction, state, *, given=None, new=N
             # How many findings of this pass went back together, this one included.
             "pass_finding_count": 1 + len(correction.get("also") or ()),
             **({"finding_new": new} if isinstance(new, bool) else {}),
+            # Whether the finding went back with a closer look at the place it names, and
+            # whether that was because its author had been given it before (from 1.0.161).
+            "closer_look_given": isinstance((correction.get("feedback") or {}).get(CLOSER_LOOK), dict),
+            "finding_given_before": ((correction.get("feedback") or {}).get(CLOSER_LOOK) or {}).get(
+                "given_before",
+            ) is True,
             # Named a budget, not tokens: the log layer keeps only the presence of a "token" field.
             **({"reply_budget": correction["reply_tokens"]} if type(correction.get("reply_tokens")) is int else {}),
             **{NATIVE_DIAGNOSTIC_KEYS[key]: value for key, value in place.items() if key != "check"},
@@ -2172,16 +2740,16 @@ def _execute_prepared_relational(
 ):
     """Lower one prepared calculation, with a durable call ceiling and no tools."""
     from functions_orchestration_checkpoints import CheckpointError, CheckpointStore
-    from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
+    from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
     from functions_orchestration_source_names import SourceNames, sources_by_name_enabled
-    from functions_orchestration_turn_ledger import Exchange, ledger_of
+    from functions_orchestration_turn_ledger import Exchange, finding_has_detail, ledger_of
     from functions_orchestration_result_runtime import read_complete_input, resolve_step_inputs
     from functions_tabular_merge import TabularMergeSource, read_tabular_source_records
     from functions_tabular_relational import (
         RELATIONAL_EVALUATION_SECONDS,
         TabularRelationalError, calculate_relational_sources, check_relational_columns,
-        normalize_relational_spec, relational_program_findings, relational_spec_schema,
-        with_operation_version,
+        normalize_relational_spec, relational_established_figure_changes, relational_program_findings,
+        relational_spec_schema, with_operation_version,
     )
     from functions_orchestration_correction import calls_left_in_turn
     from functions_tabular_transformations import TabularTransformationEvaluationError
@@ -2282,7 +2850,7 @@ def _execute_prepared_relational(
         raise NativeOrchestrationBridgeError("native_inputs_unsupported")
     fingerprint = _input_fingerprint(step, context, binding)
     state = _prepared_state(store, step["step_id"], checkpoint_binding, fingerprint)
-    limits = tabular_merge_limits(settings)
+    limits = tabular_calculation_limits(settings)
     if fingerprint is None:
         raise NativeOrchestrationBridgeError("native_runtime_invalid")
     source_headers = {
@@ -2424,22 +2992,73 @@ def _execute_prepared_relational(
             context, store, step, arguments, producer.user_id, prepared_sources,
         )
 
+        # The figures each established program publishes on these sources now, read once for
+        # the step. The author is given them with the program, by name and value, before it
+        # writes anything, and each result of the step is checked against them.
+        established_figures = [
+            _established_program_figures(item["program"], datasets, limits, cancel_requested, context, step)
+            for item in established
+        ]
+        for item, figures in zip(established, established_figures):
+            if figures:
+                item["figures"] = {name: format(value, "f") for name, value in figures.items()}
+
+        def established_figure_changes(program, calculated):
+            """The finding for a figure this result publishes with another value than an established one."""
+            return relational_established_figure_changes(program, calculated, [
+                {"position": position, "question": item.get("question"), "program": item["program"],
+                 "figures": figures}
+                for position, (item, figures) in enumerate(zip(established, established_figures)) if figures
+            ])
+
         def calls_limit():
             """The most calls this step's author may make: its own so far and what the turn has left."""
             return min(
                 LOWERING_MAX_CALLS, state["calls_used"] + calls_left_in_turn(exchange.ledger, settings),
             )
 
-        def given_finding(finding):
-            """Enter a finding in the ledger. Returns whether the author is asked again."""
+        def given_finding(finding, *, candidate=None, error=None, before=None):
+            """Enter a finding in the ledger. Returns whether the author is asked again.
+
+            A finding its author has been given, and one that holds nothing to act on, is
+            entered with a closer look at the place it names in ``candidate``, the program it
+            is about (from 1.0.161). The author is then asked again unless that same closer
+            look has been given too: the part came back as it was, and there is no more to
+            show. ``before`` is the program the author held when it wrote ``candidate``.
+            """
             exchange.calls = state["calls_used"]
             exchange.ceiling = calls_limit()
+            again = _given_before(told, finding)
+            # A refused statement names no place of its own: its place is the finding its
+            # author's last program was returned for.
+            place = (
+                (finding.get("feedback") or {}).get("last_program_finding")
+                if finding.get("category") == STATEMENT_REFUTED else finding
+            )
+            look = None
+            if isinstance(place, dict) and finding.get("category") != "generation_incomplete" and (
+                again or finding_has_detail(finding) is False
+            ):
+                look = _closer_look(candidate, place, error, again=again, before=before)
+            if look:
+                finding["feedback"] = {**(finding.get("feedback") or {}), CLOSER_LOOK: look}
+            others = 0
+            for other in finding.get("also") or ():
+                # Another finding of the same pass that names a rule and nothing else: the
+                # part it is about, as written.
+                if others < CLOSER_LOOK_OTHERS and isinstance(other, dict) and finding_has_detail(other) is False:
+                    shown = _closer_look(candidate, other)
+                    if shown:
+                        shown.pop("contract", None)
+                        other["feedback"] = {CLOSER_LOOK: shown}
+                        others += 1
             told.append(_told(finding))
             told.extend(_told(item) for item in finding.get("also") or ())
             del told[:-4 * (LOWERING_MAX_CALLS + 1)]
             return exchange.finding(
                 finding, identity=_finding_identity(finding),
                 code=finding.get("category"), rule=finding.get("check"),
+                closer_look=True if look else None,
             )
 
         while True:
@@ -2516,29 +3135,36 @@ def _execute_prepared_relational(
                         },
                     )
                     program = names.inbound(json.loads(response))
-                    if (correction or {}).get("category") == RESULT_REVIEW:
+                    if _program_ran(correction):
                         # The author read what its program produced. It keeps the program, or
                         # returns another, which is checked and run as any program is.
                         kept = program == {"result_accepted": True}
-                        if kept:
+                        # A rule the program that ran already states fully, stated again in
+                        # reply to its result, keeps the result too (from 1.0.161): the program
+                        # says everything the statement does.
+                        restated = None if kept else _rule_a_program_states(program, correction["program"])
+                        if kept or restated:
                             program = deepcopy(correction["program"])
-                        exchange.ledger.append(
-                            "step", "program_author", "observation", code=RESULT_REVIEW,
-                            outcome="accepted" if kept else "revised", attempt=state["calls_used"],
-                            **exchange.where,
-                        )
-                        log_event(
-                            "[ORCHESTRATION_NATIVE] Calculation result reviewed by its author.",
-                            extra={
-                                **workflow_log_context(
-                                    run_id=getattr(context, "run_id", None),
-                                    conversation_id=getattr(context, "conversation_id", None),
-                                    step_id=step["step_id"],
-                                ),
-                                "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
-                                "review_outcome": "accepted" if kept else "revised",
-                            },
-                        )
+                        outcome = "accepted" if kept else "rule_already_stated" if restated else "revised"
+                        if outcome != "revised" or correction.get("category") == RESULT_REVIEW:
+                            exchange.ledger.append(
+                                "step", "program_author", "observation", code=RESULT_REVIEW,
+                                outcome=outcome, attempt=state["calls_used"], **exchange.where,
+                            )
+                            log_event(
+                                "[ORCHESTRATION_NATIVE] Calculation result reviewed by its author.",
+                                extra={
+                                    **workflow_log_context(
+                                        run_id=getattr(context, "run_id", None),
+                                        conversation_id=getattr(context, "conversation_id", None),
+                                        step_id=step["step_id"],
+                                    ),
+                                    "stage": "tabular_program_lowering", "calls_used": state["calls_used"],
+                                    "review_outcome": outcome,
+                                    # The reply came after a statement about the result was refused.
+                                    "after_refused_statement": correction.get("category") != RESULT_REVIEW,
+                                },
+                            )
                     statement = _author_statement(program)
                     if statement is not None:
                         said = program["cannot_be_written"]
@@ -2555,15 +3181,30 @@ def _execute_prepared_relational(
                             "statement_kind": said.get("missing") if isinstance(said, dict)
                             and said.get("missing") in STATEMENT_KINDS else "not_named",
                             "after_result_review": (correction or {}).get("category") == RESULT_REVIEW,
+                            # The author holds a program that ran, whose result is still its to keep.
+                            "program_ran": _program_ran(correction),
                             # Whether the author had been given every operation's contract.
                             "after_operation_contracts": _operation_contracts_were_given(told),
                         }
                         try:
-                            named = _judge_author_statement(program, source_headers, told)
+                            named = _judge_author_statement(
+                                program, source_headers, told,
+                                last_program=(correction or {}).get("program"),
+                                last_finding=_program_open_finding(correction),
+                                last_program_ran=_program_ran(correction),
+                            )
                         except TabularRelationalError as refuted:
                             log_event(
                                 "[ORCHESTRATION_NATIVE] Calculation author's statement was checked and returned.",
-                                extra={**statement_log, "statement_check": refuted.detail.get("check")},
+                                extra={
+                                    **statement_log, "statement_check": refuted.detail.get("check"),
+                                    # A rule refuted before and stated again (from 1.0.88).
+                                    "statement_made_again": (refuted.feedback or {}).get("statement_made_again") is True,
+                                    # Answered with the last program's open finding (from 1.0.95).
+                                    "last_program_finding_given": isinstance(
+                                        (refuted.feedback or {}).get("last_program_finding"), dict,
+                                    ),
+                                },
                             )
                             refuted.feedback = {**(refuted.feedback or {}), "author_reason": statement}
                             # The statement is not a program. The program its author is shown
@@ -2658,14 +3299,16 @@ def _execute_prepared_relational(
 
                     if not isinstance(exc, (json.JSONDecodeError, TabularRelationalError, HarnessExecutionError)):
                         raise
-                    if (correction or {}).get("category") == RESULT_REVIEW and (
+                    if _program_ran(correction) and (
                         isinstance(exc, (json.JSONDecodeError, HarnessExecutionError))
                         or (getattr(exc, "detail", None) or {}).get("check") == "json_object"
                     ):
                         # The author could not be asked, or its reply was neither a program nor
                         # the word that keeps one. The result it was shown had passed every
                         # check and run, so it stands, as it does when no call is left to ask
-                        # with. A good result is never lost to the call that reads it.
+                        # with. A good result is never lost to the call that reads it. That
+                        # holds after a statement about the result was refused too (from
+                        # 1.0.161): the refusal changed nothing about the result.
                         program = deepcopy(correction["program"])
                         exchange.ledger.append(
                             "step", "program_author", "observation", code=RESULT_REVIEW,
@@ -2746,6 +3389,9 @@ def _execute_prepared_relational(
                             continue
                         candidate = program if isinstance(locals().get("program"), dict) else None
                         given = correction
+                        # The finding the last program was returned for, kept with a refused
+                        # statement about it (from 1.0.95).
+                        open_finding = _program_open_finding(given)
                         # A statement the server refuted goes back whether or not its author
                         # has written a program yet.
                         statement_refuted = getattr(exc, "code", None) == STATEMENT_REFUTED
@@ -2765,7 +3411,9 @@ def _execute_prepared_relational(
                                 also = []
                             if also:
                                 correction["also"] = also
-                            new, again = given_finding(correction)
+                            new, again = given_finding(
+                                correction, candidate=candidate, error=exc, before=(given or {}).get("program"),
+                            )
                             _log_program_returned(
                                 context, step, correction, state, given=given, new=new, calls_limit=calls_limit(),
                             )
@@ -2775,6 +3423,12 @@ def _execute_prepared_relational(
                             failed.pop("program_sha256", None)
                         else:
                             correction["program"] = deepcopy(candidate)
+                            if statement_refuted and open_finding is not None:
+                                correction[PROGRAM_FINDING] = open_finding
+                            if statement_refuted and _program_ran(given):
+                                # The program ran, and a statement about its result was
+                                # refused: the result is still its author's to keep.
+                                correction[PROGRAM_RAN] = True
                             failed["program"] = deepcopy(candidate)
                             failed["program_sha256"] = hashlib.sha256(canonical_bytes(candidate)).hexdigest()
                         failed.update({
@@ -2816,6 +3470,11 @@ def _execute_prepared_relational(
                         outcome=getattr(raised, "code", None) or type(raised).__name__,
                     )
                     raise
+                # A figure an earlier question published keeps its value under its name
+                # (from 1.0.161). A result that changes one is a finding for its author.
+                changed = established_figure_changes(program, calculated)
+                if changed is not None:
+                    raise changed
             except (TabularRelationalError, TabularTransformationEvaluationError) as exc:
                 given = correction
                 correction = _safe_program_correction(exc)
@@ -2825,7 +3484,9 @@ def _execute_prepared_relational(
                     also = _pass_findings(refused_steps, correction, told=told)
                     if also:
                         correction["also"] = also
-                    new, again = given_finding(correction)
+                    new, again = given_finding(
+                        correction, candidate=program, error=exc, before=(given or {}).get("program"),
+                    )
                     correction["program"] = deepcopy(program)
                     _log_program_returned(
                         context, step, correction, state, given=given, new=new, calls_limit=calls_limit(),
@@ -2943,15 +3604,16 @@ def _execute_preparation(
     step, context, service, producer, manifest, snapshots, binding, settings, cancel_requested,
 ):
     """Commit complete, exact analytical context before any model authors a program."""
-    from functions_orchestration_merge import build_tabular_merge_sources, tabular_merge_limits
-    from functions_tabular_merge import prepare_tabular_source_context
+    from functions_orchestration_merge import build_tabular_merge_sources, tabular_calculation_limits
+    from functions_tabular_merge import (
+        TABULAR_CALCULATION_CONTEXT_MAX_BYTES, TabularMergeError, prepare_tabular_source_context,
+        prepared_table_parts, withdraw_text_column_listings,
+    )
 
     arguments = validate_native_orchestration_arguments(step["arguments"])
     request = arguments["preparation_request"]
-    limits = tabular_merge_limits(settings)
+    limits = tabular_calculation_limits(settings)
     fingerprint = _input_fingerprint(step, context, binding)
-    if len(manifest) > limits.max_sources:
-        raise NativeOrchestrationBridgeError("native_relational_limit")
     sources = build_tabular_merge_sources(
         manifest, producer.user_id, byte_reader=getattr(context, "merge_source_reader", None),
     )
@@ -2959,9 +3621,28 @@ def _execute_preparation(
     with orchestration_file_policy(allow_generated_files=False):
         for source, requested in zip(sources, request["datasets"]):
             _check_cancel(cancel_requested)
-            datasets.append(prepare_tabular_source_context(
-                source, requested, limits=limits, cancel_requested=cancel_requested,
-            ))
+            try:
+                datasets.append(prepare_tabular_source_context(
+                    source, requested, limits=limits, cancel_requested=cancel_requested,
+                ))
+            except TabularMergeError as exc:
+                details = exc.details if isinstance(getattr(exc, "details", None), dict) else {}
+                if exc.code != "calculation_context_too_large" or "bound" not in details:
+                    # Which dataset of the request was refused (from 1.0.189), for the observation.
+                    exc.details.setdefault("document_id", requested.get("document_id"))
+                    exc.details.setdefault("dataset", requested.get("alias"))
+                    raise
+                # One table's own preparation passed its bound (from 1.0.208).
+                raise CalculationBoundError(calculation_bound_observation(
+                    details["bound"], details["limit"], details["measure"], tables=len(request["datasets"]),
+                    by_table=[{
+                        "dataset": requested.get("alias"), "bytes": details["measure"],
+                        **{name: details[name] for name in (
+                            "rows", "rows_read", "context_columns", "context_column_bytes",
+                            "column_values_bytes", "key_profile_bytes",
+                        ) if name in details},
+                    }],
+                )) from exc
     service.access.authorize_input_sources(snapshots, require_snapshot=True)
     request_digest = _approved_preparation_request_digest(
         context, request, question=arguments["question"],
@@ -2977,14 +3658,33 @@ def _execute_preparation(
         "datasets": datasets,
         "complete": True, "limitations": [],
     }
+    # The text columns' listed values give way to the preparation's size limit, last first and
+    # each saying so, before that limit refuses the preparation (from 1.0.88). The digest is a
+    # fixed length, so it is counted before it is known.
+    withdraw_text_column_listings(
+        datasets, len(canonical_bytes({**context_value, "profile_sha256": "0" * 64})),
+        TABULAR_CALCULATION_CONTEXT_MAX_BYTES, lambda value: len(canonical_bytes(value)),
+    )
     context_value["profile_sha256"] = hashlib.sha256(
         canonical_bytes({
             "datasets": datasets, "source_snapshots": source_snapshots,
             "analytical_request_sha256": request_digest,
         })
     ).hexdigest()
-    if len(canonical_bytes(context_value)) > 96 * 1024:
-        raise NativeOrchestrationBridgeError("native_relational_limit")
+    measured = len(canonical_bytes(context_value))
+    if measured > TABULAR_CALCULATION_CONTEXT_MAX_BYTES:
+        # The tables together passed the preparation's bound once every value list that may
+        # give way had given way (from 1.0.208: with its measure and each table's parts).
+        def size(value):
+            return len(canonical_bytes(value))
+
+        raise CalculationBoundError(calculation_bound_observation(
+            "preparation_bytes", TABULAR_CALCULATION_CONTEXT_MAX_BYTES, measured, tables=len(datasets),
+            by_table=[
+                {"dataset": item["alias"], "bytes": size(item), **prepared_table_parts(item, size)}
+                for item in datasets
+            ],
+        ))
     coverage = {
         "version": "structured-v1",
         "source_snapshots": deepcopy(source_snapshots),

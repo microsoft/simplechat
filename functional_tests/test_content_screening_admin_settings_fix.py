@@ -1,13 +1,19 @@
 # test_content_screening_admin_settings_fix.py
 """
 Functional regressions for discoverable and persistent screening administration.
-Version: 0.261.507
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.107
 Enabled-empty policies implemented in: 0.261.114
 
 Executes the actual V2 settings handler with isolated storage boundaries. Failed
 writes cannot report success, and Content Safety is not a screening prerequisite.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy
@@ -70,8 +76,8 @@ def patch_handler(settings, *, write_succeeds=True, validation_error=None):
         "preflight_embedding_settings": Mock(),
         "get_settings": Mock(side_effect=lambda **kwargs: deepcopy(settings)),
         "normalize_admin_settings_updates": fields.normalize_admin_settings_updates,
-        "get_admin_settings_api_secret_fields": lambda: set(),
-        "get_secret_field_keys": lambda: set(),
+        "get_admin_settings_api_secret_fields": set,
+        "get_secret_field_keys": set,
         "_seed_connections_on_first_enable": Mock(),
         "_log_governance_setting_changes": Mock(),
         "validate_content_screening_settings": validator,

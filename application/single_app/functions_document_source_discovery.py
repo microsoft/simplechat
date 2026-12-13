@@ -89,7 +89,7 @@ def prepare_document_source_selection(data, user_id, settings, conversation_id=N
         data.get("document_source_selection"), user_id, settings=settings, conversation_id=conversation_id,
     )
     if selection is None:
-        return
+        return None
     if data.get("public_workspace_selection") is not None:
         raise DocumentSourceSelectionError("Choose either public search or document sources, not both.")
     projection = selection_scope_fields(sources)

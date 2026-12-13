@@ -884,7 +884,7 @@ def _get_credential_scope():
         if configured_credential_scopes:
             return configured_credential_scopes[0]
     except Exception:
-        pass
+        pass  # Fall back to the default credential scope below.
 
     return f"{_get_resource_manager_endpoint()}/.default"
 

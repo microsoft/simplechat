@@ -33,6 +33,7 @@ from agent_execution_context import (
 from functions_action_catalog import resolve_action_manifest
 from functions_action_manifest import is_document_search_action
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
+from functions_argument_refusal import ARGUMENT_REFUSED
 from functions_chart_operations import (
     CHART_PLUGIN_TYPE,
     CORE_CHART_PLUGIN_NAME,
@@ -76,8 +77,9 @@ from native_document_evidence import (
 RETRIEVED_CHARTS_PLUGIN_NAME = 'retrieved_data_charts'
 CHART_STEP_CALL_LIMIT = 4
 _LOG_TOKEN = re.compile(r'[a-z][a-z0-9_]{0,79}')
-# The error type a function gives a call it refused for its arguments, having done nothing.
-FUNCTION_REFUSED_ARGUMENTS = 'invalid_argument'
+# The error type a function gives a call it refused for its arguments, having done nothing
+# (the shared shape is functions_argument_refusal's, from 1.0.102).
+FUNCTION_REFUSED_ARGUMENTS = ARGUMENT_REFUSED
 
 
 def _function_result_failed(value):

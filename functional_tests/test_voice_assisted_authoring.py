@@ -25,7 +25,6 @@ def read_text(relative_path):
 
 def test_voice_assisted_authoring_contract():
     """Verify voice controls, draft endpoint, and version tracking are wired."""
-    config_text = read_text("application/single_app/config.py")
     base_template = read_text("application/single_app/templates/base.html")
     agent_modal = read_text("application/single_app/templates/_agent_modal.html")
     agent_stepper = read_text("application/single_app/static/js/agent_modal_stepper.js")

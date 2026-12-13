@@ -87,7 +87,7 @@ from model_responses_chat import (
     responses_stream_text_delta,
 )
 from model_endpoint_ca_bundles import ManagedCABundle
-from model_endpoint_profiles import GENAI_MIL_PROFILE, prepare_genai_request
+from model_endpoint_profiles import GENAI_MIL_PROFILE, GenAIMilRequestError, prepare_genai_request
 
 
 ANTHROPIC_MODEL_MARKERS = ("claude",)
@@ -417,7 +417,7 @@ def bind_callable_with_timeout(
             if callable(scoped_create):
                 return scoped_create
         except Exception:
-            pass
+            pass  # Fall back to the unscoped client below.
     inner_client = getattr(client, "_client", None) if client is not None else None
     inner_with_options = getattr(inner_client, "with_options", None) if inner_client is not None else None
     if callable(inner_with_options) and isinstance(client, OpenAIStyleChatCompletionClient):
@@ -435,7 +435,7 @@ def bind_callable_with_timeout(
             )
             return bind_scoped(scoped_client).chat.completions.create
         except Exception:
-            pass
+            pass  # Scoped binding is optional; keep the unscoped create callable.
     return create_callable
 
 
@@ -632,6 +632,7 @@ def create_completion_with_response_format(create_callable, parameters, *, respo
                     "requested_format": requested["type"],
                     "next_format": formats[index + 1]["type"] if formats[index + 1] else "prompt_only",
                 })
+    return None
 
 
 def is_transient_model_error(error):
@@ -649,7 +650,7 @@ def is_transient_model_error(error):
         requests.Timeout, requests.ConnectionError, ServiceRequestError, ServiceResponseError,
     )):
         return True
-    if isinstance(error, (APIError, HttpResponseError)):
+    if isinstance(error, (APIError, HttpResponseError, GenAIMilRequestError)):
         status = getattr(error, "status_code", None)
         return type(status) is int and (status == 429 or 500 <= status <= 599)
     return False

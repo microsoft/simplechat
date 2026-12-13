@@ -80,6 +80,9 @@ _IMMUTABLE_FIELDS = (
 # the same request, in the same time zone, from the same server-built workflow context.
 _OPTIONAL_TURN_FIELDS = (
     'time_zone', 'workflow_planning', 'regeneration_of_run_id', 'requires_fresh_review',
+    # The person's display name and when the turn began, which the answer check is given
+    # (from 1.0.132).
+    'user_display_name', 'turn_started_at',
 )
 _PLAN_FIELDS = (
     'plan_id', 'run_id', 'turn_id', 'revision', 'conversation_id', 'user_id',
@@ -895,7 +898,7 @@ def _new_revision(record, document, turn_context, chat, instruction, origin):
         'error': None, 'approval': deepcopy(plan['approval']),
         'capabilities_used': list(summary['capabilities_used']),
         'documents_touched': [], 'artifacts': [], 'token_usage': {},
-        'unresolved': [], 'answered_questions': [],
+        'answered_questions': [],
         'edit_version': version, 'edit_narrowing': _normalize_edits(plan, None),
         'edit_chat': _bounded_chat(chat), 'edit_pending': None, 'edit_claim': None,
         'edit_submissions': [], 'edit_attempts': [],

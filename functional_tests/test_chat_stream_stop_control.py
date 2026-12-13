@@ -788,7 +788,7 @@ def test_chat_metadata_owners_consume_installed_sdk_points(stop_world):
     assert type(saved) is CosmosDict and saved["_etag"]
     info, thread, _previous = world.chats._get_user_message_image_context("chat", "question-a")
     assert info == {"user_id": "owner"} and thread == "thread-a"
-    response = world.chats._load_user_message_response_context("chat", "question-a")
+    response = world.chats._user_message_response_context(world.messages.read_item("question-a", "chat"))
     assert response["thread_id"] == "thread-a" and response["user_info"]["user_id"] == "owner"
     world.messages.create_item(world.reply)
     originating = world.retry.retry_source_user(
@@ -816,9 +816,8 @@ def test_chat_query_and_citation_owners_keep_plain_query_rows(stop_world, monkey
     )
     artifact_id = compact[0]["artifact_id"]
     assert type(world.messages.read_item(artifact_id, "chat")) is CosmosDict
-    payloads = world.chats._read_agent_citation_artifact_payloads("chat", [artifact_id])
-    assert payloads
-    rollback = world.chats._rollback_agent_citation_artifacts("chat", compact)
+    # The reader of earlier turns' artifact payloads went with the file rows' reach-back (1.0.90).
+    rollback =world.chats._rollback_agent_citation_artifacts("chat", compact)
     assert rollback == {"deleted_artifact_count": 1, "rollback_failure_count": 0}
     documents = StopMessageContainer("user_id")
     documents.create_item({

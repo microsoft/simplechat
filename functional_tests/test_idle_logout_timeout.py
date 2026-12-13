@@ -104,7 +104,6 @@ def test_server_idle_timeout_wiring():
     print("🔍 Testing server-side idle-timeout wiring...")
 
     app_content, app_tree = _parse_python_file("application", "single_app", "app.py")
-    config_content = _read_file("application", "single_app", "config.py")
     _, auth_tree = _parse_python_file("application", "single_app", "route_frontend_authentication.py")
     _, config_tree = _parse_python_file("application", "single_app", "config.py")
 

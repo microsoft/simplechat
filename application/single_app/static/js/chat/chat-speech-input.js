@@ -148,7 +148,6 @@ async function loadMicrophonePreference() {
     try {
         const response = await fetch('/api/user/settings');
         const data = await response.json();
-        const settings = data.settings || {};
         
         // Microphone permission preference removed - browser controls permission state
         console.log('Loaded microphone preference:', userMicrophonePreference);

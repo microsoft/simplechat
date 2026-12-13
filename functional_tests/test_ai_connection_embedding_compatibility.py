@@ -190,7 +190,6 @@ class EmbeddingCompatibilityTests(unittest.TestCase):
         self.assertEqual(definition["fields"][0]["dimensions"], 1536)
 
     def test_fact_persistence_checks_profile_inside_write_slot(self):
-        events = []
         vector = runtime.EmbeddingVector([1, 2, 3], self.profile)
         with (
             patch.object(compatibility, "_runtime_containers", return_value=(None, "jobs", self.facts)),

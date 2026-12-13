@@ -14,7 +14,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # Import the app and config
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from app import app
 from config import cosmos_messages_container
 
 def test_chunk_document_structure():

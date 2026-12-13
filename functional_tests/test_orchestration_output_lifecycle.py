@@ -1,12 +1,13 @@
 # test_orchestration_output_lifecycle.py
 """
 Real retained-result/render/transport/commit/download lifecycle integration.
-Version: 0.261.396
+Version: 1.0.166
 Implemented in: 0.261.127
 Container-only generated-file access covered in: 0.261.232
 Merged documents rendered from their own lineage added in: 0.261.245
 Failed files say why they could not be created in: 0.261.303
 SDK-shaped callback boundary normalized in: 0.261.324
+A commit or manifest removed without its guard read by the next request in: 1.0.166
 
 Production modules (including the complete upload and download modules) run with
 external Azure I/O doubled. No AST-extracted service, model call, or provider is
@@ -1044,6 +1045,13 @@ def test_public_output_list_preserves_authorized_siblings(lifecycle, revocation,
             raise AssertionError(f"The fixture did not create the expected {kind} records.")
         for row in rows:
             lifecycle.results.container.delete_item(row["id"], source_run)
+        if kind != "lifecycle":
+            # 1.0.166: a commit row and a manifest record are created once and removed only
+            # after their guard is deleted, so the store that verified them answers its later
+            # opens after reading the guard now. Removed here without the guard, they are seen
+            # by the next request's store; in the app each output list is its own request with
+            # its own services (build_orchestration_services).
+            lifecycle.restart()
     elif revocation == "source_producer_deleted":
         run = lifecycle.runs.read_item(source_run, "conversation-1")
         run["checkpoints_deleted"] = True

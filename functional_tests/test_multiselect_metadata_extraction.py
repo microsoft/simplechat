@@ -12,7 +12,6 @@ document titles.
 """
 
 import ast
-import re
 import sys
 from pathlib import Path
 
@@ -216,7 +215,6 @@ def test_metadata_extraction_updates_title():
     print("Testing metadata title update path...")
 
     module_ast, source = parse_file(FUNCTIONS_DOCUMENTS_FILE)
-    background_function = ast.unparse(get_function(module_ast, "process_metadata_extraction_background"))
     final_metadata_function = ast.unparse(get_function(module_ast, "_run_final_metadata_extraction"))
     update_document_function = ast.unparse(get_function(module_ast, "update_document"))
 

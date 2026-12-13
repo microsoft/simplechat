@@ -876,7 +876,9 @@ def test_each_committed_write_logs_one_tagged_diagnostic_and_no_activity(seeded)
         assert extra["group_id"] == GROUP_A and extra["endpoint_id"] == "ep-audit" and extra["user_id"] == "owner"
         assert level == 20
     assert seeded.activity.calls == []
-    source = (seeded.modules.access.__file__ and open(seeded.modules.access.__file__, encoding="utf-8").read())
+    assert seeded.modules.access.__file__
+    with open(seeded.modules.access.__file__, encoding="utf-8") as source_file:
+        source = source_file.read()
     assert "functions_activity_logging" not in source
 
 

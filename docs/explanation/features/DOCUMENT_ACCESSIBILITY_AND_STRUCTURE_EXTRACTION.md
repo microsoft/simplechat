@@ -85,6 +85,12 @@ the checker assesses the rendered answer rather than mistakenly requiring its
 JSON transport format on screen. An explicit checking retry can reuse still-
 authorized retained facts without repeating native reads.
 
+From **1.0.180** the answer shows a summary per file and only the facts it cites
+(at most 40), not every fact. All of the facts stay with the answer as its
+`native_evidence` records, which a plan can export with a normal `render_file`
+step when a CSV is asked for. See
+[Native inspection evidence kept as data](../fixes/NATIVE_INSPECTION_EVIDENCE_FIX.md).
+
 An absent property or unsupported rendered check should produce a useful answer
 with precise limitations, not a generic failed-run notice. An unread source is
 not evidence that a property is absent. Denied/held sources, invalid continuations,

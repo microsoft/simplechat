@@ -6,7 +6,10 @@ from copy import deepcopy
 import uuid
 from azure.cosmos.exceptions import CosmosResourceExistsError
 
+import logging
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from datetime import datetime, timezone
 from collaboration_models import (
     COLLABORATION_KIND,
     COLLABORATION_SOURCE_KIND,
@@ -108,8 +111,8 @@ def publish_collaboration_event(conversation_id, event_payload):
             event_publisher(conversation_id, event_payload)
         except Exception as publish_error:
             log_event(
-                f"[COLLABORATION_EVENTS] Failed to publish event for {conversation_id}: {publish_error}",
-                extra={'conversation_id': conversation_id},
+                "[COLLABORATION_EVENTS] Failed to publish event",
+                extra={"error": str(publish_error), 'conversation_id': conversation_id},
                 level=logging.WARNING,
                 exceptionTraceback=True,
             )
@@ -1729,12 +1732,6 @@ def assert_user_can_view_collaboration_conversation(user_id, conversation_doc, a
             }
         raise PermissionError('You do not have access to this shared group conversation')
 
-        return {
-            'group_doc': group_doc,
-            'group_role': group_role,
-            'membership_status': 'group_member',
-        }
-
     raise PermissionError('Unsupported collaboration conversation type')
 
 
@@ -1894,7 +1891,7 @@ def invite_personal_collaboration_participants(conversation_id, owner_user_id, p
 
     if is_group_collaboration_conversation(conversation_doc):
         group_id = str(((conversation_doc.get('scope') or {}).get('group_id')) or '').strip()
-        group_role = assert_group_role(
+        assert_group_role(
             owner_user_id,
             group_id,
             allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
@@ -1952,7 +1949,7 @@ def remove_personal_collaboration_member(conversation_id, owner_user_id, member_
 
     if is_group_collaboration_conversation(conversation_doc):
         group_id = str(((conversation_doc.get('scope') or {}).get('group_id')) or '').strip()
-        group_role = assert_group_role(
+        assert_group_role(
             owner_user_id,
             group_id,
             allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
@@ -2133,7 +2130,7 @@ def _save_collaboration_message_doc(conversation_doc, message_doc):
             )
         except Exception as exc:
             log_event(
-                f'[COLLABORATION] Failed to log chat activity for {conversation_doc.get("id")}: {exc}',
+                "[COLLABORATION] Failed to log chat activity", extra={"conversation_id": conversation_doc.get('id'), "error": str(exc)},
                 level=logging.WARNING,
                 exceptionTraceback=True,
             )

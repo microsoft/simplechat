@@ -3,6 +3,7 @@
 from datetime import datetime
 from collaboration_models import is_shared_conversation_backing
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from functions_settings import get_settings
 from functions_authentication import get_current_user_info
 from functions_group import find_group_by_id
@@ -82,7 +83,7 @@ def _get_conversation_item_with_source(conversation_id):
         if not is_shared_conversation_backing(conversation_item):
             return conversation_item, 'legacy'
     except CosmosResourceNotFoundError:
-        pass
+        pass  # Not a legacy conversation; look for a collaboration conversation below.
     conversation_item = get_collaboration_conversation(normalized_conversation_id)
     return conversation_item, 'collaboration'
 

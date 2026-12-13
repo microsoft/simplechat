@@ -7,6 +7,8 @@ import requests
 from flask import Response, jsonify, redirect, render_template, request
 
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from flask import url_for
 from collaboration_models import is_shared_conversation_backing
 from functions_appinsights import log_event
 from functions_chat_content_checks import strip_private_chat_checks

@@ -38,7 +38,6 @@ def test_stale_kernel_persistence_branch_removed():
     """Validate the unreachable per-user kernel persistence branch is gone."""
     print("Testing chat route unreachable-code cleanup...")
 
-    current_version = read_current_version()
     chat_route_content = read_text(CHAT_ROUTE_FILE)
 
     assert app_version_is_at_least(EXPECTED_VERSION), (

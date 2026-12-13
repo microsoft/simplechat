@@ -1,8 +1,9 @@
 // test_staging_terms_onboarding.mjs
 /*
 Verify pinned, CI-only staging onboarding without bypassing consent changes.
-Version: 0.261.402
+Version: 1.0.116
 Implemented in: 0.261.401
+Modern interface terms pages added in: 1.0.116
 */
 
 import assert from 'node:assert/strict';
@@ -10,7 +11,9 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import vm from 'node:vm';
 
-import { completeStagingTermsOnboarding, prepareStagingBrowser } from '../ui_tests/playwright-workspaces/staging-auth.js';
+import {
+    completeStagingTermsOnboarding, isStagingTermsPath, prepareStagingBrowser,
+} from '../ui_tests/playwright-workspaces/staging-auth.js';
 
 const text = 'Reviewed staging notice';
 const pin = createHash('sha256').update(text).digest('hex');
@@ -63,8 +66,15 @@ class Page {
     }
 
     getByRole(role, options) {
+        assert.equal(new URL(this.currentUrl).pathname, '/terms-of-use');
         assert.equal(role, 'button');
         assert.deepEqual(options, { name: 'Accept and continue', exact: true });
+        return this;
+    }
+
+    getByTestId(testId) {
+        assert.equal(new URL(this.currentUrl).pathname, '/v2/terms-of-use');
+        assert.ok(['v2-terms-of-use-message', 'v2-terms-accept'].includes(testId));
         return this;
     }
 
@@ -86,6 +96,40 @@ test('only the current pinned content is accepted for CI', async () => {
     assert.equal(completed, true);
     assert.equal(page.clicks, 1);
     assert.equal(page.url(), baseUrl + '/chats');
+});
+
+test('the Modern interface terms page is accepted with the same pin', async () => {
+    const page = new Page('/v2/terms-of-use', ' Reviewed \n staging notice ');
+    page.destination = baseUrl + '/v2/chat';
+    const completed = await completeStagingTermsOnboarding(page, {
+        baseUrl, accessToken: 'ci-test-token', termsSha256: pin,
+    });
+    assert.equal(completed, true);
+    assert.equal(page.clicks, 1);
+    assert.equal(page.url(), baseUrl + '/v2/chat');
+});
+
+test('changed Modern interface terms cannot reuse a previous pin', async () => {
+    const page = new Page('/v2/terms-of-use', 'Different terms');
+    const completion = completeStagingTermsOnboarding(page, {
+        baseUrl, accessToken: 'ci-test-token', termsSha256: pin,
+    });
+    await assert.rejects(completion, /terms changed/);
+    assert.equal(page.clicks, 0);
+});
+
+test('the Modern interface terms page still needs the CI identity', async () => {
+    const page = new Page('/v2/terms-of-use');
+    const completion = completeStagingTermsOnboarding(page, { baseUrl, termsSha256: pin });
+    await assert.rejects(completion, /dedicated CI bearer identity/);
+    assert.equal(page.clicks, 0);
+});
+
+test('only known terms paths are treated as terms pages', () => {
+    assert.equal(isStagingTermsPath('/terms-of-use'), true);
+    assert.equal(isStagingTermsPath('/v2/terms-of-use'), true);
+    assert.equal(isStagingTermsPath('/v2/chat'), false);
+    assert.equal(isStagingTermsPath('/v2/terms-of-use/extra'), false);
 });
 
 test('existing onboarding does not need another consent', async () => {

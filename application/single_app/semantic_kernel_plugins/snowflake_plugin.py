@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event
+from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from functions_snowflake_operations import (
     SNOWFLAKE_ALLOWED_READ_STATEMENTS,
@@ -26,16 +27,27 @@ from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_log
 
 
 class SnowflakePlugin(BasePlugin):
-    """Snowflake connector plugin focused on read-only data retrieval."""
+    """Snowflake connector plugin focused on read-only data retrieval.
+
+    A call refused for its arguments (a query the read-only check refuses, or an identifier
+    that is not a simple name) is answered as an argument refusal
+    (``functions_argument_refusal``) that names the argument, the check's code and what is
+    valid: the statements a query may start with, or the identifier form (from 1.0.102).
+    """
 
     MAX_IDENTIFIER_PARTS = 3
     _SQL_COMMENT_PATTERN = re.compile(r"(--[^\r\n]*|/\*.*?\*/)", re.DOTALL)
     _FIRST_WORD_PATTERN = re.compile(r"^\s*([A-Za-z]+)", re.IGNORECASE)
     _LIMIT_OR_FETCH_PATTERN = re.compile(r"\b(limit|fetch\s+(first|next))\b", re.IGNORECASE)
+    _FORBIDDEN_READ_ONLY_KEYWORDS = (
+        "ALTER", "CALL", "COPY", "CREATE", "DELETE", "DROP", "EXECUTE", "GET", "GRANT", "INSERT",
+        "MERGE", "PUT", "REMOVE", "REPLACE", "REVOKE", "TRUNCATE", "UPDATE", "USE",
+    )
     _FORBIDDEN_READ_ONLY_PATTERN = re.compile(
-        r"\b(ALTER|CALL|COPY|CREATE|DELETE|DROP|EXECUTE|GET|GRANT|INSERT|MERGE|PUT|REMOVE|REPLACE|REVOKE|TRUNCATE|UPDATE|USE)\b",
+        r"\b(" + "|".join(_FORBIDDEN_READ_ONLY_KEYWORDS) + r")\b",
         re.IGNORECASE,
     )
+    _READ_ONLY_QUERY_FORMAT = "One read-only SQL statement that starts with one of allowed_values."
     _SYSTEM_FUNCTION_PATTERN = re.compile(r"\bSYSTEM\$", re.IGNORECASE)
     _IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]*$")
     _SECRET_REDACTION_PATTERN = re.compile(
@@ -175,24 +187,44 @@ class SnowflakePlugin(BasePlugin):
         first_word_match = self._FIRST_WORD_PATTERN.match(query or "")
         return first_word_match.group(1).upper() if first_word_match else ""
 
-    def _validate_read_only_query(self, query: str) -> Optional[str]:
+    def _query_refusal(self, query: str, message: str, code: str, **facts: Any) -> Dict[str, Any]:
+        return argument_refusal(
+            message, code=code, argument="query",
+            allowed_values=sorted(SNOWFLAKE_ALLOWED_READ_STATEMENTS),
+            expected_format=self._READ_ONLY_QUERY_FORMAT, query=query, **facts,
+        )
+
+    def _validate_read_only_query(self, query: str) -> Optional[Dict[str, Any]]:
+        """The argument refusal of a query the read-only check refuses, or ``None``."""
         normalized_query = self._strip_sql_comments(query).strip()
         if not normalized_query:
-            return "Snowflake SQL query is required."
+            return self._query_refusal(query, "Snowflake SQL query is required.", "query_required")
 
         statements = [statement.strip() for statement in normalized_query.split(";") if statement.strip()]
         if len(statements) != 1:
-            return "Only one Snowflake SQL statement can be executed at a time."
+            return self._query_refusal(
+                query, "Only one Snowflake SQL statement can be executed at a time.", "query_not_single_statement",
+                statement_count=len(statements),
+            )
 
         first_word = self._first_word(statements[0])
         if first_word not in SNOWFLAKE_ALLOWED_READ_STATEMENTS:
-            return f"Only read-only Snowflake SQL statements are allowed. Found: {first_word or 'UNKNOWN'}."
+            return self._query_refusal(
+                query, f"Only read-only Snowflake SQL statements are allowed. Found: {first_word or 'UNKNOWN'}.",
+                "statement_not_read_only", found_statement=first_word or "UNKNOWN",
+            )
 
         forbidden_match = self._FORBIDDEN_READ_ONLY_PATTERN.search(statements[0])
         if forbidden_match:
-            return f"Read-only mode blocks SQL keyword: {forbidden_match.group(1).upper()}."
+            return self._query_refusal(
+                query, f"Read-only mode blocks SQL keyword: {forbidden_match.group(1).upper()}.",
+                "keyword_blocked_read_only", blocked_keyword=forbidden_match.group(1).upper(),
+                blocked_keywords=list(self._FORBIDDEN_READ_ONLY_KEYWORDS),
+            )
         if self._SYSTEM_FUNCTION_PATTERN.search(statements[0]):
-            return "Read-only mode blocks Snowflake SYSTEM$ functions."
+            return self._query_refusal(
+                query, "Read-only mode blocks Snowflake SYSTEM$ functions.", "system_function_blocked_read_only",
+            )
         return None
 
     def _apply_result_limit(self, query: str) -> str:
@@ -207,6 +239,19 @@ class SnowflakePlugin(BasePlugin):
         if not parts or len(parts) > max_parts:
             return False
         return all(self._IDENTIFIER_PATTERN.match(part) for part in parts)
+
+    def _identifier_refusal(self, argument: str, value: str, max_parts: int) -> Optional[Dict[str, Any]]:
+        """The argument refusal of a name that is not a simple identifier path, or ``None``."""
+        if self._is_valid_identifier_path(value, max_parts=max_parts):
+            return None
+        return argument_refusal(
+            "Snowflake identifiers must use simple database.schema.table names.",
+            code="identifier_not_simple", argument=argument,
+            expected_format=(
+                f"Up to {max_parts} simple identifiers joined by dots; each matches identifier_pattern."
+            ),
+            identifier_pattern=self._IDENTIFIER_PATTERN.pattern, max_parts=max_parts, value=str(value or ""),
+        )
 
     def _qualified_identifier(self, *parts: str, max_parts: int = MAX_IDENTIFIER_PARTS) -> str:
         normalized_parts = [str(part or "").strip() for part in parts if str(part or "").strip()]
@@ -373,9 +418,9 @@ class SnowflakePlugin(BasePlugin):
         return sanitized[:500] or fallback
 
     def _execute_read_only_statement(self, query: str) -> Dict[str, Any]:
-        validation_error = self._validate_read_only_query(query) if self.read_only else None
-        if validation_error:
-            return self._error_response(validation_error, error_type="validation", query=query)
+        refused = self._validate_read_only_query(query) if self.read_only else None
+        if refused is not None:
+            return refused
 
         statement = self._apply_result_limit(query)
         connection = None
@@ -424,13 +469,13 @@ class SnowflakePlugin(BasePlugin):
                     cursor.close()
                     debug_print("[SNOWFLAKE_PLUGIN] Snowflake cursor closed.")
                 except Exception:
-                    pass
+                    pass  # Closing is best effort; the connection is closed next.
             if connection is not None:
                 try:
                     connection.close()
                     debug_print("[SNOWFLAKE_PLUGIN] Snowflake connection closed.")
                 except Exception:
-                    pass
+                    pass  # Closing is best effort; the connection is discarded either way.
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
         payload = {
@@ -454,6 +499,9 @@ class SnowflakePlugin(BasePlugin):
     @plugin_function_logger("SnowflakePlugin")
     @kernel_function(description="List Snowflake schemas in a database, or in the configured default database.", name="get_schemas")
     def get_schemas(self, database: str = "") -> Dict[str, Any]:
+        refused = self._identifier_refusal("database", database, 1) if str(database or "").strip() else None
+        if refused is not None:
+            return refused
         try:
             database_path = self._qualified_identifier(database or self.database, max_parts=1) if (database or self.database) else ""
         except ValueError as exc:
@@ -464,6 +512,10 @@ class SnowflakePlugin(BasePlugin):
     @plugin_function_logger("SnowflakePlugin")
     @kernel_function(description="List Snowflake tables in a schema.", name="get_tables")
     def get_tables(self, database: str = "", schema: str = "") -> Dict[str, Any]:
+        for argument, value in (("database", database), ("schema", schema)):
+            refused = self._identifier_refusal(argument, value, 1) if str(value or "").strip() else None
+            if refused is not None:
+                return refused
         try:
             schema_path = self._default_schema_path(database=database, schema=schema)
         except ValueError as exc:
@@ -474,6 +526,9 @@ class SnowflakePlugin(BasePlugin):
     @plugin_function_logger("SnowflakePlugin")
     @kernel_function(description="Describe a Snowflake table using a simple one-, two-, or three-part table name.", name="describe_table")
     def describe_table(self, table_name: str) -> Dict[str, Any]:
+        refused = self._identifier_refusal("table_name", table_name, 3)
+        if refused is not None:
+            return refused
         try:
             table_path = self._qualified_identifier(table_name, max_parts=3)
         except ValueError as exc:

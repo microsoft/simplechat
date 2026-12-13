@@ -38,7 +38,7 @@ from functions_excel_inventory import (  # noqa: E402
     open_stored_excel_inventory,
     persist_excel_inventory,
 )
-from test_content_screening_persistence import FakeBlobService, FakeSdkError  # noqa: E402
+from test_content_screening_persistence import FakeBlobService  # noqa: E402
 from test_excel_native_inspection_chat_evidence import review_workbook  # noqa: E402
 from test_document_accessibility_report_action import _load_payload_namespace  # noqa: E402
 from excel_workbook_reader import ExcelWorkbookReader, bounded_range  # noqa: E402

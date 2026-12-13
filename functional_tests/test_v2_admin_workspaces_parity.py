@@ -4,6 +4,7 @@
 Functional test pinning V1/V2 parity for the Admin Settings Workspaces group.
 Version: 0.261.060
 Implemented in: 0.261.060
+Updated in: 1.0.142 (the OrchestrationUser requirement joins the roster)
 
 The V2 React admin surface renders from ``admin_settings_fields.py``. Sections with
 no entry there fall back to scanning the settings document for ``enable_*``
@@ -111,6 +112,10 @@ APP_ROLE_SECTIONS = {
     "require_member_of_url_access_user": ("url-access-section", "web-research"),
     "require_member_of_deep_research_user": ("source-review-section", "web-research"),
     "require_member_of_workflow_user": ("workflow-settings-section", "workflow"),
+    "require_member_of_orchestration_user": (
+        "chat-orchestration-section",
+        "chat-orchestration",
+    ),
 }
 
 FIELD_NAME_RE = re.compile(r'\sname="([^"]+)"')

@@ -3,6 +3,8 @@
 import logging
 
 from config import *
+from azure.mgmt.cognitiveservices import CognitiveServicesManagementClient
+from flask import jsonify, request
 from functions_authentication import *
 from functions_governance import ensure_governance_access
 from functions_group import (

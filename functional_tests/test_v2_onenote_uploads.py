@@ -15,7 +15,6 @@ import copy
 import subprocess
 import sys
 import unittest
-from pathlib import Path
 
 from test_onenote_upload_dispatch import APP_ROOT, chunk_tests, config_namespace
 from test_support.versioning import assert_app_version_at_least
@@ -49,7 +48,7 @@ class V2OneNoteUploadTests(unittest.TestCase):
     def test_native_formats_use_the_shared_workspace_catalog(self):
         catalog = upload_catalog()
         available = extensions(catalog)
-        self.assertTrue({"one", "onepkg", "pdf", "docx", "txt", "csv", "msg", "vsdx"} <= available)
+        self.assertLessEqual({"one", "onepkg", "pdf", "docx", "txt", "csv", "msg", "vsdx"}, available)
         self.assertTrue({"onetoc2", "exe", "mp4", "mp3", "xsd"}.isdisjoint(available))
         categories = config_namespace()["get_allowed_extension_categories"]()
         self.assertEqual(catalog, {"categories": categories})
@@ -66,7 +65,7 @@ class V2OneNoteUploadTests(unittest.TestCase):
                     "enable_video_file_support": enabled,
                 })
                 available = extensions(catalog)
-                self.assertTrue({"one", "onepkg", "mp3", "mp4"} <= available)
+                self.assertLessEqual({"one", "onepkg", "mp3", "mp4"}, available)
         for disabled in (False, "False", "false", None):
             with self.subTest(disabled=disabled):
                 catalog = upload_catalog({
@@ -84,7 +83,7 @@ class V2OneNoteUploadTests(unittest.TestCase):
                 )
                 available = extensions(catalog)
                 self.assertEqual("xsd" in available, citations and storage)
-                self.assertTrue({"one", "onepkg"} <= available)
+                self.assertLessEqual({"one", "onepkg"}, available)
 
     def test_catalog_is_only_format_metadata(self):
         settings = {"azure_openai_key": "fixture-secret", "internal_endpoint": "https://internal.invalid"}

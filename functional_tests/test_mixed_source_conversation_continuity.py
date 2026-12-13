@@ -120,7 +120,6 @@ def test_flag_and_standard_streaming_wiring_are_present():
     settings_source = _read_file(SETTINGS_FILE)
     route_source = _read_file(ROUTE_FILE)
     metadata_source = _read_file(METADATA_FILE)
-    config_source = _read_file(CONFIG_FILE)
     # Continuity follows Enhanced Citations with Chat and Search, so it is not a stored switch.
     derived_keys = _derived_mixed_source_keys(settings_source)
     assert 'enable_mixed_source_conversation_continuity' in derived_keys

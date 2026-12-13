@@ -10,7 +10,6 @@ implementation by showing the complete structure and validating all requirements
 """
 
 import sys
-import os
 from datetime import datetime
 
 def test_document_metrics_implementation():

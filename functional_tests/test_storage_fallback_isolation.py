@@ -189,6 +189,7 @@ def test_production_code_path():
         import traceback
         traceback.print_exc()
         return 0
+    return None
 
 if __name__ == "__main__":
     print("🚀 Starting Storage Account Fallback Logic Test")

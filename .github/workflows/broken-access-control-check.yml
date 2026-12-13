@@ -15,6 +15,9 @@ on:
       - '.github/prompts/broken-access-control-audit.prompt.md'
       - '.github/prompts/route-authentication-audit.prompt.md'
 
+permissions:
+  contents: read
+
 jobs:
   broken-access-control-check:
     runs-on: ubuntu-24.04

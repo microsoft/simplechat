@@ -141,7 +141,8 @@ def test_every_route_delegates_to_a_dedicated_tester():
     print("Testing action connection test route delegation...")
 
     try:
-        route_source = open(ROUTE_FILE, "r", encoding="utf-8").read()
+        with open(ROUTE_FILE, "r", encoding="utf-8") as source_file:
+            route_source = source_file.read()
         tester_tree = _parse_module(TESTER_FILE)
 
         exported_testers = {
@@ -226,7 +227,8 @@ def test_secret_references_are_resolved_within_the_action_scope():
     print("Testing action test secret scope enforcement...")
 
     try:
-        route_source = open(ROUTE_FILE, "r", encoding="utf-8").read()
+        with open(ROUTE_FILE, "r", encoding="utf-8") as source_file:
+            route_source = source_file.read()
         tree = _parse_module(ROUTE_FILE)
 
         scoped_helper = None
@@ -258,7 +260,8 @@ def test_secret_references_are_resolved_within_the_action_scope():
 
         # The source constants must match how keyvault_plugin_get_helper stored each field,
         # otherwise editing an action and testing it without retyping the secret breaks.
-        keyvault_source = open(KEYVAULT_FILE, "r", encoding="utf-8").read()
+        with open(KEYVAULT_FILE, "r", encoding="utf-8") as source_file:
+            keyvault_source = source_file.read()
         auth_read_source = re.search(
             r"for auth_field in \('key',.*?allowed_sources=\{(\"|')([a-z-]+)(\"|')\}",
             keyvault_source,

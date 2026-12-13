@@ -20,6 +20,9 @@ on:
       - '.github/instructions/xss-prevention.instructions.md'
       - '.github/prompts/xss-full-audit-and-remediation.prompt.md'
 
+permissions:
+  contents: read
+
 jobs:
   xss-sink-check:
     runs-on: ubuntu-24.04

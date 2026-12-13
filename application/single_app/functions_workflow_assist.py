@@ -365,6 +365,7 @@ def _checked_conversation_references(value, *, group_id=""):
         return normalize_conversation_references(value)
     except ConversationReferenceError as exc:
         _refuse('invalid_request', exc.public_message)
+    return None
 
 
 def _blank(value):

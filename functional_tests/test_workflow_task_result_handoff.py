@@ -15,7 +15,6 @@ external services are replaced; the upstream task result is not hand-built.
 import ast
 import json
 import logging
-import sys
 import time
 import uuid
 from datetime import datetime, timezone

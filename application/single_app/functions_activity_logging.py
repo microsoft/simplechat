@@ -351,7 +351,7 @@ def log_chat_activity(
 
         # Log to Application Insights for monitoring
         log_event(
-            message=f"Chat activity: {message_type} for user {user_id}",
+            message="Chat activity logged",
             extra={
                 'user_id': user_id,
                 'conversation_id': conversation_id,
@@ -419,7 +419,7 @@ def log_user_activity(
         
         # Log to Application Insights
         log_event(
-            message=f"User activity logged: {activity_type} for user {user_id}",
+            message="User activity logged",
             extra=activity_data,
             level=logging.INFO
         )
@@ -772,7 +772,7 @@ def log_document_upload(
     try:
         # Log to Application Insights for monitoring
         log_event(
-            message=f"Document upload: {file_type} ({file_size} bytes) for user {user_id}",
+            message="Document upload logged",
             extra={
                 'user_id': user_id,
                 'container_type': container_type,
@@ -983,7 +983,7 @@ def log_document_deletion_transaction(
         
         # Also log to Application Insights for monitoring
         log_event(
-            message=f"Document deletion transaction logged: {file_name} ({file_type}) for user {user_id}",
+            message="Document deletion transaction logged",
             extra=activity_record,
             level=logging.INFO
         )
@@ -1067,7 +1067,7 @@ def log_document_metadata_update_transaction(
         
         # Also log to Application Insights for monitoring
         log_event(
-            message=f"Document metadata update transaction logged: {file_name} for user {user_id}",
+            message="Document metadata update transaction logged",
             extra=activity_record,
             level=logging.INFO
         )
@@ -1461,7 +1461,7 @@ def log_user_login(
         
         # Also log to Application Insights for monitoring
         log_event(
-            message=f"User login logged for user {user_id}",
+            message="User login logged",
             extra=login_activity,
             level=logging.INFO
         )
@@ -1540,7 +1540,7 @@ def log_group_status_change(
         
         # Also log to Application Insights for monitoring
         log_event(
-            message=f"Group status changed: {group_name} ({group_id}) from '{old_status}' to '{new_status}' by {changed_by_email}",
+            message="Group status changed",
             extra=status_change_activity,
             level=logging.INFO
         )
@@ -1623,7 +1623,7 @@ def log_group_member_deleted(
         
         # Also log to Application Insights for monitoring
         log_event(
-            message=f"Group member deleted: {member_name} ({member_email}) removed from {group_name}",
+            message="Group member deleted",
             extra=activity_record,
             level=logging.INFO
         )
@@ -1704,7 +1704,7 @@ def log_public_workspace_status_change(
         
         # Also log to Application Insights for monitoring
         log_event(
-            message=f"Public workspace status changed: {workspace_name} ({workspace_id}) from '{old_status}' to '{new_status}' by {changed_by_email}",
+            message="Public workspace status changed",
             extra=status_change_activity,
             level=logging.INFO
         )
@@ -1771,7 +1771,7 @@ def log_user_agreement_accepted(
         
         # Also log to Application Insights for monitoring
         log_event(
-            message=f"User agreement accepted: user {user_id} in {workspace_type} workspace {workspace_id}",
+            message="User agreement accepted",
             extra=acceptance_record,
             level=logging.INFO
         )
@@ -1820,7 +1820,7 @@ def log_terms_of_use_accepted(
 
         cosmos_activity_logs_container.create_item(body=acceptance_record)
         log_event(
-            message=f"Terms of Use accepted: user {user_id}",
+            message="Terms of Use accepted",
             extra=acceptance_record,
             level=logging.INFO,
         )
@@ -1867,7 +1867,7 @@ def log_terms_of_use_declined(
 
         cosmos_activity_logs_container.create_item(body=decline_record)
         log_event(
-            message=f"Terms of Use declined: user {user_id}",
+            message="Terms of Use declined",
             extra=decline_record,
             level=logging.INFO,
         )
@@ -2006,7 +2006,7 @@ def log_retention_policy_force_push(
         
         # Also log to Application Insights for monitoring
         log_event(
-            message=f"Retention policy force push executed by {admin_email} for scopes: {', '.join(scopes)}. Total updated: {total_updated}",
+            message="Retention policy force push executed",
             extra=force_push_activity,
             level=logging.INFO
         )
@@ -2073,7 +2073,7 @@ def log_general_admin_action(
         cosmos_activity_logs_container.create_item(body=activity_record)
 
         log_event(
-            message=f"Admin action logged: {action} by {admin_email}",
+            message="Admin action logged",
             extra=activity_record,
             level=logging.INFO
         )
@@ -2195,7 +2195,7 @@ def log_governance_change(
     try:
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"Governance change logged: {action} on {scope}/{target_id}",
+            message="Governance change logged",
             extra=activity_record,
             level=logging.INFO,
         )
@@ -2258,7 +2258,7 @@ def log_agent_creation(
 
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"Agent created: {agent_name} ({scope}) by user {user_id}",
+            message="Agent created",
             extra=activity_record,
             level=logging.INFO
         )
@@ -2313,7 +2313,7 @@ def log_agent_update(
 
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"Agent updated: {agent_name} ({scope}) by user {user_id}",
+            message="Agent updated",
             extra=activity_record,
             level=logging.INFO
         )
@@ -2365,7 +2365,7 @@ def log_agent_deletion(
 
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"Agent deleted: {agent_name} ({scope}) by user {user_id}",
+            message="Agent deleted",
             extra=activity_record,
             level=logging.INFO
         )
@@ -2485,7 +2485,7 @@ def log_action_creation(
 
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"Action created: {action_name} ({scope}) by user {user_id}",
+            message="Action created",
             extra=activity_record,
             level=logging.INFO
         )
@@ -2540,7 +2540,7 @@ def log_action_update(
 
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"Action updated: {action_name} ({scope}) by user {user_id}",
+            message="Action updated",
             extra=activity_record,
             level=logging.INFO
         )
@@ -2595,7 +2595,7 @@ def log_action_deletion(
 
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"Action deleted: {action_name} ({scope}) by user {user_id}",
+            message="Action deleted",
             extra=activity_record,
             level=logging.INFO
         )
@@ -2645,7 +2645,7 @@ def log_workflow_creation(
         }
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"[WorkflowActivity] Workflow created: {workflow_name} by user {user_id}",
+            message="[WorkflowActivity] Workflow created",
             extra=activity_record,
             level=logging.INFO,
         )
@@ -2693,7 +2693,7 @@ def log_workflow_update(
         }
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"[WorkflowActivity] Workflow updated: {workflow_name} by user {user_id}",
+            message="[WorkflowActivity] Workflow updated",
             extra=activity_record,
             level=logging.INFO,
         )
@@ -2737,7 +2737,7 @@ def log_workflow_deletion(
         }
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"[WorkflowActivity] Workflow deleted: {workflow_name} by user {user_id}",
+            message="[WorkflowActivity] Workflow deleted",
             extra=activity_record,
             level=logging.INFO,
         )
@@ -2888,8 +2888,8 @@ def _log_agent_template_activity(
 
         cosmos_activity_logs_container.create_item(body=activity_record)
         log_event(
-            message=f"Agent template {operation}: {template_name} ({scope}) by user {user_id}",
-            extra=activity_record,
+            message="Agent template change logged",
+            extra={**(activity_record or {}), "operation": operation},
             level=logging.INFO
         )
         debug_print(f"✅ Agent template {operation} logged: {template_name} ({scope})")

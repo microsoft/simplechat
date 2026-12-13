@@ -24,7 +24,6 @@ This validates:
 
 import sys
 import os
-import tempfile
 import pandas as pd
 
 # Add parent directory to path to import functions

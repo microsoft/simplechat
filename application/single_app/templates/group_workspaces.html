@@ -6135,7 +6135,6 @@ app_settings.app_title }} {% endblock %} {% block head %}
     const isComplete = pct >= 100 || window.DocumentStatus.isComplete(docStatus) || hasError;
     const canManage = ["Owner", "Admin", "DocumentManager"].includes(userRole); // Check role for actions
     const access = getGroupDocumentAccess(doc);
-    const isPendingGeneratedArtifact = isPendingGeneratedArtifactDocument(doc);
     const groupStatus = window.currentGroupStatus || 'active';
     const canModify = access.isOwnerGroup && groupStatus === 'active';
     const canChat = access.hasApprovedAccess && groupStatus !== 'inactive';
@@ -6593,7 +6592,6 @@ app_settings.app_title }} {% endblock %} {% block head %}
             if (statusRow) statusRow.remove();
             if (docRow) {
               // Re-render the main row
-              const parent = docRow.parentNode;
               const detailsRow = document.getElementById(
                 `group-details-row-${documentId}`
               );
@@ -8247,7 +8245,6 @@ app_settings.app_title }} {% endblock %} {% block head %}
       displayName = tagName; tagColor = tagInfo?.color || '#6c757d';
     }
 
-    const viewInfo = document.getElementById('group-docs-view-info');
     //if (viewInfo) viewInfo.textContent = `Viewing: ${displayName}`;
 
     container.innerHTML = buildGroupBreadcrumbHtml(displayName, tagColor, groupCurrentFolderType || 'tag') +

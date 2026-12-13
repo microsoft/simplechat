@@ -105,7 +105,7 @@ function markCollaborationConversationRead(conversationId, options = {}) {
         return collaborationMarkReadRequests.get(conversationId);
     }
 
-    const request = fetch(`/api/collaboration/conversations/${conversationId}/mark-read`, {
+    const request = fetch(`/api/collaboration/conversations/${encodeURIComponent(conversationId)}/mark-read`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -694,7 +694,7 @@ async function searchConversationParticipantCandidates(conversationId, query = '
         if (query) {
             search.set('search', query);
         }
-        const payload = await fetchJson(`/api/groups/${groupId}/members?${search.toString()}`);
+        const payload = await fetchJson(`/api/groups/${encodeURIComponent(groupId)}/members?${search.toString()}`);
         const groupMembers = Array.isArray(payload) ? payload : [];
         const normalizedMembers = groupMembers.map(member => ({
             user_id: member.userId || member.user_id || member.id || '',
@@ -964,7 +964,7 @@ function reapplyPendingSearchHighlight() {
 async function loadConversationMessages(conversationId) {
     window.SimpleChatM365PendingActions?.setConversation(conversationId);
     clearSearchHighlight();
-    const payload = await fetchJson(`/api/collaboration/conversations/${conversationId}/messages`);
+    const payload = await fetchJson(`/api/collaboration/conversations/${encodeURIComponent(conversationId)}/messages`);
     const chatbox = document.getElementById('chatbox');
     if (!chatbox) {
         return { messages: [], eventCursor: 0 };
@@ -1258,7 +1258,7 @@ function subscribeToConversationEvents(conversationId, eventCursor = 0) {
 }
 
 async function fetchConversationMetadata(conversationId) {
-    const payload = await fetchJson(`/api/collaboration/conversations/${conversationId}`);
+    const payload = await fetchJson(`/api/collaboration/conversations/${encodeURIComponent(conversationId)}`);
     const normalizedConversation = cacheCollaborationConversation(payload.conversation || {});
     setConversationDataset(conversationId, normalizedConversation);
     applyConversationMetadataUpdate(conversationId, normalizedConversation);
@@ -1361,7 +1361,7 @@ async function sendCollaborativeMessage(messageText, tempMessageId = null) {
 
     const mentionedParticipants = extractMentionedParticipantsFromMessage(messageText, conversationId);
 
-    const payload = await fetchJson(`/api/collaboration/conversations/${conversationId}/messages`, {
+    const payload = await fetchJson(`/api/collaboration/conversations/${encodeURIComponent(conversationId)}/messages`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -1450,7 +1450,7 @@ function setTypingState(isTyping, options = {}) {
     }
 
     lastTypingState = isTyping;
-    fetch(`/api/collaboration/conversations/${conversationId}/typing`, {
+    fetch(`/api/collaboration/conversations/${encodeURIComponent(conversationId)}/typing`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
@@ -1808,11 +1808,11 @@ function canPostMessages(conversationId) {
 async function addParticipantToConversation(conversationId, collaborator) {
     const isCollaborative = isCollaborationConversation(conversationId);
     const chatType = getConversationChatType(conversationId);
-    let endpoint = `/api/collaboration/conversations/from-personal/${conversationId}/members`;
+    let endpoint = `/api/collaboration/conversations/from-personal/${encodeURIComponent(conversationId)}/members`;
     if (isCollaborative) {
-        endpoint = `/api/collaboration/conversations/${conversationId}/members`;
+        endpoint = `/api/collaboration/conversations/${encodeURIComponent(conversationId)}/members`;
     } else if (chatType === 'group-single-user') {
-        endpoint = `/api/collaboration/conversations/from-group/${conversationId}/members`;
+        endpoint = `/api/collaboration/conversations/from-group/${encodeURIComponent(conversationId)}/members`;
     }
 
     const payload = await fetchJson(endpoint, {
@@ -1885,7 +1885,7 @@ async function confirmPendingParticipant() {
 }
 
 async function respondToInvite(conversationId, action) {
-    const payload = await fetchJson(`/api/collaboration/conversations/${conversationId}/invite-response`, {
+    const payload = await fetchJson(`/api/collaboration/conversations/${encodeURIComponent(conversationId)}/invite-response`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -1920,7 +1920,7 @@ async function respondToInvite(conversationId, action) {
 }
 
 async function removeParticipant(conversationId, memberUserId) {
-    const payload = await fetchJson(`/api/collaboration/conversations/${conversationId}/members/${encodeURIComponent(memberUserId)}`, {
+    const payload = await fetchJson(`/api/collaboration/conversations/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(memberUserId)}`, {
         method: 'DELETE',
     });
 
@@ -1939,7 +1939,7 @@ async function removeParticipant(conversationId, memberUserId) {
 }
 
 async function updateParticipantRole(conversationId, memberUserId, role) {
-    const payload = await fetchJson(`/api/collaboration/conversations/${conversationId}/members/${encodeURIComponent(memberUserId)}/role`, {
+    const payload = await fetchJson(`/api/collaboration/conversations/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(memberUserId)}/role`, {
         method: 'PUT',
         headers: {
             'Content-Type': 'application/json',

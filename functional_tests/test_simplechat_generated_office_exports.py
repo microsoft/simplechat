@@ -283,7 +283,6 @@ def test_simplechat_capability_fallbacks_and_labels():
 
 def test_simplechat_frontend_capability_contracts():
     """Static frontend contracts should expose generated Office upload capability toggles."""
-    config = (REPO_ROOT / 'application' / 'single_app' / 'config.py').read_text(encoding='utf-8')
     plugin_js = (REPO_ROOT / 'application' / 'single_app' / 'static' / 'js' / 'plugin_modal_stepper.js').read_text(encoding='utf-8')
     agent_js = (REPO_ROOT / 'application' / 'single_app' / 'static' / 'js' / 'agent_modal_stepper.js').read_text(encoding='utf-8')
 

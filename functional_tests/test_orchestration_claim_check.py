@@ -2,7 +2,7 @@
 # test_orchestration_claim_check.py
 """
 Functional test for the check of an answer claim by claim.
-Version: 1.0.83
+Version: 1.0.201
 Implemented in: 1.0.4; corrections from findings and the setting on by default in 1.0.8;
 server-numbered parts, items from the person's request, findings counted once, support by
 knowledge basis, every finding back to the answer step and emptied structures in 1.0.51;
@@ -17,8 +17,8 @@ evidence is asked about each claim in as many calls as it needs, that whether a 
 supporting piece follows the step's knowledge basis, that a claim that does not hold is one
 finding and never also a missing item, that every finding goes back to the answer step, that a
 correction which empties a structure of the answer goes back once and is then set aside, that a
-check entered again repeats no call that finished, and that the check is used only while its
-setting is on, which it is by default.
+check entered again repeats no call that finished, and that the check is the only answer check,
+with no setting, from 1.0.201.
 """
 import importlib
 import json
@@ -64,9 +64,7 @@ LABELS = {
     "u3": ("absence", ["i3"], []), "u4": ("conclusion", [], ["u1"]),
 }
 CORRECTED_LABELS = {**LABELS, "u2": ("absence", ["i2"], [])}
-CLAIM_POLICY = completeness.completeness_policy(
-    {"enable_chat_orchestration_claim_check": True}, "chat_orchestration",
-)
+CLAIM_POLICY = completeness.completeness_policy({}, "chat_orchestration")
 
 
 def _source(*parts):
@@ -108,7 +106,7 @@ class Model:
             return json.dumps({"labels": {
                 unit_id: {"role": labels[unit_id][0], "addresses": labels[unit_id][1], "rests_on": labels[unit_id][2]}
                 for unit_id in payload["label"]
-            }})
+            }, "person_only": []})
         if stage == "completeness_claim_evidence":
             pieces = list(payload["evidence"])
             if self.too_large_above is not None and len(pieces) > self.too_large_above:
@@ -163,7 +161,11 @@ def test_the_server_numbers_the_parts_of_the_answer():
         "- The file covers 2025 only. (Source: recalls.csv, Page: 1) [#doc_1]\n"
         "- (Source: recalls.csv, Page: 2) [#doc_2]\n"
     )
-    units, marked = claims.number_answer(answer)
+    # The citation markers the server wrote into the answer's inputs, exactly as written (from
+    # 1.0.132): they are taken out of the parts, found where the answer copied them, never by a
+    # pattern over its text.
+    markers = ("(Source: recalls.csv, Page: 1) [#doc_1]", "(Source: recalls.csv, Page: 2) [#doc_2]")
+    units, marked = claims.number_answer(answer, markers=markers)
     # Nothing is copied: every part is the answer's own text, found by the grammar of Markdown.
     assert [(unit["id"], unit["text"], unit.get("where"), unit["block"]) for unit in units] == [
         ("u1", "Recalls", None, 1),
@@ -175,7 +177,7 @@ def test_the_server_numbers_the_parts_of_the_answer():
         ("u7", "Count", {"table_header": True}, 6),
         # A cell of the first column is named by its row's number (from 1.0.83).
         ("u8", "Acme Foods", {"column": "Firm", "row_number": 1}, 7),
-        ("u9", "5 (Source: recalls.csv, Page: 1) [#doc_1]", {"column": "Count", "row": "Acme Foods"}, 8),
+        ("u9", "5", {"column": "Count", "row": "Acme Foods"}, 8),
         # A citation marker states nothing, and a list item of nothing else is no part.
         ("u10", "The file covers 2025 only.", None, 9),
     ]
@@ -183,8 +185,12 @@ def test_the_server_numbers_the_parts_of_the_answer():
     assert "# ⟦u1⟧Recalls" in marked
     assert "⟦u2⟧The data holds 12 recalls. ⟦u3⟧Most are Class II." in marked
     assert "| ⟦u6⟧Firm | ⟦u7⟧Count |" in marked and "⟦u5⟧[[chart:abc123]]" in marked
-    assert "- (Source: recalls.csv, Page: 2) [#doc_2]" in marked
+    assert "| ⟦u8⟧Acme Foods | ⟦u9⟧5 |" in marked and "[#doc_" not in marked
     assert marked.replace("⟦", "").count("⟧") == 10
+    # Text that only looks like a marker is the answer's own: without the server's markers it is
+    # a part like any other.
+    plain, _marked = claims.number_answer("Most are Class II. (Source: recalls.csv, Page: 1) [#doc_1]")
+    assert [unit["text"] for unit in plain] == ["Most are Class II.", "(Source: recalls.csv, Page: 1) [#doc_1]"]
     # Text the server wrote into the answer holds no part.
     owned = "## Native file evidence\n\n| Location | Field |\n| --- | --- |\n| a.docx | title |"
     units, _marked = claims.number_answer(f"The title is set.\n\n{owned}", server_owned=(owned,))
@@ -435,7 +441,7 @@ def test_an_error_in_any_call_is_an_error_of_the_check_and_never_a_pass():
             if stage == "completeness_claim_labels":
                 labels = json.loads(reply)["labels"]
                 labels.pop("u2")
-                return json.dumps({"labels": labels})
+                return json.dumps({"labels": labels, "person_only": []})
             return reply
 
     # Every part of a labels call is labeled, by its id.
@@ -529,7 +535,10 @@ def test_a_correction_that_empties_a_structure_is_found():
         "| Firm | Count |\n| --- | --- |\n| Acme | |\n| Beta | (Source: recalls.csv, Page: 1) [#doc_1] |\n\n"
         "## Notes\n\n- (Source: recalls.csv, Page: 1) [#doc_1]\n"
     )
-    found = claims.emptied_structures(before, after)
+    # A cell or list item that holds only a citation marker the server wrote holds nothing: the
+    # check is given the markers exactly as written (from 1.0.132).
+    marker = "(Source: recalls.csv, Page: 1) [#doc_1]"
+    found = claims.emptied_structures(before, after, markers=(marker,))
     assert [(item["structure"], item.get("name"), item["count"]) for item in found] == [
         ("fence", "simplechart", 1), ("list_item", None, 1), ("section", "Notes", 1), ("table_column", "Count", 1),
     ]
@@ -624,7 +633,8 @@ def test_no_finding_of_the_claim_check_withholds_an_answer():
         f'{completeness.DIFFERENCES_NOTE_HEADING}\n- The answer says "{SIGNED}"; a source says "The source says otherwise.".'
         f'\n\n{completeness.UNMET_NOTE_HEADING}\n- {claims.SHOWN_UNSUPPORTED}: "{IN_FORCE}".'
     )
-    # Under the check made on the whole answer an unsupported claim still withholds it.
+    # A saved check made on the whole answer (until 1.0.201) is read as it was: an unsupported
+    # claim withheld it.
     whole = {"status": "incomplete", "deterministic_status": "passed", "candidate": ANSWER, "policy": {}, "attempts": [{
         "candidate_sha256": completeness._digest(ANSWER),
         "deficiencies": [{"id": "supported_claims", "status": "unsupported"}],
@@ -709,45 +719,23 @@ def test_a_correction_reply_is_the_object_it_is_asked_for():
     print("Test passed!")
 
 
-def test_the_claim_check_is_the_answer_check_only_while_its_setting_is_on():
-    print("Testing the setting...")
+def test_the_claim_check_is_the_only_answer_check():
+    print("Testing that every policy is the claim check's...")
     assert CLAIM_POLICY[completeness.CLAIM_CHECK_POLICY_KEY] is True
     for settings, scope in (
         ({}, "chat_orchestration"), ({"enable_chat_orchestration_claim_check": False}, "chat_orchestration"),
-        ({"enable_chat_orchestration_claim_check": "yes"}, "chat_orchestration"),
-        ({"enable_chat_orchestration_claim_check": True}, "workflow"),
+        ({}, "workflow"),
     ):
-        assert completeness.CLAIM_CHECK_POLICY_KEY not in completeness.completeness_policy(settings, scope)
-    # With the setting off the same answer is checked in one call, as before.
-    off = completeness.completeness_policy({}, "chat_orchestration")
-    seen = []
-
-    def single(messages, stage, *, response_format=None):
-        seen.append(stage)
-        return json.dumps({"requirements": {
-            # Each judgment says what it is about (from 1.0.6).
-            identifier: {
-                "status": "satisfied", "reason": "ok", "evidence_refs": [], "answer_quote": SIGNED,
-                "aspect": "content",
-            }
-            for identifier, _text in completeness.NARRATIVE_OBLIGATIONS
-        }})
-
-    completeness.check_and_correct(
-        ANSWER, instruction=INSTRUCTION, contract=CONTRACT, evidence=EVIDENCE, policy=off, invoke=single,
-        validate=lambda candidate: [],
-    )
-    assert seen == ["completeness_check"]
-
+        assert completeness.completeness_policy(settings, scope)[completeness.CLAIM_CHECK_POLICY_KEY] is True
+    # The setting that chose between two checks is retired (from 1.0.201).
     settings_source = _source("functions_settings.py")
-    fields_source = _source("admin_settings_fields.py")
-    pane_source = _source("templates", "admin", "_panes", "chat-orchestration.html")
-    saved_source = _source("route_frontend_admin_settings.py")
-    # On by default from 1.0.8; a deployment that saved it off keeps it off.
-    assert "'enable_chat_orchestration_claim_check': True," in settings_source
-    assert '"key": "enable_chat_orchestration_claim_check"' in fields_source
-    assert 'name="enable_chat_orchestration_claim_check"' in pane_source
-    assert "form_data.get('enable_chat_orchestration_claim_check') == 'on'" in saved_source
+    assert settings_source.count("enable_chat_orchestration_claim_check") == 1
+    assert "RETIRED_SETTING_KEYS" in settings_source
+    for parts in (
+        ("admin_settings_fields.py",), ("templates", "admin", "_panes", "chat-orchestration.html"),
+        ("route_frontend_admin_settings.py",),
+    ):
+        assert "enable_chat_orchestration_claim_check" not in _source(*parts), parts
     print("Test passed!")
 
 

@@ -2,7 +2,27 @@
 
 This reference lists the bracketed logging tags currently used in Python logging-style calls under `application/single_app` and `application/external_apps/map_server`.
 
-Logging tags must use the normalized `[UPPERCASE_WITH_UNDERSCORES]` format. Prefer static tags and move dynamic values into the message body or `extra` metadata.
+Logging tags must use the normalized `[UPPERCASE_WITH_UNDERSCORES]` format. Prefer static tags and move dynamic values into `extra` metadata.
+
+## Identifiers in records
+
+A record's message is a fixed string; every variable value goes in `extra`, where `log_event` decides what leaves (from 1.0.205):
+
+- An `extra` key ending in `_id` (`user_id`, `conversation_id`, `agent_id`, `workflow_id`, `run_id`, `document_id`, `group_id`) leaves as its length and `sc_<key>_hash`, the full SHA-256 of the value.
+- A name, an email or any other string leaves as its length only. Plugin, action, operation, agent, workflow and file names count as names.
+- In text that does leave (the message, kept-text keys such as `error` and `reason`, direct `logging` calls, and the message and stack of any exception a record carries, causes included), an id becomes `id:<first 12 hex of its SHA-256>` and an email address becomes `[email]`. An id is a run of hex digits and dashes, not part of a longer word, with at least 8 hex digits including a digit and a letter: a GUID with dashes, without them, or cut short. Dates, timestamps, counts and words stay as written. Service references (`correlation_id`, `job_id`, `provider_request_id`, `http_attempt_id`, `diagnostic_run_id`) keep their ids.
+- `[debug]` rows keep their values.
+
+To find the records for one identifier without logging it:
+
+```kusto
+let agentHash = hash_sha256("<agent id>");
+traces
+| where tostring(customDimensions.sc_agent_id_hash) == agentHash
+    or tostring(customDimensions.sc_message) has strcat("id:", substring(agentHash, 0, 12))
+```
+
+`functional_tests/test_log_event_fixed_messages.py` fails a change that adds a built message, a direct `logging` call, or a direct call with `extra=`.
 
 When adding or renaming a tag in `log_event`, `debug_print`, `print`, or `logger.*` messages, update this list in the same change. Prefer reusing an existing tag when it describes the same component or workflow.
 
@@ -52,10 +72,10 @@ include only closed check/role/category/operation/type tokens and bounded field,
 expression, measure and value ordinals. Relational date/cardinality failures
 retain this detail when `_locating` adds the step position.
 
-`[ORCHESTRATION_CONTEXT] A follow-up matches more than one previous source
-selection.` includes explicit conversation/turn correlation and dimension-only
-difference booleans. The route's narrow source-choice form emits no source set
-through logs.
+`[ORCHESTRATION_CONTEXT] A follow-up names turns that read other sources.`
+(from 1.0.193; earlier "A follow-up matches more than one previous source selection.")
+includes explicit conversation/turn correlation and counts only. The route's narrow
+source-choice form emits no source set through logs.
 
 `[ORCHESTRATION_RUNS] Execution resume refused changed recovery state.` records
 `validation_rule`, stage and producer capability for a reachable recovery guard.
@@ -645,6 +665,7 @@ See `docs/explanation/features/V2_INTERFACE_SELECTION_PREREQUISITES.md`.
 - `[WORKFLOW_INSTRUCTIONS]`
 - `[WORKFLOW_ROUTES]`
 - `[WORKFLOW_RUNNER]`
+- `[WORKFLOW_RUNTIME]`
 - `[WORKFLOW_SCHEDULER]`
 - `[WORKFLOW_STORE]`
 - `[WORKSPACE_ACTIVITY]`
@@ -691,7 +712,7 @@ Insights `customDimensions` or Log Analytics `AppTraces.Properties`.
 | `sc_validation_code` | Validation category, including `deliverables_invalid`, `source_kind_invalid`, `source_binding_required`, `analysis_options_invalid`, or `selected_requirements_missing`. |
 | `sc_validation_rule` | Specific application-owned rejection, such as `invalid_quantity`, `non_file_format`, `answer_producer_mismatch`, `missing_final_response`, `file_format_mismatch`, `narrative_source_required`, or `document_sources_required`. |
 | `sc_response_failure` | A missing, incomplete, or refused planner completion, when applicable. |
-| `sc_attempt` | Planner proposal number: 1 initially, then 2 or 3 for up to two shared model corrections since 0.261.422. Also present on Analyze-option and selected-requirement correction/failure events. |
+| `sc_attempt` | Planner proposal number: 1 initially, then one more for each correction within the planner's allowance (two shared model corrections since 0.261.422; any refusal of the planner's own plan since 1.0.158). Also present on Analyze-option and selected-requirement correction/failure events. |
 | `sc_execution_code`, `sc_output_code` | Safe execution or output-store failure category, where available. Since **0.261.443**, a native calculation that fails while running reports a stable code such as `relational_column_missing`, or a transformation code such as `numeric_value_is_empty_or_boolean`, `numeric_operation_is_not_exact_within_bounded_precision_round_a_division_directl`, or `division_by_zero_is_not_allowed`, instead of only the error class. |
 | `sc_argument_keyword`, `sc_argument_path`, `sc_argument_branch`, `sc_expected_type` | Since **0.261.443**, where a plan's arguments failed their schema: the innermost schema keyword (for example `additionalproperties`, `required`, `const` or `type`, where `sc_schema_keyword` can only say `oneof`), the schema-defined property path with array positions such as `relational_spec_steps_1_op` (a name the schema does not define is shown as `x`), the alternative selected by a schema constant such as the step operation (`join` or `derive`), and the expected type. The terminal failure event and each planner correction event carry them. They never include a model-supplied property name or value. |
 | `sc_native_check`, `sc_native_role`, `sc_native_category`, `sc_native_step_op`, `sc_native_step_index`, `sc_native_missing_count`, `sc_native_transform_code` | Since **0.261.443**, why a native calculation was rejected during planning or failed while running: the check (`column_missing`, `transform`, `predicate`, `output`, `schema`, `duplicate_dataset`, `unknown_input`, `step_evaluation`, `output_evaluation` and similar), the reference role (`join_left_key`, `join_right_key`, `effective_value`, `aggregate_by`, `aggregate_measure`, `filter_predicate`, `derive_expression`, `output_expression` and similar), why a column was unavailable (`unqualified_name`, `unknown_prefix`, `name_not_in_prefix` or `prefix_not_in_input`), the step operation and position, how many requested columns were missing, and the stable code of a rejected expression. Column names, source values and model text are never recorded. |
@@ -816,6 +837,16 @@ step; it never includes arbitrary supplied field names or values. Recognized
 draft mistakes share two corrections. Source authorization and unavailable
 capabilities remain terminal rather than being repaired by widening access.
 
+Since **1.0.158**, every refusal of the planner's own plan, at clarification,
+normalization and the selected-requirements check, goes back to the planner within
+the same allowance. A name the request does not offer (a document, agent, action or
+capability) is returned with the names it does offer, and the corrected plan is
+checked against the same authorized sets, so nothing is widened. Only a closed list
+of refusals a correction cannot change ends planning at once and is recorded
+`not_correctable` in the turn ledger: the server could not load the workflow context,
+the server's own document kind records are missing, the plan contract version, and a
+referenced source set the route restores before planning again.
+
 `[ORCHESTRATION_PLANNER] Selected source wiring repaired.` is an ordinary
 content-free event, available with debug logging off. Detailed before/after
 snapshots remain debug-gated.
@@ -907,7 +938,7 @@ Since **0.261.495**:
 | `sc_call_finding_count` | On `[ORCHESTRATION_ADAPTERS] Direct action execution failed.`: 1 when a reply that started no function call had already been returned to the action's model. |
 | `sc_corrected_attempt_count`, `sc_first_validation_rule`, `sc_previous_validation_rule`, `sc_refusal_repeated`, `sc_distinct_refusal_count` | On `[ORCHESTRATION_PLANNER] The request could not be planned.`: how many attempts were corrected, what the first and the previous were refused for, whether the final refusal is the previous one again, and how many distinct refusals there were. `sc_refusal_repeated` is also on each correction record. |
 | `sc_error_site` | Also on the planner's refusal and correction records: the file, function and line that raised the refusal. |
-| `sc_requirement_index`, `sc_requirement_count`, `sc_answer_quote_chars`, `sc_candidate_chars` | On a completeness check whose report quoted the answer wrongly (`sc_validation_rule` is `answer_quote_not_in_candidate` or `answer_quote_missing`): which judgment, of how many, and the lengths of its quote and of the answer. |
+| `sc_requirement_index`, `sc_requirement_count`, `sc_answer_quote_chars`, `sc_candidate_chars` | On a completeness check whose report quoted the answer wrongly (`sc_validation_rule` is `answer_quote_not_in_candidate` or `answer_quote_missing`): which judgment, of how many, and the lengths of its quote and of the answer. Until 1.0.201 only: the check that made these was removed. |
 | `sc_output_state`, `sc_output_retryable`, `sc_render_attempted`, `sc_render_resumed` | On `[ORCHESTRATION_EXECUTOR] A file step did not produce its file.`: the file's saved state, whether its failure is retryable, whether an output record existed when the step failed, and whether the step was resuming a saved file. With `sc_output_code`, `sc_error_type` and `sc_execution_code`. |
 
 New records in **0.261.495**:
@@ -1072,7 +1103,12 @@ file names, file content, prompts, or model responses.
 | `[ORCHESTRATION] Retrying the answer model without a JSON response format.` | Information | `sc_reason` (`json_format_retry`), `sc_stage`, `sc_error_type`. Content preparation asks the endpoint for a JSON object; an endpoint that refuses that option is asked again without it. |
 | `[ORCHESTRATION_ADAPTERS] Native result bridge did not complete.` | Warning | `sc_stage`, `sc_failure_code`, `sc_execution_code`, such as `native_compute_source_identity_mismatch` when a saved spreadsheet location now points at a different revision. Since **0.261.443**, a calculation failure also carries the `sc_native_*` location fields described above. |
 | `[ORCHESTRATION_ADAPTERS] Direct action execution failed.` with `sc_failure_code` `action_results_missing` | Error | Since **0.261.443**, `sc_function_calls_started`, `sc_function_results_captured`, `sc_model_reply_count`, `sc_request_correction_count`, `sc_bound_document_count` and `sc_function_call_limit`. Zero calls started means the model never called a function; calls started with no captured result means a call returned nothing usable. |
-| `[ORCHESTRATION_CONTEXT] A follow-up matches more than one previous source selection.` | Warning | Since **0.261.443**. `sc_reason` (`source_continuation_ambiguous`), `sc_match_count`, `sc_distinct_set_count`, `sc_shared_document_count`, `sc_smallest_set_size`, `sc_largest_set_size`, and whether the sets differ in `sc_document_ids_differ`, `sc_selection_differ`, `sc_references_differ` or `sc_attachments_differ`. The same documents, scope and filters listed in a different order are one selection and do not log this event. Document IDs are never logged. |
+| `[ORCHESTRATION_CONTEXT] A follow-up names turns that read other sources.` | Warning | Since **1.0.193** (replaces "A follow-up matches more than one previous source selection."). `sc_reason` (`source_continuation_ambiguous` when the named turns read different sources, `source_continuation_changed` when they differ from this turn's), `sc_distinct_scope_count`, `sc_scope_state`, `sc_current_scope_present` and `sc_planner_requested`. The same sources in a different order are one scope. Document IDs are never logged. |
+| `[ORCHESTRATION_CONTEXT] A turn that stated no sources reads the chat's latest stated sources.` | Info | Since **1.0.193**. `sc_stage` (`source_scope`), `sc_outcome` (`continued`), `sc_selection` and `sc_source_count`. |
+| `[ORCHESTRATION_CONTEXT] The chat's source scope could not be read.` | Warning | Since **1.0.193**. `sc_stage` and `sc_error_type`; the request is answered 503. |
+| `[ORCHESTRATION_PLANNER] Resolved request with saved memory context.` | Information | Since **1.0.200** also `sc_requires_retrieval`, `sc_source_requirement` and `sc_message_count`: what the resolver decided and how many earlier messages it named. Message IDs are never logged. |
+| `[ORCHESTRATION_PLANNER] Selected answers bound to an answer step.` | Information | Since **1.0.200**. `sc_stage` (`conversation_results`), `sc_source_policy` (`conversation_only` or `retrieval_allowed`), `sc_associated_answer_count` and `sc_bound_step_count`. Logged when an answer step with no inputs was given the earlier answers the resolver named. |
+| `[ORCHESTRATION] Could not read the conversation's source scopes; the ledger names none.` | Warning | Since **1.0.193**. `sc_error_type`. |
 | `[CONTENT_SCREENING] Current source authority could not be verified.` | Warning | `sc_failure_code`, `sc_authority_reason`, `sc_error_type`. |
 | `[ORCHESTRATION_M365] A Microsoft 365 step stopped.` | Warning | Since **0.261.238**. `sc_failure_code` (`m365_sign_in_required`, `m365_approval_required`, `m365_unavailable`, `m365_shared_conversation`, `m365_read_only` or `external_session_required`), `sc_authority_reason` (the Microsoft 365 refusal code, such as `interactive_auth_required`, `authentication_required`, `m365_action_not_authorized` or `m365_shared_conversation_unsupported`), `sc_capability_id`, and `sc_source_count`. Since **0.261.300**, a SharePoint or OneDrive step can also stop with `m365_model_limits_required`, with an authority reason such as `model_generation_unbounded` or `model_context_unavailable`, or `m365_evidence_unavailable`, with an authority reason such as `memory_unavailable`. |
 | `[MS_GRAPH_PLUGIN] Microsoft 365 operation could not complete.` | Warning | `sc_operation`. Since **0.261.238**, also `sc_failure_code`, the refusal code (for example `m365_context_required`), and `sc_resource`, the source (`email`, `calendar`, `onedrive` or `spo`). Earlier versions logged only the code's length, `sc_error_code_length`. |

@@ -1,13 +1,19 @@
 # test_content_screening_jobs.py
 """
 Behavioral tests for durable content screening jobs and crash recovery.
-Version: 0.261.230
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Generated metadata applies without a child scan implemented in: 0.261.230
 
 Uses fake Cosmos/Blob clients, real service/detector/CAS methods, a controlled
 clock, and external processor doubles. No live Azure resources are read.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import json
 import sys
@@ -240,7 +246,7 @@ def test_crash_after_scan_commit_is_resumed_without_reprocessing(runtime):
     complete = completing_processor(repository, calls)
 
     def crash(subject, actor_id, **kwargs):
-        result = complete(subject, actor_id, **kwargs)
+        complete(subject, actor_id, **kwargs)
         document = repository.read_document(subject)
         scan_id = document["content_screening"]["scan_id"]
         policy, units_ref = {"enabled": True}, {"protected": "canonical-units"}
@@ -1579,7 +1585,7 @@ def test_publication_retry_never_waives_an_unbound_source_change(service_runtime
     runtime = service_runtime
     repository = runtime.repository
     subject, scan, job = stage_scan(runtime)
-    item = interrupt_publication(runtime, monkeypatch, job)
+    interrupt_publication(runtime, monkeypatch, job)
     document = repository.read_document(subject)
     current = repository.get_scan(scan["id"])
     if changed in {"blob_path", "blob_etag", "source_etag", "file_size"}:

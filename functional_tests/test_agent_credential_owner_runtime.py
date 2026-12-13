@@ -10,7 +10,6 @@ retain partition routing, conditional ETags and real CosmosDict point responses.
 
 import ast
 from contextlib import ExitStack
-from copy import deepcopy
 from pathlib import Path
 import sys
 from typing import Any, Dict, List

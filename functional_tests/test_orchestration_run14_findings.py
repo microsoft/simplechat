@@ -76,7 +76,8 @@ def test_a_file_whose_record_was_written_meanwhile_is_read_again_not_failed():
     assert "output_render_interrupted" in OUTPUT_FAILURE_MESSAGES
     assert rendering.output_failure(TimeoutError("network")) == ("output_transport_unavailable", True)
 
-    source = open(rendering.__file__, encoding="utf-8").read()
+    with open(rendering.__file__, encoding="utf-8") as source_file:
+        source = source_file.read()
     body = source[source.index("def execute_render_file("):]
     assert "for conflict_try in range(1, OUTPUT_CONFLICT_TRIES + 1):" in body
     assert "exc.reason in _RUN_CLAIM_LOST or conflict_try == OUTPUT_CONFLICT_TRIES" in body
@@ -85,14 +86,16 @@ def test_a_file_whose_record_was_written_meanwhile_is_read_again_not_failed():
 def test_the_scheduler_leaves_files_that_need_the_session_to_their_run():
     print("Testing the scheduler does not render a file whose results need the sign-in...")
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "application", "single_app")
-    scheduler = open(os.path.join(root, "functions_orchestration_scheduler.py"), encoding="utf-8").read()
+    with open(os.path.join(root, "functions_orchestration_scheduler.py"), encoding="utf-8") as source_file:
+        scheduler = source_file.read()
     outputs = scheduler[scheduler.index("            if not active:"):scheduler.index('owned = self.claim(selector, "outputs")')]
     assert 'current_run.get("continuation_requires_session") is True' in outputs
     assert '"state": "session_required"' in outputs
     # A paused run with only files left is deferred like one with steps left.
     assert 'record["status"] == "waiting" and terminal is None' in scheduler
     assert 'record["status"] == "waiting" and execution_work and terminal is None' not in scheduler
-    rendering = open(os.path.join(root, "functions_orchestration_rendering.py"), encoding="utf-8").read()
+    with open(os.path.join(root, "functions_orchestration_rendering.py"), encoding="utf-8") as source_file:
+        rendering = source_file.read()
     resume = rendering[rendering.index("def resume_render_file("):rendering.index("def execute_render_file(")]
     assert "service.results.lineage_names_external_source([reader.reference])" in resume
     assert "service.render_attempt(output_id, stop=cancel_requested, observe=observe_render)" in resume

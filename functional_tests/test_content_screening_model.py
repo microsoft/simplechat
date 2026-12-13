@@ -1,7 +1,8 @@
 # test_content_screening_model.py
 """
 Behavioral regression tests for the isolated content-screening model evaluator.
-Version: 0.261.485
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Adapter harness bindings for MAI, GenAI.mil, and Responses helpers updated in: 0.261.485
 
@@ -9,6 +10,11 @@ Exercise the real evaluator and existing endpoint/capability/parameter helpers.
 The established AST boundary fixture replaces SDK, settings, identity, and secret
 stores with in-memory fakes: no application startup, credentials, or live services.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import contextlib
 import copy
@@ -1142,14 +1148,14 @@ class ModelScreeningTests(unittest.TestCase):
         probe = subprocess.run(
             [
                 sys.executable, "-c",
-                "import sys; sys.path.insert(0, sys.argv[1]); import content_screening.model; "
+                ("import sys; sys.path.insert(0, sys.argv[1]); import content_screening.model; "
                 "from content_screening.contracts import ContentUnit; "
                 "content_screening.model.build_model_windows([ContentUnit('unit', 'source')], "
                 "{'id':'global:ai','enabled':True,'severity':'high','window_unit':'pages',"
                 "'window_size':1,'max_characters':256,'overlap_characters':0,"
                 "'model_selection':{'endpoint_id':'endpoint','model_id':'model'}}); "
                 "assert not {'config', 'functions_settings', 'functions_model_endpoint_runtime', "
-                "'model_endpoint_clients'} & set(sys.modules)",
+                "'model_endpoint_clients'} & set(sys.modules)"),
                 str(APP_ROOT),
             ],
             cwd=ROOT, capture_output=True, text=True, timeout=30, check=False,

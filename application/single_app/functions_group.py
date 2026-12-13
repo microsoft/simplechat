@@ -5,7 +5,11 @@ import copy
 from azure.core import MatchConditions
 from functions_model_persona import validate_model_persona_settings_document
 
+from azure.cosmos import exceptions
 from config import *
+import uuid
+from datetime import datetime
+from flask import session
 import functions_authentication
 import functions_settings
 from typing import Iterable
@@ -225,7 +229,7 @@ def get_user_groups(user_id):
     """
     Fetch all groups for which this user is a member.
     """
-    query = query = """
+    query = """
         SELECT *
         FROM c
         WHERE EXISTS (

@@ -39,10 +39,8 @@ from functions_orchestration_context import resolve_action_catalog, resolve_agen
 from functions_orchestration_registry import (  # noqa: E402
     CAPABILITY_ACTION_INVOKE,
     CAPABILITY_AGENT_INVOKE,
-    CAPABILITY_DOCUMENT_COMPARE,
     resolve_available_capability_ids,
 )
-from functions_orchestration_results import ResultUnavailableError  # noqa: E402
 from test_support.orchestration_revisions import AtomicMemoryContainer  # noqa: E402
 from test_support.orchestration_research import _definitions  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
@@ -73,7 +71,8 @@ def test_update_user_settings_defaults_missing_enable_agents_to_true():
     from azure.cosmos import exceptions as cosmos_exceptions
 
     settings_path = os.path.join(APP_ROOT, "functions_settings.py")
-    tree = ast.parse(open(settings_path, encoding="utf-8-sig").read())
+    with open(settings_path, encoding="utf-8-sig") as source_file:
+        tree = ast.parse(source_file.read())
     node = next(
         item for item in tree.body
         if isinstance(item, ast.FunctionDef) and item.name == "update_user_settings"

@@ -7,7 +7,6 @@ CosmosClient module import cleanup updated in: 0.250.047
 """
 
 import os
-import sys
 import azure.cosmos as azure_cosmos
 
 def debug_containers():

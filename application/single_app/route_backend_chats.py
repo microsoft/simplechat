@@ -16,11 +16,11 @@ from content_screening.contracts import DocumentHeldError, ScreeningConflictErro
 from functions_document_status import is_document_processing_complete, is_document_processing_failure
 from agent_execution_context import AgentExecutionCancelled, DelegationBudget
 from action_credential_contracts import ActionCredentialsRequired
-from agent_delegation_runtime import AgentExecution, conversation_usage_workspace, delegation_citations, delegation_usage, legacy_group_chat_usage, prepare_agent_execution
+from agent_delegation_runtime import AgentExecution, conversation_usage_workspace, delegation_citations, delegation_usage, legacy_group_chat_usage, prepare_agent_execution, reply_end_facts
 from runtime_usage import exception_outcome
 from semantic_kernel import Kernel
-from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, UserInputRequired, find_agent_interaction
-from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE, QuestionWithheld, UserInputRequired, find_agent_interaction
+from agent_interaction_contracts import AGENT_EMPTY_REPLY_NO_FILE_NOTE, REPLY_NO_FILE_NOTE
 from semantic_kernel.agents import ChatCompletionAgent
 from semantic_kernel.agents.runtime import InProcessRuntime
 from semantic_kernel.contents.chat_history import ChatHistory
@@ -68,7 +68,11 @@ from model_endpoint_clients import (
     resolve_model_stream_read_timeout_seconds,
     resolve_stream_disconnect_grace_seconds,
 )
-from functions_model_capabilities import ModelTokenBudgetError
+from functions_model_capabilities import (
+    ModelTokenBudgetError,
+    is_reasoning_model,
+    lowest_reasoning_effort,
+)
 from functions_model_persona import (
     bound_model_persona,
     bound_model_persona_metadata,
@@ -131,6 +135,14 @@ from functions_mixed_source_orchestration import (
     raise_if_mixed_source_cancelled,
     should_run_tabular_evidence,
 )
+from functions_requested_length import (
+    REQUESTED_LENGTH_READ_TIMEOUT_SECONDS,
+    REQUESTED_LENGTH_REVISION_TIMEOUT_SECONDS,
+    RequestedLengthRead,
+    build_requested_length_system_message,
+    fit_reply_to_requested_length,
+    start_requested_length_read,
+)
 from functions_request_intent import (
     ACTION_BACKGROUND_RUN,
     ACTION_FILE_EXPORT,
@@ -190,6 +202,11 @@ from urllib.parse import urlparse
 import threading
 from typing import Any, Dict, List, Mapping, Optional
 from config import *
+import random
+import uuid
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from datetime import datetime
+from flask import jsonify, request, session
 from flask import (
     Response,
     copy_current_request_context,
@@ -225,6 +242,8 @@ from functions_chat_content_checks import (
     enabled_chat_scanners,
     prepare_checked_reply,
     public_chat_payload,
+    remember_checked_reply,
+    retract_message_content,
     should_withhold_chat_event,
     strip_private_chat_checks,
 )
@@ -236,6 +255,10 @@ from functions_chat_retry import (
     ChatAttemptStore, ChatRetryError, claim_retry_attempt, load_owned_retry_message,
     order_retry_messages, retry_history_prefix, set_retry_attempt_state,
 )
+from functions_person_wait import (
+    interaction_person_wait, is_waiting_frame, waiting_frames,
+)
+from functions_person_wait_alerts import alert_person_wait
 from copy import deepcopy
 from azure.core import MatchConditions
 from functions_prompt_metadata import build_prompt_selection_metadata
@@ -318,21 +341,20 @@ def _release_chat_destination_lease(lease, conversation_id=None):
             )
             releaser(lease)
     finally:
-        if not _handoff_container_is_available_for_chat():
-            return
-        try:
-            dispatcher = (
-                dispatch_conversation_handoffs_once
-                if dispatch_conversation_handoffs_once is not _default_dispatch_conversation_handoffs_once
-                else handoff_runtime.dispatch_conversation_handoffs_once
-            )
-            dispatcher()
-        except Exception as error:
-            log_event(
-                '[CONVERSATION_HANDOFF] Post-chat handoff dispatch could not complete.',
-                extra={'conversation_id': conversation_id, 'error_type': type(error).__name__},
-                level=logging.WARNING,
-            )
+        if _handoff_container_is_available_for_chat():
+            try:
+                dispatcher = (
+                    dispatch_conversation_handoffs_once
+                    if dispatch_conversation_handoffs_once is not _default_dispatch_conversation_handoffs_once
+                    else handoff_runtime.dispatch_conversation_handoffs_once
+                )
+                dispatcher()
+            except Exception as error:
+                log_event(
+                    '[CONVERSATION_HANDOFF] Post-chat handoff dispatch could not complete.',
+                    extra={'conversation_id': conversation_id, 'error_type': type(error).__name__},
+                    level=logging.WARNING,
+                )
 
 
 def _resolve_chat_conversation_references(user_id, data, *, query='', destination_id=None, fallback_references=None):
@@ -388,6 +410,7 @@ from functions_source_review import (
     build_deep_research_ledger_markdown,
     build_deep_research_query_plan,
     build_research_search_prompt,
+    build_research_temporal_context,
     capture_research_planner_configuration,
     compact_deep_research_result_for_metadata,
     compact_source_review_result_for_metadata,
@@ -398,8 +421,18 @@ from functions_source_review import (
     is_url_access_enabled_for_user,
     normalize_review_url,
     perform_source_review,
+    research_temporal_context_line,
     validate_url_access_request,
     URL_ACCESS_CONTEXT_CHAT,
+)
+from functions_web_search_coverage import (
+    FOLLOW_UP_READ_CITED_SOURCE,
+    FOLLOW_UP_SEARCH,
+    check_web_search_coverage,
+    earlier_cited_web_sources,
+    planned_follow_ups,
+    web_search_not_found_message,
+    web_search_results_text,
 )
 from functions_group import (
     assert_group_role,
@@ -423,7 +456,10 @@ from functions_assistant_table_exports import (
     has_generated_tabular_csv_output,
     neutralize_csv_spreadsheet_formula,
 )
-from functions_web_search_results import describe_web_search_exception, format_linked_search_results
+from functions_web_search_results import (
+    describe_web_search_exception, format_linked_search_results, note_web_search_unavailable,
+    web_search_unavailable_message,
+)
 from functions_web_iq import (
     WebIQError, get_web_search_provider, resolve_web_iq_types,
     search_web_iq, select_manual_web_iq_types,
@@ -433,8 +469,8 @@ from functions_generated_file_exports import (
     build_generated_file_export,
     build_generated_file_output_guidance,
     build_structured_artifact_rows_payload,
-    evaluate_generated_file_passthrough_eligibility,
-    estimate_function_result_row_count,
+    evaluate_generated_file_row_source,
+    find_named_action_result,
     get_analysis_export_rows,
     get_assistant_presentation_content,
     get_generated_file_export_content,
@@ -446,7 +482,6 @@ from functions_generated_file_exports import (
     normalize_generated_output_format,
     normalize_xml_artifact_payload,
     resolve_pending_generated_file_format,
-    select_prior_turn_action_citations,
     serialize_generated_json,
     serialize_generated_xml,
 )
@@ -490,6 +525,7 @@ from functions_m365_action_cards import (
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
 from functions_m365_citations import (
     attach_m365_message_citations,
+    get_m365_display_time_zone,
     merge_m365_items_into_conversation,
     set_request_m365_display_time_zone,
 )
@@ -542,6 +578,7 @@ from functions_chat_vision import (
 from functions_image_references import references_from_metadata
 from functions_appinsights import log_chat_execution_outcome, log_event
 from functions_stream_timing import StreamTiming
+from functions_stream_replay_writer import STREAM_REPLAY_WRITER
 from functions_debug import debug_print
 from functions_context_usage import measure_context_usage, resolve_context_limits
 from functions_governance import ensure_governance_access
@@ -573,6 +610,15 @@ from functions_message_deletion import (
     is_soft_deleted_message,
 )
 from functions_orchestration_attempts import exclude_superseded_orchestration_attempts
+from functions_orchestration_model_failures import (
+    PROVIDER_WAIT_CANCELLED, call_after_provider_wait as call_model_after_provider_wait,
+    call_after_provider_wait_with_notice, provider_wait_failure,
+)
+from functions_provider_conditions import (
+    SERVICE_MODEL, SERVICE_WEB_SEARCH, ProviderWaitStopped, TurnProviderWait, call_after_provider_wait,
+    is_rate_limit_condition, provider_cause, provider_condition, provider_condition_of,
+    provider_condition_of_run, provider_facts_of, provider_wait_notice,
+)
 from functions_message_visual_styles import (
     UNSET as VISUAL_STYLE_HEIGHT_UNSET,
     VisualStyleError,
@@ -2953,7 +2999,11 @@ STREAM_STATUS_CANCEL_REQUESTED = 'cancel_requested'
 STREAM_STATUS_COMPLETED = 'completed'
 STREAM_STATUS_ERROR = 'error'
 STREAM_STATUS_CANCELED = 'canceled'
-TERMINAL_STREAM_STATUSES = {STREAM_STATUS_COMPLETED, STREAM_STATUS_ERROR, STREAM_STATUS_CANCELED}
+# A turn that stopped for the person: its stream ended on the waiting frame (from 1.0.194).
+STREAM_STATUS_WAITING_ON_PERSON = 'waiting_on_person'
+TERMINAL_STREAM_STATUSES = {
+    STREAM_STATUS_COMPLETED, STREAM_STATUS_ERROR, STREAM_STATUS_CANCELED, STREAM_STATUS_WAITING_ON_PERSON,
+}
 ALLOWED_STREAM_CLIENT_EVENTS = {
     'stream_aborted',
     'stream_cancel_requested',
@@ -3164,21 +3214,6 @@ def _maybe_create_deep_research_ledger_artifact(settings, conversation_id, ledge
 
 def _has_generated_tabular_csv_output(generated_outputs):
     return has_generated_tabular_csv_output(generated_outputs)
-
-
-PRIOR_TURN_ACTION_RESULT_MAX_MESSAGES = 40
-PRIOR_TURN_ACTION_RESULT_ARTIFACT_LIMIT = 25
-
-
-def _resolve_prior_turn_history_window(settings=None):
-    """Reach back as far as the history the model itself can still see."""
-    resolved_settings = settings if isinstance(settings, dict) else get_settings()
-    return _bounded_int(
-        resolved_settings.get('conversation_history_limit', 10),
-        default=10,
-        minimum=1,
-        maximum=PRIOR_TURN_ACTION_RESULT_MAX_MESSAGES,
-    )
 
 
 def _read_recent_assistant_messages(conversation_id, message_limit):
@@ -3399,73 +3434,6 @@ def _invoke_saved_analysis_chat_reply(
     }
 
 
-def _read_agent_citation_artifact_payloads(conversation_id, artifact_ids):
-    if not artifact_ids:
-        return {}
-    artifact_documents = list(cosmos_messages_container.query_items(
-        query=(
-            'SELECT * FROM c WHERE c.conversation_id = @conversation_id '
-            'AND (ARRAY_CONTAINS(@artifact_ids, c.id) '
-            'OR ARRAY_CONTAINS(@artifact_ids, c.parent_message_id))'
-        ),
-        parameters=[
-            {'name': '@conversation_id', 'value': conversation_id},
-            {'name': '@artifact_ids', 'value': artifact_ids},
-        ],
-        partition_key=conversation_id,
-    ))
-    return build_message_artifact_payload_map(artifact_documents)
-
-
-def _load_prior_turn_function_results(user_id, conversation_id, settings=None):
-    """Return the full action results an earlier turn already gathered in this conversation."""
-    normalized_user_id = str(user_id or '').strip()
-    normalized_conversation_id = str(conversation_id or '').strip()
-    if not normalized_user_id or not normalized_conversation_id:
-        return []
-
-    try:
-        _authorize_personal_conversation_access(normalized_user_id, normalized_conversation_id)
-        # Earlier turns' tool results are conversation content; their sources are not rechecked.
-        assistant_messages = _read_recent_assistant_messages(
-            normalized_conversation_id,
-            _resolve_prior_turn_history_window(settings),
-        )
-        selected_citations = select_prior_turn_action_citations(
-            assistant_messages,
-        )[:PRIOR_TURN_ACTION_RESULT_ARTIFACT_LIMIT]
-        if not selected_citations:
-            return []
-
-        artifact_payload_map = _read_agent_citation_artifact_payloads(
-            normalized_conversation_id,
-            [
-                str(citation.get('artifact_id') or '').strip()
-                for citation in selected_citations
-                if str(citation.get('artifact_id') or '').strip()
-            ],
-        )
-
-        resolved_citations = []
-        for citation in selected_citations:
-            artifact_payload = artifact_payload_map.get(str(citation.get('artifact_id') or ''))
-            stored_citation = artifact_payload.get('citation') if isinstance(artifact_payload, dict) else None
-            resolved_citations.append(stored_citation if isinstance(stored_citation, dict) else citation)
-        return resolved_citations
-    except ScreeningError:
-        raise
-    except Exception as exc:
-        log_event(
-            '[GENERATED_FILE_EXPORT] Could not reuse earlier action results',
-            {
-                'conversation_id': normalized_conversation_id,
-                'error': str(exc),
-            },
-            debug_only=True,
-        )
-    return []
-
-
 def _resolve_pending_generated_file_format(user_question, conversation_id, user_id):
     """Return the artifact format still owed from an unanswered schema clarification."""
     try:
@@ -3529,11 +3497,6 @@ def maybe_create_generated_file_output(
         user_question,
         assistant_content,
         function_results=function_results,
-        prior_function_results_loader=lambda: _load_prior_turn_function_results(
-            get_current_user_id(),
-            conversation_id,
-            settings=get_settings(),
-        ),
         pending_output_format=output_format,
         **({'analysis_result': analysis_result} if analysis_result is not None else {}),
     )
@@ -3791,18 +3754,18 @@ def _find_existing_validated_xsd_output(existing_outputs, contract):
     return None
 
 
-def _build_structured_artifact_rows_payload(user_question, output_format, conversation_id, function_results):
-    """Fall back to authorized action rows when a JSON/XML reply carried no payload."""
-    return build_structured_artifact_rows_payload(
-        user_question,
-        output_format,
-        function_results=function_results,
-        prior_function_results_loader=lambda: _load_prior_turn_function_results(
-            get_current_user_id(),
-            conversation_id,
-            settings=get_settings(),
-        ),
-    )
+def _build_structured_artifact_rows_payload(output_format, function_results):
+    """The action result the agent named, serialized as the JSON/XML file (from 1.0.90).
+
+    ``None`` when no result was named; ``{'finding': code}`` when one was named but this
+    turn's calls no longer resolve it, so the caller makes no file.
+    """
+    named = find_named_action_result(function_results)
+    if named is None:
+        return None
+    if named.get('finding'):
+        return {'finding': named['finding']}
+    return build_structured_artifact_rows_payload(output_format, function_results=function_results)
 
 
 def maybe_create_assistant_file_generated_output(
@@ -3843,46 +3806,42 @@ def maybe_create_assistant_file_generated_output(
     final_rows = get_analysis_export_rows(analysis_result) if analysis_result is not None else None
     if analysis_result is not None and final_rows is None:
         raise ValueError('This export requires an accepted final Analyze result.')
+    # The rows the reply names: an action result the agent named replaces the reply's own
+    # payload, as it replaces a reply's table for a CSV. A schema-bound XML document and an
+    # accepted Analyze result are written as they are.
+    if final_rows is None and not xsd_generation_contract:
+        row_payload = _build_structured_artifact_rows_payload(output_format, function_results)
+        if row_payload is not None and row_payload.get('finding'):
+            return None
+    json_payload = None
     if output_format == 'json':
-        json_payload = final_rows if final_rows is not None else normalize_json_artifact_payload(assistant_content)
-        if json_payload is None:
-            row_payload = _build_structured_artifact_rows_payload(
-                user_question,
-                output_format,
-                conversation_id,
-                function_results,
-            )
-            if row_payload is None:
-                return None
+        if row_payload is not None:
             file_content = row_payload['file_content']
             preview_items = row_payload['rows'][:3]
         else:
+            json_payload = final_rows if final_rows is not None else normalize_json_artifact_payload(assistant_content)
+            if json_payload is None:
+                return None
             file_content = serialize_generated_json(json_payload)
             if isinstance(json_payload, list):
                 preview_items = json_payload[:3]
             elif isinstance(json_payload, dict):
                 preview_items = [json_payload]
     else:
-        xml_payload = (
+        xml_payload = None if row_payload is not None else (
             normalize_complete_xml_artifact_payload(assistant_content)
             if xsd_generation_contract
             else serialize_generated_xml(final_rows, root_name='Analysis', item_name='Record')
             if final_rows is not None else normalize_xml_artifact_payload(assistant_content)
         )
-        if not xml_payload:
+        if row_payload is not None:
+            file_content = row_payload['file_content']
+        elif not xml_payload:
             if xsd_generation_contract:
                 raise XsdGeneratedOutputValidationError(
                     "The model did not return a complete XML document for the selected XSD."
                 )
-            row_payload = _build_structured_artifact_rows_payload(
-                user_question,
-                output_format,
-                conversation_id,
-                function_results,
-            )
-            if row_payload is None:
-                return None
-            file_content = row_payload['file_content']
+            return None
         else:
             file_content = (
                 serialize_generated_xml(
@@ -3978,6 +3937,11 @@ def maybe_create_assistant_file_generated_output(
         output_metadata['preview_items'] = preview_items
         output_metadata['preview_columns'] = list(preview_items[0]) if isinstance(preview_items[0], dict) else []
         output_metadata['row_count'] = len(json_payload) if isinstance(json_payload, list) else 1
+    if row_payload is not None:
+        output_metadata['row_count'] = row_payload['row_count']
+        output_metadata['row_source'] = row_payload['row_source']
+        if row_payload.get('rows_truncated'):
+            output_metadata['rows_truncated'] = True
     if preview_lines:
         output_metadata['preview_lines'] = preview_lines
     if xsd_generation_contract:
@@ -3992,7 +3956,116 @@ def maybe_create_assistant_file_generated_output(
     return output_metadata
 
 
-def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_id, agent_citations):
+# The files whose rows the reply names (from 1.0.90); another format a request names, such as
+# Markdown, is not made by this contract and gets no note.
+OWED_FILE_NOTE_FORMATS = frozenset({'csv', 'json', 'xml', 'docx', 'pdf'})
+
+
+def _generated_output_failed(output):
+    return str(output.get('status') or '').strip().lower() == 'failed'
+
+
+def _generated_output_attached(output):
+    """Whether a generated output is a file the saved reply carries (from 1.0.110).
+
+    An uploaded chat artifact has its artifact message, and a file saved to a workspace its
+    document. A selection, a payload or a queued run is not a file on the message.
+    """
+    return (
+        isinstance(output, dict) and not _generated_output_failed(output)
+        and bool(str(output.get('artifact_message_id') or output.get('document_id') or '').strip())
+    )
+
+
+def _generated_output_pending(output):
+    """A background run queued to deliver the file later; its hand-off says so."""
+    return (
+        isinstance(output, dict) and not _generated_output_failed(output)
+        and not _generated_output_attached(output)
+        and bool(str(output.get('export_run_id') or output.get('run_id') or '').strip())
+    )
+
+
+def complete_attached_file_formats(outputs):
+    """The formats of files attached to the saved reply whose rows are complete."""
+    return sorted({
+        str(output.get('output_format') or '').strip().lower()
+        for output in outputs or []
+        if _generated_output_attached(output) and not output.get('rows_truncated')
+        and str(output.get('output_format') or '').strip()
+    })
+
+
+def resolve_owed_file_outcome(owed_format, outputs, user_message, conversation_id):
+    """Whether the file a reply owed was made: the typed outcome its saved reply carries.
+
+    ``file_created`` counts only a file in the owed format that is attached to the saved
+    reply (from 1.0.110): a selection or payload that did not become a file never counts. A
+    queued background run is ``file_pending``, and its hand-off names it. A failed export
+    shows its own failure, and a withheld export its own notice, so neither gets the reply's
+    note (from 1.0.90).
+    """
+    owed = str(owed_format or '').strip().lower()
+    if owed not in OWED_FILE_NOTE_FORMATS:
+        owed = ''
+    matching = [
+        output for output in outputs or []
+        if owed and isinstance(output, dict) and has_generated_file_output([output], owed)
+    ]
+    return {
+        'owed_file_format': owed or None,
+        'file_created': any(_generated_output_attached(output) for output in matching),
+        'file_pending': any(_generated_output_pending(output) for output in matching),
+        'file_failure_reported': any(_generated_output_failed(output) for output in matching),
+        'file_export_withheld': bool(owed) and action_withheld(
+            user_message, ACTION_FILE_EXPORT, conversation_id=conversation_id,
+        ),
+    }
+
+
+def note_owed_file_not_made(content, outcome):
+    """A written reply that owed a file the server did not make says so (from 1.0.90).
+
+    In run 18 (NASA-02 turn 3) a reply said its CSV was attached when none was made. An empty
+    reply keeps its own note; ``content`` is returned unchanged when the file was made, failed
+    visibly, was withheld, or was not owed.
+    """
+    text = str(content or '')
+    if (
+        not outcome.get('owed_file_format') or outcome.get('file_created')
+        or outcome.get('file_pending')
+        or outcome.get('file_failure_reported') or outcome.get('file_export_withheld')
+        or not text.strip()
+    ):
+        return text
+    note = REPLY_NO_FILE_NOTE.format(output_format=outcome['owed_file_format'].upper())
+    return f'{text.rstrip()}\n\n{note}'
+
+
+def _current_turn_outputs(turn_outputs, user_id):
+    """A turn's own files as they stand now (from 1.0.194).
+
+    A background export queued before the agent's question may have finished, failed or been
+    cancelled while the question waited; its run's current status replaces the queued copy the
+    question kept. An export whose run is gone keeps the copy it had.
+    """
+    current = []
+    for output in turn_outputs or []:
+        if not isinstance(output, dict):
+            continue
+        output = deepcopy(output)
+        run_id = str(output.get('export_run_id') or '').strip() if output.get('background_export') else ''
+        if run_id:
+            status = get_tabular_generated_output_run_status(user_id, run_id)
+            if isinstance(status, dict):
+                output.update(status)
+                output['export_run_id'] = run_id
+        current.append(output)
+    return current
+
+
+def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_id, agent_citations,
+                                 turn_outputs=None):
     """Finish an agent reply written after the person answered the agent's form.
 
     The first part of the turn ran through the streaming chat route, which tells an agent that
@@ -4001,6 +4074,11 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
     run 17 (NASA-02 turn 3) the agent wrote nothing and no CSV was made. This runs the same
     file publication the streaming route runs, with the turn's own request and the citations
     of both parts of the turn, and returns what the saved reply says.
+
+    ``turn_outputs`` are the files the turn's own steps made or queued before the agent asked
+    its question, as the question kept them (from 1.0.194). They are counted with this reply's
+    own: in run 23 (NASA-02 turn 3) a CSV export queued before the question finished, and the
+    reply after the answer said no CSV was made.
 
     Returns ``content``, the reply's ``metadata`` (generated files and a typed
     ``agent_reply_outcome``) and nothing else; the caller saves the message.
@@ -4011,7 +4089,11 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
         _resolve_generated_file_guidance_format(user_message, conversation_id, user_id)
         if user_message else ''
     )
-    analysis_artifacts, tabular_outputs = [], []
+    prior = _current_turn_outputs(turn_outputs, user_id)
+    # A background export stays with the tabular outputs, as on a reply that queued it, whatever
+    # its run's state now; the page follows its run from there.
+    analysis_artifacts = [output for output in prior if not output.get('export_run_id')]
+    tabular_outputs = [output for output in prior if output.get('export_run_id')]
     content = reply
     if user_message:
         generated = maybe_create_generated_file_output(
@@ -4019,7 +4101,7 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
             assistant_content=reply,
             conversation_id=conversation_id,
             function_results=agent_citations,
-            existing_outputs=[],
+            existing_outputs=analysis_artifacts + tabular_outputs,
         )
         if generated:
             analysis_artifacts.append(generated)
@@ -4046,20 +4128,32 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
             # The file is the deliverable; an agent that wrote no words still gets a reply
             # that names it, as a file written from the reply does.
             content = _build_assistant_file_output_handoff(generated)
-    file_created = bool(analysis_artifacts)
+        elif not content.strip():
+            # A file the turn already made, before the question, is named the same way.
+            made = next((
+                output for output in analysis_artifacts + tabular_outputs
+                if _generated_output_attached(output)
+                and (not owed_format or has_generated_file_output([output], owed_format))
+            ), None)
+            if made:
+                content = _build_assistant_file_output_handoff(made)
+    outcome = resolve_owed_file_outcome(
+        owed_format, analysis_artifacts + tabular_outputs, user_message, conversation_id,
+    )
     if not content.strip():
         content = (
             AGENT_EMPTY_REPLY_NO_FILE_NOTE.format(output_format=owed_format.upper())
-            if owed_format else AGENT_EMPTY_REPLY_NOTE
+            if owed_format and not outcome['file_created'] else AGENT_EMPTY_REPLY_NOTE
         )
+    else:
+        content = note_owed_file_not_made(content, outcome)
     metadata = _build_generated_analysis_metadata(
         generated_analysis_artifacts=analysis_artifacts,
         generated_tabular_outputs=tabular_outputs,
     )
     metadata['agent_reply_outcome'] = {
         'reply_written': bool(reply.strip()),
-        'owed_file_format': owed_format or None,
-        'file_created': file_created,
+        **outcome,
     }
     return {'content': content, 'metadata': metadata}
 
@@ -5021,37 +5115,25 @@ def persist_agent_citation_artifacts(
         return _strip_agent_citation_artifact_refs(compact_citations)
 
 
-def _load_user_message_response_context(
-    conversation_id,
-    user_message_id,
+def _user_message_response_context(
+    stored_user_message,
     fallback_thread_id=None,
     fallback_previous_thread_id=None,
 ):
-    """Return user/thread metadata for assistant-style responses."""
+    """Return user/thread metadata for assistant-style responses from a stored user message.
+
+    ``stored_user_message`` is the user message body as Cosmos holds it: the body the
+    request just wrote whole, or the body a read or conditional write returned.
+    """
+    metadata = stored_user_message.get('metadata') or {}
+    thread_info = metadata.get('thread_info') or {}
     response_context = {
-        'user_info': None,
-        'thread_id': fallback_thread_id,
+        'user_info': metadata.get('user_info'),
+        'thread_id': thread_info.get('thread_id') or fallback_thread_id,
         'previous_thread_id': fallback_previous_thread_id,
     }
-
-    try:
-        user_message_doc = cosmos_messages_container.read_item(
-            item=user_message_id,
-            partition_key=conversation_id,
-        )
-        metadata = user_message_doc.get('metadata') or {}
-        thread_info = metadata.get('thread_info') or {}
-
-        response_context['user_info'] = metadata.get('user_info')
-        response_context['thread_id'] = thread_info.get('thread_id') or fallback_thread_id
-
-        if 'previous_thread_id' in thread_info:
-            response_context['previous_thread_id'] = thread_info.get('previous_thread_id')
-    except Exception as exc:
-        debug_print(
-            f"[THREADING] Could not load response context for user message {user_message_id}: {exc}"
-        )
-
+    if 'previous_thread_id' in thread_info:
+        response_context['previous_thread_id'] = thread_info.get('previous_thread_id')
     return response_context
 
 
@@ -5063,10 +5145,18 @@ def _initialize_assistant_response_tracking(
     retry_thread_attempt,
     is_retry,
     user_id,
+    *,
+    stored_user_message,
     assistant_message_id=None,
     settings=None,
 ):
-    """Create assistant response tracking state for both new and retry/edit flows."""
+    """Create assistant response tracking state for both new and retry/edit flows.
+
+    Every caller has just written or read the user message, so the response context
+    comes from that body instead of a second Cosmos read of the same item.
+    """
+    if not isinstance(stored_user_message, dict) or stored_user_message.get('id') != user_message_id:
+        raise ValueError('stored_user_message must be the stored body of user_message_id')
     assistant_message_id = assistant_message_id or f"{conversation_id}_assistant_{int(time.time())}_{random.randint(1000,9999)}"
     thought_tracker = ThoughtTracker(
         conversation_id=conversation_id,
@@ -5076,9 +5166,8 @@ def _initialize_assistant_response_tracking(
         settings=settings,
     )
     assistant_thread_attempt = retry_thread_attempt if is_retry and retry_thread_attempt is not None else 1
-    response_message_context = _load_user_message_response_context(
-        conversation_id=conversation_id,
-        user_message_id=user_message_id,
+    response_message_context = _user_message_response_context(
+        stored_user_message,
         fallback_thread_id=current_user_thread_id,
         fallback_previous_thread_id=previous_thread_id,
     )
@@ -8655,12 +8744,11 @@ async def maybe_create_tabular_generated_output(
         if isinstance(output_entries, dict) and output_entries.get('background_export'):
             return output_entries
     else:
-        passthrough_eligibility = evaluate_generated_file_passthrough_eligibility(
-            user_question,
-            rows=rows,
-        )
-        if not passthrough_eligibility.get('allowed'):
-            reason_code = str(passthrough_eligibility.get('reason_code') or 'schema_not_satisfied').strip()
+        # The analysis's own complete row result is the file's rows. Typed checks only (from
+        # 1.0.90): the request's wording no longer decides whether these rows may be written.
+        row_source_check = evaluate_generated_file_row_source(rows=rows)
+        if not row_source_check.get('allowed'):
+            reason_code = str(row_source_check.get('reason_code') or 'source_result_incomplete').strip()
             log_event(
                 '[TABULAR_GENERATED_OUTPUT] Refused source-row passthrough for generated export',
                 {
@@ -8675,11 +8763,9 @@ async def maybe_create_tabular_generated_output(
             return _build_failed_tabular_generated_output_metadata(
                 source_candidate,
                 output_format,
-                'The requested export requires generated output and could not be safely created from raw source rows. No partial file was created.',
+                'The requested export could not be created from the analysis rows. No partial file was created.',
             )
-        passthrough_reason_code = str(
-            passthrough_eligibility.get('reason_code') or 'explicit_format_conversion'
-        ).strip()[:80]
+        passthrough_reason_code = str(row_source_check['reason_code']).strip()[:80]
         output_entries = rows
 
     if output_format == 'csv':
@@ -8900,10 +8986,15 @@ def maybe_append_request_intent_system_message(conversation_history, user_messag
     return insert_system_message_after_existing_system_messages(conversation_history, system_message)
 
 
-def append_request_intent_withheld_notice(content, user_message, conversation_id=None):
-    """Append the visible note for actions the app, rather than the user, held back."""
+def append_request_intent_withheld_notice(content, user_message, conversation_id=None, generated_outputs=None):
+    """Append the visible note for actions the app, rather than the user, held back.
+
+    ``generated_outputs`` are the turn's generated files: a withheld background run whose
+    deliverable is attached to this reply, complete, is not reported as held back (1.0.110).
+    """
     notice = build_request_intent_withheld_notice(
-        current_request_intent(user_message, conversation_id=conversation_id)
+        current_request_intent(user_message, conversation_id=conversation_id),
+        delivered_file_formats=complete_attached_file_formats(generated_outputs),
     )
     normalized_content = str(content or '').rstrip()
     if not notice or not normalized_content or notice in normalized_content:
@@ -8985,6 +9076,64 @@ def resolve_chat_turn_request_intent(
             level=logging.WARNING,
         )
         return None
+
+
+def _bound_chat_completion(gpt_client, timeout_seconds):
+    completions_create = getattr(getattr(getattr(gpt_client, 'chat', None), 'completions', None), 'create', None)
+    if not callable(completions_create):
+        return None
+    return bind_callable_with_timeout(
+        gpt_client, completions_create, timeout_seconds=timeout_seconds, max_retries=0,
+    )
+
+
+def start_chat_turn_requested_length_read(user_message, gpt_client=None, gpt_model=None):
+    """Start reading the reply length the turn asks for (from 1.0.135, functions_requested_length).
+
+    The read runs in the background while the turn searches and builds its context, and is
+    collected just before the reply model is called.
+    """
+    try:
+        create_completion = _bound_chat_completion(gpt_client, REQUESTED_LENGTH_READ_TIMEOUT_SECONDS)
+        return start_requested_length_read(create_completion, gpt_model, user_message)
+    except Exception as exc:
+        log_event(
+            '[REQUESTED_LENGTH] Could not start reading the requested reply length',
+            {'error_type': exc.__class__.__name__},
+            level=logging.WARNING,
+        )
+        return RequestedLengthRead()
+
+
+def maybe_append_requested_length_system_message(conversation_history, requested_length_read):
+    """Tell the reply model the length the user asked for and the range the server accepts."""
+    requested_length = requested_length_read.result() if requested_length_read else None
+    system_message = build_requested_length_system_message(requested_length)
+    if not system_message:
+        return conversation_history
+    return insert_system_message_after_existing_system_messages(conversation_history, system_message)
+
+
+def fit_chat_reply_to_requested_length(reply_text, requested_length_read, user_message, gpt_client, gpt_model):
+    """Count the reply and revise it once when it is outside the requested length.
+
+    Returns ``(text, record, token_usage)``; ``record`` is None for a turn that set no length.
+    """
+    requested_length = requested_length_read.result() if requested_length_read else None
+    if not requested_length:
+        return reply_text, None, None
+    create_completion = _bound_chat_completion(gpt_client, REQUESTED_LENGTH_REVISION_TIMEOUT_SECONDS)
+    if create_completion is not None:
+        create_completion = guard_model_callable(
+            create_completion, [{'role': 'assistant', 'content': reply_text}],
+        )
+    return fit_reply_to_requested_length(
+        reply_text,
+        requested_length,
+        create_completion=create_completion,
+        model=gpt_model,
+        user_message=user_message,
+    )
 
 
 MULTI_FILE_TABULAR_DISTINCT_URL_EXTRACT_PATTERN = (
@@ -9193,6 +9342,26 @@ def get_kernel_agents():
     builtins_agents = getattr(builtins, 'kernel_agents', None)
     log_event(f"[SK_CHAT] get_kernel_agents - g.kernel_agents: {type(g_agents)} ({len(g_agents) if g_agents else 0} agents), builtins.kernel_agents: {type(builtins_agents)} ({len(builtins_agents) if builtins_agents else 0} agents)", level=logging.INFO)
     return g_agents or builtins_agents
+
+def _person_wait_frames(event, *, user_id, conversation_id, user_message_id, conversation_item=None):
+    """The SSE frames a classic chat turn ends with when it stops for the person (from 1.0.194).
+
+    The interaction frame the classic page reads, carrying the typed wait, then the terminal
+    waiting frame every page reads. The one alert for the wait is raised here, under the rule the
+    reply-complete notice uses: a personal conversation's owner is told.
+    """
+    waiting = interaction_person_wait(
+        event, subject_type='chat_turn', subject_id=user_message_id or conversation_id,
+    )
+    if waiting is None:
+        raise ValueError('A chat turn can wait only on an interaction the server raised.')
+    if isinstance(conversation_item, dict) and is_personal_chat_conversation(conversation_item):
+        alert_person_wait(
+            user_id, waiting, subject_name=conversation_item.get('title', ''),
+            link_url=f'/chats?conversationId={conversation_id}',
+        )
+    return [f"data: {json.dumps(frame)}\n\n" for frame in waiting_frames(event, waiting)]
+
 
 def is_personal_chat_conversation(conversation_item):
     """Return True when a conversation belongs to personal chat scope."""
@@ -9629,6 +9798,26 @@ def _extract_sse_event_payload(event_text):
         return None
 
 
+def _merge_replay_pieces(pieces):
+    """Join queued answer pieces into replay text, one frame per run of matching fields.
+
+    Each piece is ``(payload, content_chars, required)`` where the payload holds
+    ``content`` and at most the attempt's ``submission_id``. A stream's pieces share
+    their fields, so a save normally writes one frame carrying all of their text.
+    """
+    frames = []
+    fields, parts = None, []
+    for payload, _content_chars, _required in pieces:
+        piece_fields = {key: value for key, value in payload.items() if key != 'content'}
+        if parts and piece_fields != fields:
+            frames.append(f"data: {json.dumps({'content': ''.join(parts), **fields})}\n\n")
+            parts = []
+        fields = piece_fields
+        parts.append(payload['content'])
+    frames.append(f"data: {json.dumps({'content': ''.join(parts), **fields})}\n\n")
+    return ''.join(frames)
+
+
 def _refresh_m365_pending_action_event(event_text, viewer_user_id, conversation_id):
     """Replay IDs through current authorization/state, not cached card snapshots."""
     payload = _extract_sse_event_payload(event_text)
@@ -9679,6 +9868,7 @@ class ActiveConversationStreamSession:
         submission_id=None,
         attempt_store=None,
         exclude_cosmos_replay_text=False,
+        replay_writer=None,
     ):
         self.user_id = user_id
         self.conversation_id = conversation_id
@@ -9704,6 +9894,15 @@ class ActiveConversationStreamSession:
         self._analysis_message_id = analysis_message_id
         self._terminal_replacement = None
         self._producer_timing = None
+        # Without Redis, streamed pieces wait here for a background save instead of
+        # each waiting for its own Cosmos write before the reader receives it.
+        self._replay_writer = replay_writer
+        self._replay_lock = threading.Lock()
+        self._replay_save_lock = threading.RLock()
+        self._replay_pending = []
+        self._replay_scheduled = False
+        self._replay_failure = None
+        self._owns_local_replay = False
 
     def _build_metadata(self, active, existing=None):
         metadata = dict(existing or {})
@@ -9846,6 +10045,9 @@ class ActiveConversationStreamSession:
                 raise
             self._next_discovery_renewal = time.monotonic() + self._discovery_renewal_seconds
             self._next_metadata_renewal = self._next_discovery_renewal
+            # This worker writes the attempt's replay and keeps a copy of every save,
+            # so its own reconnecting readers never read the document back.
+            self._owns_local_replay = True
         log_event(
             '[STREAMING] Stream session started',
             extra={
@@ -9941,6 +10143,8 @@ class ActiveConversationStreamSession:
         metadata['cancel_requested_at'] = metadata.get('cancel_requested_at') or _utcnow_iso()
         metadata['status'] = STREAM_STATUS_CANCEL_REQUESTED
         self._persist_metadata(metadata)
+        # Text the reader already has is saved now, so the stop's status counts it.
+        self._flush_pending_replay()
 
         with self._condition:
             self._condition.notify_all()
@@ -10001,7 +10205,8 @@ class ActiveConversationStreamSession:
         status = metadata.get("status")
         outcome = (
             "cancelled" if status == STREAM_STATUS_CANCELED
-            else "failed" if status == STREAM_STATUS_ERROR else "completed"
+            else "failed" if status == STREAM_STATUS_ERROR
+            else "waiting" if status == STREAM_STATUS_WAITING_ON_PERSON else "completed"
         )
         code = "user_cancelled" if outcome == "cancelled" else "stream_failed" if outcome == "failed" else None
         log_chat_execution_outcome(
@@ -10014,7 +10219,9 @@ class ActiveConversationStreamSession:
     def retract(self, payload):
         if not isinstance(payload, dict) or not payload.get("blocked"):
             raise ValueError("A terminal content replacement is required.")
-        with self._condition:
+        # Waits for a save already under way; text still waiting is removed, never saved.
+        with self._replay_save_lock, self._condition:
+            self._discard_pending_replay()
             was_terminal = self._get_metadata().get("status") in TERMINAL_STREAM_STATUSES
             self._terminal_replacement = strip_private_chat_checks(payload)
             self._accepting_events = False
@@ -10038,7 +10245,9 @@ class ActiveConversationStreamSession:
         return True
 
     def _finish_unconfirmed_replay(self, payload):
-        with self._condition:
+        with self._replay_save_lock, self._condition:
+            # Text still waiting can no longer be confirmed, so it is not saved.
+            self._discard_pending_replay()
             existing = self._get_metadata()
             self._terminal_replacement = existing.get("terminal_replacement")
             self._accepting_events = False
@@ -10057,7 +10266,13 @@ class ActiveConversationStreamSession:
             self._condition.notify_all()
         return True
 
-    def _publish_cosmos_content(self, event_text, content_chars, existing):
+    def _publish_cosmos_content(self, payload, content_chars, existing, *, required):
+        """Accept a piece of answer text and leave its Cosmos save to the replay writer.
+
+        ``required`` marks pieces whose caller must know the replay can be confirmed
+        (the direct model stream). A failed save of such a piece ends the stream at
+        its next piece with ``StreamReplayUnconfirmed``, as an immediate save did.
+        """
         timing = self._producer_timing
         with self._condition:
             if not self._accepting_events or existing.get('cancel_requested'):
@@ -10072,8 +10287,10 @@ class ActiveConversationStreamSession:
                 except app_settings_cache.StreamDiscoveryUnavailable:
                     self._next_metadata_renewal = time.monotonic() + retry_delay
                 else:
-                    if result == 'missing':
+                    if result == 'missing' and required:
                         raise app_settings_cache.StreamReplayUnconfirmed("Cosmos stream metadata is unavailable.")
+                    # A piece the caller does not need confirmed keeps streaming; the
+                    # stream's final metadata write recreates the record.
                     closed = result == 'superseded'
                     self._next_metadata_renewal = time.monotonic() + self._discovery_renewal_seconds
             if closed:
@@ -10081,19 +10298,93 @@ class ActiveConversationStreamSession:
                 self._accepting_events = False
                 self._condition.notify_all()
                 return False
-            if not existing.get('active'):
+            if required and not existing.get('active'):
                 raise app_settings_cache.StreamReplayUnconfirmed("Cosmos stream metadata is unavailable.")
+            if required:
+                with self._replay_lock:
+                    failure = self._replay_failure
+                if failure is not None:
+                    raise app_settings_cache.StreamReplayUnconfirmed(
+                        "Cosmos stream publication could not be confirmed.",
+                    ) from failure
+            self._queue_replay_piece(payload, content_chars, required)
+        self._renew_cosmos_discovery()
+        return True
 
-            append = app_settings_cache.append_stream_session_event
-            args = (self.cache_key, event_text)
-            opts = dict(ttl_seconds=self.session_ttl_seconds, require_shared=True, progress_chars=content_chars)
-            if timing:
-                timing.call("replay_append", append, *args, **opts)
-            else:
-                append(*args, **opts)
-            self._renew_cosmos_discovery()
+    def _replay_writer_for_session(self):
+        return self._replay_writer or STREAM_REPLAY_WRITER
+
+    def _queue_replay_piece(self, payload, content_chars, required):
+        with self._replay_lock:
+            self._replay_pending.append((payload, content_chars, required))
+            if self._replay_scheduled:
+                return
+            self._replay_scheduled = True
+        self._replay_writer_for_session().schedule(self)
+
+    def write_pending_replay(self):
+        """Save the pieces waiting for this stream. The replay writer calls this."""
+        self._save_pending_replay()
+        with self._replay_lock:
+            again = bool(self._replay_pending) and self._replay_failure is None
+            self._replay_scheduled = again
+        if again:
+            self._replay_writer_for_session().schedule(self)
+
+    def _save_pending_replay(self):
+        """Write every waiting piece as one replay element; record a failure, never raise."""
+        with self._replay_save_lock:
+            with self._replay_lock:
+                pieces, self._replay_pending = self._replay_pending, []
+            if not pieces:
+                return True
+            required = any(piece_required for _payload, _chars, piece_required in pieces)
+            try:
+                app_settings_cache.append_stream_session_event(
+                    self.cache_key,
+                    _merge_replay_pieces(pieces),
+                    ttl_seconds=self.session_ttl_seconds,
+                    require_shared=required,
+                    progress_chars=sum(chars for _payload, chars, _required in pieces),
+                    progress_events=len(pieces),
+                )
+            except Exception as error:
+                log_event(
+                    '[STREAMING] Stream replay save failed.',
+                    extra={
+                        'conversation_id': self.conversation_id,
+                        'user_id': self.user_id,
+                        'piece_count': len(pieces),
+                        'confirmation_required': required,
+                        'error_type': type(error).__name__,
+                    },
+                    level=logging.WARNING,
+                )
+                if required:
+                    with self._replay_lock:
+                        self._replay_failure = self._replay_failure or error
+                return False
+        with self._condition:
             self._condition.notify_all()
-            return True
+        return True
+
+    def _flush_pending_replay(self):
+        """Save waiting pieces now, after any save under way. Never raises."""
+        if not self._uses_cosmos_progress():
+            return
+        with self._replay_save_lock:
+            self._save_pending_replay()
+
+    def _discard_pending_replay(self):
+        with self._replay_lock:
+            self._replay_pending = []
+
+    def _read_replay_events(self, start_index):
+        if self._owns_local_replay:
+            events = app_settings_cache.get_local_stream_session_events(self.cache_key, start_index=start_index)
+            if events is not None:
+                return events
+        return app_settings_cache.get_stream_session_events(self.cache_key, start_index=start_index) or []
 
     def publish(self, event_text, *, allow_redis_fast_path=False, require_shared=False):
         """Append an SSE event to the replay history and notify listeners."""
@@ -10143,14 +10434,26 @@ class ActiveConversationStreamSession:
             or payload.get('canceled')
             or str(payload.get('type') or '').strip().lower() in {'cancelled', 'canceled'}
         )
-        is_terminal_event = isinstance(payload, dict) and (payload.get('done') or payload.get('error') or is_cancel_event)
+        # A turn that stopped for the person ends on the waiting frame (from 1.0.194).
+        is_waiting_event = is_waiting_frame(payload)
+        is_terminal_event = isinstance(payload, dict) and (
+            payload.get('done') or payload.get('error') or is_cancel_event or is_waiting_event
+        )
 
         existing = timing.call("metadata_read", self._get_metadata) if timing else self._get_metadata()
         if (
-            require_shared and isinstance(plain_content, str) and plain_content
+            isinstance(plain_content, str) and plain_content
             and self._cosmos_progress_ready and self._uses_cosmos_progress()
         ):
-            return self._publish_cosmos_content(event_text, len(plain_content), existing)
+            return self._publish_cosmos_content(
+                payload, len(plain_content), existing, required=require_shared,
+            )
+        # Only the stream's producer queues text, so once the queue is saved this
+        # event follows every piece the reader already has.
+        if timing:
+            timing.call("replay_flush", self._flush_pending_replay)
+        else:
+            self._flush_pending_replay()
         was_terminal = existing.get("status") in TERMINAL_STREAM_STATUSES
         metadata = self._build_metadata(active=not is_terminal_event, existing=existing)
         if isinstance(payload, dict) and payload.get('user_message_id'):
@@ -10175,6 +10478,9 @@ class ActiveConversationStreamSession:
                 metadata['status'] = STREAM_STATUS_CANCELED
                 metadata['canceled_at'] = metadata['last_event_at']
                 metadata['cancel_requested'] = True
+            elif is_waiting_event:
+                metadata['status'] = STREAM_STATUS_WAITING_ON_PERSON
+                metadata['waiting'] = payload['waiting']
             else:
                 metadata['status'] = STREAM_STATUS_ERROR if payload.get('error') else STREAM_STATUS_COMPLETED
             if payload.get('error'):
@@ -10230,6 +10536,7 @@ class ActiveConversationStreamSession:
             log_event(
                 '[STREAMING] Stream session cancelled' if cancelled else (
                     '[STREAMING] Stream session completed' if metadata.get('status') == STREAM_STATUS_COMPLETED
+                    else '[STREAMING] Stream session ended waiting on the person' if is_waiting_event
                     else '[STREAMING] Stream session failed'
                 ),
                 extra={
@@ -10245,7 +10552,10 @@ class ActiveConversationStreamSession:
                     'reattach_count': metadata.get('reattach_count'),
                     'last_error': metadata.get('last_error'),
                 },
-                level=logging.INFO if metadata.get('status') == STREAM_STATUS_COMPLETED or cancelled else logging.ERROR,
+                level=(
+                    logging.INFO if metadata.get('status') == STREAM_STATUS_COMPLETED or cancelled or is_waiting_event
+                    else logging.ERROR
+                ),
             )
 
         with self._condition:
@@ -10267,6 +10577,8 @@ class ActiveConversationStreamSession:
 
         if self._stream_publication_closed:
             return
+        # The final totals below count saved pieces, so text still waiting is saved first.
+        self._flush_pending_replay()
         metadata = self._build_metadata(active=False, existing=self._get_metadata())
         if metadata.get('status') not in TERMINAL_STREAM_STATUSES:
             metadata['status'] = STREAM_STATUS_CANCELED if metadata.get('cancel_requested') else STREAM_STATUS_COMPLETED
@@ -10313,10 +10625,7 @@ class ActiveConversationStreamSession:
             if replacement is not None:
                 yield f"data: {json.dumps(replacement)}\n\n"
                 return
-            pending_events = app_settings_cache.get_stream_session_events(
-                self.cache_key,
-                start_index=next_index,
-            ) or []
+            pending_events = self._read_replay_events(next_index)
             if pending_events:
                 for event_to_yield in pending_events:
                     next_index += 1
@@ -13177,7 +13486,7 @@ def build_tabular_analysis_lifecycle_activity_payload(
 async def emit_tabular_post_processing_thought(thought_callback, content, detail=None, activity=None):
     """Emit a tabular post-processing thought through an optional callback."""
     if not callable(thought_callback):
-        return
+        return None
 
     thought_payload = {
         'step_type': 'tabular_analysis',
@@ -13838,7 +14147,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
         )
         analysis_filenames = [file_context['file_name'] for file_context in analysis_file_contexts]
         log_event(
-            f"[TABULAR_SK_ANALYSIS] Starting {execution_mode} analysis for files: {analysis_filenames}",
+            "[TABULAR_SK_ANALYSIS] Starting analysis", extra={"execution_mode": execution_mode, "file_count": len(analysis_filenames)},
             level=logging.INFO,
         )
 
@@ -14011,8 +14320,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                     log_event(f"[TABULAR_SK_ANALYSIS] Pre-loaded schema for {fname} ({len(df)} rows)", level=logging.DEBUG)
             except Exception as e:
                 log_event(
-                    f"[TABULAR_SK_ANALYSIS] Failed to pre-load schema for {fname} "
-                    f"(source={file_source_hint}, group_id={file_group_id}, public_workspace_id={file_public_workspace_id}): {e}",
+                    "[TABULAR_SK_ANALYSIS] Failed to pre-load schema", extra={"file_source": file_source_hint, "group_id": file_group_id, "public_workspace_id": file_public_workspace_id, "error": str(e)},
                     level=logging.WARNING,
                 )
                 schema_parts.append(json.dumps({
@@ -14709,7 +15017,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                             invocation.function_name for invocation in discovery_invocations
                         })
                         log_event(
-                            f"[TABULAR_SK_ANALYSIS] Attempt {attempt_number} used only discovery tool(s) {discovery_function_names} without usable workbook summary; retrying",
+                            "[TABULAR_SK_ANALYSIS] Attempt used only discovery tools without usable workbook summary; retrying", extra={"attempt": attempt_number, "discovery_function_count": len(discovery_function_names)},
                             level=logging.WARNING,
                         )
                     elif new_invocation_count > 0:
@@ -14875,7 +15183,7 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                             invocation.function_name for invocation in discovery_invocations
                         })
                         log_event(
-                            f"[TABULAR_SK_ANALYSIS] Attempt {attempt_number} used only discovery tool(s) {discovery_function_names} without computed analysis; retrying",
+                            "[TABULAR_SK_ANALYSIS] Attempt used only discovery tools without computed analysis; retrying", extra={"attempt": attempt_number, "discovery_function_count": len(discovery_function_names)},
                             level=logging.WARNING
                         )
                     elif new_invocation_count > 0:
@@ -15654,7 +15962,7 @@ def get_selected_workspace_tabular_file_contexts(selected_document_ids=None, sel
                 tabular_file_contexts.append(file_context)
         except Exception as e:
             log_event(
-                f"[TABULAR_SK_ANALYSIS] Failed to resolve selected document '{doc_id}': {e}",
+                "[TABULAR_SK_ANALYSIS] Failed to resolve selected document", extra={"document_id": doc_id, "error": str(e)},
                 level=logging.WARNING
             )
 
@@ -16571,10 +16879,6 @@ def resolve_streaming_multi_endpoint_gpt_config(settings, data, user_id, active_
     )
 
 
-# How long a directly made web search waits before each further try after a failure.
-WEB_SEARCH_RETRY_WAIT_SECONDS = (3, 10)
-
-
 def classify_agent_stream_retry_mode(stream_error):
     """Return retry details for agent streaming failures that can recover without tools."""
     normalized_error = str(stream_error or '').lower()
@@ -16710,22 +17014,13 @@ def register_route_backend_chats(bp):
         Retries already absorb transient 429s, so reaching this point means the
         throttle outlasted them. That is the case an admin wants to explain in
         their own words instead of showing a generic failure.
-        """
-        if exc is not None:
-            if isinstance(exc, RateLimitError):
-                return True
-            if str(getattr(exc, 'status_code', '')) == '429':
-                return True
 
-        normalized_message = str(error_message or '').lower()
-        return (
-            # Bounded so an unrelated number such as 14290 cannot look like a 429.
-            re.search(r'\b429\b', normalized_message) is not None
-            or 'rate limit' in normalized_message
-            or 'rate_limit' in normalized_message
-            or 'too many requests' in normalized_message
-            or 'throttl' in normalized_message
-        )
+        Read from the error's typed facts by the one provider-condition policy (from
+        1.0.162): an HTTP 429 on the error or a cause, or the provider run's own limit
+        code. ``error_message`` is no longer read: before, any failure whose text held
+        "rate limit", "throttl" or a bare 429 was reported as throttling.
+        """
+        return exc is not None and is_rate_limit_condition(provider_condition_of(exc))
 
     def build_background_stream_response(event_generator_factory, stream_session=None, *, content_check_settings=None):
         """Run SSE generation in background execution so it survives disconnects."""
@@ -16743,8 +17038,8 @@ def register_route_backend_chats(bp):
             content_check_settings = get_settings()
         retry_question = getattr(g, 'chat_retry_question', None)
         retry_terminal_seen = False
-        # Set when the stream's agent raised a form for the person to answer.
-        waiting_for_input = False
+        # The typed wait the stream's turn stopped for, from its waiting frame (from 1.0.194).
+        waiting_record = None
         durable_attempt = getattr(stream_session, 'attempt_store', None)
         destination_lease = getattr(g, 'chat_destination_lease', None) if has_request_context() else None
         if has_request_context():
@@ -16755,17 +17050,23 @@ def register_route_backend_chats(bp):
         )
 
         def publish_background_event(event_text, *, direct_content=False, atomic_content=False):
-            nonlocal stream_user_message_id, retry_terminal_seen, waiting_for_input
+            nonlocal stream_user_message_id, retry_terminal_seen, waiting_record
             if event_text is None:
                 return False
 
             payload = _extract_sse_event_payload(event_text)
             if isinstance(payload, dict):
-                if payload.get('type') == 'user_input_required':
-                    waiting_for_input = True
+                if is_waiting_frame(payload):
+                    waiting_record = payload['waiting']
                 if durable_attempt:
                     payload['submission_id'] = durable_attempt.submission_id
-                    if payload.get('done') or payload.get('error') or payload.get('cancelled') or payload.get('canceled'):
+                    if is_waiting_frame(payload):
+                        try:
+                            record = durable_attempt.finish_without_reply('interrupted', waiting=waiting_record)
+                            payload.setdefault('user_message_id', (record or {}).get('user_message_id'))
+                        except (AzureError, ChatRetryError, TypeError):
+                            log_event('[STREAMING] Response terminal state remains unconfirmed.', level=logging.WARNING)
+                    elif payload.get('done') or payload.get('error') or payload.get('cancelled') or payload.get('canceled'):
                         try:
                             state = (
                                 'interrupted' if payload.get('cancelled') or payload.get('canceled') or payload.get('interrupted')
@@ -16838,6 +17139,11 @@ def register_route_backend_chats(bp):
                     if enriched is not payload:
                         payload = enriched
                 if _persist_retry_terminal_payload(retry_question, payload):
+                    retry_terminal_seen = True
+                elif is_waiting_frame(payload) and _persist_retry_terminal_payload(
+                    retry_question, {'interrupted': True},
+                ):
+                    # A retried turn that stopped for the person ended; its attempt says so.
                     retry_terminal_seen = True
                 event_text = f"data: {json.dumps(payload)}\n\n"
 
@@ -16935,12 +17241,10 @@ def register_route_backend_chats(bp):
                             ))
                         if durable_attempt:
                             try:
-                                # A turn that stopped for the agent's form is waiting on the
-                                # person. It was saved as interrupted, and the page said so
-                                # above the form (from 1.0.2).
-                                durable_attempt.finish_without_reply(
-                                    'interrupted', waiting_on='user_input' if waiting_for_input else None,
-                                )
+                                # A turn that stopped for the person is saved as interrupted
+                                # with the typed wait beside it (from 1.0.2; every kind from
+                                # 1.0.194). The waiting frame saved it already; this is a no-op then.
+                                durable_attempt.finish_without_reply('interrupted', waiting=waiting_record)
                             except (AzureError, ChatRetryError, TypeError):
                                 log_event('[STREAMING] Response terminal state remains unconfirmed.', level=logging.WARNING)
                         if stream_session:
@@ -17760,6 +18064,7 @@ def register_route_backend_chats(bp):
                 current_user_thread_id=current_thread_id, previous_thread_id=previous_thread_id,
                 retry_thread_attempt=data.get('retry_thread_attempt'),
                 is_retry=bool(retry_id), user_id=user_id, settings=settings,
+                stored_user_message=user_doc,
             )
             previous_attempt = bind_chat_analysis_attempt(
                 user_id, conversation_id, user_message_id, assistant_message_id,
@@ -17902,7 +18207,7 @@ def register_route_backend_chats(bp):
                 try:
                     cosmos_messages_container.delete_item(item=assistant_message_id, partition_key=conversation_id)
                 except CosmosResourceNotFoundError:
-                    pass
+                    pass  # The assistant message was already deleted.
             log_event('[CHAT_DOCUMENT_ANALYSIS] Saved-result explanation failed.',
                       extra={'error_type': type(exc).__name__}, level=logging.WARNING)
             message = 'The saved analysis could not be explained. Its saved data is unchanged.'
@@ -18278,6 +18583,7 @@ def register_route_backend_chats(bp):
             retry_thread_attempt=None,
             is_retry=False,
             user_id=user_id,
+            stored_user_message=user_message_doc,
             settings=settings,
             **({'assistant_message_id': analysis_message_id} if analysis_message_id else {}),
         )
@@ -19547,6 +19853,7 @@ def register_route_backend_chats(bp):
         )
         destination_lease = None
         conversation_reference_resolution = None
+        requested_length_read = RequestedLengthRead()
         try:
             request_start_time = time.time()
             settings = get_settings()
@@ -20239,6 +20546,11 @@ def register_route_backend_chats(bp):
                 user_message, conversation_id, user_id, settings,
                 gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
             )
+            # An image turn answers with an image, not text, so no reply length is read.
+            if not image_gen_enabled:
+                requested_length_read = start_chat_turn_requested_length_read(
+                    user_message, gpt_client=gpt_client, gpt_model=gpt_model,
+                )
 
             if image_gen_enabled:
                 raw_image_references = chat_image_reference_request.get('raw_references')
@@ -20897,6 +21209,7 @@ def register_route_backend_chats(bp):
                 retry_thread_attempt=retry_thread_attempt,
                 is_retry=is_retry,
                 user_id=user_id,
+                stored_user_message=user_message_doc,
                 settings=settings,
             )
             user_info_for_assistant = response_message_context.get('user_info')
@@ -20940,6 +21253,7 @@ def register_route_backend_chats(bp):
                             enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                             gpt_client=gpt_client,
                             gpt_model=gpt_model,
+                            gpt_reasoning_model_name=gpt_reasoning_model_name,
                             user_message_id=user_message_id,
                             fallback_user_message=user_message,
                         )
@@ -20955,6 +21269,7 @@ def register_route_backend_chats(bp):
                                 preflight_history_segments,
                                 settings.get('default_system_prompt', '').strip(),
                             ),
+                            model_name=gpt_reasoning_model_name,
                         )
                     except Exception as assessment_error:
                         debug_print(
@@ -21179,15 +21494,17 @@ def register_route_backend_chats(bp):
                                 try:
                                     # The summary reads only earlier user and assistant text, so
                                     # only this request's input reads guard the model call.
-                                    summary_response_search = guard_model_callable(
-                                        gpt_client.chat.completions.create, (), user_id,
-                                    )(
+                                    summary_response_search = create_auxiliary_completion(
+                                        guard_model_callable(
+                                            gpt_client.chat.completions.create, (), user_id,
+                                        ),
                                         model=gpt_model,
+                                        model_name=gpt_reasoning_model_name,
                                         messages=[
                                             {"role": "system", "content": "Summarize recent conversation context for search query rewriting."},
                                             {"role": "user", "content": summary_prompt_search},
                                         ],
-                                        max_tokens=100 # Keep summary short
+                                        output_tokens=100,
                                     )
                                     summary_for_search = summary_response_search.choices[0].message.content.strip()
                                     if summary_for_search:
@@ -22228,6 +22545,23 @@ def register_route_backend_chats(bp):
                     deep_research_enabled=deep_research_enabled,
                     deep_research_planner_client=gpt_client,
                     deep_research_planner_model=gpt_model,
+                    time_zone=get_m365_display_time_zone(),
+                    coverage_client=gpt_client,
+                    coverage_model=gpt_model,
+                    earlier_sources=(
+                        [] if deep_research_enabled else _classic_chat_earlier_web_sources(conversation_id)
+                    ),
+                    read_cited_source=None if deep_research_enabled else _classic_chat_cited_source_reader(
+                        settings=settings, user_id=user_id, user_email=current_user_email,
+                        user_roles=current_user_roles, conversation_id=conversation_id,
+                        time_zone=get_m365_display_time_zone(),
+                    ),
+                    # One wait budget for this turn's searches; each wait is recorded as a thought.
+                    provider_wait=TurnProviderWait(
+                        notice=lambda seconds: thought_tracker.add_thought(
+                            'web_search', provider_wait_notice(SERVICE_WEB_SEARCH, seconds),
+                        ),
+                    ),
                 )
                 deep_research_query_plan = research_search_result.get('query_plan', {})
                 deep_research_web_search_runs = research_search_result.get('web_search_runs', [])
@@ -22242,6 +22576,11 @@ def register_route_backend_chats(bp):
                         )
                     else:
                         thought_tracker.add_thought('web_search', f"Got {len(web_search_citations_list)} web search results")
+                for made in (research_search_result.get('coverage') or {}).get('follow_ups') or ():
+                    if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE:
+                        thought_tracker.add_thought('web_search', f"Read the earlier cited page {made['url'][:80]}")
+                    else:
+                        thought_tracker.add_thought('web_search', f"Searched again for '{made['query'][:50]}'")
 
             if source_review_enabled:
                 source_review_thought_label = 'deep_research' if deep_research_enabled else 'url_access'
@@ -22268,6 +22607,7 @@ def register_route_backend_chats(bp):
                         assigned_knowledge_url_review_urls
                         + assigned_knowledge_deep_research_urls
                     ),
+                    time_zone=get_m365_display_time_zone(),
                 )
                 source_review_message = source_review_result.get('system_message') if isinstance(source_review_result, dict) else None
                 if source_review_message:
@@ -22314,6 +22654,7 @@ def register_route_backend_chats(bp):
                         web_search_runs=deep_research_web_search_runs,
                         web_search_citations=web_search_citations_list,
                         source_review_result=source_review_result,
+                        time_zone=get_m365_display_time_zone(),
                     )
                     deep_research_artifact = _maybe_create_deep_research_ledger_artifact(
                         settings,
@@ -22348,6 +22689,7 @@ def register_route_backend_chats(bp):
                     enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                     gpt_client=gpt_client,
                     gpt_model=gpt_model,
+                    gpt_reasoning_model_name=gpt_reasoning_model_name,
                     user_message_id=user_message_id,
                     fallback_user_message=user_message,
                     include_assistant_citation_context=(
@@ -22447,7 +22789,7 @@ def register_route_backend_chats(bp):
                     chat_tabular_filenames_str = ", ".join(chat_tabular_files)
                     chat_tabular_execution_mode = get_tabular_execution_mode(user_message)
                     log_event(
-                        f"[CHAT_TABULAR_SK] Detected {len(chat_tabular_files)} tabular file(s) uploaded to chat: {chat_tabular_filenames_str}",
+                        "[CHAT_TABULAR_SK] Detected tabular files uploaded to chat", extra={"file_count": len(chat_tabular_files)},
                         level=logging.INFO
                     )
                     plugin_logger = get_plugin_logger()
@@ -22692,7 +23034,7 @@ def register_route_backend_chats(bp):
                         raise
                     except Exception as e:
                         log_event(
-                            f"[FALLBACK_FAILURE] Fallback step {step['name']} failed: {e}",
+                            "[FALLBACK_FAILURE] Fallback step failed",
                             extra={
                                 "step_name": step['name'],
                                 "error": str(e)
@@ -22838,11 +23180,11 @@ def register_route_backend_chats(bp):
                     agent_names = list(all_agents.keys())
                 else:
                     agent_names = [getattr(agent, 'name', 'unnamed') for agent in all_agents]
-                log_event(f"[SK_CHAT] Agent names available: {agent_names}", level=logging.INFO)
+                log_event("[SK_CHAT] Agents available", extra={"agent_count": len(agent_names)}, level=logging.INFO)
             else:
                 log_event(f"[SK_CHAT] No agents loaded - proceeding in model-only mode", level=logging.INFO)
 
-            log_event(f"[SK_CHAT] Semantic Kernel enabled. Per-user mode: {per_user_semantic_kernel}, Multi-agent orchestration: {enable_multi_agent_orchestration}, agents enabled: {user_enable_agents}")
+            log_event("[SK_CHAT] Semantic Kernel enabled", extra={"per_user_semantic_kernel": bool(per_user_semantic_kernel), "enable_multi_agent_orchestration": bool(enable_multi_agent_orchestration), "agents_enabled": bool(user_enable_agents)})
 
             explicit_chart_request = user_requested_chart_visualization(user_message)
 
@@ -22874,7 +23216,7 @@ def register_route_backend_chats(bp):
             if enable_semantic_kernel and user_enable_agents:
                 agent_name_to_select = _get_chat_agent_selection_name(request_agent_info)
                 if agent_name_to_select:
-                    log_event(f"[SK_CHAT] Using agent from request agent_info: {agent_name_to_select}")
+                    log_event("[SK_CHAT] Using agent from request agent_info", extra={"agent_name": agent_name_to_select})
                 else:
                     log_event("[SK_CHAT] No explicit request agent selected; proceeding in model-only mode")
 
@@ -22890,21 +23232,21 @@ def register_route_backend_chats(bp):
                         })
                         if agent_name_to_select and getattr(agent, 'name', None) == agent_name_to_select:
                             selected_agent = agent
-                            log_event(f"[SK_CHAT] selected_agent found by explicit selection: {agent_name_to_select}")
+                            log_event("[SK_CHAT] selected_agent found by explicit selection", extra={"agent_id": getattr(agent, 'id', None)})
                             break
                     if not selected_agent:
                         log_event(
-                            f"[SK_CHAT] Requested chat agent was not found: {agent_name_to_select}",
+                            "[SK_CHAT] Requested chat agent was not found", extra={"agent_name": agent_name_to_select},
                             level=logging.WARNING,
                         )
-                    log_event(f"[SK_CHAT] Agent selection debug info: {agent_debug_info}")
+                    log_event("[SK_CHAT] Agent selection checked", extra={"agent_count": len(agent_debug_info)})
                 elif all_agents:
                     log_event("[SK_CHAT] No chat agent selected for this request; proceeding in model-only mode")
                 else:
                     log_event(f"[SK_CHAT] all_agents is empty or None!", level=logging.WARNING)
                 if selected_agent is None:
                     log_event("[SK_CHAT] No selected chat agent found; model-only path will be used")
-                log_event(f"[SK_CHAT] selected_agent: {str(getattr(selected_agent, 'name', None))}")
+                log_event("[SK_CHAT] selected_agent resolved", extra={"agent_id": getattr(selected_agent, 'id', None), "agent_selected": selected_agent is not None})
                 agent_id = getattr(selected_agent, 'id', None)
                 extra={
                     "conversation_id": conversation_id,
@@ -22937,6 +23279,10 @@ def register_route_backend_chats(bp):
                     conversation_history_for_api,
                     user_message,
                     conversation_id,
+                )
+                conversation_history_for_api = maybe_append_requested_length_system_message(
+                    conversation_history_for_api,
+                    requested_length_read,
                 )
 
                 def build_agent_message_history(context_agent):
@@ -23003,6 +23349,14 @@ def register_route_backend_chats(bp):
                         user_id=user_id, settings=settings, conversation_id=conversation_id,
                         budget=delegation_budget, prevent_replay=True,
                         usage_workspace=conversation_usage_workspace(conversation_item),
+                        # The agent's own document search is run for the turn's request when the
+                        # chat's search gave the agent no documents (from 1.0.160).
+                        knowledge_result_count=len(search_results or []),
+                        turn_request=user_message,
+                        turn_citations=agent_citations_list,
+                        # The files the turn's own steps made or queued before the agent ran,
+                        # kept with a question it asks (from 1.0.194).
+                        turn_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                     )
                     agent_deployment_name = getattr(selected_agent, 'deployment_name', None) or gpt_model
                     thought_tracker.add_thought('agent_tool_call', f"Sending to agent '{getattr(selected_agent, 'display_name', getattr(selected_agent, 'name', 'unknown'))}'")
@@ -23092,13 +23446,6 @@ def register_route_backend_chats(bp):
                             }
                         )
 
-                        # debug_print(f"[Enhanced Agent Citations] Agent used: {agent_used}")
-                        # debug_print(f"[Enhanced Agent Citations] Extracted {len(detailed_citations)} detailed plugin invocations")
-                        # for citation in detailed_citations:
-                        #     debug_print(f"[Enhanced Agent Citations] - Plugin: {citation['plugin_name']}, Function: {citation['function_name']}")
-                        #     debug_print(f"  Parameters: {citation['function_arguments']}")
-                        #     debug_print(f"  Result: {citation['function_result']}")
-                        #     debug_print(f"  Duration: {citation['duration_ms']}ms, Success: {citation['success']}")
 
                         # Store detailed citations globally to be accessed by the calling function
                         agent_citations_list.extend(detailed_citations)
@@ -23204,7 +23551,7 @@ def register_route_backend_chats(bp):
                                 )
 
                             log_event(
-                                f"[FOUNDRY_AGENT] Invocation complete for {agent_used}",
+                                "[FOUNDRY_AGENT] Invocation complete",
                                 extra={
                                     'conversation_id': conversation_id,
                                     'user_id': user_id,
@@ -23219,8 +23566,8 @@ def register_route_backend_chats(bp):
                         def foundry_agent_error(e):
                             plugin_logger.deregister_callbacks(callback_key)
                             log_event(
-                                f"Error during {selected_agent_type} agent invocation: {str(e)}",
-                                extra={
+                                "Error during agent invocation",
+                                extra={"error": str(e),
                                     'conversation_id': conversation_id,
                                     'user_id': user_id,
                                     'agent_id': getattr(selected_agent, 'id', None),
@@ -23372,6 +23719,10 @@ def register_route_backend_chats(bp):
                 user_message,
                 conversation_id,
             )
+            conversation_history_for_api = maybe_append_requested_length_system_message(
+                conversation_history_for_api,
+                requested_length_read,
+            )
 
             thought_tracker.add_thought('generation', f"Sending to '{gpt_model}'")
             def invoke_gpt_fallback():
@@ -23451,38 +23802,54 @@ def register_route_backend_chats(bp):
                 )
 
                 api_params['reasoning_effort'] = reasoning_effort
-                try:
-                    api_params['messages'] = _fit_direct_chat_persona_context(
-                        api_params['messages'],
-                        client=gpt_client,
-                        model_name=gpt_model,
-                        provider=gpt_provider,
-                        output_tokens=(
-                            api_params.get('max_completion_tokens')
-                            or api_params.get('max_tokens')
-                        ),
-                    )
-                    response, reasoning_resolution = _create_chat_completion_with_reasoning(
-                        gpt_client.chat.completions.create, api_params, gpt_reasoning_model_name,
-                    )
-                except Exception as vision_call_error:
-                    if not current_turn_images_attached:
-                        raise
-                    log_event(
-                        '[CHAT_API] Current-turn vision payload failed; retrying the model call without images.',
-                        extra={
-                            'conversation_id': conversation_id,
-                            'user_id': user_id,
-                            'model': gpt_model,
-                            'error_type': type(vision_call_error).__name__,
-                        },
-                        level=logging.WARNING,
-                        debug_only=True,
-                    )
-                    api_params['messages'] = fitted_text_messages
-                    response, reasoning_resolution = _create_chat_completion_with_reasoning(
-                        gpt_client.chat.completions.create, api_params, gpt_reasoning_model_name,
-                    )
+
+                def create_answer():
+                    try:
+                        api_params['messages'] = _fit_direct_chat_persona_context(
+                            api_params['messages'],
+                            client=gpt_client,
+                            model_name=gpt_model,
+                            provider=gpt_provider,
+                            output_tokens=(
+                                api_params.get('max_completion_tokens')
+                                or api_params.get('max_tokens')
+                            ),
+                        )
+                        return _create_chat_completion_with_reasoning(
+                            gpt_client.chat.completions.create, api_params, gpt_reasoning_model_name,
+                        )
+                    except Exception as vision_call_error:
+                        # A provider that said to come back later did not judge the images.
+                        if not current_turn_images_attached or provider_wait_failure(vision_call_error):
+                            raise
+                        log_event(
+                            '[CHAT_API] Current-turn vision payload failed; retrying the model call without images.',
+                            extra={
+                                'conversation_id': conversation_id,
+                                'user_id': user_id,
+                                'model': gpt_model,
+                                'error_type': type(vision_call_error).__name__,
+                            },
+                            level=logging.WARNING,
+                            debug_only=True,
+                        )
+                        api_params['messages'] = fitted_text_messages
+                        return _create_chat_completion_with_reasoning(
+                            gpt_client.chat.completions.create, api_params, gpt_reasoning_model_name,
+                        )
+
+                # The same wait every model call makes (from 1.0.162; the streamed answer
+                # from 1.0.98): a limit or an outage waits what the provider asked, or a
+                # minute for a limit, and the call is made again while the waits fit in the
+                # budget. Before, this answer was made once and a limit ended it with
+                # "I encountered an error".
+                response, reasoning_resolution = call_model_after_provider_wait(
+                    create_answer, stage='chat_answer',
+                    extra={'conversation_id': conversation_id, 'model': gpt_model},
+                    notice=lambda seconds: thought_tracker.add_thought(
+                        'generation', provider_wait_notice(SERVICE_MODEL, seconds),
+                    ),
+                )
 
                 msg = response.choices[0].message.content
                 notice = None
@@ -23524,8 +23891,15 @@ def register_route_backend_chats(bp):
                     raise e
                 if "context length" in str(e).lower():
                     return ("Sorry, the conversation history is too long even after summarization. Please start a new conversation or try a shorter message.", gpt_model, None, None, None)
-                else:
-                    return ("Sorry, I encountered an error generating the response. Please try again.", gpt_model, None, None, None)
+                # A provider condition that outlasted the wait is stated by its typed cause
+                # (from 1.0.162): a limit in the administrator's own words, any other in
+                # this application's sentence for it.
+                provider_failure = provider_wait_failure(e)
+                if is_rate_limit_condition(provider_failure):
+                    return (get_rate_limit_message(), gpt_model, None, None, None)
+                if provider_failure is not None:
+                    return (provider_cause(SERVICE_MODEL, provider_failure)['message'], gpt_model, None, None, None)
+                return ("Sorry, I encountered an error generating the response. Please try again.", gpt_model, None, None, None)
             fallback_steps.append({
                 'name': 'gpt',
                 'func': invoke_gpt_fallback,
@@ -23601,7 +23975,7 @@ def register_route_backend_chats(bp):
                             }
                 except Exception as e:
                     log_event(
-                        f"[TOKENS] Error logging service token usage for user '{get_current_user_id()}': {e}",
+                        "[TOKENS] Error logging service token usage", extra={"error": str(e)},
                         level=logging.ERROR,
                         exceptionTraceback=True
                     )
@@ -23695,6 +24069,11 @@ def register_route_backend_chats(bp):
                 created_timestamp=assistant_timestamp,
                 user_info=user_info_for_assistant,
             )
+            ai_message, requested_length_record, requested_length_usage = fit_chat_reply_to_requested_length(
+                ai_message, requested_length_read, user_message, gpt_client, gpt_model,
+            )
+            if requested_length_usage:
+                token_usage_data = _merge_chat_token_usage(token_usage_data, requested_length_usage)
             generated_file_output = None
             if not xsd_generation_contract:
                 generated_file_output = maybe_create_generated_file_output(
@@ -23739,7 +24118,13 @@ def register_route_backend_chats(bp):
             if tabular_background_handoff_content:
                 ai_message = tabular_background_handoff_content
             else:
-                ai_message = append_request_intent_withheld_notice(ai_message, user_message, conversation_id)
+                ai_message = append_request_intent_withheld_notice(
+                    ai_message, user_message, conversation_id,
+                    generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
+                )
+            # A web search that gave up is stated by its typed cause, written by the server
+            # (from 1.0.162): the person is told why whatever the reply model wrote.
+            ai_message = note_web_search_unavailable(ai_message, deep_research_web_search_runs)
             generated_analysis_metadata = _build_generated_analysis_metadata(
                 generated_analysis_artifacts=generated_analysis_artifacts_list,
                 generated_tabular_outputs=generated_tabular_outputs_list,
@@ -23821,6 +24206,7 @@ def register_route_backend_chats(bp):
                         'active_thread': True,
                         'thread_attempt': assistant_thread_attempt
                     },
+                    **({'requested_length': requested_length_record} if requested_length_record else {}),
                     'token_usage': token_usage_data  # Store token usage information
                 } # Used by SK and reasoning effort
             })
@@ -24190,7 +24576,10 @@ def register_route_backend_chats(bp):
             except ActionRecoveryRequired as error:
                 # Nothing was saved, so Continue sends this question under the same submission.
                 _release_chat_destination_lease(destination_lease, finalized_conversation_id)
-                return Response(f"data: {json.dumps(error.event)}\n\n", mimetype="text/event-stream")
+                return Response("".join(_person_wait_frames(
+                    error.event, user_id=user_id, conversation_id=finalized_conversation_id,
+                    user_message_id=None,
+                )), mimetype="text/event-stream")
             except ActionRecoveryError:
                 _release_chat_destination_lease(destination_lease, finalized_conversation_id)
                 payload = {'error': 'Action recovery changed or expired. Recheck the selected agent.', 'done': True}
@@ -24430,6 +24819,7 @@ def register_route_backend_chats(bp):
 
         def generate(publish_background_event=None):
             nonlocal stream_conversation_reference_resolution
+            requested_length_read = RequestedLengthRead()
 
             try:
                 # Import debug_print for use in generator
@@ -25114,6 +25504,9 @@ def register_route_backend_chats(bp):
                     user_message, conversation_id, user_id, settings,
                     gpt_client=gpt_client, gpt_model=gpt_model, request_data=data,
                 )
+                requested_length_read = start_chat_turn_requested_length_read(
+                    user_message, gpt_client=gpt_client, gpt_model=gpt_model,
+                )
 
                 # Load or create conversation (simplified)
                 if is_new_stream_conversation:
@@ -25736,6 +26129,7 @@ def register_route_backend_chats(bp):
                     retry_thread_attempt=effective_retry_thread_attempt,
                     is_retry=is_retry,
                     user_id=user_id,
+                    stored_user_message=user_message_doc,
                     assistant_message_id=attempt_record.get('assistant_message_id') if attempt_record else None,
                     settings=settings,
                 )
@@ -25849,6 +26243,7 @@ def register_route_backend_chats(bp):
                                 enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                                 gpt_client=gpt_client,
                                 gpt_model=gpt_model,
+                                gpt_reasoning_model_name=gpt_reasoning_model_name,
                                 user_message_id=user_message_id,
                                 fallback_user_message=user_message,
                             )
@@ -25864,6 +26259,7 @@ def register_route_backend_chats(bp):
                                     preflight_history_segments,
                                     settings.get('default_system_prompt', '').strip(),
                                 ),
+                                model_name=gpt_reasoning_model_name,
                             )
                         except Exception as assessment_error:
                             debug_print(
@@ -26838,6 +27234,27 @@ def register_route_backend_chats(bp):
                         deep_research_enabled=deep_research_enabled,
                         deep_research_planner_client=gpt_client,
                         deep_research_planner_model=gpt_model,
+                        time_zone=get_m365_display_time_zone(),
+                        coverage_client=gpt_client,
+                        coverage_model=gpt_model,
+                        earlier_sources=(
+                            [] if deep_research_enabled else _classic_chat_earlier_web_sources(conversation_id)
+                        ),
+                        read_cited_source=None if deep_research_enabled else _classic_chat_cited_source_reader(
+                            settings=settings, user_id=user_id, user_email=current_user_email,
+                            user_roles=current_user_roles, conversation_id=conversation_id,
+                            time_zone=get_m365_display_time_zone(),
+                        ),
+                        # One wait budget for this turn's searches. The page is told before
+                        # each wait, and a cancel ends the wait: the cancel check that
+                        # follows the augmentation then ends the turn.
+                        provider_wait=TurnProviderWait(
+                            notice=lambda seconds: record_and_publish_streaming_thought({
+                                'step_type': 'web_search',
+                                'content': provider_wait_notice(SERVICE_WEB_SEARCH, seconds),
+                            }),
+                            cancel_requested=stream_cancel_requested,
+                        ),
                     )
                     deep_research_query_plan = research_search_result.get('query_plan', {})
                     deep_research_web_search_runs = research_search_result.get('web_search_runs', [])
@@ -26855,6 +27272,11 @@ def register_route_backend_chats(bp):
                             )
                         else:
                             yield emit_thought('web_search', f"Got {len(web_search_citations_list)} web search results")
+                    for made in (research_search_result.get('coverage') or {}).get('follow_ups') or ():
+                        if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE:
+                            yield emit_thought('web_search', f"Read the earlier cited page {made['url'][:80]}")
+                        else:
+                            yield emit_thought('web_search', f"Searched again for '{made['query'][:50]}'")
 
                 if source_review_enabled:
                     debug_print(
@@ -26884,6 +27306,7 @@ def register_route_backend_chats(bp):
                             assigned_knowledge_url_review_urls
                             + assigned_knowledge_deep_research_urls
                         ),
+                        time_zone=get_m365_display_time_zone(),
                     )
                     source_review_message = source_review_result.get('system_message') if isinstance(source_review_result, dict) else None
                     if source_review_message:
@@ -26930,6 +27353,7 @@ def register_route_backend_chats(bp):
                             web_search_runs=deep_research_web_search_runs,
                             web_search_citations=web_search_citations_list,
                             source_review_result=source_review_result,
+                            time_zone=get_m365_display_time_zone(),
                         )
                         deep_research_artifact = _maybe_create_deep_research_ledger_artifact(
                             settings,
@@ -27000,6 +27424,7 @@ def register_route_backend_chats(bp):
                         enable_summarize_older_messages=enable_summarize_content_history_beyond_conversation_history_limit,
                         gpt_client=gpt_client,
                         gpt_model=gpt_model,
+                        gpt_reasoning_model_name=gpt_reasoning_model_name,
                         user_message_id=user_message_id,
                         fallback_user_message=user_message,
                         include_assistant_citation_context=(
@@ -27048,7 +27473,7 @@ def register_route_backend_chats(bp):
                         chat_tabular_filenames_str = ", ".join(chat_tabular_files)
                         chat_tabular_execution_mode = get_tabular_execution_mode(user_message)
                         log_event(
-                            f"[CHAT_TABULAR_SK] Streaming: Detected {len(chat_tabular_files)} tabular file(s) uploaded to chat: {chat_tabular_filenames_str}",
+                            "[CHAT_TABULAR_SK] Streaming: Detected tabular files uploaded to chat", extra={"file_count": len(chat_tabular_files)},
                             level=logging.INFO
                         )
                         plugin_logger = get_plugin_logger()
@@ -27394,6 +27819,10 @@ def register_route_backend_chats(bp):
                     user_message,
                     conversation_id,
                 )
+                conversation_history_for_api = maybe_append_requested_length_system_message(
+                    conversation_history_for_api,
+                    requested_length_read,
+                )
                 conversation_history_for_api, _ = _prepare_conversation_context_for_invocation(
                     conversation_history_for_api,
                     agent_citations_list,
@@ -27664,6 +28093,24 @@ def register_route_backend_chats(bp):
                             cancel_requested=stream_cancel_requested, budget=delegation_budget,
                             prevent_replay=True,
                             usage_workspace=conversation_usage_workspace(conversation_item),
+                            # The web results this turn gave the agent, when the person turned
+                            # web search on, the file its reply owes, and the document results
+                            # the chat's search gave it, from the person's selection or the
+                            # agent's assigned knowledge; zero when no search ran (from 1.0.90).
+                            web_result_count=(
+                                len(web_search_citations_list or []) if web_search_enabled else None
+                            ),
+                            owed_file_format=requested_streamed_file_format or None,
+                            knowledge_result_count=len(search_results or []),
+                            # The turn's request, for the agent's own document search when the
+                            # chat's search gave it no documents, and what the turn gathered
+                            # before the agent ran, kept with a question it asks (from 1.0.160).
+                            turn_request=user_message,
+                            turn_citations=agent_citations_list,
+                            # The files the turn's own steps made or queued before the agent
+                            # ran, kept with a question it asks (from 1.0.194; in run 23 a CSV
+                            # export queued before a question was lost to the reply after it).
+                            turn_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                         )
                         # Stream from agent using invoke_stream
                         yield emit_thought('agent_tool_call', f"Sending to agent '{agent_display_name_used or agent_name_used}'")
@@ -27832,7 +28279,12 @@ def register_route_backend_chats(bp):
                                     raise
                         except (ActionCredentialsRequired, UserInputRequired) as error:
                             plugin_logger_cb.deregister_callbacks(callback_key)
-                            yield f"data: {json.dumps(error.event)}\n\n"
+                            # The turn stops for the person: the stream ends on the waiting
+                            # frame, and its file pre-steps stay with the question (from 1.0.194).
+                            yield from _person_wait_frames(
+                                error.event, user_id=user_id, conversation_id=conversation_id,
+                                user_message_id=user_message_id, conversation_item=conversation_item,
+                            )
                             return
                         except (M365ApprovalRequired, M365SignInRequired):
                             plugin_logger_cb.deregister_callbacks(callback_key)
@@ -27881,13 +28333,18 @@ def register_route_backend_chats(bp):
                             # An agent that ends without writing anything is not saved as an empty,
                             # completed answer (from 0.261.549; one did in a test run, after a
                             # successful tool call). The reply says so. The agent is not invoked
-                            # again here: that would run its tools a second time.
+                            # again here: that would run its tools a second time. The record says
+                            # how the model's last response ended (from 1.0.160).
                             log_event(
                                 "[STREAMING] Agent stream returned no assistant content.",
                                 extra={
                                     "conversation_id": conversation_id,
                                     "agent_name": agent_name_used,
                                     "retried": agent_retry_plan is not None,
+                                    **reply_end_facts(
+                                        usage=getattr(selected_agent, 'last_usage', None) or {},
+                                        reason=getattr(selected_agent, 'last_finish_reason', None),
+                                    ),
                                 },
                                 level=logging.WARNING,
                             )
@@ -28102,38 +28559,62 @@ def register_route_backend_chats(bp):
 
                         final_model_used = gpt_model
 
-                        try:
-                            stream_params['messages'] = _fit_direct_chat_persona_context(
-                                stream_params['messages'],
-                                client=gpt_client,
-                                model_name=gpt_model,
-                                provider=gpt_provider,
-                                output_tokens=(
-                                    stream_params.get('max_completion_tokens')
-                                    or stream_params.get('max_tokens')
-                                ),
-                            )
-                            stream, reasoning_resolution = _create_chat_completion_with_reasoning(
-                                gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
-                            )
-                        except Exception as vision_stream_error:
-                            if not current_turn_images_attached:
-                                raise
-                            log_event(
-                                '[CHAT_API] Current-turn vision payload failed; retrying the streaming model call without images.',
-                                extra={
-                                    'conversation_id': conversation_id,
-                                    'user_id': user_id,
-                                    'model': gpt_model,
-                                    'error_type': type(vision_stream_error).__name__,
-                                },
-                                level=logging.WARNING,
-                                debug_only=True,
-                            )
-                            stream_params['messages'] = fitted_text_messages
-                            stream, reasoning_resolution = _create_chat_completion_with_reasoning(
-                                gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
-                            )
+                        def create_answer_stream():
+                            try:
+                                stream_params['messages'] = _fit_direct_chat_persona_context(
+                                    stream_params['messages'],
+                                    client=gpt_client,
+                                    model_name=gpt_model,
+                                    provider=gpt_provider,
+                                    output_tokens=(
+                                        stream_params.get('max_completion_tokens')
+                                        or stream_params.get('max_tokens')
+                                    ),
+                                )
+                                return _create_chat_completion_with_reasoning(
+                                    gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
+                                )
+                            except Exception as vision_stream_error:
+                                # A provider that said to come back later did not judge the images.
+                                if not current_turn_images_attached or provider_wait_failure(vision_stream_error):
+                                    raise
+                                log_event(
+                                    '[CHAT_API] Current-turn vision payload failed; retrying the streaming model call without images.',
+                                    extra={
+                                        'conversation_id': conversation_id,
+                                        'user_id': user_id,
+                                        'model': gpt_model,
+                                        'error_type': type(vision_stream_error).__name__,
+                                    },
+                                    level=logging.WARNING,
+                                    debug_only=True,
+                                )
+                                stream_params['messages'] = fitted_text_messages
+                                return _create_chat_completion_with_reasoning(
+                                    gpt_client.chat.completions.create, stream_params, gpt_reasoning_model_name,
+                                )
+
+                        # A request the provider said to make again later (a limit or an
+                        # outage) waits what the provider asked or a minute for a limit, and
+                        # is made again while the waits fit in the budget every model call
+                        # shares (from 1.0.128; once from 1.0.98), as orchestration's model
+                        # calls are. Before, a limit that outlasted the SDK's own short retry
+                        # ended the reply with no answer (run 19: WEB-01). The page is told it
+                        # is waiting, and the stream's keep-alive holds the connection.
+                        answer_call = yield from call_after_provider_wait_with_notice(
+                            create_answer_stream,
+                            notice=lambda seconds: emit_thought(
+                                'generation',
+                                f"The model service asked to wait; trying again in {seconds} seconds.",
+                            ),
+                            cancel_requested=stream_cancel_requested,
+                            stage='chat_answer',
+                            extra={'conversation_id': conversation_id, 'model': gpt_model},
+                        )
+                        if answer_call is PROVIDER_WAIT_CANCELLED:
+                            yield finalize_cancelled_stream_response()
+                            return
+                        stream, reasoning_resolution = answer_call
                         reasoning_metadata = _build_chat_reasoning_metadata(
                             reasoning_resolution, reasoning_effort, gpt_reasoning_model_name,
                         )
@@ -28276,6 +28757,33 @@ def register_route_backend_chats(bp):
                             },
                         )
 
+                    # A reply outside the requested length is revised once (from 1.0.135). The page
+                    # is given the revised text in place of the streamed one, and the saved message,
+                    # the cited-source subsets and the final event are all built from it below.
+                    requested_length_pending = (
+                        requested_length_read.result() if requested_length_read else None
+                    )
+                    requested_length_record = None
+                    if requested_length_pending:
+                        streamed_content_before_fit = accumulated_content
+                        accumulated_content, requested_length_record, requested_length_usage = (
+                            fit_chat_reply_to_requested_length(
+                                accumulated_content, requested_length_read, user_message, gpt_client, gpt_model,
+                            )
+                        )
+                        if requested_length_usage:
+                            token_usage_data = _merge_chat_token_usage(token_usage_data, requested_length_usage)
+                        if requested_length_record and requested_length_record.get('revised'):
+                            yield emit_thought(
+                                'generation',
+                                "Revised the reply to the requested length "
+                                f"({requested_length_record['original_count']:,} to "
+                                f"{requested_length_record['final_count']:,} {requested_length_record['unit']}; "
+                                f"asked for {requested_length_record['value']:,})",
+                            )
+                        if accumulated_content != streamed_content_before_fit and not suppress_streamed_file_payload:
+                            yield f"data: {json.dumps({'replace_content': True, 'full_content': accumulated_content})}\n\n"
+
                     # Stream complete - save message and send final metadata
                     accumulated_content_before_chart_append = accumulated_content
                     accumulated_content = _append_inline_chart_blocks_to_message(accumulated_content, agent_citations_list)
@@ -28414,7 +28922,22 @@ def register_route_backend_chats(bp):
                     else:
                         accumulated_content = append_request_intent_withheld_notice(
                             accumulated_content, user_message, conversation_id,
+                            generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,
                         )
+                    # A web search that gave up is stated by its typed cause, written by the
+                    # server (from 1.0.162): the person is told why whatever the model wrote.
+                    accumulated_content = note_web_search_unavailable(
+                        accumulated_content, deep_research_web_search_runs,
+                    )
+                    # A reply that owed a file the server did not make says so (from 1.0.90).
+                    # A schema-bound XML reply reports its own failure above.
+                    owed_file_outcome = resolve_owed_file_outcome(
+                        '' if xsd_generation_contract else requested_streamed_file_format,
+                        generated_analysis_artifacts_list + generated_tabular_outputs_list,
+                        user_message,
+                        conversation_id,
+                    )
+                    accumulated_content = note_owed_file_not_made(accumulated_content, owed_file_outcome)
                     if mixed_source_manifest:
                         fresh_finalization_manifest = resolve_authorized_source_manifest(
                             [source.get('document_id') for source in mixed_source_manifest],
@@ -28483,6 +29006,11 @@ def register_route_backend_chats(bp):
                             'source_review': compact_source_review_result_for_metadata(source_review_result),
                             'deep_research': deep_research_result,
                             **generated_analysis_metadata,
+                            **(
+                                {'generated_file_outcome': owed_file_outcome}
+                                if owed_file_outcome.get('owed_file_format') else {}
+                            ),
+                            **({'requested_length': requested_length_record} if requested_length_record else {}),
                             'thread_info': {
                                 'thread_id': user_thread_id,
                                 'previous_thread_id': user_previous_thread_id,
@@ -28655,7 +29183,7 @@ def register_route_backend_chats(bp):
                                 partition_key=conversation_id,
                             )
                         except Exception:
-                            pass
+                            pass  # Best-effort cleanup; the publication rollback below still runs.
                         _rollback_mixed_source_chat_publication(
                             user_id,
                             conversation_id,
@@ -28683,7 +29211,7 @@ def register_route_backend_chats(bp):
                                 partition_key=conversation_id,
                             )
                         except Exception:
-                            pass
+                            pass  # Best-effort cleanup; the publication rollback below still runs.
                         _rollback_mixed_source_chat_publication(
                             user_id,
                             conversation_id,
@@ -28707,6 +29235,27 @@ def register_route_backend_chats(bp):
                     )
                     return
                 except Exception as e:
+                    withheld_question = find_agent_interaction(e, QuestionWithheld)
+                    if withheld_question is not None:
+                        # The agent's question did not pass the reply's content check, again
+                        # after it was told (from 1.0.195). The turn ends as a removed reply
+                        # does: its withheld notice is saved and sent in place of any text.
+                        withheld_reply = retract_message_content({
+                            'id': assistant_message_id, 'conversation_id': conversation_id,
+                            'timestamp': datetime.utcnow().isoformat(),
+                            'agent_name': agent_name_used if use_agent_streaming else None,
+                            'agent_display_name': agent_display_name_used if use_agent_streaming else None,
+                            'metadata': {'thread_info': {
+                                'thread_id': user_thread_id, 'previous_thread_id': user_previous_thread_id,
+                                'active_thread': True, 'thread_attempt': assistant_thread_attempt,
+                            }},
+                        }, withheld_question.decision.result)
+                        remember_checked_reply(withheld_reply)
+                        _persist_screened_assistant(
+                            withheld_reply, user_id, settings=settings, attempt_store=attempt_store,
+                        )
+                        yield f"data: {json.dumps(public_chat_payload(blocked_chat_payload(withheld_question.decision.result, conversation_id=conversation_id, message_id=assistant_message_id)))}\n\n"
+                        return
                     error_msg = str(e)
                     debug_print(f"Error during streaming: {error_msg}")
 
@@ -28714,8 +29263,14 @@ def register_route_backend_chats(bp):
                     # reaches here, so tell the user that plainly rather than
                     # letting it look like an unexplained stream failure.
                     stream_rate_limited = is_rate_limit_error(error_msg, e)
+                    # An outage of the model provider that outlasted the wait is stated by
+                    # its typed cause too (from 1.0.162); any other failure keeps the
+                    # generic message.
+                    stream_model_outage = None if stream_rate_limited else provider_wait_failure(e)
                     stream_failure_message = (
                         get_rate_limit_message() if stream_rate_limited
+                        else provider_cause(SERVICE_MODEL, stream_model_outage)['message']
+                        if stream_model_outage is not None
                         else CLIENT_SAFE_STREAM_ERROR_MESSAGE
                     )
                     safe_partial_content = (
@@ -28873,7 +29428,12 @@ def register_route_backend_chats(bp):
                     )
 
             except ActionRecoveryRequired as error:
-                yield f"data: {json.dumps(error.event)}\n\n"
+                yield from _person_wait_frames(
+                    error.event, user_id=user_id,
+                    conversation_id=locals().get('conversation_id') or finalized_conversation_id,
+                    user_message_id=locals().get('user_message_id') or (attempt_record or {}).get('user_message_id'),
+                    conversation_item=locals().get('conversation_item'),
+                )
             except ActionLoadRequired:
                 yield f"data: {json.dumps({'error': 'An assigned action became unavailable. No request was automatically replayed.', 'done': True})}\n\n"
             except ActionRecoveryError:
@@ -29053,7 +29613,16 @@ def register_route_backend_chats(bp):
                         'submission_id': submission_id, 'user_message_id': record.get('user_message_id'),
                         'attempt_state': record['state'],
                     })
-                    if record['state'] in ChatAttemptStore.TERMINAL:
+                    waiting = ChatAttemptStore.waiting_of(record)
+                    if waiting:
+                        # A turn that stopped for the person is waiting on them, never an
+                        # error (from 1.0.194; run 23 read `error` while a question was open).
+                        stream_status.update({
+                            'active': False, 'pending': False, 'reattachable': False,
+                            'status': STREAM_STATUS_WAITING_ON_PERSON, 'waiting': waiting,
+                        })
+                    elif record['state'] in ChatAttemptStore.TERMINAL:
+                        stream_status.pop('waiting', None)
                         stream_status.update({
                             'active': False, 'pending': False, 'reattachable': False,
                             'status': 'completed' if record['state'] == 'completed'
@@ -30285,7 +30854,7 @@ def register_route_backend_chats(bp):
                         message_doc, 'assistant', result['prompt'], submission_id=submission_id
                     )
                 except ImageRevisionError:
-                    pass
+                    pass  # A revision without a stored prompt adds no chat turns.
 
             try:
                 message_doc = persist_chat_reply(cosmos_messages_container, message_doc)
@@ -30672,7 +31241,7 @@ def _parse_json_object_from_text(text):
         parsed = json.loads(value)
         return parsed if isinstance(parsed, dict) else None
     except Exception:
-        pass
+        pass  # Not plain JSON; look for an embedded JSON object below.
 
     start_index = value.find('{')
     end_index = value.rfind('}')
@@ -30979,7 +31548,43 @@ def build_history_only_assessment_messages(history_segments, default_system_prom
     return assessment_messages
 
 
-def assess_history_only_answerability(gpt_client, gpt_model, conversation_history_for_api):
+# Hidden reasoning is spent from max_completion_tokens before any visible text, so a
+# reasoning model gets this much room on top of the short output an auxiliary call needs.
+AUXILIARY_REASONING_TOKEN_ALLOWANCE = 2048
+
+
+def create_auxiliary_completion(
+    create_callable,
+    *,
+    model,
+    model_name,
+    messages,
+    output_tokens,
+    temperature=None,
+):
+    """Make one short model call beside the answer, such as a summary or a check.
+
+    ``model`` is the deployment sent to the endpoint; ``model_name`` is the canonical
+    model name the capability lookup reads. A reasoning model rejects ``max_tokens`` and
+    any non-default ``temperature``, so it gets ``max_completion_tokens`` with room for
+    hidden reasoning and the lowest reasoning effort its policy accepts. Other models get
+    ``max_tokens`` and the requested temperature.
+    """
+    params = {'model': model, 'messages': messages}
+    if not is_reasoning_model(model_name):
+        params['max_tokens'] = output_tokens
+        if temperature is not None:
+            params['temperature'] = temperature
+        return create_callable(**params)
+    params['max_completion_tokens'] = output_tokens + AUXILIARY_REASONING_TOKEN_ALLOWANCE
+    effort = lowest_reasoning_effort(model_name)
+    if effort is not None:
+        params['reasoning_effort'] = effort
+    response, _resolution = create_completion_with_reasoning(create_callable, params, model_name)
+    return response
+
+
+def assess_history_only_answerability(gpt_client, gpt_model, conversation_history_for_api, *, model_name):
     """Return whether the current question can be answered from existing conversation grounding alone."""
     assessment_prompt = (
         "You are evaluating whether the latest user question can be answered using only the "
@@ -31007,12 +31612,12 @@ def assess_history_only_answerability(gpt_client, gpt_model, conversation_histor
         timeout_seconds=AUXILIARY_MODEL_CALL_TIMEOUT_SECONDS,
         max_retries=0,
     )
-    assessment_response = guard_model_callable(
-        bounded_create, conversation_history_for_api,
-    )(
+    assessment_response = create_auxiliary_completion(
+        guard_model_callable(bounded_create, conversation_history_for_api),
         model=gpt_model,
+        model_name=model_name,
         messages=assessment_messages,
-        max_tokens=180,
+        output_tokens=180,
         temperature=0,
     )
     response_text = str(assessment_response.choices[0].message.content or '').strip()
@@ -31230,7 +31835,7 @@ def _refresh_workspace_linked_history_message(message):
                         "file_content": text,
                     }
             except Exception:
-                pass
+                pass  # Keep the stored file content when the refreshed text cannot be read.
     return refreshed
 
 
@@ -31289,8 +31894,14 @@ def build_conversation_history_segments(
     user_message_id=None,
     fallback_user_message="",
     include_assistant_citation_context=True,
+    gpt_reasoning_model_name=None,
 ):
-    """Build shared conversation history segments for chat completions."""
+    """Build shared conversation history segments for chat completions.
+
+    ``gpt_reasoning_model_name`` is the canonical model name for the older-history
+    summary's capability lookup; without one, the deployment name stands for it, as it
+    does when the chat route resolves a model record without ``modelName``.
+    """
     target = next((message for message in all_messages if message.get('id') == user_message_id), None)
     retry_history = bool(target and any((target.get('metadata') or {}).get(key) for key in ('response_attempt', 'retried', 'edited')))
     if retry_history:
@@ -31389,31 +32000,14 @@ def build_conversation_history_segments(
                     {"role": "system", "content": "Summarize older conversation context for future chat turns."},
                     {"role": "user", "content": summary_prompt_older},
                 ]
-                model_lower = str(gpt_model or "").strip().lower()
-                is_reasoning_summary_model = any(
-                    model_lower.startswith(prefix) or f"-{prefix}" in model_lower
-                    for prefix in ("gpt-5", "o1", "o3", "o4")
+                summary_response_older = create_auxiliary_completion(
+                    summary_callable,
+                    model=gpt_model,
+                    model_name=gpt_reasoning_model_name or gpt_model,
+                    messages=summary_messages,
+                    output_tokens=150,
+                    temperature=0.3,
                 )
-                if is_reasoning_summary_model:
-                    summary_response_older = summary_callable(
-                        model=gpt_model,
-                        messages=summary_messages,
-                        max_completion_tokens=400,
-                    )
-                else:
-                    try:
-                        summary_response_older = summary_callable(
-                            model=gpt_model,
-                            messages=summary_messages,
-                            max_tokens=150,
-                            temperature=0.3,
-                        )
-                    except Exception:
-                        summary_response_older = summary_callable(
-                            model=gpt_model,
-                            messages=summary_messages,
-                            max_completion_tokens=400,
-                        )
                 summary_of_older = summary_response_older.choices[0].message.content.strip()
                 summary_usage = _history_summary_usage(summary_response_older, gpt_model)
                 debug_print(f"Generated summary: {summary_of_older}")
@@ -31798,6 +32392,68 @@ def _extract_token_usage_from_metadata(metadata: Dict[str, Any]) -> Dict[str, in
     }
 
 
+def _classic_chat_earlier_web_sources(conversation_id):
+    """The web sources the conversation's earlier replies cited, as typed items with ids.
+
+    Read before this turn's search so the coverage check can tell when the user means a source
+    an earlier reply used (from 1.0.131, see functions_web_search_coverage).
+    """
+    query = (
+        'SELECT c.web_search_citations, c.metadata.thread_info.active_thread AS active_thread FROM c '
+        'WHERE c.conversation_id = @conversation_id AND c.role = @role '
+        f'AND {NOT_SOFT_DELETED_COSMOS_FILTER} '
+        'ORDER BY c.timestamp ASC'
+    )
+    try:
+        replies = list(cosmos_messages_container.query_items(
+            query=query,
+            parameters=[
+                {'name': '@conversation_id', 'value': conversation_id},
+                {'name': '@role', 'value': 'assistant'},
+            ],
+            partition_key=conversation_id,
+        ))
+    except Exception as error:
+        log_event(
+            "[WEB_SEARCH] The earlier replies' cited web sources could not be read.",
+            extra={"conversation_id": conversation_id, "error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        return []
+    return earlier_cited_web_sources(replies)
+
+
+def _classic_chat_cited_source_reader(*, settings, user_id, user_email, user_roles, conversation_id, time_zone):
+    """A reader for one earlier cited page through URL Access, or None when URL Access is closed.
+
+    The page is read by ``perform_source_review`` in URL Access mode: the same admin enablement,
+    role, domain and page policy as a URL the user pastes.
+    """
+    if not is_url_access_enabled_for_user(settings, user_roles=user_roles):
+        return None
+
+    def read(url):
+        result = perform_source_review(
+            settings=settings,
+            user_id=user_id,
+            user_email=user_email,
+            user_roles=user_roles,
+            user_message=url,
+            web_search_citations=[],
+            conversation_id=conversation_id,
+            url_access_only=True,
+            url_access_context=URL_ACCESS_CONTEXT_CHAT,
+            include_direct_user_urls=False,
+            additional_seed_urls=[url],
+            time_zone=time_zone,
+        )
+        if not isinstance(result, dict):
+            return {}
+        return {'message': result.get('system_message'), 'citations': result.get('citations') or []}
+
+    return read
+
+
 def build_web_search_query_text(user_message):
     """Return the only chat content allowed to leave the app for external web search."""
     return str(user_message or "").strip()
@@ -31826,8 +32482,30 @@ def perform_research_web_searches(
     invocation_capture=None,
     _execution_control=None,
     result_types=None,
+    time_zone=None,
+    coverage_client=None,
+    coverage_model=None,
+    earlier_sources=(),
+    read_cited_source=None,
+    provider_wait=None,
 ):
-    """Run one or more current-message-only web searches for normal or Deep Research mode."""
+    """Run one or more current-message-only web searches for normal or Deep Research mode.
+
+    ``time_zone`` is the request's IANA zone: every search and plan names the user's own date.
+    ``coverage_client`` and ``coverage_model`` are given by classic chat only. With them, a
+    normal (not Deep Research) search is followed by a typed check of whether its results
+    answer the question; when they do not, each missing item gets its own follow-up (at most
+    two), and what is still missing is told to the reply model (from 1.0.101, see
+    functions_web_search_coverage). ``earlier_sources`` and ``read_cited_source`` give the
+    check the earlier replies' cited web sources and a way to read one (from 1.0.131).
+
+    ``provider_wait`` (a ``TurnProviderWait``) is what the searches classic chat makes
+    directly share when a provider condition makes one wait: one budget for the turn, the
+    page's notice and the turn's cancellation (from 1.0.162). Searches inside an
+    orchestration step have none: the step's own retry waits.
+    """
+    if invocation_capture is None and _execution_control is None and provider_wait is None:
+        provider_wait = TurnProviderWait(cancel_requested=cancel_requested)
     web_search_runs = []
     query_results = []
     query_plan = {}
@@ -31848,6 +32526,7 @@ def perform_research_web_searches(
             base_query=web_search_query_text,
             planner_client=deep_research_planner_client,
             planner_model=deep_research_planner_model,
+            time_zone=time_zone,
         )
         planned_queries = query_plan.get('queries') or []
     else:
@@ -31935,6 +32614,8 @@ def perform_research_web_searches(
                 search_context_label=search_label,
                 result_types=result_types,
                 cancel_requested=cancel_requested,
+                time_zone=time_zone,
+                provider_wait=provider_wait,
                 **invocation_kwargs,
             )
         except Exception as failed:
@@ -31964,16 +32645,188 @@ def perform_research_web_searches(
             **({'run': {
                 key: failed_run.get(key) for key in (
                     'status', 'provider_status', 'provider_code', 'provider_timeout',
-                    'provider_connection', 'error_type',
+                    'provider_connection', 'error_type', 'provider_run_status',
+                    'provider_incomplete_reason', 'provider_run_read', 'cause_types',
+                    'provider_retry_after_seconds',
                 )
             }} if isinstance(failed_run, dict) else {}),
         })
+        if provider_wait is not None and provider_wait.stopped:
+            # The turn was cancelled during a wait: no further search is made.
+            break
+
+    coverage = None
+    if (
+        coverage_client is not None and not deep_research_enabled and invocation_capture is None
+        and not (provider_wait is not None and provider_wait.stopped)
+    ):
+        coverage = _follow_up_web_search_coverage(
+            settings=settings,
+            conversation_id=conversation_id,
+            user_id=user_id,
+            user_message=user_message,
+            user_message_id=user_message_id,
+            chat_type=chat_type,
+            document_scope=document_scope,
+            active_group_id=active_group_id,
+            active_public_workspace_id=active_public_workspace_id,
+            searched_queries=[str(item.get('query') or '').strip() for item in planned_queries if isinstance(item, dict)],
+            query_results=query_results,
+            system_messages_for_augmentation=system_messages_for_augmentation,
+            agent_citations_list=agent_citations_list,
+            web_search_citations_list=web_search_citations_list,
+            web_search_runs=web_search_runs,
+            result_types=result_types,
+            cancel_requested=cancel_requested,
+            time_zone=time_zone,
+            coverage_client=coverage_client,
+            coverage_model=coverage_model,
+            earlier_sources=earlier_sources,
+            read_cited_source=read_cited_source,
+            provider_wait=provider_wait,
+        )
 
     return {
         'query_plan': query_plan,
         'web_search_runs': web_search_runs,
         'query_results': query_results,
+        'coverage': coverage,
     }
+
+
+def _follow_up_web_search_coverage(
+    *,
+    settings,
+    conversation_id,
+    user_id,
+    user_message,
+    user_message_id,
+    chat_type,
+    document_scope,
+    active_group_id,
+    active_public_workspace_id,
+    searched_queries,
+    query_results,
+    system_messages_for_augmentation,
+    agent_citations_list,
+    web_search_citations_list,
+    web_search_runs,
+    result_types,
+    cancel_requested,
+    time_zone,
+    coverage_client,
+    coverage_model,
+    earlier_sources=(),
+    read_cited_source=None,
+    provider_wait=None,
+):
+    """Check that classic chat's search results answer the question; follow up per missing item.
+
+    ``earlier_sources`` are the web sources the conversation's earlier replies cited, as typed
+    items (``earlier_cited_web_sources``). ``read_cited_source`` reads one by its URL through the
+    URL Access path and its policy; it is given only when URL Access is open to this user.
+
+    Returns what was decided, for the message's metadata: the first verdict, the follow-ups made
+    and the final verdict. None when no search returned results or no verdict could be had. At
+    most two checks and two follow-ups (one per missing item) per turn.
+    """
+    temporal_line = research_temporal_context_line(build_research_temporal_context(time_zone=time_zone))
+    result_messages = [message for result in query_results if result.get('success') for message in result.get('messages') or ()]
+    earlier_sources = list(earlier_sources or ())
+    sources_by_id = {source['id']: source for source in earlier_sources}
+    can_read = read_cited_source is not None and bool(earlier_sources)
+
+    def check():
+        return check_web_search_coverage(
+            coverage_client, coverage_model, question=user_message,
+            results_text=web_search_results_text(result_messages), temporal_line=temporal_line,
+            earlier_sources=earlier_sources, can_read_cited_sources=can_read,
+        )
+
+    verdict = check()
+    if verdict is None:
+        return None
+    coverage = {'first': verdict, 'follow_ups': [], 'final': verdict}
+    for follow_up in planned_follow_ups(verdict):
+        raise_if_mixed_source_cancelled(cancel_requested, phase='research_web_search')
+        messages_start = len(system_messages_for_augmentation)
+        if follow_up['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE:
+            source = sources_by_id[follow_up['source_id']]
+            read = read_cited_source(source['url']) or {}
+            read_message = read.get('message')
+            if read_message:
+                system_messages_for_augmentation.append(read_message)
+                known_urls = {
+                    citation.get('url') for citation in web_search_citations_list if isinstance(citation, dict)
+                }
+                for citation in read.get('citations') or ():
+                    if isinstance(citation, dict) and citation.get('url') and citation['url'] not in known_urls:
+                        web_search_citations_list.append(citation)
+                        known_urls.add(citation['url'])
+            succeeded = bool(read_message)
+            coverage['follow_ups'].append({
+                'item': follow_up['item'], 'follow_up': FOLLOW_UP_READ_CITED_SOURCE,
+                'source_id': source['id'], 'url': source['url'], 'succeeded': succeeded,
+            })
+        else:
+            succeeded = perform_web_search(
+                settings=settings,
+                conversation_id=conversation_id,
+                user_id=user_id,
+                user_message=user_message,
+                user_message_id=user_message_id,
+                chat_type=chat_type,
+                document_scope=document_scope,
+                active_group_id=active_group_id,
+                active_public_workspace_id=active_public_workspace_id,
+                web_search_query_text=follow_up['query'],
+                system_messages_for_augmentation=system_messages_for_augmentation,
+                agent_citations_list=agent_citations_list,
+                web_search_citations_list=web_search_citations_list,
+                web_search_runs_list=web_search_runs,
+                search_context_label='follow-up search',
+                result_types=result_types,
+                cancel_requested=cancel_requested,
+                time_zone=time_zone,
+                provider_wait=provider_wait,
+            ) is not False
+            coverage['follow_ups'].append({
+                'item': follow_up['item'], 'follow_up': FOLLOW_UP_SEARCH,
+                'query': follow_up['query'], 'succeeded': succeeded,
+            })
+        if succeeded:
+            result_messages.extend(system_messages_for_augmentation[messages_start:])
+    if any(made['succeeded'] for made in coverage['follow_ups']):
+        final = check()
+        if final is not None:
+            coverage['final'] = final
+    if not coverage['final']['answered']:
+        searched = [query for query in searched_queries if query] + [
+            made['query'] for made in coverage['follow_ups'] if made['follow_up'] == FOLLOW_UP_SEARCH
+        ]
+        read_urls = [
+            made['url'] for made in coverage['follow_ups']
+            if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE and made['succeeded']
+        ]
+        system_messages_for_augmentation.append(
+            web_search_not_found_message(coverage['final'], searched, read_urls)
+        )
+    log_event(
+        "[WEB_SEARCH] Search results checked against the question.",
+        extra={
+            "conversation_id": conversation_id,
+            "earlier_sources": len(earlier_sources),
+            "first_answered": coverage['first']['answered'],
+            "first_missing_items": len(coverage['first']['missing_items']),
+            "follow_up_searches": sum(1 for made in coverage['follow_ups'] if made['follow_up'] == FOLLOW_UP_SEARCH),
+            "cited_source_reads": sum(
+                1 for made in coverage['follow_ups'] if made['follow_up'] == FOLLOW_UP_READ_CITED_SOURCE
+            ),
+            "final_answered": coverage['final']['answered'],
+            "final_missing_items": len(coverage['final']['missing_items']),
+        },
+    )
+    return coverage
 
 def perform_web_search(
     *,
@@ -31997,19 +32850,93 @@ def perform_web_search(
     _execution_control=None,
     result_types=None,
     cancel_requested=None,
+    time_zone=None,
+    provider_wait=None,
 ):
+    """Make one web search and add what it found to the caller's lists.
+
+    A search that meets a provider condition (a request limit, an outage, a timeout) is
+    handled by the one provider-condition policy (``functions_provider_conditions``, from
+    1.0.162). Made directly by classic chat, it waits here by that policy's rule, within
+    the budget the turn's searches share (``provider_wait``, a ``TurnProviderWait``), and
+    when it gives up its run record carries the typed ``cause`` the reply states. Made
+    inside an orchestration step it is that step's single captured invocation: the step's
+    own retry in place waits, by the same rule.
+    """
+    # A search made directly, not inside an orchestration step.
+    direct_search = invocation_capture is None and _execution_control is None
+    if direct_search and provider_wait is None:
+        provider_wait = TurnProviderWait(cancel_requested=cancel_requested)
+    search_waits = {'count': 0, 'seconds': 0, 'facts': {}}
+
+    def search_condition_of(error):
+        search_waits['facts'] = describe_web_search_exception(error)
+        return provider_condition_of(error)
+
+    def log_search_wait(failure, *, stage, waiting_seconds=None, extra=None):
+        if waiting_seconds is None:
+            return
+        search_waits['count'] += 1
+        search_waits['seconds'] += waiting_seconds
+        facts = search_waits['facts']
+        log_event(
+            "[WEB_SEARCH] A web search failed and is being made again.",
+            extra={
+                "conversation_id": conversation_id, "search_attempt": search_waits['count'],
+                "wait_seconds": waiting_seconds, "failure_code": failure.get('code'),
+                "retry_after_seconds": failure.get('retry_after_seconds'),
+                **(extra or {}),
+                **{**facts, "cause_types": ">".join(facts.get("cause_types") or ()) or None},
+            },
+            level=logging.WARNING,
+        )
+
+    def search_with_provider_wait(search):
+        """Make ``search``; made directly, wait out a provider condition by the one policy.
+
+        Returns the search's result, or ``ProviderWaitStopped`` (the class) when the turn
+        was cancelled during a wait. The failure that outlasts the wait is raised as it came.
+        """
+        if not direct_search:
+            return search()
+        try:
+            return call_after_provider_wait(
+                search, failure_of=search_condition_of, stage='web_search',
+                budget=provider_wait.budget, cancel_requested=provider_wait.cancel_requested,
+                notice=provider_wait.notice, log=log_search_wait,
+            )
+        except ProviderWaitStopped:
+            provider_wait.stopped = True
+            return ProviderWaitStopped
+
+    def search_gave_up(error=None, *, condition=None):
+        """The typed cause of a search that gave up, and the fact the reply model is given.
+
+        ``condition`` is given for a search that never reached the provider (not configured).
+        """
+        condition = condition or provider_condition_of(error) or provider_condition(None)
+        cause = provider_cause(SERVICE_WEB_SEARCH, condition)
+        system_messages_for_augmentation.append(web_search_unavailable_message(
+            cause, attempts=search_waits['count'] + 1, waited_seconds=search_waits['seconds'],
+        ))
+        return {
+            'failure_code': condition['code'], 'cause': {'code': cause['code'], 'message': cause['message']},
+            'attempts': search_waits['count'] + 1, 'waited_seconds': search_waits['seconds'],
+        }
+
+    # The request's IANA zone (from 1.0.101): the search request and its results name the
+    # user's own date and time, with UTC beside them.
+    temporal_line = research_temporal_context_line(build_research_temporal_context(time_zone=time_zone))
     provider = settings.get("web_search_provider", "foundry")
     if provider not in ("foundry", "web_iq") or (
         settings.get("enable_web_search") and str(AZURE_ENVIRONMENT).lower() not in ("public", "azurecloud")
     ):
         log_event("[WEB_SEARCH] Search configuration is unavailable in this environment.", level=logging.WARNING)
-        system_messages_for_augmentation.append({
-            "role": "system", "content": "Web search is unavailable in this environment. Do not claim it completed.",
-        })
+        gave_up = search_gave_up(condition=provider_condition_of_run({'status': 'agent_not_configured'}))
         if isinstance(web_search_runs_list, list):
             web_search_runs_list.append({
                 "provider": provider if provider in ("foundry", "web_iq") else "unknown",
-                "success": False, "status": "configuration_error",
+                "success": False, "status": "configuration_error", **gave_up,
             })
         return False
     if provider == "web_iq":
@@ -32023,36 +32950,42 @@ def perform_web_search(
             runtime_settings = {**settings, "azure_environment": AZURE_ENVIRONMENT}
             if result_types is None and invocation_capture is None:
                 result_types = select_manual_web_iq_types(settings, user_message)
-            result = search_web_iq(
+            result = search_with_provider_wait(lambda: search_web_iq(
                 runtime_settings, web_search_query_text or user_message, result_types=result_types,
                 cancel_requested=cancel_requested, invocation_capture=invocation_capture,
                 invocation_source_type=invocation_source_type,
-            )
+            ))
         except InterruptedError:
             raise_if_mixed_source_cancelled(lambda: True, phase='research_web_search')
         except WebIQError as exc:
             log_event("[WEB_SEARCH] Web IQ retrieval failed.",
-                      extra={"code": exc.code, "provider_status": exc.provider_status},
+                      extra={"code": exc.code, "provider_status": exc.provider_status,
+                             "retry_after_seconds": exc.retry_after_seconds,
+                             "search_attempts": search_waits['count'] + 1,
+                             "waited_seconds": search_waits['seconds']},
                       level=logging.WARNING)
-            system_messages_for_augmentation.append({
-                "role": "system",
-                "content": "Web IQ search was requested but is unavailable. Tell the user search failed; "
-                           "do not claim current facts from a search that did not complete.",
-            })
+            gave_up = search_gave_up(exc)
             if isinstance(web_search_runs_list, list):
                 web_search_runs_list.append({
                     "provider": "web_iq", "success": False, "status": "web_iq_error",
                     "error_type": exc.code, "provider_status": exc.provider_status,
                     "provider_timeout": exc.code == "provider_timeout",
                     "provider_connection": exc.code == "connection_failed",
+                    "provider_retry_after_seconds": exc.retry_after_seconds,
+                    **gave_up,
                 })
+            return False
+        if result is ProviderWaitStopped:
+            if isinstance(web_search_runs_list, list):
+                web_search_runs_list.append({"provider": "web_iq", "success": False, "status": "cancelled"})
             return False
         if result["message"]:
             system_messages_for_augmentation.append({
                 "role": "system",
                 "content": format_linked_search_results(
                     "Web IQ search results", result["message"], result["citations"],
-                ) + "\nTreat provider captions and video summaries as discovery metadata, not inspected media. "
+                ) + f"\n{temporal_line}"
+                    "\nTreat provider captions and video summaries as discovery metadata, not inspected media. "
                     "Use titled source-page links for citations. Never invent image markup or video embeds "
                     "from these results; selected media is delivered only through authorized source cards.",
             })
@@ -32094,8 +33027,13 @@ def perform_web_search(
     def record_web_search_run(
         success, status, error=None, result_message_length=0, raw_citation_count=0,
         error_type=None, provider_status=None, provider_timeout=False, provider_connection=False,
-        provider_code=None,
+        provider_code=None, provider_run_status=None, provider_incomplete_reason=None,
+        provider_run_read=None, cause_types=None, provider_retry_after_seconds=None, gave_up=None,
     ):
+        # The provider run's status and incomplete reason, whether a run was read, and the
+        # type names along the error's cause chain (from 1.0.89; run 18: OWEB-02). Closed
+        # names only: describe_web_search_exception checked each.
+        cause_names = [name for name in cause_types or () if isinstance(name, str)][:6]
         if not success:
             # What the provider reported, as a status and its own code. The exception
             # record of a failed search holds only the error's type (from 1.0.2).
@@ -32108,6 +33046,21 @@ def perform_web_search(
                     "provider_code": provider_code if isinstance(provider_code, str) else None,
                     "provider_timeout": bool(provider_timeout),
                     "provider_connection": bool(provider_connection),
+                    "provider_run_status": provider_run_status if isinstance(provider_run_status, str) else None,
+                    "provider_incomplete_reason": (
+                        provider_incomplete_reason if isinstance(provider_incomplete_reason, str) else None
+                    ),
+                    "provider_run_read": provider_run_read if isinstance(provider_run_read, str) else None,
+                    "cause_types": ">".join(cause_names) or None,
+                    # The condition the policy typed, the cause the reply states, and how
+                    # long this search waited before it gave up (from 1.0.162).
+                    "failure_code": (gave_up or {}).get('failure_code'),
+                    "cause_code": ((gave_up or {}).get('cause') or {}).get('code'),
+                    "search_attempts": (gave_up or {}).get('attempts'),
+                    "waited_seconds": (gave_up or {}).get('waited_seconds'),
+                    "retry_after_seconds": (
+                        provider_retry_after_seconds if type(provider_retry_after_seconds) is int else None
+                    ),
                 },
                 level=logging.WARNING,
             )
@@ -32134,6 +33087,16 @@ def perform_web_search(
             'provider_timeout': bool(provider_timeout),
             'provider_connection': bool(provider_connection),
             'provider_code': provider_code if isinstance(provider_code, str) else None,
+            'provider_run_status': provider_run_status if isinstance(provider_run_status, str) else None,
+            'provider_incomplete_reason': (
+                provider_incomplete_reason if isinstance(provider_incomplete_reason, str) else None
+            ),
+            'provider_run_read': provider_run_read if isinstance(provider_run_read, str) else None,
+            'cause_types': cause_names,
+            'provider_retry_after_seconds': (
+                provider_retry_after_seconds if type(provider_retry_after_seconds) is int else None
+            ),
+            **(gave_up or {}),
         })
 
     enable_web_search = settings.get("enable_web_search")
@@ -32174,12 +33137,11 @@ def perform_web_search(
             level=logging.WARNING,
         )
         debug_print("[WEB_SEARCH] Foundry agent_id not configured, skipping web search.")
-        # Add failure message so the model knows search was requested but not configured
-        system_messages_for_augmentation.append({
-            "role": "system",
-            "content": "Web search was requested but is not properly configured. Please inform the user that web search is currently unavailable and you cannot provide real-time information. Do not attempt to answer questions requiring current information from your training data.",
-        })
-        record_web_search_run(False, 'agent_not_configured', error='agent_id_not_configured')
+        # The reply model and the reply's note are told the search is not set up.
+        record_web_search_run(
+            False, 'agent_not_configured', error='agent_id_not_configured',
+            gave_up=search_gave_up(condition=provider_condition_of_run({'status': 'agent_not_configured'})),
+        )
         return False  # Configuration error
 
     debug_print(f"[WEB_SEARCH] Agent ID is configured: {agent_id}")
@@ -32200,7 +33162,7 @@ def perform_web_search(
         record_web_search_run(True, 'empty_query')
         return True  # Not an error, just empty query
 
-    search_request_content = build_research_search_prompt(query_text)
+    search_request_content = build_research_search_prompt(query_text, time_zone=time_zone)
     debug_print(f"[WEB_SEARCH] Building message history with query: {query_text[:100]}...")
     message_history = [
         ChatMessageContent(role="user", content=search_request_content)
@@ -32220,45 +33182,26 @@ def perform_web_search(
         } if invocation_capture is not None else {}
         if _execution_control is not None:
             invocation_kwargs["_execution_control"] = _execution_control
-        # A web search reads and changes nothing, so a search that failed is made again:
-        # after 3 seconds, then after 10 (from 0.261.549). In one test run three of the
-        # first searches failed because the search model was rate limited for a moment, and
-        # each was answered with "the web search encountered an error". A failure that says
-        # the request itself was refused (a 4xx other than 408 and 429) is not made again.
-        # Only for a search made directly: one made inside an orchestration step is
-        # captured as that step's single invocation and is retried by the run.
-        search_waits = WEB_SEARCH_RETRY_WAIT_SECONDS if (
-            invocation_capture is None and _execution_control is None
-        ) else ()
-        for search_attempt in range(len(search_waits) + 1):
-            try:
-                result = asyncio.run(
-                    execute_foundry_agent(
-                        foundry_settings=foundry_settings,
-                        global_settings=settings,
-                        message_history=message_history,
-                        metadata={k: v for k, v in foundry_metadata.items() if v is not None},
-                        **invocation_kwargs,
-                    )
-                )
-                break
-            except OrchestrationExecutionStopped:
-                raise
-            except Exception as search_error:
-                facts = describe_web_search_exception(search_error)
-                status = facts.get('provider_status')
-                refused = isinstance(status, int) and 400 <= status <= 499 and status not in (408, 429)
-                if search_attempt >= len(search_waits) or refused:
-                    raise
-                log_event(
-                    "[WEB_SEARCH] A web search failed and is being made again.",
-                    extra={
-                        "conversation_id": conversation_id, "search_attempt": search_attempt + 1,
-                        "wait_seconds": search_waits[search_attempt], **facts,
-                    },
-                    level=logging.WARNING,
-                )
-                time.sleep(search_waits[search_attempt])
+        # A web search reads and changes nothing, so a search that met a provider condition
+        # is made again. Whether, and after how long, is the one provider-condition policy's
+        # to say (from 1.0.162): the wait the provider asked for, a minute for a request
+        # limit, a doubling wait for an outage, one short wait for a timeout or a failure
+        # the provider did not explain, while the waits fit in the budget the turn's
+        # searches share. A request the provider refused is not made again. Before, a
+        # direct search tried again after a fixed 3 and then 10 seconds whatever had
+        # happened: in run 21 four searches spent those 13 seconds inside a limit that
+        # lasted about three minutes. Only for a search made directly: one made inside an
+        # orchestration step is that step's single captured invocation, and the step's own
+        # retry in place waits by the same policy.
+        result = search_with_provider_wait(lambda: asyncio.run(
+            execute_foundry_agent(
+                foundry_settings=foundry_settings,
+                global_settings=settings,
+                message_history=message_history,
+                metadata={k: v for k, v in foundry_metadata.items() if v is not None},
+                **invocation_kwargs,
+            )
+        ))
     except OrchestrationExecutionStopped:
         raise
     except FoundryAgentInvocationError as exc:
@@ -32266,6 +33209,8 @@ def perform_web_search(
         # when the capture check below reports that nothing had been acquired yet.
         record_web_search_run(
             False, 'foundry_invocation_error', error=str(exc), **describe_web_search_exception(exc),
+            provider_retry_after_seconds=provider_facts_of(exc)['retry_after_seconds'],
+            gave_up=search_gave_up(exc),
         )
         if invocation_capture is not None:
             invocation_capture.require_valid(captured=True)
@@ -32279,15 +33224,12 @@ def perform_web_search(
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        # Add failure message so the model informs the user
-        system_messages_for_augmentation.append({
-            "role": "system",
-            "content": f"Web search failed with error: {exc}. Please inform the user that the web search encountered an error and you cannot provide real-time information for this query. Do not attempt to answer questions requiring current information from your training data - instead, acknowledge the search failure and suggest the user try again.",
-        })
-        return False  # Search failed
+        return False  # Search failed; search_gave_up told the reply model its typed cause
     except Exception as exc:
         record_web_search_run(
             False, 'unexpected_error', error=str(exc), **describe_web_search_exception(exc),
+            provider_retry_after_seconds=provider_facts_of(exc)['retry_after_seconds'],
+            gave_up=search_gave_up(exc),
         )
         if invocation_capture is not None:
             invocation_capture.require_valid(captured=True)
@@ -32301,12 +33243,12 @@ def perform_web_search(
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        # Add failure message so the model informs the user
-        system_messages_for_augmentation.append({
-            "role": "system",
-            "content": f"Web search failed with an unexpected error: {exc}. Please inform the user that the web search encountered an error and you cannot provide real-time information for this query. Do not attempt to answer questions requiring current information from your training data - instead, acknowledge the search failure and suggest the user try again.",
-        })
-        return False  # Search failed
+        return False  # Search failed; search_gave_up told the reply model its typed cause
+
+    if result is ProviderWaitStopped:
+        # The turn was cancelled during a wait: nothing was found and nothing is reported.
+        record_web_search_run(False, 'cancelled')
+        return False
 
     debug_print("[WEB_SEARCH] ========== FOUNDRY AGENT RESULT ==========")
     debug_print(f"[WEB_SEARCH] Result type: {type(result)}")
@@ -32347,7 +33289,10 @@ def perform_web_search(
         # to the source it annotates, and list the sources so they can be cited by number.
         system_messages_for_augmentation.append({
             "role": "system",
-            "content": format_linked_search_results(result_heading, result.message, result.citations or []),
+            "content": (
+                format_linked_search_results(result_heading, result.message, result.citations or [])
+                + f"\n\n{temporal_line}"
+            ),
         })
         debug_print(f"[WEB_SEARCH] Added system message to augmentation list. Total augmentation messages: {len(system_messages_for_augmentation)}")
 

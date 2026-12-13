@@ -317,17 +317,9 @@ def test_profile_endpoints():
                         item=activity['id'],
                         partition_key=activity['user_id']
                     )
-                except Exception as ex:
-                    pass
+                except Exception:
+                    pass  # Test cleanup is best effort.
             
-            # Optionally delete test user (uncomment if needed)
-            # try:
-            #     cosmos_user_settings_container.delete_item(
-            #         item=test_user_id,
-            #         partition_key=test_user_id
-            #     )
-            # except Exception as ex:
-            #     pass
             
             print("   ✅ Test data cleaned up successfully")
             

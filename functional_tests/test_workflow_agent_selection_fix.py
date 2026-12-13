@@ -21,7 +21,6 @@ def read_text(relative_path):
 
 
 def test_workflow_agent_selection_fix_contracts():
-    config_content = read_text("application/single_app/config.py")
     workflow_js_content = read_text("application/single_app/static/js/workspace/workspace_workflows.js")
     workflow_ui_test_content = read_text("ui_tests/test_workspace_workflows_tab.py")
     fix_doc_content = read_text("docs/explanation/fixes/WORKFLOW_AGENT_SELECTION_FIX.md")

@@ -2,7 +2,7 @@
 # test_orchestration_revise_failed_plan_step.py
 """
 Functional test for the server step that asks the planner to revise a failed plan.
-Version: 1.0.3
+Version: 1.0.145
 Implemented in: 1.0.3
 
 This test ensures that the step saves an accepted plan on the failed attempt, saves a

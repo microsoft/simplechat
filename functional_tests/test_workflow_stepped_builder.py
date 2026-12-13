@@ -105,7 +105,6 @@ def test_existing_routes_persist_tasks_without_new_endpoints() -> None:
     personal_store = read_text("application/single_app/functions_personal_workflows.py")
     group_store = read_text("application/single_app/functions_group_workflows.py")
     routes = read_text("application/single_app/route_backend_workflows.py")
-    config = read_text("application/single_app/config.py")
 
     assert app_version_is_at_least(EXPECTED_VERSION)
     assert "'tasks': tasks," in personal_store

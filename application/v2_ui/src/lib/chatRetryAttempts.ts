@@ -3,6 +3,7 @@
 
 import type { AgentCredentialRecovery, ChatMessage, Json } from './types';
 import { currentAttempt, messageThreadId } from './threads';
+import { CHAT_TURN_WAIT_KINDS, isPersonWait, type PersonWait, type PersonWaitKind } from './personWait';
 
 export interface RetryPresentation {
     id: string;
@@ -27,11 +28,13 @@ export interface ResponseAttempt {
     run_id?: string;
     /** What a turn that ended without a reply is waiting on, such as a form the agent raised. */
     waiting_on?: string;
+    /** The typed wait it stopped for (from 1.0.194); removed when its continuation ends. */
+    waiting?: PersonWait;
 }
 
 export function initialPlanningState(message: ChatMessage | undefined): {
     status?: string; submissionId?: string; sourceMessageId?: string;
-    runId?: string; runStarted?: boolean; error?: string;
+    runId?: string; runStarted?: boolean; error?: string; errorCode?: string; errorRule?: string;
 } {
     const value = message?.metadata?.orchestration;
     if (!isRecord(value)) return {};
@@ -43,6 +46,8 @@ export function initialPlanningState(message: ChatMessage | undefined): {
         runId: typeof value.run_id === 'string' ? value.run_id : undefined,
         runStarted: typeof value.planning_run_started === 'boolean' ? value.planning_run_started : undefined,
         error: typeof value.planning_error === 'string' ? value.planning_error : undefined,
+        errorCode: typeof value.planning_error_code === 'string' ? value.planning_error_code : undefined,
+        errorRule: typeof value.planning_error_rule === 'string' ? value.planning_error_rule : undefined,
     };
 }
 
@@ -60,6 +65,7 @@ export function savedResponseAttempt(message: ChatMessage | undefined): Response
         error: typeof value.error === 'string' ? value.error : undefined,
         run_id: typeof value.run_id === 'string' ? value.run_id : undefined,
         waiting_on: typeof value.waiting_on === 'string' ? value.waiting_on : undefined,
+        waiting: isPersonWait(value.waiting) ? value.waiting : undefined,
     };
 }
 
@@ -162,6 +168,18 @@ export function retryReplyMetadata(metadata: Json, presentation: RetryPresentati
     };
 }
 
+/**
+ * The typed failure under a question whose planning failed, for support: its code and rule.
+ * The alert's sentence stays for the person; this is the small line below it (from 1.0.99).
+ */
+export function selectedAttemptErrorDetail(question: ChatMessage): string | undefined {
+    const planning = initialPlanningState(question);
+    if (planning.status !== 'failed' || (planning.runId && !planning.error) || !planning.errorCode) return undefined;
+    return planning.errorRule
+        ? `Error code: ${planning.errorCode} (${planning.errorRule})`
+        : `Error code: ${planning.errorCode}`;
+}
+
 export function selectedAttemptError(question: ChatMessage, messages: ChatMessage[]): string | undefined {
     const planning = initialPlanningState(question);
     if ((!planning.runId || planning.error) && ['failed', 'interrupted'].includes(planning.status ?? '')) {
@@ -169,9 +187,10 @@ export function selectedAttemptError(question: ChatMessage, messages: ChatMessag
     }
     const attempt = savedResponseAttempt(question);
     if (!['failed', 'interrupted'].includes(attempt.state ?? '')) return undefined;
-    // A turn that stopped for a form the agent raised is waiting on the person. The form
-    // says so; the turn was not interrupted and there is nothing to retry.
-    if (attempt.waiting_on === 'user_input') return undefined;
+    // A turn that stopped for the person (an agent's question, an action's credentials or an
+    // action review) is waiting on them. Its form says so; the turn was not interrupted and
+    // there is nothing to retry (from 1.0.2; every kind from 1.0.194).
+    if (attempt.waiting || CHAT_TURN_WAIT_KINDS.includes(attempt.waiting_on as PersonWaitKind)) return undefined;
     const thread = messageThreadId(question);
     const safetyNotice = thread && messages.some((message) =>
         message.role === 'safety' && messageThreadId(message) === thread

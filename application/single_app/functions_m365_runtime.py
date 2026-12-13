@@ -44,10 +44,8 @@ from functions_m365_operations import (
     M365_ACTION_DEFINITIONS,
     M365_LEGACY_OPERATION_SOURCES,
     M365_WRITE_FUNCTIONS,
-    get_m365_enabled_function_names,
     orchestration_m365_manifest,
 )
-from functions_msgraph_operations import get_msgraph_enabled_function_names
 from functions_m365_connections import preflight_m365_chat_authentication
 from functions_m365_workflow_binding import (
     M365_REVISION_AUTHORSHIP_FIELD,

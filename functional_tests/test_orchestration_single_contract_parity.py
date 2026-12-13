@@ -753,6 +753,10 @@ def test_web_search_failures_are_classified_without_provider_text():
         "provider_timeout": False, "provider_connection": False,
         # The provider's own code for a failed run, where its run record gave one (from 1.0.2).
         "provider_code": None,
+        # The provider run's status and incomplete reason, whether a run was read, and the
+        # type names along the cause chain: closed names only (from 1.0.89).
+        "provider_run_status": None, "provider_incomplete_reason": None, "provider_run_read": None,
+        "cause_types": ["RuntimeError", "_StatusError"],
     }
     assert results.describe_web_search_exception(APITimeoutError())["provider_timeout"] is True
     assert results.describe_web_search_exception(ConnectionResetError())["provider_connection"] is True
@@ -761,7 +765,8 @@ def test_web_search_failures_are_classified_without_provider_text():
     schema = importlib.import_module("functions_orchestration_schema")
     cases = [
         ({"status": "agent_not_configured"}, "provider_not_configured", False),
-        ({"status": "unexpected_error", "provider_status": 429}, "provider_http_error", True),
+        # A 429 is a request limit under the one provider-condition policy (1.0.162).
+        ({"status": "unexpected_error", "provider_status": 429}, "provider_rate_limited", True),
         ({"status": "unexpected_error", "provider_status": 400}, "provider_http_error", False),
         ({"status": "unexpected_error", "provider_timeout": True}, "provider_timeout", True),
         ({"status": "unexpected_error", "provider_connection": True}, "connection_failed", True),

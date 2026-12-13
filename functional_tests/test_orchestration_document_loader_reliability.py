@@ -1,7 +1,9 @@
 # test_orchestration_document_loader_reliability.py
 """
 Functional tests for shared document-action loading and safe failure outcomes.
-Version: 0.261.495
+Version: 1.0.180
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.421
 A reply that calls no function returned once to the action's model, in: 0.261.495
 Source-aware reader admission added in: 0.261.437
@@ -12,6 +14,11 @@ chunk readers, action filters, retention, and final publication run offline.
 The all-format matrix reads already indexed text; it does not claim that every
 format exposes native Office/PDF metadata or that extraction is tested here.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import hashlib
 import importlib
@@ -27,7 +34,6 @@ from openpyxl import Workbook
 from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
 from semantic_kernel.contents import AuthorRole, ChatMessageContent, FunctionCallContent
 
-from functions_task_completeness import NARRATIVE_OBLIGATIONS
 from test_orchestration_document_action_end_to_end import (
     LEFT, PRIVATE, frames, modules, native_http, real_http_harness, source_runtime,
 )
@@ -35,7 +41,7 @@ from test_orchestration_planner_contract_recovery import action_proposal
 from test_orchestration_source_kind_planning import RIGHT
 
 
-__all__ = ["modules", "native_http", "real_http_harness", "source_runtime"]
+__all__ = ["setUpModule", "tearDownModule", "modules", "native_http", "real_http_harness", "source_runtime"]
 FAILURE_CASES = (
     ("loading", "action_initialization_failed", "action_initialization", 0, 0),
     ("identity", "document_reader_identity_mismatch", "action_initialization", 0, 0),
@@ -79,11 +85,8 @@ def submit_action_turn(
             "requires_retrieval": True, "clarification": "",
         }),
         json.dumps(proposal),
+        # The answer check's calls are answered by the claim check stand-in (from 1.0.201).
         compose_reply or answer,
-        json.dumps({"requirements": [{
-            "id": identifier, "requirement": requirement, "status": "satisfied",
-            "reason": "", "evidence_refs": [], "answer_quote": answer, "aspect": "content",
-        } for identifier, requirement in NARRATIVE_OBLIGATIONS]}),
     ]
     response = state.runtime.client.post("/api/v2/orchestration/plan", json={
         "conversation_id": "conversation-1", "turn_id": turn_id, "message": message,
@@ -312,6 +315,7 @@ def test_mixed_csv_content_and_pdf_native_inspection_use_separate_compatible_rea
         contract = payload["native_audit_contract"]
         return json.dumps({
             "native_claims": {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]},
+            "cited_facts": [],
             "answer": answer,
         })
 
@@ -361,6 +365,7 @@ def test_legacy_title_author_request_keeps_format_compatible_native_access(nativ
             return answer
         return json.dumps({
             "native_claims": {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]},
+            "cited_facts": [],
             "answer": answer,
         })
 
@@ -589,7 +594,7 @@ def test_owned_action_failure_survives_saved_steps_and_private_logging(
     assert saved.get("task_results") == {}
     assert len(state.native_calls) == model_calls
     assert len(state.report_reads) == report_reads
-    assert len(harness.model_calls) == 2 and len(harness.replies) == 2
+    assert len(harness.model_calls) == 2 and len(harness.replies) == 1
     steps_response = state.runtime.client.get(
         f"/api/v2/orchestration/runs/{plan['run_id']}/steps",
         query_string={"conversation_id": "conversation-1"},

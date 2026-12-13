@@ -234,7 +234,10 @@ def test_round_limit_reads_the_bounded_setting(runtime):
 
 def test_the_setting_is_declared_off_by_default_everywhere_it_is_saved():
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app')
-    read = lambda *parts: open(os.path.join(root, *parts), encoding='utf-8').read()
+    def read(*parts):
+        with open(os.path.join(root, *parts), encoding='utf-8') as source_file:
+            return source_file.read()
+
     assert "'enable_chat_orchestration_reactive_loop': True" in read('functions_settings.py')
     assert "form_data.get('enable_chat_orchestration_reactive_loop') == 'on'" in read('route_frontend_admin_settings.py')
     assert '"key": "enable_chat_orchestration_reactive_loop"' in read('admin_settings_fields.py')

@@ -26,7 +26,6 @@ def read_text(path: Path) -> str:
 def test_group_document_delete_modal_wiring() -> bool:
     print("Testing group document delete modal wiring...")
 
-    config_content = read_text(CONFIG_FILE)
     template_content = read_text(GROUP_TEMPLATE_FILE)
     scripts_start = template_content.index("{% block scripts %}")
     content_markup = template_content[:scripts_start]

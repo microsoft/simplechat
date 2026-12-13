@@ -85,8 +85,15 @@ function getPath(source: unknown, path: string): unknown {
     );
 }
 
+// Field paths come from the editors' own field lists, but a path segment that names an object's
+// prototype would write through to every object, so setPath refuses one outright.
+const UNSAFE_PATH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function setPath(target: Record<string, unknown>, path: string, value: unknown): void {
     const keys = path.split('.');
+    if (keys.some((key) => UNSAFE_PATH_KEYS.has(key))) {
+        throw new Error(`Refusing to set an unsafe field path: ${path}`);
+    }
     let cursor = target;
     for (let index = 0; index < keys.length - 1; index += 1) {
         const key = keys[index];

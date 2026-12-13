@@ -25,7 +25,6 @@ def read_text(relative_path: str) -> str:
 def test_workspace_document_selection_controls_wiring() -> None:
     print("🔍 Testing workspace document selection controls wiring...")
 
-    config_content = read_text("application/single_app/config.py")
     workspace_template = read_text("application/single_app/templates/workspace.html")
     workspace_documents_js = read_text("application/single_app/static/js/workspace/workspace-documents.js")
     workspace_tags_js = read_text("application/single_app/static/js/workspace/workspace-tags.js")

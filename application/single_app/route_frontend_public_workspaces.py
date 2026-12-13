@@ -1,6 +1,7 @@
 # route_frontend_public_workspaces.py
 
 from config import *
+from flask import redirect, render_template, request, url_for
 from functions_authentication import *
 from functions_public_workspaces import update_active_public_workspace_for_user
 from functions_settings import *
@@ -48,7 +49,6 @@ def register_route_frontend_public_workspaces(bp):
         """
         Renders the Public Workspaces directory page (templates/public_workspaces.html).
         """
-        user_id = get_current_user_id()
         settings = get_settings()
         public_settings = sanitize_settings_for_user(settings)
 

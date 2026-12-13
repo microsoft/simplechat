@@ -11,7 +11,6 @@ collapsible tools panel without changing the existing selector IDs.
 """
 
 import os
-import re
 import sys
 
 

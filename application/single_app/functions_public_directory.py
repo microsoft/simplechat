@@ -54,7 +54,6 @@ from werkzeug.exceptions import HTTPException
 from config import cosmos_public_workspaces_container
 from functions_appinsights import log_event
 from functions_public_directory_policy import (
-    PUBLIC_DIRECTORY_HINTS_SCHEMA_VERSION,
     build_public_directory_hints,
 )
 from functions_public_workspaces import get_user_role_in_public_workspace

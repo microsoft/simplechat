@@ -88,7 +88,6 @@ TEMPLATE_CASES = {
 
 def test_single_app_templates_bootstrap_json_with_direct_literals():
     """Verify single_app templates bootstrap JSON with direct Jinja literals."""
-    config_content = CONFIG_FILE.read_text(encoding="utf-8")
 
     assert_app_version_at_least("0.240.073")
 

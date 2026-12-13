@@ -334,7 +334,7 @@ def test_profile_network_failure_keeps_draft(public_settings_ui):
         try:
             route.abort()
         except Exception:
-            pass
+            pass  # The route may already be handled when the page closes.
 
     ui.page.route(f"**/api/public-workspaces/{WORKSPACE}/settings/profile", _abort)
     by_testid(ui, "public-settings-name").fill("Kept through a dropped connection")

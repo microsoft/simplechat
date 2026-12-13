@@ -1,6 +1,9 @@
 # functions_prompts.py
 
 from config import *
+import uuid
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from datetime import datetime, timezone
 # Conditional-write support for the immutable-target group prompt routes. These
 # are not needed by the legacy active-scoped routes, which never pass an ETag, so
 # they are imported here rather than relied upon from ``config``'s star export.
@@ -187,7 +190,7 @@ def _read_prompt_from_container(cosmos_container, *, prompt_id, prompt_type, id_
         if item.get('type') == prompt_type and item.get(id_field) == id_value:
             return item
     except CosmosResourceNotFoundError:
-        pass
+        pass  # Not in this container; the caller checks the next one.
 
     query = f"SELECT * FROM c WHERE c.id=@pid AND c.{id_field}=@id AND c.type=@type"
     parameters = [

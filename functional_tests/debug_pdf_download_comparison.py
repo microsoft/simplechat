@@ -8,7 +8,6 @@ import sys
 import os
 import asyncio
 import aiohttp
-import tempfile
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app'))
 
 async def download_pdf_direct(url):

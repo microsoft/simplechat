@@ -13,7 +13,6 @@ generators that intentionally resolve to None.
 import ast
 import asyncio
 import logging
-import sys
 import types
 from pathlib import Path
 

@@ -270,7 +270,8 @@ def test_update_race_with_concurrent_edit_is_409(environment):
 def test_delete_requires_expected_etag(environment):
     identity = seed_identity(environment)
     as_user(environment, "owner")
-    assert environment.client.delete(f"{LIST_PATH}/{identity['id']}", json={}).status_code == 400
+    delete_response = environment.client.delete(f"{LIST_PATH}/{identity['id']}", json={})
+    assert delete_response.status_code == 400
 
 
 def test_delete_stale_etag_conflicts(environment):
