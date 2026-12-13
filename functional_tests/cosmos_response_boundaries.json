@@ -22851,7 +22851,7 @@
         "module_sha256": "f9b2c28aee568e0ae1938cb300e79e25c07bd29da0e8792e52fbbc60d9bf48f4"
       },
       "classification": "sdk-compatible",
-      "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.209: the boundary's own AST is unchanged; the module dropped the per-plan count of saved workflow results (its import of WORKFLOW_RESULTS_MAX_PER_PLAN and the count check in prepare_workflow_results_arguments), which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -22872,7 +22872,7 @@
         "module_sha256": "f9b2c28aee568e0ae1938cb300e79e25c07bd29da0e8792e52fbbc60d9bf48f4"
       },
       "classification": "sdk-compatible",
-      "contract": "_query_runs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
+      "contract": "_query_runs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.209: the boundary's own AST is unchanged; the module dropped the per-plan count of saved workflow results (its import of WORKFLOW_RESULTS_MAX_PER_PLAN and the count check in prepare_workflow_results_arguments), which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -35840,8 +35840,8 @@
     "application/single_app/functions_orchestration_workflow_handoff_decisions.py::_read_workflow": "22cc82878b1df27322b3bb4a529f07ab3d4451cc5aa70ba0d2daa5bb7b25dcae",
     "application/single_app/functions_orchestration_workflow_handoff_decisions.py::_read_workflow_run": "8fb41cefbc1cead5c2ffb73bc63b1cc9075993afab480e50205e47fb4eb4fdd3",
     "application/single_app/functions_orchestration_workflow_proposal_decisions.py::read_proposal_workflow": "dc24eb2fb131298f13662dea1cca7f0d97a7aaaf312ff720b8e2b8e4c72358c0",
-    "application/single_app/functions_orchestration_workflow_results.py::_point_read": "4620c22db8dd6c7f18a0a6e96def9f9176246522529434a2ce9d2fb00759295f",
-    "application/single_app/functions_orchestration_workflow_results.py::_query_runs": "cb98bdfce574b42c37ad0603fd7b1bf4c9dec9e47254d4893a0d29ecd9854364",
+    "application/single_app/functions_orchestration_workflow_results.py::_point_read": "a0641aded35b57cc63ec31cfe6b23085f7b881340b1f43cf36b58e7ad9efaf31",
+    "application/single_app/functions_orchestration_workflow_results.py::_query_runs": "1094e278f06f60b50cc04a3d023766d8c36eab95c6b7d98c6eaf0fe08cb62793",
     "application/single_app/functions_orchestration_workflow_run_links.py::_point_read": "cfe6ae27270536f1ad9bff61a5f9ba0ab3220bfe76dbe98218c475da152a9e3f",
     "application/single_app/functions_personal_actions.py::_ensure_personal_secret_name_available": "c66da07de735af3606d93aefd9f20cb7d7a4d04411f40a330412876396437256",
     "application/single_app/functions_personal_actions.py::_find_personal_action_record": "4b2631f58701c6c373664b928006720d17495a890ff2e3116e660e8e511913a6",
