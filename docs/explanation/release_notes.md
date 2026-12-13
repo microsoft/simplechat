@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.204)**
+
+#### Bug Fixes
+
+*   **Four Shared Modules Export Only Their Own Names**
+    *   `functions_authentication`, `functions_settings`, `functions_documents` and `functions_logging` had no `__all__`, so each of their 100 star imports copied every public name the module bound, including its own imports and everything it received through its own star imports. CodeQL reported each one as polluting its module's namespace.
+    *   Each module now lists in `__all__` only its own names that other modules use (25, 87, 36 and 3). The 23 modules that relied on a name passing through one of them, such as `logging`, `os`, `log_event` or `enabled_required`, now import it directly. Apart from import lines and the lists, no code changed.
+    *   The `config.py` export test now covers these four modules too, and fails when a module would lose a name it reached through a chain of star imports.
+    *   (Ref: `functions_authentication.py`, `functions_settings.py`, `functions_documents.py`, `functions_logging.py`, 21 `functions_*`/`route_*`/`swagger_wrapper` modules, `test_module_all_exports.py`, `cosmos_response_boundaries.json`, `MODULE_ALL_EXPORTS_FIX.md`)
+
 ### **(v1.0.198)**
 
 #### Bug Fixes
