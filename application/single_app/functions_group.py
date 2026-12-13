@@ -5,6 +5,7 @@ import copy
 from azure.core import MatchConditions
 from functions_model_persona import validate_model_persona_settings_document
 
+from azure.cosmos import exceptions
 from config import *
 import uuid
 from datetime import datetime

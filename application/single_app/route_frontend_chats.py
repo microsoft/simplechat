@@ -7,6 +7,8 @@ from content_screening.access import (
     build_available_document_response,
 )
 from content_screening.contracts import ScreeningError
+import mimetypes
+import tempfile
 from config import *
 import fitz
 import random
