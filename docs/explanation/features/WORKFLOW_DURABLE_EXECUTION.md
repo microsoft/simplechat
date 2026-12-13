@@ -187,6 +187,20 @@ Worker interruption, unclassified operation failures, approval waits, and
 uncertain external effects retain their existing explicit recovery safeguards.
 Correcting the saved workflow and explicitly starting a new run leaves the
 original failed run intact. Existing waiting runs are not migrated automatically.
+
+Since **1.0.207**, every failed operation is recorded with typed facts
+(`error_code`, `exception_type`, `failure_phase`, `effect_certainty`,
+`terminal_failure`) on the unit, execution, attempt and any gate, and with one
+`[WORKFLOW_RUNTIME] Task unit failed.` log record, before any gate opens. Whether
+a failed task may be repeated is derived from the task: a model task with no chat
+capabilities and no Microsoft 365 source, with no document action or an Analyze
+or Compare action, a Merge, a runtime document choice and a chat-execution child
+act only inside the run's checkpoints. Their failures finish the task (a failure
+that repeats on the same inputs) or retry within the workflow's retry setting (one
+that may pass) instead of opening a recovery gate. A unit that is about to queue
+work the run does not own, such as a background tabular output run, first records
+`effect_certainty: possible` and keeps the gate. See
+[Workflow document run item identity and task failure facts](../fixes/WORKFLOW_DOCUMENT_RUN_ITEM_IDENTITY_AND_TASK_FAILURE_FACTS_FIX.md).
 See [Workflow budget failure recovery](../fixes/WORKFLOW_BUDGET_FAILURE_RECOVERY_FIX.md)
 and [Workflow tool failure status fix](../fixes/WORKFLOW_TOOL_FAILURE_STATUS_FIX.md).
 

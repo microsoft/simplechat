@@ -219,7 +219,11 @@ final representation becomes available; a preview does not satisfy that gate.
 **Needs your decision** (a recovery gate) means a task failed and an action
 might already have happened. Inspect the external destination before confirming
 a retry, or cancel the run. The run waits until you decide, and you get a
-notification that links to it.
+notification that links to it. Since **1.0.207**, a task that can act only inside
+the run (a model task that analyzes, compares or merges documents, with no chat
+capabilities or Microsoft 365 sources) never waits here: a failure ends the task
+with its reason in the task results, or retries within the workflow's retry
+setting.
 
 Since **0.261.362**, a local input-budget or model-token configuration refusal
 instead records a failed task with an explanation. Expand that run's task

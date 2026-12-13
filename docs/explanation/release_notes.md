@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.207)**
+
+#### Bug Fixes
+
+*   **Durable Analyze and Compare Tasks No Longer Fail on Their First Write**
+    *   Every durable workflow task that ran an Analyze or Compare action over a document that did not come from File Sync failed before it read anything. Its document run item wrote empty File Sync workspace fields under `scope_type` and `scope_id`, which a durable run's journal owns, and the journal refused the write. Both one-time hand-offs accepted in test run 23 stopped this way on their first document and waited a day at a recovery gate.
+    *   The run item now keeps File Sync's workspace in its own fields, and Resume failed items reads them (and the old fields on items saved before).
+    *   Every task failure now has typed facts (code, exception type, phase, effect certainty, whether it repeats) and one `[WORKFLOW_RUNTIME] Task unit failed.` log record, before any gate. Until now a failure no policy named left no trace: its gate raised past the runner's own log.
+    *   Whether a failed task may be repeated is derived from the task in one place. Analyze and Compare on a model with no chat capabilities and no Microsoft 365 source can act only inside the run's checkpoints, so a failure ends or retries instead of waiting at a gate. A task that queues a background tabular run records a possible effect first and keeps the gate.
+    *   (Ref: `functions_workflow_runner.py`, `functions_workflow_structured_execution.py`, `functions_workflow_execution.py`, `functions_workflow_policy_errors.py`, `functions_workflow_runtime_store.py`, `route_backend_workflows.py`, `test_workflow_task_failure_facts.py`, `WORKFLOW_DOCUMENT_RUN_ITEM_IDENTITY_AND_TASK_FAILURE_FACTS_FIX.md`)
+
 ### **(v1.0.206)**
 
 #### Bug Fixes
