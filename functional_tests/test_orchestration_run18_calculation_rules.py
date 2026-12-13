@@ -2,7 +2,7 @@
 # test_orchestration_run18_calculation_rules.py
 """
 Functional test for run 18 finding 6: calculations that ended calculation_rule_undefined.
-Version: 1.0.176
+Version: 1.0.190
 Implemented in: 1.0.88
 Whether a rule statement stands is decided by whether its author holds a program, in: 1.0.161
 
@@ -459,12 +459,15 @@ def test_only_the_reply_asks_for_the_rule_never_the_steps_own_failure():
     assert result["summary"] == result["error"] == fact
     assert schema.safe_failure(result["failure"])["message"] == fact
     assert ASK_FOR_THE_RULE not in json.dumps(result)
-    # The reply of the attempt says what the person can do. The page holds that reply back
-    # when the server goes on to another attempt by itself (turn_continues).
-    assert schema.failure_causes([result["failure"]]) == [f"{fact} {ASK_FOR_THE_RULE}"]
-    assert schema.failure_explanation([result["failure"]]) == (
-        f"I couldn't complete this request.\n\n{fact} {ASK_FOR_THE_RULE}"
-    )
+    # The reply of the attempt says what the person can do, in its closing, only where they can
+    # take it (from 1.0.190): not when the server goes on to another attempt by itself.
+    assert schema.failure_causes([result["failure"]]) == [fact]
+    assert schema.failure_explanation(
+        [result["failure"]], disposition=schema.TURN_PERSON_MAY_ACT, recovery={"eligible": False},
+    ) == f"I couldn't complete this request.\n\n{fact}\n\n{ASK_FOR_THE_RULE}"
+    assert schema.failure_explanation(
+        [result["failure"]], disposition=schema.TURN_SERVER_CONTINUES, recovery={"eligible": True},
+    ) == f"I couldn't complete this request.\n\n{fact}\n\n{schema.SERVER_CONTINUES_CLOSING}"
     # Another calculation failure gains nothing.
     invalid = schema.build_failure("calculation_program_invalid")
     assert schema.failure_causes([invalid]) == [invalid["message"]]

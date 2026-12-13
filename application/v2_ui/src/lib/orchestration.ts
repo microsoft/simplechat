@@ -120,6 +120,12 @@ export interface OrchestrationTurnContinuation {
 
 export type OrchestrationWaitingOn = 'person' | 'work';
 
+/**
+ * Who acts next after a failed attempt (from 1.0.190): the server goes on, the person may act,
+ * or there is nothing to do. The attempt's saved reply ends with a closing written from it.
+ */
+export type OrchestrationTurnDisposition = 'server_continues' | 'person_may_act' | 'nothing_to_do';
+
 export interface OrchestrationAttempt {
     run_id?: string;
     turn_id?: string | null;
@@ -132,6 +138,8 @@ export interface OrchestrationAttempt {
     latest_attempt_run_id?: string;
     /** Present on a failed attempt whose turn is still in progress: the server goes on from it. */
     turn_continues?: OrchestrationTurnContinuation;
+    /** Who acts next after a failed attempt, as its saved reply was written (from 1.0.190). */
+    turn_disposition?: OrchestrationTurnDisposition;
     /**
      * Who a waiting run waits on (from 1.0.82): `person` while a step waits for their answers or
      * credentials, `work` while the server goes on by itself. Absent when the run is not waiting.
@@ -266,6 +274,8 @@ export function normalizeOrchestrationAttempt(value: unknown): OrchestrationAtte
         ...(deliverableStates ? { deliverable_states: deliverableStates } : {}),
         // Always present, so a newer read on which the turn no longer goes on replaces an older one.
         turn_continues: turnContinues,
+        turn_disposition: data.turn_disposition === 'server_continues' || data.turn_disposition === 'person_may_act'
+            || data.turn_disposition === 'nothing_to_do' ? data.turn_disposition : undefined,
         // Always present, so a newer read that is no longer waiting replaces an older answer.
         waiting_on: data.waiting_on === 'person' || data.waiting_on === 'work' ? data.waiting_on : undefined,
     };
