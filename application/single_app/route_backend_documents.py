@@ -10,6 +10,8 @@ from content_screening.access import (
     register_document_api_guards,
 )
 from content_screening.contracts import SCREENING_FIELD, ScreeningError
+import tempfile
+from azure.cosmos import exceptions
 from config import *
 import traceback
 import uuid

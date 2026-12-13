@@ -23,6 +23,8 @@ if sys.platform == 'win32':
 
 import app_settings_cache
 from chat_link_contract import chat_link_reference_from_path
+import re
+from functions_appinsights import log_event
 from config import *
 import markdown2
 from flask import (

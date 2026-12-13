@@ -22,6 +22,8 @@ from app_settings_store import (
 )
 from model_catalog_runtime import configure_catalog_provider
 from model_catalog_updates import CatalogUpdates
+import base64
+from azure.cosmos import exceptions
 from config import *
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from bs4 import BeautifulSoup

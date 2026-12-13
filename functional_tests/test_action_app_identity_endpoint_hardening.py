@@ -2,7 +2,7 @@
 # test_action_app_identity_endpoint_hardening.py
 """
 Functional test for action app-identity endpoint hardening.
-Version: 0.260.006
+Version: 1.0.198
 Implemented in: 0.260.006
 
 Actions can be configured with a caller-supplied endpoint while authenticating with the
@@ -48,7 +48,8 @@ def _install_config_stub():
         elif isinstance(node, (ast.FunctionDef, ast.ClassDef)):
             names = [node.name]
         for name in names:
-            if hasattr(config_stub, name):
+            # Skip dunders: a MagicMock __all__ would make `from config import *` import nothing.
+            if name.startswith("__") or hasattr(config_stub, name):
                 continue
             try:
                 setattr(config_stub, name, __import__(name))

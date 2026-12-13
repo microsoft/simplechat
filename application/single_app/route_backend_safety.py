@@ -9,6 +9,7 @@ from azure.core.exceptions import AzureError
 from azure.cosmos.exceptions import CosmosAccessConditionFailedError, CosmosResourceNotFoundError
 from flask import make_response
 
+from azure.cosmos import exceptions
 from config import *
 from datetime import datetime, timedelta
 from flask import jsonify, request, session
