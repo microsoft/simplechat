@@ -15,11 +15,12 @@ Only the seams that keep a pure-logic module from importing are stubbed. A test
 that needs real behaviour from one of these dependencies should not be using
 this helper.
 
-Version: 0.261.497
+Version: 1.0.204
 Workflow diagnostic import surface updated in: 0.261.140
 Workflow creation activity stub added in: 0.261.207
 Managed CA trust resolver added in: 0.261.485
 Real module values for stubs added in: 0.261.497
+enabled_required gate added in: 1.0.204
 """
 
 import ast
@@ -66,6 +67,21 @@ def resolve_model_endpoint_ca_trust(endpoint, settings, legacy_path):
     return _load_real_ca_trust_resolver()(endpoint, settings, legacy_path)
 
 
+def _enabled_required(settings_module, setting_key):
+    """The real functions_settings.enabled_required gate, reading the stub's settings."""
+    def decorator(function):
+        @functools.wraps(function)
+        def wrapper(*args, **kwargs):
+            if not settings_module.get_settings().get(setting_key, False):
+                from flask import jsonify
+
+                setting_key_as_statement = setting_key.replace("_", " ").title()
+                return jsonify({"error": f"{setting_key_as_statement} is disabled."}), 400
+            return function(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
 def _build_stub_modules():
     """Return the stand-in modules that break the import chain to config.py."""
     activity_logging = types.ModuleType("functions_activity_logging")
@@ -102,6 +118,9 @@ def _build_stub_modules():
     settings.sanitize_settings_for_user = lambda values: dict(values or {})
     # Custom transport runtimes import this lazily when they build a guarded client.
     settings.resolve_model_endpoint_ca_trust = resolve_model_endpoint_ca_trust
+    # Route modules decorate handlers with it when they register. functions_authentication
+    # no longer passes it on through its star import (1.0.204), so the stub supplies it.
+    settings.enabled_required = functools.partial(_enabled_required, settings)
 
     return {
         "functions_activity_logging": activity_logging,

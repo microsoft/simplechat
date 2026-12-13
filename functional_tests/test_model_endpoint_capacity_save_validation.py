@@ -1,7 +1,7 @@
 # test_model_endpoint_capacity_save_validation.py
 """
 Functional tests for safe capacity validation at existing endpoint save routes.
-Version: 0.261.484
+Version: 1.0.204
 Implemented in: 0.261.035
 Catalog association round trips implemented in: 0.261.126
 Explicit route and global agent projection regressions added in: 0.261.435
@@ -452,7 +452,6 @@ def _check_editor_projection_round_trips(web, defaults, settings_module, models,
             patch.object(admin, "get_settings", side_effect=snapshot),
             patch.object(admin, "get_current_user_id", return_value="budget-admin"),
             patch.object(admin, "get_user_settings", side_effect=user_settings),
-            patch.object(admin, "get_audio_runtime_capabilities", return_value={}),
             patch.object(
                 admin,
                 "get_application_update_status",
