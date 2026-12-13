@@ -1661,6 +1661,11 @@ function holdFailedAttempt(
         // No attempt follows after all: this attempt is the turn's end, and its reply shows why.
         useOrchestrationStore.getState().updateRunRecovery(runId, { turn_continues: undefined });
         settleFailed();
+        // The streamed reply said the next attempt follows. Once the server stops, it writes the
+        // reply again for what the person can do now (from 1.0.190), so the saved one is read.
+        if (useChatStore.getState().activeConversationId === conversationId) {
+            void useChatStore.getState().reloadMessages();
+        }
     });
 }
 
