@@ -132,8 +132,15 @@ export interface WorkflowRunStatusRow extends WorkflowRunRowIdentity {
     error: string | null;
     error_code: WorkflowFailureCode | null;
     retry_blocked: WorkflowRetryBlockedCode | null;
+    /** How many of a finished run's files were made; null for a run without files (from 1.0.211). */
+    files: WorkflowRunFiles | null;
     actions: WorkflowRunActions;
     live: boolean;
+}
+
+export interface WorkflowRunFiles {
+    delivered: number;
+    not_delivered: number;
 }
 
 /** A row whose ids are good but whose status can't be read. It offers Open run and nothing else. */
@@ -317,6 +324,11 @@ function statusOf(value: Record<string, unknown>): Omit<WorkflowRunStatusRow, ke
     if (retryBlocked !== null && !oneOf(WORKFLOW_RETRY_BLOCKED_CODES, retryBlocked)) {
         return null;
     }
+    // A server before 1.0.211 sends no file counts; that reads as a run without files.
+    const files = value.files === undefined ? null : filesOf(value.files);
+    if (files === undefined) {
+        return null;
+    }
     // What the card has to say for each phase must be there to say.
     if (phase === 'needs_you' && waiting === null) {
         return null;
@@ -339,9 +351,19 @@ function statusOf(value: Record<string, unknown>): Omit<WorkflowRunStatusRow, ke
         error,
         error_code: errorCode,
         retry_blocked: retryBlocked,
+        files,
         actions,
         live: value.live,
     };
+}
+
+function filesOf(value: unknown): WorkflowRunFiles | null | undefined {
+    if (value === null) return null;
+    if (!isRecord(value)) return undefined;
+    const delivered = countOrNull(value.delivered);
+    const notDelivered = countOrNull(value.not_delivered);
+    if (typeof delivered !== 'number' || typeof notDelivered !== 'number') return undefined;
+    return { delivered, not_delivered: notDelivered };
 }
 
 function rowOf(value: unknown): WorkflowRunRow | null {
@@ -489,6 +511,16 @@ const WAITING_TEXT: Record<WorkflowWaitingReason, string> = {
     deadline_exceeded: 'Paused. Open the run to continue.',
     paused: 'Paused. Open the run to continue.',
 };
+
+/**
+ * How many of the run's files were made, shown when some were not: "3 of 4 files made"
+ * (from 1.0.211). The run's message names each missing file and why.
+ */
+export function workflowRunFilesText(row: WorkflowRunRow): string | null {
+    if (row.kind !== 'status' || row.files === null || row.files.not_delivered === 0) return null;
+    const total = row.files.delivered + row.files.not_delivered;
+    return `${row.files.delivered} of ${total} ${total === 1 ? 'file' : 'files'} made`;
+}
 
 export function workflowWaitingText(reason: WorkflowWaitingReason): string {
     return WAITING_TEXT[reason];

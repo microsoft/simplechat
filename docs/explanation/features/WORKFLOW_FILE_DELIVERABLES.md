@@ -1,6 +1,6 @@
 # Workflow file deliverables
 
-**Version: 1.0.210** (tracked in `application/single_app/config.py`)
+**Version: 1.0.211** (tracked in `application/single_app/config.py`)
 
 **Implemented in version: 1.0.210**
 
@@ -48,9 +48,19 @@ flowchart TD
     F1 --> M[materialize_workflow_file_output: render, upload, bind]
     F2 --> M
     F3 --> M
+    F2 -. content task fails or is not accepted .-> S[File task skipped: source_not_produced]
+    F3 -. content task fails or is not accepted .-> S
     M --> O[deliverable_outcomes on the run record]
-    O --> Q[Delivery message: file cards and Not delivered lines]
+    S --> O
+    O --> E{Any file not delivered?}
+    E -- no --> E1[Run Completed]
+    E -- yes --> E2[Run Partly completed: report and the files made]
+    E1 --> Q[Delivery message: file cards and Not delivered lines with a reason]
+    E2 --> Q
 ```
+
+The dotted path is the file branch (from 1.0.211): a failure there costs only
+the files that depend on it, never the report or the other files.
 
 ### The file task
 
@@ -117,14 +127,69 @@ Each file task ends with one typed outcome, saved on the run record as
 | `delivered` | | The file was made; the outcome carries its public card. |
 | `not_delivered` | `render_refused:<code>` | The renderer refused the input, with its closed code (for example `invalid_records`, `layout_overflow`). |
 | `not_delivered` | `source_unavailable` | The node output could no longer be read. |
+| `not_delivered` | `source_not_produced` | The task that writes the file's content failed, or its output was not accepted (from 1.0.211). The file task was skipped without starting. |
 | `not_delivered` | `task_failed` | The file task failed. |
 | `not_delivered` | `not_run` | The run ended before the file task ran. |
 
+From 1.0.211 a `not_delivered` outcome can also carry:
+
+- `cause`: the closed code of why the work did not finish. For
+  `source_not_produced` it is the content task's own failure code (for example
+  `workflow_task_exception`, a model endpoint code) or `output_invalid` /
+  `output_incomplete` when its output was not accepted. For `task_failed` it is
+  the file task's failure code.
+- `source_task_id`: the content task that did not produce the file's content.
+
+The cause comes from the typed failure facts the task's unit records
+(`functions_workflow_policy_errors.py`, from 1.0.207); no message text is read.
+
 A refusal or an unreadable source ends only that file; the run goes on and its
 report is still delivered. Any other error (storage, a retryable render error)
-is raised, so the runtime's own retry and halt rules apply. Each refusal logs
+is raised, so the runtime's own retry rules apply; once its attempts are spent
+the failure is contained like any other on the file branch (below). Each refusal logs
 `[WORKFLOW_RUNNER] File task render refused; the file is not delivered.` at
 warning, with the run id, format and code only.
+
+### A file that cannot be made never stops the run
+
+From 1.0.211 the flow compiler marks the **file branch** (`file_branch` in the
+compiled flow, `_file_branch` in `functions_workflow_flow.py`): every file task
+outside a loop, and every task outside a loop whose saved outputs only those
+tasks read. The readers come from the compiled bindings: tasks, joins, loop
+and Repeat exports, Collects, conditions and the flow's own outputs. So a task
+that anything else reads, the run's report among them, is never on the branch.
+The rule reads the flow's wiring, not task names, formats or text.
+
+When a task on the file branch fails, or its output is not accepted, the runner
+records the failure with its typed facts and goes on, under either error
+strategy (`halt` or `continue`). The flow runner then skips, with reason
+`source_not_produced`, every file-branch task that reads it, so no model is
+called and no file task starts for content that does not exist.
+
+When the run ends:
+
+| What happened | Run status | `partial_causes` |
+| --- | --- | --- |
+| Every file made | `completed` | |
+| A file `not_delivered` for any reason | `completed_partial` (**Partly completed**) | `files_not_delivered` |
+| A result accepted as partial | `completed_partial` | `accepted_partial_result` |
+| Both | `completed_partial` | both |
+| A task off the file branch failed (the report, an item task, the Collect) | `failed`, as before | |
+
+Only `not_delivered` counts; an outcome state that is not a failure (for
+example a file with nothing to make) does not make the run partly complete.
+`partial_causes` is saved on the run record. A follow-up question about the
+run reads its report as whole unless `accepted_partial_result` is among them,
+so a report with a missing file is not described as possibly incomplete. A run
+record saved before this version keeps the status reading.
+
+The run record also saves `file_counts` (`{delivered, not_delivered}`), and the
+run's card in the chat says how many files were made when some were not, for
+example "3 of 4 files made".
+
+A file-branch task that may have acted outside the run (an agent with tools)
+still waits at the recovery gate, as from 1.0.194; the run is not lost while it
+waits.
 
 ### Delivery to the chat
 
@@ -133,9 +198,21 @@ adds to the message it posts:
 
 - the public card of each delivered file, in `generated_analysis_artifacts`;
   each card names the run's conversation, where the file is;
-- `workflow_delivery_notes`: chat's own "Delivery notes:" list with
-  "Not delivered: {description}. The file was not created." for each file not
-  made.
+- `workflow_delivery_notes`: chat's own "Delivery notes:" list with one
+  "Not delivered: {description}. {why}" line for each file not made. From
+  1.0.211 the sentence comes from the outcome's closed reason:
+
+  | Reason | Sentence |
+  | --- | --- |
+  | `render_refused` | Its content could not be made into this format. |
+  | `source_unavailable` | The result it is made from could no longer be read. |
+  | `source_not_produced` | The step that writes its content did not finish. |
+  | `task_failed` | Making the file failed. |
+  | `not_run` | The run ended before it was made. |
+
+  A reason this version does not know keeps "The file was not created." Chat's
+  own `render_file` lines are unchanged. The cause code is not put in the
+  sentence; it is on the outcome and the run page.
 
 A failed or cancelled run reports every file task as not delivered. With
 **Use workflow results in chat** off, only the status note is posted, with no
@@ -208,7 +285,7 @@ render matches the digest saved for it.
 
 ### Known limitations
 
-These three are known follow-ups, each planned as its own change after this one:
+Two follow-ups remain from 1.0.210, each planned as its own change:
 
 - **No PowerPoint from a hand-off.** A workflow output contract cannot express
   the deck's schema, so a hand-off output in PPTX is refused when it is drafted.
@@ -216,11 +293,20 @@ These three are known follow-ups, each planned as its own change after this one:
   its own path, not through the bound file-task publish half: the version 2
   binding authorizes by a node output receipt, and a Merge file is made from
   workspace documents, so it needs a document-source binding of its own.
-- **A failed file task stops the run.** Error handling is set for a whole run,
-  and hand-off runs halt on the first error. A content or file task that fails
-  (not a refused render or an unreadable source, which only leave that file
-  out) halts the run, so its report is not delivered either. The follow-up ends
-  such a run partly complete, with the report and the files that were made.
+
+The third, a failed file task stopping the run, is fixed in 1.0.211 (above).
+What that change leaves:
+
+- **No retry of only the missing file.** A partly completed run has ended and
+  its message is posted; it cannot be resumed to make one file. Ask for the
+  file again in the chat, or start the workflow again.
+- **The recovery gate has no "continue without this file" choice.** An agent
+  content task that may have acted waits for retry or cancel, and Cancel loses
+  the report. A third choice is a follow-up.
+- **Hand-off content tasks get no second attempt.** Hand-off runs set
+  `retry_count` to 0; a separate follow-up covers a retry allowance.
+- A file task inside a loop keeps the run's own per-item rules; only file
+  tasks outside every loop are on the file branch.
 
 Also:
 
