@@ -20,7 +20,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 | Version | Page |
 | --- | --- |
-| v1.0.192 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
+| v1.0.189 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.187 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.186 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
 | v1.0.185 | [Release notes index]({{ '/explanation/release_notes/' | relative_url }}) |
@@ -529,19 +529,18 @@ This page includes the latest release notes inline. Older release sections are s
 
 ## Latest release notes
 
-### **(v1.0.192)**
+### **(v1.0.189)**
 
 #### Bug Fixes
 
-*   **A Calculation Is Bounded by What It Uses, Not by How Many Tables It Reads**
-    *   A chat calculation reused the administrator's Merge document limit (10) as a count of its tables. Measured on test run 23's own tables, 41 tables prepare and calculate in 0.04 seconds against 0.02 for 10, so the count protected nothing. It is gone: a calculation is bounded by its rows, bytes, 96 KB preparation, memory and time. The Merge document action, merge and inspect steps keep their document limit.
-    *   A preparation over its bound now fails as `calculation_bound_passed` with typed facts for the planner: the bound, its limit, the measure and the parts of the largest tables. A plan may hold more than one calculation (`tabular_analyze` has no per-plan step limit).
-    *   A step over its own document limit is refused with its measure and no longer names hand-off as the way out. A capability's per-plan limit names the capability, its count and its limit.
-    *   (Ref: `functions_orchestration_merge.py`, `functions_orchestration_native_results.py`, `functions_tabular_merge.py`, `functions_orchestration_schema.py`, `functions_orchestration_registry.py`, `CALCULATION_RESOURCE_BOUNDS_AND_HANDOFF_ADMISSION_FIX.md`)
-*   **Hand-off Is Admitted on Facts, and Says What It Delivers**
-    *   A `workflow_handoff` step is accepted only when the plan's intent says the work is for later or unattended (`intent.delivery`), when its documents are more than one chat plan can read by the server's own limits, or when the turn already passed the plan-wide step budget. Otherwise it is refused with those numbers and planned in chat. In run 23, a request for four files over 19 documents was handed off to a workflow that makes no files.
-    *   A ready hand-off's reply says how many documents it reviews and that it posts one written report in the chat and makes no files.
-    *   (Ref: `functions_orchestration_workflow_handoffs.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `test_orchestration_calculation_bounds_and_handoff_admission.py`, `CHAT_ORCHESTRATION_WORKFLOW_HANDOFF.md`, `MULTI_FILE_TABULAR_CALCULATIONS.md`)
+*   **A Failure That Cannot Pass Is Not Run Again, and Its Facts Go to Its Author**
+    *   In run 23 a calculation's preparation asked a table for a column it does not have. The step failed with a generic "did not produce the complete named results", the same plan ran again, the planner was given only that sentence and wrote the same request under new step names, and the same plan ran once more: four attempts and no answer. Another turn's answer was failed four times for a chart its answer step had already said it could not draw, because the calculation matched no rows.
+    *   Every failure now states, where it is made, whether the same inputs fail again (`repeats_on_retry`). The native calculation bridge, spreadsheet merge and inspection, document merge and reference inspection each classify every engine code they map; a provider condition, a time or memory limit, storage and an unexplained execution stay retryable. A marked failure is followed by the planner's revision at once, never by the same plan.
+    *   A step that asks its table for a column, sheet or named table the table does not hold fails with `source_request_mismatch` and keeps what it asked for and what the table holds. The planner's revision is shown both, and a revision that asks again for the same missing columns is refused. The same check runs at planning time when the selection's inspection already shows the table's header.
+    *   Attempts are compared by what failed (capability, code, the engine's code and what was refused), not by step name, so a revision that fails the same way is recognized.
+    *   A chart or diagram an answer step was told it owed and still did not show is listed in the reply's delivery notes and the answer is delivered; the attempt is not failed and nothing runs again for it.
+    *   A calculation author's statement that names no kind is answered once with what each kind is checked against; made again, it goes to the planner with its reason instead of a retry of the same plan.
+    *   (Ref: `functions_orchestration_failures.py`, `functions_orchestration_native_results.py`, `functions_orchestration_progress.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_schema.py`, `functions_orchestration_execution.py`, `test_orchestration_run23_failure_kinds.py`, `RUN23_FAILURE_KINDS_FIX.md`)
 
 ### **(v1.0.187)**
 

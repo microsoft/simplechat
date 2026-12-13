@@ -1,7 +1,7 @@
 # functions_orchestration_merge.py
 """Deterministic spreadsheet merging and inspection for Gather / Reason / Render orchestration.
 
-Version: 0.261.242
+Version: 1.0.189
 Implemented in: 0.261.239
 Inspection, reconciliation policies and prepared column mappings added in: 0.261.240
 
@@ -90,6 +90,28 @@ INSPECT_FAILURE_CODES = {
     "too_many_sources": "inspect_limit_exceeded",
     "inspection_too_large": "inspect_limit_exceeded",
 }
+
+
+# Engine codes whose request may pass when it is made again (from 1.0.189): a source that could
+# not be read this time. Every other engine code this module maps is about the request, the
+# files' content or a limit on them, and the engine is deterministic, so the same plan meets the
+# same refusal (``repeats_on_retry``). A code it does not map stays unmarked.
+MERGE_ENGINE_CODES_MAY_PASS = frozenset({"source_unavailable"})
+# What a merge step asked for by name that the merged files do not hold.
+MERGE_REQUEST_NAME_KINDS = {
+    "dedupe_column_not_found": "column", "sort_column_not_found": "column", "sheet_not_found": "sheet",
+}
+
+
+def merge_failure_repeats(error):
+    """Whether the same merge request fails this way again (from 1.0.189)."""
+    code = getattr(error, "code", None)
+    return code in MERGE_FAILURE_CODES and code not in MERGE_ENGINE_CODES_MAY_PASS
+
+
+def inspect_failure_repeats(error):
+    """Whether the same inspection request fails this way again (from 1.0.189)."""
+    return getattr(error, "code", None) in INSPECT_FAILURE_CODES
 
 
 def merge_failure_code(error):

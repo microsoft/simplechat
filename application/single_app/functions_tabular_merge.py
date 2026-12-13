@@ -1,7 +1,7 @@
 # functions_tabular_merge.py
 """Deterministic merging and inspection of CSV and Excel files.
 
-Version: 0.261.446
+Version: 1.0.189
 Implemented in: 0.261.239
 Reconciliation policies, sheet modes, duplicate removal, sorting and inspection added in: 0.261.240
 Single-file merges for workflow files found at run time (min_sources=1) added in: 0.261.241
@@ -1097,7 +1097,20 @@ def prepare_tabular_source_context(
                 )
             requested.update(profile["columns"])
         if not requested.issubset(set(columns)):
-            raise TabularMergeError("column_not_found", "A requested calculation context column is unavailable.")
+            # Which columns were asked for and are not in the table, and the table's own header,
+            # so the request's author can write it again (from 1.0.189). Run 23 (NASA-09 t2)
+            # asked for "quality_status" of a table whose column is "quality" four times.
+            raise TabularMergeError(
+                "column_not_found", "A requested calculation context column is unavailable.",
+                details={
+                    "names_not_found": [
+                        column for column in list(context_columns) + [
+                            name for profile in key_profiles for name in profile["columns"]
+                        ] if column not in set(columns)
+                    ],
+                    "names_that_exist": list(columns),
+                },
+            )
         values = {column: {} for column in context_columns}
         # Counts only, for every column: their size does not grow with the number of rows.
         value_kinds = {column: dict.fromkeys(TABULAR_VALUE_KINDS, 0) for column in columns}
@@ -1320,7 +1333,16 @@ def _named_workbook_table_range(content, sheet, table_id, limits):
                 node for node in workbook.findall(f".//{{{main}}}sheet") if node.get("name") == sheet
             ]
             if len(selected) != 1:
-                raise TabularMergeError("sheet_not_found", "The selected worksheet is unavailable.")
+                raise TabularMergeError(
+                    "sheet_not_found", "The selected worksheet is unavailable.",
+                    details={
+                        "names_not_found": [sheet] if isinstance(sheet, str) else [],
+                        "names_that_exist": [
+                            node.get("name") for node in workbook.findall(f".//{{{main}}}sheet")
+                            if isinstance(node.get("name"), str)
+                        ],
+                    },
+                )
             identifier = selected[0].get(f"{{{document_relationships}}}id")
             reference = [
                 node for node in references.findall(f"{{{relationships}}}Relationship")
@@ -1564,6 +1586,7 @@ class _Merger:
         if missing:
             raise TabularMergeError(
                 code, f"The column(s) to {purpose} by aren't in the merged table: {', '.join(_quoted(missing))}.",
+                details={"names_not_found": list(missing), "names_that_exist": list(self.data_index)},
             )
 
     # -- tables ------------------------------------------------------------
@@ -2910,7 +2933,7 @@ def _select_sheet(sheets: List[Tuple[str, str]], requested, source):
             "sheet_not_found",
             f'{_safe_name(source)} has no sheet named "{requested}". Its sheets are: '
             f"{', '.join(_quoted(names))}.",
-            details={"available_sheets": names},
+            details={"available_sheets": names, "names_not_found": [requested], "names_that_exist": list(names)},
         )
     for name, state in sheets:
         if state == "visible":
