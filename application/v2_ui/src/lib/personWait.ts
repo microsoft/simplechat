@@ -38,6 +38,8 @@ export interface PersonWait {
     choices: string[];
     since: string | null;
     expires_at: string | null;
+    /** Whether the waiting question's text was shown or withheld by the content check (from 1.0.195). */
+    display?: { state: 'shown' | 'withheld'; reason: 'findings' | 'not_checked' | null };
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -56,5 +58,10 @@ export function isPersonWait(value: unknown): value is PersonWait {
         && Array.isArray(value.choices)
         && value.choices.every((choice) => typeof choice === 'string' && allowed.includes(choice))
         && optionalText(value.request_id) && optionalText(value.since) && optionalText(value.expires_at)
+        && (value.display === undefined || (
+            isRecord(value.display) && (value.display.state === 'shown' || value.display.state === 'withheld')
+            && (value.display.reason === null || value.display.reason === 'findings'
+                || value.display.reason === 'not_checked')
+        ))
     );
 }
