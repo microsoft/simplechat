@@ -217,11 +217,11 @@ from functions_workflow_context import (
 )
 from functions_orchestration_final_attempt import final_attempt_note
 from functions_task_completeness import (
-    SETTLED_MADE, SETTLED_NOT_MADE, CompletenessError, person_only_note, settle_awaited, unmet_requirements_note,
+    SETTLED_MADE, SETTLED_NOT_MADE, person_only_note, settle_awaited, unmet_requirements_note,
 )
 from model_endpoint_clients import (
     ModelEndpointBehavior, create_completion_with_response_format,
-    extract_chat_completion_response_text, is_transient_model_error,
+    extract_chat_completion_response_text,
 )
 
 
@@ -535,20 +535,19 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                     max_tokens=reply_tokens,
                 )
             except Exception as exc:
-                transient_check = stage == "completeness_check" and is_transient_model_error(exc)
                 # A rate limit, an outage, a timeout or a lost connection passes: the step that
                 # made this request settles as failed with its typed code and is retried after
                 # the provider's wait (from 1.0.89). Before, it ended the turn as model_failed
-                # and left the step running (run 18: FDA-11).
-                provider = None if transient_check else model_provider_failure(exc)
-                if transient_check or provider is not None or isinstance(exc, (OpenAIError, AzureError)):
+                # and left the step running (run 18: FDA-11). The answer check's calls are model
+                # calls like any other: until 1.0.201 the check made on the whole answer turned
+                # such a failure into its own code.
+                provider = model_provider_failure(exc)
+                if provider is not None or isinstance(exc, (OpenAIError, AzureError)):
                     log_event(
                         "[ORCHESTRATION] The answer model request failed.",
                         level=logging.WARNING,
                         extra={"stage": stage, "error_type": type(exc).__name__},
                     )
-                    if transient_check:
-                        raise CompletenessError("completeness_checker_unavailable") from exc
                     if provider is not None:
                         log_model_provider_failure(provider, stage=stage)
                         raise ModelProviderUnavailableError.from_failure(provider, stage=stage) from exc
@@ -572,8 +571,6 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
             revalidate()
             assert_current_request_sources_available()
             if not response or not response.choices:
-                if stage == "completeness_check":
-                    raise CompletenessError("completeness_report_invalid")
                 raise HarnessExecutionError("model_failed", rule="reply_empty", stage=stage)
             choice = response.choices[0]
             finish_reason = getattr(choice, "finish_reason", None)
@@ -614,15 +611,11 @@ def build_harness_invoke_prompt(model, *, token_usage, revalidate, observations=
                 "model_failed", rule="generation_incomplete", stage=stage,
             )
         if finish_reason not in (None, "stop"):
-            if stage == "completeness_check":
-                raise CompletenessError("completeness_report_invalid")
             raise HarnessExecutionError(
                 "model_failed", rule="incomplete_completion", stage=stage,
             )
         text = extract_chat_completion_response_text(response)
         if not text.strip():
-            if stage == "completeness_check":
-                raise CompletenessError("completeness_report_invalid")
             raise HarnessExecutionError("model_failed", rule="reply_empty", stage=stage)
         return text
 

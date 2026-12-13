@@ -2,7 +2,7 @@
 # test_orchestration_existing_workflow_answer.py
 """
 Functional test for an answer that states a saved workflow the user already has.
-Version: 1.0.132
+Version: 1.0.201
 Implemented in: 1.0.97
 
 This test ensures that an answer step can be given a saved workflow as a typed input. In run 19
@@ -18,8 +18,8 @@ The plan check refuses a handle the catalog did not offer and a step whose knowl
 general_knowledge, under which a stated source needs no support. When the step runs, each
 workflow is read as it is saved now and given to the answer as ``existing_workflows``: its name,
 schedule, whether it is turned on, and its tasks' names and instructions, with no record, task,
-agent or document id. The check of the answer reads the same values as a source, in one call and
-claim by claim. The planner's workflow instructions now ask the user, through the elicitation
+agent or document id. The check of the answer reads the same values as a source, claim by claim
+(the only check from 1.0.201). The planner's workflow instructions now ask the user, through the elicitation
 shape, whether to use a matching workflow or create a new one, and keep the preview of the
 current period. A compose step that names no workflow keeps the checkpoint fingerprint an
 earlier version saved, so a run that waits across the upgrade still resumes.
@@ -46,7 +46,7 @@ from test_orchestration_workflow_planning_context import (  # noqa: F401
     _build,
     wf,
 )
-from test_orchestration_workflow_proposal_answer_outcome import CHECK_FORMATS, _answer_call, _check_format, _checker
+from test_orchestration_workflow_proposal_answer_outcome import CHECK_FORMATS, _answer_call, _check_format
 from test_orchestration_workflow_proposal_done_when import ZONE
 from test_orchestration_workflow_proposal_routes import WorkflowStore
 from test_orchestration_workflow_propose_capability import _handle, _plan_request, _raw_plan, _record
@@ -442,12 +442,12 @@ def _claim_checker(env, seen):
     return [items, labels, verdicts]
 
 
-def _execute(monkeypatch, plan, planning, replies_for, *, claim_check):
+def _execute(monkeypatch, plan, planning, replies_for):
     env = HarnessEnvironment(monkeypatch)
     env.settings.update(deepcopy(AGENT_SETTINGS))
     env.settings["enable_chat_orchestration_completeness_check"] = True
-    if claim_check:
-        env.settings["enable_chat_orchestration_claim_check"] = True
+    # The test answers the check's calls itself, to read what each is given.
+    env.claim_stand_in = False
     workflows = WorkflowStore("user_id")
     workflows.upsert_item(deepcopy(SAVED_WEEKLY))
     for module in (importlib.import_module("config"), importlib.import_module("functions_personal_workflows")):
@@ -471,9 +471,7 @@ def _execute(monkeypatch, plan, planning, replies_for, *, claim_check):
     return env, frames
 
 
-@pytest.mark.parametrize("check", ["one_call", "claim_by_claim"])
-def test_the_answer_states_the_saved_workflow_and_its_check_reads_it(modules, wf, monkeypatch, composition, check):  # noqa: F811
-    claim_check = check == "claim_by_claim"
+def test_the_answer_states_the_saved_workflow_and_its_check_reads_it(modules, wf, monkeypatch, composition):  # noqa: F811
     planning = _build(wf, [])
     handle = _handle(planning, "workflows", "Weekly mail review")
     record = _record()
@@ -487,8 +485,7 @@ def test_the_answer_states_the_saved_workflow_and_its_check_reads_it(modules, wf
     seen = []
     env, frames = _execute(
         monkeypatch, plan, planning,
-        lambda env: [ANSWER_TEXT, *(_claim_checker(env, seen) if claim_check else [_checker(env, seen)])],
-        claim_check=claim_check,
+        lambda env: [ANSWER_TEXT, *_claim_checker(env, seen)],
     )
     run = env.read()
     assert run["status"] == "completed", [
@@ -501,12 +498,9 @@ def test_the_answer_states_the_saved_workflow_and_its_check_reads_it(modules, wf
     assert composition.KNOWLEDGE_POLICIES["sources"] in system
 
     checks = [_check_format(call) for call in env.model_calls if _check_format(call) in CHECK_FORMATS]
-    if claim_check:
-        assert checks == ["requested_items", "answer_part_labels", "claim_verdicts"] and len(seen) == 3
-        assert seen[2]["evidence"]["existing_workflows"] == [WEEKLY_REPORT]
-    else:
-        assert checks == ["task_completeness_assessment"] and len(seen) == 1
-        assert seen[0]["evidence"]["existing_workflows"] == [WEEKLY_REPORT]
+    # The answer is checked claim by claim, the only check (from 1.0.201).
+    assert checks == ["requested_items", "answer_part_labels", "claim_verdicts"] and len(seen) == 3
+    assert seen[2]["evidence"]["existing_workflows"] == [WEEKLY_REPORT]
     assert any(ANSWER_TEXT in (message.get("content") or "") for message in env.assistant_messages())
 
     # No record, task, agent or document id reaches a model, the stream or the message.
