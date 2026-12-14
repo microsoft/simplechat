@@ -107,7 +107,7 @@ imported name:
 
 | Test, in order | Mechanism |
 |---|---|
-| The importer is a platform module (settings, secrets, sign-in calling up) | **Register once at startup**: the platform module calls a named hook from `platform_hooks`, which has no default. `platform_hook_registration` registers the real functions when `app.py` or `simplechat_scheduler.py` imports it. A hook called before it is registered raises `PlatformHookNotRegisteredError`, which derives from `BaseException` so an `except Exception` handler cannot swallow it. |
+| The importer is a platform module (settings, secrets, sign-in calling up) | **Register once at startup**: the platform module calls a named hook from `platform_hooks`, which has no default. `platform_hook_registration` registers each hook when a process entry imports it (`app.py`, `simplechat_scheduler.py`, and the test process through `functional_tests/conftest.py`); each hook imports its owner when called, as the local import it replaces did. A hook called before it is registered raises `PlatformHookNotRegisteredError`, which derives from `BaseException` so an `except Exception` handler cannot swallow it. |
 | The imported definition, with everything it uses, has no import path back to the importer | **Move it down** to a module in the band of its own highest dependency. The old module keeps the name importable from the new home. |
 | Otherwise | **Pass it in** as an argument: the lower function takes the value or callable; the higher caller supplies it. No default that imports. |
 

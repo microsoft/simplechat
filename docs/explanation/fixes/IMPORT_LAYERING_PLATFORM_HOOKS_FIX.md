@@ -74,11 +74,18 @@ holds them in a registry:
   registered raises `PlatformHookNotRegisteredError`.
 - There is no default and no fallback import.
 
-`platform_hook_registration` imports the ten functions from their owners and
-registers them when it is imported. `app.py` and `simplechat_scheduler.py` import
-it at module level, so both process entries register every hook before any
-request or job runs. The module also checks, at import, that no hook was left
-out.
+`platform_hook_registration` registers the ten hooks when it is imported. Each
+hook is a short function there that imports its owner when it is called, exactly
+as the local import it replaces did. So registering adds no module to the import
+order, and a test that stubs or patches an owner module still reaches its stub.
+The imports are written out, so the layering guard sees them. `app.py` and
+`simplechat_scheduler.py` import the module at the top level, so both process
+entries register every hook before any request or job runs. The module also
+checks, at import, that no hook was left out.
+
+The test process is a process entry too. `functional_tests/conftest.py` imports
+`platform_hook_registration` once, and subprocess probes that load the
+application import it themselves.
 
 `functions_settings` and `functions_keyvault` now call `platform_hook(...)` where
 they used to import. The functions called, their arguments and the handlers
@@ -136,15 +143,34 @@ are no longer in a cycle with the services they call.
   passes through `except Exception`; registration accepts only known names and
   callables; every hook is called and every call names a hook; no hook call sits
   under a handler that catches `BaseException`; the registration module registers
-  each hook from its owner; both process entries import it at module level.
+  each hook from its owner, and registering imports no owner module; both process
+  entries import it at module level.
 - `functional_tests/test_app_settings_import_boundaries.py`: the probe that proves
   `functions_settings`' imports load without configuration now loads the four leaf
   modules and `platform_hooks`, and calls them.
+- `functional_tests/conftest.py`: imports `platform_hook_registration`.
+- Test harnesses that copy settings or Key Vault functions out of source put
+  `platform_hook` in the copied function's namespace:
+  `test_app_settings_store_consistency.py`, `test_workflow_loop_limits.py`,
+  `test_workflow_orchestration_limits_settings.py`,
+  `test_content_screening_settings_api.py` and
+  `test_log_analytics_plugin_user_scope_enforcement.py`.
+- Harnesses that read moved definitions from source now read the leaf modules:
+  `test_app_settings_auxiliary_writers.py` (service health defaults),
+  `test_analysis_unavailable_message_families.py` (workflow loop errors) and
+  `test_support/orchestration_research.py` (Web IQ policy).
+- `test_model_endpoint_app_identity_rule.py`: Key Vault's enforcement point is
+  the `resolve_application_identity_for_use` hook call.
+- `test_chats_user_settings_hardening_fix.py`: its authentication stub supplies
+  `get_current_user_id`. The stub used to lack it, and the removed ImportError
+  fallback quietly loaded the real one.
+- `test_v2_document_source_discovery_imports.py`: its subprocess probe registers
+  the hooks.
 
 ## Validation
 
 - `test_import_layering.py`: 6 passed; 144 allow-listed links.
-- `test_platform_hooks_registration.py`: 7 passed.
+- `test_platform_hooks_registration.py`: 8 passed.
 - `test_app_settings_import_boundaries.py`: 10 passed.
 - `test_module_all_exports.py`: 3 passed.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
