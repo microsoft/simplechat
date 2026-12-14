@@ -827,6 +827,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record, rendering = self.save_render()
         question = {
             'kind': 'elicitation', 'message': 'Which report emphasis should be used?',
+            'clarification_context': {'reason': 'user_intent', 'document_ids': []},
             'requested_schema': {
                 'type': 'object', 'properties': {'emphasis': {'type': 'string'}},
                 'required': ['emphasis'], 'additionalProperties': False,
@@ -1027,6 +1028,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record = self.save()
         question = {
             'kind': 'elicitation', 'message': 'Which report emphasis should be used?',
+            'clarification_context': {'reason': 'user_intent', 'document_ids': []},
             'requested_schema': {
                 'type': 'object', 'properties': {'emphasis': {'type': 'string'}},
                 'required': ['emphasis'], 'additionalProperties': False,
@@ -1147,6 +1149,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record = self.save()
         question = {
             'kind': 'elicitation', 'message': 'Which report emphasis should be used?',
+            'clarification_context': {'reason': 'user_intent', 'document_ids': []},
             'requested_schema': {
                 'type': 'object', 'properties': {'emphasis': {'type': 'string'}},
                 'required': ['emphasis'], 'additionalProperties': False,
@@ -1268,6 +1271,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record = self.save_native()
         question = {
             'kind': 'elicitation', 'message': 'Which explanation should accompany these records?',
+            'clarification_context': {'reason': 'user_intent', 'document_ids': []},
             'requested_schema': {
                 'type': 'object', 'properties': {'emphasis': {'type': 'string'}},
                 'required': ['emphasis'], 'additionalProperties': False,
@@ -1410,6 +1414,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record = self.save()
         question = {
             'kind': 'elicitation', 'message': 'Which emphasis should the report use?',
+            'clarification_context': {'reason': 'user_intent', 'document_ids': []},
             'requested_schema': {
                 'type': 'object', 'properties': {'emphasis': {'type': 'string'}},
                 'required': ['emphasis'], 'additionalProperties': False,

@@ -68,6 +68,7 @@ def revised_plan(task='Compare pricing for the wineries near Grants Pass.', sear
 def question():
     return {
         'kind': 'elicitation', 'message': 'Which weekday should the comparison cover?',
+        'clarification_context': {'reason': 'business_rule', 'document_ids': []},
         'requested_schema': {
             'type': 'object', 'properties': {'day': {'type': 'string', 'title': 'Weekday'}},
             'required': ['day'],

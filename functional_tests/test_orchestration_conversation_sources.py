@@ -130,6 +130,7 @@ def missing_source_question():
     """The planner's own question when the content a request refers to is absent."""
     return json.dumps({
         'kind': 'elicitation', 'message': 'Which message or text should I use?',
+        'clarification_context': {'reason': 'conversation_target', 'document_ids': []},
         'requested_schema': {
             'type': 'object', 'properties': {'source': {'type': 'string'}}, 'required': ['source'],
         },

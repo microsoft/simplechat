@@ -569,6 +569,7 @@ def test_missing_recurring_timing_can_elicit_allowed_cadence_choices(monkeypatch
     record = _record()
     question = {
         "kind": "elicitation",
+        "clarification_context": {"reason": "user_intent", "document_ids": []},
         "message": "How often should this workflow run?",
         "requested_schema": {
             "type": "object",

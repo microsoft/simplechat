@@ -1,9 +1,10 @@
 # test_v2_guided_user_input.py
 """UI tests for one-at-a-time agent questions and one reviewed submission.
 
-Version: 1.0.195
+Version: 1.0.224
 Implemented in: 0.261.411
 A question the content check withheld shows the notice and Cancel, never a form: 1.0.195
+A suggested list's own answers are one per line, labelled "Your answers for": 1.0.224
 Drives shipped components and transports with closed local API fixtures.
 """
 
@@ -105,7 +106,7 @@ def test_focus_flow_reviews_all_answers_before_one_submit(mobile, dark, playwrig
         region.get_by_role("button", name="Next", exact=True).click()
         region.get_by_role("checkbox", name="Risks", exact=True).check()
         region.get_by_role("checkbox", name="Write my own", exact=True).check()
-        region.get_by_label("Your answer for What should it emphasize?").fill("Costs")
+        region.get_by_label("Your answers for What should it emphasize?").fill("Costs")
         region.get_by_role("button", name="Back", exact=True).click()
         assert region.get_by_label("Your answer for Who is this for?").input_value() == "Partners"
         region.get_by_role("button", name="Next", exact=True).click()

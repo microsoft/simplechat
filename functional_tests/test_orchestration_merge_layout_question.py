@@ -66,6 +66,7 @@ def _layout_question():
     return {
         "kind": "elicitation",
         "message": "Merged spreadsheets can share one sheet or keep a sheet each.",
+        "clarification_context": {"reason": "user_intent", "document_ids": []},
         "requested_schema": {
             "type": "object",
             "properties": {"layout": {
