@@ -42,6 +42,7 @@ import json
 import re
 from copy import deepcopy
 
+from elicitation_typed_choices import LAYOUT_ONE_SHEET, LAYOUT_SHEET_PER_FILE, MERGE_LAYOUT_LABELS
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE,
@@ -111,15 +112,18 @@ MAX_DESCRIPTION_LENGTH = 300
 MAX_FORMAT_LENGTH = 40
 AI_ILLUSTRATION_LABEL = 'AI-generated image'
 # The two answers to "one sheet or a sheet per file?" for a spreadsheet merge into one Excel file.
-MERGE_LAYOUT_ONE_SHEET = 'All rows on one sheet'
-MERGE_LAYOUT_SHEET_PER_FILE = 'Each file on its own sheet'
+# The server writes the question, each answer with a typed layout (from 1.0.231).
+MERGE_LAYOUT_ONE_SHEET = MERGE_LAYOUT_LABELS[LAYOUT_ONE_SHEET]
+MERGE_LAYOUT_SHEET_PER_FILE = MERGE_LAYOUT_LABELS[LAYOUT_SHEET_PER_FILE]
 MERGE_LAYOUT_FACT = (
     'Several CSV or Excel files merged into one Excel file can mean every row on one sheet '
     '(tabular_merge, then render_file with xlsx) or each file on its own sheet (document_merge with '
     'kind workbook). When the user asks to merge or combine several spreadsheets, wants Excel or '
-    'names no format, and has not said which, ask instead of assuming: return an elicitation whose '
-    'only field is a required single-choice string enum of exactly "' + MERGE_LAYOUT_ONE_SHEET
-    + '" and "' + MERGE_LAYOUT_SHEET_PER_FILE + '". Do not ask when the request already decides it: '
+    'names no format, and has not said which, ask instead of assuming, with the merge layout '
+    'question: an elicitation whose clarification_context is {"reason":"merge_layout",'
+    '"document_ids":[]} and no requested_schema; the server writes its two options. Its answer is in '
+    'accepted_choices as {"kind":"merge_layout","layout":"one_sheet" or "sheet_per_file"}, and the '
+    'plan must merge that way. Do not ask when the request already decides it: '
     'CSV holds one table, so CSV output means one sheet; one sheet, one table, one list, stack, '
     'append or combine the rows mean one sheet; a sheet or tab per file, separate sheets or keep them '
     'separate mean a sheet each; a saved preference, a clarification or an earlier answer also '

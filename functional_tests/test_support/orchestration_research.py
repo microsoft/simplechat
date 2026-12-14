@@ -357,12 +357,18 @@ def planner_runtime():
     registry["_build_capabilities"] = lambda candidate_ids=None: _offline_registry_capabilities(
         registry, candidate_ids,
     )
-    schema = _definitions("functions_orchestration_schema.py", seed=registry)
+    # Typed choice questions and the plan rule that holds a plan to their answers (from 1.0.231),
+    # loaded real: they need only the choice and shape tables and the registry's capability ids.
+    typed_choices = _definitions("elicitation_typed_choices.py", seed={
+        **registry, **_definitions("elicitation_choices.py"), **_definitions("elicitation_shapes.py"),
+    })
+    schema = _definitions("functions_orchestration_schema.py", seed={**registry, **typed_choices})
     events = _definitions("functions_orchestration_events.py")
     delegation = _definitions("functions_agent_delegation.py", names={"AGENT_PLUGIN_TYPE"})
     catalog = _definitions("functions_action_catalog.py", seed=delegation)
     context = _definitions("functions_orchestration_context.py", seed={
-        **registry, "build_action_planner_projection": catalog["build_action_planner_projection"],
+        **registry, **typed_choices,
+        "build_action_planner_projection": catalog["build_action_planner_projection"],
         "deepcopy": copy.deepcopy, "datetime": datetime, "timezone": timezone,
         # The planner's calendar facts, loaded real: they need only the standard library.
         **_definitions("functions_request_calendar.py", seed={
@@ -390,7 +396,7 @@ def planner_runtime():
         "source_scope_summary", "_scope_counts",
     })
     planner = _definitions(PLANNER_FILE, seed={
-        **registry, **schema,
+        **registry, **schema, **typed_choices,
         **_visual_output_seed(),
         "build_model_reasoning_metadata": events["build_model_reasoning_metadata"],
         "conversation_reference_messages": context["conversation_reference_messages"],

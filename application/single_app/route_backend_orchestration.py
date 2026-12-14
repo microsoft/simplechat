@@ -57,6 +57,9 @@ from flask import Response, copy_current_request_context, g, has_request_context
 
 from config import cosmos_conversations_container, cosmos_messages_container, cosmos_orchestration_runs_container
 from content_screening.contracts import DocumentHeldError, ScreeningError
+from elicitation_typed_choices import (
+    ACCEPTED_CHOICES_FIELD, TYPED_CHOICE_SPEC_FIELD, TypedChoiceAnswerError, accepted_choices,
+)
 from functions_activity_logging import log_workflow_creation
 from functions_appinsights import exception_log_fields, log_event, workflow_log_context
 from functions_interaction_csrf import get_interaction_csrf_token
@@ -2394,6 +2397,20 @@ def _workflow_schedule_answer_fields(spec, validated, settings):
         raise ElicitationContextError(exc.message, field=exc.field, reason='workflow_schedule_invalid') from exc
     fields[SCHEDULE_SPEC_FIELD] = {'target': spec.get('target'), 'value': value}
     return fields
+
+
+def _typed_choice_answer_fields(spec, validated):
+    """What an answered typed choice question adds to its answered record (from 1.0.231).
+
+    An accepted answer carries ``accepted_choices``: the typed values of the options the person
+    chose and of those they did not, which the next plan is checked against. A value that is not
+    one of the question's options is refused as a field error on the same card.
+    """
+    try:
+        record = accepted_choices(spec, validated)
+    except TypedChoiceAnswerError as exc:
+        raise ElicitationContextError(exc.message, field=exc.field, reason='typed_choice_invalid') from exc
+    return {ACCEPTED_CHOICES_FIELD: record} if record else {}
 
 
 def _save_pending_elicitation(
@@ -4743,6 +4760,8 @@ def register_route_backend_orchestration(bp):
                         answered.update(_workflow_schedule_answer_fields(
                             question['workflow_schedule'], validated, settings,
                         ))
+                    if isinstance(question.get(TYPED_CHOICE_SPEC_FIELD), dict):
+                        answered.update(_typed_choice_answer_fields(question[TYPED_CHOICE_SPEC_FIELD], validated))
                     turn_context['answered_questions'] = [
                         *(turn_context.get('answered_questions') or []),
                         answered,

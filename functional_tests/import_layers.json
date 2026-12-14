@@ -238,6 +238,7 @@
     "document_source_selection": "base",
     "elicitation_choices": "base",
     "elicitation_shapes": "base",
+    "elicitation_typed_choices": "services",
     "excel_workbook_reader": "base",
     "foundry_agent_runtime": "services",
     "functions_access_restriction": "base",

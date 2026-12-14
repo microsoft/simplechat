@@ -54,6 +54,9 @@ from jsonschema.exceptions import SchemaError
 from openai import APIConnectionError, APITimeoutError
 from elicitation_choices import normalize_choice_hint, choice_answer_errors
 from elicitation_shapes import admission_problem
+from elicitation_typed_choices import (
+    RULE_ACCEPTED_CHOICE_CONTRADICTED, accepted_choice_feedback, accepted_choice_findings, unchosen_source_ids,
+)
 from functions_orchestration_source_context import CLARIFICATION_REASONS
 
 from agent_execution_context import AgentDelegationTimeout
@@ -2645,9 +2648,24 @@ def named_workflow_unread_sources(plan, seeds=None, workflow_planning=None, resu
     return findings
 
 
+def _accepted_choice_plan_facts(plan, seeds, result_documents):
+    """What the accepted-choice checks read of a plan: its enabled steps, the documents it reads
+    and whether it says its work is for later or unattended."""
+    intent = plan.get('intent') if isinstance(plan.get('intent'), dict) else {}
+    return {
+        'steps': [
+            step for step in plan.get('steps') or ()
+            if isinstance(step, dict) and step.get('enabled', True) and isinstance(step.get('step_id'), str)
+        ],
+        'read_document_ids': set(effective_plan_document_ids(plan, seeds, result_documents)),
+        'delivery_later': intent.get('delivery') == PLAN_DELIVERY_LATER_OR_UNATTENDED,
+        'later_capabilities': PLAN_DELIVERY_UNATTENDED_CAPABILITIES,
+    }
+
+
 def validate_plan_requirements(
     plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
-    result_documents=None, result_producers=None, workflow_planning=None,
+    result_documents=None, result_producers=None, workflow_planning=None, accepted_choices=None,
 ):
     """Do not silently lose selected operations or sources during normalization.
 
@@ -2663,8 +2681,24 @@ def validate_plan_requirements(
     answer that names a saved workflow must be given the selected sources that workflow reads
     (``named_workflow_sources_unread``), whether or not unused sources otherwise stand: they are
     what the answer is about, not an optional extra read (from 1.0.133).
+
+    ``accepted_choices`` are this turn's accepted typed choices (``accepted_choices_from``). A plan
+    that contradicts one is refused (``accepted_choice_contradicted``) with the accepted value, its
+    field and the condition that failed (from 1.0.231). Selected sources the person was offered
+    and did not choose are not required reading. A plan the person edited is not held to them:
+    the edit is their later instruction.
     """
     seeds = seeds or {}
+    if not allow_changes and accepted_choices:
+        findings = accepted_choice_findings(
+            accepted_choices, _accepted_choice_plan_facts(plan, seeds, result_documents), workflow_planning,
+        )
+        if findings:
+            raise PlanValidationError(
+                'The plan contradicts an answer the person accepted in this turn.',
+                code='selected_requirements_missing', rule=RULE_ACCEPTED_CHOICE_CONTRADICTED,
+                feedback=accepted_choice_feedback(findings, PLAN_FEEDBACK_MAX_PROBLEMS),
+            )
     if not allow_changes:
         unread = named_workflow_unread_sources(plan, seeds, workflow_planning, result_documents)
         if unread:
@@ -2695,7 +2729,9 @@ def validate_plan_requirements(
     steps = [step for step in plan.get('steps') or () if step.get('enabled', True)]
     used = {step.get('capability_id') for step in steps}
     missing = set(required_capability_ids(seeds)) - used
-    selected_documents = set(_string_list(seeds.get('document_ids')))
+    # The person's answer to a which-source question says the sources they did not choose are
+    # not used (from 1.0.231).
+    selected_documents = set(_string_list(seeds.get('document_ids'))) - set(unchosen_source_ids(accepted_choices))
     used_documents = set(effective_plan_document_ids(plan, seeds, result_documents))
     messages = [
         f"The plan does not use the selected {get_capability(value)['label']} operation."

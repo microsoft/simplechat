@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 1.0.224
+Version: 1.0.231
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -30,6 +30,13 @@ regenerate it to make this test pass. After merging an upstream change to these 
 it from the upstream commit itself, without this feature:
 
     python functional_tests/test_orchestration_workflow_run_wait_off_golden.py --write-golden
+
+Recaptured in 1.0.231 (run 24 class 4, typed form answers). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the clarification reasons gain workflow_choice and merge_layout; accepted_choices
+  are described as facts the plan is checked against; the workflow choice and the proposed merge
+  layout are asked with server-written questions;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
 
 Recaptured in 1.0.224 (run 24 class 5, answerable questions). The capture was diffed line by
 line against the fixture, and every difference is one of these deliberate changes:

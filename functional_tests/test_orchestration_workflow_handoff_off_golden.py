@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.224
+Version: 1.0.231
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -29,6 +29,13 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 ``workflow_propose``; that one entry is checked, then left out of the comparison.
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
+
+Recaptured in 1.0.231 (run 24 class 4, typed form answers). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the clarification reasons gain workflow_choice and merge_layout; accepted_choices
+  are described as facts the plan is checked against; the workflow choice and the proposed merge
+  layout are asked with server-written questions;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
 
 Recaptured in 1.0.224 (run 24 class 5, answerable questions). The capture was diffed line by
 line against the fixture, and every difference is one of these deliberate changes:

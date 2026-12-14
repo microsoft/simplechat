@@ -81,7 +81,8 @@ From version **0.261.246**, when you ask to merge or combine spreadsheets into o
 file, or don't name a format, and your request doesn't say which you want, chat asks
 before it plans the merge. Pick **All rows on one sheet** or **Each file on its own
 sheet**. If you choose **Decline**, chat doesn't ask again: it puts every row on one sheet
-and says so in the plan.
+and says so in the plan. From **1.0.231**, the plan always merges the way you chose: a plan
+that merges the other way is sent back and rewritten before you see it.
 
 Say which in your request to skip the question:
 

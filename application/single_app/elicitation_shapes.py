@@ -20,7 +20,9 @@ server normalized it:
 ``control`` is the page's ``ElicitationFieldKind`` for the shape. ``collects`` says how many values
 the control can give: ``one``; ``options`` (each offered value once); ``entries`` (as many as the
 person writes or selects, up to the array limit); ``options_and_entries`` (the offered values and
-as many written entries). A later column (for example a typed value for an option) is added to
+as many written entries). ``typed_options`` (from 1.0.231) says whether the options of the shape may
+carry a typed value (``elicitation_typed_choices.py``): true for the four closed string choice
+controls, whose submitted value is always one of the offered options. A later column is added to
 every row, and a new shape is a new row.
 """
 
@@ -35,10 +37,11 @@ ARRAY_BOUNDS_CONTRADICT = 'array_bounds_contradict'
 ARRAY_MINIMUM_NOT_COLLECTABLE = 'array_minimum_not_collectable'
 
 
-def _row(shape, field_type, item_type, closed, input_kind, value_format, control, collects):
+def _row(shape, field_type, item_type, closed, input_kind, value_format, control, collects, typed_options=False):
     return {
         'shape': shape, 'type': field_type, 'item_type': item_type, 'closed': closed,
         'input': input_kind, 'format': value_format, 'control': control, 'collects': collects,
+        'typed_options': typed_options,
     }
 
 
@@ -48,26 +51,28 @@ ELICITATION_SHAPES = (
     _row('number', 'number', None, False, None, None, 'number', ELICITATION_COLLECTS_ONE),
     _row('integer', 'integer', None, False, None, None, 'number', ELICITATION_COLLECTS_ONE),
     _row('yes_no', 'boolean', None, False, None, None, 'boolean', ELICITATION_COLLECTS_ONE),
-    _row('one_of_text', 'string', None, True, None, None, 'radio', ELICITATION_COLLECTS_ONE),
+    _row('one_of_text', 'string', None, True, None, None, 'radio', ELICITATION_COLLECTS_ONE, True),
     _row('one_of_numbers', 'number', None, True, None, None, 'radio', ELICITATION_COLLECTS_ONE),
     _row('one_of_integers', 'integer', None, True, None, None, 'radio', ELICITATION_COLLECTS_ONE),
     _row('one_of_yes_no', 'boolean', None, True, None, None, 'radio', ELICITATION_COLLECTS_ONE),
     _row('one_suggested_or_own', 'string', None, False, 'choices', None, 'suggestedSingle',
          ELICITATION_COLLECTS_ONE),
-    _row('one_suggested', 'string', None, True, 'choices', None, 'suggestedSingle', ELICITATION_COLLECTS_ONE),
+    _row('one_suggested', 'string', None, True, 'choices', None, 'suggestedSingle', ELICITATION_COLLECTS_ONE,
+         True),
     _row('one_file', 'string', None, False, 'files', None, 'files', ELICITATION_COLLECTS_ONE),
     _row('list_of_text', 'array', 'string', False, None, None, 'arrayText', ELICITATION_COLLECTS_ENTRIES),
     _row('list_of_numbers', 'array', 'number', False, None, None, 'arrayText', ELICITATION_COLLECTS_ENTRIES),
     _row('list_of_integers', 'array', 'integer', False, None, None, 'arrayText', ELICITATION_COLLECTS_ENTRIES),
     _row('list_of_yes_no', 'array', 'boolean', False, None, None, 'arrayText', ELICITATION_COLLECTS_ENTRIES),
-    _row('several_of_text', 'array', 'string', True, None, None, 'checkboxes', ELICITATION_COLLECTS_OPTIONS),
+    _row('several_of_text', 'array', 'string', True, None, None, 'checkboxes', ELICITATION_COLLECTS_OPTIONS,
+         True),
     _row('several_of_numbers', 'array', 'number', True, None, None, 'checkboxes', ELICITATION_COLLECTS_OPTIONS),
     _row('several_of_integers', 'array', 'integer', True, None, None, 'checkboxes', ELICITATION_COLLECTS_OPTIONS),
     _row('several_of_yes_no', 'array', 'boolean', True, None, None, 'checkboxes', ELICITATION_COLLECTS_OPTIONS),
     _row('several_suggested_or_own', 'array', 'string', False, 'choices', None, 'suggestedMultiple',
          ELICITATION_COLLECTS_OPTIONS_AND_ENTRIES),
     _row('several_suggested', 'array', 'string', True, 'choices', None, 'suggestedMultiple',
-         ELICITATION_COLLECTS_OPTIONS),
+         ELICITATION_COLLECTS_OPTIONS, True),
     _row('several_files', 'array', 'string', False, 'files', None, 'files', ELICITATION_COLLECTS_ENTRIES),
 )
 
