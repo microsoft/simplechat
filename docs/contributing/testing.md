@@ -76,6 +76,24 @@ the Kth, which is how CI splits the suite:
 python scripts/run_tests.py functional --shard 1/8
 ```
 
+## Cosmos response contracts
+
+The Cosmos Response Contracts workflow (`cosmos-response-contract-check.yml`)
+runs on pull requests that change Python, requirements or the Cosmos boundary
+inventory. A `review` job checks that every Cosmos storage call and test double
+has a current reviewed entry in `functional_tests/cosmos_response_boundaries.json`;
+four `contracts (shard K of 4)` jobs run the contract tests that inventory names,
+one pytest process per file with the network blocked before collection. The
+`cosmos-contracts` check passes only when all five jobs succeed. To run one shard
+locally:
+
+```powershell
+python scripts/check_cosmos_response_boundaries.py --run-contracts --shard 1/4
+```
+
+Leave out `--shard` to run every contract file. See
+[the Cosmos boundary rules](../../.github/instructions/cosmos-response-boundaries.instructions.md).
+
 ## Test plan
 
 Changes flow Development → Staging → main (`enforce-branch-flow.yml`). Each step

@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.218)**
+
+#### Bug Fixes
+
+*   **Cosmos Contract Check Runs in Parallel Shards**
+    *   The Cosmos Response Contracts check no longer runs all of its contract tests in one process on one core. A `review` job checks the storage owner and test double inventory, four `contracts` shard jobs each run every fourth contract test file (by name, so no list is kept by hand), and the `cosmos-contracts` check passes only when all of them succeed.
+    *   Each contract file runs in its own pytest process with the network blocked before collection, four at a time. A file that fails, is stopped after 20 minutes or collects no tests fails its shard, and every file's time is printed.
+    *   The three plugin runtime files join the contract selection, so nothing runs twice. A newer push to the same pull request cancels the run in progress.
+    *   Every test that ran before still runs on every pull request; a new test fails if any contract test is in no shard or in two.
+    *   (Ref: `cosmos-response-contract-check.yml`, `check_cosmos_response_boundaries.py`, `test_cosmos_contract_shards.py`, `COSMOS_CONTRACT_CHECK_SHARDS_FIX.md`)
+
 ### **(v1.0.217)**
 
 #### Bug Fixes
