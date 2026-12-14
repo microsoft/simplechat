@@ -1698,6 +1698,18 @@ def transformation_delivery_notes(file_outputs):
     return lines
 
 
+# What the reply says after an answer an earlier attempt held to gather again, when the attempts
+# that gathered again ended without an answer (from 1.0.223). The answer keeps its own statement
+# of what it could not find; this says the search for it did not finish.
+HELD_ANSWER_NOTE = 'Another search was started for what this answer could not find. It did not finish.'
+
+
+def held_answer_note(record, prepared):
+    """The note for a delivered held answer, or ''. Application-owned text; never raises."""
+    held = record.get('hold_delivery') if isinstance(record, dict) else None
+    return HELD_ANSWER_NOTE if prepared and isinstance(held, dict) and held.get('held_run_id') else ''
+
+
 def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=(), file_outputs=(), file_reasons=None):
     """A deterministic note for explicit deliverables that were not delivered or are unavailable.
 

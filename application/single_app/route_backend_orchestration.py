@@ -176,7 +176,7 @@ from functions_orchestration_checkpoints import (
 from functions_orchestration_approval import attempt_approval_row
 from functions_orchestration_recovery import (
     ExecutionLease, RecoveryError, accepted_plan_revision, checkpoint_store, close_server_continuation,
-    hand_back_server_continuation,
+    hand_back_server_continuation, prepare_held_answer,
     prepare_retry, public_execution_fields, recovery_projection, refused_plan_revision, request_cancellation,
     revision_basis, successor_reused_step_ids, validate_resume,
     reconcile_for_reading,
@@ -252,9 +252,10 @@ from functions_orchestration_planner import (
 )
 from functions_orchestration_models import resolve_orchestration_model
 from functions_orchestration_progress import (
-    ANSWER_STATES_GAP_CODE, OFFER_PATH_RETRY_REQUEST, OFFER_PATH_RUN_READ, OFFER_PATH_STREAM_END,
-    OUTCOME_NEEDS_APPROVAL, answer_held, automatic_continuation,
-    log_automatic_continuation,
+    ANSWER_STATES_GAP_CODE, HELD_ANSWER_KIND, HOLD_ENDING_REASONS, OFFER_PATH_RETRY_REQUEST,
+    OFFER_PATH_RUN_READ, OFFER_PATH_STREAM_END,
+    OUTCOME_NEEDS_APPROVAL, answer_held, automatic_continuation, held_answer_continuation,
+    is_hold_delivery, log_automatic_continuation,
     log_continuation_offer, one_turn_enabled, reactive_loop_enabled, repeated_correction_finding,
     round_limit,
 )
@@ -2705,8 +2706,53 @@ def _automatic_continuation(record, recovery, user_id, settings):
                 }, settings, parent=parent,
             )
         # The turn's budget of model calls is spent (from 0.261.514): no attempt follows.
-        return None, 'turn_call_budget'
+        decision, reason = None, 'turn_call_budget'
+    if decision is None and reason in HOLD_ENDING_REASONS:
+        # The attempts after a hold ended without an answer: the held answer is the turn's, and
+        # one more attempt delivers it from its saved check (from 1.0.223).
+        delivery = held_answer_continuation(
+            record, reason, _answer_holder(record, user_id, parent), settings,
+        )
+        if delivery is not None:
+            return delivery, None
     return decision, reason
+
+
+# How far back the lineage of a turn's attempts is read for the attempt that held its answer. A
+# turn has at most ``MAX_ROUND_LIMIT`` rounds, each of a few attempts.
+_HOLDER_LOOKBACK = 16
+
+
+def _answer_holder(record, user_id, parent=None):
+    """The nearest earlier attempt of this attempt's turn that holds an answer, or None (1.0.223).
+
+    Read along ``retry_of_run_id``; every link must be the one its parent names as its next
+    attempt, in the same turn. An attempt that delivered a held answer ends the search: its hold
+    has already ended. Read only; history that cannot be read gives None, so nothing follows.
+    """
+    current = record
+    candidate = parent
+    for _step in range(_HOLDER_LOOKBACK):
+        parent_id = current.get('retry_of_run_id') if isinstance(current, dict) else None
+        if not parent_id or is_hold_delivery(current):
+            return None
+        if not isinstance(candidate, dict) or candidate.get('id') != parent_id:
+            try:
+                candidate = get_orchestration_run(
+                    parent_id, user_id, conversation_id=record.get('conversation_id'), strict=True,
+                )
+            except AzureError:
+                return None
+        if (
+            not isinstance(candidate, dict) or candidate.get('id') != parent_id
+            or candidate.get('latest_attempt_run_id') != current.get('id')
+            or candidate.get('turn_id') != record.get('turn_id') or is_hold_delivery(candidate)
+        ):
+            return None
+        if answer_held(candidate):
+            return candidate
+        current, candidate = candidate, None
+    return None
 
 
 def _turn_calls_used(record, user_id, settings):
@@ -3621,6 +3667,15 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 return False
         use_available = decision['kind'] in ('available_information', 'revise_plan')
         expected_kind = 'available_information' if use_available else decision['kind']
+        held_answer = decision['kind'] == HELD_ANSWER_KIND
+
+        def confirm_held(current):
+            # The server still decides to deliver the same held answer (from 1.0.223).
+            again, _why = _automatic_continuation(current, recovery_projection(current), user_id, settings)
+            if again is None or again['kind'] != HELD_ANSWER_KIND or again.get('held_run_id') != decision['held_run_id']:
+                raise RecoveryError(
+                    'This attempt is not continued automatically.', code='automatic_continuation_unavailable',
+                )
 
         def validate_retry(current):
             if _is_workflow_replay_run(current):
@@ -3638,6 +3693,19 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
         submission_id = uuid.uuid4().hex
         for prepare_try in range(1, _PREPARE_NEXT_TRIES + 1):
             try:
+                if held_answer:
+                    # The attempts after a hold ended without an answer: the next attempt
+                    # delivers the held one from its saved check (from 1.0.223).
+                    child = prepare_held_answer(
+                        run_id, user_id, {
+                            'conversation_id': conversation_id, 'submission_id': submission_id,
+                            'expected_version': recovery.get('expected_version'),
+                        },
+                        held_run_id=decision['held_run_id'], authorize=authorize, confirm=confirm_held,
+                        validate=lambda held: _validate_retry_context(held, user_id, settings, preparing=True),
+                        message_container=cosmos_messages_container, server_continuation=True,
+                    )
+                    break
                 child = prepare_retry(
                     run_id, user_id, {
                         'conversation_id': conversation_id, 'submission_id': submission_id,

@@ -72,6 +72,12 @@ FAILURE_MESSAGES = {
         "request started is unknown and this step's results were not used."
     ),
     'connection_failed': 'This step could not connect to the service it uses.',
+    # A step could not confirm the current configuration or identity of a source a result it
+    # reads came from: a read that changes nothing, retried in place (from 1.0.223). Before, the
+    # service error ended the attempt as interrupted with its answer step left running.
+    'source_verification_unavailable': (
+        'The service that confirms the current setup of a source this step reads did not answer.'
+    ),
     'execution_interrupted': 'This step stopped unexpectedly. The underlying cause was not recorded.',
     'execution_expired': 'The execution lease expired before the worker recorded a final outcome.',
     'ownership_lost': 'This execution no longer owns the attempt and cannot publish further results.',
@@ -635,7 +641,7 @@ def counted_failure_signature(row, capability_id=None):
 # authorization and validation failures are never retried; they would fail the same way.
 TRANSIENT_FAILURE_CODES = frozenset({
     'provider_timeout', 'connection_failed', 'provider_failed', 'workflow_results_unavailable',
-    'provider_rate_limited', 'provider_outcome_unknown',
+    'provider_rate_limited', 'provider_outcome_unknown', 'source_verification_unavailable',
 })
 # A request limit is counted over a minute. A step that met one waits that long before its
 # one retry in place: three attempts of one turn were made inside four minutes of a limit
