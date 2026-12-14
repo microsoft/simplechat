@@ -13,6 +13,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When a request fails the same way twice in a turn, the planner's revision is told so, and a revised plan that asks for exactly that request again is refused, whatever its steps are called. Before, the same failed read ran four times under three names.
     *   A new test fails when the engine can fail a run without a stage, or record a code without a message.
     *   (Ref: `functions_tabular_generated_exports.py`, `functions_orchestration_native_results.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_failures.py`, `test_orchestration_run24_repeated_failure.py`, `RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md`)
+### **(v1.0.220)**
+
+#### Bug Fixes
+
+*   **A Turn Ends With a Saved Reply**
+    *   After a person answered an agent's question, the continuation stopped with `UnboundLocalError` whenever the turn's citations were captured: a loop variable added in 1.0.194 had the same name as the execution frame read earlier in the same function. The turn ended with an error and nothing saved (run 24, NASA-02 turn 3). The loop variable is renamed.
+    *   A user-input or sign-in continuation that fails now saves a reply that says so, and its last frame names that reply, as a failed orchestration run already did. A reply saved before the failure is named and never replaced. Only when the failure reply itself cannot be saved does the frame say nothing was saved.
+    *   A new CI check reports any name a function reads before it binds it. It found a second case, in the group-chat agent callbacks, which is fixed.
+    *   Every other way a turn's stream can end without naming a saved message is listed with its kind (failure, cancel by the person, wait, save failed, refusal, not a turn). A test fails on any new one, and CI fails if the list grows. The 71 remaining failure exits in the chat, planning and collaboration streams are the follow-up.
+    *   (Ref: `route_backend_user_input.py`, `route_backend_action_credentials.py`, `functions_chat_turn_end.py`, `agent_orchestrator_groupchat.py`, `check_names_before_assignment.py`, `check_turn_ends.py`, `turn_end_without_reply.json`, `TURN_ENDS_WITH_A_SAVED_REPLY_FIX.md`)
 
 ### **(v1.0.218)**
 
