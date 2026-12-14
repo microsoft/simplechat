@@ -23,9 +23,7 @@ import importlib
 import json
 from pathlib import Path
 
-import pytest
-
-from test_workflow_merge_task import app, merge_action, normalize, runner_merge, world  # noqa: F401  (fixture)
+from test_workflow_merge_task import app, normalize, runner_merge, world  # noqa: F401  (fixture)
 
 
 FIXTURE = json.loads(
