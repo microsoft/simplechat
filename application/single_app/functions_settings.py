@@ -36,7 +36,7 @@ from content_screening.contracts import (
     ScreeningValidationError,
 )
 from functions_appinsights import log_event
-from functions_web_iq import get_web_search_provider, get_web_iq_config, web_iq_policy
+from functions_web_iq_policy import get_web_search_provider, get_web_iq_config, web_iq_policy
 from functions_ai_connections import (
     AIConnectionError,
     CAPABILITY_DEFINITIONS,
@@ -55,7 +55,7 @@ from functions_content_safety import (
     CONTENT_SAFETY_CATEGORY_THRESHOLD_DEFAULT,
     CONTENT_SAFETY_VIOLATION_MESSAGE_DEFAULT,
 )
-from functions_cosmos_throughput import get_default_cosmos_throughput_settings
+from functions_cosmos_throughput_defaults import get_default_cosmos_throughput_settings
 from functions_document_action_defaults import get_default_document_action_capabilities
 # Re-exported so callers keep importing these from functions_settings. They live
 # in a leaf module because admin_settings_fields needs them and cannot import
@@ -123,10 +123,11 @@ from functions_rate_limit import (
     build_rate_limit_error_payload,
     build_rate_limit_message,
 )
-from functions_service_health import get_default_service_health
+from functions_service_health_defaults import get_default_service_health
+from platform_hooks import platform_hook
 from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision
 from legacy_action_validation import validate_legacy_plugin_settings_update
-from functions_workflow_limits import (
+from functions_workflow_limit_policy import (
     CHAT_ORCHESTRATION_MAX_HANDOFFS_PER_DAY_DEFAULT,
     CHAT_ORCHESTRATION_MAX_WORKFLOWS_DEFAULT,
     CHAT_ORCHESTRATION_WORKFLOW_RUN_WAIT_SECONDS_DEFAULT,
@@ -1594,13 +1595,7 @@ def _authorize_user_settings_access(user_id, operation, allow_cross_user=False):
     if allow_cross_user or not has_request_context():
         return None
 
-    try:
-        # Import locally to avoid a circular dependency during app startup.
-        from functions_authentication import get_current_user_id
-    except ImportError:
-        from application.single_app.functions_authentication import get_current_user_id
-
-    actor_user_id = str(get_current_user_id() or '').strip()
+    actor_user_id = str(platform_hook('get_current_user_id')() or '').strip()
     if actor_user_id and normalized_user_id and actor_user_id != normalized_user_id:
         log_event(
             f"[USER_SETTINGS] Denied cross-user {operation}",
@@ -2895,8 +2890,8 @@ def validate_content_screening_settings(new_settings, current_settings, *, repos
         for field in storage_fields
     )
     if activating or storage_changed or any(key.startswith('enable_content_screening') for key in new_settings):
-        # Import at the operation boundary; the service itself reads settings.
-        from content_screening.service import validate_screening_configuration
+        # The screening service reads settings, so it is a platform hook.
+        validate_screening_configuration = platform_hook('validate_screening_configuration')
 
         try:
             validate_screening_configuration(
@@ -3049,7 +3044,7 @@ def update_settings(new_settings, *, expected_etag=None):
 
     try:
         # Compatibility checks initialize storage clients only for settings writes.
-        from functions_embedding_compatibility import embedding_settings_write_guard
+        embedding_settings_write_guard = platform_hook('embedding_settings_write_guard')
 
         @contextmanager
         def guard_settings_write(current, candidate):
@@ -3059,13 +3054,8 @@ def update_settings(new_settings, *, expected_etag=None):
                 force_check=EMBEDDING_SELECTION_KEY in updates,
             ):
                 if new_settings.get('enable_content_screening') is True:
-                    from content_screening.service import (
-                        initialize_screening_policy,
-                        validate_screening_configuration,
-                    )
-
-                    initialize_screening_policy()
-                    validate_screening_configuration(
+                    platform_hook('initialize_screening_policy')()
+                    platform_hook('validate_screening_configuration')(
                         candidate,
                         proposed_settings=True,
                         document_operation=(
@@ -4495,7 +4485,7 @@ def get_user_settings(user_id, allow_cross_user=False):
 
             # Check if profile image needs to be fetched
             if 'profileImage' not in doc['settings']:
-                from functions_authentication import get_user_profile_image
+                get_user_profile_image = platform_hook('get_user_profile_image')
                 try:
                     profile_image = get_user_profile_image()
                     doc['settings']['profileImage'] = profile_image
@@ -4534,7 +4524,7 @@ def get_user_settings(user_id, allow_cross_user=False):
                 doc["display_name"] = display_name
 
             # Try to fetch profile image for new user
-            from functions_authentication import get_user_profile_image
+            get_user_profile_image = platform_hook('get_user_profile_image')
             try:
                 profile_image = get_user_profile_image()
                 doc['settings']['profileImage'] = profile_image
@@ -4799,7 +4789,7 @@ def update_user_settings(
                 settings = get_settings()
                 if settings.get('merge_global_semantic_kernel_with_workspace', False):
                     # Use new container-based storage for global agents
-                    from functions_global_agents import get_all_global_agents
+                    get_all_global_agents = platform_hook('get_all_global_agents')
                     try:
                         global_agents = get_all_global_agents()
                         if global_agents:

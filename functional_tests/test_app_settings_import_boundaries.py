@@ -2,17 +2,19 @@
 """
 Regression coverage for CodeQL py/cyclic-import, py/unsafe-cyclic-import, and
 py/side-effect-in-assert.
-Version: 1.0.219
+Version: 1.0.232
 Implemented in: 0.261.027
 Document action import boundary added in: 0.261.487
 1.0.219: the boundary moved to the two leaf modules functions_settings now imports.
+1.0.232: the four stage 3b leaf modules and platform_hooks load without settings too.
 
 Import real cache/logging modules in fresh interpreters with configuration imports
 and network access blocked. Exercise initialization from supplied settings in both
 normal and optimized Python; module stubs cannot mask the dependency boundary.
-functions_settings imports functions_document_action_defaults and
-legacy_action_validation while it loads, so those modules must load without
-configuration or settings imports.
+functions_settings imports functions_document_action_defaults,
+legacy_action_validation, functions_web_iq_policy, functions_cosmos_throughput_defaults,
+functions_service_health_defaults, functions_workflow_limit_policy and platform_hooks
+while it loads, so those modules must load without configuration or settings imports.
 """
 
 import ast
@@ -202,10 +204,26 @@ def no_network(*args, **kwargs):
 with patch.object(builtins, "__import__", guarded_import), patch.object(socket.socket, "connect", no_network):
     defaults = importlib.import_module("functions_document_action_defaults")
     legacy = importlib.import_module("legacy_action_validation")
+    web_iq_policy = importlib.import_module("functions_web_iq_policy")
+    throughput_defaults = importlib.import_module("functions_cosmos_throughput_defaults")
+    health_defaults = importlib.import_module("functions_service_health_defaults")
+    limit_policy = importlib.import_module("functions_workflow_limit_policy")
+    hooks = importlib.import_module("platform_hooks")
 capabilities = defaults.get_default_document_action_capabilities()
 if not capabilities:
     raise AssertionError("Default document action capabilities are empty")
 legacy.validate_legacy_plugin_settings_update({}, {"plugins": []})
+if web_iq_policy.get_web_search_provider({}) != "foundry" or not web_iq_policy.get_web_iq_config({}):
+    raise AssertionError("Web IQ settings readers changed")
+web_iq_policy.web_iq_policy({})
+if "cosmos_throughput_min_ru" not in throughput_defaults.get_default_cosmos_throughput_settings():
+    raise AssertionError("Cosmos throughput defaults changed")
+if "semantic_search" not in health_defaults.get_default_service_health():
+    raise AssertionError("Service health defaults changed")
+if limit_policy.validate_workflow_max_loop_items(limit_policy.WORKFLOW_LOOP_ITEMS_DEFAULT) != 500:
+    raise AssertionError("Workflow limit validators changed")
+if len(hooks.PLATFORM_HOOK_NAMES) != 10:
+    raise AssertionError("Platform hook names changed")
 print("PASS: document actions load without settings")
 '''
 

@@ -13,6 +13,8 @@ from functions_action_credential_state import configure_action_credential_state
 from functions_action_credential_runtime import configure_action_credential_runtime
 from functions_appinsights import setup_appinsights_logging
 from functions_settings import configure_application_cache, configure_model_catalog_runtime, get_settings
+# Registers the settings and Key Vault platform hooks before any job runs.
+import platform_hook_registration  # noqa: F401
 
 
 def initialize_scheduler_runtime():
