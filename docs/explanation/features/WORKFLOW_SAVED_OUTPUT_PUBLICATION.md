@@ -11,6 +11,15 @@ profile, source kind, options and file name. The publication's version 1 JSON
 binding, export key and file name are unchanged. See
 [Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md).
 
+Updated in version: **1.0.213**: a Merge task's file is published through the
+same upload with a version 3 binding (`source.kind` `workspace_merge`). It has
+no node output receipt and no journal units: the binding carries the file's
+digest, size and container, and is checked against the run record and its
+conversation, so it serves version 1, 2 and 3 workflow definitions. A
+`saved_output` publication task refuses a merged file, because it has no saved
+records to publish. See
+[Workflow merge file publication fix](../fixes/WORKFLOW_MERGE_FILE_PUBLICATION_FIX.md).
+
 Application version tracking: `application\single_app\config.py`.
 
 ## Overview and purpose

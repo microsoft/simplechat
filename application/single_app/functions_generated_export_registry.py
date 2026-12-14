@@ -335,6 +335,21 @@ def _input_schema(profile):
     return {}
 
 
+def prepared_content_schema(output_format, profile):
+    """The schema a structured value prepared for this format and profile must meet (from 1.0.212).
+
+    The same schema the catalogue publishes as the profile's ``input_schema``, so a task that
+    writes content for a file is given the renderer's own schema, not a second grammar. ``{}``
+    is an open schema. Raises ``GeneratedFileExportError`` for a pair that does not read a
+    structured value.
+    """
+    entry = resolve_generated_file_export_format(
+        GeneratedFileExportRequest(output_format, profile), 'structured_value',
+    )
+    found = next(item for item in entry.profiles if item.profile == profile)
+    return _input_schema(found)
+
+
 def _office_limits_catalog():
     # Binary dependencies are only loaded when Office capabilities are inspected or rendered.
     from functions_office_file_renderers import OfficeRenderLimits
