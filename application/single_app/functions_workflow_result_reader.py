@@ -256,6 +256,19 @@ def escape_markdown_text(value):
     return _MARKDOWN_SPECIAL.sub(r"\\\1", str(value or ""))
 
 
+def _result_partial(run):
+    """Whether a run's result itself may be incomplete (from 1.0.211).
+
+    A run is partly complete for an accepted partial result, for files it did not deliver, or
+    both (``partial_causes``). Only the first makes its result incomplete; a whole report with a
+    missing file is not. A run saved without the list keeps the status reading.
+    """
+    if run.get("status") != "completed_partial":
+        return False
+    causes = run.get("partial_causes")
+    return "accepted_partial_result" in causes if isinstance(causes, list) else True
+
+
 def format_workflow_result_disclosure(descriptor, time_zone=None, *, truncated=False, partial=False,
                                       analysis_only=False, skipped_reports=False):
     """The fixed, server-written line appended to every Follow up answer."""
@@ -423,7 +436,7 @@ def _read_handoff_result(workflow, run, workflow_id, run_id, receipt, *, user_id
         manifest=manifest, load_result=loader, include_sources=False,
     ))
     result = {
-        "descriptor": _descriptor(workflow, run, workflow_id, run_id, digest), "partial": allow_partial,
+        "descriptor": _descriptor(workflow, run, workflow_id, run_id, digest), "partial": _result_partial(run),
         "output_count": 1, "excerpts": [], "saved_inputs": [], "truncated": False,
         "omitted_outputs": 0, "skipped_reports": 0, "analysis_only": False,
     }
@@ -871,7 +884,7 @@ def read_workflow_result(
 
     result = {
         "descriptor": _descriptor(workflow, run, workflow_id, run_id, digest),
-        "partial": allow_partial,
+        "partial": _result_partial(run),
         "output_count": len(eligible),
         "excerpts": [],
         "saved_inputs": [],

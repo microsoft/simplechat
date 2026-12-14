@@ -87,13 +87,15 @@ inside services can be added later by editing the band file.
 
 ### The starting lists
 
-Measured on Development at 1.0.210:
+Measured on Development at 1.0.213:
 
-- `allowed_links`: 171 links (274 import statements in 80 importing files). 76
-  point to a higher band; 95 close a cycle inside a band. This is the 174 links of
+- `allowed_links`: 173 links (277 import statements in 80 importing files). 77
+  point to a higher band; 96 close a cycle inside a band. This is the 174 links of
   the measured plan, less six that no longer close a cycle once the others are
   listed, plus three that the new `functions_workflow_deliverables` module (1.0.210)
-  added.
+  added, plus two that the workflow file-branch fix (1.0.213) added to it: the
+  merged file's name now reads `functions_workflow_merge` (a higher band) and
+  `functions_document_actions` (which closes a cycle).
 - `star_targets_without_all`: 54 modules, 42 of them route modules that `app.py`
   star-imports. These are the 68 `py/polluting-import` alerts.
 - `loaders`: 3.

@@ -7,6 +7,11 @@ are the exact-JSON saved-output publication; version 2 bindings (from 1.0.210) c
 and profile in the export registry, its options and its file name. Both are journaled by the same
 two units, bound to the producing attempt, uploaded into the run's own conversation and authorized
 again at every download and history read.
+
+Version 3 bindings (from 1.0.213) are the files a Merge task makes from workspace documents. A
+merge knows its bytes before it uploads, so the binding itself carries the file's digest, size and
+container in place of a journal descriptor; the same check then holds for version 1, 2 and 3
+workflow definitions, durable or not. Every workflow file is uploaded by ``_upload_bound``.
 """
 
 from copy import deepcopy
@@ -40,6 +45,14 @@ _BINDING_V1_FIELDS = frozenset({
     "export_key", "profile", "output_format", "materialization",
 })
 _BINDING_V2_FIELDS = _BINDING_V1_FIELDS | {"source_kind", "options", "file_name"}
+# A file a Merge task made from workspace documents (from 1.0.213).
+WORKFLOW_MERGE_SOURCE_KIND = "workspace_merge"
+_BINDING_V3_FIELDS = frozenset({
+    "version", "kind", "scope", "producer", "source", "output_format", "file_name",
+    "content_sha256", "size_bytes", "blob_container", "export_key",
+})
+_MERGE_PRODUCER_FIELDS = frozenset({"workflow_id", "run_id", "task_id"})
+_MERGE_SOURCE_FIELDS = frozenset({"kind", "merge_kind", "documents_sha256", "document_count"})
 _TEXT_CHUNK_CHARACTERS = 64 * 1024
 
 
@@ -128,10 +141,53 @@ def _valid_options(options):
     )
 
 
+def _valid_file_name(value):
+    return (
+        isinstance(value, str) and 0 < len(value) <= 255 and "/" not in value and "\\" not in value
+        and value.strip() == value and value not in (".", "..")
+    )
+
+
+def _merge_export_key(binding):
+    """The digest of every field of a version 3 binding but the key itself."""
+    return canonical_digest({
+        "contract": EXPORT_CONTRACT, **{name: binding[name] for name in sorted(_BINDING_V3_FIELDS - {"export_key"})},
+    })
+
+
+def _validate_merge_binding(value):
+    scope, producer, source = value.get("scope"), value.get("producer"), value.get("source")
+    if (
+        value.keys() != _BINDING_V3_FIELDS or value.get("kind") != "workflow_saved_output"
+        or not isinstance(scope, dict) or scope.keys() != {"type", "id"}
+        or scope.get("type") not in {"personal", "group"}
+        or not isinstance(scope.get("id"), str) or not scope["id"] or len(scope["id"]) > 1024
+        or not isinstance(producer, dict) or producer.keys() != _MERGE_PRODUCER_FIELDS
+        or not all(isinstance(producer[name], str) and producer[name] for name in ("workflow_id", "run_id"))
+        or not isinstance(producer["task_id"], str)
+        or not isinstance(source, dict) or source.keys() != _MERGE_SOURCE_FIELDS
+        or source.get("kind") != WORKFLOW_MERGE_SOURCE_KIND
+        or not isinstance(source.get("merge_kind"), str) or not source["merge_kind"]
+        or not isinstance(source.get("documents_sha256"), str) or not _DIGEST.fullmatch(source["documents_sha256"])
+        or type(source.get("document_count")) is not int or source["document_count"] < 1
+        or not isinstance(value.get("output_format"), str) or not value["output_format"]
+        or not _valid_file_name(value.get("file_name"))
+        or not isinstance(value.get("content_sha256"), str) or not _DIGEST.fullmatch(value["content_sha256"])
+        or type(value.get("size_bytes")) is not int or value["size_bytes"] < 1
+        or not isinstance(value.get("blob_container"), str) or not value["blob_container"]
+        or not isinstance(value.get("export_key"), str) or not _DIGEST.fullmatch(value["export_key"])
+        or value["export_key"] != _merge_export_key(value)
+    ):
+        raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+    return deepcopy(value)
+
+
 def validate_workflow_artifact_binding(value):
-    if not isinstance(value, dict) or type(value.get("version")) is not int or value["version"] not in (1, 2):
+    if not isinstance(value, dict) or type(value.get("version")) is not int or value["version"] not in (1, 2, 3):
         raise AnalysisResultUnavailable("generated_artifact_source_unbound")
     version = value["version"]
+    if version == 3:
+        return _validate_merge_binding(value)
     if (
         value.keys() != (_BINDING_V1_FIELDS if version == 1 else _BINDING_V2_FIELDS)
         or value.get("kind") != "workflow_saved_output"
@@ -345,8 +401,32 @@ def load_workflow_artifact_binding(user_id, value, *, require_ready=True, for_pu
         ) from exc
 
 
+def _load_merge_binding(user_id, binding):
+    """Authorize a version 3 binding: current scope access, the run and its conversation, the address.
+
+    The binding is its own descriptor, so no journal row is read and the check is the same for
+    every definition version. The documents the file was made from are not read again, as for
+    every generated file.
+    """
+    workflow, run = _authorize_workflow_scope(user_id, binding)
+    conversation_id = run.get("conversation_id")
+    if _scope(workflow) != binding["scope"] or not isinstance(conversation_id, str) or not conversation_id:
+        raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+    descriptor = {
+        "contract_version": EXPORT_CONTRACT,
+        "artifact": generated_chat_artifact_address(
+            workflow["user_id"], conversation_id, binding["file_name"],
+            f"generated-export:v1:{binding['export_key']}", binding["blob_container"],
+        ),
+        "content_sha256": binding["content_sha256"], "size_bytes": binding["size_bytes"],
+    }
+    return {"binding": binding, "descriptor": descriptor, "source": None}
+
+
 def _load_workflow_artifact_binding(user_id, value, *, require_ready, for_publication):
     binding = validate_workflow_artifact_binding(value)
+    if binding["version"] == 3:
+        return _load_merge_binding(user_id, binding)
     workflow, run = _authorize_workflow_scope(user_id, binding)
     store = workflow_runtime_store(workflow, binding["producer"]["run_id"])
     workflow = store.run_definition()
@@ -408,6 +488,30 @@ def authorize_workflow_saved_output_artifact(user_id, artifact, *, for_publicati
     return context
 
 
+def _upload_bound(upload, actor_user_id, conversation_id, file_name, file_content, size_bytes,
+                  *, capability, output_format, summary, binding, execution_check):
+    """The one upload of a workflow file: into the run's conversation, under its binding's key."""
+    upload(
+        actor_user_id, conversation_id, file_name, file_content, size_bytes, capability=capability,
+        output_format=output_format, summary=summary,
+        artifact_idempotency_key=f"generated-export:v1:{binding['export_key']}",
+        generated_artifact_source=binding, execution_check=execution_check,
+    )
+
+
+def _transport(upload, artifact_container):
+    if artifact_container is None:
+        # Reuse the configured private generated-file transport at materialization time.
+        from config import storage_account_personal_chat_container_name
+
+        artifact_container = storage_account_personal_chat_container_name
+    if upload is None:
+        from functions_simplechat_operations import upload_generated_file_artifact_stream_for_user
+
+        upload = upload_generated_file_artifact_stream_for_user
+    return upload, artifact_container
+
+
 def _file_summary(source, exported):
     if source.kind == "records":
         return f"{exported.record_count} exact saved records ({source.validation_status})."
@@ -443,15 +547,7 @@ def _materialize(execution, receipt, *, request, source_kind, file_name, actor_u
         reference = prepared["payload"]["result_ref"]
         descriptor = execution.load_result(workflow, run_id, None, reference, **selectors)
     if descriptor is None or execution.store.journal_read("unit", ready_key) is None:
-        if artifact_container is None:
-            # Reuse the configured private generated-file transport at materialization time.
-            from config import storage_account_personal_chat_container_name
-
-            artifact_container = storage_account_personal_chat_container_name
-        if upload is None:
-            from functions_simplechat_operations import upload_generated_file_artifact_stream_for_user
-
-            upload = upload_generated_file_artifact_stream_for_user
+        upload, artifact_container = _transport(upload, artifact_container)
         base_binding = {
             "version": version, "kind": "workflow_saved_output", "scope": _scope(workflow),
             "producer": deepcopy(source.receipt["producer"]), "source_receipt": source.receipt,
@@ -487,12 +583,11 @@ def _materialize(execution, receipt, *, request, source_kind, file_name, actor_u
             binding = {**base_binding, "materialization": {"descriptor_ref": reference}}
             execution.check()
             source.recheck()
-            upload(
-                actor_user_id, conversation_id, descriptor["artifact"]["file_name"],
+            _upload_bound(
+                upload, actor_user_id, conversation_id, descriptor["artifact"]["file_name"],
                 exported.file_content, exported.size_bytes, capability="file_export",
                 output_format=request.output_format, summary=_file_summary(source, exported),
-                artifact_idempotency_key=f"generated-export:v1:{key}", generated_artifact_source=binding,
-                execution_check=execution.check,
+                binding=binding, execution_check=execution.check,
             )
             execution.check()
             source.recheck()
@@ -540,16 +635,72 @@ def materialize_workflow_file_output(execution, receipt, request, *, source_kind
     )
 
 
+def merge_documents_digest(documents):
+    """The digest of a merge's ordered, authorized sources: each document id and its source version."""
+    return canonical_digest([
+        {"document_id": str(source.get("document_id") or ""), "source_version": source.get("source_version")}
+        for source in documents
+    ])
+
+
+def materialize_workflow_merged_file(workflow, *, run_id, task_id, conversation_id, actor_user_id, merge_kind,
+                                     documents, file_name, output_format, file_content, size_bytes,
+                                     content_sha256, capability, summary, execution_check=None, upload=None,
+                                     artifact_container=None):
+    """Upload the file a Merge task made, bound to its run (from 1.0.213).
+
+    ``documents`` are the merge's authorized sources, in merge order; only their digest and count
+    are kept. The key is the digest of the binding, so a replay of the same merge over the same
+    files reuses its file, and one over files that changed makes a new one. Returns the artifact's
+    address and the binding, as ``materialize_workflow_file_output`` does.
+    """
+    documents = list(documents or ())
+    if not documents:
+        raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+    upload, artifact_container = _transport(upload, artifact_container)
+    binding = {
+        "version": 3, "kind": "workflow_saved_output", "scope": _scope(workflow),
+        "producer": {"workflow_id": workflow["id"], "run_id": run_id, "task_id": str(task_id or "")},
+        "source": {
+            "kind": WORKFLOW_MERGE_SOURCE_KIND, "merge_kind": merge_kind,
+            "documents_sha256": merge_documents_digest(documents), "document_count": len(documents),
+        },
+        "output_format": output_format, "file_name": file_name,
+        "content_sha256": content_sha256, "size_bytes": size_bytes, "blob_container": artifact_container,
+    }
+    binding["export_key"] = _merge_export_key(binding)
+    binding = validate_workflow_artifact_binding(binding)
+    if execution_check is not None:
+        execution_check()
+    _upload_bound(
+        upload, actor_user_id, conversation_id, file_name, file_content, size_bytes,
+        capability=capability, output_format=output_format, summary=summary,
+        binding=binding, execution_check=execution_check,
+    )
+    context = load_workflow_artifact_binding(actor_user_id, binding, for_publication=True)
+    address = context["descriptor"]["artifact"]
+    if address["conversation_id"] != conversation_id:
+        raise AnalysisResultUnavailable("generated_artifact_source_unbound")
+    return {
+        **address, "output_format": output_format, "capability": capability,
+        "source_kind": WORKFLOW_MERGE_SOURCE_KIND, "content_sha256": content_sha256, "size_bytes": size_bytes,
+        "source_binding": binding,
+    }
+
+
 __all__ = [
     "EXPORT_CONTRACT",
     "EXPORT_PROFILE",
     "WORKFLOW_FILE_OPTION_FIELDS",
     "WORKFLOW_FILE_SOURCE_KINDS",
+    "WORKFLOW_MERGE_SOURCE_KIND",
     "WorkflowRecordExportSource",
     "WorkflowValueExportSource",
     "authorize_workflow_saved_output_artifact",
     "load_workflow_artifact_binding",
     "materialize_workflow_file_output",
+    "materialize_workflow_merged_file",
+    "merge_documents_digest",
     "materialize_workflow_saved_output",
     "validate_workflow_artifact_binding",
 ]

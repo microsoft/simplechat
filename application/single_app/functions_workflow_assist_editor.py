@@ -451,6 +451,10 @@ def _normalize_output_contract(value):
     result = {'kind': _output_kind(value.get('kind'), 'any')}
     if isinstance(value.get('schema'), dict):
         result['schema'] = value['schema']
+    if isinstance(value.get('prepared_for'), dict):
+        # Kept as saved (from 1.0.212): the file a task's content is written for, which only a
+        # hand-off writes. The definition's own normalizer checks it when the workflow is saved.
+        result['prepared_for'] = copy.deepcopy(value['prepared_for'])
     if expected is not UNDEFINED:
         result['expected_count'] = expected
     if identity_field:

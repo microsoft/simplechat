@@ -1,0 +1,183 @@
+{
+  "captured_on_version": "1.0.210",
+  "conversation_id": "conversation-1",
+  "nothing_to_merge_result": {
+    "generated_analysis_artifacts": [],
+    "generated_tabular_outputs": [],
+    "merge_summary": {
+      "files": 0,
+      "rows": 0,
+      "status": "nothing_to_merge"
+    },
+    "model_deployment_name": null,
+    "provider": null,
+    "reply": "No files in the workspace matched this merge, so there was nothing to merge and no file was created.",
+    "token_usage": {}
+  },
+  "old_upload": {
+    "capability": "file_merge",
+    "conversation_id": "conversation-1",
+    "file_name": "Sales.csv",
+    "key": "workflow-merge:run-1:task-1:f2e4bdf2c27677b4b701820c30d319dcbd84536d5b2455bf617d2318e324e673",
+    "output_format": "csv",
+    "size": 100,
+    "summary": "Merged 3 row(s) from 2 file(s).",
+    "user_id": "owner-1"
+  },
+  "run_id": "run-1",
+  "saved_result": {
+    "generated_analysis_artifacts": [
+      {
+        "artifact_message_id": "artifact-message-1",
+        "capability": "file_merge",
+        "conversation_id": "conversation-1",
+        "file_name": "Sales.csv",
+        "output_format": "csv",
+        "row_count": 3,
+        "storage_scope": "chat",
+        "summary": "Merged 3 row(s) from 2 file(s).",
+        "suppress_assistant_text": false
+      }
+    ],
+    "generated_tabular_outputs": [
+      {
+        "artifact_message_id": "artifact-message-1",
+        "capability": "file_merge",
+        "conversation_id": "conversation-1",
+        "file_name": "Sales.csv",
+        "output_format": "csv",
+        "row_count": 3,
+        "storage_scope": "chat",
+        "summary": "Merged 3 row(s) from 2 file(s).",
+        "suppress_assistant_text": false
+      }
+    ],
+    "merge_summary": {
+      "columns": 4,
+      "duplicates_removed": 0,
+      "excluded": 0,
+      "file_name": "Sales.csv",
+      "files": 2,
+      "kind": "tabular",
+      "rows": 3,
+      "skipped": 0,
+      "status": "merged"
+    },
+    "model_deployment_name": null,
+    "provider": null,
+    "reply": "Merged **3 row(s)** from **2 file(s)** into **Sales.csv** with 4 column(s).\n\nFiles merged, in order: South.csv, north.csv.",
+    "token_usage": {}
+  },
+  "task_unit": {
+    "document_input_digest": "795e28753ddd9d51e6f66c4830fda981be4c94e53911c90c1cc320f31ad6396b",
+    "document_unit_inputs": {
+      "document_action": {
+        "active_group_ids": [],
+        "active_public_workspace_id": [],
+        "analysis_mode": "combined",
+        "doc_scope": "all",
+        "document_ids": [
+          "south",
+          "north"
+        ],
+        "left_document_id": "",
+        "max_retries_per_window": 1,
+        "merge_kind": "tabular",
+        "merge_options": {},
+        "output_file_name": "Sales",
+        "output_format": "csv",
+        "recent_window_minutes": 10,
+        "right_document_ids": [],
+        "target_mode": "selected",
+        "type": "merge",
+        "window_percent": null,
+        "window_size": null,
+        "window_unit": "pages"
+      },
+      "prompt": "Merge the regional sales files."
+    },
+    "input_digest": "8017e1f9496cc7ba9a638857d190e688838d2af078eefed60660bd533f36d08a",
+    "inputs": {
+      "consumed_inputs": [],
+      "prompt": "Merge the regional sales files.",
+      "references": [],
+      "runner": {
+        "requested_mode": "document_action",
+        "resolved_type": "document_action"
+      },
+      "task": {
+        "document_action": {
+          "active_group_ids": [],
+          "active_public_workspace_id": [],
+          "analysis_mode": "combined",
+          "doc_scope": "all",
+          "document_ids": [
+            "south",
+            "north"
+          ],
+          "left_document_id": "",
+          "max_retries_per_window": 1,
+          "merge_kind": "tabular",
+          "merge_options": {},
+          "output_file_name": "Sales",
+          "output_format": "csv",
+          "recent_window_minutes": 10,
+          "right_document_ids": [],
+          "target_mode": "selected",
+          "type": "merge",
+          "window_percent": null,
+          "window_size": null,
+          "window_unit": "pages"
+        },
+        "id": "task-1",
+        "instructions": "Merge the regional sales files.",
+        "name": "Merge sales",
+        "order": 1,
+        "runner": {
+          "type": "inherit"
+        }
+      }
+    },
+    "key": "task:task-1"
+  },
+  "workflow": {
+    "definition_version": 2,
+    "durable_execution": true,
+    "id": "wf-1",
+    "tasks": [
+      {
+        "document_action": {
+          "active_group_ids": [],
+          "active_public_workspace_id": [],
+          "analysis_mode": "combined",
+          "doc_scope": "all",
+          "document_ids": [
+            "south",
+            "north"
+          ],
+          "left_document_id": "",
+          "max_retries_per_window": 1,
+          "merge_kind": "tabular",
+          "merge_options": {},
+          "output_file_name": "Sales",
+          "output_format": "csv",
+          "recent_window_minutes": 10,
+          "right_document_ids": [],
+          "target_mode": "selected",
+          "type": "merge",
+          "window_percent": null,
+          "window_size": null,
+          "window_unit": "pages"
+        },
+        "id": "task-1",
+        "instructions": "Merge the regional sales files.",
+        "name": "Merge sales",
+        "order": 1,
+        "runner": {
+          "type": "inherit"
+        }
+      }
+    ],
+    "user_id": "owner-1"
+  }
+}

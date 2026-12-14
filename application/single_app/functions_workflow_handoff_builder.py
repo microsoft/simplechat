@@ -330,9 +330,14 @@ def _output_tasks(outputs, report_spec, handles, *, workflow_id, derived_id):
                 )
                 written.append({'id': content_node, 'kind': 'task', 'task_id': content_id})
             else:
+                # Written for its file (from 1.0.212): the task is given the profile's own schema
+                # and held to the file's checks, whatever the format, so a deck is corrected
+                # before it is rendered as a chat step's is.
                 content.update(
                     inputs=[_node_output(HANDOFF_REPORT_NODE_ID, 'text', 'text', name=HANDOFF_REPORT_OUTPUT)],
-                    output_contract={'kind': 'json', 'schema': {'type': ['object', 'array']}},
+                    output_contract={'kind': 'json', 'prepared_for': {
+                        'output_format': output['output_format'], 'profile': output['profile'],
+                    }},
                 )
                 after_report.append({'id': content_node, 'kind': 'task', 'task_id': content_id})
             tasks.append(content)
