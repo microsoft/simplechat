@@ -102,6 +102,11 @@ the original task again. A changed agent, revoked source permission, or uncertai
 tool outcome can prevent safe continuation. SimpleChat reports that condition
 rather than automatically repeating completed actions.
 
+If the continuation fails after you answer, the conversation keeps a reply that
+says the saved work could not finish (from 1.0.220). The turn is never left with
+your question and no answer, and the work is not run again on its own. A reply the
+agent had already saved before the failure stays as it is.
+
 While a standalone agent continues, the composer's **Stop** targets that saved
 request. After reopening the conversation, **Stop saved work** requests the same
 cancellation. Actions that already completed are not undone. A continuing

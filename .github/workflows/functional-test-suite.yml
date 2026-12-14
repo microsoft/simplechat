@@ -46,6 +46,11 @@ jobs:
         run: >-
           python scripts/check_import_layers_shrink.py
           --base "origin/${{ github.event.pull_request.base.ref }}"
+      - name: Require that the turn ends without a saved reply only shrink
+        if: github.event_name == 'pull_request'
+        run: >-
+          python scripts/check_turn_ends.py
+          --base "origin/${{ github.event.pull_request.base.ref }}"
 
   plan:
     runs-on: ubuntu-24.04

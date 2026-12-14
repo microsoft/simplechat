@@ -179,8 +179,11 @@ def test_an_unexplained_execution_is_not_marked(monkeypatch):
     monkeypatch.setattr(native, 'log_event', lambda *_args, **_kwargs: None)
     context = SimpleNamespace(run_id='run-1', conversation_id='conversation-1', turn_ledger=None)
     result = native._failure({'step_id': 's', 'capability_id': 'tabular_analyze'}, RuntimeError('x'), 'execution', context)
-    assert result['failure']['code'] == 'result_invalid' and 'repeats_on_retry' not in result['failure']
-    assert result['failure']['execution_code'] == 'native_execution_failed'
+    # From 1.0.221 an exception nothing names is an engine fault with its own code, never
+    # result_invalid; it states no engine code, and is still not marked as failing again.
+    assert result['failure']['code'] == 'engine_fault' and 'repeats_on_retry' not in result['failure']
+    assert result['failure']['execution_code'] == 'engine_fault_unstated'
+    assert result['observation']['stage'] == 'execution'
 
 
 def test_every_merge_engine_code_has_a_kind():

@@ -302,6 +302,7 @@
     "functions_chat_model_catalog": "services",
     "functions_chat_retry": "base",
     "functions_chat_stream_events": "base",
+    "functions_chat_turn_end": "base",
     "functions_chat_upload_extraction": "base",
     "functions_chat_vision": "services",
     "functions_citation_tracking": "base",
