@@ -2817,6 +2817,22 @@ def execution_conversation_messages(context):
     return selected
 
 
+def answered_question_record(question, validated, answer_context):
+    """The turn's record of one answered question: what the planner plans with.
+
+    ``clarification_reason`` is the question's typed reason (from 1.0.224), so a second question
+    of the same reason in the turn is refused with this answer as its finding.
+    """
+    record = {
+        'elicitation_id': question['elicitation_id'], 'revision': question['revision'],
+        'question': question['message'], 'action': validated['action'],
+        'answer': validated['content'], 'context': answer_context,
+    }
+    if isinstance(question.get('clarification_reason'), str):
+        record['clarification_reason'] = question['clarification_reason']
+    return record
+
+
 def validate_clarification_answers(answers):
     primitive_answers = [
         {key: value for key, value in answer.items() if key != 'context'}

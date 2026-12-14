@@ -123,6 +123,7 @@ from functions_orchestration_context import (
     source_scope_request,
     source_scope_summary,
     merge_elicitation_context,
+    answered_question_record,
     normalize_elicitation_answer,
     conversation_user_urls,
     history_message_limit,
@@ -4805,14 +4806,7 @@ def register_route_backend_orchestration(bp):
                         question, response, answer_context,
                         user_id, conversation_id, settings=settings,
                     )
-                    answered = {
-                        'elicitation_id': question['elicitation_id'],
-                        'revision': question['revision'],
-                        'question': question['message'],
-                        'action': validated['action'],
-                        'answer': validated['content'],
-                        'context': normalized_context,
-                    }
+                    answered = answered_question_record(question, validated, normalized_context)
                     if isinstance(question.get('workflow_schedule'), dict):
                         answered.update(_workflow_schedule_answer_fields(
                             question['workflow_schedule'], validated, settings,
@@ -5298,6 +5292,8 @@ def register_route_backend_orchestration(bp):
                     """The source form, offering the documents the named turns read."""
                     elicitation = normalize_elicitation({
                         'message': exc.message,
+                        # Its answer is the turn's answer on which sources (from 1.0.224).
+                        'clarification_context': {'reason': 'source_selection'},
                         'requested_schema': {
                             'type': 'object',
                             'properties': {

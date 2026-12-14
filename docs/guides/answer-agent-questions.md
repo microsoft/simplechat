@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "1.0.195"
+version: "1.0.224"
 ---
 
 ## Give the facts that change the answer
@@ -26,6 +26,12 @@ Choose a suggested answer or **Write my own** if the question offers it. A round
 selection marker means one answer; checkboxes allow several. A custom answer can
 replace a single suggestion or accompany selected answers in a multi-select
 question. Closed choices deliberately do not offer custom values.
+
+From 1.0.224, a question that asks for several answers takes your own answers one
+per line, each up to 4,000 characters, and says how many it needs, for example
+"Give 3 answers." A question is only shown when the page can collect the number of
+answers it asks for. Once you have answered a question, the planner plans with
+that answer; it does not ask you the same point again in the same turn.
 
 Use **Next** and **Back** to work through the set. **Add context or a file** opens
 the richer input when an explanation, saved prompt, or source is useful. For a
