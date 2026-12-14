@@ -41,6 +41,11 @@ jobs:
         run: >-
           python scripts/check_known_failures_shrink.py
           --base "origin/${{ github.event.pull_request.base.ref }}"
+      - name: Require that the import layering allow-lists only shrink
+        if: github.event_name == 'pull_request'
+        run: >-
+          python scripts/check_import_layers_shrink.py
+          --base "origin/${{ github.event.pull_request.base.ref }}"
 
   plan:
     runs-on: ubuntu-24.04
