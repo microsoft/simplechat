@@ -899,7 +899,7 @@ def _with_files(delivery, content):
         content.artifacts = cards
     delivery_log(
         'Delivery reports the run\'s files.', level=logging.INFO, run_id=delivery.run_id,
-        delivered=len(cards), not_delivered=sum(1 for item in outcomes if item.get('state') != 'delivered'),
+        delivered=len(cards), not_delivered=sum(1 for item in outcomes if item.get('state') == 'not_delivered'),
     )
     return content
 

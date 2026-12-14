@@ -34,6 +34,7 @@ import {
     formatWorkflowElapsed,
     workflowFinishedResultsText,
     workflowRetryBlockedText,
+    workflowRunFilesText,
     workflowRunRowControls,
     workflowRunStatusLabel,
     workflowRunStepLabel,
@@ -211,6 +212,11 @@ export function LiveRunRow({
             );
         }
     } else if (row?.phase === 'finished') {
+        // A partly completed run says how many of its files were made (from 1.0.211).
+        const filesText = workflowRunFilesText(row);
+        if (filesText) {
+            details.push(<p key="files" className="break-words text-text-2">{filesText}</p>);
+        }
         details.push(<FinishedText key="results" row={row} conversationId={conversationId} />);
     } else if (row?.phase === 'failed') {
         details.push(<p key="error" className="break-words text-text-2">{row.error}</p>);

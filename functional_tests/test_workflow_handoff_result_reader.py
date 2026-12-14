@@ -2,7 +2,7 @@
 # test_workflow_handoff_result_reader.py
 """
 Functional test for reading a one-time hand-off's report in the workflow result reader.
-Version: 0.261.252
+Version: 1.0.211
 Implemented in: 0.261.250 (the report's lineage re-proof: 0.261.252)
 
 This test ensures that the result reader, which keeps structured (v3) runs closed, opens exactly
@@ -425,6 +425,20 @@ def test_accepted_partial_findings_read_only_on_a_partial_run():
 
     completed = HandoffFixture(status="completed", partial=True)
     _refused(completed, "workflow_result_invalid", include_excerpts=True)
+
+
+@pytest.mark.parametrize(("causes", "flag"), [
+    (["files_not_delivered"], False),
+    (["accepted_partial_result", "files_not_delivered"], True),
+    (["accepted_partial_result"], True),
+])
+def test_a_run_partly_complete_only_for_its_files_reads_as_a_whole_result(causes, flag):
+    """From 1.0.211 a whole report with a missing file is not described as possibly incomplete."""
+    fixture = HandoffFixture(status="completed_partial")
+    fixture.run["partial_causes"] = causes
+    result = fixture.read(include_excerpts=True)
+    _same(result["partial"], flag, "the partial flag")
+    _same(result["descriptor"]["status"], "completed_partial", "the status")
 
 
 @pytest.mark.parametrize("variant", ["definition_edit", "enable_toggle", "alert_edit", "run_as"])

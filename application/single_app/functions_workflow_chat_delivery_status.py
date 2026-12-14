@@ -153,6 +153,7 @@ _PROJECTION = ', '.join((
     'c.chat_delivery.message_id AS delivery_message_id',
     'c.chat_delivery.delivered_at AS delivery_delivered_at',
     'c.chat_delivery.outcome_reason AS delivery_outcome_reason',
+    'c.file_counts AS file_counts',
 ))
 _OWNER_FILTER = 'c.user_id = @user_id AND c.trigger_source = @source AND IS_DEFINED(c.chat_invocation)'
 _NEWEST_FIRST = 'ORDER BY c.chat_invocation.requested_at DESC'
@@ -500,6 +501,17 @@ def _delivery(item):
     }
 
 
+def _files(item):
+    """How many of a finished run's files were made, or None for a run without file tasks (from 1.0.211)."""
+    counts = item.get('file_counts')
+    if not isinstance(counts, Mapping):
+        return None
+    delivered, not_delivered = _count(counts.get('delivered')), _count(counts.get('not_delivered'))
+    if delivered is None or not_delivered is None:
+        return None
+    return {'delivered': delivered, 'not_delivered': not_delivered}
+
+
 def _failure(status, state, view):
     """The closed failure code and its fixed sentence; never the run's own error text."""
     if status == 'expired':
@@ -617,6 +629,7 @@ def _status_row(item, reads, now):
         'delivery': delivery,
         'error': error,
         'error_code': error_code,
+        'files': _files(item) if terminal else None,
         'retry_blocked': retry_blocked,
         'actions': {
             'cancel': not terminal and not expired and state != 'cancelling',
