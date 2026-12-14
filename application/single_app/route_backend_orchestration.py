@@ -177,6 +177,7 @@ from functions_orchestration_recovery import (
     revision_basis, successor_reused_step_ids, validate_resume,
     reconcile_for_reading,
 )
+from functions_orchestration_failures import AUTHOR_STATEMENT_STANDS
 from functions_orchestration_plan_successor import (
     ATTEMPT_OUTCOME_OBSERVATION, PlanRevision, RENDER_CONTENT_REFUSED, refused_content_producers,
 )
@@ -2837,6 +2838,17 @@ def _with_turn_continuation(frames, run_id, conversation_id, user_id, settings):
     return [*frames[:-1], serialize_sse({**payload, 'turn_continues': continuation})]
 
 
+def _finding_has_detail(row, finding):
+    """Whether the planner is given something to act on for a failed step (from 1.0.222).
+
+    Its observation, or a finding with its detail. Before, only the observation was counted, so
+    the turn's ``finding_without_detail_count`` counted a finding whose detail the planner had.
+    """
+    if isinstance(row, dict) and isinstance(row.get('observation'), dict) and row['observation']:
+        return True
+    return isinstance(finding, dict) and isinstance(finding.get('detail'), dict) and bool(finding['detail'])
+
+
 def _step_findings(record, steps, turn_ledger, authorize):
     """What the author of each failed step was last told, by step ID.
 
@@ -2851,11 +2863,19 @@ def _step_findings(record, steps, turn_ledger, authorize):
     for row in steps or ():
         if not isinstance(row, dict) or row.get('status') != 'failed' or not isinstance(row.get('step_id'), str):
             continue
-        last = next((entry for entry in reversed(told) if entry.get('step_id') == row['step_id']), None) or {}
-        finding = {name: last[name] for name in ('author', 'code', 'rule') if isinstance(last.get(name), str)}
-        authoring = _calculation_authoring_row(record, row, authorize)
-        if isinstance(authoring, dict) and isinstance(authoring.get('last_finding'), dict):
-            finding['detail'] = authoring['last_finding']
+        observation = row.get('observation') if isinstance(row.get('observation'), dict) else {}
+        if observation.get('code') == AUTHOR_STATEMENT_STANDS:
+            # The step ended on its author's own statement, which is its observation (from
+            # 1.0.222). The statement was not a finding its author was given, so no finding is
+            # shown for it. Before, the planner read the statement as the detail of the last
+            # finding the author had been given, under that finding's code (TRE-15 t1, run 24).
+            finding = {}
+        else:
+            last = next((entry for entry in reversed(told) if entry.get('step_id') == row['step_id']), None) or {}
+            finding = {name: last[name] for name in ('author', 'code', 'rule') if isinstance(last.get(name), str)}
+            authoring = _calculation_authoring_row(record, row, authorize)
+            if isinstance(authoring, dict) and isinstance(authoring.get('last_finding'), dict):
+                finding['detail'] = authoring['last_finding']
         refusal = (row.get('failure') or {}).get('render_refusal')
         if isinstance(refusal, dict) and isinstance(refusal.get('rule'), str):
             # A file refused for the content it was given (from 1.0.2). The rule is the
@@ -2928,8 +2948,9 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
     plan, successor, code, rule, error_type = None, None, None, None, None
     try:
         steps, kept = revision_basis(record)
+        findings = _step_findings(record, steps, turn_ledger, authorize)
         successor = PlanRevision(
-            record, steps, kept, findings=_step_findings(record, steps, turn_ledger, authorize),
+            record, steps, kept, findings=findings,
             round_number=decision['round'], round_limit=decision['round_limit'],
             reusable=lambda candidate: successor_reused_step_ids(record, candidate),
         )
@@ -2946,7 +2967,7 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
                 turn_ledger.append(
                     'step', 'planner', 'finding', run_id=run_id, step_id=row.get('step_id'),
                     capability_id=row.get('capability_id'), code=failure['code'], outcome=FINDING_ASKED_AGAIN,
-                    detail=isinstance(row.get('observation'), dict),
+                    detail=_finding_has_detail(row, findings.get(row.get('step_id'))),
                 )
         outcome = build_plan_edit_outcome(
             record, {'action': 'revise'}, user_id, settings, phase_seconds=_inputs_started(phases),
