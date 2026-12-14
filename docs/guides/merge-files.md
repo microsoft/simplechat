@@ -209,6 +209,11 @@ A run with nothing to merge, such as a sync that brought no spreadsheets, finish
 says so without creating a file. If a selected file is gone or isn't a spreadsheet, or
 more files match than the workflow limit allows, the task fails and says which.
 
+Since **1.0.213**, when you start the workflow from chat and its results are posted back
+there, the message carries a card for the merged file. Only people who can still use the
+workflow and its run can download a merged file made from that version on; files merged
+earlier keep the access they had.
+
 ## Merge PDFs, Word documents, decks or workbooks
 
 From version **0.261.245**, chat joins whole documents as well as rows. Select the files in

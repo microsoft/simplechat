@@ -12,6 +12,42 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   `test_module_all_exports.py` keeps all 17 checked lists exact. This clears 26 of CodeQL's 68 `py/polluting-import` alerts.
     *   (Ref: `functions_group.py`, `functions_content.py`, `functions_search.py`, `test_module_all_exports.py`, `STAR_IMPORT_EXPORT_LISTS_FUNCTION_MODULES_FIX.md`)
 
+### **(v1.0.213)**
+
+#### Bug Fixes
+
+*   **A Workflow's Merged File Is Published Like Every Other Workflow File**
+    *   A **Merge files** task uploaded its file through its own path, with no link to its run, and the run said nothing about the file. A chat that started the workflow got the report and no card for the merged file.
+    *   Merge now publishes through the one workflow file publisher that file tasks use. The file is bound to its run with a version 3 binding, so every download and history read checks that the reader can still use the workflow, that the run exists and that the stored file is the one that was made. It works for version 1, 2 and 3 workflows; the merged bytes are unchanged.
+    *   The merge result carries a typed `file_output` (`delivered`, or `not_needed` when nothing matched), and the run lists the merged file in `deliverable_outcomes`. The chat that asked gets the file's card, or a "Not delivered" line when the merge failed and the run went on. A run with nothing to merge adds no line and is not partial.
+    *   Each merge refusal carries a closed code on the failed task (for example `selected_file_unavailable`, `wrong_file_type` or the merge engine's own code).
+    *   Runs saved before the upgrade replay unchanged, and files merged before keep the access check they had.
+    *   (Ref: `functions_workflow_artifacts.py`, `functions_workflow_merge.py`, `functions_workflow_deliverables.py`, `functions_workflow_runner.py`, `functions_workflow_bindings.py`, `functions_artifact_publication.py`, `WORKFLOW_MERGE_FILE_PUBLICATION_FIX.md`)
+
+### **(v1.0.212)**
+
+#### New Features
+
+*   **A Hand-off Makes PowerPoint Decks**
+    *   A request handed off to a one-time workflow can now get a PowerPoint deck, as a chat turn can. Before, a hand-off output in PPTX was refused when it was drafted: a workflow task's output contract could not express the deck's schema, and its check returned no differences to correct from.
+    *   Fixed as a class: a workflow task's JSON output can be written for a registry file (`prepared_for`). The task is given the profile's own schema and held to `check_prepared_content`, the same deck preparation a chat compose step is held to: counts, limits, geometry and text fit. Nothing in hand-off code names a format, and a test fails if the registry gains a format a hand-off cannot make.
+    *   A refused deck gets one closed code (`output_profile_schema_mismatch`, `output_profile_count_mismatch`, `output_profile_layout_invalid`, `output_profile_limit_exceeded`) with up to eight differences, returned to the task's model for correction. An image shape is refused before rendering (rule `image_unavailable`): a hand-off has no generated images.
+    *   The answer check reads only a deck's content fields, not its measurements. The flow compiler refuses a deck file task whose content was not written for it.
+    *   Only the two profiles that read workspace documents (merge and transform) stay out of a hand-off.
+    *   (Ref: `functions_generated_file_exports.py`, `functions_workflow_definitions.py`, `functions_workflow_validation.py`, `functions_workflow_runner.py`, `functions_claim_check.py`, `functions_workflow_flow.py`, `functions_workflow_handoff_builder.py`, `functions_workflow_drafts.py`, `HANDOFF_POWERPOINT_DECK_FIX.md`)
+
+### **(v1.0.211)**
+
+#### Bug Fixes
+
+*   **A File That Cannot Be Made No Longer Costs the Whole Run**
+    *   A workflow run that made files stopped at the first file that failed. In a hand-off, a content task that failed (a model error, or output that was not accepted) ended the run, so its report and every other file were lost.
+    *   The flow compiler now marks the file branch: file tasks, and tasks that only file tasks read. The rule reads the flow's bindings, so the report and anything else the run delivers are never on it. A failure there is recorded with its typed facts and the run goes on, under either error strategy; a file task whose content was not produced is skipped without starting.
+    *   The run ends **Partly completed** with its report and every file that was made. Each missing file gets a "Not delivered" line that says why ("The step that writes its content did not finish."), and its outcome carries the new reason `source_not_produced`, the closed `cause` and the `source_task_id`. A refused render now also ends the run partly complete.
+    *   The run record saves `partial_causes` (`files_not_delivered`, `accepted_partial_result`) and `file_counts`. The run card says "3 of 4 files made", and a follow-up question reads a whole report with a missing file as whole, not as possibly incomplete.
+    *   Applies to every version 3 workflow with file tasks, hand-off or saved. A failure off the file branch (the report, an item task, the Collect) still fails the run. Retrying only the missing file after the run ends is not supported.
+    *   (Ref: `functions_workflow_flow.py`, `functions_workflow_flow_runner.py`, `functions_workflow_runner.py`, `functions_workflow_deliverables.py`, `functions_orchestration_deliverables.py`, `functions_workflow_chat_delivery_status.py`, `functions_workflow_result_reader.py`, `WorkflowRunCard.tsx`, `test_workflow_file_branch_partial_ending.py`, `WORKFLOW_FILE_BRANCH_PARTIAL_ENDING_FIX.md`)
+
 ### **(v1.0.210)**
 
 #### New Features

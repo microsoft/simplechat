@@ -5554,6 +5554,40 @@
         "functional_tests/test_orchestration_workflow_run_wait_delivery.py"
       ]
     },
+    "functional_tests/test_person_wait_state.py::_Controls": {
+      "boundary": {
+        "sha256": "695ace2b4ed91612c8c3affeb73eff27c2a6044e93dc37543e000c189241784b",
+        "methods": [],
+        "kind": "class",
+        "inherited_bases": [
+          "AtomicMemoryContainer"
+        ],
+        "imports_sha256": "5b60bf5ff69102db934ddcee8ced020af72f10e85398ed9b4c753bfa520beacb"
+      },
+      "classification": "sdk-default",
+      "contract": "Destination-control container for the typed-wait tests. Inherits installed CosmosDict point/write defaults, observed ETags and partition routing from AtomicMemoryContainer. Its only override is the query: plain JSON rows of one partition, filtered by the waiting request id the attempt store asks for, as the SDK returns query rows. Re-reviewed 1.0.194: the class's own AST is unchanged; the module dropped two unused imports, which changed only its imports digest.",
+      "tests": [
+        "functional_tests/test_person_wait_state.py::test_a_turn_keeps_its_wait_until_the_continuation_ends",
+        "functional_tests/test_person_wait_state.py::test_a_continuation_that_stops_again_moves_the_turn_to_its_new_wait"
+      ]
+    },
+    "functional_tests/test_person_wait_state.py::_Messages": {
+      "boundary": {
+        "sha256": "ba22bb69224818a484079e2528b32d1661030c660aa575dbc85ea3e0a134c055",
+        "methods": [],
+        "kind": "class",
+        "inherited_bases": [
+          "AtomicMemoryContainer"
+        ],
+        "imports_sha256": "5b60bf5ff69102db934ddcee8ced020af72f10e85398ed9b4c753bfa520beacb"
+      },
+      "classification": "sdk-default",
+      "contract": "Message container for the typed-wait tests. AtomicMemoryContainer with no override: installed CosmosDict point/write defaults, observed ETags and partition routing. Re-reviewed 1.0.194: the class's own AST is unchanged; the module dropped two unused imports, which changed only its imports digest.",
+      "tests": [
+        "functional_tests/test_person_wait_state.py::test_a_turn_keeps_its_wait_until_the_continuation_ends",
+        "functional_tests/test_person_wait_state.py::test_a_continuation_that_stops_again_moves_the_turn_to_its_new_wait"
+      ]
+    },
     "functional_tests/test_personal_conversation_followup_authorization.py::FakeConversationContainer": {
       "boundary": {
         "sha256": "fe8a9189d10707e1bda8a15039b23465d5dba637b7586b0539c675bbac56c8ab",
@@ -7706,40 +7740,6 @@
         "functional_tests/test_chat_stream_stop_control.py::test_durable_terminal_status_overrides_stale_active_replay_cache",
         "functional_tests/test_chat_stream_stop_control.py::test_history_metadata_route_owners_use_sdk_point_documents",
         "functional_tests/test_chat_stream_stop_control.py::test_retry_selection_and_late_publication_share_the_question_etag_fence"
-      ]
-    },
-    "functional_tests/test_person_wait_state.py::_Controls": {
-      "boundary": {
-        "sha256": "695ace2b4ed91612c8c3affeb73eff27c2a6044e93dc37543e000c189241784b",
-        "methods": [],
-        "kind": "class",
-        "inherited_bases": [
-          "AtomicMemoryContainer"
-        ],
-        "imports_sha256": "5b60bf5ff69102db934ddcee8ced020af72f10e85398ed9b4c753bfa520beacb"
-      },
-      "classification": "sdk-default",
-      "contract": "Destination-control container for the typed-wait tests. Inherits installed CosmosDict point/write defaults, observed ETags and partition routing from AtomicMemoryContainer. Its only override is the query: plain JSON rows of one partition, filtered by the waiting request id the attempt store asks for, as the SDK returns query rows. Re-reviewed 1.0.194: the class's own AST is unchanged; the module dropped two unused imports, which changed only its imports digest.",
-      "tests": [
-        "functional_tests/test_person_wait_state.py::test_a_turn_keeps_its_wait_until_the_continuation_ends",
-        "functional_tests/test_person_wait_state.py::test_a_continuation_that_stops_again_moves_the_turn_to_its_new_wait"
-      ]
-    },
-    "functional_tests/test_person_wait_state.py::_Messages": {
-      "boundary": {
-        "sha256": "ba22bb69224818a484079e2528b32d1661030c660aa575dbc85ea3e0a134c055",
-        "methods": [],
-        "kind": "class",
-        "inherited_bases": [
-          "AtomicMemoryContainer"
-        ],
-        "imports_sha256": "5b60bf5ff69102db934ddcee8ced020af72f10e85398ed9b4c753bfa520beacb"
-      },
-      "classification": "sdk-default",
-      "contract": "Message container for the typed-wait tests. AtomicMemoryContainer with no override: installed CosmosDict point/write defaults, observed ETags and partition routing. Re-reviewed 1.0.194: the class's own AST is unchanged; the module dropped two unused imports, which changed only its imports digest.",
-      "tests": [
-        "functional_tests/test_person_wait_state.py::test_a_turn_keeps_its_wait_until_the_continuation_ends",
-        "functional_tests/test_person_wait_state.py::test_a_continuation_that_stops_again_moves_the_turn_to_its_new_wait"
       ]
     }
   },
@@ -10269,10 +10269,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
+        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
       },
       "classification": "sdk-compatible",
-      "contract": "_authorize_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_authorize_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10290,10 +10290,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
+        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
       },
       "classification": "sdk-compatible",
-      "contract": "_decide_artifact_publication_with_content: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_decide_artifact_publication_with_content: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10311,10 +10311,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
+        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
       },
       "classification": "sdk-compatible",
-      "contract": "_destination_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_destination_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10332,10 +10332,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
+        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
       },
       "classification": "sdk-compatible",
-      "contract": "_notification_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
+      "contract": "_notification_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10358,10 +10358,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
+        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
       },
       "classification": "sdk-compatible",
-      "contract": "_receipt_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_receipt_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10379,7 +10379,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
+        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
       },
       "classification": "response-unused",
       "contract": "_replace_publication_destination: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -10398,10 +10398,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
+        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
       },
       "classification": "sdk-compatible",
-      "contract": "authorize_publication_status_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "authorize_publication_status_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10419,10 +10419,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
+        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
       },
       "classification": "sdk-compatible",
-      "contract": "enroll_legacy_artifact_publication: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "enroll_legacy_artifact_publication: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10440,10 +10440,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "aaeb4916c1ddf1ea62c3bf995d0ba0760d560b8fdd208bdfe28469eb395447d4"
+        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
       },
       "classification": "sdk-compatible",
-      "contract": "read_artifact_publication_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "read_artifact_publication_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -11114,6 +11114,28 @@
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_v2_public_source_owner_sdk.py::test_retry_owner_preserves_sdk_points_conditional_writes_and_plain_queries"
+      ]
+    },
+    "application/single_app/functions_chat_retry.py::end_chat_turn_wait": {
+      "boundary": {
+        "sha256": "e572d2b13b3f08c3efc2999ddbddf8349b372905aa95683808949d3c7f50b665",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "controls",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "df748801aede1e68715c764d55d70d513359e0d06648aeb3645b9a997c8c74a0"
+      },
+      "classification": "sdk-compatible",
+      "evidence_scope": "owner-runtime",
+      "contract": "Added 1.0.194. Control query rows remain plain dictionaries, read in each destination's own partition by the typed waiting request id; a row is used only when its kind and actor match. The turn is then moved through the production ChatAttemptStore (end_wait), whose SDK point reads and conditional replaces are normalized as reviewed for that store. No row means no turn waits on the request, and nothing is written.",
+      "tests": [
+        "functional_tests/test_person_wait_state.py::test_a_turn_keeps_its_wait_until_the_continuation_ends",
+        "functional_tests/test_person_wait_state.py::test_a_continuation_that_stops_again_moves_the_turn_to_its_new_wait"
       ]
     },
     "application/single_app/functions_chat_retry.py::load_owned_retry_message": {
@@ -26480,10 +26502,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "8d2a0b3d9f3dfdce61abc6345e7ca97b23d47ebe4a33e00d0a14eaaf2bd04131"
+        "module_sha256": "8f2670ab49cdebdea93867e92f1771a6183d73b0a32daa1dd57afc7ca6512fb6"
       },
       "classification": "sdk-compatible",
-      "contract": "Status reads accept mapping records and expose a redacted field projection; no raw SDK response reaches an exact-dictionary sink. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "Status reads accept mapping records and expose a redacted field projection; no raw SDK response reaches an exact-dictionary sink. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_status_route.py"
@@ -26501,10 +26523,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "8d2a0b3d9f3dfdce61abc6345e7ca97b23d47ebe4a33e00d0a14eaaf2bd04131"
+        "module_sha256": "8f2670ab49cdebdea93867e92f1771a6183d73b0a32daa1dd57afc7ca6512fb6"
       },
       "classification": "sdk-compatible",
-      "contract": "Status reads accept mapping records and expose a redacted field projection; no raw SDK response reaches an exact-dictionary sink. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "Status reads accept mapping records and expose a redacted field projection; no raw SDK response reaches an exact-dictionary sink. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Review 1.0.211: the status projection adds c.file_counts AS file_counts; the row reads it through Mapping access and keeps it only as two non-negative integers on a finished run, else null. The owner's own AST and query call are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_status_route.py"
@@ -26522,10 +26544,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9aa9ecad1a2d02773b2189f11d39804bf1ea177cf9724e4ebae11655fc80adc9"
+        "module_sha256": "e44da1e54eede343aa194f721f2d1aebde2153d2dc17f876ce105c71552cde5a"
       },
       "classification": "sdk-compatible",
-      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts.",
+      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_worker.py"
@@ -26543,10 +26565,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9aa9ecad1a2d02773b2189f11d39804bf1ea177cf9724e4ebae11655fc80adc9"
+        "module_sha256": "e44da1e54eede343aa194f721f2d1aebde2153d2dc17f876ce105c71552cde5a"
       },
       "classification": "response-unused",
-      "contract": "_create_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
+      "contract": "_create_message: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "source-review",
       "tests": []
     },
@@ -26562,10 +26584,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9aa9ecad1a2d02773b2189f11d39804bf1ea177cf9724e4ebae11655fc80adc9"
+        "module_sha256": "e44da1e54eede343aa194f721f2d1aebde2153d2dc17f876ce105c71552cde5a"
       },
       "classification": "sdk-compatible",
-      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts.",
+      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_worker.py"
@@ -26583,10 +26605,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9aa9ecad1a2d02773b2189f11d39804bf1ea177cf9724e4ebae11655fc80adc9"
+        "module_sha256": "e44da1e54eede343aa194f721f2d1aebde2153d2dc17f876ce105c71552cde5a"
       },
       "classification": "sdk-compatible",
-      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts.",
+      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_worker.py"
@@ -26604,10 +26626,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9aa9ecad1a2d02773b2189f11d39804bf1ea177cf9724e4ebae11655fc80adc9"
+        "module_sha256": "e44da1e54eede343aa194f721f2d1aebde2153d2dc17f876ce105c71552cde5a"
       },
       "classification": "sdk-compatible",
-      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts.",
+      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_worker.py"
@@ -26625,10 +26647,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9aa9ecad1a2d02773b2189f11d39804bf1ea177cf9724e4ebae11655fc80adc9"
+        "module_sha256": "e44da1e54eede343aa194f721f2d1aebde2153d2dc17f876ce105c71552cde5a"
       },
       "classification": "sdk-compatible",
-      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts.",
+      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_worker.py"
@@ -26646,10 +26668,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9aa9ecad1a2d02773b2189f11d39804bf1ea177cf9724e4ebae11655fc80adc9"
+        "module_sha256": "e44da1e54eede343aa194f721f2d1aebde2153d2dc17f876ce105c71552cde5a"
       },
       "classification": "sdk-compatible",
-      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts.",
+      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_worker.py"
@@ -26667,10 +26689,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9aa9ecad1a2d02773b2189f11d39804bf1ea177cf9724e4ebae11655fc80adc9"
+        "module_sha256": "e44da1e54eede343aa194f721f2d1aebde2153d2dc17f876ce105c71552cde5a"
       },
       "classification": "sdk-compatible",
-      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts.",
+      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_worker.py"
@@ -26688,10 +26710,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9aa9ecad1a2d02773b2189f11d39804bf1ea177cf9724e4ebae11655fc80adc9"
+        "module_sha256": "e44da1e54eede343aa194f721f2d1aebde2153d2dc17f876ce105c71552cde5a"
       },
       "classification": "sdk-compatible",
-      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts.",
+      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_worker.py"
@@ -26709,10 +26731,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9aa9ecad1a2d02773b2189f11d39804bf1ea177cf9724e4ebae11655fc80adc9"
+        "module_sha256": "e44da1e54eede343aa194f721f2d1aebde2153d2dc17f876ce105c71552cde5a"
       },
       "classification": "sdk-compatible",
-      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts.",
+      "contract": "Chat post-back storage records use mapping fields and plain owner-built publication payloads; domain runtime/readers are separate injected contracts. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_delivery_worker.py"
@@ -27142,10 +27164,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0f32f66cbe8a09ef70282e28b587fe4d76cab601b348e6166b6c278cbe7a4252"
+        "module_sha256": "7af9ae33aef31cd69ffa2b030000a12c3040715efa7ff6d803030147af4a95ba"
       },
       "classification": "sdk-compatible",
-      "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_point_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -27163,10 +27185,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0f32f66cbe8a09ef70282e28b587fe4d76cab601b348e6166b6c278cbe7a4252"
+        "module_sha256": "7af9ae33aef31cd69ffa2b030000a12c3040715efa7ff6d803030147af4a95ba"
       },
       "classification": "sdk-compatible",
-      "contract": "_task_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
+      "contract": "_task_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -27629,10 +27651,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "normalized-strict",
-      "contract": "Audit ownership and existing target checks use Mapping fields. Retained file/image/chunk point documents are normalized before strict source authorization and reference remapping; returned writes are unused. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Audit ownership and existing target checks use Mapping fields. Retained file/image/chunk point documents are normalized before strict source authorization and reference remapping; returned writes are unused. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27656,10 +27678,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "response-unused",
-      "contract": "Assistant, citation and conversation upsert responses are discarded. The authored assistant dictionary is returned without SDK metadata; unread state is persisted on the Mapping-compatible conversation input. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Assistant, citation and conversation upsert responses are discarded. The authored assistant dictionary is returned without SDK metadata; unread state is persisted on the Mapping-compatible conversation input. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_runner_assistant_and_citation_owners_discard_sdk_write_responses"
@@ -27682,10 +27704,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "sdk-compatible",
-      "contract": "A replayed SDK message is checked through nested metadata/run_id field reads and returned unchanged. Assistant tracking consumes its id and thread metadata through Mapping access; new-message upsert responses are discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "A replayed SDK message is checked through nested metadata/run_id field reads and returned unchanged. Assistant tracking consumes its id and thread metadata through Mapping access; new-message upsert responses are discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27704,10 +27726,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "normalized-strict",
-      "contract": "A copied-image SDK point response is normalized before collaboration mirroring. Other backing and destination messages go through their existing authorized delivery owners. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "A copied-image SDK point response is normalized before collaboration mirroring. Other backing and destination messages go through their existing authorized delivery owners. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27746,10 +27768,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "normalized-strict",
-      "contract": "Existing/collision audit point documents are owner-checked and normalized before returning to the workflow runner. New create/upsert responses are unused; run-bound IDs preserve retries and manual titles. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Existing/collision audit point documents are owner-checked and normalized before returning to the workflow runner. New create/upsert responses are unused; run-bound IDs preserve retries and manual titles. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27769,10 +27791,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "sdk-compatible",
-      "contract": "_get_latest_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "_get_latest_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27796,10 +27818,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK point messages are read through Mapping access, checked for posted_via=agent_action, and assigned plain nested supersession metadata. Upsert responses are discarded; missing or failed messages retain the existing best-effort path. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "SDK point messages are read through Mapping access, checked for posted_via=agent_action, and assigned plain nested supersession metadata. Upsert responses are discarded; missing or failed messages retain the existing best-effort path. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27823,10 +27845,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "sdk-compatible",
-      "contract": "The SDK conversation is inspected and mutated through Mapping access for workflow/hidden state. Its upsert response is discarded, and the cache update uses the user_id field; read/write failures retain the existing False result. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "The SDK conversation is inspected and mutated through Mapping access for workflow/hidden state. Its upsert response is discarded, and the cache update uses the user_id field; read/write failures retain the existing False result. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27855,10 +27877,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "sdk-compatible",
-      "contract": "SDK conversations use Mapping ownership/group checks and unread/citation updates. Existing SDK messages feed the same Mapping-compatible summary update and are normalized before returning; new authored message upsert responses are discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "SDK conversations use Mapping ownership/group checks and unread/citation updates. Existing SDK messages feed the same Mapping-compatible summary update and are normalized before returning; new authored message upsert responses are discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27877,10 +27899,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "response-unused",
-      "contract": "Artifact upsert responses are discarded; compact citation dictionaries returned by the artifact builder are retained. Failed writes use the existing citation fallback without consuming an SDK response. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "Artifact upsert responses are discarded; compact citation dictionaries returned by the artifact builder are retained. Failed writes use the existing citation fallback without consuming an SDK response. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_authoring_sdk_boundaries.py::test_runner_assistant_and_citation_owners_discard_sdk_write_responses"
@@ -27898,10 +27920,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "sdk-compatible",
-      "contract": "_query_merge_candidate_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "_query_merge_candidate_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27920,10 +27942,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "sdk-compatible",
-      "contract": "_query_recent_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "_query_recent_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27932,7 +27954,7 @@
     },
     "application/single_app/functions_workflow_runner.py::_run_authorized_workflow_impl": {
       "boundary": {
-        "sha256": "d8008a6501e3b5c7f753085dfc071c5e79517eae52e824952b895fc6928f74b6",
+        "sha256": "182566ded39d3a444ab52cf41f2f4b1ff76eaa82f808474f0534e088c437d9c7",
         "points": [
           {
             "method": "read_item",
@@ -27942,10 +27964,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "sdk-compatible",
-      "contract": "A resumed SDK user-message point response supplies id and nested thread metadata through Mapping access to assistant tracking. Policy failures add application-owned error/error_code strings to the locally authored run record; no point wrapper enters a new strict sink. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.7: the run now holds its Microsoft 365 time zone, m365_display_time_zone(run_record['time_zone']), for every step after its run record is saved, so that part of the body sits one level deeper inside the with block; the cosmos_messages_container.read_item point and the Mapping reads of its SDK user-message response are unchanged. Existing owner-runtime evidence is retained. Reviewed in 1.0.210: the run record update also copies deliverable_outcomes, a list of typed file outcomes from the merged task results. The run document write and its response handling are unchanged.",
+      "contract": "A resumed SDK user-message point response supplies id and nested thread metadata through Mapping access to assistant tracking. Policy failures add application-owned error/error_code strings to the locally authored run record; no point wrapper enters a new strict sink. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.7: the run now holds its Microsoft 365 time zone, m365_display_time_zone(run_record['time_zone']), for every step after its run record is saved, so that part of the body sits one level deeper inside the with block; the cosmos_messages_container.read_item point and the Mapping reads of its SDK user-message response are unchanged. Existing owner-runtime evidence is retained. Reviewed in 1.0.210: the run record update also copies deliverable_outcomes, a list of typed file outcomes from the merged task results. The run document write and its response handling are unchanged. Review 1.0.211: the finished run record it upserts gains two authored fields, file_counts ({delivered, not_delivered} integers from the file outcomes) and partial_causes (a closed list, only on a completed_partial run). Both are written from the execution result, never read back from an SDK response; the upsert response handling and every Cosmos call are unchanged. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest. Re-review at 1.0.213: the function's Cosmos points are unchanged; it now derives a Merge-only workflow's file outcome from the dispatch result in memory, with no storage call.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_agent_workflow_runtime_usage.py",
@@ -27965,10 +27987,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5efcb37e79665d1f23e36e4c97b58b81e338fbabaffb2040e53dc314ffcdac8e"
+        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
       },
       "classification": "response-unused",
-      "contract": "The unread/citation summary mutates its Mapping-compatible conversation input; the returned upsert response is discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
+      "contract": "The unread/citation summary mutates its Mapping-compatible conversation input; the returned upsert response is discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -35657,28 +35679,6 @@
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
       ]
-    },
-    "application/single_app/functions_chat_retry.py::end_chat_turn_wait": {
-      "boundary": {
-        "sha256": "e572d2b13b3f08c3efc2999ddbddf8349b372905aa95683808949d3c7f50b665",
-        "points": [],
-        "queries": [
-          {
-            "method": "query_items",
-            "receiver": "controls",
-            "response": "consumed"
-          }
-        ],
-        "batches": [],
-        "module_sha256": "df748801aede1e68715c764d55d70d513359e0d06648aeb3645b9a997c8c74a0"
-      },
-      "classification": "sdk-compatible",
-      "evidence_scope": "owner-runtime",
-      "contract": "Added 1.0.194. Control query rows remain plain dictionaries, read in each destination's own partition by the typed waiting request id; a row is used only when its kind and actor match. The turn is then moved through the production ChatAttemptStore (end_wait), whose SDK point reads and conditional replaces are normalized as reviewed for that store. No row means no turn waits on the request, and nothing is written.",
-      "tests": [
-        "functional_tests/test_person_wait_state.py::test_a_turn_keeps_its_wait_until_the_continuation_ends",
-        "functional_tests/test_person_wait_state.py::test_a_continuation_that_stops_again_moves_the_turn_to_its_new_wait"
-      ]
     }
   },
   "schema_version": 1,
@@ -35708,14 +35708,14 @@
     "application/single_app/functions_approvals.py::mark_approval_executed": "0c7c65b4bc1609a0441bfbdcd16b54d38ed23eb8763e955e12643b8d59a026fb",
     "application/single_app/functions_approvals.py::resolve_content_screening_approval": "7a2f5b255a8604a97d1bb373882a2efc1c1e68cd197b2e356df9d67f101bc3d2",
     "application/single_app/functions_approvals.py::withdraw_approval_request": "9109a0c2fd76cb563c683d1f004d4861bb41bd7972c709038ed3efeb2116c0de",
-    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "60e345c383a175d312ee98a73a2aa8d1163c9f6e9e663d53710cb7c4839c8e29",
-    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "1d04d5ec96df9d401e13f86bf0ee813105427bc2edf1594911c70c90e07aa9c8",
-    "application/single_app/functions_artifact_publication.py::_destination_document": "df8d0a3c4a0312b75840f65ca8d8af6c73208c6c842f31cbf9de2ec881d7ea34",
-    "application/single_app/functions_artifact_publication.py::_notification_exists": "27084f425a15c9850fce8211e83d51d8bbf5e9f67c9c98bd72df4950d1885f1e",
-    "application/single_app/functions_artifact_publication.py::_receipt_change": "f917845a63420e5af49862e69e44d4ce33d3d75c11d6c21981154a0cb511b808",
-    "application/single_app/functions_artifact_publication.py::authorize_publication_status_read": "902d5e8c74dbf429dbfd031d27d4e28dbdb23e6b6afb9f2609e6df7541c63bc4",
-    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "1bb7e10c4595f5a2ef055d06f27b5463c9173109029c0d487949deeefd8455df",
-    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "3d97982a8efdcbf3df40e2dd7a3349f5e3d285d39e4ec126e929311316f71fd8",
+    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "1bfbc166f9786278ce687954b98a83e15e183906342ff5d64404804160a2652a",
+    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "68c022620b612b279e23ec25a5119a7c72cd9e35e4b72225b5b55e37386e6c62",
+    "application/single_app/functions_artifact_publication.py::_destination_document": "4f9b78fd4fc714b094d76e1a135f2dfd2b10190045f8a7e17feb4edb520dfb4b",
+    "application/single_app/functions_artifact_publication.py::_notification_exists": "aff09dcbf6e0e4e8df7c3075587fd12f57978433c5b7582d7856982c0bbbf8e3",
+    "application/single_app/functions_artifact_publication.py::_receipt_change": "d27bb1fbb899477fe1607e6c2aeaf9a801b31acbe8b3a271b572133d102bc1e4",
+    "application/single_app/functions_artifact_publication.py::authorize_publication_status_read": "1ecc9ad307f49423f6fbb0d8ed34a2e04d493d1f8704d0f610508924e755ade5",
+    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "5f42ea96b1ded3aa7478d1b82dc1b4e7ae78424984f21af816f5b0fbc49d9334",
+    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "6011ba52f2980e803b251a1a34a7da657f37b7c74dd614f10cd974b1b6fbbc06",
     "application/single_app/functions_artifact_publication_readiness.py::_processing_change": "519644f7980453ad394ca43fdb6db17c06ec1590a8eea7d7f9c0eacda332e4e3",
     "application/single_app/functions_chat_content_review.py::_clear_conversation_projection": "4c2f8853079302274b1733e7231ebefe8fce8f51f496119a3a590a9d3bdb1f00",
     "application/single_app/functions_chat_content_review.py::count_unchecked_chat_content": "6908b36a9488d7bc42a4248da8faece0f1430e468b2e69fe447863ee65035f48",
@@ -35901,8 +35901,8 @@
     "application/single_app/functions_workflow_definition_store.py::save_workflow_definition_record": "78c26fbe4d26cdfa86bad30dcc59829d8d883a52749179906824d129451e9fa4",
     "application/single_app/functions_workflow_definition_store.py::update_workflow_runtime_record": "f41b5161ec9f6f56e4990f3cc55d457d966ee9f2d08a8deae6dd88013acc2e57",
     "application/single_app/functions_workflow_result_followup.py::_latest_thread_id": "e092e4c6261c4fb12a3e8210177d00db4fdbdd623a72ad7c18d7f62c63f6795e",
-    "application/single_app/functions_workflow_result_reader.py::_point_read": "8e5fef329d00bf47ee25d58a8c494ca44ee2f936042e986548a0ee9110b6f19c",
-    "application/single_app/functions_workflow_result_reader.py::_task_rows": "36048a3df4909105e3a76e8f18a865be3397c50a7e5271178a5e5acb07a885a3",
+    "application/single_app/functions_workflow_result_reader.py::_point_read": "446cf1a60db21faeb42713a1e32c91bca06c18adbe928cf0544b9bba648dc1f8",
+    "application/single_app/functions_workflow_result_reader.py::_task_rows": "17c70da00d46d4d7baac74a888a040f87e04d99b83c6801b51835b4e9f2fea61",
     "application/single_app/route_backend_content_screening.py::register_route_backend_content_screening.content_screening_update_configuration": "81a8a5f600582595b31feadaac20cb52073b7a37b1aaa66af9d645c2c18809b1",
     "application/single_app/route_backend_feedback.py::_apply_feedback_review_update": "469a193f2310d37473602b361d3adc2a58a7f950431f717e8bad3c9e8dac4a1d",
     "application/single_app/route_backend_feedback.py::_archive_feedback": "74e2cb443211dc00a8d96db623a6a6758725608cc71c01db43da074cebabb6f0",

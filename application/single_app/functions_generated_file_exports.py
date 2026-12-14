@@ -32,8 +32,10 @@ from functions_generated_export_contracts import (
     GeneratedTextExportSource,
 )
 from functions_generated_export_registry import (
+    PREPARED_SLIDE_DECK_VERSION,
     get_generated_file_export_catalog,
     get_prepared_slide_deck_schema,
+    prepared_content_schema,
     resolve_generated_file_export_format,
 )
 from functions_request_intent import filter_requested_formats
@@ -1598,3 +1600,46 @@ def serialize_generated_xml(
 def serialize_generated_json(value: Any, *, indent=2):
     """Serialize generated content to JSON using the export framework defaults."""
     return json.dumps(value, indent=indent, ensure_ascii=False, default=str)
+
+
+PREPARED_CONTENT_MAX_ISSUES = 8
+
+
+def check_prepared_content(output_format, profile, value, *, available_images=None, check=None):
+    """Hold a structured value to the file it is prepared for, before the file is made (from 1.0.212).
+
+    One check for every author of prepared content: a chat compose step and a workflow task
+    that writes a file's content both call it. The value must meet the profile's registry
+    schema (``prepared_content_schema``); a profile whose renderer prepares the value first
+    (the slide deck) is held to that preparation too: counts, limits, geometry and text fit.
+    ``available_images`` are the image references the author was supplied, or ``None`` where
+    its own composition places them.
+
+    Raises the owners' typed errors unchanged: ``GeneratedFileExportError`` (``invalid_data``,
+    ``count_mismatch`` and the value limits) with ``issues``, and ``OfficeRenderError``
+    (``layout_overflow``, ``limit_exceeded``) with ``detail``. Each names paths, rules and
+    measurements only, never the content.
+    """
+    schema = prepared_content_schema(output_format, profile)
+    if profile == PREPARED_SLIDE_DECK_VERSION:
+        # Office libraries are execution dependencies, loaded only when a deck is checked.
+        from functions_generated_office_adapters import prepare_generated_slide_deck
+
+        return prepare_generated_slide_deck(value, check=check, available_images=available_images)
+    if not schema:
+        return None
+    from jsonschema import Draft202012Validator
+
+    issues = []
+    for issue in Draft202012Validator(schema).iter_errors(value):
+        issues.append({
+            'path': list(issue.absolute_path), 'rule': issue.validator,
+            'observed_type': type(issue.instance).__name__,
+        })
+        if len(issues) == PREPARED_CONTENT_MAX_ISSUES:
+            break
+    if issues:
+        error = GeneratedFileExportError('invalid_data', 'The prepared value does not match its profile schema.')
+        error.issues = issues
+        raise error
+    return None

@@ -99,7 +99,6 @@ from functions_workflow_handoff_builder import (
     HANDOFF_MAX_LOOP_ITEMS,
     HANDOFF_MAX_OUTPUTS,
     HANDOFF_MAX_SCOPES,
-    HANDOFF_OUTPUT_FROM_REPORT,
     HANDOFF_OUTPUT_FROM_REVIEWS,
     HANDOFF_MAX_TAGS,
     HANDOFF_SCOPE_TYPES,
@@ -1965,27 +1964,20 @@ def _handoff_output_errors(outputs):
         # A hand-off without files loads none of the file modules.
         return []
     # Both read the export registry, which loads only for a hand-off with files.
-    from functions_generated_export_registry import GENERATED_FILE_EXPORT_REGISTRY, get_generated_file_export_catalog
+    from functions_generated_export_registry import GENERATED_FILE_EXPORT_REGISTRY
     # The error is caught as the deliverables module raises it.
     from functions_workflow_deliverables import (
         WORKFLOW_FILE_DOCUMENT_PROFILES, WorkflowDefinitionError as FileOutputError,
         normalize_workflow_file_output, workflow_file_source_kind,
     )
 
-    schemas = {
-        (entry['format_id'], profile['profile']): profile['input_schema']
-        for entry in get_generated_file_export_catalog() for profile in entry['profiles']
-    }
-
     def makeable(output_format, profile):
+        # Every profile the run's own results can be read as, from the registry. A structured
+        # value is written for its file (``prepared_for``) and held to the profile's own schema
+        # and checks, so a profile with a schema of its own, such as a slide deck, is made too
+        # (from 1.0.212). Only profiles that read workspace documents are not.
         candidate = {'output_format': output_format, 'profile': profile}
-        source = handoff_output_source(candidate)
-        # A structured value is written by a model task whose output contract has no schema
-        # language for a profile's own input schema, so only an unconstrained one can be written.
-        return (
-            source is not None and profile not in WORKFLOW_FILE_DOCUMENT_PROFILES
-            and (source != HANDOFF_OUTPUT_FROM_REPORT or not schemas.get((output_format, profile)))
-        )
+        return handoff_output_source(candidate) is not None and profile not in WORKFLOW_FILE_DOCUMENT_PROFILES
 
     errors = []
     for index, output in enumerate(outputs):
@@ -1996,7 +1988,7 @@ def _handoff_output_errors(outputs):
             errors.append(draft_error(
                 'handoff_output_profile_unsupported', (*path, 'profile'),
                 f'A hand-off makes a {entry.format_id} file with profile {" or ".join(accepted)}.'
-                if accepted else f'A hand-off cannot make a {entry.format_id} file yet.',
+                if accepted else f'A hand-off cannot make a {entry.format_id} file.',
             ))
             continue
         source = handoff_output_source(output)

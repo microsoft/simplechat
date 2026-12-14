@@ -2,7 +2,9 @@
 
 Implemented in version: **0.261.250**. The V2 hand-off card was added in
 version **0.261.295**. Files a hand-off makes were added in version
-**1.0.210** ([Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md)).
+**1.0.210** ([Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md)); a file
+that cannot be made ends the run partly complete from version **1.0.211**, and
+PowerPoint decks are among the files from version **1.0.212**.
 
 Application version tracking: `application\single_app\config.py`.
 
@@ -345,7 +347,9 @@ schema `urn:simplechat:workflow-handoff-blueprint:1`:
 "outputs": [
   {"deliverable": "tracker", "output_format": "csv", "profile": "exact_tabular_records_v1"},
   {"deliverable": "memo", "output_format": "docx", "profile": "prepared_report_v1",
-   "title": "Renewals memo", "instructions": "Write a memo of the renewals, one section per contract."}
+   "title": "Renewals memo", "instructions": "Write a memo of the renewals, one section per contract."},
+  {"deliverable": "deck", "output_format": "pptx", "profile": "prepared_slide_deck_v1",
+   "instructions": "Make a briefing deck of the renewals: one slide per quarter, then the risks."}
 ]
 ```
 
@@ -384,13 +388,19 @@ The builder makes a `definition_version` 3 workflow:
   made from the Collect's records directly. A text file (Word, PDF, Markdown,
   text) is written first by its own content task (`output-N-content`), a
   saved-record report over the Collect like the report task. A structured
-  value (JSON, YAML, XML) is written from the report by a content task with a
-  JSON output contract. Files come after the report, so a file never holds
-  up the report.
+  value (JSON, YAML, XML) or a PowerPoint deck is written from the report by
+  a content task whose JSON output is written for its file (`prepared_for`,
+  from 1.0.212): it is given the profile's own schema and held to the file's
+  checks, with the differences returned to its model for correction. Files
+  come after the report, so a file never holds up the report.
 
 Every hand-off workflow is durable, manual and turned off. It halts on the first
-error with no retries, has a 24-hour deadline, sends bell alerts on every run at
-info, and uses no Microsoft 365 actions, Run as or chat capabilities.
+error with no retries, except on its file branch: from 1.0.211 a content or file
+task that fails costs only its file, and the run ends **Partly completed** with
+its report and the other files ([A file that cannot be made never stops the
+run](WORKFLOW_FILE_DELIVERABLES.md#a-file-that-cannot-be-made-never-stops-the-run)).
+It has a 24-hour deadline, sends bell alerts on every run at info, and uses no
+Microsoft 365 actions, Run as or chat capabilities.
 
 The loop limit is the administrator's **Workflow Loop Item Limit**
 (`workflow_max_loop_items`, default 500), never above 2,000. Each document costs
@@ -1058,12 +1068,12 @@ document; the 200-document read makes 1,409.
   Microsoft 365 actions, Run as or schedules, and only local agents.
 - One hand-off per plan, with exactly one review task and one report task,
   plus the file tasks its outputs add.
-- A hand-off cannot make a PowerPoint deck yet: a workflow output contract
-  cannot express the deck's schema. A file that reads workspace documents
-  (merge and transform profiles) is not offered either.
-- A content task that fails halts the run (hand-off runs halt on the first
-  error), so its report is not delivered either. A file whose render is
-  refused only leaves that file out.
+- A file that reads workspace documents (merge and transform profiles) is not
+  offered. Every other registry format and profile is, PowerPoint decks
+  included from 1.0.212; a hand-off deck places no generated images.
+- A file that cannot be made is left out and named with a reason, and the run
+  ends partly complete (from 1.0.211). That one file cannot be retried on its
+  own after the run ends.
 - A plan refused at run time for losing its approval floor shows Phase 5's text
   about starting a saved workflow.
 - When a gate fails, the capability is left out without a reason, so the

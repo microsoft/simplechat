@@ -51,6 +51,8 @@ class WorkflowFlowRunner:
         self.final_outputs = []
         self.partial = False
         self.failed = False
+        # File-branch task nodes that failed or were skipped for it: they cost only files (1.0.211).
+        self.contained = set()
         self.finished = False
         self.control_receipts = []
         self.loop_frames = []
@@ -326,6 +328,16 @@ class WorkflowFlowRunner:
             )
         return choice
 
+    def _reads_contained(self, bindings):
+        """Whether a binding reads a file-branch node that failed or was skipped for that reason."""
+        for binding in bindings:
+            source = binding["source"]
+            if source.get("kind", "node_output") == "node_output" and source["node_id"] in self.contained and (
+                binding["required"] or (self.completed.get(source["node_id"]) or {}).get("state") != "skipped"
+            ):
+                return True
+        return False
+
     def _skip(self, node, region_id, reason):
         self.execution.set_node(node, region_id)
         self._admit_control(node)
@@ -589,6 +601,13 @@ class WorkflowFlowRunner:
                 self._collect(node, region["id"])
             elif node["kind"] == "task":
                 task = deepcopy(self.catalogue[node["task_id"]])
+                on_file_branch = node["id"] in self.compiled["file_branch"]
+                if on_file_branch and self._reads_contained(task["inputs"]):
+                    # What this task reads was not produced; skip it without starting it.
+                    self._skip(node, region["id"], "source_not_produced")
+                    self.contained.add(node["id"])
+                    index += 1
+                    continue
                 if "run_when" in node:
                     inputs = self.resolve(task["inputs"], condition=self._predicate_names(node["run_when"]))
                     choice = self._decision(node, inputs, lambda: {
@@ -627,7 +646,13 @@ class WorkflowFlowRunner:
                 else:
                     self._remember(node["id"], {"state": "failed"})
                     self.execution.finish_node(state="failed", attempt=max(1, checkpoint.get("attempt_count", 1)), reason_code="task_failed")
-                self.failed |= state not in {"succeeded", "completed"}
+                if state not in {"succeeded", "completed"}:
+                    if on_file_branch:
+                        # A file-branch failure leaves the run's other work whole; its files are
+                        # named as not delivered and the run ends partly complete.
+                        self.contained.add(node["id"])
+                    else:
+                        self.failed = True
             else:
                 inputs = self.resolve(node["inputs"], condition=self._predicate_names(node["condition"]))
                 choice = self._decision(node, inputs, lambda: (

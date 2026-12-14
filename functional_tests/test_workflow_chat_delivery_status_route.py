@@ -2,7 +2,7 @@
 # test_workflow_chat_delivery_status_route.py
 """
 Functional test for the workflow chat delivery status route.
-Version: 1.0.194
+Version: 1.0.211
 Implemented in: 0.261.227
 A failed task's recovery gate reads as waiting on the person, with the gate's choices, from: 1.0.194
 
@@ -117,6 +117,7 @@ ALLOWED_PROJECTION_PATHS = {
     "chat_delivery.message_id",
     "chat_delivery.delivered_at",
     "chat_delivery.outcome_reason",
+    "file_counts",
 }
 
 
@@ -421,6 +422,18 @@ def test_status_phase_waiting_and_action_mappings(runtime_state, expected_status
             require(expected_choices == ["retry", "cancel"], "a recovery decision offers retry and cancel")
         require(row["waiting"]["choices"] == expected_choices, f"{runtime_state} choices mismatch: {row['waiting']}")
         require(row["actions"]["approve"] == (waiting_action == status.WAITING_ACTION_APPROVE), "approve rule mismatch")
+
+
+def test_a_finished_run_says_how_many_of_its_files_were_made():
+    """From 1.0.211 a terminal row carries the run record's file counts; others carry none."""
+    partial = row_for(run_doc(RUN_ID, state="completed_partial",
+                              file_counts={"delivered": 3, "not_delivered": 1}))[0]
+    require(partial["files"] == {"delivered": 3, "not_delivered": 1}, f"file counts missing: {partial}")
+    require(row_for(run_doc(RUN_ID, state="completed"))[0]["files"] is None, "a run without files has no counts")
+    running = row_for(run_doc(RUN_ID, state="running", file_counts={"delivered": 0, "not_delivered": 1}))[0]
+    require(running["files"] is None, "a run still going has no counts")
+    malformed = row_for(run_doc(RUN_ID, state="completed", file_counts={"delivered": -1, "not_delivered": "1"}))[0]
+    require(malformed["files"] is None, "malformed counts are dropped")
 
 
 def test_unknown_runtime_state_falls_back_to_stored_status_then_reads_as_running():
@@ -910,7 +923,7 @@ ROW_KEYS = {
     "workflow_id", "workflow_scope", "run_id", "workflow_name", "conversation_id", "orchestration_run_id",
     "step_id", "requested_at", "status", "phase", "runtime_version", "step_index", "step_count", "step_label",
     "started_at", "completed_at", "elapsed_seconds", "waiting", "delivery", "error", "error_code",
-    "retry_blocked", "actions", "live",
+    "files", "retry_blocked", "actions", "live",
 }
 DELIVERY_KEYS = {"status", "generation", "message_id", "delivered_at", "reason"}
 ACTION_KEYS = {"cancel", "retry", "approve", "open_run"}

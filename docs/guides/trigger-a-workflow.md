@@ -94,6 +94,11 @@ notification opens the chat. If the chat was deleted or shared before delivery,
 you get a workflow notification that opens the run instead. A posted result has
 **Follow up**, to ask about it in the same chat, and **Open run**. A note that the
 run failed offers **Retry workflow run** while the run can still be resumed.
+Since **1.0.213**, a posted result also carries a card for the file each of the
+run's **Merge files** tasks made, and a "Not delivered" line when a merge task
+failed and the run went on. The file stays in the run's own conversation, and
+you can download it while you can still use the workflow and its run. A merge
+that found nothing to merge adds no card and no line.
 Without that setting, results arrive where the workflow already sends them, such
 as its conversation or alerts. See
 [Results posted to the chat]({{ '/reference/chat-controls/' | relative_url }}#results-posted-to-the-chat).
@@ -160,7 +165,8 @@ the chat turn ends and can resume after an interruption.
 
 Since **1.0.210**, a hand-off also makes the files you ask for, such as "a renewals
 tracker as a spreadsheet and a memo as a Word document". It can make CSV, Excel,
-Word, PDF, Markdown, text, JSON, YAML and XML files, but not PowerPoint decks yet.
+Word, PDF, Markdown, text, JSON, YAML and XML files, and since **1.0.212**
+PowerPoint decks (without generated images).
 A spreadsheet or CSV gets one row per document reviewed, so say what each row
 should hold.
 
@@ -194,7 +200,12 @@ Before you ask:
 6. Follow the run on the card: its status, the step it's on and the time elapsed,
    with **Cancel run** and **Open run**. When the run ends, its outcome is posted in
    this chat, with a card for each file it made. A file it couldn't make is listed
-   as "Not delivered" with its description.
+   as "Not delivered" with its description and why, for example "The step that
+   writes its content did not finish." Since **1.0.211**, a file that can't be
+   made never costs you the rest: the run ends **Partly completed**, you still get
+   its report and every other file, and the card says how many files were made,
+   for example "3 of 4 files made". To get a missing file, ask for it again in
+   the chat.
 
 An edit must keep the manual trigger and the For each over the documents or the
 workspace search, and its tasks can use only your own local agents. URL Access and
