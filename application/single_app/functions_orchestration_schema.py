@@ -53,6 +53,8 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from openai import APIConnectionError, APITimeoutError
 from elicitation_choices import normalize_choice_hint, choice_answer_errors
+from elicitation_shapes import admission_problem
+from functions_orchestration_source_context import CLARIFICATION_REASONS
 
 from agent_execution_context import AgentDelegationTimeout
 import functions_orchestration_failures as orchestration_failures
@@ -4412,7 +4414,26 @@ def normalize_elicitation(elicitation, run_id, revision=0, candidate_references=
     if resource_fields:
         ui_hints['fields'] = resource_fields
 
+    # A field is asked only in a shape the page can collect to its minimum (from 1.0.224; run 24,
+    # TRE-14 asked for exactly three free-text items on a control that gave two).
+    for name, rules in schema['properties'].items():
+        hint = resource_fields.get(name) or {}
+        problem = admission_problem(
+            rules, hint, required=name in schema['required'] or 'applies_when' in hint,
+            array_limit=ELICITATION_MAX_ARRAY_ITEMS,
+        )
+        if problem is not None:
+            rule, detail = problem
+            raise PlanValidationError(
+                'The planner asked a question the page cannot collect.',
+                rule=rule, diagnostics={**detail, 'field_index': names.index(name)},
+            )
+
+    clarification = elicitation.get('clarification_context')
+    reason = clarification.get('reason') if isinstance(clarification, dict) else None
     return {
+        # The question's typed reason, kept so its answer records it (from 1.0.224).
+        **({'clarification_reason': reason} if reason in CLARIFICATION_REASONS else {}),
         'elicitation_id': f"ask_{uuid.uuid4().hex}",
         'contract_version': ORCHESTRATION_ELICITATION_CONTRACT_VERSION,
         'run_id': run_id,

@@ -2,10 +2,10 @@
 """
 Regression coverage for CodeQL py/cyclic-import, py/unsafe-cyclic-import, and
 py/side-effect-in-assert.
-Version: 1.0.219
+Version: 1.0.228
 Implemented in: 0.261.027
 Document action import boundary added in: 0.261.487
-1.0.219: the boundary moved to the two leaf modules functions_settings now imports.
+1.0.228: the boundary moved to the two leaf modules functions_settings now imports.
 
 Import real cache/logging modules in fresh interpreters with configuration imports
 and network access blocked. Exercise initialization from supplied settings in both

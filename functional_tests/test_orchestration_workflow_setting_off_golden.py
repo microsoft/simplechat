@@ -2,7 +2,7 @@
 # test_orchestration_workflow_setting_off_golden.py
 """
 Functional test for the chat orchestration workflow proposal setting-off golden.
-Version: 1.0.209
+Version: 1.0.224
 Implemented in: 0.261.207
 
 This test ensures that, with ``enable_chat_orchestration_workflows`` off (the default),
@@ -18,6 +18,12 @@ proposal change). With the setting on but workflow proposals unavailable to this
 request (a shared conversation, or a missing WorkflowUser role), the planner's system
 prompt stays byte-identical and its context differs only in the documented keys that
 tell it the ``workflow`` deliverable is unavailable and why.
+
+Recaptured in 1.0.224 (run 24 class 5, answerable questions). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the question shape gains clarification_context.reason, with the rule that one
+  reason is asked once a turn; retained_results describes read_by_shown_answers;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
 
 Recaptured in 1.0.193 (run 23 fix A: the chat's source scope is a server record). Every
 difference is the planner context's new ``source_scope`` field, each earlier run's

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_propose_capability.py
 """
 Functional test for the workflow_propose orchestration capability.
-Version: 1.0.179
+Version: 1.0.224
 Implemented in: 0.261.207
 Shared schedule policy and clarification coverage implemented in: 0.261.317
 Merge tasks added in: 0.261.241
@@ -569,6 +569,7 @@ def test_missing_recurring_timing_can_elicit_allowed_cadence_choices(monkeypatch
     record = _record()
     question = {
         "kind": "elicitation",
+        "clarification_context": {"reason": "user_intent", "document_ids": []},
         "message": "How often should this workflow run?",
         "requested_schema": {
             "type": "object",

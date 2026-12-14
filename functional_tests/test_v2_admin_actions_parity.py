@@ -2,9 +2,9 @@
 #!/usr/bin/env python3
 """
 Functional test pinning V1/V2 parity for the Admin Settings Actions tab.
-Version: 1.0.219
+Version: 1.0.228
 Implemented in: 0.261.074
-1.0.219: the default document and Merge limits are read from functions_document_action_defaults.py.
+1.0.228: the default document and Merge limits are read from functions_document_action_defaults.py.
 Global actions list in actions-config: 0.261.271
 Shared Map Server section: 1.0.75
 
@@ -41,7 +41,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / "application" / "single_app"
 PANES_DIR = APP_ROOT / "templates" / "admin" / "_panes"
 DOCUMENT_ACTIONS_MODULE = APP_ROOT / "functions_document_actions.py"
-# The default limits live in a leaf module that functions_settings loads (1.0.219).
+# The default limits live in a leaf module that functions_settings loads (1.0.228).
 DOCUMENT_ACTION_DEFAULTS_MODULE = APP_ROOT / "functions_document_action_defaults.py"
 
 ACTIONS_SECTIONS = (

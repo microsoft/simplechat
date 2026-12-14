@@ -2,9 +2,9 @@
 #!/usr/bin/env python3
 """
 Functional test for group workflow save round-trip preservation.
-Version: 1.0.219
+Version: 1.0.228
 Implemented in: 0.261.141
-1.0.219: the document analysis limits are read from functions_document_action_defaults.py.
+1.0.228: the document analysis limits are read from functions_document_action_defaults.py.
 Chat delivery contract loaded by the harness in: 0.261.234
 
 This test ensures that existing group workflow definitions survive load, edit and save. A group

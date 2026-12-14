@@ -406,7 +406,7 @@ custom input avoid forcing an answer into an unsuitable empty field.
 | Control | Behavior | Use it for |
 | --- | --- | --- |
 | Next / Back and question steps | Navigate the set without sending answers or calling a model. Required answers must be valid before advancing. | Work through related decisions while retaining your draft in this tab. |
-| Write my own | Opens custom text only for open questions; it replaces a single suggestion or accompanies multiple selected answers. | Give an answer not represented by the suggestions. Closed enums remain constrained. |
+| Write my own | Opens custom text only for open questions; it replaces a single suggestion or accompanies multiple selected answers. For a question that takes several answers, write one per line; the question states how many it needs (from 1.0.224). | Give an answer not represented by the suggestions. Closed enums remain constrained. |
 | Add context or a file | Reveals the existing rich editor with authorized references, uploads, and saved prompts. | Explain an answer or identify a source without replacing a required closed choice. |
 | Review answers / Edit | Shows the complete set and returns to a chosen question. | Correct assumptions before anything is sent. |
 | Use these answers | Submits the full set once and continues the saved request. | Resume planning or local-agent work; not approve outgoing operations. |

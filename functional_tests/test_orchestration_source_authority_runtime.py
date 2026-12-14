@@ -1,10 +1,11 @@
 # test_orchestration_source_authority_runtime.py
 """V2 runtime/recovery must not turn uncertain source authority into a denial.
 
-Version: 0.261.209
+Version: 1.0.223
 Implemented in: 0.261.127
 Configuration, recovery and invocation-control coverage added in: 0.261.130
 Saved-wait missing signed-in session message added in: 0.261.209
+A source service that did not answer is a typed, retried step failure from: 1.0.223
 
 Real dispatch, composition, leases, checkpoints and retained-result recovery
 preserve typed screening, identity and configuration errors. Caller-owned
@@ -14,6 +15,7 @@ existing outcome.
 
 from copy import deepcopy
 import importlib
+import json
 
 import pytest
 
@@ -84,8 +86,39 @@ def test_composition_preserves_typed_source_authority(runtime, authority_failure
     _check_composition_service_failure(runtime, authority_failure)
 
 
-def test_composition_preserves_typed_metadata_service_and_cancellation(runtime, metadata_failure):
-    _check_composition_service_failure(runtime, metadata_failure)
+def _check_composition_retryable_metadata_failure(runtime, failure, monkeypatch):
+    """A source service that did not answer, on a condition that passes (from 1.0.223).
+
+    The check of a source changes nothing, so the step is asked again under the retry in place
+    and, still unanswered, fails with its own transient code beside the service's: never a
+    denial, never an attempt left running. Its siblings run as beside any failed step. Before
+    1.0.223 the error stopped the whole attempt untouched, and run 24 (OWEB-08) lost the answer
+    an earlier attempt had prepared when that attempt was later failed by a sessionless claim.
+    """
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "TRANSIENT_RETRY_WAIT_SECONDS", 0)
+    case = runtime.make(
+        [compose("source"), compose("independent")], [failure, failure, "Independent answer."],
+    )
+    result = execute(runtime, case)
+    steps = {step["step_id"]: step for step in result["steps"]}
+    assert steps["source"]["status"] == "failed"
+    assert steps["source"]["failure"]["code"] == "source_verification_unavailable"
+    assert steps["source"]["failure"]["execution_code"] == failure.code
+    assert steps["independent"]["status"] == "completed"
+    # Asked twice, then the sibling once; nothing is reported as a refusal of the source.
+    assert len(case.model.calls) == 3 and case.model.replies == []
+    assert [item["code"] for item in case.context.failures] == ["source_verification_unavailable"]
+    assert "source" in case.context._failed_result_step_ids
+    assert "PRIVATE" not in json.dumps(result, default=str)
+
+
+def test_composition_preserves_typed_metadata_service_and_cancellation(runtime, metadata_failure, monkeypatch):
+    # A cancellation, and a refusal that would come back the same way, still stop the attempt
+    # untouched; a service that did not answer is a typed step failure from 1.0.223.
+    if getattr(metadata_failure, "retryable", False) is True:
+        _check_composition_retryable_metadata_failure(runtime, metadata_failure, monkeypatch)
+    else:
+        _check_composition_service_failure(runtime, metadata_failure)
 
 
 @pytest.mark.parametrize("code", [

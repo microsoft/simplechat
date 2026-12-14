@@ -1,9 +1,9 @@
 # test_group_action_fixture_parity.py
 """
 Per-route shape parity between the M4 group action UI fixture and the real routes.
-Version: 1.0.219
+Version: 1.0.228
 Implemented in: 0.261.161
-1.0.219: the legacy Graph action checks are read from legacy_action_validation.py.
+1.0.228: the legacy Graph action checks are read from legacy_action_validation.py.
 
 The V2 group Actions workbench and its editor mock the network with the closed HTTP fixture
 ``ui_tests/fixtures/group_actions.py``, whose dispatch lives in the shared

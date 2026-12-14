@@ -2,9 +2,9 @@
 # test_mixed_source_hardening.py
 """
 Functional tests for mixed-source hardening, extraction, and rollout.
-Version: 1.0.219
+Version: 1.0.228
 Implemented in: 0.250.070; direct-run telemetry isolation updated in 0.250.160; aggregate tabular parity harness coverage updated in 0.250.166; telemetry allowlist coverage updated in 0.261.305
-1.0.219: the analyze, comparison and merge action types are read from functions_document_action_defaults.py.
+1.0.228: the analyze, comparison and merge action types are read from functions_document_action_defaults.py.
 
 This test ensures Phase 6 of #1061 preserves the bounded Phase 1-5 evidence
 contracts from #1056, #1057, #1058, #1059, and #1060 under parent #1055.
@@ -125,7 +125,7 @@ def _load_document_action_contract():
     }
     # The module's own action constants (types such as choose and merge, limits) replace the
     # copies above, so a new action type cannot leave the copied functions on stale values.
-    # The analyze, comparison and merge types live in functions_document_action_defaults (1.0.219).
+    # The analyze, comparison and merge types live in functions_document_action_defaults (1.0.228).
     defaults_path = APP_ROOT / "functions_document_action_defaults.py"
     defaults_tree = ast.parse(defaults_path.read_text(encoding="utf-8"), filename=str(defaults_path))
     constant_nodes = [

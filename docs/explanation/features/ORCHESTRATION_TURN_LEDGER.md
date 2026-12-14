@@ -61,7 +61,7 @@ a value that is not a code, a count, an identifier, a flag or a digest.
 | `attempt`, `ceiling` | The call's number in its exchange, and the most calls the exchange may make |
 | `calls`, `count`, `reply_budget`, `round`, `round_limit` | Counts |
 | `reused` | For a step, whether its result came from a checkpoint |
-| `detail`, `closer_look` | For a finding: whether it held more than the rule it broke, and whether it went back with a closer look at the place it names (from 1.0.161) |
+| `detail`, `closer_look` | For a finding: whether it held more than the rule it broke, and whether it went back with a closer look at the place it names (from 1.0.161). For a failed step's finding to the planner, `detail` is true when the planner is given the step's observation or the finding's own detail (from 1.0.222; before, only the observation counted) |
 | `artifact` | The kind, digest and store key of what was judged. Never its content |
 | `unrecorded` | How many facts were left out of this entry because their values did not fit |
 
