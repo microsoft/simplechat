@@ -11139,8 +11139,7 @@ def _execute_document_merge_workflow(
 
     The merged file is published by the one workflow file publisher, bound to this run (from 1.0.213).
     """
-    # The merge engine and the workflow file publisher load only when a workflow merges files.
-    from functions_workflow_artifacts import materialize_workflow_merged_file
+    # The merge engine loads only when a workflow merges files.
     from functions_workflow_merge import (
         WorkflowMergeAccessError,
         WorkflowMergeCancelled,
@@ -11178,6 +11177,9 @@ def _execute_document_merge_workflow(
     execution = current_workflow_execution()
 
     def publish(**fields):
+        # The workflow file publisher loads only when a merge has a file to publish.
+        from functions_workflow_artifacts import materialize_workflow_merged_file
+
         return materialize_workflow_merged_file(
             workflow, run_id=run_id, actor_user_id=user_id,
             execution_check=execution.check if execution is not None else None, **fields,
