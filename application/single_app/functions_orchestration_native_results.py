@@ -31,7 +31,8 @@ from functions_analysis_access import analysis_source_snapshot
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_execution_policy import orchestration_file_policy
 from functions_orchestration_failures import (
-    ENGINE_FAULT, engine_fault_observation, observation_subject, request_names_observation,
+    AUTHOR_STATEMENT_STANDS, ENGINE_FAULT, engine_fault_observation, observation_subject,
+    request_names_observation,
 )
 from functions_orchestration_result_contracts import (
     Completeness,
@@ -846,7 +847,43 @@ def _failure(step, exc, stage, context=None):
             result["failure"]["calculation_revisable"] = True
         result["summary"] = build_failure(calculation_cause)["message"]
         result["error"] = result["summary"]
+    if service_code == PROGRAM_NOT_EXPRESSIBLE and (getattr(exc, "detail", None) or {}).get("check") == "author_statement":
+        # The author's statement stood: it is what the step observed, and the planner's revision
+        # is given it as the step's observation (from 1.0.222). No subject is set: two attempts
+        # that end on a statement are not the same failure by that fact.
+        result = _with_statement_observation(
+            result, author_statement_observation(getattr(exc, "feedback", None)), step, context,
+        )
     return result
+
+
+def _with_statement_observation(result, observation, step, context):
+    """``result`` with an author's standing statement as its observation (from 1.0.222)."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    if observation is None:
+        return result
+    step_id = step.get("step_id") if isinstance(step, dict) else None
+    log_event(
+        "[ORCHESTRATION_NATIVE] A calculation author's statement is the step's observation.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step_id,
+            ),
+            # Closed values and lengths only: the name and the reason are the author's text.
+            "stage": "tabular_program_lowering", "observation_code": observation["code"],
+            "observed_statement_kind": observation["kind"], "server_check": observation["server_check"],
+            "name_given": "name_checked" in observation, "reason_chars": len(observation["author_reason"]),
+        },
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step_id, capability_id=step.get("capability_id") if isinstance(step, dict) else None,
+        code=observation["code"],
+    )
+    return {**result, "observation": observation}
 
 
 def _same_request_fails_again(code, service_code):
@@ -2168,6 +2205,51 @@ STATEMENT_RULE = "rule"
 STATEMENT_NAME_CHARS = 200
 # A statement of no kind the server checks, made again after it was answered (from 1.0.189).
 STATEMENT_NOT_NAMED = "not_named"
+# What the server's check established when a statement of each kind stands, one value per
+# branch of ``_judge_author_statement`` that returns (from 1.0.222). It is the part of the
+# statement that is a fact; the author's reason is not checked.
+STATEMENT_STANDS_BECAUSE = {
+    # Not an operation of the schema, said again after every operation's contract was given.
+    "operation": "not_an_operation_of_the_schema",
+    # No prepared dataset has that alias.
+    "dataset": "not_a_prepared_dataset",
+    # No prepared dataset holds a column of that name.
+    "column": "not_a_column_of_the_prepared_datasets",
+    # A program of this step reached that limit.
+    "limit": "limit_reached_by_a_program_of_this_step",
+    # The sources may not define a rule, which no schema check can refute. It stands for an
+    # author that holds no program and was told what a program can state.
+    STATEMENT_RULE: "rule_not_checkable_and_no_program_held",
+    # It named nothing, said again after the author was told what each kind names.
+    STATEMENT_NOT_NAMED: "named_nothing_after_told_what_each_kind_names",
+}
+
+
+def author_statement_observation(feedback):
+    """The step's observation for an author's statement that stands (from 1.0.222), or None.
+
+    ``feedback`` is the standing statement's: ``author_reason``, ``missing`` and ``name``. The
+    kind, the name and what the check established are the server's facts. The reason is the
+    author's words, shown to the planner as such and never as a fact; it keeps its bound.
+    """
+    if not isinstance(feedback, dict):
+        return None
+    kind = feedback.get("missing")
+    if kind not in STATEMENT_STANDS_BECAUSE:
+        return None
+    name = feedback.get("name")
+    name = " ".join(name.split())[:STATEMENT_NAME_CHARS] if isinstance(name, str) else ""
+    reason = feedback.get("author_reason")
+    reason = " ".join(reason.split())[:AUTHOR_REASON_CHARS] if isinstance(reason, str) else ""
+    return {
+        "code": AUTHOR_STATEMENT_STANDS,
+        "stated_by": "calculation_author",
+        "kind": kind,
+        **({"name_checked": name} if name else {}),
+        "server_check": STATEMENT_STANDS_BECAUSE[kind],
+        "author_reason": reason,
+        "author_reason_is": "the_author_s_own_words_not_checked_by_the_server",
+    }
 
 
 def _names_nothing_was_answered(told):
