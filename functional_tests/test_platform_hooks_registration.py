@@ -109,13 +109,15 @@ def test_no_hook_call_sits_under_a_handler_that_catches_base_exception():
 
 
 def test_registration_module_registers_every_hook_from_its_owner():
+    """Each hook is a module-level function that imports its owner when called."""
     hooks = _fresh_hooks()
     tree = _tree("platform_hook_registration.py")
-    imported = {}
-    for node in tree.body:
-        if isinstance(node, ast.ImportFrom):
-            for alias in node.names:
-                imported[alias.asname or alias.name] = node.module
+    module_imports = {
+        node.module for node in tree.body if isinstance(node, (ast.ImportFrom, ast.Import))
+        for node in [node] if isinstance(node, ast.ImportFrom)
+    }
+    assert module_imports == {"platform_hooks"}, f"registration imports {module_imports} at module level"
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     calls = [
         node for node in ast.walk(tree)
         if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "register_platform_hooks"
@@ -137,7 +139,31 @@ def test_registration_module_registers_every_hook_from_its_owner():
     }
     for hook_name, value in registered.items():
         assert value == hook_name, f"{hook_name} registered as {value}"
-        assert imported.get(value) == owners[hook_name], f"{hook_name} comes from {imported.get(value)}"
+        function = functions[hook_name]
+        first = function.body[0]
+        assert isinstance(first, ast.ImportFrom), f"{hook_name} must import its owner first"
+        assert first.module == owners[hook_name], f"{hook_name} imports from {first.module}"
+        assert [alias.name for alias in first.names] == [hook_name]
+
+
+def test_registering_imports_no_owner_module():
+    """Importing the registration adds nothing to the import order until a hook is called."""
+    owner_modules = {
+        "functions_embedding_compatibility", "functions_global_agents",
+        "content_screening.service", "functions_keyvault_reminders",
+        "functions_model_endpoint_app_identity",
+    }
+    script = (
+        "import sys; sys.path.insert(0, sys.argv[1]); before = set(sys.modules); "
+        "import platform_hook_registration, platform_hooks; "
+        "assert not platform_hooks.unregistered_platform_hooks(); "
+        "print(sorted(set(sys.modules) - before))"
+    )
+    import subprocess
+    result = subprocess.run([sys.executable, "-c", script, str(APP)], capture_output=True, text=True, check=True)
+    loaded = set(ast.literal_eval(result.stdout.strip().splitlines()[-1]))
+    assert loaded == {"platform_hooks", "platform_hook_registration"}, loaded
+    assert not (loaded & owner_modules)
 
 
 @pytest.mark.parametrize("entry", PROCESS_ENTRIES)
