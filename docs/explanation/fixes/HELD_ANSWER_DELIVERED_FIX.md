@@ -129,6 +129,17 @@ before.
   services, by whether it may pass; the retry in place for reading and acting steps; the check
   before a reused step; a check that answers on the second ask; one that never answers.
 - `test_orchestration_automatic_continuation.py`: the page's type includes the new kind.
+- Three tests pinned the 0.261.127 contract this fix changes on purpose: a retryable source
+  service error inside a step stopped the attempt untouched and left it `running`, the path
+  that lost OWEB-08's answer. For those cases only, they now assert the new contract just as
+  strictly. The step is asked once more. Answered, it completes with a verified answer;
+  unanswered, it fails `source_verification_unavailable` with the service's code. The attempt
+  then ends failed with its reply saved and its lease released, a committed sibling stays
+  readable, the unverified answer is never published, and no private text leaks. Their
+  non-retryable, cancelled and denied cases, and every boundary outside a step (preparation,
+  finalization, delivery refresh), keep the old assertions unchanged:
+  `test_orchestration_source_authority_runtime.py`, `test_orchestration_harness_execution.py`,
+  `test_orchestration_composition_metadata_recovery.py`.
 
 ### Proof on run 24's saved data (OWEB-08)
 
