@@ -1,0 +1,53 @@
+{
+  "_source": "Run 24, case OWEB-08, read-only from the saved runs, step rows and messages of the test deployment. Ids replaced; step ids renamed; no query or instruction text kept. The held answer's text is not on any read route (it is in attempt 1's checkpoint store), so the replay rebuilds it.",
+  "turn_id": "turn_oweb08",
+  "runs": [
+    {
+      "id": "run_oweb08_attempt1",
+      "attempt_index": 1,
+      "status": "failed",
+      "outcome": "partial",
+      "retry_of_run_id": null,
+      "latest_attempt_run_id": "run_oweb08_attempt2",
+      "failures": ["answer_states_gap"],
+      "recovery_reason": "recovery_changed",
+      "plan_steps": [
+        {"step_id": "search_1", "capability_id": "web_search", "role": "gather", "depends_on": [], "enabled": true, "argument_keys": ["query"]},
+        {"step_id": "compose", "capability_id": "compose", "role": "reason", "depends_on": ["search_1"], "enabled": true, "argument_keys": ["content_intent", "instruction", "knowledge_basis", "response_policy"]}
+      ],
+      "steps": [
+        {"step_id": "search_1", "capability_id": "web_search", "status": "completed", "failure_code": null, "reused": false, "task_completeness": null},
+        {"step_id": "compose", "capability_id": "compose", "status": "failed", "failure_code": "answer_states_gap", "reused": false,
+         "task_completeness": {"status": "complete", "preparation_status": "prepared", "gather_again": "held",
+                               "gap_decision": {"outcome": "gather", "round": 1, "gather_step_count": 1},
+                               "requirement_statuses": ["satisfied", "satisfied", "satisfied"], "delivered_with_gaps": false}}
+      ]
+    },
+    {
+      "id": "run_oweb08_attempt2",
+      "attempt_index": 2,
+      "status": "failed",
+      "outcome": "failed",
+      "retry_of_run_id": "run_oweb08_attempt1",
+      "latest_attempt_run_id": null,
+      "failures": ["result_unavailable"],
+      "recovery_reason": "result_commit_unconfirmed",
+      "plan_steps": [
+        {"step_id": "search_1", "capability_id": "web_search", "role": "gather", "depends_on": [], "enabled": true, "argument_keys": ["query"]},
+        {"step_id": "search_2", "capability_id": "web_search", "role": "gather", "depends_on": [], "enabled": true, "argument_keys": ["query"]},
+        {"step_id": "compose_v2", "capability_id": "compose", "role": "reason", "depends_on": ["search_1", "search_2"], "enabled": true, "argument_keys": ["content_intent", "instruction", "knowledge_basis", "response_policy"]}
+      ],
+      "steps": [
+        {"step_id": "search_1", "capability_id": "web_search", "status": "completed", "failure_code": null, "reused": true, "task_completeness": null},
+        {"step_id": "search_2", "capability_id": "web_search", "status": "completed", "failure_code": null, "reused": false, "task_completeness": null},
+        {"step_id": "compose_v2", "capability_id": "compose", "status": "running", "failure_code": null, "reused": false, "task_completeness": null}
+      ]
+    }
+  ],
+  "messages": [
+    {"run_id": "run_oweb08_attempt1", "turn_disposition": "server_continues", "superseded": true,
+     "content": "I couldn't finish all of this request.\n\nThe answer was prepared, and it says that part of what was asked is not in what was gathered. Another search or read may find it.\n\nThe next attempt follows on its own."},
+    {"run_id": "run_oweb08_attempt2", "turn_disposition": "nothing_to_do", "superseded": false,
+     "content": "I couldn't complete this request.\n\nA required retained result is unavailable or changed. No preview was substituted."}
+  ]
+}
