@@ -368,9 +368,41 @@ def normalize_workflow_output_schema(schema):
     return json.loads(serialized)
 
 
+def normalize_workflow_prepared_for(value):
+    """The file a task's JSON output is written for: a registry format and profile (from 1.0.212).
+
+    The profile must read a structured value and be made from the run's own results. Only the
+    names are stored: the schema and checks are the registry's, read when the task runs, so the
+    authored-schema subset (``normalize_workflow_output_schema``) is not asked to express them.
+    """
+    prepared = _object(value, {"output_format", "profile"}, "Prepared content")
+    output_format, profile = prepared.get("output_format"), prepared.get("profile")
+    if not isinstance(output_format, str) or not isinstance(profile, str):
+        raise WorkflowDefinitionError("Prepared content names a file format and profile.")
+    # The export registry and the file-task rules load only for a contract that names a file.
+    from functions_generated_export_contracts import GeneratedFileExportError
+    from functions_generated_export_registry import GENERATED_FILE_EXPORT_REGISTRY, prepared_content_schema
+    from functions_workflow_deliverables import WORKFLOW_FILE_DOCUMENT_PROFILES
+
+    try:
+        prepared_content_schema(output_format, profile)
+    except GeneratedFileExportError as exc:
+        raise WorkflowDefinitionError(
+            "Prepared content names a file format and profile that read a structured value.",
+        ) from exc
+    if profile in WORKFLOW_FILE_DOCUMENT_PROFILES:
+        raise WorkflowDefinitionError(
+            "A workflow file is made from the run's own results, so its content cannot be prepared "
+            "for a profile that reads workspace documents.",
+        )
+    entry = next(item for item in GENERATED_FILE_EXPORT_REGISTRY if output_format in item.aliases)
+    return {"output_format": entry.format_id, "profile": profile}
+
+
 def normalize_workflow_output_contract(value):
     contract = _object(value, {
         "kind", "schema", "expected_count", "identity_field", "require_complete_coverage", "allow_partial",
+        "prepared_for",
     }, "Output contract")
     kind = contract.get("kind", "any")
     if not isinstance(kind, str) or kind not in WORKFLOW_OUTPUT_KINDS:
@@ -391,6 +423,13 @@ def normalize_workflow_output_contract(value):
         normalized["identity_field"] = _text(contract["identity_field"], "Identity field")
     if "schema" in contract:
         normalized["schema"] = normalize_workflow_output_schema(contract["schema"])
+    if "prepared_for" in contract:
+        if kind != "json" or "schema" in contract or "expected_count" in contract:
+            raise WorkflowDefinitionError(
+                "Content prepared for a file is a json output whose schema is the file profile's own, "
+                "so it takes no schema or expected count.",
+            )
+        normalized["prepared_for"] = normalize_workflow_prepared_for(contract["prepared_for"])
     return normalized
 
 

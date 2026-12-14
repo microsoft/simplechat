@@ -14,6 +14,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Runs saved before the upgrade replay unchanged, and files merged before keep the access check they had.
     *   (Ref: `functions_workflow_artifacts.py`, `functions_workflow_merge.py`, `functions_workflow_deliverables.py`, `functions_workflow_runner.py`, `functions_workflow_bindings.py`, `functions_artifact_publication.py`, `WORKFLOW_MERGE_FILE_PUBLICATION_FIX.md`)
 
+### **(v1.0.212)**
+
+#### New Features
+
+*   **A Hand-off Makes PowerPoint Decks**
+    *   A request handed off to a one-time workflow can now get a PowerPoint deck, as a chat turn can. Before, a hand-off output in PPTX was refused when it was drafted: a workflow task's output contract could not express the deck's schema, and its check returned no differences to correct from.
+    *   Fixed as a class: a workflow task's JSON output can be written for a registry file (`prepared_for`). The task is given the profile's own schema and held to `check_prepared_content`, the same deck preparation a chat compose step is held to: counts, limits, geometry and text fit. Nothing in hand-off code names a format, and a test fails if the registry gains a format a hand-off cannot make.
+    *   A refused deck gets one closed code (`output_profile_schema_mismatch`, `output_profile_count_mismatch`, `output_profile_layout_invalid`, `output_profile_limit_exceeded`) with up to eight differences, returned to the task's model for correction. An image shape is refused before rendering (rule `image_unavailable`): a hand-off has no generated images.
+    *   The answer check reads only a deck's content fields, not its measurements. The flow compiler refuses a deck file task whose content was not written for it.
+    *   Only the two profiles that read workspace documents (merge and transform) stay out of a hand-off.
+    *   (Ref: `functions_generated_file_exports.py`, `functions_workflow_definitions.py`, `functions_workflow_validation.py`, `functions_workflow_runner.py`, `functions_claim_check.py`, `functions_workflow_flow.py`, `functions_workflow_handoff_builder.py`, `functions_workflow_drafts.py`, `HANDOFF_POWERPOINT_DECK_FIX.md`)
+
 ### **(v1.0.211)**
 
 #### Bug Fixes

@@ -51,7 +51,10 @@ flowchart TD
     D --> W[One-time workflow: For each, Collect, report]
     W --> F1[Records profile: file task reads the Collect records]
     W --> F2[Text profile: content task writes from the records, then a file task]
-    W --> F3[Structured value: content task writes from the report, then a file task]
+    W --> F3[Structured value: content task writes it for its file from the report, then a file task]
+    F3 --> K{prepared_for: the profile's own schema and checks}
+    K -- refused --> X[Differences back to the task's model, bounded corrections]
+    X --> F3
     F1 --> M[materialize_workflow_file_output: render, journal, bind v2]
     F2 --> M
     F3 --> M
@@ -290,10 +293,49 @@ source kinds in the registry, never from its format:
 | --- | --- | --- | --- |
 | records (CSV, Excel, JSON/YAML/XML records) | The Collect's records, one row per record the review task returns | 1 | Not allowed: say in the review task what each record holds |
 | text or Markdown (Word, PDF, Markdown, text) | A content task, a saved-record report over the Collect | 2 | Required |
-| structured value with an open schema (JSON, YAML, XML) | A content task over the report, with a JSON output contract | 2 | Required |
+| structured value (JSON, YAML, XML values; a PowerPoint deck) | A content task over the report, whose output is written for its file (`prepared_for`) | 2 | Required |
 
 A records file with nested values is refused by the renderer
 (`render_refused`), so the review task should return flat fields.
+
+### Content written for a file (`prepared_for`, from 1.0.212)
+
+A content task that writes a structured value for a file names the file in its
+output contract instead of an authored schema:
+
+```json
+{"kind": "json", "prepared_for": {"output_format": "pptx", "profile": "prepared_slide_deck_v1"}}
+```
+
+- Only the names are stored. The pair must read a structured value in the
+  export registry and not read workspace documents; it takes no `schema` or
+  `expected_count`. `normalize_workflow_prepared_for` checks it.
+- The task is given the profile's own schema from the registry
+  (`prepared_content_schema`), the schema a chat compose step is given, so the
+  authored-schema subset (no `$ref`, `oneOf` or patterns) is never asked to
+  express it. A rich-media format's task is also told no images are supplied.
+- Its output is held to `check_prepared_content`
+  (`functions_generated_file_exports.py`): the registry schema and, for a slide
+  deck, the deck's own preparation (counts, limits, geometry, text fit), the
+  same function chat's deck check calls. A refusal is one closed code with at
+  most eight differences (paths, rules, measurements; never content):
+
+  | Code | When |
+  | --- | --- |
+  | `output_profile_schema_mismatch` | The value does not match the schema, or places an image the task was not supplied (rule `image_unavailable`) |
+  | `output_profile_count_mismatch` | A declared count differs from what it holds (`slide_count`) |
+  | `output_profile_layout_invalid` | A shape leaves the slide, overlaps, or its text does not fit |
+  | `output_profile_limit_exceeded` | Over a renderer limit, such as 200 slides (rule `slides_over_limit`) |
+
+- With the answer check on, the task check returns the code and differences
+  to the task's model as a format correction, within
+  `workflow_completeness_max_corrections`. The answer check reads only the
+  fields the profile's schema marks as content (`x-content`), not a slide's
+  measurements. With the check off, or once corrections are spent, the task
+  ends `invalid` with the code, and its file is reported not delivered.
+- The flow compiler refuses a file task whose profile has a schema of its own
+  unless every producer of its input names that file in `prepared_for`, so an
+  unchecked deck never reaches the renderer. The renderer checks it again.
 
 ### Configuration
 
@@ -339,20 +381,19 @@ would pass it are refused as `handoff_output_limit`. A hand-off takes at most
 | `test_workflow_saved_output_artifacts.py` | The JSON publication is unchanged |
 | `test_workflow_merge_bound_publication.py` | From 1.0.213: a merged file through the real upload, one binding for every definition version, replay, refusals and the history card |
 | `test_workflow_merge_upgrade_checkpoint.py` | From 1.0.213: a Merge checkpoint written by 1.0.210 keeps its digest, replays and delivers what it did before |
+| `test_workflow_handoff_format_parity.py` | Every registry format and profile a chat turn can make is made by a hand-off (document profiles aside), including a format added to the registry later |
+| `test_workflow_output_contract_prepared_for.py` | `prepared_for` contracts, the profile schema in the task's instruction, closed codes with differences, the answer check's content fields, the correction loop |
+| `test_workflow_deck_materialization.py` | A real deck rendered by a file task, opened with python-pptx; the compiler's `prepared_for` rule |
 
 Word, Excel and PowerPoint renders fix their document dates, so a resumed
 render matches the digest saved for it.
 
 ### Known limitations
 
-One follow-up remains from 1.0.210, planned as its own change:
-
-- **No PowerPoint from a hand-off.** A workflow output contract cannot express
-  the deck's schema, so a hand-off output in PPTX is refused when it is drafted.
-
-The other two are fixed: a failed file task stopping the run in 1.0.211
-(above), and the Merge action publishing through its own path in 1.0.213
-([Merge tasks](#merge-tasks-from-10213)). What those changes leave:
+The three follow-ups named in 1.0.210 are done: a failed file task no longer
+stops the run (1.0.211), a hand-off makes PowerPoint decks (1.0.212), and the
+Merge action publishes through the same path as file tasks (1.0.213,
+[Merge tasks](#merge-tasks-from-10213)). What those changes leave:
 
 - **No retry of only the missing file.** A partly completed run has ended and
   its message is posted; it cannot be resumed to make one file. Ask for the
