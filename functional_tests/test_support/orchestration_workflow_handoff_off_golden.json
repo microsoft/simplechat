@@ -60,7 +60,12 @@
    "analysis-options-v2 with reconciled_records and preserve its required fields/calculations.",
    "compose must explicitly declare one",
    "or more supported named outputs. records-v1 requires columns:[{\"name\":\"field\",",
-   "\"value_type\":\"string\",\"nullable\":false}] in exact order. structured-v1 can specify a",
+   "\"value_type\":\"string\",\"nullable\":false}] in exact order, and enumerates, what its rows are:",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"all\"} for one row per item of those records inputs,",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"selected\",\"condition\":\"<what selects them>\"} for some",
+   "of them, or {\"rows\":\"authored\"} when no input of the step holds its items. The server",
+   "counts the rows against the inputs. A csv or xlsx file of every row of one table, in",
+   "columns that table holds, binds that table itself. structured-v1 can specify a",
    "self-contained inline JSON schema or one offered profile. Only explicitly accepted partial",
    "inputs may be consumed; a partial result cannot become complete by composition.",
    "For ordinary answers and narrative documents, declare response_policy:",
@@ -645,7 +650,12 @@
    "analysis-options-v2 with reconciled_records and preserve its required fields/calculations.",
    "compose must explicitly declare one",
    "or more supported named outputs. records-v1 requires columns:[{\"name\":\"field\",",
-   "\"value_type\":\"string\",\"nullable\":false}] in exact order. structured-v1 can specify a",
+   "\"value_type\":\"string\",\"nullable\":false}] in exact order, and enumerates, what its rows are:",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"all\"} for one row per item of those records inputs,",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"selected\",\"condition\":\"<what selects them>\"} for some",
+   "of them, or {\"rows\":\"authored\"} when no input of the step holds its items. The server",
+   "counts the rows against the inputs. A csv or xlsx file of every row of one table, in",
+   "columns that table holds, binds that table itself. structured-v1 can specify a",
    "self-contained inline JSON schema or one offered profile. Only explicitly accepted partial",
    "inputs may be consumed; a partial result cannot become complete by composition.",
    "For ordinary answers and narrative documents, declare response_policy:",
@@ -1041,7 +1051,12 @@
    "analysis-options-v2 with reconciled_records and preserve its required fields/calculations.",
    "compose must explicitly declare one",
    "or more supported named outputs. records-v1 requires columns:[{\"name\":\"field\",",
-   "\"value_type\":\"string\",\"nullable\":false}] in exact order. structured-v1 can specify a",
+   "\"value_type\":\"string\",\"nullable\":false}] in exact order, and enumerates, what its rows are:",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"all\"} for one row per item of those records inputs,",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"selected\",\"condition\":\"<what selects them>\"} for some",
+   "of them, or {\"rows\":\"authored\"} when no input of the step holds its items. The server",
+   "counts the rows against the inputs. A csv or xlsx file of every row of one table, in",
+   "columns that table holds, binds that table itself. structured-v1 can specify a",
    "self-contained inline JSON schema or one offered profile. Only explicitly accepted partial",
    "inputs may be consumed; a partial result cannot become complete by composition.",
    "For ordinary answers and narrative documents, declare response_policy:",
@@ -1449,7 +1464,12 @@
    "analysis-options-v2 with reconciled_records and preserve its required fields/calculations.",
    "compose must explicitly declare one",
    "or more supported named outputs. records-v1 requires columns:[{\"name\":\"field\",",
-   "\"value_type\":\"string\",\"nullable\":false}] in exact order. structured-v1 can specify a",
+   "\"value_type\":\"string\",\"nullable\":false}] in exact order, and enumerates, what its rows are:",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"all\"} for one row per item of those records inputs,",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"selected\",\"condition\":\"<what selects them>\"} for some",
+   "of them, or {\"rows\":\"authored\"} when no input of the step holds its items. The server",
+   "counts the rows against the inputs. A csv or xlsx file of every row of one table, in",
+   "columns that table holds, binds that table itself. structured-v1 can specify a",
    "self-contained inline JSON schema or one offered profile. Only explicitly accepted partial",
    "inputs may be consumed; a partial result cannot become complete by composition.",
    "For ordinary answers and narrative documents, declare response_policy:",
@@ -1900,7 +1920,12 @@
    "analysis-options-v2 with reconciled_records and preserve its required fields/calculations.",
    "compose must explicitly declare one",
    "or more supported named outputs. records-v1 requires columns:[{\"name\":\"field\",",
-   "\"value_type\":\"string\",\"nullable\":false}] in exact order. structured-v1 can specify a",
+   "\"value_type\":\"string\",\"nullable\":false}] in exact order, and enumerates, what its rows are:",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"all\"} for one row per item of those records inputs,",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"selected\",\"condition\":\"<what selects them>\"} for some",
+   "of them, or {\"rows\":\"authored\"} when no input of the step holds its items. The server",
+   "counts the rows against the inputs. A csv or xlsx file of every row of one table, in",
+   "columns that table holds, binds that table itself. structured-v1 can specify a",
    "self-contained inline JSON schema or one offered profile. Only explicitly accepted partial",
    "inputs may be consumed; a partial result cannot become complete by composition.",
    "For ordinary answers and narrative documents, declare response_policy:",
@@ -2461,7 +2486,12 @@
    "analysis-options-v2 with reconciled_records and preserve its required fields/calculations.",
    "compose must explicitly declare one",
    "or more supported named outputs. records-v1 requires columns:[{\"name\":\"field\",",
-   "\"value_type\":\"string\",\"nullable\":false}] in exact order. structured-v1 can specify a",
+   "\"value_type\":\"string\",\"nullable\":false}] in exact order, and enumerates, what its rows are:",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"all\"} for one row per item of those records inputs,",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"selected\",\"condition\":\"<what selects them>\"} for some",
+   "of them, or {\"rows\":\"authored\"} when no input of the step holds its items. The server",
+   "counts the rows against the inputs. A csv or xlsx file of every row of one table, in",
+   "columns that table holds, binds that table itself. structured-v1 can specify a",
    "self-contained inline JSON schema or one offered profile. Only explicitly accepted partial",
    "inputs may be consumed; a partial result cannot become complete by composition.",
    "For ordinary answers and narrative documents, declare response_policy:",
@@ -3027,7 +3057,12 @@
    "analysis-options-v2 with reconciled_records and preserve its required fields/calculations.",
    "compose must explicitly declare one",
    "or more supported named outputs. records-v1 requires columns:[{\"name\":\"field\",",
-   "\"value_type\":\"string\",\"nullable\":false}] in exact order. structured-v1 can specify a",
+   "\"value_type\":\"string\",\"nullable\":false}] in exact order, and enumerates, what its rows are:",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"all\"} for one row per item of those records inputs,",
+   "{\"inputs\":[\"<input name>\"],\"rows\":\"selected\",\"condition\":\"<what selects them>\"} for some",
+   "of them, or {\"rows\":\"authored\"} when no input of the step holds its items. The server",
+   "counts the rows against the inputs. A csv or xlsx file of every row of one table, in",
+   "columns that table holds, binds that table itself. structured-v1 can specify a",
    "self-contained inline JSON schema or one offered profile. Only explicitly accepted partial",
    "inputs may be consumed; a partial result cannot become complete by composition.",
    "For ordinary answers and narrative documents, declare response_policy:",
@@ -58939,7 +58974,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -59143,7 +59178,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -59382,7 +59417,7 @@
         "validation_code": "workflow_blueprint_invalid",
         "validation_rule": "reference_unknown",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1877 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143"
+        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:2086 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148"
        }
       },
       {
@@ -59612,7 +59647,7 @@
         "validation_code": "workflow_run_invalid",
         "validation_rule": "workflow_not_durable",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1760 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143"
+        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1969 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148"
        }
       },
       {
@@ -60198,7 +60233,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60402,7 +60437,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -60947,7 +60982,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -61151,7 +61186,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -61957,7 +61992,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -62159,7 +62194,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -63245,7 +63280,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -63447,7 +63482,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -64533,7 +64568,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -64735,7 +64770,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -65300,7 +65335,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65504,7 +65539,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -66077,7 +66112,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -66281,7 +66316,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -67382,7 +67417,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -67586,7 +67621,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -68303,7 +68338,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -68507,7 +68542,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -69340,7 +69375,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -69544,7 +69579,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -70131,7 +70166,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1667 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1876 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -70335,7 +70370,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2015 < functions_orchestration_schema.py:validate_plan:2271 < functions_orchestration_schema.py:normalize_plan:3642 < functions_orchestration_planner.py:_normalize:2736 < functions_orchestration_planner.py:plan_request:3143",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2224 < functions_orchestration_schema.py:validate_plan:2481 < functions_orchestration_schema.py:normalize_plan:3852 < functions_orchestration_planner.py:_normalize:2741 < functions_orchestration_planner.py:plan_request:3148",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"

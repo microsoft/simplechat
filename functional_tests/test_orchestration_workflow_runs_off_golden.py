@@ -2,7 +2,7 @@
 # test_orchestration_workflow_runs_off_golden.py
 """
 Functional test for the chat orchestration workflow runs setting-off golden.
-Version: 1.0.229
+Version: 1.0.232
 Implemented in: 0.261.212
 
 This test ensures that, with ``enable_chat_orchestration_workflow_runs`` off (the default) and
@@ -20,6 +20,10 @@ workflow runs existed. It compares, against a committed golden fixture:
 The fixture was captured on the unmodified base (0.261.209, before any workflow run change).
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
+
+Recaptured in 1.0.232 (records outputs state what they enumerate). Every difference is the
+planner contract's sentence on enumerates for a compose records-v1 output, and the line
+shifts it and the new plan rules make in the error_site line numbers.
 
 Recaptured in 1.0.229 (per-column value counts on retained results). Every difference is
 the planner contract's sentence on rows_with_a_value for an earlier result's columns, and

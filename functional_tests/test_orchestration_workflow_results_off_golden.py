@@ -2,7 +2,7 @@
 # test_orchestration_workflow_results_off_golden.py
 """
 Functional test for the chat orchestration workflow results setting-off golden.
-Version: 1.0.229
+Version: 1.0.232
 Implemented in: 0.261.217
 
 This test ensures that, with ``enable_chat_workflow_results`` off (the default) and workflow
@@ -20,6 +20,10 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 - the capability list the V2 bootstrap sends the browser.
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
+
+Recaptured in 1.0.232 (records outputs state what they enumerate). Every difference is the
+planner contract's sentence on enumerates for a compose records-v1 output, and the line
+shifts it and the new plan rules make in the error_site line numbers.
 
 Recaptured in 1.0.229 (per-column value counts on retained results). Every difference is
 the planner contract's sentence on rows_with_a_value for an earlier result's columns, and
