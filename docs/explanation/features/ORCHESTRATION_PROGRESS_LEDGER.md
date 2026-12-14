@@ -91,7 +91,10 @@ these hold:
   this is compared by what failed (`failure_signature`: capability, code, cause, the
   engine's code and a digest of what was refused), not by step name, so a revised plan that
   renamed its steps and failed the same way is a stall. History that cannot be read counts
-  as a stall;
+  as a stall. From 1.0.221 a tabular engine that stopped gives the failure its own code
+  (`engine_fault`) and an observation naming its code, stage, operation and tables, so two
+  tables that fail are two signatures, and the planner's revision is told when a request
+  failed the same way twice in the turn and may not ask for it again;
 - no failed step says the same inputs fail again (`repeats_on_retry`, set where the failure
   is made from 1.0.189). Such an attempt is followed by the planner's revision, not the same
   plan. See [RUN23_FAILURE_KINDS_FIX.md](../fixes/RUN23_FAILURE_KINDS_FIX.md).

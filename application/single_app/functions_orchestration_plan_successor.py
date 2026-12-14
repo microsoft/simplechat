@@ -39,6 +39,18 @@ column a failed preparation of the attempt was told the table does not have
 that do exist, and the planner is shown them. In run 23 (NASA-09 t2) a revision asked for the
 same missing column under new step names and was run twice more.
 
+A revision is refused, too, when a step that is to run asks for what a step of this turn asked
+for and failed with twice the same way (``failed_request_repeated``, feedback
+``steps_that_repeat_a_failed_request``; from 1.0.221). The request is the step's capability,
+arguments and inputs, with each step it reads compared by what that step asks, never by its ID:
+the server names every step that runs again ``<id>_v<attempt>``, so a name says nothing. Any
+failure counts, except one that only waited on a failed step, a provider's passing condition, an
+answer's check and a calculation's program (``counted_failure_signature``). The second failure
+of one signature in a turn makes it a repeating failure by that fact, and the planner is shown
+it on the failed step (``failed_the_same_way``) beside the step's observation. In run 24
+(ARMY-10 t2) one table read stopped on the same engine error four times: the revisions asked for
+it again, unchanged, under the names ``_v3`` and ``_v3_v4``.
+
 A plan that breaks one of these is refused with what broke it, by name. The planner is told
 through the same bounded correction as for a first plan.
 
@@ -67,7 +79,7 @@ from functions_gap_loop import CANNOT_BE_FILLED_REASONS, step_definition
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE, ROLE_GATHER, approval_floor_capability_ids, external_effect_capability_ids,
 )
-from functions_orchestration_failures import REQUEST_NAMES_NOT_FOUND
+from functions_orchestration_failures import REQUEST_NAMES_NOT_FOUND, counted_failure_signature
 from functions_orchestration_schema import (
     ANSWER_STATES_GAP_CODE, PLAN_DELIVERY_NOW, PlanValidationError, plan_document_ids, preparation_columns_not_found,
     safe_failure, validate_generated_plan_tabular_admission,
@@ -90,6 +102,10 @@ _FAILURE_FIELDS = (
 )
 # A failed request asked again by a successor plan (from 1.0.189).
 FAILED_REQUEST_REPEATED = 'failed_request_repeated'
+# A failure of one signature this many times in a turn is a repeating failure (from 1.0.221).
+REPEATED_FAILURE_TIMES = 2
+# How deep a request's inputs are followed to the steps they read.
+_REQUEST_DEPTH_MAX = 32
 # How a dataset of a preparation request reads its table: the same values read the same header.
 _DATASET_READ_FIELDS = ('sheet', 'header_row', 'cell_range', 'table_id')
 
@@ -101,6 +117,33 @@ def _steps(plan):
 def _dataset_read(dataset):
     read = {**{name: dataset.get(name) for name in _DATASET_READ_FIELDS}, 'header_row': dataset.get('header_row', 1)}
     return tuple(json.dumps(read[name], sort_keys=True, default=str) for name in _DATASET_READ_FIELDS)
+
+
+def step_request(step, steps_by_id, _depth=0):
+    """What a step asks, whatever it and the steps it reads are called (from 1.0.221).
+
+    Its capability, arguments and inputs (``step_definition``), with each input bound to a step
+    of the same plan replaced by what that step asks. Two steps with one request read the same
+    thing the same way. The server names a step that runs again ``<id>_v<attempt>``, and the
+    steps that read it follow, so step IDs are never compared.
+    """
+    step = step if isinstance(step, dict) else {}
+    inputs = step.get('inputs')
+    if isinstance(inputs, dict) and _depth < _REQUEST_DEPTH_MAX:
+        resolved = {}
+        for name, value in inputs.items():
+            binding = value.get('binding') if isinstance(value, dict) else None
+            bound = steps_by_id.get(binding.get('step_id')) if isinstance(binding, dict) else None
+            if isinstance(bound, dict) and bound is not step:
+                value = {
+                    **value, 'binding': {
+                        **{key: item for key, item in binding.items() if key != 'step_id'},
+                        'reads': json.loads(step_request(bound, steps_by_id, _depth + 1)),
+                    },
+                }
+            resolved[name] = value
+        step = {**step, 'inputs': resolved}
+    return step_definition(step)
 
 
 def _returned(row, output_names):
@@ -357,6 +400,23 @@ def check_successor_plan(approved, plan, kept, *, selected_document_ids=(), wide
         )
 
 
+def _same_way(failures, entry, failure):
+    """What the planner is told about a step whose failure repeated in the turn (from 1.0.221).
+
+    How many times, in which attempts and under which step IDs, and the signature's parts: the
+    capability, the failure code and the engine's code. The step's observation says what the
+    engine or service said about the request.
+    """
+    return {
+        'times': len(failures),
+        'attempts': [item['attempt'] for item in failures],
+        'step_ids': [item['step_id'] for item in failures],
+        'capability_id': entry.get('capability_id'), 'code': failure.get('code'),
+        **({'execution_code': failure['execution_code']} if failure.get('execution_code') else {}),
+        'same_request_fails_the_same_way': True,
+    }
+
+
 def _finding_shown(finding):
     """A failed step's finding as its planner is shown it, or None when it cannot be shown whole."""
     if not isinstance(finding, dict) or not finding:
@@ -387,7 +447,7 @@ class PlanRevision:
 
     def __init__(
         self, record, steps, kept, *, findings=None, round_number=None, round_limit=None, reusable=None,
-        gap=None,
+        gap=None, earlier=None,
     ):
         self.approved = record['plan']
         self.rows = {row.get('step_id'): row for row in steps or () if isinstance(row, dict)}
@@ -415,6 +475,40 @@ class PlanRevision:
         self.held = [self.gap['step_id']] if self.gap else []
         # The steps of the last plan checked that gather again.
         self.new_gather = None
+        # The turn's earlier attempts, oldest first, as ``(plan, step rows)`` (from 1.0.221):
+        # what the repeat rule counts with this attempt's own failures.
+        self.earlier = [
+            (plan, list(rows or ())) for plan, rows in (earlier or ())
+            if isinstance(plan, dict)
+        ]
+
+    # The turn's failures ------------------------------------------------------------
+
+    def _failures_of_the_turn(self):
+        """Each counted failure of the turn, by signature: the attempt, step ID and request."""
+        attempts = [*self.earlier, (self.approved, list(self.rows.values()))]
+        found = {}
+        for order, (plan, rows) in enumerate(attempts, start=1):
+            by_id = {step.get('step_id'): step for step in _steps(plan)}
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                step = by_id.get(row.get('step_id'))
+                signature = counted_failure_signature(row, (step or {}).get('capability_id'))
+                if signature is None:
+                    continue
+                found.setdefault(signature, []).append({
+                    'attempt': order, 'step_id': row.get('step_id'),
+                    'request': step_request(step, by_id) if step else None,
+                })
+        return found
+
+    def _repeating(self):
+        """The signatures that failed at least twice in the turn, with their failures."""
+        return {
+            signature: failures for signature, failures in self._failures_of_the_turn().items()
+            if len(failures) >= REPEATED_FAILURE_TIMES
+        }
 
     # What the planner reads ---------------------------------------------------------
 
@@ -433,6 +527,7 @@ class PlanRevision:
                 if not (isinstance(item, dict) and item.get('implicit') is True)
             ]
         completed, failed, not_run = [], [], []
+        repeating = self._repeating()
         gathered = (self.gap or {}).get('gathered') if isinstance((self.gap or {}).get('gathered'), dict) else {}
         for step in _steps(self.approved):
             if not step.get('enabled', True):
@@ -466,9 +561,12 @@ class PlanRevision:
             elif row.get('status') == 'failed' and failure.get('code') != 'dependency_unavailable':
                 public = safe_failure(failure)
                 shown = _finding_shown(self.findings.get(step_id))
+                same = repeating.get(counted_failure_signature(row, step.get('capability_id')))
                 failed.append({
                     **entry, 'failure': {name: public[name] for name in _FAILURE_FIELDS if name in public},
                     **({'finding': shown} if shown else {}), **observed,
+                    # This request failed this way before in the turn (from 1.0.221).
+                    **({'failed_the_same_way': _same_way(same, entry, public)} if same else {}),
                 })
             else:
                 not_run.append({
@@ -525,6 +623,34 @@ class PlanRevision:
                 if isinstance(dataset, dict) and dataset.get('document_id') == observed['document_id']:
                     headers[(observed['document_id'], _dataset_read(dataset))] = list(observed.get('names_that_exist') or ())
         return headers
+
+    def repeated_requests(self, plan):
+        """The steps of ``plan`` to run that ask for a request whose failure repeated (1.0.221)."""
+        repeating = self._repeating()
+        if not repeating:
+            return []
+        failed = {}
+        for (capability_id, code, _cause, execution_code, _subject), failures in repeating.items():
+            for item in failures:
+                if item['request'] is not None:
+                    failed.setdefault(item['request'], {
+                        'capability_id': capability_id, 'code': code,
+                        **({'execution_code': execution_code} if execution_code else {}),
+                        'times': len(failures), 'failed_as': [],
+                    })['failed_as'].append(item['step_id'])
+        by_id = {step.get('step_id'): step for step in _steps(plan)}
+        again = []
+        for step in _steps(plan):
+            if step.get('step_id') in self.kept or not step.get('enabled', True):
+                continue
+            match = failed.get(step_request(step, by_id))
+            if match:
+                again.append({
+                    'step_id': step.get('step_id'),
+                    'same_request_as': list(dict.fromkeys(match['failed_as'])),
+                    **{key: value for key, value in match.items() if key != 'failed_as'},
+                })
+        return again
 
     def failed_step_count(self):
         return sum(
@@ -780,6 +906,17 @@ class PlanRevision:
                 'A preparation step asks a table for a column that a failed step of this attempt was told '
                 'the table does not have. Use the table\'s columns as they are named in columns_that_exist.',
                 datasets=repeated,
+            )
+        # A step that asks for what failed twice the same way in this turn (from 1.0.221). In run
+        # 24 (ARMY-10 t2) the same table read was run four times under three names.
+        again = self.repeated_requests(final)
+        if again:
+            raise _refused(
+                FAILED_REQUEST_REPEATED,
+                'A step asks for exactly what a step of this turn asked for and failed with twice '
+                'the same way. Change what the step asks (its operation, source, arguments or '
+                'inputs), or state the deliverables it serves as not delivered.',
+                steps_that_repeat_a_failed_request=again,
             )
         validate_generated_plan_tabular_admission(final)
         if callable(self.reusable):
