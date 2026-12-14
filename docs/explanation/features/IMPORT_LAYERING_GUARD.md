@@ -113,6 +113,13 @@ imported name:
 
 There is no fallback. A link that fits none of the three is a design question.
 
+Moving code down can free the modules that held it. A module that sat in a low
+band only because a lower module imported it may then rise: edit its band in
+`import_layers.json`, together with any lower-band module that imports it, and
+keep the change only if the test still passes. `--update` never raises a band;
+after a raise it drops the links that no longer point upward. 1.0.219 raised 28
+modules from base to services this way, and the list went from 173 to 154 links.
+
 ## Usage Instructions
 
 ### When the test fails
