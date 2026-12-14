@@ -331,6 +331,10 @@ depends on what the author holds:
 | A program returned for a finding | Is refused with that finding and what the program lacks to state the rule |
 | No program, after being told what a program can do | Stands: `calculation_rule_undefined` |
 
+A statement that stands, of any kind, is the step's observation (from 1.0.222): the kind,
+the name the server checked, what its check established, and the reason marked as the
+author's own words. The planner's revision reads it there.
+
 **Columns no record holds a value in.** From **1.0.229** (see
 [RUN24_EMPTY_RESULT_COLUMNS_FIX.md](../fixes/RUN24_EMPTY_RESULT_COLUMNS_FIX.md)), a result with
 records and one or more output columns that hold no value in any record (null or empty text)

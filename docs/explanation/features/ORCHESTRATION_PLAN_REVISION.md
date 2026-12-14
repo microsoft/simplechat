@@ -64,6 +64,21 @@ The finding of a failed step is the code and rule the turn ledger holds for it. 
 calculation it is also the finding itself, read from the step's own authoring record. A
 finding too large to show whole is named by its code and never cut.
 
+A failed step can also carry an `observation`: what the step itself found, with a closed
+code. From 1.0.222 a calculation that ended on its author's own statement that no program
+can compute it carries that statement as its observation (`author_statement_stands`):
+
+| Field | Content |
+| --- | --- |
+| `kind` | What the author said is missing: `operation`, `column`, `dataset`, `limit`, `rule`, or `not_named` |
+| `name_checked` | The name the server checked, when the author gave one |
+| `server_check` | What the server's check established, one closed value per kind |
+| `author_reason` | The author's reason, at most 800 characters |
+| `author_reason_is` | `the_author_s_own_words_not_checked_by_the_server` |
+
+Such a step shows no finding: the statement was never given to its author, so no finding's
+code is put around it.
+
 The instructions added to the planner's prompt describe this object and what the server
 accepts back. They name no fault. What went wrong is data in the object.
 

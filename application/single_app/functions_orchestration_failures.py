@@ -494,6 +494,12 @@ _SHA256_HEX = re.compile(r'[0-9a-f]{64}')
 # "result_invalid" and wrote the same request again under new step names.
 REQUEST_NAMES_NOT_FOUND = 'request_names_not_found'
 REQUEST_NAME_KINDS = ('column', 'sheet', 'table')
+# A calculation author's statement that no program can compute its step, which the server's
+# check let stand (from 1.0.222). Kept on the step's record as its observation: the kind of thing
+# the author said is missing, the name the server checked, what that check established, and the
+# author's reason marked as the author's words. Before, the step's record held a code and a fixed
+# message; the planner read the statement only as the detail of a different finding.
+AUTHOR_STATEMENT_STANDS = 'author_statement_stands'
 # Records an answer step wrote whose rows differ from what their plan declares they enumerate
 # (from 1.0.232): rows all is one row per item of the input, rows selected at most one. Kept on the
 # step's record as its observation, stated in the reply's note, and read by a later plan.
