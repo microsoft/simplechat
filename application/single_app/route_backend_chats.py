@@ -201,6 +201,7 @@ from contextlib import nullcontext
 from urllib.parse import urlparse
 import threading
 from typing import Any, Dict, List, Mapping, Optional
+import logging
 from config import *
 import random
 import uuid
@@ -449,6 +450,7 @@ from functions_group import (
     get_group_model_endpoints,
     get_optional_active_group,
     get_user_role_in_group,
+    require_active_group,
 )
 from functions_chat import *
 from functions_content import generate_embedding, generate_embeddings_batch
@@ -4484,7 +4486,8 @@ def _build_user_accessible_chat_agents(user_id, settings, requested_agent=None):
     if requested_agent.get('is_group') and not requested_group_id:
         try:
             requested_group_id = require_active_group(user_id)
-        except Exception:
+        except (ValueError, LookupError, PermissionError):
+            # No active group, the group is gone, or the user is no longer a member.
             requested_group_id = ''
 
     if requested_group_id:

@@ -50,6 +50,8 @@ which already load `swagger_wrapper`, so startup import order does not change.
 - `functional_tests/cosmos_response_boundaries.json`: `module_sha256` refreshed
   for the owners in the changed modules, and the source-only review of 27 owners
   renewed. No owner's own code changed; each renewed contract records that.
+- `functional_tests/import_layers.json`: the 42 route modules leave
+  `star_targets_without_all`, which is now empty.
 
 ## Validation
 
@@ -59,6 +61,8 @@ that each listed name is bound on every path, and that no module lost a name it
 reached through a chain of star imports. Before the `app.py` change it reported
 `swagger_route` and `get_auth_security`; after it, nothing.
 
-The import layering guard (1.0.214) lists these 42 modules under
-`star_targets_without_all`; once both changes are in Development they leave that
-list.
+The import layering guard (1.0.214) listed these 42 modules under
+`star_targets_without_all` in `functional_tests/import_layers.json`. With stage 2a
+already in, this change takes them off and the list is empty: every module that is
+star-imported now defines `__all__`, and the guard fails any new star import of a
+module without one.

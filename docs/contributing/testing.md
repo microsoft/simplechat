@@ -131,7 +131,9 @@ a test file when:
   test that stubs `config`, or the tests that only check a version floor with
   `assert_app_version_at_least`;
 * it names a changed template, script, stylesheet or V2 UI file by file name;
-* or it is `test_functional_suite_ci_runner.py`, which checks the CI itself.
+* or it is `test_functional_suite_ci_runner.py`, which checks the CI itself,
+  or `test_import_layering.py`, which reads the imports of every application
+  module.
 
 A change to the test infrastructure runs every file. That covers
 `functional_tests/conftest.py`, the known-failures plugin, `run_tests.py`,
@@ -167,7 +169,9 @@ The **Functional test suite** workflow
 * `javascript` runs all JavaScript functional tests with `run_tests.py js`;
 * `known-failures-shrink-only` runs `scripts/check_known_failures_shrink.py`,
   which fails the pull request when `functional_tests/known_failures.txt` gains
-  an entry;
+  an entry, and `scripts/check_import_layers_shrink.py`, which fails it when
+  `functional_tests/import_layers.json` gains an allowed import link, a
+  star-imported module without `__all__`, or a loader;
 * `functional tests` passes only when all the others passed. It is the one
   check to require in branch protection, since the number of Python jobs varies.
 
@@ -300,6 +304,33 @@ tests that no longer fail, and a whole-file entry when every test in the file
 passes. It keeps the entries of a file that cannot be collected or that does not
 finish. `--all-listed` checks every Python file on the list, which takes a long
 time; name the files a change touches instead.
+
+## Import layering
+
+`test_import_layering.py` runs on every pull request. It reads the imports of
+every module in `application/single_app` from the source, including imports
+inside functions and `importlib.import_module("name")` calls, and checks them
+against `functional_tests/import_layers.json`: five bands (base, platform,
+services, routes, app), the band of every module, and the imports that break the
+rule today. It fails when:
+
+* a new module has no band. Run
+  `python functional_tests/test_import_layering.py --update`, which gives it the
+  lowest band its imports allow, and review the result;
+* an import points to a higher band, or the imports form a cycle. The message
+  names the file and line of each import. Fix it in the code, never on the list:
+  move what the lower module needs down to a module in its band, pass it in as
+  an argument, or (for settings, secrets and sign-in calling up) register it once
+  at startup;
+* an allow-listed import is gone or no longer needed. Take it off the list in
+  the same change (`--update` does this);
+* a module calls `import_module` with a computed name and is not a declared
+  loader, or a star-imported module has no `__all__`.
+
+The allow-list, the star targets without `__all__` and the loaders may only
+shrink: `scripts/check_import_layers_shrink.py` fails the pull request when one
+gains an entry. Details are in
+[IMPORT_LAYERING_GUARD.md](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/IMPORT_LAYERING_GUARD.md).
 
 ## Writing and updating tests
 

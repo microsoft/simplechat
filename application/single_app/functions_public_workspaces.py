@@ -1,6 +1,8 @@
 # functions_public_workspaces.py
 
 from azure.cosmos import exceptions
+import copy
+from azure.core import MatchConditions
 from config import *
 import uuid
 from datetime import datetime
@@ -22,6 +24,30 @@ from functions_workspace_branding import (
     get_workspace_logo_metadata,
     normalize_workspace_hero_color,
 )
+
+
+# Names other modules take from this one, through `from functions_public_workspaces import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "PUBLIC_WORKSPACE_WRITE_CONFLICT_CODE",
+    "PUBLIC_WORKSPACE_WRITE_CONFLICT_MESSAGE",
+    "PublicWorkspaceDocumentWriteConflict",
+    "build_public_workspace_member_payload",
+    "build_public_workspace_public_summary",
+    "check_public_workspace_status_allows_operation",
+    "create_public_workspace",
+    "delete_public_workspace",
+    "find_public_workspace_by_id",
+    "get_all_public_workspaces",
+    "get_user_role_in_public_workspace",
+    "require_active_public_workspace",
+    "resolve_public_chat_workspace_ids",
+    "search_all_public_workspaces",
+    "update_active_public_workspace_for_user",
+    "update_public_workspace_document_with_etag_guard",
+]
 
 
 # How many times a conditional public-workspace write re-reads and re-applies its

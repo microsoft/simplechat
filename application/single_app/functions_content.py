@@ -38,6 +38,33 @@ from functions_logging import *
 from content_screening.extraction import capture_text_before_chunking
 
 
+# Names other modules take from this one, through `from functions_content import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "chunk_word_file_into_pages",
+    "count_words",
+    "extract_content_with_azure_di",
+    "extract_content_with_extraction_engine",
+    "extract_legacy_ppt_pages",
+    "extract_markdown_file",
+    "extract_outlook_msg_text",
+    "extract_pdf_metadata",
+    "extract_presentation_metadata",
+    "extract_table_file",
+    "extract_text_file",
+    "extract_word_comments",
+    "extract_word_metadata",
+    "extract_word_text",
+    "generate_embedding",
+    "parse_authors",
+    "resolve_extraction_engine_for_mode",
+    "split_oversized_chunks",
+    "split_text_by_word_limit",
+]
+
+
 def get_settings(*args, **kwargs):
     return functions_settings.get_settings(*args, **kwargs)
 

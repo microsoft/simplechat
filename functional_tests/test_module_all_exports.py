@@ -4,8 +4,13 @@
 Functional test for the explicit __all__ lists of star-imported modules.
 Version: 1.0.217
 Implemented in: 1.0.198 (config.py); extended in 1.0.206 to functions_authentication,
-functions_settings, functions_documents and functions_logging; extended in 1.0.217 to
-the 42 route modules that app.py star-imports.
+functions_settings, functions_documents and functions_logging; extended in 1.0.216 to
+the twelve star-imported function modules (functions_activity_logging,
+functions_appinsights, functions_approvals, functions_chat, functions_content,
+functions_global_actions, functions_group, functions_notifications,
+functions_personal_actions, functions_prompts, functions_public_workspaces,
+functions_search); extended in 1.0.217 to the 42 route modules that app.py
+star-imports.
 
 This test ensures that each checked module's __all__ lists exactly the names other
 modules take from it: every listed name is one the module defines on every path (so
@@ -38,6 +43,18 @@ CHECKED_MODULES = (
     'functions_settings',
     'functions_documents',
     'functions_logging',
+    'functions_activity_logging',
+    'functions_appinsights',
+    'functions_approvals',
+    'functions_chat',
+    'functions_content',
+    'functions_global_actions',
+    'functions_group',
+    'functions_notifications',
+    'functions_personal_actions',
+    'functions_prompts',
+    'functions_public_workspaces',
+    'functions_search',
     'route_backend_chats',
     'route_backend_control_center',
     'route_backend_conversations',

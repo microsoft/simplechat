@@ -1,5 +1,6 @@
 # route_backend_notifications.py
 
+import logging
 from config import *
 from flask import jsonify, request, session
 from functions_authentication import *

@@ -10,6 +10,7 @@ from io import StringIO
 from flask import Response, make_response, stream_with_context
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
+from config import cosmos_approvals_container
 from config import *
 import uuid
 from flask import jsonify, request, session

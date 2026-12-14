@@ -62,6 +62,7 @@ import logging
 import os
 import threading
 from functions_ai_connections import AIConnectionError
+from typing import Any, Dict
 from config import *
 import fitz
 import math

@@ -9,8 +9,39 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **Export Lists for the Route Modules**
     *   The 42 route modules that `app.py` star-imports now define `__all__` with their registration function, so the star import no longer copies their Flask helpers, Cosmos containers and settings functions into `app.py`.
     *   `app.py` imports `swagger_route` and `get_auth_security` itself; it had been getting them through `route_external_health`.
-    *   This clears 42 of CodeQL's 68 `py/polluting-import` alerts.
-    *   (Ref: `app.py`, `route_*.py`, `test_module_all_exports.py`, `STAR_IMPORT_EXPORT_LISTS_ROUTE_MODULES_FIX.md`)
+    *   This clears 42 of CodeQL's 68 `py/polluting-import` alerts; with the twelve function modules of 1.0.216, all 68 are cleared. The import layering guard's `star_targets_without_all` list is now empty, so every star-imported module has `__all__` and a new star import of a module without one fails the guard.
+    *   (Ref: `app.py`, `route_*.py`, `test_module_all_exports.py`, `import_layers.json`, `STAR_IMPORT_EXPORT_LISTS_ROUTE_MODULES_FIX.md`)
+
+### **(v1.0.216)**
+
+#### Bug Fixes
+
+*   **Export Lists for the Star-Imported Function Modules**
+    *   Twelve function modules that other modules star-import now define `__all__`: activity logging, Application Insights, approvals, chat, content, global actions, groups, notifications, personal actions, prompts, public workspaces and search. A star import of them passes on only their own definitions, not the names they import.
+    *   Eight modules that were getting `logging`, `copy`, `log_event`, typing names, Cosmos containers or Word comment helpers by accident through those star imports now import them directly.
+    *   `test_module_all_exports.py` keeps all 17 checked lists exact. This clears 26 of CodeQL's 68 `py/polluting-import` alerts. The twelve modules leave the import layering guard's `star_targets_without_all` list, which goes from 54 to 42.
+    *   (Ref: `functions_group.py`, `functions_content.py`, `functions_search.py`, `test_module_all_exports.py`, `import_layers.json`, `STAR_IMPORT_EXPORT_LISTS_FUNCTION_MODULES_FIX.md`)
+
+### **(v1.0.215)**
+
+#### Bug Fixes
+
+*   **Four Latent Import Bugs**
+    *   A chat request for a group agent with no group id now resolves against the user's active group. `route_backend_chats` called `require_active_group` without importing it, and the error was swallowed, so the group was always left out. Only the documented failures (no active group, group gone, not a member) now leave it out.
+    *   The admin Semantic Kernel plugins endpoint reads the global kernel from where the loader stores it, and answers "Kernel not initialized" instead of failing when none is loaded.
+    *   `encrypt_key` and `decrypt_key` are removed from `functions_settings.py`: they could not run (undefined `app`, no valid Fernet key) and nothing called them.
+    *   `force_refresh_public_workspace_metrics.py` compiles again.
+    *   (Ref: `route_backend_chats.py`, `app.py`, `functions_settings.py`, `test_import_layering_latent_bugs_fix.py`, `IMPORT_LAYERING_LATENT_BUGS_FIX.md`)
+
+### **(v1.0.214)**
+
+#### New Features
+
+*   **Import Layering Guard**
+    *   Every Python module of the application now has one of five bands (base, platform, services, routes, app). A module imports only from its own band or a lower one, and the imports form no cycle. A new functional test reads every import from the source, including the ones inside functions and `importlib.import_module("name")` calls, and fails a pull request that adds an upward import or a cycle.
+    *   The 173 imports that break the rule today, the 54 star-imported modules without `__all__` and the 3 modules that load plugins by computed name are listed in `functional_tests/import_layers.json`. The lists may only shrink: a new CI step fails a pull request that adds an entry, and the test fails when a listed import is fixed but still listed.
+    *   No application code changes. Later changes remove the listed imports by moving code down, passing it in as an argument, or registering it once at startup; together they clear CodeQL's cyclic-import and polluting-import alerts.
+    *   (Ref: `test_import_layering.py`, `import_layers.json`, `check_import_layers_shrink.py`, `functional-test-suite.yml`, `select_tests.py`, `IMPORT_LAYERING_GUARD.md`)
 
 ### **(v1.0.213)**
 

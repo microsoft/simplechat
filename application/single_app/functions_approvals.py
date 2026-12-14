@@ -42,6 +42,28 @@ from functions_safety_remediation import (
     release_safety_log_after_approval_decision,
 )
 
+# Names other modules take from this one, through `from functions_approvals import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "TYPE_BLOCK_USER",
+    "TYPE_DELETE_DOCUMENTS",
+    "TYPE_DELETE_GROUP",
+    "TYPE_DELETE_USER_DOCUMENTS",
+    "TYPE_SUSPEND_USER",
+    "TYPE_TAKE_OWNERSHIP",
+    "TYPE_TRANSFER_OWNERSHIP",
+    "TYPE_WARN_USER",
+    "approve_request",
+    "create_approval_request",
+    "deny_request",
+    "get_authorized_approval",
+    "get_pending_approvals",
+    "mark_approval_executed",
+]
+
+
 # Approval request statuses
 STATUS_PENDING = "pending"
 STATUS_APPROVED = "approved"

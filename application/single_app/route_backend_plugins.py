@@ -30,6 +30,7 @@ from semantic_kernel_plugins.rocksdb_plugin import (
 )
 from functions_settings import get_settings, is_tabular_processing_enabled, update_settings
 from functions_settings import enabled_required
+from config import cosmos_global_actions_container, cosmos_personal_actions_container
 from functions_authentication import *
 from functions_appinsights import log_event
 from functions_outbound_destinations import OutboundDestinationError, normalize_outbound_url
