@@ -25,8 +25,15 @@ it compares:
 Each way the wait can be off is compared: the key absent, ``False``, the string ``"true"``, ``1``,
 and a real ``True`` without Use Workflow Results In Chat, which the wait requires.
 
-The fixture was captured on the unmodified base, ``e1657efd9`` (before any wait change). Never
-regenerate it to make this test pass. After merging an upstream change to these paths, regenerate
+The fixture was captured on the unmodified base, ``e1657efd9`` (before any wait change).
+
+Recaptured in 1.0.230 (earlier outputs a later turn changes). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
+  and states that a step using an earlier output's maker reads it or what it was made from;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
+
+Never regenerate it to make this test pass. After merging an upstream change to these paths, regenerate
 it from the upstream commit itself, without this feature:
 
     python functional_tests/test_orchestration_workflow_run_wait_off_golden.py --write-golden

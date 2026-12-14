@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.230)**
+
+#### Bug Fixes
+
+*   **A Follow-Up That Changes an Earlier Output Binds It**
+    *   A follow-up that changed a map an earlier turn drew could run the map action with no input: in run 24, USFS-03's "label the whole plan" drew a new map with one marker. The map's content was kept, but nothing told the planner which earlier result was the map, which action made it, or what it was drawn from.
+    *   A completed step now records what it showed the person (a map, a shared map change, a chart, an operation, an image, a file), read from typed tool, image and file results, and the turn ledger names each output and the results it was made from in its `artifact` field.
+    *   The planner is told, for each earlier result it may read, which action or agent made it, what it showed, the results it was made from and the files rendered from it. The run ledger lists the turn's maps, charts and operations beside its files.
+    *   A new plan rule, `earlier_output_not_bound`: a step that uses the action or agent of an earlier output must read that output or a result it was made from. It checks bindings only, never the task's words. Image and file steps are told the facts but not held to the rule, because their inputs become the new output's content.
+    *   (Ref: `functions_orchestration_shown_outputs.py`, `functions_orchestration_executor.py`, `functions_orchestration_services.py`, `functions_orchestration_schema.py`, `functions_orchestration_turn_ledger.py`, `test_orchestration_earlier_output_binding.py`, `test_orchestration_run24_usfs03_outputs.py`, `EARLIER_OUTPUT_NOT_BOUND_FIX.md`)
+
 ### **(v1.0.220)**
 
 #### Bug Fixes

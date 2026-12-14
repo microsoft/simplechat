@@ -34,6 +34,7 @@ from functions_orchestration_result_contracts import (
     narrative_result_ready,
 )
 from functions_orchestration_results import OrchestrationResultAccess, OrchestrationResults, ResultUnavailableError
+from functions_orchestration_shown_outputs import earlier_output_facts
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, tabular_column_mapping_schema, tabular_mapping_from_profile,
 )
@@ -239,6 +240,18 @@ def _result_detail(run, reference, documents):
         ]
         if len(reference.columns) > RESULT_DETAIL_COLUMNS_MAX:
             detail["columns_not_listed"] = len(reference.columns) - RESULT_DETAIL_COLUMNS_MAX
+    # What this result holds as an output a later turn may change, what made it and what it was
+    # made from, and the files rendered from it (from 1.0.230). The plan rule
+    # ``earlier_output_not_bound`` reads the maker and the lineage.
+    try:
+        detail.update(earlier_output_facts(run, reference))
+    except Exception as error:
+        # A saved run these facts cannot be read from leaves the result described as before.
+        log_event(
+            "[ORCHESTRATION_RUNS] An earlier result's output facts could not be read.",
+            level=logging.WARNING,
+            extra={"stage": "earlier_output_facts", "error_type": type(error).__name__},
+        )
     return detail
 
 
@@ -255,6 +268,11 @@ def _bounded_result_details(details):
                 **({"shown_to_the_user_as_an_answer": True} if detail.get("shown_to_the_user_as_an_answer") else {}),
                 **({"native_section": detail["native_section"]} if "native_section" in detail else {}),
                 **({"native_operation": detail["native_operation"]} if "native_operation" in detail else {}),
+                # Kept whole: a plan rule reads them, and each is bounded (from 1.0.230).
+                **{
+                    name: detail[name] for name in ("made_by", "shown_outputs", "made_from", "rendered_as")
+                    if name in detail
+                },
             }
         else:
             remaining -= size

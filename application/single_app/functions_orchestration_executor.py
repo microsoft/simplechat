@@ -78,6 +78,7 @@ from functions_orchestration_progress import (
     ProgressLedger, gather_again_decision,
 )
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
+from functions_orchestration_shown_outputs import step_shown_outputs
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
     CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN,
@@ -802,6 +803,7 @@ def _record_step_ended(context, step, record, result):
         ),
         **place,
     )
+    _record_shown_outputs(context, step, record, place)
     completeness = result.get('task_completeness') if isinstance(result, dict) else None
     if isinstance(completeness, dict):
         # The answer's check: how it ended, how many checks ran and how many corrections.
@@ -810,6 +812,45 @@ def _record_step_ended(context, step, record, result):
             code=completeness.get('reason_code'), calls=completeness.get('checks'),
             count=completeness.get('corrections'), **place,
         )
+
+
+def _record_shown_outputs(context, step, record, place):
+    """Enter what a step showed and what it was made from in the turn's ledger (from 1.0.230).
+
+    One ``output_made`` entry per output, with the ledger's ``artifact`` field (kind, digest,
+    key), and one ``output_made_from`` entry per input the step read, naming the producer of
+    that input. No content is recorded.
+    """
+    shown = record.get('shown_outputs') or ()
+    if not shown:
+        return
+    ledger = ledger_of(context)
+    aliases = getattr(context, 'result_aliases', None) or {}
+    producers = []
+    for declared in (step.get('inputs') or {}).values():
+        binding = declared.get('binding') if isinstance(declared, dict) else None
+        if not isinstance(binding, dict):
+            continue
+        if isinstance(binding.get('step_id'), str):
+            producers.append({
+                'producer_run_id': place.get('run_id'), 'producer_step_id': binding['step_id'],
+            })
+        elif isinstance(binding.get('existing_result'), str):
+            reference = aliases.get(binding['existing_result'])
+            if reference is not None:
+                producers.append({
+                    'producer_run_id': reference.producer.run_id,
+                    'producer_step_id': reference.producer.step_id,
+                    'producer_capability_id': reference.producer.capability_id,
+                })
+    for output in shown:
+        ledger.append('step', 'server', 'observation', code='output_made', artifact=output, **place)
+        for producer in producers:
+            ledger.append(
+                'step', 'server', 'observation', code='output_made_from',
+                artifact={'kind': output['kind'], 'digest': output['digest'], 'key': output['key']},
+                **producer, **place,
+            )
 
 
 def _recorded_observation_codes():
@@ -874,6 +915,14 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # it. Server-only: public_step_record does not name it.
         record['observation'] = deepcopy(observation)
     record['role'] = step['role']
+    if status in (STEP_STATUS_COMPLETED, STEP_STATUS_PARTIAL):
+        # What the step showed the person that a later turn can change (a map, a chart, an
+        # operation, an image, a file), by kind and digest (from 1.0.230). The next planner is
+        # told which earlier result holds it; the plan rule ``earlier_output_not_bound`` reads it.
+        # Server-only: public_step_record does not name it.
+        shown = step_shown_outputs(step, result)
+        if shown:
+            record['shown_outputs'] = shown
     task = result.get('task_result')
     if task is not None:
         record['task_result'] = task.to_dict()
