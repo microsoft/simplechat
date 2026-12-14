@@ -21,7 +21,6 @@ import pytest
 
 sys.path.append(str(Path(__file__).resolve().parent))
 
-from functions_workflow_definitions import WorkflowDefinitionError  # noqa: E402
 from functions_workflow_execution import workflow_execution_scope  # noqa: E402
 from functions_workflow_flow import compile_workflow_flow  # noqa: E402
 from functions_workflow_results import authorize_workflow_task_result_read, persist_workflow_task_result  # noqa: E402
