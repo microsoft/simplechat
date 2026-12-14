@@ -52,6 +52,10 @@ which already load `swagger_wrapper`, so startup import order does not change.
   renewed. No owner's own code changed; each renewed contract records that.
 - `functional_tests/import_layers.json`: the 42 route modules leave
   `star_targets_without_all`, which is now empty.
+- `functional_tests/test_all_executor_fixes.py`: took Flask's `current_app` as
+  `app.current_app`, which only worked because the route star imports passed it on.
+  It now imports `current_app` from `flask`. No other test reads a name from `app`
+  that `app.py` no longer binds.
 
 ## Validation
 
