@@ -2,14 +2,16 @@
 # test_workflow_file_branch_partial_ending.py
 """
 Functional test for a run that ends partly complete when a file cannot be made.
-Version: 1.0.211
+Version: 1.0.213
 Implemented in: 1.0.211
 
 This test ensures that a failure on a workflow's file branch (a file task, or a task only file
 tasks read) never costs the whole run: under either error strategy the report and every other
 file are kept, the file task whose content was not produced is skipped without starting, the
 missing file is named with a closed reason and cause, and the run ends completed_partial with
-partial_causes. A failure anywhere else still halts the run as before.
+partial_causes. A failure anywhere else still halts the run as before. From 1.0.213 a Merge
+task's outcome is counted by the same rule: one with nothing to merge (not needed) leaves the run
+complete, and one that failed makes it partly complete.
 """
 
 import copy
@@ -230,6 +232,33 @@ def test_a_delivered_file_leaves_the_run_complete(monkeypatch):
     assert result["workflow_outcome"] == {"status": "completed", "success": True}
     assert "partial_causes" not in result
     assert result["file_counts"] == {"delivered": 1, "not_delivered": 0}
+
+
+MERGE_TASK = {"id": "merge-sales", "document_action": {"type": "merge", "merge_kind": "pdf", "output_format": "pdf",
+                                                      "output_file_name": "Board pack"}}
+
+
+@pytest.mark.parametrize(("merge_item", "status", "counts"), [
+    # Nothing to merge: no file was due, so the run is whole.
+    ({"status": "succeeded", "result": {"file_output": {"state": "not_needed", "reason": "nothing_to_merge"}}},
+     "completed", {"delivered": 1, "not_delivered": 0}),
+    # A merge that failed while the run went on is a file not delivered.
+    ({"status": "failed", "error_code": "selected_file_unavailable"},
+     "completed_partial", {"delivered": 1, "not_delivered": 1}),
+])
+def test_a_merge_outcome_is_counted_by_the_same_rule(monkeypatch, merge_item, status, counts):
+    import functions_workflow_deliverables as deliverables
+
+    real = deliverables.workflow_deliverable_outcomes
+
+    def with_merge(workflow, task_results=None):
+        return [*real(workflow, task_results), deliverables.workflow_merge_outcome(MERGE_TASK, merge_item)]
+
+    monkeypatch.setattr(deliverables, "workflow_deliverable_outcomes", with_merge)
+    result, _, _, _ = run(definition(), monkeypatch)
+    assert result["workflow_outcome"] == {"status": status, "success": True}
+    assert result["file_counts"] == counts
+    assert ("partial_causes" in result) is (status == "completed_partial")
 
 
 def test_a_failed_report_still_halts_the_run(monkeypatch):

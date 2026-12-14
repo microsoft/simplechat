@@ -12,6 +12,13 @@ When the run ends, each file task has one outcome: ``delivered`` with the file's
 on a plan view built from those outcomes, so a hand-off run and a chat plan say the same thing
 about the same missing file.
 
+A Merge task (``document_action.type == 'merge'``, any definition version) makes a file too, and
+from 1.0.213 it has an outcome in the same list. Its deliverable is derived, never stored: id
+``merge-<task id>`` and the merged file's name. A third state, ``not_needed``, is a merge that found
+nothing to merge: no file was asked of the run, so it adds no "Not delivered" line and does not make
+the run partial. A merge checkpointed by an earlier version has no ``file_output``; its outcome is
+read from the typed ``merge_summary.status`` it saved.
+
 Everything here is pure: no settings, no storage and no Flask.
 """
 
@@ -47,11 +54,15 @@ WORKFLOW_FILE_MAX_COLUMNS = 200
 
 OUTCOME_DELIVERED = 'delivered'
 OUTCOME_NOT_DELIVERED = 'not_delivered'
+# A Merge task that found nothing to merge (from 1.0.213): no file was due, so nothing is missing.
+OUTCOME_NOT_NEEDED = 'not_needed'
 # Closed reasons a file was not delivered. A renderer refusal adds its own closed code after a colon.
 REASON_RENDER_REFUSED = 'render_refused'
 REASON_SOURCE_UNAVAILABLE = 'source_unavailable'
 REASON_TASK_FAILED = 'task_failed'
 REASON_NOT_RUN = 'not_run'
+REASON_NOTHING_TO_MERGE = 'nothing_to_merge'
+MERGE_DELIVERABLE_PREFIX = 'merge'
 # The task that writes the file's content failed, or its output was not accepted (from 1.0.211).
 REASON_SOURCE_NOT_PRODUCED = 'source_not_produced'
 # Why each file was not created, in the run's chat message; keyed by the closed reason family.
@@ -208,6 +219,47 @@ def workflow_file_tasks(workflow):
     ]
 
 
+def is_workflow_merge_task(task):
+    """Whether a task's saved document action is a Merge."""
+    action = task.get('document_action') if isinstance(task, dict) else None
+    return isinstance(action, dict) and action.get('type') == 'merge'
+
+
+def workflow_produces_files(workflow, task_results=None):
+    """Whether a run of this workflow has file outcomes: file tasks, Merge tasks, or a task result with a file."""
+    tasks = [task for task in (workflow.get('tasks') or ()) if isinstance(task, dict)]
+    return (
+        any(isinstance(task.get('file_output'), dict) or is_workflow_merge_task(task) for task in tasks)
+        or any(isinstance(item, dict) and isinstance((item.get('result') or {}).get('file_output'), dict)
+               for item in task_results or ())
+    )
+
+
+def workflow_file_card(artifact, conversation_id, *, capability, output_format, summary, row_count=None,
+                       profile=None):
+    """The public card of a file a workflow run published; file tasks and Merge tasks share it (from 1.0.213).
+
+    ``artifact`` is the publisher's address (``artifact_message_id`` and ``file_name``). The card
+    names the run's conversation, so the chat that asked can show it and authorize every read
+    against the file's binding.
+    """
+    # The export module holds the public card shape; it loads only when a file was made.
+    from functions_generated_file_exports import build_generated_file_artifact_metadata
+
+    card = build_generated_file_artifact_metadata(
+        {'file_name': artifact['file_name'], 'output_format': output_format, 'capability': capability,
+         'summary': summary, **({'row_count': row_count} if isinstance(row_count, int) else {})},
+        {'message': {'id': artifact['artifact_message_id'], 'file_name': artifact['file_name']}},
+        conversation_id,
+    )
+    if not card:
+        raise ValueError('The workflow file could not be attached to the run.')
+    card.update(suppress_assistant_text=False, source_kind='workflow_saved_output')
+    if profile:
+        card['profile'] = profile
+    return card
+
+
 def _outcome(task, state, *, reason=None, card=None, cause=None, source_task_id=None):
     file_output = task['file_output']
     outcome = {
@@ -225,6 +277,61 @@ def _outcome(task, state, *, reason=None, card=None, cause=None, source_task_id=
     if card:
         outcome['card'] = deepcopy(card)
     return outcome
+
+
+def _merge_file_name(action, card):
+    if isinstance(card, dict) and isinstance(card.get('file_name'), str) and card['file_name']:
+        return card['file_name']
+    # The merge's own naming rule; the merge module loads only for a run that merged files.
+    from functions_document_actions import MERGE_KIND_OUTPUT_FORMATS, MERGE_KIND_TABULAR
+    from functions_workflow_merge import merge_output_file_name
+
+    action = action if isinstance(action, dict) else {}
+    formats = MERGE_KIND_OUTPUT_FORMATS.get(action.get('merge_kind') or MERGE_KIND_TABULAR) or ('csv',)
+    return merge_output_file_name(action, action.get('output_format') or formats[0])
+
+
+def workflow_merge_outcome(task, item):
+    """The outcome of one Merge task's file, from its task result (``item``) or ``None`` when it did not run.
+
+    ``task`` is the saved task, or ``{'document_action': ...}`` for a workflow without tasks.
+    """
+    action = task.get('document_action') if isinstance(task.get('document_action'), dict) else {}
+    result = (item or {}).get('result') if isinstance((item or {}).get('result'), dict) else {}
+    file_output = result.get('file_output') if isinstance(result.get('file_output'), dict) else None
+    if file_output is None and isinstance(result.get('merge_summary'), dict):
+        # A merge checkpointed before 1.0.213 saved no file_output; its typed status says what it did.
+        # Its file has no run binding, so it is reported but its card is not posted to another chat.
+        status = result['merge_summary'].get('status')
+        file_output = (
+            {'state': OUTCOME_DELIVERED} if status == 'merged'
+            else {'state': OUTCOME_NOT_NEEDED, 'reason': REASON_NOTHING_TO_MERGE} if status == REASON_NOTHING_TO_MERGE
+            else None
+        )
+    card = file_output.get('card') if isinstance((file_output or {}).get('card'), dict) else None
+    file_name = _merge_file_name(action, card)
+    task_id = task.get('id')
+    outcome = {
+        'task_id': task_id,
+        'deliverable': {
+            'id': f'{MERGE_DELIVERABLE_PREFIX}-{task_id}' if task_id else MERGE_DELIVERABLE_PREFIX,
+            'description': file_name,
+        },
+        'output_format': (card or {}).get('output_format') or file_name.rsplit('.', 1)[-1],
+    }
+    if item is None:
+        return {**outcome, 'state': OUTCOME_NOT_DELIVERED, 'reason': REASON_NOT_RUN}
+    if item.get('status') != 'succeeded' or file_output is None:
+        cause = _failure_cause(item)
+        return {
+            **outcome, 'state': OUTCOME_NOT_DELIVERED, 'reason': REASON_TASK_FAILED,
+            **({'cause': cause} if cause else {}),
+        }
+    if file_output.get('state') == OUTCOME_NOT_NEEDED:
+        return {**outcome, 'state': OUTCOME_NOT_NEEDED, 'reason': REASON_NOTHING_TO_MERGE}
+    if file_output.get('state') == OUTCOME_DELIVERED:
+        return {**outcome, 'state': OUTCOME_DELIVERED, **({'card': deepcopy(card)} if card else {})}
+    return {**outcome, 'state': OUTCOME_NOT_DELIVERED, 'reason': str(file_output.get('reason') or REASON_TASK_FAILED)}
 
 
 def _flow_task_ids(flow):
@@ -287,12 +394,14 @@ def _unproduced_source(task, catalogue, node_tasks, by_task, seen=frozenset()):
 
 
 def workflow_deliverable_outcomes(workflow, task_results=None):
-    """One outcome per file task: delivered with its card, or not delivered with a closed reason.
+    """One outcome per file-producing task: delivered with its card, or not delivered with a closed reason.
 
-    ``task_results`` are the run's task results (``task``, ``status``, ``result``); a file task
-    with none did not run. A file whose content task failed, or whose content was not accepted, is
+    ``task_results`` are the run's task results (``task``, ``status``, ``result``); a task with none
+    did not run. A file whose content task failed, or whose content was not accepted, is
     ``source_not_produced`` with that task's closed ``cause`` and its ``source_task_id`` (from
-    1.0.211). Returns ``[]`` for a workflow without file tasks.
+    1.0.211). File tasks come first, in catalogue order, then Merge tasks and any other task whose
+    result carries a ``file_output`` (a runtime choice that resolved to Merge; from 1.0.213).
+    Returns ``[]`` for a workflow that makes no files.
     """
     by_task = {}
     for item in task_results or ():
@@ -302,7 +411,9 @@ def workflow_deliverable_outcomes(workflow, task_results=None):
     catalogue = {task['id']: task for task in workflow.get('tasks') or () if isinstance(task, dict) and task.get('id')}
     node_tasks = _flow_task_ids(workflow.get('flow'))
     outcomes = []
+    file_task_ids = set()
     for task in workflow_file_tasks(workflow):
+        file_task_ids.add(task.get('id'))
         item = by_task.get(task.get('id'))
         if item is None or item.get('status') != 'succeeded':
             # A file whose content was never produced names the task that did not produce it.
@@ -326,12 +437,24 @@ def workflow_deliverable_outcomes(workflow, task_results=None):
             outcomes.append(_outcome(
                 task, OUTCOME_NOT_DELIVERED, reason=str(delivered.get('reason') or REASON_TASK_FAILED),
             ))
+    for task in workflow.get('tasks') or ():
+        if not isinstance(task, dict) or task.get('id') in file_task_ids:
+            continue
+        item = by_task.get(task.get('id'))
+        result = (item or {}).get('result') if isinstance((item or {}).get('result'), dict) else {}
+        if is_workflow_merge_task(task) or isinstance(result.get('file_output'), dict):
+            outcomes.append(workflow_merge_outcome(task, item))
     return outcomes
 
 
 def workflow_undelivered_outcomes(workflow):
-    """Every file task of a run that ended before its files were made, as not delivered."""
-    return workflow_deliverable_outcomes(workflow, [])
+    """Every file task of a run that ended before its files were made, as not delivered.
+
+    Merge tasks are left out: a run record without outcomes is a failed or cancelled run, or one
+    saved before 1.0.213, and what its merge did is not known here, so nothing is claimed about it.
+    """
+    file_task_ids = {task.get('id') for task in workflow_file_tasks(workflow)}
+    return [outcome for outcome in workflow_deliverable_outcomes(workflow, []) if outcome['task_id'] in file_task_ids]
 
 
 def workflow_delivery_notes(outcomes):
@@ -343,7 +466,8 @@ def workflow_delivery_notes(outcomes):
     deliverables, steps, statuses, made, reasons = {}, [], {}, [], {}
     for index, outcome in enumerate(outcomes or ()):
         deliverable = outcome.get('deliverable') if isinstance(outcome, dict) else None
-        if not isinstance(deliverable, dict) or not deliverable.get('id'):
+        if not isinstance(deliverable, dict) or not deliverable.get('id') or outcome.get('state') == OUTCOME_NOT_NEEDED:
+            # A merge with nothing to merge owed no file, so nothing is missing.
             continue
         deliverables.setdefault(deliverable['id'], {
             'id': deliverable['id'], 'kind': KIND_FILE, 'requested': REQUESTED_EXPLICIT,

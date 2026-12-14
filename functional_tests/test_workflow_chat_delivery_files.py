@@ -2,14 +2,17 @@
 # test_workflow_chat_delivery_files.py
 """
 Functional test for the files a chat-started workflow run delivers back to its chat.
-Version: 1.0.211
+Version: 1.0.213
 Implemented in: 1.0.210
+Merged files added in: 1.0.213
 
 This test ensures that the message a run posts back into the chat that asked carries the public
 cards of the files the run made (each naming the run's own conversation, where the file is) and
 chat's "Not delivered" line for each file it could not make; that a failed or cancelled run reports
 every file task as not delivered; that a run without file tasks posts exactly what it did before;
-and that with results in chat off only the status note is posted, with no cards.
+and that with results in chat off only the status note is posted, with no cards. From 1.0.213 a
+Merge task's file reaches the chat the same way: its card when it was made, nothing when there was
+nothing to merge, and nothing about it in the message of a run saved without outcomes.
 
 The worker and the delivery contract are real; storage, models and notices are the in-memory
 fakes in ``test_support/workflow_chat_delivery_fakes.py``.
@@ -92,6 +95,43 @@ def test_a_run_without_file_tasks_posts_what_it_always_did():
     message = world.delivery_messages()[0]
     assert message["content"] == f"{LABEL}\n\n{COMPOSED_REPLY}\n\n{DISCLOSURE}"
     assert "generated_analysis_artifacts" not in message["metadata"]
+
+
+MERGE_TASK = {"id": "merge-sales", "name": "Merge", "document_action": {
+    "type": "merge", "merge_kind": "pdf", "output_format": "pdf", "output_file_name": "Board pack"}}
+MERGE_CARD = {
+    "conversation_id": "run-conversation", "artifact_message_id": "file-9", "file_name": "Board pack.pdf",
+    "output_format": "pdf", "source_kind": "workflow_saved_output", "capability": "file_merge",
+}
+
+
+def test_a_merged_file_reaches_the_chat_that_asked():
+    world = make_world(run=make_run(deliverable_outcomes=[
+        {"task_id": "merge-sales", "deliverable": {"id": "merge-merge-sales", "description": "Board pack.pdf"},
+         "output_format": "pdf", "state": "delivered", "card": MERGE_CARD},
+    ]))
+    world.workflows.put(make_workflow(tasks=[MERGE_TASK]))
+
+    assert deliver(world) == worker.OUTCOME_DELIVERED
+    message = world.delivery_messages()[0]
+    assert message["content"] == f"{LABEL}\n\n{COMPOSED_REPLY}\n\n{DISCLOSURE}"
+    assert message["metadata"]["generated_analysis_artifacts"] == [MERGE_CARD]
+
+
+def test_nothing_to_merge_and_a_run_saved_without_outcomes_post_what_they_did_before():
+    for run in (
+        make_run(deliverable_outcomes=[
+            {"task_id": "merge-sales", "deliverable": {"id": "merge-merge-sales", "description": "Board pack.pdf"},
+             "output_format": "pdf", "state": "not_needed", "reason": "nothing_to_merge"},
+        ]),
+        make_run(),
+    ):
+        world = make_world(run=run)
+        world.workflows.put(make_workflow(tasks=[MERGE_TASK]))
+        assert deliver(world) == worker.OUTCOME_DELIVERED
+        message = world.delivery_messages()[0]
+        assert message["content"] == f"{LABEL}\n\n{COMPOSED_REPLY}\n\n{DISCLOSURE}"
+        assert "generated_analysis_artifacts" not in message["metadata"]
 
 
 def test_results_off_posts_only_the_status_note():

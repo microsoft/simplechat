@@ -94,6 +94,11 @@ notification opens the chat. If the chat was deleted or shared before delivery,
 you get a workflow notification that opens the run instead. A posted result has
 **Follow up**, to ask about it in the same chat, and **Open run**. A note that the
 run failed offers **Retry workflow run** while the run can still be resumed.
+Since **1.0.213**, a posted result also carries a card for the file each of the
+run's **Merge files** tasks made, and a "Not delivered" line when a merge task
+failed and the run went on. The file stays in the run's own conversation, and
+you can download it while you can still use the workflow and its run. A merge
+that found nothing to merge adds no card and no line.
 Without that setting, results arrive where the workflow already sends them, such
 as its conversation or alerts. See
 [Results posted to the chat]({{ '/reference/chat-controls/' | relative_url }}#results-posted-to-the-chat).

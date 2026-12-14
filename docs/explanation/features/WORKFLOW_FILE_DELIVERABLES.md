@@ -1,8 +1,11 @@
 # Workflow file deliverables
 
-**Version: 1.0.212** (tracked in `application/single_app/config.py`)
+**Version: 1.0.213** (tracked in `application/single_app/config.py`)
 
 **Implemented in version: 1.0.210**
+
+**Merge tasks on the same publisher: 1.0.213** (see
+[Workflow merge file publication fix](../fixes/WORKFLOW_MERGE_FILE_PUBLICATION_FIX.md))
 
 Dependencies:
 [Chat orchestration workflow hand-off](CHAT_ORCHESTRATION_WORKFLOW_HANDOFF.md),
@@ -30,6 +33,10 @@ it could not make.
 File tasks are a general workflow feature: any version 3 durable workflow can
 have one. The hand-off builder is the first place that writes them.
 
+From 1.0.213 a workflow run has one way to publish a file. A Merge task's file
+goes through the same publisher as a file task's, is bound to its run, ends
+with the same typed outcome and reaches the chat that asked as a card.
+
 ## Technical specifications
 
 ### Architecture
@@ -48,15 +55,18 @@ flowchart TD
     F3 --> K{prepared_for: the profile's own schema and checks}
     K -- refused --> X[Differences back to the task's model, bounded corrections]
     X --> F3
-    F1 --> M[materialize_workflow_file_output: render, upload, bind]
+    F1 --> M[materialize_workflow_file_output: render, journal, bind v2]
     F2 --> M
     F3 --> M
+    G[Merge task, any definition version: merged workspace files] --> MM[materialize_workflow_merged_file: bind v3]
+    M --> U[_upload_bound: the one upload of a workflow file]
+    MM --> U
     F2 -. content task fails or is not accepted .-> S[File task skipped: source_not_produced]
     F3 -. content task fails or is not accepted .-> S
-    M --> O[deliverable_outcomes on the run record]
+    U --> O[deliverable_outcomes on the run record]
     S --> O
     O --> E{Any file not delivered?}
-    E -- no --> E1[Run Completed]
+    E -- no, or not needed --> E1[Run Completed]
     E -- yes --> E2[Run Partly completed: report and the files made]
     E1 --> Q[Delivery message: file cards and Not delivered lines with a reason]
     E2 --> Q
@@ -120,6 +130,42 @@ binding (the JSON publication) keeps its key, file name and checks.
 The file name comes from the title or the deliverable's description, through
 `secure_filename`, at most 80 characters, plus the format's extension.
 
+### Merge tasks (from 1.0.213)
+
+A task whose document action is `merge` makes a file from workspace documents,
+not from a node output, and is saved in version 1, 2 and 3 definitions. Its
+bytes are made as before (the registry renderer for rows, the document merge
+engine for PDF, Word, PowerPoint and workbooks). They are then published by
+`materialize_workflow_merged_file`, through the same upload call as a file
+task (`_upload_bound`), with a **version 3** `workflow_saved_output` binding:
+
+```json
+{
+  "version": 3, "kind": "workflow_saved_output",
+  "scope": {"type": "personal", "id": "<owner>"},
+  "producer": {"workflow_id": "<workflow>", "run_id": "<run>", "task_id": "<task>"},
+  "source": {"kind": "workspace_merge", "merge_kind": "pdf",
+             "documents_sha256": "<digest of the ordered document ids and versions>", "document_count": 7},
+  "output_format": "pdf", "file_name": "Board pack.pdf",
+  "content_sha256": "<digest>", "size_bytes": 123456, "blob_container": "<container>",
+  "export_key": "<digest of every other field>"
+}
+```
+
+A merge knows its bytes before it uploads, so the binding carries the file's
+digest and size itself, in place of the journal descriptor a version 2 binding
+points to. No journal row is written or read, so the same check works for every
+definition version, durable or not. Every download and history read checks the
+reader's current access to the workflow's scope, that the run still exists and
+its conversation is the file's, that the key and the address recompute, and that
+the stored file's digest, size, name and key match. The documents merged are not
+read again, as for every generated file. Files made by Merge before 1.0.213 have
+no binding and keep the conversation check they had.
+
+The merge result carries the same `file_output` a file task has, and a refusal
+carries a closed code on the failed task (`error_code`), for example
+`selected_file_unavailable`, `wrong_file_type` or the merge engine's own code.
+
 ### Outcomes
 
 Each file task ends with one typed outcome, saved on the run record as
@@ -133,6 +179,16 @@ Each file task ends with one typed outcome, saved on the run record as
 | `not_delivered` | `source_not_produced` | The task that writes the file's content failed, or its output was not accepted (from 1.0.211). The file task was skipped without starting. |
 | `not_delivered` | `task_failed` | The file task failed. |
 | `not_delivered` | `not_run` | The run ended before the file task ran. |
+| `not_needed` | `nothing_to_merge` | A Merge task found no files to merge (from 1.0.213). No file was due: no line, and the run is not partial. |
+
+Merge tasks (from 1.0.213) have outcomes in the same list. Their deliverable is
+derived, never stored: id `merge-<task id>` (`merge` for a workflow without
+tasks) and the merged file's name as the description. A Merge task that failed
+is `not_delivered` with `task_failed` and its closed code as `cause`. A task
+whose runtime choice resolved to Merge is reported the same way. A Merge task
+checkpointed before 1.0.213 has no `file_output`; its outcome is read from the
+`merge_summary.status` it saved, and its file, which has no run binding, is not
+posted to another chat.
 
 From 1.0.211 a `not_delivered` outcome can also carry:
 
@@ -217,7 +273,8 @@ adds to the message it posts:
   own `render_file` lines are unchanged. The cause code is not put in the
   sentence; it is on the outcome and the run page.
 
-A failed or cancelled run reports every file task as not delivered. With
+A failed or cancelled run reports every file task as not delivered; it says
+nothing about a Merge task, whose file may have been made before the failure. With
 **Use workflow results in chat** off, only the status note is posted, with no
 cards. A run without file tasks posts exactly what it did before.
 
@@ -299,6 +356,7 @@ would pass it are refused as `handoff_output_limit`. A hand-off takes at most
 | `functions_orchestration_deliverables.py`, `functions_orchestration_planner.py`, `functions_orchestration_workflow_handoffs.py` | Plan rules, planner text, the hand-off note and card summary |
 | `functions_workflow_chat_delivery_worker.py`, `functions_generated_artifact_sources.py`, `functions_simplechat_operations.py` | Cards and notes in the delivery message, history reads, upload checks |
 | `functions_workflow_inspection.py` | A file task's row in workflow inspection |
+| `functions_workflow_merge.py`, `functions_workflow_bindings.py` | From 1.0.213: Merge publishes through `materialize_workflow_merged_file`, `file_output` on its result, closed refusal codes |
 | `v2_ui/src/lib/workflowHandoffs.ts`, `v2_ui/src/components/chat/WorkflowHandoffCard.tsx` | **This run will deliver** on the hand-off card |
 
 ## Usage
@@ -321,6 +379,8 @@ would pass it are refused as `handoff_output_limit`. A hand-off takes at most
 | `test_orchestration_workflow_handoff_file_deliverables.py` | Chat plan rules and the hand-off note |
 | `test_workflow_chat_delivery_files.py` | Cards and notes in the delivery message, failed runs, results off |
 | `test_workflow_saved_output_artifacts.py` | The JSON publication is unchanged |
+| `test_workflow_merge_bound_publication.py` | From 1.0.213: a merged file through the real upload, one binding for every definition version, replay, refusals and the history card |
+| `test_workflow_merge_upgrade_checkpoint.py` | From 1.0.213: a Merge checkpoint written by 1.0.210 keeps its digest, replays and delivers what it did before |
 | `test_workflow_handoff_format_parity.py` | Every registry format and profile a chat turn can make is made by a hand-off (document profiles aside), including a format added to the registry later |
 | `test_workflow_output_contract_prepared_for.py` | `prepared_for` contracts, the profile schema in the task's instruction, closed codes with differences, the answer check's content fields, the correction loop |
 | `test_workflow_deck_materialization.py` | A real deck rendered by a file task, opened with python-pptx; the compiler's `prepared_for` rule |
@@ -330,16 +390,10 @@ render matches the digest saved for it.
 
 ### Known limitations
 
-Of the three follow-ups named in 1.0.210, PowerPoint from a hand-off came in
-1.0.212 (above). One remains:
-
-- **The Merge action is unchanged.** Merge still publishes its files through
-  its own path, not through the bound file-task publish half: the version 2
-  binding authorizes by a node output receipt, and a Merge file is made from
-  workspace documents, so it needs a document-source binding of its own.
-
-The third, a failed file task stopping the run, is fixed in 1.0.211 (above).
-What that change leaves:
+The three follow-ups named in 1.0.210 are done: a failed file task no longer
+stops the run (1.0.211), a hand-off makes PowerPoint decks (1.0.212), and the
+Merge action publishes through the same path as file tasks (1.0.213,
+[Merge tasks](#merge-tasks-from-10213)). What those changes leave:
 
 - **No retry of only the missing file.** A partly completed run has ended and
   its message is posted; it cannot be resumed to make one file. Ask for the
@@ -351,6 +405,8 @@ What that change leaves:
   `retry_count` to 0; a separate follow-up covers a retry allowance.
 - A file task inside a loop keeps the run's own per-item rules; only file
   tasks outside every loop are on the file branch.
+- **A hand-off cannot ask for one merged file.** Merge tasks publish through
+  the same path from 1.0.213, but the hand-off builder does not write them.
 
 Also:
 

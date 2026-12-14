@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.213)**
+
+#### Bug Fixes
+
+*   **A Workflow's Merged File Is Published Like Every Other Workflow File**
+    *   A **Merge files** task uploaded its file through its own path, with no link to its run, and the run said nothing about the file. A chat that started the workflow got the report and no card for the merged file.
+    *   Merge now publishes through the one workflow file publisher that file tasks use. The file is bound to its run with a version 3 binding, so every download and history read checks that the reader can still use the workflow, that the run exists and that the stored file is the one that was made. It works for version 1, 2 and 3 workflows; the merged bytes are unchanged.
+    *   The merge result carries a typed `file_output` (`delivered`, or `not_needed` when nothing matched), and the run lists the merged file in `deliverable_outcomes`. The chat that asked gets the file's card, or a "Not delivered" line when the merge failed and the run went on. A run with nothing to merge adds no line and is not partial.
+    *   Each merge refusal carries a closed code on the failed task (for example `selected_file_unavailable`, `wrong_file_type` or the merge engine's own code).
+    *   Runs saved before the upgrade replay unchanged, and files merged before keep the access check they had.
+    *   (Ref: `functions_workflow_artifacts.py`, `functions_workflow_merge.py`, `functions_workflow_deliverables.py`, `functions_workflow_runner.py`, `functions_workflow_bindings.py`, `functions_artifact_publication.py`, `WORKFLOW_MERGE_FILE_PUBLICATION_FIX.md`)
+
 ### **(v1.0.212)**
 
 #### New Features
