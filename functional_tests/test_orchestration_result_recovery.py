@@ -1,7 +1,7 @@
 # test_orchestration_result_recovery.py
 """
 Native resumed guards and exact committed-result recovery for orchestration.
-Version: 0.261.232
+Version: 1.0.229
 Implemented in: 0.261.125
 Container-only committed-result recovery covered in: 0.261.232
 
@@ -243,10 +243,13 @@ def test_unused_extensions_preserve_published_v1_bytes_and_optional_fingerprints
         "owner", "conversation-1", "run-1", "analyze", reference.manifest_sha256,
     )
     # Captured from the complete published facade in commit 18fc08ac, not a
-    # reimplementation of its serializer or a value tied to the app version.
-    assert reference.manifest_sha256 == "a1a6021aa32908a7c4657ebeb8c4a005a379cddbc809dd990710f110c8948fd6"
-    assert canonical_digest(default.to_dict()) == "42bbe2b028fa4f3298f980b18398532fb3b535551ae60ce23821a8118221d9ce"
-    assert len(canonical_bytes(default.to_dict())) == 1281
+    # reimplementation of its serializer or a value tied to the app version. Recaptured in
+    # 1.0.229: a records output now keeps how many records hold a value in each column, in its
+    # manifest and its reference. The unused extensions below still add nothing, and a manifest
+    # saved before 1.0.229 reads as it did (test_orchestration_run24_column_value_counts.py).
+    assert reference.manifest_sha256 == "1b964e72bf08128e5bd01524a6d95b88399a759e52dfd88c3f82884ffe1bde7d"
+    assert canonical_digest(default.to_dict()) == "002412f58adb8b1d1be7df1c36b5b5f67532f8a0c4ad5cff1a1ab06e24481ab8"
+    assert len(canonical_bytes(default.to_dict())) == 1313
     assert explicit == default and manifest["version"] == TASK_RESULT_VERSION
     assert "input_fingerprint" not in manifest and "version" not in manifest["lineage"]
     missing = default_fixture.service.recover_task_result(
