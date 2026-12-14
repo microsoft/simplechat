@@ -271,6 +271,7 @@ from functions_workflow_bindings import (
 )
 from functions_workflow_validation import (
     validate_workflow_task_output,
+    workflow_check_contract,
     workflow_output_contract_instruction,
     workflow_run_outcome,
 )
@@ -7625,10 +7626,19 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
             ])
         return _extract_message_text(completion.choices[0].message.content)
 
+    def deficiencies(validation):
+        # Content written for a file is told what its file refuses, as a chat step's is: the
+        # closed code with the renderer's differences (from 1.0.212). Other codes stay codes.
+        prepared = validation.get('prepared_content')
+        return [
+            {'code': code, 'issues': prepared['issues']} if prepared and code == prepared['code'] else code
+            for code in validation['reason_codes']
+        ]
+
     def validate(candidate_text):
         if immutable:
             validation = validate_workflow_task_output(envelope, task.get('output_contract'))
-            return validation['reason_codes'] if not validation['eligible'] else []
+            return deficiencies(validation) if not validation['eligible'] else []
         trial = dict(result, reply=candidate_text)
         try:
             trial['authoritative_result'] = {
@@ -7641,12 +7651,13 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
         except ValueError:
             return ['output_value_invalid']
         validation = validate_workflow_task_output(trial_envelope, task.get('output_contract'))
-        return validation['reason_codes'] if not validation['eligible'] else []
+        return deficiencies(validation) if not validation['eligible'] else []
 
     # The task's instruction is the request the check lists its items from: a workflow's tasks
     # are written by the person who saved it, as a chat request is the person's own words.
     instruction = {'approved_request': task.get('instructions') or workflow.get('task_prompt') or ''}
-    contract = task.get('output_contract') or {}
+    # Content written for a file is checked and corrected against its file's schema (from 1.0.212).
+    contract = workflow_check_contract(task.get('output_contract'))
 
     def answer_again(current, findings):
         # The task's model writes its answer again from the task's inputs and the check's

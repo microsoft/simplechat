@@ -673,8 +673,8 @@ a "loop" and exactly two "tasks":
   "columns" as a render_file step takes them. The run makes the file after the report. A file whose
   profile reads records is made from the reviews themselves, one row per record the first task
   returns, so it takes no "instructions": say in the first task what each record holds. Any other
-  file is written by its own task from the reviews, so its "instructions" say what to write, and
-  must stand alone like a task's.
+  file is written by its own task, from the reviews or, for a structured value such as a slide deck,
+  from the report held to its profile's schema; its "instructions" say what to write and stand alone.
 Refer to documents, workspaces and agents only by their workflow_planning.handoff.catalog handles,
 and never write a record id, model or endpoint into a blueprint.
 

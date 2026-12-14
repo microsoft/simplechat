@@ -2,7 +2,7 @@
 # test_workflow_handoff_file_outputs.py
 """
 Functional test for the files a workflow hand-off makes.
-Version: 1.0.210
+Version: 1.0.212
 Implemented in: 1.0.210
 
 This test ensures that a hand-off blueprint's ``outputs`` build a file task per file, after the
@@ -91,7 +91,11 @@ def test_outputs_build_file_tasks_after_the_report(harness):
     }
     facts_content = tasks[by_node["output-3-content"]["task_id"]]
     assert facts_content["inputs"][0]["source"]["node_id"] == "report-node"
-    assert facts_content["output_contract"]["kind"] == "json"
+    # Written for its file (from 1.0.212): the profile's own schema and checks, not an authored one.
+    assert facts_content["output_contract"] == {
+        "kind": "json", "require_complete_coverage": False, "allow_partial": False,
+        "prepared_for": {"output_format": "json", "profile": "structured_value_v1"},
+    }
     # The workflow's own output is still the report.
     assert workflow["flow"]["outputs"][0]["source"]["node_id"] == "report-node"
 
@@ -104,11 +108,6 @@ def test_a_hand_off_without_outputs_is_unchanged(harness):
 
 
 @pytest.mark.parametrize(("output", "code", "words"), [
-    (
-        {"deliverable": "deck", "output_format": "pptx", "profile": "prepared_slide_deck_v1",
-         "instructions": "Make slides."},
-        "handoff_output_profile_unsupported", "cannot make a pptx file yet",
-    ),
     (
         {"deliverable": "memo", "output_format": "docx", "profile": "prepared_report_v1"},
         "handoff_output_instructions", "Give it instructions",
@@ -126,6 +125,22 @@ def test_a_hand_off_without_outputs_is_unchanged(harness):
     (
         {"deliverable": "sheet", "output_format": "xlsx", "profile": "assembled_document_v1"},
         "handoff_output_profile_unsupported", "tabular_workbook_v1",
+    ),
+    # A deck is written by its own task (from 1.0.212), so it needs instructions, and its
+    # profile carries its own title, so it takes no options.
+    (
+        {"deliverable": "deck", "output_format": "pptx", "profile": "prepared_slide_deck_v1"},
+        "handoff_output_instructions", "Give it instructions",
+    ),
+    (
+        {"deliverable": "deck", "output_format": "pptx", "profile": "prepared_slide_deck_v1",
+         "title": "Findings", "instructions": "Make a deck of the findings."},
+        "handoff_output_invalid", "takes no options",
+    ),
+    (
+        {"deliverable": "deck", "output_format": "pptx", "profile": "document_transform_v1",
+         "instructions": "Update the deck."},
+        "handoff_output_profile_unsupported", "prepared_slide_deck_v1",
     ),
 ])
 def test_outputs_a_hand_off_cannot_make_are_refused_with_what_it_accepts(harness, output, code, words):

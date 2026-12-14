@@ -160,7 +160,8 @@ the chat turn ends and can resume after an interruption.
 
 Since **1.0.210**, a hand-off also makes the files you ask for, such as "a renewals
 tracker as a spreadsheet and a memo as a Word document". It can make CSV, Excel,
-Word, PDF, Markdown, text, JSON, YAML and XML files, but not PowerPoint decks yet.
+Word, PDF, Markdown, text, JSON, YAML and XML files, and since **1.0.212**
+PowerPoint decks (without generated images).
 A spreadsheet or CSV gets one row per document reviewed, so say what each row
 should hold.
 
