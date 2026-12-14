@@ -31,6 +31,55 @@ CLARIFICATION_REASONS = frozenset({
 })
 
 
+# A planner question states its reason, and one reason is asked once a turn (from 1.0.224).
+QUESTION_REASON_REQUIRED = "question_reason_required"
+QUESTION_REASON_ALREADY_ANSWERED = "question_reason_already_answered"
+
+
+def answered_reason_refusal(clarification_context, answered_questions):
+    """``(rule, feedback)`` when a planner question may not be asked in this turn, else None.
+
+    Every question states ``clarification_context.reason``, one of ``CLARIFICATION_REASONS``. A
+    question whose reason an answer of this turn already has is refused: the person has answered
+    that point, accepted or declined, and the answer is the feedback. The reason, not the field
+    name, is the point: a planner names its fields freely, and run 24's second TRE-14 question
+    named its field differently from the first. Answers saved before 1.0.224 have no reason and
+    match nothing.
+    """
+    reason = clarification_context.get("reason") if isinstance(clarification_context, dict) else None
+    if reason not in CLARIFICATION_REASONS:
+        return QUESTION_REASON_REQUIRED, {"reason": None, "allowed_values": sorted(CLARIFICATION_REASONS)}
+    answered = [
+        {
+            "elicitation_id": answer.get("elicitation_id"),
+            "action": answer.get("action", "accept"),
+            **({"answer": deepcopy(answer.get("answer"))} if answer.get("action", "accept") == "accept" else {}),
+        }
+        for answer in answered_questions or ()
+        if isinstance(answer, dict) and answer.get("clarification_reason") == reason
+    ]
+    if answered:
+        return QUESTION_REASON_ALREADY_ANSWERED, {"reason": reason, "answered": answered}
+    return None
+
+
+def answered_reason_guidance(rule, feedback):
+    """What the planner is told about a refused question: the rule, then its typed feedback."""
+    if rule == QUESTION_REASON_REQUIRED:
+        text = (
+            "Validation reason: question_reason_required. Every elicitation gives "
+            "clarification_context.reason, one of the allowed values listed below."
+        )
+    else:
+        text = (
+            "Validation reason: question_reason_already_answered. The person already answered a "
+            "question of this clarification_context.reason in this turn; each answer is listed "
+            "below, the answer content as the person gave it. Plan with it: a question of this "
+            "reason is not asked again in this turn."
+        )
+    return text + "\nWhat was refused, by name: " + json.dumps(feedback, ensure_ascii=False, sort_keys=True, default=str)
+
+
 class SourceContextError(ValueError):
     """A selected source cannot safely be prepared for planning."""
 

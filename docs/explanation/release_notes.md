@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.224)**
+
+#### Bug Fixes
+
+*   **Questions the Page Can Answer, Asked Once per Point**
+    *   A follow-up question is shown only in a shape the chat page can fill. One table lists every admitted field shape with the page control that draws it and how many values that control collects. A list that needs more answers than its control can give, or whose bounds contradict, is refused before it is shown, and the planner is told why with counts. Run 24 showed a form that needed three written items when the page could collect two, so the form could only be declined.
+    *   On the V2 page, a list with suggestions now takes your own answers one per line. A list states how many answers it takes, for example "Give 3 answers."
+    *   Every planner question states its typed reason. A second question of a reason already answered in the same turn is refused, and the planner is shown the answer, so it plans with that answer instead of asking again. Each refusal is logged with its reason code. Two questions of one reason can no longer be asked in one turn.
+    *   Each earlier result offered to the planner says which shown answers read it, in the order they read it. "The first five" of such an answer can then be read from that result without a question.
+    *   (Ref: `elicitation_shapes.py`, `functions_orchestration_schema.py`, `functions_orchestration_source_context.py`, `functions_orchestration_services.py`, `elicitationAnswers.ts`, `ElicitationCard.tsx`, `ORCHESTRATION_ANSWERABLE_QUESTIONS_FIX.md`)
+
 ### **(v1.0.222)**
 
 #### Bug Fixes

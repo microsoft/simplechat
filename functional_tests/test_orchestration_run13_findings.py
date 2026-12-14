@@ -2,7 +2,7 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.208
+Version: 1.0.224
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
 instance refusal retired in 1.0.48
 
@@ -437,7 +437,8 @@ def test_a_revised_plan_is_told_what_its_earlier_results_are(runtime):
     ]}}]
     described = []
 
-    def detail(run, given, documents):
+    # From 1.0.224 the describer is also given the answers that read each result.
+    def detail(run, given, documents, shown_in=None):
         described.append((run["id"], documents))
         return {"produced_by": "document_search", "native_section": "comments", "output_name": "prepared",
                 "item_count": 3}
