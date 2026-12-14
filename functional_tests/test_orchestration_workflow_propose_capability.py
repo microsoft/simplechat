@@ -2,7 +2,7 @@
 # test_orchestration_workflow_propose_capability.py
 """
 Functional test for the workflow_propose orchestration capability.
-Version: 1.0.179
+Version: 1.0.224
 Implemented in: 0.261.207
 Shared schedule policy and clarification coverage implemented in: 0.261.317
 Merge tasks added in: 0.261.241

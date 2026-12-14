@@ -2,7 +2,7 @@
 # test_orchestration_merge_layout_question.py
 """
 Functional test for the question chat asks before merging spreadsheets into one Excel file.
-Version: 0.261.246
+Version: 1.0.224
 Implemented in: 0.261.246
 Refs: microsoft/simplechat#1619
 

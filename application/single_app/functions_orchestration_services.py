@@ -281,7 +281,7 @@ def _result_detail(run, reference, documents, shown_in=None):
         detail["shown_to_the_user_as_an_answer"] = True
     # The answers that read it, in its stored order (from 1.0.224): what "the first five" of such
     # an answer points at.
-    readers = (shown_in or {}).get(canonical_digest(reference.to_dict()))
+    readers = shown_in.get(canonical_digest(reference.to_dict())) if shown_in else None
     if readers:
         detail["read_by_shown_answers"] = list(readers)
     # Which native part of a document a reader read: a plan rule asks it of an input.
