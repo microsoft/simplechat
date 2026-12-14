@@ -30,7 +30,10 @@ from content_screening.contracts import ScreeningError
 from functions_analysis_access import analysis_source_snapshot
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_execution_policy import orchestration_file_policy
-from functions_orchestration_failures import observation_subject, request_names_observation
+from functions_orchestration_failures import (
+    AUTHOR_STATEMENT_STANDS, ENGINE_FAULT, engine_fault_observation, observation_subject,
+    request_names_observation,
+)
 from functions_orchestration_result_contracts import (
     Completeness,
     Coverage,
@@ -69,6 +72,8 @@ _MESSAGES = {
     "native_guard_unavailable": "The owning attempt cannot authorize native result retention.",
     "native_result_invalid": "The native computation did not provide all complete declared outputs.",
     "native_execution_failed": "Native computation did not complete successfully.",
+    # From 1.0.221: the engine stopped, and its record says with which code and in which stage.
+    "native_engine_fault": "The engine that runs this step stopped before it produced a result.",
     "native_query_name_unknown": (
         "The step's row expression names something that is not a column of the table it reads."
     ),
@@ -138,7 +143,7 @@ NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN = frozenset({
 })
 NATIVE_CODES_MAY_PASS = frozenset({
     "native_binding_required", "native_runtime_invalid", "native_model_unavailable",
-    "native_wait_invalid", "native_result_invalid", "native_execution_failed",
+    "native_wait_invalid", "native_result_invalid", "native_execution_failed", "native_engine_fault",
     "native_storage_unavailable", "native_retention_failed",
 })
 # Decided elsewhere: by the calculation's own rule, by the recovery's refusal of a changed
@@ -147,6 +152,9 @@ NATIVE_CODES_DECIDED_ELSEWHERE = frozenset({
     "native_relational_ambiguous", "native_relational_invalid", "native_access_unavailable",
     "native_guard_unavailable", "native_cancelled",
 })
+# Engine codes of a stop that the same request meets again (from 1.0.221): a value of the
+# source the retained result cannot hold is read again from the same rows.
+ENGINE_CODES_SAME_REQUEST_FAILS_AGAIN = frozenset({"output_value_not_json"})
 # Service codes meaning the approved source no longer matches what would be read.
 _SOURCE_CHANGED_CODES = frozenset({"native_compute_source_identity_mismatch"})
 
@@ -174,6 +182,22 @@ class NativeOrchestrationBridgeError(ValueError):
         # Content-free location tokens; they are re-sanitized wherever they are logged or described.
         self.detail = dict(detail or {})
         super().__init__(_MESSAGES[code])
+
+
+class EngineFaultError(NativeOrchestrationBridgeError):
+    """The engine returned a failed status, with what its record says about it (from 1.0.221).
+
+    ``engine_code`` and ``engine_stage`` are the engine's closed values, None where it stated
+    none; ``column`` is the output column the engine named. They are kept off ``detail`` so no
+    log reads the column, which is the source's own text.
+    """
+
+    def __init__(self, native):
+        super().__init__("native_engine_fault")
+        native = native if isinstance(native, dict) else {}
+        self.engine_code = native.get("failure_code") if isinstance(native.get("failure_code"), str) else None
+        self.engine_stage = native.get("failure_stage") if isinstance(native.get("failure_stage"), str) else None
+        self.column = native.get("failure_column") if isinstance(native.get("failure_column"), str) else None
 
 
 class FilterOutsideDataRangeError(NativeOrchestrationBridgeError):
@@ -709,7 +733,9 @@ def _failure(step, exc, stage, context=None):
     elif isinstance(exc, ResultContractError) and "guard" in exc.code:
         code = "native_guard_unavailable"
     else:
-        code = "native_retention_failed" if stage == "retention" else "native_execution_failed"
+        # An exception nothing names is the engine's or the bridge's own fault (from 1.0.221):
+        # never ``result_invalid``, whose sentence is about a result the bridge refused.
+        code = "native_retention_failed" if stage == "retention" else "native_engine_fault"
     failure_code = (
         "user_cancelled" if code == "native_cancelled"
         else "context_unavailable" if code == "native_access_unavailable"
@@ -720,6 +746,7 @@ def _failure(step, exc, stage, context=None):
         else "calculation_bound_passed" if code == "native_calculation_bound"
         else STORAGE_FAILURE_CODE if code == "native_storage_unavailable"
         else "source_request_mismatch" if code == "native_source_request_mismatch"
+        else ENGINE_FAULT if code == "native_engine_fault"
         else "result_invalid"
     )
     step_id = step.get("step_id") if isinstance(step, dict) else None
@@ -753,6 +780,23 @@ def _failure(step, exc, stage, context=None):
     # The engine's or the bridge's own closed code: with the capability it says what failed,
     # whatever the step was called (from 1.0.189).
     result["failure"]["execution_code"] = service_code if service_code and _CLOSED_CODE.fullmatch(service_code) else code
+    if code == "native_engine_fault":
+        # What the engine said, the operation the step asked and the table it read (from
+        # 1.0.221): the step's observation, which the planner's revision is shown, and the
+        # subject of its signature. A stop that stated no code is that, by its own code.
+        engine_code = getattr(exc, "engine_code", None) if isinstance(exc, EngineFaultError) else service_code
+        arguments = (step.get("arguments") if isinstance(step, dict) else None) or {}
+        engine_stage = getattr(exc, "engine_stage", None)
+        observation = engine_fault_observation(
+            engine_code=engine_code,
+            stage=engine_stage if isinstance(exc, EngineFaultError) else engine_stage or stage,
+            operation=arguments.get("native_operation"), document_ids=arguments.get("document_ids") or (),
+            column=getattr(exc, "column", None),
+        )
+        result["failure"]["execution_code"] = observation["engine_code"]
+        if observation["engine_code"] in ENGINE_CODES_SAME_REQUEST_FAILS_AGAIN:
+            result["failure"]["repeats_on_retry"] = True
+        result = _with_engine_fault_observation(result, observation, step, context)
     if _same_request_fails_again(code, service_code):
         # The kind is set where the failure is made (from 1.0.189): the same plan fails the
         # same way, so the next attempt is the planner's revision of it. Before, only an
@@ -803,7 +847,43 @@ def _failure(step, exc, stage, context=None):
             result["failure"]["calculation_revisable"] = True
         result["summary"] = build_failure(calculation_cause)["message"]
         result["error"] = result["summary"]
+    if service_code == PROGRAM_NOT_EXPRESSIBLE and (getattr(exc, "detail", None) or {}).get("check") == "author_statement":
+        # The author's statement stood: it is what the step observed, and the planner's revision
+        # is given it as the step's observation (from 1.0.222). No subject is set: two attempts
+        # that end on a statement are not the same failure by that fact.
+        result = _with_statement_observation(
+            result, author_statement_observation(getattr(exc, "feedback", None)), step, context,
+        )
     return result
+
+
+def _with_statement_observation(result, observation, step, context):
+    """``result`` with an author's standing statement as its observation (from 1.0.222)."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    if observation is None:
+        return result
+    step_id = step.get("step_id") if isinstance(step, dict) else None
+    log_event(
+        "[ORCHESTRATION_NATIVE] A calculation author's statement is the step's observation.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step_id,
+            ),
+            # Closed values and lengths only: the name and the reason are the author's text.
+            "stage": "tabular_program_lowering", "observation_code": observation["code"],
+            "observed_statement_kind": observation["kind"], "server_check": observation["server_check"],
+            "name_given": "name_checked" in observation, "reason_chars": len(observation["author_reason"]),
+        },
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step_id, capability_id=step.get("capability_id") if isinstance(step, dict) else None,
+        code=observation["code"],
+    )
+    return {**result, "observation": observation}
 
 
 def _same_request_fails_again(code, service_code):
@@ -815,6 +895,36 @@ def _same_request_fails_again(code, service_code):
     if code == "native_relational_limit":
         return not (service_code and service_code.startswith("relational_"))
     return code in NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN
+
+
+def _with_engine_fault_observation(result, observation, step, context):
+    """``result`` with what its engine said when it stopped (from 1.0.221). Codes only are logged."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    step = step if isinstance(step, dict) else {}
+    log_event(
+        "[ORCHESTRATION_NATIVE] The engine of a step stopped before it produced a result.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step.get("step_id"),
+            ),
+            "stage": "tabular_execution", "observation_code": observation["code"],
+            "engine_code": observation["engine_code"], "engine_stage": observation["stage"],
+            "native_operation": observation.get("operation"),
+            "document_count": len(observation.get("document_ids") or ()),
+            "column_named": "column" in observation,
+        },
+        level=logging.WARNING,
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step.get("step_id"), capability_id=step.get("capability_id"),
+        code=observation["code"], count=len(observation.get("document_ids") or ()),
+    )
+    result["failure"]["subject_sha256"] = observation_subject(observation)
+    return {**result, "observation": observation}
 
 
 def _with_request_observation(result, observation, step, context):
@@ -1108,7 +1218,8 @@ def _finish(
     if status == "failed":
         if native.get("failure_code") == STORAGE_FAILURE_CODE:
             raise NativeOrchestrationBridgeError("native_storage_unavailable")
-        raise NativeOrchestrationBridgeError("native_execution_failed")
+        # The engine's code, stage and column go on with the failure (from 1.0.221).
+        raise EngineFaultError(native)
     if status != "completed":
         raise NativeOrchestrationBridgeError("native_result_invalid")
     return _retain(
@@ -2094,6 +2205,51 @@ STATEMENT_RULE = "rule"
 STATEMENT_NAME_CHARS = 200
 # A statement of no kind the server checks, made again after it was answered (from 1.0.189).
 STATEMENT_NOT_NAMED = "not_named"
+# What the server's check established when a statement of each kind stands, one value per
+# branch of ``_judge_author_statement`` that returns (from 1.0.222). It is the part of the
+# statement that is a fact; the author's reason is not checked.
+STATEMENT_STANDS_BECAUSE = {
+    # Not an operation of the schema, said again after every operation's contract was given.
+    "operation": "not_an_operation_of_the_schema",
+    # No prepared dataset has that alias.
+    "dataset": "not_a_prepared_dataset",
+    # No prepared dataset holds a column of that name.
+    "column": "not_a_column_of_the_prepared_datasets",
+    # A program of this step reached that limit.
+    "limit": "limit_reached_by_a_program_of_this_step",
+    # The sources may not define a rule, which no schema check can refute. It stands for an
+    # author that holds no program and was told what a program can state.
+    STATEMENT_RULE: "rule_not_checkable_and_no_program_held",
+    # It named nothing, said again after the author was told what each kind names.
+    STATEMENT_NOT_NAMED: "named_nothing_after_told_what_each_kind_names",
+}
+
+
+def author_statement_observation(feedback):
+    """The step's observation for an author's statement that stands (from 1.0.222), or None.
+
+    ``feedback`` is the standing statement's: ``author_reason``, ``missing`` and ``name``. The
+    kind, the name and what the check established are the server's facts. The reason is the
+    author's words, shown to the planner as such and never as a fact; it keeps its bound.
+    """
+    if not isinstance(feedback, dict):
+        return None
+    kind = feedback.get("missing")
+    if kind not in STATEMENT_STANDS_BECAUSE:
+        return None
+    name = feedback.get("name")
+    name = " ".join(name.split())[:STATEMENT_NAME_CHARS] if isinstance(name, str) else ""
+    reason = feedback.get("author_reason")
+    reason = " ".join(reason.split())[:AUTHOR_REASON_CHARS] if isinstance(reason, str) else ""
+    return {
+        "code": AUTHOR_STATEMENT_STANDS,
+        "stated_by": "calculation_author",
+        "kind": kind,
+        **({"name_checked": name} if name else {}),
+        "server_check": STATEMENT_STANDS_BECAUSE[kind],
+        "author_reason": reason,
+        "author_reason_is": "the_author_s_own_words_not_checked_by_the_server",
+    }
 
 
 def _names_nothing_was_answered(told):

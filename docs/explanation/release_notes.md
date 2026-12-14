@@ -13,6 +13,30 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A new plan rule, `earlier_output_not_bound`: a step that uses the action or agent of an earlier output must read that output or a result it was made from. It checks bindings only, never the task's words. Image and file steps are told the facts but not held to the rule, because their inputs become the new output's content.
     *   (Ref: `functions_orchestration_shown_outputs.py`, `functions_orchestration_executor.py`, `functions_orchestration_services.py`, `functions_orchestration_schema.py`, `functions_orchestration_turn_ledger.py`, `test_orchestration_earlier_output_binding.py`, `test_orchestration_run24_usfs03_outputs.py`, `EARLIER_OUTPUT_NOT_BOUND_FIX.md`)
 
+### **(v1.0.222)**
+
+#### Bug Fixes
+
+*   **A Calculation Author's Standing Statement Is the Step's Observation**
+    *   When a calculation's author states that no program can compute its step and the server's check lets the statement stand, the step's record now keeps the statement as its observation: the kind of thing the author said is missing, the name the server checked, what that check established, and the author's reason marked as the author's own words (bounded at 800 characters). Before, the record held a code and a fixed sentence.
+    *   The planner's revision reads the statement once, as that observation. Before, it read it as the detail of the last finding the author had been given, under that finding's code.
+    *   The turn ledger's `detail` flag for a failed step's finding now counts the finding's own detail as well as an observation, so `finding_without_detail_count` no longer counts findings the planner had detail for.
+    *   The failure, its signature and the continuation decision are unchanged. No subject is set: two attempts that end on statements are not the same failure by that fact.
+    *   Run 24's TRE-15 turn 1, read from the saved run, shows the planner did have each reason and answered each one; the author then stated a different blocker each time. This fix does not by itself shorten that path; the fix document names what would.
+    *   (Ref: `functions_orchestration_native_results.py`, `route_backend_orchestration.py`, `functions_orchestration_executor.py`, `test_orchestration_run24_author_statement.py`, `CALCULATION_AUTHOR_STATEMENT_OBSERVATION_FIX.md`)
+
+### **(v1.0.221)**
+
+#### Bug Fixes
+
+*   **A Table With an Empty Cell Is Read, and a Failure That Repeats Is Not Asked For Again**
+    *   A table with an empty cell in a numeric column can be read again by the row-read and row-transformation operations. The empty cell was turned into a value the saved result cannot hold, and the read failed after every row was processed. In run 24 this was every failure of ARMY-10 turns 2 and 3 and TRE-14 turn 2.
+    *   **Behaviour change:** a file exported from such a table now has an empty value in that cell, where it used to have the text `NaN`.
+    *   A failed tabular run now records a closed code, the stage it stopped in (staging, generation or commit) and, where it names one, the column. The orchestration step that ran it fails with the new code `engine_fault`, and the planner is shown the engine's code, the stage, the operation and the table, instead of `result_invalid` with no facts.
+    *   When a request fails the same way twice in a turn, the planner's revision is told so, and a revised plan that asks for exactly that request again is refused, whatever its steps are called. Before, the same failed read ran four times under three names.
+    *   A new test fails when the engine can fail a run without a stage, or record a code without a message.
+    *   (Ref: `functions_tabular_generated_exports.py`, `functions_orchestration_native_results.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_failures.py`, `test_orchestration_run24_repeated_failure.py`, `RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md`)
+
 ### **(v1.0.220)**
 
 #### Bug Fixes

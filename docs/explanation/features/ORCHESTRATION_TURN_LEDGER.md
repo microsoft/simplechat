@@ -62,8 +62,8 @@ a value that is not a code, a count, an identifier, a flag or a digest.
 | `attempt`, `ceiling` | The call's number in its exchange, and the most calls the exchange may make |
 | `calls`, `count`, `reply_budget`, `round`, `round_limit` | Counts |
 | `reused` | For a step, whether its result came from a checkpoint |
-| `detail`, `closer_look` | For a finding: whether it held more than the rule it broke, and whether it went back with a closer look at the place it names (from 1.0.161) |
-| `artifact` | The kind, digest and key of an output a step showed (`map`, `shared_map`, `chart`, `operation`, `image`, `file`), on `output_made` and `output_made_from` entries (from 1.0.230). Never its content |
+| `detail`, `closer_look` | For a finding: whether it held more than the rule it broke, and whether it went back with a closer look at the place it names (from 1.0.161). For a failed step's finding to the planner, `detail` is true when the planner is given the step's observation or the finding's own detail (from 1.0.222; before, only the observation counted) |
+| `artifact` | The kind, digest and store key of what was judged; on `output_made` and `output_made_from` entries, the kind (`map`, `shared_map`, `chart`, `operation`, `image`, `file`), digest and key of an output a step showed (from 1.0.230). Never its content |
 | `unrecorded` | How many facts were left out of this entry because their values did not fit |
 
 Recording never fails a turn:

@@ -2,7 +2,8 @@
 # test_tabular_phase8_ui_telemetry_rollout.py
 """
 Functional test for Phase 8 tabular UI telemetry and rollout metadata.
-Version: 0.261.511
+Version: 1.0.221
+Failure message table loaded from: 1.0.221
 Implemented in: 0.250.164; planning-only metadata hardening in 0.250.167; Phase 7 harness compatibility in 0.250.177; safe failure metadata in 0.250.199; exhaustive Markdown compatibility in 0.250.201
 
 This test ensures shared tabular planner rollout assignment is stable and
@@ -101,15 +102,21 @@ def load_public_status_helpers():
         "_build_tabular_run_deferred_composition_reference",
         "_build_tabular_run_rollout_assignment_public_fields",
         "_build_tabular_run_lifecycle_public_fields",
+        "_safe_tabular_run_failure",
         "_build_safe_tabular_run_failure",
         "_build_run_public_status",
     }
+    # The failure codes' message table (from 1.0.221).
+    constant_names = {"TABULAR_RUN_OUTPUT_VALUE_NOT_JSON", "TABULAR_RUN_FAILURE_MESSAGES"}
     selected_nodes = [
         node
         for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name in function_names
+        if (isinstance(node, ast.FunctionDef) and node.name in function_names)
+        or (isinstance(node, ast.Assign) and any(getattr(target, "id", None) in constant_names for target in node.targets))
     ]
-    assert_equal({node.name for node in selected_nodes}, function_names, "loaded helper set")
+    assert_equal(
+        {node.name for node in selected_nodes if isinstance(node, ast.FunctionDef)}, function_names, "loaded helper set",
+    )
 
     def safe_int(value, default=0, minimum=None, maximum=None):
         try:
