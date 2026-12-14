@@ -30,7 +30,9 @@ from content_screening.contracts import ScreeningError
 from functions_analysis_access import analysis_source_snapshot
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_execution_policy import orchestration_file_policy
-from functions_orchestration_failures import observation_subject, request_names_observation
+from functions_orchestration_failures import (
+    ENGINE_FAULT, engine_fault_observation, observation_subject, request_names_observation,
+)
 from functions_orchestration_result_contracts import (
     Completeness,
     Coverage,
@@ -70,6 +72,8 @@ _MESSAGES = {
     "native_guard_unavailable": "The owning attempt cannot authorize native result retention.",
     "native_result_invalid": "The native computation did not provide all complete declared outputs.",
     "native_execution_failed": "Native computation did not complete successfully.",
+    # From 1.0.221: the engine stopped, and its record says with which code and in which stage.
+    "native_engine_fault": "The engine that runs this step stopped before it produced a result.",
     "native_query_name_unknown": (
         "The step's row expression names something that is not a column of the table it reads."
     ),
@@ -139,7 +143,7 @@ NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN = frozenset({
 })
 NATIVE_CODES_MAY_PASS = frozenset({
     "native_binding_required", "native_runtime_invalid", "native_model_unavailable",
-    "native_wait_invalid", "native_result_invalid", "native_execution_failed",
+    "native_wait_invalid", "native_result_invalid", "native_execution_failed", "native_engine_fault",
     "native_storage_unavailable", "native_retention_failed",
 })
 # Decided elsewhere: by the calculation's own rule, by the recovery's refusal of a changed
@@ -148,6 +152,9 @@ NATIVE_CODES_DECIDED_ELSEWHERE = frozenset({
     "native_relational_ambiguous", "native_relational_invalid", "native_access_unavailable",
     "native_guard_unavailable", "native_cancelled",
 })
+# Engine codes of a stop that the same request meets again (from 1.0.221): a value of the
+# source the retained result cannot hold is read again from the same rows.
+ENGINE_CODES_SAME_REQUEST_FAILS_AGAIN = frozenset({"output_value_not_json"})
 # Service codes meaning the approved source no longer matches what would be read.
 _SOURCE_CHANGED_CODES = frozenset({"native_compute_source_identity_mismatch"})
 
@@ -175,6 +182,22 @@ class NativeOrchestrationBridgeError(ValueError):
         # Content-free location tokens; they are re-sanitized wherever they are logged or described.
         self.detail = dict(detail or {})
         super().__init__(_MESSAGES[code])
+
+
+class EngineFaultError(NativeOrchestrationBridgeError):
+    """The engine returned a failed status, with what its record says about it (from 1.0.221).
+
+    ``engine_code`` and ``engine_stage`` are the engine's closed values, None where it stated
+    none; ``column`` is the output column the engine named. They are kept off ``detail`` so no
+    log reads the column, which is the source's own text.
+    """
+
+    def __init__(self, native):
+        super().__init__("native_engine_fault")
+        native = native if isinstance(native, dict) else {}
+        self.engine_code = native.get("failure_code") if isinstance(native.get("failure_code"), str) else None
+        self.engine_stage = native.get("failure_stage") if isinstance(native.get("failure_stage"), str) else None
+        self.column = native.get("failure_column") if isinstance(native.get("failure_column"), str) else None
 
 
 class FilterOutsideDataRangeError(NativeOrchestrationBridgeError):
@@ -710,7 +733,9 @@ def _failure(step, exc, stage, context=None):
     elif isinstance(exc, ResultContractError) and "guard" in exc.code:
         code = "native_guard_unavailable"
     else:
-        code = "native_retention_failed" if stage == "retention" else "native_execution_failed"
+        # An exception nothing names is the engine's or the bridge's own fault (from 1.0.221):
+        # never ``result_invalid``, whose sentence is about a result the bridge refused.
+        code = "native_retention_failed" if stage == "retention" else "native_engine_fault"
     failure_code = (
         "user_cancelled" if code == "native_cancelled"
         else "context_unavailable" if code == "native_access_unavailable"
@@ -721,6 +746,7 @@ def _failure(step, exc, stage, context=None):
         else "calculation_bound_passed" if code == "native_calculation_bound"
         else STORAGE_FAILURE_CODE if code == "native_storage_unavailable"
         else "source_request_mismatch" if code == "native_source_request_mismatch"
+        else ENGINE_FAULT if code == "native_engine_fault"
         else "result_invalid"
     )
     step_id = step.get("step_id") if isinstance(step, dict) else None
@@ -754,6 +780,23 @@ def _failure(step, exc, stage, context=None):
     # The engine's or the bridge's own closed code: with the capability it says what failed,
     # whatever the step was called (from 1.0.189).
     result["failure"]["execution_code"] = service_code if service_code and _CLOSED_CODE.fullmatch(service_code) else code
+    if code == "native_engine_fault":
+        # What the engine said, the operation the step asked and the table it read (from
+        # 1.0.221): the step's observation, which the planner's revision is shown, and the
+        # subject of its signature. A stop that stated no code is that, by its own code.
+        engine_code = getattr(exc, "engine_code", None) if isinstance(exc, EngineFaultError) else service_code
+        arguments = (step.get("arguments") if isinstance(step, dict) else None) or {}
+        engine_stage = getattr(exc, "engine_stage", None)
+        observation = engine_fault_observation(
+            engine_code=engine_code,
+            stage=engine_stage if isinstance(exc, EngineFaultError) else engine_stage or stage,
+            operation=arguments.get("native_operation"), document_ids=arguments.get("document_ids") or (),
+            column=getattr(exc, "column", None),
+        )
+        result["failure"]["execution_code"] = observation["engine_code"]
+        if observation["engine_code"] in ENGINE_CODES_SAME_REQUEST_FAILS_AGAIN:
+            result["failure"]["repeats_on_retry"] = True
+        result = _with_engine_fault_observation(result, observation, step, context)
     if _same_request_fails_again(code, service_code):
         # The kind is set where the failure is made (from 1.0.189): the same plan fails the
         # same way, so the next attempt is the planner's revision of it. Before, only an
@@ -816,6 +859,36 @@ def _same_request_fails_again(code, service_code):
     if code == "native_relational_limit":
         return not (service_code and service_code.startswith("relational_"))
     return code in NATIVE_CODES_SAME_REQUEST_FAILS_AGAIN
+
+
+def _with_engine_fault_observation(result, observation, step, context):
+    """``result`` with what its engine said when it stopped (from 1.0.221). Codes only are logged."""
+    from functions_orchestration_turn_ledger import ledger_of
+
+    step = step if isinstance(step, dict) else {}
+    log_event(
+        "[ORCHESTRATION_NATIVE] The engine of a step stopped before it produced a result.",
+        extra={
+            **workflow_log_context(
+                run_id=getattr(context, "run_id", None),
+                conversation_id=getattr(context, "conversation_id", None),
+                step_id=step.get("step_id"),
+            ),
+            "stage": "tabular_execution", "observation_code": observation["code"],
+            "engine_code": observation["engine_code"], "engine_stage": observation["stage"],
+            "native_operation": observation.get("operation"),
+            "document_count": len(observation.get("document_ids") or ()),
+            "column_named": "column" in observation,
+        },
+        level=logging.WARNING,
+    )
+    ledger_of(context).append(
+        "step", "server", "observation", run_id=getattr(context, "run_id", None),
+        step_id=step.get("step_id"), capability_id=step.get("capability_id"),
+        code=observation["code"], count=len(observation.get("document_ids") or ()),
+    )
+    result["failure"]["subject_sha256"] = observation_subject(observation)
+    return {**result, "observation": observation}
 
 
 def _with_request_observation(result, observation, step, context):
@@ -1109,7 +1182,8 @@ def _finish(
     if status == "failed":
         if native.get("failure_code") == STORAGE_FAILURE_CODE:
             raise NativeOrchestrationBridgeError("native_storage_unavailable")
-        raise NativeOrchestrationBridgeError("native_execution_failed")
+        # The engine's code, stage and column go on with the failure (from 1.0.221).
+        raise EngineFaultError(native)
     if status != "completed":
         raise NativeOrchestrationBridgeError("native_result_invalid")
     return _retain(
