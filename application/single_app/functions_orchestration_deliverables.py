@@ -1694,7 +1694,7 @@ def transformation_delivery_notes(file_outputs):
     return lines
 
 
-def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=(), file_outputs=()):
+def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=(), file_outputs=(), file_reasons=None):
     """A deterministic note for explicit deliverables that were not delivered or are unavailable.
 
     ``statuses`` maps step ids to their final status. Files that reached the output service
@@ -1702,6 +1702,8 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
     ``visual_states`` are the chart and diagram states from ``visual_delivery``.
     ``file_outputs`` contains only authorized public output projections; committed
     transformation reports add actual changes and draft limitations after the answer.
+    ``file_reasons`` maps a file deliverable's id to an application-owned sentence saying why it
+    was not created (from 1.0.211, for workflow runs); without one the line says only that.
     """
     lines = []
     steps = {step['step_id']: step for step in plan.get('steps') or ()}
@@ -1749,7 +1751,8 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
                 and statuses.get(step['step_id']) != 'completed'
             ]
             if missing:
-                lines.append(f'- Not delivered: {description}. The file was not created.')
+                reason = (file_reasons or {}).get(deliverable['id']) or 'The file was not created.'
+                lines.append(f'- Not delivered: {description}. {reason}')
     for item in plan.get('undelivered_files') or () if COMPLETED_WORK_ANSWER_ID in steps else ():
         # A plan the server derived to answer from the completed work has no step for a file
         # that could not be made, so the file is not among its deliverables (from 0.261.549).

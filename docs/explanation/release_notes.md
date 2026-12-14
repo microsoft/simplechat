@@ -14,6 +14,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Runs saved before the upgrade replay unchanged, and files merged before keep the access check they had.
     *   (Ref: `functions_workflow_artifacts.py`, `functions_workflow_merge.py`, `functions_workflow_deliverables.py`, `functions_workflow_runner.py`, `functions_workflow_bindings.py`, `functions_artifact_publication.py`, `WORKFLOW_MERGE_FILE_PUBLICATION_FIX.md`)
 
+### **(v1.0.211)**
+
+#### Bug Fixes
+
+*   **A File That Cannot Be Made No Longer Costs the Whole Run**
+    *   A workflow run that made files stopped at the first file that failed. In a hand-off, a content task that failed (a model error, or output that was not accepted) ended the run, so its report and every other file were lost.
+    *   The flow compiler now marks the file branch: file tasks, and tasks that only file tasks read. The rule reads the flow's bindings, so the report and anything else the run delivers are never on it. A failure there is recorded with its typed facts and the run goes on, under either error strategy; a file task whose content was not produced is skipped without starting.
+    *   The run ends **Partly completed** with its report and every file that was made. Each missing file gets a "Not delivered" line that says why ("The step that writes its content did not finish."), and its outcome carries the new reason `source_not_produced`, the closed `cause` and the `source_task_id`. A refused render now also ends the run partly complete.
+    *   The run record saves `partial_causes` (`files_not_delivered`, `accepted_partial_result`) and `file_counts`. The run card says "3 of 4 files made", and a follow-up question reads a whole report with a missing file as whole, not as possibly incomplete.
+    *   Applies to every version 3 workflow with file tasks, hand-off or saved. A failure off the file branch (the report, an item task, the Collect) still fails the run. Retrying only the missing file after the run ends is not supported.
+    *   (Ref: `functions_workflow_flow.py`, `functions_workflow_flow_runner.py`, `functions_workflow_runner.py`, `functions_workflow_deliverables.py`, `functions_orchestration_deliverables.py`, `functions_workflow_chat_delivery_status.py`, `functions_workflow_result_reader.py`, `WorkflowRunCard.tsx`, `test_workflow_file_branch_partial_ending.py`, `WORKFLOW_FILE_BRANCH_PARTIAL_ENDING_FIX.md`)
+
 ### **(v1.0.210)**
 
 #### New Features

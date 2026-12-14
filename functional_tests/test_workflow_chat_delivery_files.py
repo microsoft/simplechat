@@ -57,7 +57,7 @@ OUTCOMES = [
     {"task_id": "memo-file", "deliverable": {"id": "memo", "description": "Findings memo"},
      "output_format": "docx", "state": "not_delivered", "reason": "render_refused:layout_overflow"},
 ]
-MEMO_NOT_DELIVERED = "Delivery notes:\n- Not delivered: Findings memo. The file was not created."
+MEMO_NOT_DELIVERED = "Delivery notes:\n- Not delivered: Findings memo. Its content could not be made into this format."
 
 
 def _world(run, **kwargs):
@@ -81,8 +81,8 @@ def test_a_failed_run_reports_every_file_as_not_delivered():
     assert deliver(world) == worker.OUTCOME_DELIVERED
     message = world.delivery_messages()[0]
     expected = (
-        "Delivery notes:\n- Not delivered: Project tracker. The file was not created."
-        "\n- Not delivered: Findings memo. The file was not created."
+        "Delivery notes:\n- Not delivered: Project tracker. The run ended before it was made."
+        "\n- Not delivered: Findings memo. The run ended before it was made."
     )
     assert message["content"] == f"{note_content(KIND_FAILED, reason_code='failed')}\n\n{expected}"
     assert "generated_analysis_artifacts" not in message["metadata"]

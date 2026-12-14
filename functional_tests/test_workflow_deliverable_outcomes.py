@@ -11,7 +11,8 @@ its public card, or not delivered with a closed reason (a renderer refusal with 
 that can no longer be read, a failed task, or a task that never ran). A renderer refusal or an
 unreadable source never halts the run; any other error is raised for the runtime's own retry rules.
 The notes a run's delivery message carries are chat's own "Not delivered" lines, and only
-delivered files contribute cards. From 1.0.213 a Merge task's file has an outcome in the same list:
+delivered files contribute cards. From 1.0.211 each line says why, from the closed reason, and a
+file whose content task failed or was not accepted names that task and its closed cause. From 1.0.213 a Merge task's file has an outcome in the same list:
 delivered with its card, not needed when there was nothing to merge (no line, not partial), not
 delivered with the failed task's closed code as its cause, or not run.
 """
@@ -147,7 +148,7 @@ def test_notes_are_chats_not_delivered_lines():
          "result": {"file_output": {"state": "delivered", "card": CARD}}},
     ])
     notes = workflow_delivery_notes(outcomes)
-    assert notes == "Delivery notes:\n- Not delivered: Project tracker. The file was not created.", notes
+    assert notes == "Delivery notes:\n- Not delivered: Project tracker. The run ended before it was made.", notes
     assert workflow_delivery_notes([]) == ""
     delivered_only = [item for item in outcomes if item["state"] == "delivered"]
     assert workflow_delivery_notes(delivered_only) == ""
@@ -181,7 +182,7 @@ def test_a_merge_task_has_a_file_outcome_like_a_file_task():
         ("not_delivered", "task_failed", "selected_file_unavailable"),
     ]
     assert workflow_delivery_notes(failed) == (
-        "Delivery notes:\n- Not delivered: Board pack.pdf. The file was not created."
+        "Delivery notes:\n- Not delivered: Board pack.pdf. Making the file failed."
     )
     assert [(item["state"], item["reason"]) for item in _merge_outcomes(None)] == [("not_delivered", "not_run")]
 
@@ -211,6 +212,78 @@ def test_a_runtime_choice_that_merged_and_a_workflow_without_tasks_are_reported(
 def test_a_failed_run_claims_nothing_about_its_merge():
     workflow = {"tasks": [MERGE, TRACKER]}
     assert [item["task_id"] for item in workflow_undelivered_outcomes(workflow)] == ["tracker-file"]
+
+
+# A flow where the memo is written by its own content task and the tracker reads the Collect.
+FLOW_WORKFLOW = {**WORKFLOW, "tasks": [
+    {"id": "review", "name": "Review", "order": 1},
+    {"id": "memo-writer", "name": "Memo writer", "order": 2,
+     "inputs": [{"name": "report", "required": True, "expected_kind": "text",
+                 "source": {"kind": "node_output", "node_id": "report-node", "output": "text"}}]},
+    MEMO, TRACKER,
+], "flow": {"id": "root", "nodes": [
+    {"id": "report-node", "kind": "task", "task_id": "review"},
+    {"id": "memo-content", "kind": "task", "task_id": "memo-writer"},
+    {"id": "memo-node", "kind": "task", "task_id": "memo-file"},
+    {"id": "tracker-node", "kind": "task", "task_id": "tracker-file"},
+]}}
+
+
+@pytest.mark.parametrize(("source", "cause"), [
+    ({"status": "failed", "error_code": "model_endpoint_unavailable"}, "model_endpoint_unavailable"),
+    ({"status": "invalid"}, "output_invalid"),
+    ({"status": "incomplete"}, "output_incomplete"),
+    ({"status": "failed", "error_code": "Not A Closed Code"}, None),
+])
+def test_a_file_whose_content_was_not_produced_names_its_source(source, cause):
+    results = [
+        {"task": {"id": "review"}, "status": "succeeded", "result": {}},
+        {"task": {"id": "memo-writer"}, **source},
+        {"task": {"id": "tracker-file"}, "status": "succeeded",
+         "result": {"file_output": {"state": "delivered", "card": CARD}}},
+    ]
+    outcomes = workflow_deliverable_outcomes(FLOW_WORKFLOW, results)
+    memo = outcomes[0]
+    assert (memo["state"], memo["reason"], memo["source_task_id"]) == (
+        "not_delivered", "source_not_produced", "memo-writer",
+    )
+    assert memo.get("cause") == cause
+    assert outcomes[1]["state"] == "delivered"
+    assert workflow_delivery_notes(outcomes) == (
+        "Delivery notes:\n- Not delivered: Findings memo. The step that writes its content did not finish."
+    )
+
+
+def test_a_failed_file_task_with_its_content_made_is_task_failed():
+    results = [
+        {"task": {"id": "review"}, "status": "succeeded", "result": {}},
+        {"task": {"id": "memo-writer"}, "status": "succeeded", "result": {}},
+        {"task": {"id": "memo-file"}, "status": "failed", "error_code": "workflow_task_exception"},
+    ]
+    memo = workflow_deliverable_outcomes(FLOW_WORKFLOW, results)[0]
+    assert (memo["reason"], memo["cause"]) == ("task_failed", "workflow_task_exception")
+    assert "source_task_id" not in memo
+
+
+@pytest.mark.parametrize(("reason", "sentence"), [
+    ("render_refused:invalid_records", "Its content could not be made into this format."),
+    ("source_unavailable", "The result it is made from could no longer be read."),
+    ("task_failed", "Making the file failed."),
+    ("not_run", "The run ended before it was made."),
+    ("a_reason_this_version_does_not_know", "The file was not created."),
+])
+def test_each_not_delivered_line_says_why(reason, sentence):
+    outcomes = [{"deliverable": {"id": "tracker", "description": "Project tracker"}, "output_format": "csv",
+                 "state": "not_delivered", "reason": reason}]
+    assert workflow_delivery_notes(outcomes) == f"Delivery notes:\n- Not delivered: Project tracker. {sentence}"
+
+
+def test_chat_plans_keep_their_own_line():
+    from functions_orchestration_deliverables import delivery_notes
+
+    plan = {"deliverables": [{"id": "d", "kind": "file", "requested": "explicit", "description": "A chart"}],
+            "steps": [{"step_id": "s", "capability_id": "render_file", "delivers": ["d"]}]}
+    assert delivery_notes(plan, {"s": "failed"}) == "Delivery notes:\n- Not delivered: A chart. The file was not created."
 
 
 if __name__ == "__main__":

@@ -98,8 +98,11 @@ publisher as it was, and kept its own upload.
   file name as its description. A workflow whose one action is a Merge (no tasks) gets one
   outcome from its result.
 - `not_needed` is a third state. It is not `not_delivered`: a nightly "merge what changed" run
-  with no changes is a whole run, so it adds no "Not delivered" line and must not make the run
-  partial.
+  with no changes is a whole run, so it adds no "Not delivered" line and does not make the run
+  partial. The partly-complete ending (1.0.211) counts only `not_delivered` outcomes in
+  `file_counts` and `partial_causes`, so a Merge task that failed while a version 3 run went on
+  makes the run **Partly completed**, and one with nothing to merge leaves it **Completed**. Its
+  "Not delivered" line uses that change's sentence for `task_failed` ("Making the file failed.").
 - `merge_summary`, the reply, `generated_analysis_artifacts` and `generated_tabular_outputs`
   are kept. The card now has the shape a file task's has (`source_kind`
   `workflow_saved_output`, `storage_scope`, `suppress_assistant_text`, and for rows the
@@ -141,6 +144,7 @@ Saved workflow definitions and agent configurations are not edited.
 | `test_workflow_merge_bound_publication.py` (new) | A merged file through the real generated-file upload and download: version 3 binding, exact bytes, one upload for definition versions 1, 2 and 3 with no journal read, replay and changed sources, refusal after the workflow or the conversation is lost, after the stored digest, size, name, key or bytes change, for another reader and for a run in another conversation, malformed and re-keyed bindings, and the history card |
 | `test_workflow_merge_upgrade_checkpoint.py` (new) | A fixture written by the 1.0.210 code (`fixtures/workflow_merge_checkpoint_1_0_210.json`): same input digests, a completed unit replays and delivers what it did before, a saved "nothing to merge" is not needed, a run without outcomes claims nothing about its merge, a running unit merges the same bytes again under a binding, an old file keeps its own check |
 | `test_workflow_merge_task.py`, `test_workflow_merge_pdf_workbook.py`, `test_workflow_merge_word.py`, `test_workflow_merge_powerpoint.py` | The publisher contract, the card, `file_output`, closed codes on each refusal and their path to the failed task's code |
+| `test_workflow_file_branch_partial_ending.py` | A Merge outcome counted by the run's partial rule: not needed leaves the run complete, failed makes it partly complete |
 | `test_workflow_deliverable_outcomes.py`, `test_workflow_chat_delivery_files.py` | Merge outcomes (delivered, failed with cause, not run, not needed, runtime choice, no tasks), the merged file's card in the chat that asked, and nothing added for a run saved without outcomes |
 
 ### Before and after

@@ -63,6 +63,17 @@ REASON_TASK_FAILED = 'task_failed'
 REASON_NOT_RUN = 'not_run'
 REASON_NOTHING_TO_MERGE = 'nothing_to_merge'
 MERGE_DELIVERABLE_PREFIX = 'merge'
+# The task that writes the file's content failed, or its output was not accepted (from 1.0.211).
+REASON_SOURCE_NOT_PRODUCED = 'source_not_produced'
+# Why each file was not created, in the run's chat message; keyed by the closed reason family.
+WORKFLOW_FILE_REASON_SENTENCES = {
+    REASON_RENDER_REFUSED: 'Its content could not be made into this format.',
+    REASON_SOURCE_UNAVAILABLE: 'The result it is made from could no longer be read.',
+    REASON_SOURCE_NOT_PRODUCED: 'The step that writes its content did not finish.',
+    REASON_TASK_FAILED: 'Making the file failed.',
+    REASON_NOT_RUN: 'The run ended before it was made.',
+}
+_CAUSE_PATTERN = re.compile(r'[a-z][a-z0-9_]{0,63}\Z')
 _STATUS_FOR_OUTCOME = {OUTCOME_DELIVERED: 'completed', OUTCOME_NOT_DELIVERED: 'failed'}
 
 
@@ -249,7 +260,7 @@ def workflow_file_card(artifact, conversation_id, *, capability, output_format, 
     return card
 
 
-def _outcome(task, state, *, reason=None, card=None):
+def _outcome(task, state, *, reason=None, card=None, cause=None, source_task_id=None):
     file_output = task['file_output']
     outcome = {
         'task_id': task.get('id'),
@@ -259,6 +270,10 @@ def _outcome(task, state, *, reason=None, card=None):
     }
     if reason:
         outcome['reason'] = reason
+    if cause:
+        outcome['cause'] = cause
+    if source_task_id:
+        outcome['source_task_id'] = source_task_id
     if card:
         outcome['card'] = deepcopy(card)
     return outcome
@@ -307,10 +322,10 @@ def workflow_merge_outcome(task, item):
     if item is None:
         return {**outcome, 'state': OUTCOME_NOT_DELIVERED, 'reason': REASON_NOT_RUN}
     if item.get('status') != 'succeeded' or file_output is None:
-        cause = item.get('error_code')
+        cause = _failure_cause(item)
         return {
             **outcome, 'state': OUTCOME_NOT_DELIVERED, 'reason': REASON_TASK_FAILED,
-            **({'cause': cause} if isinstance(cause, str) and cause else {}),
+            **({'cause': cause} if cause else {}),
         }
     if file_output.get('state') == OUTCOME_NOT_NEEDED:
         return {**outcome, 'state': OUTCOME_NOT_NEEDED, 'reason': REASON_NOTHING_TO_MERGE}
@@ -319,32 +334,104 @@ def workflow_merge_outcome(task, item):
     return {**outcome, 'state': OUTCOME_NOT_DELIVERED, 'reason': str(file_output.get('reason') or REASON_TASK_FAILED)}
 
 
+def _flow_task_ids(flow):
+    """Node id -> task id for every task node of a version 3 flow."""
+    found = {}
+
+    def walk(value):
+        if isinstance(value, dict):
+            if value.get('kind') == 'task' and isinstance(value.get('id'), str) and isinstance(value.get('task_id'), str):
+                found[value['id']] = value['task_id']
+            for child in value.values():
+                walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+
+    walk(flow)
+    return found
+
+
+def _failure_cause(item):
+    """The closed code of why a task did not produce its output: its error code or validation status."""
+    code = item.get('error_code')
+    if isinstance(code, str) and _CAUSE_PATTERN.match(code):
+        return code
+    status = item.get('status')
+    if status in {'invalid', 'incomplete'}:
+        return f'output_{status}'
+    validation = ((item.get('result') or {}).get('workflow_validation') or {}) if isinstance(item.get('result'), dict) else {}
+    if validation.get('status') in {'invalid', 'incomplete'}:
+        return f"output_{validation['status']}"
+    return None
+
+
+def _unproduced_source(task, catalogue, node_tasks, by_task, seen=frozenset()):
+    """The task result upstream of a file task that did not produce what it reads, if any.
+
+    Follows the task's node-output bindings to their producer tasks, through producers that were
+    skipped without running, to the first that failed or whose output was not accepted. Only
+    bindings and saved task results are read.
+    """
+    for binding in task.get('inputs') or ():
+        source = (binding or {}).get('source') or {}
+        if source.get('kind', 'node_output') != 'node_output':
+            continue
+        producer_id = node_tasks.get(source.get('node_id'))
+        if not producer_id or producer_id in seen or producer_id not in catalogue:
+            continue
+        item = by_task.get(producer_id)
+        if item is None:
+            upstream = _unproduced_source(catalogue[producer_id], catalogue, node_tasks, by_task, seen | {producer_id})
+            if upstream is not None:
+                return upstream
+            continue
+        result = item.get('result') if isinstance(item.get('result'), dict) else {}
+        validation = result.get('workflow_validation') if isinstance(result.get('workflow_validation'), dict) else {}
+        if item.get('status') != 'succeeded' or validation.get('eligible') is False:
+            return item
+    return None
+
+
 def workflow_deliverable_outcomes(workflow, task_results=None):
     """One outcome per file-producing task: delivered with its card, or not delivered with a closed reason.
 
     ``task_results`` are the run's task results (``task``, ``status``, ``result``); a task with none
-    did not run. File tasks come first, in catalogue order, then Merge tasks and any other task
-    whose result carries a ``file_output`` (a runtime choice that resolved to Merge). Returns ``[]``
-    for a workflow that makes no files.
+    did not run. A file whose content task failed, or whose content was not accepted, is
+    ``source_not_produced`` with that task's closed ``cause`` and its ``source_task_id`` (from
+    1.0.211). File tasks come first, in catalogue order, then Merge tasks and any other task whose
+    result carries a ``file_output`` (a runtime choice that resolved to Merge; from 1.0.213).
+    Returns ``[]`` for a workflow that makes no files.
     """
     by_task = {}
     for item in task_results or ():
         task = item.get('task') if isinstance(item, dict) else None
         if isinstance(task, dict) and task.get('id'):
             by_task[task['id']] = item
+    catalogue = {task['id']: task for task in workflow.get('tasks') or () if isinstance(task, dict) and task.get('id')}
+    node_tasks = _flow_task_ids(workflow.get('flow'))
     outcomes = []
     file_task_ids = set()
     for task in workflow_file_tasks(workflow):
         file_task_ids.add(task.get('id'))
         item = by_task.get(task.get('id'))
-        if item is None:
-            outcomes.append(_outcome(task, OUTCOME_NOT_DELIVERED, reason=REASON_NOT_RUN))
+        if item is None or item.get('status') != 'succeeded':
+            # A file whose content was never produced names the task that did not produce it.
+            source = _unproduced_source(task, catalogue, node_tasks, by_task, frozenset({task.get('id')}))
+            if source is not None:
+                outcomes.append(_outcome(
+                    task, OUTCOME_NOT_DELIVERED, reason=REASON_SOURCE_NOT_PRODUCED,
+                    cause=_failure_cause(source), source_task_id=source['task'].get('id'),
+                ))
+            elif item is None:
+                outcomes.append(_outcome(task, OUTCOME_NOT_DELIVERED, reason=REASON_NOT_RUN))
+            else:
+                outcomes.append(_outcome(task, OUTCOME_NOT_DELIVERED, reason=REASON_TASK_FAILED,
+                                         cause=_failure_cause(item)))
             continue
         result = item.get('result') if isinstance(item.get('result'), dict) else {}
         delivered = result.get('file_output') if isinstance(result.get('file_output'), dict) else {}
-        if item.get('status') != 'succeeded':
-            outcomes.append(_outcome(task, OUTCOME_NOT_DELIVERED, reason=REASON_TASK_FAILED))
-        elif delivered.get('state') == OUTCOME_DELIVERED and isinstance(delivered.get('card'), dict):
+        if delivered.get('state') == OUTCOME_DELIVERED and isinstance(delivered.get('card'), dict):
             outcomes.append(_outcome(task, OUTCOME_DELIVERED, card=delivered['card']))
         else:
             outcomes.append(_outcome(
@@ -376,7 +463,7 @@ def workflow_delivery_notes(outcomes):
     from functions_orchestration_deliverables import KIND_FILE, REQUESTED_EXPLICIT, STATUS_PLANNED, delivery_notes
     from functions_orchestration_registry import CAPABILITY_RENDER_FILE
 
-    deliverables, steps, statuses, made = {}, [], {}, []
+    deliverables, steps, statuses, made, reasons = {}, [], {}, [], {}
     for index, outcome in enumerate(outcomes or ()):
         deliverable = outcome.get('deliverable') if isinstance(outcome, dict) else None
         if not isinstance(deliverable, dict) or not deliverable.get('id') or outcome.get('state') == OUTCOME_NOT_NEEDED:
@@ -395,10 +482,15 @@ def workflow_delivery_notes(outcomes):
         statuses[step_id] = _STATUS_FOR_OUTCOME.get(outcome.get('state'), 'failed')
         if outcome.get('state') == OUTCOME_DELIVERED:
             made.append(step_id)
+        elif outcome.get('state') == OUTCOME_NOT_DELIVERED:
+            family = str(outcome.get('reason') or '').split(':', 1)[0]
+            if family in WORKFLOW_FILE_REASON_SENTENCES:
+                reasons.setdefault(deliverable['id'], WORKFLOW_FILE_REASON_SENTENCES[family])
     if not steps:
         return ''
     return delivery_notes(
         {'deliverables': list(deliverables.values()), 'steps': steps}, statuses, file_steps_with_outputs=made,
+        file_reasons=reasons,
     )
 
 
