@@ -1453,7 +1453,9 @@ debug_admin_bp.before_request(admin_required_blueprint())
 @admin_required
 def list_semantic_kernel_plugins():
     """Test endpoint: List loaded Semantic Kernel plugins and their functions."""
-    global kernel
+    # The loader stores the global-mode kernel on builtins; app.py never binds a
+    # module-level `kernel`, so read it from where the loader puts it.
+    kernel = getattr(builtins, 'kernel', None)
     if not kernel:
         return {"error": "Kernel not initialized"}, 500
     plugins = {}

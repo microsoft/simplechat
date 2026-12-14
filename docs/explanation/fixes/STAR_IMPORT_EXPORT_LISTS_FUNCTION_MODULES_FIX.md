@@ -70,6 +70,8 @@ importer now imports the name itself, above its first star import:
 - `functional_tests/cosmos_response_boundaries.json`: `module_sha256` refreshed
   for the owners in the changed modules, and the source-only review of 32 owners
   renewed. No owner's own code changed; each renewed contract records that.
+- `functional_tests/import_layers.json`: the 12 modules leave
+  `star_targets_without_all`.
 
 ## Validation
 
@@ -80,6 +82,7 @@ module's own imports, and that no module lost a name it reached through a chain 
 star imports. Before the importer changes it reported the 12 lost names above;
 after them it reports none.
 
-The import layering guard (1.0.214, `functional_tests/import_layers.json`) lists
-these twelve modules under `star_targets_without_all`; once both changes are in
-Development they leave that list.
+The import layering guard (1.0.214) listed these twelve modules under
+`star_targets_without_all` in `functional_tests/import_layers.json`. This change
+takes them off the list, which goes from 54 to 42 entries: the 42 route modules
+that `app.py` star-imports.
