@@ -2932,6 +2932,7 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             record, steps, kept, findings=_step_findings(record, steps, turn_ledger, authorize),
             round_number=decision['round'], round_limit=decision['round_limit'],
             reusable=lambda candidate: successor_reused_step_ids(record, candidate),
+            earlier=_earlier_attempts(record, user_id, decision['round_limit']),
         )
         # What the planner is told before it revises: how the attempt ended. Counts only.
         turn_ledger.append(
@@ -3013,6 +3014,34 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
         round=decision['round'], round_limit=decision['round_limit'],
     )
     return plan is not None
+
+
+def _earlier_attempts(record, user_id, round_limit):
+    """The turn's attempts before ``record``, oldest first, as ``(plan, step rows)`` (from 1.0.221).
+
+    Read by following each attempt to the one it followed, no further back than the turn's
+    rounds. What the repeat rule counts with the failed attempt's own steps. An attempt that
+    cannot be read, or whose steps cannot be trusted, ends the history there: the rule then
+    counts fewer failures, never more.
+    """
+    earlier = []
+    parent_id = record.get('retry_of_run_id')
+    seen = {record.get('id')}
+    limit = max(0, int(round_limit or 0)) + 1
+    while isinstance(parent_id, str) and parent_id and parent_id not in seen and len(earlier) < limit:
+        seen.add(parent_id)
+        try:
+            parent = get_orchestration_run(
+                parent_id, user_id, conversation_id=record.get('conversation_id'), strict=True,
+            )
+            if not isinstance(parent, dict) or parent.get('turn_id') != record.get('turn_id'):
+                break
+            rows, _kept = revision_basis(parent)
+        except Exception:
+            break
+        earlier.append((parent.get('plan'), rows))
+        parent_id = parent.get('retry_of_run_id')
+    return list(reversed(earlier))
 
 
 def _follow_attempt(execution, *, run_id, conversation_id, user_id, settings, followed):

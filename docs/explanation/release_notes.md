@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.221)**
+
+#### Bug Fixes
+
+*   **A Table With an Empty Cell Is Read, and a Failure That Repeats Is Not Asked For Again**
+    *   A table with an empty cell in a numeric column can be read again by the row-read and row-transformation operations. The empty cell was turned into a value the saved result cannot hold, and the read failed after every row was processed. In run 24 this was every failure of ARMY-10 turns 2 and 3 and TRE-14 turn 2.
+    *   **Behaviour change:** a file exported from such a table now has an empty value in that cell, where it used to have the text `NaN`.
+    *   A failed tabular run now records a closed code, the stage it stopped in (staging, generation or commit) and, where it names one, the column. The orchestration step that ran it fails with the new code `engine_fault`, and the planner is shown the engine's code, the stage, the operation and the table, instead of `result_invalid` with no facts.
+    *   When a request fails the same way twice in a turn, the planner's revision is told so, and a revised plan that asks for exactly that request again is refused, whatever its steps are called. Before, the same failed read ran four times under three names.
+    *   A new test fails when the engine can fail a run without a stage, or record a code without a message.
+    *   (Ref: `functions_tabular_generated_exports.py`, `functions_orchestration_native_results.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_failures.py`, `test_orchestration_run24_repeated_failure.py`, `RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md`)
+
 ### **(v1.0.218)**
 
 #### Bug Fixes
