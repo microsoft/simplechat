@@ -39,7 +39,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_support.screening_gate import activate_screening_for_module  # noqa: E402
 from test_native_tabular_compute_service import (  # noqa: E402
-    CONVERSATION, USER, native_runtime, open_result, submit,
+    CONVERSATION, USER, native_runtime, submit,
 )
 
 # The native suite's tests describe Content Screening active; these run in the same harness.
