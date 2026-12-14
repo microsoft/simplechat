@@ -98,7 +98,7 @@ from functions_orchestration_results import ResultUnavailableError
 from functions_workflow_collections import CollectionSizeError
 from functions_workflow_result_store import WorkflowResultIntegrityError, WorkflowResultStorageUnavailableError
 from functions_task_completeness import context_only_review_step_ids
-from functions_orchestration_failures import ENGINE_FAULT, REQUEST_NAMES_NOT_FOUND
+from functions_orchestration_failures import ENGINE_FAULT, RECORDS_ENUMERATION_DIFFERS, REQUEST_NAMES_NOT_FOUND
 from functions_orchestration_schema import (
     PLAN_STATUS_CANCELLED,
     PLAN_STATUS_COMPLETED,
@@ -819,11 +819,12 @@ def _recorded_observation_codes():
 
     # An answer step's calculation inputs it could not use, or left out (from 1.0.86), what a
     # step asked of its source that the source does not hold (from 1.0.189), and what an engine
-    # that stopped said about it (from 1.0.221).
+    # that stopped said about it (from 1.0.221), and records whose rows differ from what their
+    # plan declares they enumerate (from 1.0.232).
     return (
         RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES,
         CALCULATION_INPUTS_NOT_SINGLE, CALCULATION_INPUTS_LEFT_OUT, REQUEST_NAMES_NOT_FOUND,
-        ENGINE_FAULT,
+        ENGINE_FAULT, RECORDS_ENUMERATION_DIFFERS,
     )
 
 

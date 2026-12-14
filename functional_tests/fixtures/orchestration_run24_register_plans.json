@@ -1,0 +1,89 @@
+{
+ "about": "Run 24 (build 1.0.217) and run 23: the register step and the turns before it, for OIG-10 turn 3 and FAA-10 turn 2, read from the saved runs on the beta, read-only, on 2026-12-14. Step names, output names, column names, step summaries and row counts are as saved; ids are left out. Task results are not exposed by any route, so an earlier result an input read is named by the earlier step whose summary states its count; the input binding itself names only a saved alias.",
+ "cases": {
+  "OIG-10 run 24": {
+   "earlier_results": {
+    "turn 1 analyze_case_narratives.findings": {"kind": "records-v1", "items": 42},
+    "turn 1 reconcile_oigia.records": {"kind": "records-v1", "items": 3},
+    "turn 1 reconcile_oigib.records": {"kind": "records-v1", "items": 6},
+    "turn 1 reconcile_fc1_inventory.records": {"kind": "records-v1", "items": 5},
+    "turn 1 draft_repeatable_process.answer": {"kind": "markdown-v1", "items": 1},
+    "turn 2 confirm_case_separation.answer": {"kind": "markdown-v1", "items": 1}
+   },
+   "register": {
+    "step": "prepare_evidence_register",
+    "inputs": {
+     "case_separation_confirmation": "turn 2 confirm_case_separation.answer",
+     "established_case_review": "turn 1 draft_repeatable_process.answer"
+    },
+    "output": "evidence_register",
+    "column_count": 10,
+    "render_profile": "tabular_records_v1",
+    "rows_written": 13
+   }
+  },
+  "OIG-10 run 23": {
+   "earlier_results": {
+    "turn 1 analyze_narrative_evidence.findings": {"kind": "records-v1", "items": 36},
+    "turn 1 reconcile_selected_records.records": {"kind": "records-v1", "items": 17},
+    "turn 1 reconcile_selected_records.lineage": {"kind": "records-v1", "items": 17},
+    "turn 1 reconcile_selected_records.coverage": {"kind": "structured-v1", "items": 1}
+   },
+   "register": {
+    "step": "prepare_evidence_register",
+    "inputs": {
+     "case_evidence": "turn 1 analyze_narrative_evidence.findings",
+     "reconciliation_records": "turn 1 reconcile_selected_records.records",
+     "reconciliation_lineage": "turn 1 reconcile_selected_records.lineage",
+     "reconciliation_coverage": "turn 1 reconcile_selected_records.coverage"
+    },
+    "output": "evidence_register_records",
+    "column_count": 15,
+    "render_profile": "tabular_records_v1",
+    "rows_written": 27
+   },
+   "inputs_read_by_name": "case_evidence is the only earlier findings result of the conversation, and reconciliation_* the only calculation; the alias of each is not readable."
+  },
+  "FAA-10 run 24": {
+   "earlier_results": {
+    "turn 1 analyze_exercise_briefs.findings": {"kind": "records-v1", "items": 10},
+    "turn 1 calculate_daily_performance.records": {"kind": "records-v1", "items": 2},
+    "turn 1 calculate_daily_performance.lineage": {"kind": "records-v1", "items": 2},
+    "turn 1 calculate_daily_performance.coverage": {"kind": "structured-v1", "items": 1},
+    "saved workflow briefing": {"kind": "markdown-v1", "items": 1}
+   },
+   "register": {
+    "step": "prepare_briefing_assets",
+    "inputs": {
+     "calculated_metrics": "turn 1 calculate_daily_performance.records",
+     "calculation_lineage": "turn 1 calculate_daily_performance.lineage",
+     "calculation_coverage": "turn 1 calculate_daily_performance.coverage",
+     "established_daily_briefing": "saved workflow briefing"
+    },
+    "output": "summary_records",
+    "column_count": 28,
+    "render_profile": "tabular_records_v1",
+    "rows_written": 2
+   },
+   "inputs_read_by_name": "calculated_metrics and calculation_* name the only calculation of the conversation; the alias of each is not readable."
+  },
+  "FAA-10 run 23": {
+   "earlier_results": {},
+   "register": {
+    "step": "prepare_briefing_assets",
+    "inputs": {
+     "calculation_records": "this turn calculate_available_performance_indicators.records",
+     "calculation_lineage": "this turn calculate_available_performance_indicators.lineage",
+     "calculation_coverage": "this turn calculate_available_performance_indicators.coverage",
+     "training_brief_findings": "this turn analyze_training_brief.findings",
+     "established_gap_evidence": "an earlier search result"
+    },
+    "output": "summary_records",
+    "column_count": 7,
+    "render_profile": "tabular_records_v1",
+    "rows_written": 16
+   },
+   "not_read": "The item counts of this turn's own calculation and findings: that run's step summaries were not captured."
+  }
+ }
+}

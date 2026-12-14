@@ -385,9 +385,12 @@ def build_deliverable_availability(settings, *, capabilities, unavailable=None, 
     if rendering:
         recipes.extend([
             {'for': 'CSV or XLSX file', 'steps': (
-                'compose a records-v1 output with explicit columns, then render_file with csv and '
-                'tabular_records_v1, or xlsx and tabular_workbook_v1, and options.columns in the same '
-                'order (xlsx also needs options.sheet_name).'
+                'compose a records-v1 output with explicit columns and enumerates, then render_file with '
+                'csv and tabular_records_v1, or xlsx and tabular_workbook_v1, and options.columns in the '
+                'same order (xlsx also needs options.sheet_name). Every row of a table the plan already '
+                'holds, in columns it holds, is rendered from that table: render_file with csv and '
+                'exact_tabular_records_v1, or xlsx and exact_tabular_workbook_v1, for all its columns, '
+                'or the tabular profiles above with options.columns for some of them.'
             )},
             {'for': 'DOCX or PDF document', 'steps': (
                 'compose a complete markdown-v1 document, then render_file with docx or pdf and '
@@ -1768,6 +1771,42 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
         )
     lines.extend(transformation_delivery_notes(file_outputs))
     return 'Delivery notes:\n' + '\n'.join(lines) if lines else ''
+
+
+def records_enumeration_note(execution_steps):
+    """A deterministic note for records whose rows differ from what their plan declares (from 1.0.232).
+
+    Read from each step record's observation. The records are delivered as written; the note
+    says what was declared and what was written, as information and not as a failure.
+    """
+    from functions_orchestration_failures import RECORDS_ENUMERATION_DIFFERS
+
+    lines = []
+    for step in execution_steps or ():
+        observation = step.get('observation') if isinstance(step, dict) else None
+        if not isinstance(observation, dict):
+            continue
+        differences = (
+            observation.get('outputs') if observation.get('code') == RECORDS_ENUMERATION_DIFFERS
+            else observation.get(RECORDS_ENUMERATION_DIFFERS)
+        )
+        for item in differences or ():
+            if not isinstance(item, dict):
+                continue
+            output = _safe_markdown_text(item.get('output'))
+            sources = ', '.join(f'"{_safe_markdown_text(name)}"' for name in item.get('inputs') or ())
+            rows, items = item.get('rows_out'), item.get('items_in')
+            if item.get('rows') == 'all':
+                lines.append(
+                    f'- "{output}" has {rows} rows. Its plan declares one row for each of the {items} items of '
+                    f'{sources}.'
+                )
+            else:
+                lines.append(
+                    f'- "{output}" has {rows} rows. Its plan declares rows selected from the {items} items of '
+                    f'{sources}.'
+                )
+    return 'Record notes:\n' + '\n'.join(lines) if lines else ''
 
 
 def generated_image_assets(task_results, read_value):

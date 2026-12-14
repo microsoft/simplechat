@@ -311,7 +311,7 @@ def test_a_file_needs_a_render_step_in_its_own_format(harness):
     schema = harness.schema
     rows = compose_step("rows", outputs=[{"name": "rows", "kind": "records-v1", "columns": [
         {"name": "State", "value_type": "string", "nullable": False},
-    ]}])
+    ], "enumerates": {"rows": "authored"}}])
     render = render_step("capitals", "csv", source="rows", output="rows")
     render["arguments"]["options"] = {"columns": ["State"]}
     wanted = [_deliverable("sheet", "file", "A spreadsheet", format="xlsx")]
@@ -339,7 +339,7 @@ def test_a_file_needs_a_render_step_in_its_own_format(harness):
 def test_unambiguous_steps_are_linked_to_their_deliverables(harness):
     rows = compose_step("rows", outputs=[{"name": "rows", "kind": "records-v1", "columns": [
         {"name": "State", "value_type": "string", "nullable": False},
-    ]}])
+    ], "enumerates": {"rows": "authored"}}])
     render = render_step("capitals", "csv", source="rows", output="rows")
     render["arguments"]["options"] = {"columns": ["State"]}
     answer = compose_step("prepare")
@@ -503,7 +503,7 @@ def _csv_plan(*, render_format="csv"):
                 "inputs": {}, "outputs": [{"name": "rows", "kind": "records-v1", "columns": [
                     {"name": "State", "value_type": "string", "nullable": False},
                     {"name": "Capital", "value_type": "string", "nullable": False},
-                ]}],
+                ], "enumerates": {"rows": "authored"}}],
             },
             {
                 "step_id": "capitals", "capability_id": "render_file", "title": "Save the CSV file",
@@ -1572,7 +1572,7 @@ def test_a_revision_may_drop_images_chosen_with_the_image_control(harness, monke
 def test_an_echoed_implicit_answer_is_kept_beside_real_deliverables(harness):
     rows = compose_step("rows", outputs=[{"name": "rows", "kind": "records-v1", "columns": [
         {"name": "State", "value_type": "string", "nullable": False},
-    ]}])
+    ], "enumerates": {"rows": "authored"}}])
     render = render_step("capitals", "csv", source="rows", output="rows")
     render["arguments"]["options"] = {"columns": ["State"]}
     implicit = _normalize(harness, {"steps": [compose_step()], "final_response": input_binding("prepare")})

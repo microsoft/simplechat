@@ -494,6 +494,10 @@ _SHA256_HEX = re.compile(r'[0-9a-f]{64}')
 # "result_invalid" and wrote the same request again under new step names.
 REQUEST_NAMES_NOT_FOUND = 'request_names_not_found'
 REQUEST_NAME_KINDS = ('column', 'sheet', 'table')
+# Records an answer step wrote whose rows differ from what their plan declares they enumerate
+# (from 1.0.232): rows all is one row per item of the input, rows selected at most one. Kept on the
+# step's record as its observation, stated in the reply's note, and read by a later plan.
+RECORDS_ENUMERATION_DIFFERS = 'records_enumeration_differs'
 OBSERVED_NAMES_MAX = 256
 OBSERVED_NAME_CHARS = 200
 
