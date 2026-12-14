@@ -101,6 +101,18 @@ through the platform.
 - `functional_tests/test_plugin_routes_cosmos_contract.py` and
   `functional_tests/test_group_action_fixture_parity.py`: they run the real legacy
   action checks from source, and now read them from `legacy_action_validation.py`.
+- Five test harnesses that run the real document action code from source, a few
+  definitions at a time, now take the moved constants from
+  `functions_document_action_defaults.py`:
+  `test_support/orchestration_research.py` (`document_action_policy_module`, used
+  by the orchestration and workflow tests), the `_document_analysis_seams` harness
+  in `test_group_workflow_round_trip_preservation.py` (shared by the group workflow
+  file-sync tests), `test_mixed_source_hardening.py`,
+  `test_workflow_per_document_analysis_mode.py` and
+  `test_v2_admin_actions_parity.py`. Without this, 108 test files failed in CI with
+  "Missing evaluation definitions in functions_document_analysis.py" or a
+  `NameError` on an action type. The application code was not at fault: those
+  harnesses read the constants from the file they used to live in.
 
 ## Validation
 
@@ -113,5 +125,8 @@ through the platform.
   `test_document_action_capability_settings.py`, `test_m365_action_lifecycle.py`,
   `test_m365_settings_ingress.py`, `test_action_route_cosmos_response_contract.py`
   and the two model endpoint tests that stub the settings imports.
-- The full functional suite ran locally, as the rule for settings changes asks.
+- The 212 test files that read, stub or run the moved names, or that failed in the
+  first CI run, pass locally (one process per file).
+- The full functional suite was run locally again on the fixed commit, as the rule
+  for settings changes asks.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.

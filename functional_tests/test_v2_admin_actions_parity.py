@@ -2,8 +2,9 @@
 #!/usr/bin/env python3
 """
 Functional test pinning V1/V2 parity for the Admin Settings Actions tab.
-Version: 1.0.75
+Version: 1.0.219
 Implemented in: 0.261.074
+1.0.219: the default document and Merge limits are read from functions_document_action_defaults.py.
 Global actions list in actions-config: 0.261.271
 Shared Map Server section: 1.0.75
 
@@ -40,7 +41,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / "application" / "single_app"
 PANES_DIR = APP_ROOT / "templates" / "admin" / "_panes"
 DOCUMENT_ACTIONS_MODULE = APP_ROOT / "functions_document_actions.py"
-DOCUMENT_ANALYSIS_MODULE = APP_ROOT / "functions_document_analysis.py"
+# The default limits live in a leaf module that functions_settings loads (1.0.219).
+DOCUMENT_ACTION_DEFAULTS_MODULE = APP_ROOT / "functions_document_action_defaults.py"
 
 ACTIONS_SECTIONS = (
     "document-action-capabilities-card",
@@ -133,7 +135,7 @@ def document_action_bounds():
 
 def document_action_default_limits():
     """Return the default chat and workflow limits."""
-    source = DOCUMENT_ANALYSIS_MODULE.read_text(encoding="utf-8")
+    source = DOCUMENT_ACTION_DEFAULTS_MODULE.read_text(encoding="utf-8")
     return {
         "chat": literal_assignment(source, "CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS"),
         "workflow": literal_assignment(source, "WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS"),
@@ -142,13 +144,14 @@ def document_action_default_limits():
 
 def merge_default_limits():
     """Return Merge's own document and row defaults and its row bounds."""
-    source = DOCUMENT_ACTIONS_MODULE.read_text(encoding="utf-8")
+    source = DOCUMENT_ACTION_DEFAULTS_MODULE.read_text(encoding="utf-8")
+    bounds_source = DOCUMENT_ACTIONS_MODULE.read_text(encoding="utf-8")
     return {
         "chat_max_documents": literal_assignment(source, "MERGE_CHAT_DEFAULT_MAX_DOCUMENTS"),
         "workflow_max_documents": literal_assignment(source, "MERGE_WORKFLOW_DEFAULT_MAX_DOCUMENTS"),
         "chat_max_rows": literal_assignment(source, "MERGE_CHAT_DEFAULT_MAX_ROWS"),
         "workflow_max_rows": literal_assignment(source, "MERGE_WORKFLOW_DEFAULT_MAX_ROWS"),
-        "row_bounds": literal_assignment(source, "MERGE_ROW_LIMIT_BOUNDS"),
+        "row_bounds": literal_assignment(bounds_source, "MERGE_ROW_LIMIT_BOUNDS"),
     }
 
 

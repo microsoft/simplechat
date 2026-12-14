@@ -2,8 +2,9 @@
 #!/usr/bin/env python3
 """
 Functional test for workflow per-document analysis mode.
-Version: 0.261.332
+Version: 1.0.219
 Implemented in: 0.241.182
+1.0.219: also runs the definitions of functions_document_action_defaults.py.
 
 This test ensures Analyze workflows can persist the Run each document separately
 option, expose the shared UI control, combine per-document execution results,
@@ -32,7 +33,13 @@ def load_document_action_helpers():
     """Execute the real normalizers without importing the Azure-backed runner."""
     path = APP_ROOT / 'functions_document_actions.py'
     tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
-    nodes = [node for node in tree.body if isinstance(node, (ast.Assign, ast.FunctionDef))]
+    # The default capabilities, their action types and limits live in a leaf module (1.0.219).
+    defaults_path = APP_ROOT / 'functions_document_action_defaults.py'
+    defaults_tree = ast.parse(defaults_path.read_text(encoding='utf-8'), filename=str(defaults_path))
+    nodes = [
+        node for node in defaults_tree.body + tree.body
+        if isinstance(node, (ast.Assign, ast.FunctionDef))
+    ]
     with document_analysis_runtime({}) as runtime:
         namespace = {
             'copy': copy,
