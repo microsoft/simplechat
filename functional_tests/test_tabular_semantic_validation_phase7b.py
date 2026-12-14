@@ -2,7 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for Phase 7B semantic field verification and targeted repair.
-Version: 0.250.182
+Version: 1.0.221
+Empty-cell staging and failure stage helpers updated in: 1.0.221
 Implemented in: 0.250.179; shadow verifier fail-open compatibility updated in 0.250.182
 
 This test ensures verifier output is exact and bounded, repairs only failed or
@@ -87,7 +88,7 @@ def _load_runner_semantic_helpers():
 
     blobs = {}
 
-    def upload_json_blob(path, payload, metadata=None, overwrite=True):
+    def upload_json_blob(path, payload, metadata=None, overwrite=True, **_options):
         del metadata, overwrite
         blobs[path] = payload
 

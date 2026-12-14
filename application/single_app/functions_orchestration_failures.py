@@ -171,6 +171,14 @@ FAILURE_MESSAGES = {
         'saved. Ask again to read the current result.'
     ),
     'result_invalid': 'The operation did not produce the complete named results declared by the plan.',
+    # From 1.0.221: the engine that runs the step stopped and said so. Its record keeps the
+    # engine's code, the stage it stopped in and the table, as an ``engine_fault`` observation.
+    # Until 1.0.221 this was result_invalid, whose sentence describes a result the bridge
+    # refused; in run 24 ten failures of one table were reported that way.
+    'engine_fault': (
+        'The engine that runs this step stopped before it produced a result, so no result was '
+        'published.'
+    ),
     # From 1.0.189: a step asked its table for a column, sheet or named table the table does
     # not hold. Run 23 (NASA-09) showed this as result_invalid on four attempts.
     'source_request_mismatch': (
@@ -492,6 +500,12 @@ _SHA256_HEX = re.compile(r'[0-9a-f]{64}')
 # "result_invalid" and wrote the same request again under new step names.
 REQUEST_NAMES_NOT_FOUND = 'request_names_not_found'
 REQUEST_NAME_KINDS = ('column', 'sheet', 'table')
+# A calculation author's statement that no program can compute its step, which the server's
+# check let stand (from 1.0.222). Kept on the step's record as its observation: the kind of thing
+# the author said is missing, the name the server checked, what that check established, and the
+# author's reason marked as the author's words. Before, the step's record held a code and a fixed
+# message; the planner read the statement only as the detail of a different finding.
+AUTHOR_STATEMENT_STANDS = 'author_statement_stands'
 OBSERVED_NAMES_MAX = 256
 OBSERVED_NAME_CHARS = 200
 
@@ -529,6 +543,42 @@ def request_names_observation(kind, not_found, available, *, document_id=None, d
     return observation
 
 
+# What an engine that stopped said about it (from 1.0.221). ``engine_code`` and ``stage`` are
+# the engine's closed values; a stop that stated none has these instead, never another code's.
+ENGINE_FAULT = 'engine_fault'
+ENGINE_FAULT_UNSTATED = 'engine_fault_unstated'
+ENGINE_STAGE_UNSTATED = 'unstated'
+ENGINE_FAULT_DOCUMENTS_MAX = 20
+
+
+def engine_fault_observation(*, engine_code, stage, operation=None, document_ids=(), column=None):
+    """The typed observation of a step whose engine stopped (from 1.0.221).
+
+    The engine's closed code and the stage it stopped in, the operation the step asked of it and
+    the documents it read, and the column when the engine named one. With the capability and the
+    failure code it is the failure's signature: two steps that asked the same thing of the same
+    table and stopped the same way have the same subject, whatever they were called. It holds no
+    value that differs between two identical requests (no step ID, run, time or message).
+    """
+    observation = {
+        'code': ENGINE_FAULT,
+        'engine_code': engine_code if type(engine_code) is str and _CLOSED_CODE.fullmatch(engine_code)
+        else ENGINE_FAULT_UNSTATED,
+        'stage': stage if type(stage) is str and _CLOSED_CODE.fullmatch(stage) else ENGINE_STAGE_UNSTATED,
+    }
+    if type(operation) is str and _CLOSED_CODE.fullmatch(operation):
+        observation['operation'] = operation
+    documents = [
+        value[:OBSERVED_NAME_CHARS] for value in (document_ids if isinstance(document_ids, (list, tuple)) else ())
+        if isinstance(value, str) and value
+    ][:ENGINE_FAULT_DOCUMENTS_MAX]
+    if documents:
+        observation['document_ids'] = documents
+    if isinstance(column, str) and column:
+        observation['column'] = column[:OBSERVED_NAME_CHARS]
+    return observation
+
+
 def observation_subject(observation):
     """A digest of what a refusal was about: its observation without the source's own listing.
 
@@ -559,6 +609,32 @@ def failure_signature(capability_id, failure):
         capability_id if isinstance(capability_id, str) else None, failure.get('code'),
         failure.get('calculation_cause'), failure.get('execution_code'), failure.get('subject_sha256'),
     )
+
+
+# An answer step's check is judged again from the answer it writes on each attempt; its code
+# does not say which requirement was unmet. Its failures are compared on the step (1.0.189).
+SIGNATURE_COMPARED_ON_THE_STEP = frozenset({
+    ANSWER_STATES_GAP_CODE, 'completeness_incomplete', 'completeness_unavailable',
+})
+
+
+def counted_failure_signature(row, capability_id=None):
+    """The signature a failed step counts under for the turn's repeat rule, or None (from 1.0.221).
+
+    Counted: every failure of a step, whatever its kind, except a step that only waited on a
+    failed one, a transient condition of a provider, an answer's check (compared on the step)
+    and a calculation's program, which is authored again on each attempt by its own rule.
+    """
+    if not isinstance(row, dict) or row.get('status') != 'failed':
+        return None
+    failure = row['failure'] if isinstance(row.get('failure'), dict) else {}
+    code = failure.get('code')
+    if (
+        not isinstance(code, str) or code == 'dependency_unavailable' or code in SIGNATURE_COMPARED_ON_THE_STEP
+        or failure.get('calculation_cause') or failure_is_transient(failure)
+    ):
+        return None
+    return failure_signature(row.get('capability_id') or capability_id, failure)
 
 
 # Failures one bounded retry of a read-only step could plausibly outlast. Configuration,

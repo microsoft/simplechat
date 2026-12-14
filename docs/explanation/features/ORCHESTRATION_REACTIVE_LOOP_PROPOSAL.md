@@ -934,8 +934,25 @@ What else was settled:
 - **A calculation author's statement of no kind is answered once** (1.0.189), with what a
   name of each kind is checked against. Made again, it stands and goes to the planner with
   its reason, instead of a retry of the same plan.
+- **An engine that stops says how** (1.0.221). A failed run of the tabular engine records a
+  closed code and the stage it stopped in (staging, generation or commit), and the column when
+  it names one. The bridge passes them on as the step code `engine_fault` with an
+  `engine_fault` observation: the engine's code, the stage, the operation and the tables the
+  step read. A stop that states no code is `engine_fault_unstated`, never `result_invalid`.
+  In run 24 ten failures of one table reached the planner as `result_invalid` with no facts.
+- **The second failure of one signature in a turn is a repeating failure** (1.0.221), whatever
+  its kind. The planner's revision is shown, on the failed step, that the same request failed
+  the same way before (`failed_the_same_way`: times, attempts, step IDs, capability, code and
+  the engine's code). A revision whose step asks for exactly that request again is refused
+  (`failed_request_repeated`), compared by capability, arguments and inputs, with each step it
+  reads compared by what that step asks: the server renames every step that runs again, so a
+  name says nothing. A step that only waited, a provider's passing condition, an answer's
+  check and a calculation's program are decided by their own rules and not counted. In run 24
+  (ARMY-10 t2) the same table read ran four times under three names. A repeating failure of an
+  earlier turn is not yet a fact for the next turn's plan.
 
-See [RUN23_FAILURE_KINDS_FIX.md](../fixes/RUN23_FAILURE_KINDS_FIX.md).
+See [RUN23_FAILURE_KINDS_FIX.md](../fixes/RUN23_FAILURE_KINDS_FIX.md) and
+[RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md](../fixes/RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md).
 
 ```mermaid
 flowchart TD
@@ -944,7 +961,7 @@ flowchart TD
     K -- no --> S{Same failure signature<br/>as the attempt before?}
     S -- no --> R[Same plan again<br/>within the round limit]
     S -- yes --> P
-    P --> C{Revision check:<br/>asks again for what<br/>was refused?}
+    P --> C{Revision check:<br/>asks again for what was refused,<br/>or for a request that failed<br/>twice the same way this turn?}
     C -- yes --> X[Refused, told to the planner<br/>within its correction allowance]
     C -- no --> N[Next attempt runs the revision]
     X --> P

@@ -331,6 +331,10 @@ depends on what the author holds:
 | A program returned for a finding | Is refused with that finding and what the program lacks to state the rule |
 | No program, after being told what a program can do | Stands: `calculation_rule_undefined` |
 
+A statement that stands, of any kind, is the step's observation (from 1.0.222): the kind,
+the name the server checked, what its check established, and the reason marked as the
+author's own words. The planner's revision reads it there.
+
 **Figures kept across turns.** A figure is a number field that holds one value in every
 record of a result. When an earlier question of the conversation was calculated over these
 sources, the author is given that program with the figures it publishes on today's data.

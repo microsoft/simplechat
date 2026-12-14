@@ -1,11 +1,12 @@
 # test_native_tabular_compute_service.py
 """
 Real native query, transformation, checkpoint and data-only service regressions.
-Version: 1.0.164
+Version: 1.0.221
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Replay-location revision identity check added in: 0.261.141
 Re-uploaded source revision replay added in: 0.261.143
+Source rows of a given shape added in: 1.0.221
 
 Provider, Cosmos, Blob and document metadata I/O are local doubles. The native
 plugin/query/transform/runner/readers and screening rules execute for real.
@@ -148,7 +149,9 @@ def _no_network(*args, **kwargs):
 
 
 @contextmanager
-def native_runtime(monkeypatch, row_count=25, scope="personal", filename="source.csv", document_version=1):
+def native_runtime(
+    monkeypatch, row_count=25, scope="personal", filename="source.csv", document_version=1, source_rows=None,
+):
     conversations = MemoryContainer("id")
     parents = MemoryContainer("conversation_id")
     jobs = MemoryContainer("user_id")
@@ -166,9 +169,14 @@ def native_runtime(monkeypatch, row_count=25, scope="personal", filename="source
     if scope != "personal":
         document["group_id" if scope == "group" else "public_workspace_id"] = scope_id
     source_text = io.StringIO()
-    writer = csv.DictWriter(source_text, fieldnames=["Item_ID", "amount"], lineterminator="\n")
+    # ``source_rows`` replaces the generated rows, for a table with a particular shape (from 1.0.221).
+    writer = csv.DictWriter(
+        source_text, fieldnames=list(source_rows[0]) if source_rows else ["Item_ID", "amount"], lineterminator="\n",
+    )
     writer.writeheader()
-    writer.writerows({"Item_ID": f"item-{index:06}", "amount": index} for index in range(1, row_count + 1))
+    writer.writerows(source_rows or (
+        {"Item_ID": f"item-{index:06}", "amount": index} for index in range(1, row_count + 1)
+    ))
     blobs.values[(source_container, source_path)] = {
         "bytes": source_text.getvalue().encode("utf-8"), "etag": "source-blob-1", "metadata": {},
     }
