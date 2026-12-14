@@ -36,6 +36,24 @@ from functions_workflow_alerts import (
     resolve_alert_option,
 )
 
+# Names other modules take from this one, through `from functions_notifications import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "acknowledge_workflow_alert",
+    "dismiss_notification",
+    "get_recent_chat_response_notifications",
+    "get_unread_notification_count",
+    "get_user_notifications",
+    "get_workflow_alert_popups",
+    "mark_all_read",
+    "mark_notification_read",
+    "parse_notification_read_status",
+    "parse_workflow_alert_since_hours",
+]
+
+
 # Constants
 TTL_60_DAYS = 60 * 24 * 60 * 60  # 60 days in seconds (5184000)
 ASSIGNMENT_NOTIFICATIONS_PARTITION_KEY = 'assignment-notifications'

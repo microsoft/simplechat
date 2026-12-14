@@ -19,6 +19,17 @@ from semantic_kernel_plugins.sql_connection_diagnostics import (
     SQL_CONTEXT_KEYS, SQL_ENGINES, valid_native_error, valid_sql_context_property, valid_sqlstate,
 )
 
+# Names other modules take from this one, through `from functions_appinsights import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "configure_diagnostic_context_provider",
+    "ensure_console_error_logging",
+    "setup_appinsights_logging",
+]
+
+
 # Singleton for the logger and Azure Monitor configuration
 _appinsights_logger = None
 _azure_monitor_configured = False

@@ -47,6 +47,18 @@ from functions_service_health import (
     record_semantic_search_quota_exceeded,
 )
 
+# Names other modules take from this one, through `from functions_search import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "SEARCH_DEFAULT_TOP_N",
+    "SEARCH_MAX_TOP_N",
+    "hybrid_search",
+    "normalize_search_top_n",
+]
+
+
 logger = logging.getLogger(__name__)
 
 

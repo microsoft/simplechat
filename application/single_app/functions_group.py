@@ -20,6 +20,30 @@ from functions_appinsights import log_event
 from functions_workspace_branding import DEFAULT_WORKSPACE_HERO_COLOR
 
 
+# Names other modules take from this one, through `from functions_group import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "GROUP_WRITE_CONFLICT_CODE",
+    "GROUP_WRITE_CONFLICT_MESSAGE",
+    "GroupDocumentWriteConflict",
+    "assert_group_role",
+    "check_group_status_allows_operation",
+    "delete_group",
+    "discover_group_records",
+    "find_group_by_id",
+    "get_group_document_reviewer_ids",
+    "get_user_groups",
+    "get_user_role_in_group",
+    "is_user_in_group",
+    "require_active_group",
+    "search_groups",
+    "update_active_group_for_user",
+    "update_group_document_with_etag_guard",
+]
+
+
 # How many times a conditional group-document write re-reads and re-applies its
 # change after losing a race to another writer before it reports a conflict.
 GROUP_DOCUMENT_WRITE_ATTEMPTS = 3
