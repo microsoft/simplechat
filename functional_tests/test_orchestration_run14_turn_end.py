@@ -2,7 +2,7 @@
 # test_orchestration_run14_turn_end.py
 """
 Functional test for the end of a turn the server stopped following.
-Version: 0.261.554
+Version: 1.0.223
 Implemented in: 0.261.554
 
 This test ensures that a failed attempt the server decided to follow and then could not
@@ -80,7 +80,8 @@ def test_a_next_attempt_does_not_inherit_the_first_attempts_message_time():
         "functions_orchestration_recovery.py",
     ), encoding="utf-8") as source_file:
         source = source_file.read()
-    body = source[source.index("    child = run_store._strip_cosmos_metadata(deepcopy(record))"):]
+    # The new attempt is built in one place for a retry and for a held answer's delivery (1.0.223).
+    body = source[source.index("    child = run_store._strip_cosmos_metadata(deepcopy(source))"):]
     dropped = body[:body.index("):")]
     for key in ("assistant_message_id", "assistant_message_created_at", "server_continuation_ended_at"):
         assert f"'{key}'" in dropped, key

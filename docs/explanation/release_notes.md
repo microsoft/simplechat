@@ -13,6 +13,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A new plan rule, `earlier_output_not_bound`: a step that uses the action or agent of an earlier output must read that output or a result it was made from. It checks bindings only, never the task's words. Image and file steps are told the facts but not held to the rule, because their inputs become the new output's content.
     *   (Ref: `functions_orchestration_shown_outputs.py`, `functions_orchestration_executor.py`, `functions_orchestration_services.py`, `functions_orchestration_schema.py`, `functions_orchestration_turn_ledger.py`, `test_orchestration_earlier_output_binding.py`, `test_orchestration_run24_usfs03_outputs.py`, `EARLIER_OUTPUT_NOT_BOUND_FIX.md`)
 
+### **(v1.0.223)**
+
+#### Bug Fixes
+
+*   **A Held Answer Is Delivered When the Search After It Does Not Finish**
+    *   When an answer is held so another search can look for what it could not find, it stays the turn's answer unless a later attempt completes. If the later attempts end without an answer (failed with nothing to follow, the round limit, the model-call budget, or a step the server will not repeat), one more attempt delivers the held answer from its saved check, with no model call, and adds the note "Another search was started for what this answer could not find. It did not finish."
+    *   Nothing is delivered for the person's own cancel, for a turn that is still running or waiting on the person, for a plan waiting for approval, or with the gather-again setting off. Gather-again itself is unchanged.
+    *   A step whose check of a source's current setup or identity gets no answer from that service now fails with its own code, `source_verification_unavailable`, and is retried in place like any read-only step after a passing failure, before a reused step as well as inside one. If it still gets no answer, the attempt ends as a normal failed attempt with a saved reply instead of being left running.
+    *   Found in test run 24 (OWEB-08): the second search's attempt failed on that check, and the answer the first attempt had prepared was never shown.
+    *   (Ref: `functions_orchestration_progress.py`, `functions_orchestration_recovery.py`, `route_backend_orchestration.py`, `functions_orchestration_executor.py`, `HELD_ANSWER_DELIVERED_FIX.md`)
+
 ### **(v1.0.222)**
 
 #### Bug Fixes
