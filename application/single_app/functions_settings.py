@@ -56,7 +56,7 @@ from functions_content_safety import (
     CONTENT_SAFETY_VIOLATION_MESSAGE_DEFAULT,
 )
 from functions_cosmos_throughput import get_default_cosmos_throughput_settings
-from functions_document_actions import get_default_document_action_capabilities
+from functions_document_action_defaults import get_default_document_action_capabilities
 # Re-exported so callers keep importing these from functions_settings. They live
 # in a leaf module because admin_settings_fields needs them and cannot import
 # this one, which builds a Cosmos client at import time through config.
@@ -125,7 +125,7 @@ from functions_rate_limit import (
 )
 from functions_service_health import get_default_service_health
 from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision
-from json_schema_validation import validate_legacy_plugin_settings_update
+from legacy_action_validation import validate_legacy_plugin_settings_update
 from functions_workflow_limits import (
     CHAT_ORCHESTRATION_MAX_HANDOFFS_PER_DAY_DEFAULT,
     CHAT_ORCHESTRATION_MAX_WORKFLOWS_DEFAULT,
