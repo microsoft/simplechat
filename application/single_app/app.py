@@ -278,7 +278,7 @@ register_route_blueprint('backend_speech', register_route_backend_speech, user_r
 register_route_blueprint('backend_tts', register_route_backend_tts, user_required_blueprint)
 
 # Register Swagger documentation routes
-from swagger_wrapper import register_swagger_routes
+from swagger_wrapper import get_auth_security, register_swagger_routes, swagger_route
 register_swagger_routes(app)
 
 import functions_redis_client

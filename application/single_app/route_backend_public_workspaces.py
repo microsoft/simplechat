@@ -40,6 +40,15 @@ from functions_workspace_branding import (
 from functions_route_errors import log_route_exception
 
 
+# Names other modules take from this one, through `from route_backend_public_workspaces import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_public_workspaces",
+]
+
+
 def is_user_in_admins(user_id, admins_list):
     """
     Check if user is in admins list (supports both old format ["id1", "id2"] and new format [{userId, email, displayName}])

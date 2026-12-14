@@ -89,6 +89,15 @@ import time
 import uuid
 
 
+# Names other modules take from this one, through `from route_backend_settings import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_settings",
+]
+
+
 def _resolve_test_payload_secret(payload, path, settings, field_name):
     current = payload if isinstance(payload, dict) else {}
     for part in path[:-1]:

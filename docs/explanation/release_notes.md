@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.217)**
+
+#### Bug Fixes
+
+*   **Export Lists for the Route Modules**
+    *   The 42 route modules that `app.py` star-imports now define `__all__` with their registration function, so the star import no longer copies their Flask helpers, Cosmos containers and settings functions into `app.py`.
+    *   `app.py` imports `swagger_route` and `get_auth_security` itself; it had been getting them through `route_external_health`.
+    *   This clears 42 of CodeQL's 68 `py/polluting-import` alerts.
+    *   (Ref: `app.py`, `route_*.py`, `test_module_all_exports.py`, `STAR_IMPORT_EXPORT_LISTS_ROUTE_MODULES_FIX.md`)
+
 ### **(v1.0.210)**
 
 #### New Features

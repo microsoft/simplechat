@@ -15,6 +15,15 @@ from functions_prompts import *
 from swagger_wrapper import swagger_route, get_auth_security
 
 
+# Names other modules take from this one, through `from route_backend_public_prompts import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_public_prompts",
+]
+
+
 def _get_active_public_workspace_or_error(
     user_id,
     allowed_roles=("Owner", "Admin", "DocumentManager", "User"),

@@ -87,6 +87,15 @@ from functions_debug import debug_print
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
 from functions_route_errors import log_route_exception
 
+# Names other modules take from this one, through `from route_frontend_chats import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_chats",
+]
+
+
 logger = logging.getLogger(__name__)
 
 

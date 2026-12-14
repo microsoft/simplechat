@@ -141,6 +141,15 @@ from support_menu_config import (
     normalize_support_latest_features_visibility,
 )
 
+# Names other modules take from this one, through `from route_frontend_admin_settings import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_admin_settings",
+]
+
+
 AGENTS_PAGE_DEFAULTS = {
     'agents_page_title': 'Find your next AI partner',
     'agents_page_subtitle': 'Explore specialized agents built to accelerate how you work.',
