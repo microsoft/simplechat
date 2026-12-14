@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.216)**
+
+#### Bug Fixes
+
+*   **Export Lists for the Star-Imported Function Modules**
+    *   Twelve function modules that other modules star-import now define `__all__`: activity logging, Application Insights, approvals, chat, content, global actions, groups, notifications, personal actions, prompts, public workspaces and search. A star import of them passes on only their own definitions, not the names they import.
+    *   Eight modules that were getting `logging`, `copy`, `log_event`, typing names, Cosmos containers or Word comment helpers by accident through those star imports now import them directly.
+    *   `test_module_all_exports.py` keeps all 17 checked lists exact. This clears 26 of CodeQL's 68 `py/polluting-import` alerts. The twelve modules leave the import layering guard's `star_targets_without_all` list, which goes from 54 to 42.
+    *   (Ref: `functions_group.py`, `functions_content.py`, `functions_search.py`, `test_module_all_exports.py`, `import_layers.json`, `STAR_IMPORT_EXPORT_LISTS_FUNCTION_MODULES_FIX.md`)
+
 ### **(v1.0.215)**
 
 #### Bug Fixes

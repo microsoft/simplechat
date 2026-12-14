@@ -181,18 +181,6 @@
     ["semantic_kernel_plugins.mcp_plugin", "semantic_kernel_plugins.mcp_plugin_factory"]
   ],
   "star_targets_without_all": [
-    "functions_activity_logging",
-    "functions_appinsights",
-    "functions_approvals",
-    "functions_chat",
-    "functions_content",
-    "functions_global_actions",
-    "functions_group",
-    "functions_notifications",
-    "functions_personal_actions",
-    "functions_prompts",
-    "functions_public_workspaces",
-    "functions_search",
     "route_backend_chats",
     "route_backend_control_center",
     "route_backend_conversations",

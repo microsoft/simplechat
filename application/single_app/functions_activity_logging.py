@@ -17,6 +17,16 @@ from config import cosmos_activity_logs_container
 from runtime_usage import UsageTarget, build_usage_record
 
 
+# Names other modules take from this one, through `from functions_activity_logging import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "coerce_activity_log_user_id",
+    "maybe_log_authenticated_request_login",
+]
+
+
 def log_runtime_usage(target, **fields):
     """Persist only the explicit metadata contract; never log a tool invocation object."""
     try:

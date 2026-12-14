@@ -13,6 +13,7 @@ import base64
 import json
 import os
 import time
+from functions_office_media import extract_docx_comments, format_word_comments_section
 from config import *
 import fitz
 import random

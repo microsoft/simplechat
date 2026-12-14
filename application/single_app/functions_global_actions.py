@@ -35,6 +35,19 @@ from functions_mcp_tool_pinning import validate_mcp_tool_pinning_for_save
 from functions_m365_operations import is_m365_action_type
 
 
+# Names other modules take from this one, through `from functions_global_actions import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "delete_global_action",
+    "get_global_action",
+    "get_global_actions",
+    "save_global_action",
+    "update_global_action_enabled",
+]
+
+
 def _clean_action(action, return_type, action_id=None):
     retired_view = retired_action_management_view(action, "global", "global")
     if retired_view is not None:

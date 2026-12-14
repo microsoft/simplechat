@@ -4,6 +4,15 @@ import types
 from semantic_kernel import Kernel
 from functions_appinsights import log_event
 
+# Names other modules take from this one, through `from functions_chat import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "sort_messages_by_thread",
+]
+
+
 def load_user_kernel(user_id, redis_client):
     """
     Loads the per-user kernel and agent state from Redis, reconstructs as much as possible.
