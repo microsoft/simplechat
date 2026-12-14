@@ -127,7 +127,8 @@ def _site_problem(path, node, function):
 
 def _loop_reauthorization_codes():
     """Every WorkflowLoopInputError code reauthorize_workflow_loop_document can raise."""
-    limits = ast.parse((APP_ROOT / "functions_workflow_limits.py").read_text(encoding="utf-8"))
+    # The loop error classes live in the workflow limit policy leaf module.
+    limits = ast.parse((APP_ROOT / "functions_workflow_limit_policy.py").read_text(encoding="utf-8"))
     defaults = {}
     for node in limits.body:
         if isinstance(node, ast.ClassDef) and node.name in {"WorkflowLoopInputError", "WorkflowLoopLimitError"}:

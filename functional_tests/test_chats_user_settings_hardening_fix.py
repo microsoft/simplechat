@@ -22,8 +22,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 
 
 def _install_auth_stub():
+    # The session these tests build carries no user id, so the current user is None.
     sys.modules['functions_authentication'] = types.SimpleNamespace(
-        get_user_profile_image=lambda: None
+        get_current_user_id=lambda: None,
+        get_user_profile_image=lambda: None,
     )
 
 

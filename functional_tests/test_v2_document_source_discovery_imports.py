@@ -37,6 +37,7 @@ with offline_app_imports() as environment:
     for name in sys.argv[3:]:
         importlib.import_module(name)
     import config
+    import platform_hook_registration  # this probe is a process entry
     import functions_document_source_discovery as discovery
     import functions_document_access_index as indexing
     import route_backend_v2 as routes

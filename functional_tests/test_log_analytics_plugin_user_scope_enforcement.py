@@ -15,6 +15,7 @@ import logging
 import os
 import sys
 import types
+from platform_hooks import platform_hook
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -121,6 +122,7 @@ def test_user_settings_helpers_deny_cross_user_access_without_bypass():
                 "has_request_context": lambda: True,
                 "log_event": lambda *args, **kwargs: None,
                 "logging": logging,
+                "platform_hook": platform_hook,
             },
         )
 

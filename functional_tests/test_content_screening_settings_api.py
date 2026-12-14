@@ -40,6 +40,7 @@ APP_DIR = ROOT_DIR / "application" / "single_app"
 sys.path.insert(0, str(ROOT_DIR))
 sys.path.insert(0, str(APP_DIR))
 
+from platform_hooks import platform_hook
 from content_screening import access, service
 from content_screening.contracts import (
     ContentUnit,
@@ -104,7 +105,7 @@ def settings_functions(**overrides):
         # These tests cover activation as the capability works when it is available;
         # test_content_screening_release_withheld.py covers the withheld release.
         "CONTENT_SCREENING_AVAILABLE": True,
-        "copy": copy, "logging": logging, "log_event": Mock(),
+        "copy": copy, "logging": logging, "log_event": Mock(), "platform_hook": platform_hook,
         "contextmanager": contextmanager,
         "COSMOS_METADATA_FIELDS": COSMOS_METADATA_FIELDS,
         "SETTINGS_REVISION_FIELD": SETTINGS_REVISION_FIELD,
