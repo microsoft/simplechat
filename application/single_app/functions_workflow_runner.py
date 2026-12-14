@@ -12432,6 +12432,12 @@ def _execute_workflow_task_sequence(
         flow_runner = WorkflowFlowRunner(
             workflow, run_id, durable, task_results, actor_user_id=actor_id, settings=settings,
         )
+    # A file-branch task (a file task, or a task only file tasks read) never halts the run (from
+    # 1.0.211): its failure costs only its files, and the run ends partly complete with its report.
+    file_branch_task_ids = frozenset(
+        task_id for task_id, node_id in flow_runner.compiled['task_nodes'].items()
+        if node_id in flow_runner.compiled['file_branch']
+    ) if flow_runner else frozenset()
     if durable is not None:
         reference_cache = durable.snapshot('shared_references') or {}
         control = durable.check()
@@ -12527,7 +12533,7 @@ def _execute_workflow_task_sequence(
                 if validation['eligible']:
                     previous_result_ref = checkpoint_ref
                     previous_task_id = task_id
-                elif error_strategy != 'continue':
+                elif error_strategy != 'continue' and task_id not in file_branch_task_ids:
                     break
                 continue
         created_at = _utc_now_iso()
@@ -13206,10 +13212,15 @@ def _execute_workflow_task_sequence(
                     flow_runner.note_item_failure(task_status)
                 if durable is not None and not completeness:
                     durable.invalidate_task(task_unit_key)
-                if error_strategy != 'continue':
+                if error_strategy != 'continue' and task_id not in file_branch_task_ids:
                     break
             continue
 
+        if task_policy_failure is None and task_id in file_branch_task_ids:
+            # A contained failure names its cause on the file it cost (from 1.0.211): take the typed
+            # facts the task's unit recorded when it failed (from 1.0.207).
+            unit = durable.unit(task_unit_key) if durable is not None else {}
+            task_policy_failure = {key: unit[key] for key in WORKFLOW_FAILURE_FIELDS if unit.get(key) is not None} or None
         _save_workflow_task_run_item(
             workflow,
             run_id,
@@ -13260,7 +13271,7 @@ def _execute_workflow_task_sequence(
                 title=str(task.get('name') or f"Task {task['order']}"),
                 status='failed',
             )
-        if error_strategy != 'continue':
+        if error_strategy != 'continue' and task_id not in file_branch_task_ids:
             if structured_definition:
                 durable.finish_node(state='failed', attempt=max(1, attempt_count), reason_code='task_failed',
                                     consumed_inputs=(attempt_workflow or {}).get('consumed_inputs') or [])
@@ -13284,17 +13295,35 @@ def _execute_workflow_task_sequence(
         from functions_workflow_deliverables import workflow_deliverable_outcomes
 
         merged['deliverable_outcomes'] = workflow_deliverable_outcomes(workflow, task_results)
+    if 'deliverable_outcomes' in merged:
+        # The run card reads these counts from the run record (from 1.0.211). Only files that
+        # were asked for and not made count as not delivered.
+        merged['file_counts'] = {
+            state: sum(1 for outcome in merged['deliverable_outcomes'] if outcome.get('state') == state)
+            for state in ('delivered', 'not_delivered')
+        }
+    files_not_delivered = bool((merged.get('file_counts') or {}).get('not_delivered'))
     if flow_runner is not None:
         for task_result in merged.get('task_results') or []:
             producer = (task_result.get('workflow_result') or {}).get('producer') or {}
             task_result.update({key: producer[key] for key in ('execution_id', 'node_id', 'iteration_path', 'attempt') if key in producer})
         merged['workflow_outputs'] = flow_runner.final_outputs
         if flow_runner.finished and not flow_runner.failed:
+            # Why a run is partly complete, as a closed list: an accepted partial result, files
+            # that were not delivered, or both. Only `not_delivered` counts for files.
+            partial_causes = [
+                cause for cause, present in (
+                    ('accepted_partial_result', flow_runner.partial),
+                    ('files_not_delivered', files_not_delivered),
+                ) if present
+            ]
             merged['workflow_outcome'] = {
                 **merged.get('workflow_outcome', {}),
-                'status': 'completed_partial' if flow_runner.partial else 'completed',
+                'status': 'completed_partial' if partial_causes else 'completed',
                 'success': True,
             }
+            if partial_causes:
+                merged['partial_causes'] = partial_causes
         elif flow_runner.has_loops and flow_runner.failed:
             merged['workflow_outcome'] = {'status': 'failed', 'success': False}
         if flow_runner.has_loops:
@@ -14128,8 +14157,12 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                 'task_results': execution_result.get('task_results') or [],
                 **({'workflow_outputs': execution_result.get('workflow_outputs') or []}
                    if workflow.get('definition_version') == 3 else {}),
-                **({'deliverable_outcomes': execution_result['deliverable_outcomes']}
+                **({'deliverable_outcomes': execution_result['deliverable_outcomes'],
+                    'file_counts': dict(execution_result.get('file_counts') or {})}
                    if 'deliverable_outcomes' in execution_result else {}),
+                # Why the run is partly complete, as a closed list (from 1.0.211).
+                **({'partial_causes': list(execution_result['partial_causes'])}
+                   if outcome['status'] == 'completed_partial' and execution_result.get('partial_causes') else {}),
                 'task_error_count': int(execution_result.get('task_error_count') or 0),
                 'url_access': execution_result.get('url_access') or {},
                 'source_review': execution_result.get('source_review') or {},

@@ -195,7 +195,12 @@ Before you ask:
 6. Follow the run on the card: its status, the step it's on and the time elapsed,
    with **Cancel run** and **Open run**. When the run ends, its outcome is posted in
    this chat, with a card for each file it made. A file it couldn't make is listed
-   as "Not delivered" with its description.
+   as "Not delivered" with its description and why, for example "The step that
+   writes its content did not finish." Since **1.0.211**, a file that can't be
+   made never costs you the rest: the run ends **Partly completed**, you still get
+   its report and every other file, and the card says how many files were made,
+   for example "3 of 4 files made". To get a missing file, ask for it again in
+   the chat.
 
 An edit must keep the manual trigger and the For each over the documents or the
 workspace search, and its tasks can use only your own local agents. URL Access and

@@ -2,8 +2,9 @@
 
 Implemented in version: **0.261.250**. The V2 hand-off card was added in
 version **0.261.295**. Files a hand-off makes were added in version
-**1.0.210** ([Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md)), and
-PowerPoint decks among them in version **1.0.212**.
+**1.0.210** ([Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md)); a file
+that cannot be made ends the run partly complete from version **1.0.211**, and
+PowerPoint decks are among the files from version **1.0.212**.
 
 Application version tracking: `application\single_app\config.py`.
 
@@ -394,8 +395,12 @@ The builder makes a `definition_version` 3 workflow:
   come after the report, so a file never holds up the report.
 
 Every hand-off workflow is durable, manual and turned off. It halts on the first
-error with no retries, has a 24-hour deadline, sends bell alerts on every run at
-info, and uses no Microsoft 365 actions, Run as or chat capabilities.
+error with no retries, except on its file branch: from 1.0.211 a content or file
+task that fails costs only its file, and the run ends **Partly completed** with
+its report and the other files ([A file that cannot be made never stops the
+run](WORKFLOW_FILE_DELIVERABLES.md#a-file-that-cannot-be-made-never-stops-the-run)).
+It has a 24-hour deadline, sends bell alerts on every run at info, and uses no
+Microsoft 365 actions, Run as or chat capabilities.
 
 The loop limit is the administrator's **Workflow Loop Item Limit**
 (`workflow_max_loop_items`, default 500), never above 2,000. Each document costs
@@ -1066,9 +1071,9 @@ document; the 200-document read makes 1,409.
 - A file that reads workspace documents (merge and transform profiles) is not
   offered. Every other registry format and profile is, PowerPoint decks
   included from 1.0.212; a hand-off deck places no generated images.
-- A content task that fails halts the run (hand-off runs halt on the first
-  error), so its report is not delivered either. A file whose render is
-  refused only leaves that file out.
+- A file that cannot be made is left out and named with a reason, and the run
+  ends partly complete (from 1.0.211). That one file cannot be retried on its
+  own after the run ends.
 - A plan refused at run time for losing its approval floor shows Phase 5's text
   about starting a saved workflow.
 - When a gate fails, the capability is left out without a reason, so the

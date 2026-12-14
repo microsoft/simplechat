@@ -15,6 +15,7 @@ workflows here may have. The run's admissions for files come out of the reserve,
 hand-off covers as many documents as before.
 """
 
+import copy
 import sys
 from pathlib import Path
 
@@ -98,6 +99,36 @@ def test_outputs_build_file_tasks_after_the_report(harness):
     }
     # The workflow's own output is still the report.
     assert workflow["flow"]["outputs"][0]["source"]["node_id"] == "report-node"
+
+
+# The run-23 four-file request: two Word documents, an Excel workbook and a Markdown file.
+RUN23_OUTPUTS = [
+    {"deliverable": "summary", "description": "Summary report", "output_format": "docx",
+     "profile": "prepared_report_v1", "instructions": "Write a summary report of the reviews."},
+    {"deliverable": "risks", "description": "Risk memo", "output_format": "docx",
+     "profile": "prepared_report_v1", "instructions": "Write a memo of the risks the reviews found."},
+    {"deliverable": "tracker", "description": "Review tracker", "output_format": "xlsx",
+     "profile": "exact_tabular_workbook_v1"},
+    {"deliverable": "notes", "description": "Reviewer notes", "output_format": "md",
+     "profile": "prepared_text_v1", "instructions": "Write short reviewer notes in Markdown."},
+]
+
+
+def test_every_output_task_and_only_those_are_on_the_file_branch(harness):
+    """A failed output task costs only its file (from 1.0.211): the branch is every output task."""
+    from functions_workflow_flow import compile_workflow_flow
+
+    for outputs in (OUTPUTS, RUN23_OUTPUTS):
+        result = _dry_run(harness, {**DOCS, "outputs": outputs}, DOC_HANDLES)
+        assert result["ok"] is True, result["errors"]
+        workflow = result["workflow"]
+        compiled = compile_workflow_flow(copy.deepcopy(workflow))
+        output_nodes = {node["id"] for node in workflow["flow"]["nodes"] if node["id"].startswith("output-")}
+        assert compiled["file_branch"] == output_nodes
+        # The item analysis, the Collect and the report are what the run delivers; never on it.
+        assert not {"each", "collect", "report-node"} & compiled["file_branch"]
+    # The four-file case: three written files with a content task each, and the workbook.
+    assert len(output_nodes) == 7
 
 
 def test_a_hand_off_without_outputs_is_unchanged(harness):

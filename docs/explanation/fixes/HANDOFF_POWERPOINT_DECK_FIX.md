@@ -94,10 +94,10 @@ code names a format.
 - **A refused deck with the answer check off.** The runner validates the task's
   output once, with no correction. A deck the file refuses leaves the task
   `invalid` with the closed code (error "Output requirements were not met:
-  output_profile_...."). The file task after it does not run, and its file is
-  reported as not delivered. Under hand-off error handling (halt on first
-  error) the run then ends; the partly-complete ending change (1.0.211) is
-  what lets the report still be delivered.
+  output_profile_...."). The content task is on the file branch, so with the
+  partly-complete ending (1.0.211) the file task after it is skipped
+  (`source_not_produced`), the deck is reported not delivered with its reason,
+  and the run ends partly complete with its report and the other files.
 
 ### Limits
 
