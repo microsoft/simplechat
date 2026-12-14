@@ -427,12 +427,12 @@ def test_status_phase_waiting_and_action_mappings(runtime_state, expected_status
 def test_a_finished_run_says_how_many_of_its_files_were_made():
     """From 1.0.211 a terminal row carries the run record's file counts; others carry none."""
     partial = row_for(run_doc(RUN_ID, state="completed_partial",
-                              file_counts={"delivered": 3, "not_delivered": 1}))
+                              file_counts={"delivered": 3, "not_delivered": 1}))[0]
     require(partial["files"] == {"delivered": 3, "not_delivered": 1}, f"file counts missing: {partial}")
-    require(row_for(run_doc(RUN_ID, state="completed"))["files"] is None, "a run without files has no counts")
-    running = row_for(run_doc(RUN_ID, state="running", file_counts={"delivered": 0, "not_delivered": 1}))
+    require(row_for(run_doc(RUN_ID, state="completed"))[0]["files"] is None, "a run without files has no counts")
+    running = row_for(run_doc(RUN_ID, state="running", file_counts={"delivered": 0, "not_delivered": 1}))[0]
     require(running["files"] is None, "a run still going has no counts")
-    malformed = row_for(run_doc(RUN_ID, state="completed", file_counts={"delivered": -1, "not_delivered": "1"}))
+    malformed = row_for(run_doc(RUN_ID, state="completed", file_counts={"delivered": -1, "not_delivered": "1"}))[0]
     require(malformed["files"] is None, "malformed counts are dropped")
 
 
