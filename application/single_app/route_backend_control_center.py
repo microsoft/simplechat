@@ -137,6 +137,15 @@ from functions_appinsights import log_event
 from functions_route_errors import log_route_exception
 
 
+# Names other modules take from this one, through `from route_backend_control_center import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_control_center",
+]
+
+
 ACTIVITY_LOGS_DEFAULT_PER_PAGE = 50
 ACTIVITY_LOGS_MAX_PER_PAGE = 200
 CONTROL_CENTER_MANAGEMENT_DEFAULT_PER_PAGE = 25

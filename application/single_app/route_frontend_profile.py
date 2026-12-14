@@ -18,6 +18,15 @@ from semantic_kernel_fact_memory_store import FactMemoryStore
 from swagger_wrapper import swagger_route, get_auth_security
 import traceback
 
+# Names other modules take from this one, through `from route_frontend_profile import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_profile",
+]
+
+
 def register_route_frontend_profile(bp):
     @bp.route('/profile')
     @swagger_route(security=get_auth_security())

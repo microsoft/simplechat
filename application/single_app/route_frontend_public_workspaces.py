@@ -8,6 +8,15 @@ from functions_settings import *
 from functions_file_sync import FILE_SYNC_MANAGER_ROLES, assert_public_workspace_role, is_file_sync_enabled_for_public_workspace
 from swagger_wrapper import swagger_route, get_auth_security
 
+# Names other modules take from this one, through `from route_frontend_public_workspaces import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_public_workspaces",
+]
+
+
 def register_route_frontend_public_workspaces(bp):
     @bp.route("/my_public_workspaces", methods=["GET"])
     @swagger_route(security=get_auth_security())

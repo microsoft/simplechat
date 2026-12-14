@@ -14,6 +14,15 @@ from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
 
 
+# Names other modules take from this one, through `from route_backend_retention_policy import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_retention_policy",
+]
+
+
 def register_route_backend_retention_policy(bp):
     
     @bp.route('/api/admin/retention-policy/settings', methods=['GET'])

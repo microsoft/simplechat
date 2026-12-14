@@ -2,14 +2,15 @@
 #!/usr/bin/env python3
 """
 Functional test for the explicit __all__ lists of star-imported modules.
-Version: 1.0.216
+Version: 1.0.217
 Implemented in: 1.0.198 (config.py); extended in 1.0.206 to functions_authentication,
 functions_settings, functions_documents and functions_logging; extended in 1.0.216 to
 the twelve star-imported function modules (functions_activity_logging,
 functions_appinsights, functions_approvals, functions_chat, functions_content,
 functions_global_actions, functions_group, functions_notifications,
 functions_personal_actions, functions_prompts, functions_public_workspaces,
-functions_search).
+functions_search); extended in 1.0.217 to the 42 route modules that app.py
+star-imports.
 
 This test ensures that each checked module's __all__ lists exactly the names other
 modules take from it: every listed name is one the module defines on every path (so
@@ -54,6 +55,48 @@ CHECKED_MODULES = (
     'functions_prompts',
     'functions_public_workspaces',
     'functions_search',
+    'route_backend_chats',
+    'route_backend_control_center',
+    'route_backend_conversations',
+    'route_backend_documents',
+    'route_backend_feedback',
+    'route_backend_group_actions_scoped',
+    'route_backend_group_agents_scoped',
+    'route_backend_group_documents',
+    'route_backend_group_endpoints_scoped',
+    'route_backend_group_file_sources_scoped',
+    'route_backend_group_identities_scoped',
+    'route_backend_group_prompts',
+    'route_backend_group_prompts_scoped',
+    'route_backend_groups',
+    'route_backend_models',
+    'route_backend_notifications',
+    'route_backend_prompts',
+    'route_backend_public_documents',
+    'route_backend_public_prompts',
+    'route_backend_public_workspaces',
+    'route_backend_retention_policy',
+    'route_backend_safety',
+    'route_backend_search',
+    'route_backend_settings',
+    'route_backend_users',
+    'route_backend_workflows',
+    'route_external_health',
+    'route_frontend_admin_settings',
+    'route_frontend_agents',
+    'route_frontend_authentication',
+    'route_frontend_chats',
+    'route_frontend_control_center',
+    'route_frontend_conversations',
+    'route_frontend_feedback',
+    'route_frontend_group_workspaces',
+    'route_frontend_groups',
+    'route_frontend_notifications',
+    'route_frontend_profile',
+    'route_frontend_public_workspaces',
+    'route_frontend_safety',
+    'route_frontend_support',
+    'route_frontend_workspace',
 )
 SKIPPED_DIRS = {'__pycache__', 'node_modules', 'static', 'templates', '.venv', 'venv'}
 IMPLICIT_NAMES = set(dir(builtins)) | {

@@ -74,6 +74,15 @@ from functions_document_readiness import documents_ready_required
 from functions_route_errors import log_route_exception
 
 
+# Names other modules take from this one, through `from route_backend_documents import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_documents",
+]
+
+
 def _extract_citation_document_id(chunk, citation_id):
     document_id = (chunk or {}).get('document_id') if isinstance(chunk, dict) else None
     if document_id:

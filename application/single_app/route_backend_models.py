@@ -84,6 +84,15 @@ from functions_genai_mil import fetch_genai_mil_models
 from model_endpoint_profiles import GENAI_MIL_PROFILE, GenAIMilRequestError, get_custom_endpoint_profile
 
 
+# Names other modules take from this one, through `from route_backend_models import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_models",
+]
+
+
 def _get_configured_models(settings, setting_key):
     configured = settings.get(setting_key, {}) or {}
     return configured.get('all', []) if isinstance(configured, dict) else []
