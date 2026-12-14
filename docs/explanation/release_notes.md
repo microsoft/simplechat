@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.215)**
+
+#### Bug Fixes
+
+*   **Four Latent Import Bugs**
+    *   A chat request for a group agent with no group id now resolves against the user's active group. `route_backend_chats` called `require_active_group` without importing it, and the error was swallowed, so the group was always left out. Only the documented failures (no active group, group gone, not a member) now leave it out.
+    *   The admin Semantic Kernel plugins endpoint reads the global kernel from where the loader stores it, and answers "Kernel not initialized" instead of failing when none is loaded.
+    *   `encrypt_key` and `decrypt_key` are removed from `functions_settings.py`: they could not run (undefined `app`, no valid Fernet key) and nothing called them.
+    *   `force_refresh_public_workspace_metrics.py` compiles again.
+    *   (Ref: `route_backend_chats.py`, `app.py`, `functions_settings.py`, `test_import_layering_latent_bugs_fix.py`, `IMPORT_LAYERING_LATENT_BUGS_FIX.md`)
+
 ### **(v1.0.214)**
 
 #### New Features

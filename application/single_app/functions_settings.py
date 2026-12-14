@@ -22,12 +22,10 @@ from app_settings_store import (
 )
 from model_catalog_runtime import configure_catalog_provider
 from model_catalog_updates import CatalogUpdates
-import base64
 from azure.cosmos import exceptions
 from config import *
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from bs4 import BeautifulSoup
-from cryptography.fernet import Fernet, InvalidToken
 from content_screening.contracts import (
     CONTENT_SCREENING_AVAILABLE,
     ScreeningCitationsRequiredError,
@@ -4446,25 +4444,6 @@ def build_migrated_model_endpoints_from_legacy(settings):
         "models": migrated_models,
     }]
 
-
-
-def encrypt_key(key):
-    cipher_suite = Fernet(app.config['SECRET_KEY'])
-    encrypted_key = cipher_suite.encrypt(key.encode())
-    return encrypted_key.decode()
-
-def decrypt_key(encrypted_key):
-    cipher_suite = Fernet(app.config['SECRET_KEY'])
-    try:
-        encrypted_key_bytes = base64.urlsafe_b64decode(encrypted_key.encode())
-        decrypted_key = cipher_suite.decrypt(encrypted_key_bytes).decode()
-        return decrypted_key
-    except InvalidToken:
-        log_event(
-            "Decryption failed due to invalid token.",
-            level=logging.WARNING
-        )
-        return None
 
 def get_user_settings(user_id, allow_cross_user=False):
     """Fetches the user settings document from Cosmos DB, ensuring email and display_name are present if possible."""
