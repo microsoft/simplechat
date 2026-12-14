@@ -15,6 +15,7 @@ from action_runtime_contracts import ActionRecoveryError
 from functions_action_recovery import check_chat_actions, read_recovery, report_action_failure
 from functions_authentication import get_current_user_id, login_required, user_required
 from functions_appinsights import log_event, workflow_log_context
+from functions_chat_turn_end import end_turn_with_failure_reply
 from functions_interaction_csrf import get_interaction_csrf_token as _csrf_token
 from functions_person_wait import interaction_person_wait, waiting_frames
 from functions_person_wait_alerts import alert_person_wait, close_person_wait_alerts
@@ -282,6 +283,10 @@ def _chat_continue(item, user_id):
     @stream_with_context
     def frames():
         stage = "credential_tool_resume"
+        # The turn's reply once it is saved: a failure after that names it (from 1.0.220).
+        saved = None
+        context = None
+        delivered = False
         try:
             result = asyncio.run(execute())
             stage = "credential_response_persistence"
@@ -302,6 +307,7 @@ def _chat_continue(item, user_id):
             publish = credential_services().publish_chat_result
             if publish:
                 saved = publish(user_id, item, saved)
+            delivered = True
             stage = "credential_continuation_finalization"
             _finish_request(user_id, item["id"], item["continuation_claim"], "completed")
             finish_chat_turn_wait(item, user_id, "completed")
@@ -329,7 +335,25 @@ def _chat_continue(item, user_id):
             if status == "failed":
                 finish_chat_turn_wait(item, user_id, "failed")
             _log_continuation_failure(error, item, stage)
-            yield serialize_sse({"error": "Saved work could not be continued. Refresh this conversation."})
+            if status == "ready" and not delivered:
+                # The reply is saved and waits for the person's explicit retry, which delivers
+                # it to the shared conversation without running the work again.
+                yield serialize_sse({"error": "Saved work could not be continued. Refresh this conversation."})
+                return
+            # The turn ends with a saved reply that says it failed; a reply delivered before
+            # the failure is named instead (from 1.0.220). Before, the frame was an error with
+            # no done and no message.
+            publish = credential_services().publish_chat_result
+            yield serialize_sse(end_turn_with_failure_reply(
+                message_id="credential_answer_" + hashlib.sha256(item["id"].encode()).hexdigest(),
+                conversation_id=item["conversation_id"], user_id=user_id,
+                content="The saved work could not be continued. It was not automatically replayed.",
+                code="credential_continuation_failed", saved=saved,
+                persist=lambda message, owner: _persist_screened_assistant(message, owner, settings=settings),
+                publish=(lambda reply: publish(user_id, item, reply)) if publish else None,
+                frame_conversation_id=(context or {}).get("credential_visible_conversation_id"),
+                agent_name=target.get("name"), agent_display_name=target.get("display_name"),
+            ))
 
     return Response(frames(), mimetype="text/event-stream", headers={"Cache-Control": "no-store"})
 

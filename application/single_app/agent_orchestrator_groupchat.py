@@ -131,8 +131,9 @@ class OrchestratorAgent(GroupChatOrchestration):
         # Only call the user-provided callback if it exists and is not this method
         callback = getattr(self, "_user_agent_response_callback", None)
         if callback and callback is not self.agent_response_callback:
+            # asyncio is the module import: an import here made it local to the whole function,
+            # so the check above raised UnboundLocalError (from 1.0.220).
             if asyncio.iscoroutinefunction(callback):
-                import asyncio
                 asyncio.create_task(callback(message))
             else:
                 callback(message)
@@ -151,7 +152,6 @@ class OrchestratorAgent(GroupChatOrchestration):
         # Only call the user-provided callback if it exists and is not this method
         callback = getattr(self, "_user_streaming_agent_response_callback", None)
         if callback and callback is not self.streaming_agent_response_callback:
-            import asyncio
             if asyncio.iscoroutinefunction(callback):
                 await callback(message, is_final)
             else:
