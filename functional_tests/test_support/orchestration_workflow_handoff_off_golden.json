@@ -58960,7 +58960,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -59164,7 +59164,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -59403,7 +59403,7 @@
         "validation_code": "workflow_blueprint_invalid",
         "validation_rule": "reference_unknown",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1878 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146"
+        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1878 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146"
        }
       },
       {
@@ -59633,7 +59633,7 @@
         "validation_code": "workflow_run_invalid",
         "validation_rule": "workflow_not_durable",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1761 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146"
+        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1761 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146"
        }
       },
       {
@@ -60219,7 +60219,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60423,7 +60423,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -60968,7 +60968,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -61172,7 +61172,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -61978,7 +61978,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -62180,7 +62180,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -63266,7 +63266,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -63468,7 +63468,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -64554,7 +64554,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -64756,7 +64756,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -65321,7 +65321,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65525,7 +65525,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -66098,7 +66098,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -66302,7 +66302,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -67403,7 +67403,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -67607,7 +67607,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -68324,7 +68324,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -68528,7 +68528,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -69361,7 +69361,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -69565,7 +69565,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -70152,7 +70152,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1668 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -70356,7 +70356,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3751 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2016 < functions_orchestration_schema.py:validate_plan:2272 < functions_orchestration_schema.py:normalize_plan:3752 < functions_orchestration_planner.py:_normalize:2739 < functions_orchestration_planner.py:plan_request:3146",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"

@@ -316,6 +316,24 @@ def test_no_offered_output_means_no_rule():
     schema.validate_earlier_output_bindings(_plan(_action("label")), old)
 
 
+def test_an_earlier_result_of_the_same_maker_that_showed_nothing_is_not_an_output():
+    """A document read by the same action is a result, not an output a later turn changes.
+
+    Found by the stored-chunk format test: each turn read a document with the same action,
+    and the rule refused every turn after the first.
+    """
+    _references, producers = _producers()
+    unshown = {
+        alias: {**facts, "shown_outputs": []} for alias, facts in producers.items()
+    }
+    schema.validate_earlier_output_bindings(_plan(_action("label")), unshown)
+    old_run = {
+        alias: {name: value for name, value in facts.items() if name != "shown_outputs"}
+        for alias, facts in producers.items()
+    }
+    schema.validate_earlier_output_bindings(_plan(_action("label")), old_run)
+
+
 def test_the_rule_runs_inside_the_plan_requirements():
     _references, producers = _producers()
     plan = {"steps": [{**_action("label"), "role": "gather", "outputs": []}]}

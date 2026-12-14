@@ -2786,7 +2786,8 @@ def validate_earlier_output_bindings(plan, result_producers):
 
     A binding check, never a reading of the step's task: it reads capability ids, the maker's
     typed argument, aliases and bindings. It holds only where the capability reads its inputs
-    as context (``LATER_CHANGE_BIND``), and only for outputs that are offered, so the planner can
+    as context (``LATER_CHANGE_BIND``), and only for offered results that showed something
+    (``shown_outputs``; a document read by the same action is not an output), so the planner can
     always satisfy it. A step that makes something unrelated is refused once and then reads the
     earlier output as one more input.
     """
@@ -2807,7 +2808,7 @@ def validate_earlier_output_bindings(plan, result_producers):
         outputs = sorted(
             alias for alias, facts in result_producers.items()
             if isinstance(facts, dict) and facts.get('capability_id') == maker['capability_id']
-            and facts.get('made_by') == values
+            and facts.get('made_by') == values and facts.get('shown_outputs')
         )
         if not outputs:
             continue

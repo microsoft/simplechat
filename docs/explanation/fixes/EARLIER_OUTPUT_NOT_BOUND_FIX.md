@@ -63,7 +63,9 @@ Fixed in **1.0.230**.
    is absent.
 4. **The rule.** A step whose capability reads its inputs as context (an action or an agent) and
    whose maker made an offered earlier output must read that output or a result it was made
-   from, directly or through any step of the plan. It reads capability ids, the maker's typed
+   from, directly or through any step of the plan. An output is a result whose recorded
+   `shown_outputs` is not empty: an earlier document read by the same action is not one, and a
+   result saved before 1.0.230 has no recorded kind, so it is not held either. It reads capability ids, the maker's typed
    argument, aliases and bindings, never the task's words. It holds only for outputs that are
    offered, so it can always be met. A step that makes something unrelated is refused once and
    then reads the earlier output as one more input.
