@@ -331,6 +331,22 @@ depends on what the author holds:
 | A program returned for a finding | Is refused with that finding and what the program lacks to state the rule |
 | No program, after being told what a program can do | Stands: `calculation_rule_undefined` |
 
+**Columns no record holds a value in.** From **1.0.229** (see
+[RUN24_EMPTY_RESULT_COLUMNS_FIX.md](../fixes/RUN24_EMPTY_RESULT_COLUMNS_FIX.md)), a result with
+records and one or more output columns that hold no value in any record (null or empty text)
+says so wherever it is read:
+
+| Reader | What it is given |
+| --- | --- |
+| The author, reviewing its result | `output_fields_without_a_value_in_any_record` |
+| The answer | `columns_without_a_value` in the calculation's coverage |
+| The step record | `columns_without_a_value` in its observation, or the observation `calculation_columns_without_a_value` when it has no other. Where the author kept the result by stating its rule, `statement_at_review`, with the author's reason marked as its own words |
+| The step summary | "4 of 9 columns hold no value in any record." |
+| A later turn's planner | `rows_with_a_value` for each column of the retained records |
+
+The step still completes: a column can rightly hold nothing, for example the fields of a rule
+the sources do not define.
+
 **Figures kept across turns.** A figure is a number field that holds one value in every
 record of a result. When an earlier question of the conversation was calculated over these
 sources, the author is given that program with the figures it publishes on today's data.

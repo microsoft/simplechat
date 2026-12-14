@@ -728,7 +728,8 @@ An existing-result binding uses step_id:null, output_name:null, and an exact ser
 existing_result alias. retained_results lists those aliases: each is a result an earlier
 turn of this conversation produced and the server kept, with the capability that produced
 it, the question its step answered, the document_ids it was made from, its columns and its
-item_count. A step that reads one reads exactly the data the earlier answer was written
+item_count. A column with rows_with_a_value states how many of those items hold a value in
+it; 0 means no item does. A step that reads one reads exactly the data the earlier answer was written
 from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on
 edges express ordering, not permission to consume undeclared sibling data. Missing producers,
 disabled producers, unsupported kinds, unknown output names, and cycles are errors.

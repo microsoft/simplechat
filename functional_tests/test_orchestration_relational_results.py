@@ -946,6 +946,16 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
                 assert saved["phase"] == "retained" and saved["calls_used"] == 2
                 assert saved["program"]["rules_not_defined"][0]["name"] == "materiality threshold"
                 assert reviews[0]["result_review"]["rules_not_defined"][0]["fields"] == ["material"]
+                # From 1.0.229 the statement that kept the result is kept with it, and the
+                # step states the column the rule leaves empty in every record (run 24, TRE-14 t1).
+                assert saved["statement_at_review"]["kind"] == "rule"
+                assert saved["statement_at_review"]["name"] == "materiality threshold"
+                assert reviews[0]["result_review"]["output_fields_without_a_value_in_any_record"] == ["material"]
+                observation = result["observation"]
+                assert observation["columns_without_a_value"]["columns"] == ["material"]
+                assert observation["statement_at_review"]["name_checked"] == "materiality threshold"
+                assert observation["statement_at_review"]["server_check"] == "rule_already_stated_by_the_kept_program"
+                assert "holds no value in any record" in result["summary"]
             elif mutation == "rule_at_review_then_accepted":
                 # The program ran and does not state the rule its author answers the result
                 # with. The statement is refused with how a program states it, and the result

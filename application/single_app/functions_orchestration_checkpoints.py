@@ -935,6 +935,7 @@ class CheckpointStore:
                 'version', 'phase', 'calls_used', 'completion_contract_version',
                 'program', 'program_sha256', 'completion_confirmed', 'last_failure',
                 'token_usage', 'findings', 'finding_repeated', 'reply_tokens', 'told',
+                'statement_at_review',
             }
             # The ledger of findings given to the author (one more than the calls when a
             # previous attempt's finding was carried in), whether the last one was a repeat,
@@ -963,6 +964,16 @@ class CheckpointStore:
             or not (
                 'reply_tokens' not in state
                 or type(state['reply_tokens']) is int and state['reply_tokens'] > 0
+            )
+            # The statement an author answered its result's review with, where that reply
+            # kept the result (from 1.0.229): its kind, the name and the reason, each bounded.
+            or not (
+                'statement_at_review' not in state
+                or type(state['statement_at_review']) is dict
+                and not set(state['statement_at_review']) - {'kind', 'name', 'reason'}
+                and all(type(value) is str for value in state['statement_at_review'].values())
+                and len(state['statement_at_review'].get('name', '')) <= 200
+                and len(state['statement_at_review'].get('reason', '')) <= 800
             )
         ):
             raise CheckpointError('checkpoint_invalid')
