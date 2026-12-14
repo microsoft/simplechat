@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_claim_check import GAP_INFORMATION, GAP_PERSON
-from functions_orchestration_failures import failure_signature
+from functions_orchestration_failures import SIGNATURE_COMPARED_ON_THE_STEP, failure_signature
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, ROLE_GATHER, approval_floor_capability_ids,
     external_effect_capability_ids, get_capability,
@@ -336,7 +336,7 @@ def _failed_steps(record):
 # An answer step's check is judged again from the answer it writes on each attempt; its code
 # does not say which requirement was unmet. Its failures are compared on the step, as before
 # 1.0.189, so the answer check's own recovery and the gather-again loop are unchanged.
-_COMPARED_ON_THE_STEP = frozenset({ANSWER_STATES_GAP_CODE, 'completeness_incomplete', 'completeness_unavailable'})
+_COMPARED_ON_THE_STEP = SIGNATURE_COMPARED_ON_THE_STEP
 
 
 def _failed_signatures(record):

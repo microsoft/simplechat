@@ -16,6 +16,7 @@ from action_credential_contracts import ActionCredentialError
 from agent_interaction_contracts import AgentInteractionRequired, QuestionWithheld, find_agent_interaction
 from functions_chat_content_checks import CHECK_METADATA, retract_message_content
 from functions_chat_content_review import record_chat_content_incident
+from functions_chat_turn_end import end_turn_with_failure_reply
 from functions_appinsights import log_event
 from functions_person_wait_alerts import close_person_wait_alerts
 from functions_interaction_csrf import get_interaction_csrf_token as _csrf_token
@@ -144,6 +145,8 @@ def _chat_continue(item, user_id):
 
     @stream_with_context
     def frames():
+        # The turn's reply once it is saved: a failure after that names it (from 1.0.220).
+        saved = None
         try:
             result = asyncio.run(execute())
             if result is None:
@@ -233,8 +236,10 @@ def _chat_continue(item, user_id):
             yield serialize_sse({"done": True, "cancelled": True, "full_content": ""})
         except AgentInteractionRequired as error:
             finish_request(user_id, item["id"], item["continuation_claim"], "superseded")
-            for frame in finish_chat_turn_wait(item, user_id, "interrupted", error.event):
-                yield serialize_sse(frame)
+            # Not named frame: that made the execution frame read above local to frames(), so
+            # reading its citations raised UnboundLocalError (from 1.0.220; run 24 NASA-02).
+            for wait_frame in finish_chat_turn_wait(item, user_id, "interrupted", error.event):
+                yield serialize_sse(wait_frame)
         except Exception as error:
             withheld = find_agent_interaction(error, QuestionWithheld)
             if withheld is not None:
@@ -259,8 +264,22 @@ def _chat_continue(item, user_id):
             # A post-resume failure may follow a real effect. Never restart this execution.
             finish_request(user_id, item["id"], item["continuation_claim"], "failed")
             finish_chat_turn_wait(item, user_id, "failed")
-            log_event("[PLUGINS] Agent answer continuation stopped.", extra={"error_type": type(error).__name__})
-            yield serialize_sse({"error": "The saved work could not finish. It was not automatically replayed.", "done": True})
+            log_event("[PLUGINS] Agent answer continuation stopped.", extra={
+                "error_type": type(error).__name__, "reply_saved": saved is not None,
+            })
+            # The turn ends with a saved reply that says it failed, under the id its answer
+            # would have had; an answer saved before the failure is named instead (from 1.0.220).
+            publish = credential_services().publish_chat_result
+            yield serialize_sse(end_turn_with_failure_reply(
+                message_id=f"input_answer_{state.key_for(descriptor['checkpoint_id'])}",
+                conversation_id=item["conversation_id"], user_id=user_id,
+                content="The saved work could not finish. It was not automatically replayed.",
+                code="input_continuation_failed", saved=saved,
+                persist=lambda message, owner: _persist_screened_assistant(message, owner, settings=settings),
+                publish=(lambda reply: publish(user_id, item, reply)) if publish else None,
+                frame_conversation_id=safe_request(item)["conversation_id"],
+                agent_name=target.get("name"), agent_display_name=target.get("display_name"),
+            ))
 
     return Response(frames(), mimetype="text/event-stream", headers={"Cache-Control": "no-store"})
 

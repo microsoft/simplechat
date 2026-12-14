@@ -8,6 +8,9 @@ on:
       - paullizer-react-v2-ui  # Temporary: remove when paullizer-react-v2-ui merges into Development (#1571)
     paths:
       - 'application/single_app/**.py'
+      - 'scripts/**.py'
+      - 'functional_tests/**.py'
+      - 'ui_tests/**.py'
       - '.github/workflows/python-syntax-check.yml'
 
 permissions:
@@ -56,3 +59,9 @@ jobs:
           printf '  - %s\n' "${failed_files[@]}"
           exit 1
         fi
+
+    - name: Check for names read before their function binds them
+      # A name a function binds anywhere is local to the whole function, so reading it
+      # before the binding raises UnboundLocalError even when an outer scope has the name
+      # (pyflakes/ruff F823, standard library only; from 1.0.220, run 24 NASA-02).
+      run: python scripts/check_names_before_assignment.py
