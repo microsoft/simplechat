@@ -8,6 +8,13 @@ A failed task's recovery gate reads as waiting on the person, with the wait's
 `choices` on every waiting row, from version: **1.0.194**
 ([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)).
 
+The message carries a card for each file the run made and a "Not delivered"
+line for each file it could not make, from the run's `deliverable_outcomes`:
+file tasks from version **1.0.210**, and files made by a Merge task from
+version **1.0.213**
+([deliverables](WORKFLOW_FILE_DELIVERABLES.md#delivery-to-the-chat),
+[fix](../fixes/WORKFLOW_MERGE_FILE_PUBLICATION_FIX.md)).
+
 Application version tracking: `application\single_app\config.py`.
 
 Related issue: #1546 (part 6b-1), part of #1543. Builds on
@@ -532,6 +539,7 @@ not vanish when an administrator changes the setting mid-run.
       },
       "error": null,
       "error_code": null,
+      "files": null,
       "retry_blocked": null,
       "actions": {
         "cancel": true,
@@ -612,6 +620,10 @@ Delivery mapping:
 `error` and `error_code` are fixed and never come from the run's raw error text
 or exception text. `expired` returns `It reached its time limit.` with
 `deadline_exceeded`. Failed rows use the same closed failure map as notes.
+
+`files` (from 1.0.211) is null, or on a finished run whose workflow makes files,
+`{delivered, not_delivered}`: the counts the run record saved from its file
+outcomes (`file_counts`). A run still going always has null.
 
 `retry_blocked` is null or one of these codes, checked in this order:
 `retry_unavailable`, `workflow_deleted`, `not_resumable`,
@@ -762,7 +774,7 @@ Once read, the row follows the status row's `phase` and `status`:
 | --- | --- | --- |
 | `queued` or `running` | **Queued** or **Running** | How far the run has got, for example "Step 2 of 5 · 4 min elapsed", and the waiting reason when the row has one. A queued run hasn't started a step, so it shows only the time elapsed. |
 | `waiting` (`needs_you`) | **Needs you**, or **Needs your decision** for the action `decide` | Why the run is waiting, for example "Waiting for your approval.", "Reconnect Microsoft 365 to continue." or "A task failed. Review it, then retry the task or cancel the run." |
-| `completed` or `completed_partial` | **Completed** or **Partly completed** | Where the results went (see below). |
+| `completed` or `completed_partial` | **Completed** or **Partly completed** | When some of the run's files were not made, how many were, for example "3 of 4 files made" (from 1.0.211). Then where the results went (see below). |
 | `failed` or `expired` | **Failed** or **Timed out** | The row's fixed `error` text and, when `retry_blocked` is set, why Retry isn't offered. |
 | `cancelled` | **Cancelled** | The row's `error` text, or "The run was cancelled." when it has none. |
 | An unknown phase or status, a missing field, or a run that dropped out of a complete read | **Status unavailable** | Nothing else. Only **Open run** is offered. |

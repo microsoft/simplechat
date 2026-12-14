@@ -1,8 +1,9 @@
 // test_v2_workflow_run_status.mjs
-// Version: 1.0.194
+// Version: 1.0.211
 // Implemented in: 0.261.251
 // A failed task's recovery gate is a decision ("Needs your decision", Review and decide), and every
 // waiting row carries its wait's choices, from: 1.0.194
+// A finished row carries how many of its files were made ("3 of 4 files made"), from: 1.0.211
 // Executes the V2 client's reading of 6b-1's chat-started workflow run status route
 // (GET /api/v2/orchestration/workflow-runs/status): the response envelope, the rows dropped for ids
 // that can't be used, the rows that fail closed to "Status unavailable" for any value outside the
@@ -66,6 +67,7 @@ const {
     parseWorkflowRunStatusResponse,
     workflowFinishedResultsText,
     workflowRetryBlockedText,
+    workflowRunFilesText,
     workflowRunRowControls,
     workflowRunStatusLabel,
     workflowRunStepLabel,
@@ -430,6 +432,7 @@ test('a good row keeps exactly the route projection, and nothing else it was sen
         delivery: { status: 'pending', generation: null, message_id: null, delivered_at: null, reason: null },
         error: null,
         error_code: null,
+        files: null,
         retry_blocked: null,
         actions: { cancel: true, retry: false, approve: true, open_run: true },
         live: true,
@@ -736,6 +739,33 @@ test('a finished run says where its results went, and results a chat plan used n
         parseRuns([usedInAnswerRow('run-1', { delivery: { reason: 'used_in_a_plan' } })]),
         [unavailableRow()],
     );
+});
+
+// ----- File counts (from 1.0.211) -----
+
+test('a partly completed run says how many of its files were made', () => {
+    const partial = parseRow(deliveredRow('run-1', 1, at(250), {
+        status: 'completed_partial', files: { delivered: 3, not_delivered: 1 },
+    }));
+    assert.deepEqual(partial.files, { delivered: 3, not_delivered: 1 });
+    assert.equal(workflowRunFilesText(partial), '3 of 4 files made');
+    const one = parseRow(deliveredRow('run-2', 1, at(250), {
+        status: 'completed_partial', files: { delivered: 0, not_delivered: 1 },
+    }));
+    assert.equal(workflowRunFilesText(one), '0 of 1 file made');
+    // Every file made, no files, or a server before 1.0.211: nothing to say.
+    const whole = parseRow(deliveredRow('run-3', 1, at(250), { files: { delivered: 2, not_delivered: 0 } }));
+    assert.equal(workflowRunFilesText(whole), null);
+    assert.equal(workflowRunFilesText(parseRow(deliveredRow('run-4', 1, at(250)))), null);
+    const { files: _files, ...older } = deliveredRow('run-5', 1, at(250));
+    assert.equal(parseRow(older).files, null);
+});
+
+test('malformed file counts make the row unavailable', () => {
+    for (const files of [{ delivered: -1, not_delivered: 0 }, { delivered: 1 }, 'three', { delivered: 1.5, not_delivered: 0 }]) {
+        const [row] = parseRuns([deliveredRow('run-1', 1, at(250), { files })]);
+        assert.equal(row.kind, 'unavailable', JSON.stringify(files));
+    }
 });
 
 // ----- Fixed texts -----
