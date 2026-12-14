@@ -6,6 +6,7 @@ Implemented in: 0.261.496
 Test files that import a changed test file selected in: 0.261.499
 Helper code, module objects and uses inside the changed module followed in: 0.261.530
 Decorators counted as part of a definition in: 0.261.531
+The import layering guard runs on every pull request from: 1.0.214
 
 Pull requests into Development run only these files; pull requests into Staging
 and main run every file (see docs/contributing/testing.md, "Test plan").
@@ -83,8 +84,10 @@ FULL_SUITE_PATHS = (
     "scripts/run_tests.py",
     "scripts/select_tests.py",
 )
-# Run on every pull request: they check the CI runner and the selection itself.
-ALWAYS_RUN = ("test_functional_suite_ci_runner.py",)
+# Run on every pull request: they check the CI runner and the selection itself,
+# and the import layering of every application module (a new or moved import
+# anywhere can break it).
+ALWAYS_RUN = ("test_functional_suite_ci_runner.py", "test_import_layering.py")
 
 
 def changed_paths(base, head="HEAD"):

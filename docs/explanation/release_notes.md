@@ -13,6 +13,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   `force_refresh_public_workspace_metrics.py` compiles again.
     *   (Ref: `route_backend_chats.py`, `app.py`, `functions_settings.py`, `test_import_layering_latent_bugs_fix.py`, `IMPORT_LAYERING_LATENT_BUGS_FIX.md`)
 
+### **(v1.0.214)**
+
+#### New Features
+
+*   **Import Layering Guard**
+    *   Every Python module of the application now has one of five bands (base, platform, services, routes, app). A module imports only from its own band or a lower one, and the imports form no cycle. A new functional test reads every import from the source, including the ones inside functions and `importlib.import_module("name")` calls, and fails a pull request that adds an upward import or a cycle.
+    *   The 173 imports that break the rule today, the 54 star-imported modules without `__all__` and the 3 modules that load plugins by computed name are listed in `functional_tests/import_layers.json`. The lists may only shrink: a new CI step fails a pull request that adds an entry, and the test fails when a listed import is fixed but still listed.
+    *   No application code changes. Later changes remove the listed imports by moving code down, passing it in as an argument, or registering it once at startup; together they clear CodeQL's cyclic-import and polluting-import alerts.
+    *   (Ref: `test_import_layering.py`, `import_layers.json`, `check_import_layers_shrink.py`, `functional-test-suite.yml`, `select_tests.py`, `IMPORT_LAYERING_GUARD.md`)
+
 ### **(v1.0.213)**
 
 #### Bug Fixes
