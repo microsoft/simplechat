@@ -1,7 +1,8 @@
 # test_orchestration_harness_execution.py
 """Real-boundary headless V2 preparation, execution and publication regressions.
 
-Version: 1.0.201
+Version: 1.0.223
+A metadata service that did not answer inside a step is retried and typed from: 1.0.223
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Final event takes every model field a run hands it; a failed file step logs its cause, in: 0.261.495
@@ -2744,6 +2745,7 @@ def test_csv_render_requires_an_explicit_projection_from_the_shared_catalog(harn
         compose_step(outputs=[{
             "name": "rows", "kind": "records-v1",
             "columns": [{"name": "id", "value_type": "string", "nullable": False}],
+            "enumerates": {"rows": "authored"},
         }]),
         table,
     ]
@@ -2781,7 +2783,8 @@ def test_explicit_multiple_renders_share_complete_prepared_content(harness):
     table["arguments"]["options"] = {"columns": ["id"]}
     harness.create(
         [
-            compose_step(outputs=[{"name": "rows", "kind": "records-v1", "columns": columns}]),
+            compose_step(outputs=[{"name": "rows", "kind": "records-v1", "columns": columns,
+                                    "enumerates": {"rows": "authored"}}]),
             table,
             render_step("data", "json", output="rows"),
         ],
@@ -3266,6 +3269,7 @@ def test_headless_catalog_checks_exact_profile_not_just_format(harness, admitted
             compose_step(outputs=[{
                 "name": "rows", "kind": "records-v1",
                 "columns": [{"name": "id", "value_type": "string", "nullable": False}],
+                "enumerates": {"rows": "authored"},
             }]),
             render_step("records", "json", output="rows"),
         ],
@@ -4044,6 +4048,7 @@ def test_delivery_refresh_uses_real_committed_files_without_execution(harness):
             compose_step(outputs=[{
                 "name": "rows", "kind": "records-v1",
                 "columns": [{"name": "id", "value_type": "string", "nullable": False}],
+                "enumerates": {"rows": "authored"},
             }]),
             table,
             render_step("data", "json", output="rows"),
@@ -4408,6 +4413,69 @@ def test_real_capture_preserves_headless_authority_classification(
     assert "PRIVATE_" not in json.dumps([saved, messages, failure.value.final_frames])
 
 
+def _metadata_read_retried_in_the_step(harness, monkeypatch, source, fault, code, *, sticky):
+    """A current-metadata read inside a step whose service did not answer (from 1.0.223).
+
+    The read changes nothing, so the step is asked again under the retry in place. Answered the
+    second time, the step completes with a verified answer. Unanswered (``sticky``), the step
+    fails with ``source_verification_unavailable`` and the service's code, and the attempt ends
+    failed with its reply saved and its lease released: never left running, as run 24's OWEB-08
+    attempt was before 1.0.223, and never a refusal of the source.
+    """
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "TRANSIENT_RETRY_WAIT_SECONDS", 0)
+    reads = []
+
+    def answer_after_current_metadata():
+        if sticky or not reads:
+            source.arm(fault)
+        reads.append(True)
+        source.read()
+        return "VERIFIED_ANSWER"
+
+    harness.create(
+        replies=[answer_after_current_metadata, answer_after_current_metadata],
+        final_response=input_binding("prepare"),
+    )
+    execution = harness.prepare()
+    try:
+        frames = execution.execute()
+    finally:
+        execution.close()
+    done = decoded_frames(frames)[-1]
+    saved = harness.read()
+    messages = harness.assistant_messages()
+    [row] = harness.run_store.list_run_steps(saved["id"], "owner", "conversation-1")
+    assert len(reads) == 2 and len(harness.model_calls) == 2
+    assert all(
+        type(error) is source.configuration.ExternalConfigurationServiceError and error.code == code
+        and error.retryable is True for error in source.observed
+    )
+    assert len(source.observed) == (2 if sticky else 1)
+    if sticky:
+        assert done["status"] == saved["status"] == "failed" and done["message_saved"] is True
+        assert (row["status"], row["failure"]["code"], row["failure"]["execution_code"]) == (
+            "failed", "source_verification_unavailable", code,
+        )
+        assert saved["failure"]["code"] == "source_verification_unavailable"
+    else:
+        assert done["status"] == saved["status"] == "completed" and done["message_saved"] is True
+        assert row["status"] == "completed" and messages[-1]["content"].startswith("VERIFIED_ANSWER")
+    assert saved["execution_lease"] is None and execution.lease.stopped.is_set()
+    assert len(messages) == 1 and harness.blobs.file_uploads == 0
+    assert "PRIVATE_" not in json.dumps([messages, saved.get("failure"), row.get("failure")])
+
+
+@pytest.mark.parametrize("fault,code", [
+    ("service", "external_configuration_service_unavailable"),
+    ("timeout", "external_configuration_timeout"),
+    ("throttled", "external_configuration_throttled"),
+])
+def test_a_metadata_read_in_a_step_that_never_answers_ends_the_attempt_failed_and_typed(
+    harness, monkeypatch, current_metadata, fault, code,
+):
+    _metadata_read_retried_in_the_step(harness, monkeypatch, current_metadata, fault, code, sticky=True)
+
+
 @pytest.mark.parametrize("boundary", ["prepare", "source", "model", "finalize", "refresh"])
 @pytest.mark.parametrize("fault,code,retryable", [
     ("service", "external_configuration_service_unavailable", True),
@@ -4422,6 +4490,11 @@ def test_actual_current_metadata_errors_survive_headless_boundaries(
     harness, monkeypatch, current_metadata, boundary, fault, code, retryable,
 ):
     source = current_metadata
+    if boundary == "model" and retryable:
+        # Inside a step, a service that did not answer is retried in place and typed (1.0.223);
+        # at every other boundary it still stops the attempt untouched, below.
+        _metadata_read_retried_in_the_step(harness, monkeypatch, source, fault, code, sticky=False)
+        return
     configuration = source.configuration
     fault_entry_states = []
 

@@ -125,7 +125,13 @@ flat record.
   - two runs through the executor: a register told once whose difference stands (observation
     and note), and a corrected register with neither.
 - `test_orchestration_run24_register_replays.py`: the saved plans (below).
-- Existing tests that plan a compose records output were given a declaration; the planner
+- Existing tests that plan a compose records output were given a declaration, on purpose: a
+  records output with none is now refused, so these plans were written before the rule. Each
+  one's rows are the model's own (`{"rows": "authored"}`), and what each test checks is
+  unchanged. The tests are `test_orchestration_deliverables.py`,
+  `test_orchestration_dependency_runtime.py`, `test_orchestration_export_catalog_admission.py`,
+  `test_orchestration_single_contract_parity.py`, `test_orchestration_answer_after_files.py`
+  and `test_orchestration_harness_execution.py`. The planner
   goldens are recaptured through pytest; the Cosmos boundary digests are refreshed.
 
 ## Validation: proof on saved data

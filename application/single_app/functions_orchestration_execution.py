@@ -134,7 +134,7 @@ from functions_orchestration_context import (
     validate_conversation_snapshot,
 )
 from functions_orchestration_deliverables import (
-    UNREAD_GATHER_MESSAGE, VISUAL_REASONS_OF_A_FINISHED_ANSWER, delivery_notes, gathered_charts,
+    UNREAD_GATHER_MESSAGE, VISUAL_REASONS_OF_A_FINISHED_ANSWER, delivery_notes, gathered_charts, held_answer_note,
     generated_image_assets, project_generated_images, records_enumeration_note, show_gathered_charts,
     unread_gather_steps, visual_delivery,
 )
@@ -194,6 +194,7 @@ from functions_orchestration_usage import (
     ANSWER_COMPOSE_STAGE, answer_context_fill, log_plan_token_usage, observe_model_request,
     public_usage_by_model, summarize_plan_usage_by_model,
 )
+from functions_orchestration_progress import is_hold_delivery
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
     build_failure,
@@ -1141,6 +1142,9 @@ class HarnessExecution:
         self.context.gap_round = deepcopy(self.record.get("gap_round")) if isinstance(
             self.record.get("gap_round"), dict,
         ) else None
+        # Whether this attempt delivers an answer an earlier attempt held (from 1.0.223): it
+        # holds nothing again, and its reply says the search for what was missing did not finish.
+        self.context.hold_delivery = is_hold_delivery(self.record)
         self.context.read_conversation_messages = lambda: _conversation_context(
             self.record, self.lease.message_container, self._read_conversation,
             full_message_ids=self.context.context_message_ids or [],
@@ -2051,6 +2055,11 @@ class HarnessExecution:
             )
             if notes:
                 content.append(notes)
+            # Deterministic, model-free: an answer held to gather again, delivered because the
+            # attempts that gathered again ended without one (from 1.0.223).
+            held_note = held_answer_note(self.record, prepared)
+            if held_note:
+                content.append(held_note)
             # Deterministic, model-free: records whose rows differ from what their plan declares
             # they enumerate, delivered as written (from 1.0.232).
             record_notes = records_enumeration_note(current.get("execution_steps"))

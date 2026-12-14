@@ -66,6 +66,7 @@ from functions_orchestration_context import (
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
 from functions_orchestration_model_failures import ModelProviderUnavailableError
+from functions_orchestration_invocation_capture import OrchestrationInvocationServiceError
 from functions_provider_conditions import (
     TRANSIENT_RETRY_WAIT_SECONDS, ProviderWaitBudget, provider_run_condition_of,
 )
@@ -148,6 +149,64 @@ _TRANSIENT_RETRY_SUMMARY = 'Retrying after a temporary service error.'
 # A step result's mark that the step failed on its own model request, on a provider condition
 # that passes (from 1.0.89). Read only by the retry in place; never saved with the step.
 MODEL_REQUEST_FAILED = 'model_request_failed'
+# A step result's mark that the step could not confirm a source a result it reads came from,
+# because the service that confirms it did not answer (from 1.0.223). Read only by the retry in
+# place; never saved with the step.
+SOURCE_READ_FAILED = 'source_read_failed'
+
+
+def _reads_only(step):
+    """Whether the server may run this step again by itself: it acts on nothing outside the
+    conversation and needs nobody to start it."""
+    return step.get('capability_id') not in external_effect_capability_ids() | approval_floor_capability_ids()
+
+
+def source_verification_failure(error):
+    """The typed failure of a source check whose service did not answer, or None (from 1.0.223).
+
+    Before a step reads a retained result, the server confirms that the source it came from is
+    still set up as it was, and still the person's (``ExternalConfigurationServiceError``,
+    ``ExternalIdentityServiceError``). That read changes nothing. When its service does not
+    answer, on a condition that passes (the error is ``retryable``), the step fails with
+    ``source_verification_unavailable`` and the service's own code as its ``execution_code``.
+    A refusal that would come back the same way is not one, and is raised as before.
+
+    Before 1.0.223 the error left the step as an exception: the attempt was recorded as
+    interrupted with its answer step still running, and nothing retried it (run 24, OWEB-08).
+    """
+    seen = set()
+    current = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, OrchestrationInvocationServiceError):
+            code = getattr(current, 'code', None)
+            if getattr(current, 'retryable', False) is True and isinstance(code, str):
+                return build_failure('source_verification_unavailable', execution_code=code)
+            return None
+        current = current.__cause__
+    return None
+
+
+def _checked_reuse(checkpoints, step, cancel_probe):
+    """``checkpoints.before_step`` for a step whose saved result is reused, and its failure.
+
+    A source check of the saved result whose service did not answer is asked again under the
+    wait policy every outside call shares (``ProviderWaitBudget``), as the retry in place asks a
+    step again (from 1.0.223). When the waits are spent the step fails with that typed failure,
+    so the attempt ends as a failed attempt with a saved reply. A step that acts outside the
+    conversation is never failed this way: its error is raised as before.
+    """
+    waits = ProviderWaitBudget()
+    while True:
+        try:
+            return checkpoints.before_step(step), None
+        except Exception as exc:
+            failure = source_verification_failure(exc) if _reads_only(step) else None
+            if failure is None:
+                raise
+            delay = waits.next_wait(failure)
+            if delay is None or not _pause_before_retry(cancel_probe, delay=delay):
+                return None, failure
 
 
 def _model_request_retry_admitted(step, result):
@@ -171,7 +230,11 @@ def _should_retry_transient(step, result, step_cancel):
     often is ``ProviderWaitBudget``'s to say.
     """
     capability = get_capability(step.get('capability_id'))
-    if not capability or not (capability.get('retry_on_transient') or _model_request_retry_admitted(step, result)):
+    if not capability or not (
+        capability.get('retry_on_transient') or _model_request_retry_admitted(step, result)
+        # A source check that did not answer is a read with no effect (from 1.0.223).
+        or (isinstance(result, dict) and result.get(SOURCE_READ_FAILED) is True and _reads_only(step))
+    ):
         return False
     if not isinstance(result, dict) or result.get('status') != STEP_STATUS_FAILED:
         return False
@@ -1365,6 +1428,24 @@ def _run_dependency_step(
         failed[MODEL_REQUEST_FAILED] = True
         return failed
     except Exception as exc:
+        unverified = source_verification_failure(exc) if _reads_only(step) else None
+        if unverified is not None:
+            # A source check that did not answer: a typed failure the retry in place asks again,
+            # never an interrupted attempt (from 1.0.223).
+            log_event(
+                f'{_LOG_PREFIX} A source a step reads could not be confirmed; its service did not answer.',
+                level=logging.WARNING,
+                extra={
+                    **_step_log_context(context, step), 'error_type': type(exc).__name__,
+                    'failure_code': unverified['code'], 'execution_code': unverified.get('execution_code'),
+                },
+            )
+            failed = build_step_result(
+                status=STEP_STATUS_FAILED, failure=unverified, summary=unverified['message'],
+                error=unverified['message'],
+            )
+            failed[SOURCE_READ_FAILED] = True
+            return failed
         _raise_dependency_service_failure(step, exc)
         if isinstance(exc, OrchestrationFilePolicyError):
             failure = build_failure('file_publication_not_allowed')
@@ -1818,6 +1899,7 @@ def _execute_dependency_plan(
         settings, steps, attempt_index=getattr(context, 'attempt_index', 1),
         followed=getattr(context, 'failure_followed', False),
         final_step_id=context.completeness_final_step, gap_round=context.gap_round,
+        hold_delivery=getattr(context, 'hold_delivery', False) is True,
     )
     context.gather_again_admitted = context.gather_again_reason is None
     # What each gather step of the turn returned, by step ID: how many sources its result cited
@@ -1911,12 +1993,20 @@ def _execute_dependency_plan(
             if callable(revalidate):
                 revalidate()
             previous = checkpoints.previous_terminal_result(step) if checkpoints is not None else None
-            reused = checkpoints.before_step(step) if checkpoints is not None and previous is None else None
+            reused, unverified = (
+                _checked_reuse(checkpoints, step, cancel_probe)
+                if checkpoints is not None and previous is None else (None, None)
+            )
             input_fingerprint = step_input_fingerprint(
                 step, context, checkpoints.binding if checkpoints is not None else None, settings=settings,
             )
             if previous is not None:
                 result = previous
+            elif unverified is not None:
+                result = build_step_result(
+                    status=STEP_STATUS_FAILED, failure=unverified, summary=unverified['message'],
+                    error=unverified['message'],
+                )
             elif reused and reused['result']['status'] == STEP_STATUS_WAITING:
                 if not checkpoints.continuing:
                     raise CheckpointError('result_not_ready')
