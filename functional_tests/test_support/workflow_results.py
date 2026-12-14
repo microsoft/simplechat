@@ -53,6 +53,7 @@ from functions_workflow_bindings import (
 )
 from functions_workflow_validation import (
     validate_workflow_task_output,
+    workflow_check_contract,
     workflow_output_contract_instruction,
     workflow_run_outcome,
 )
@@ -152,6 +153,7 @@ def workflow_result_helpers():
         "load_workflow_reference": load_workflow_reference,
         "resolve_workflow_task_inputs": resolve_workflow_task_inputs,
         "validate_workflow_task_output": validate_workflow_task_output,
+        "workflow_check_contract": workflow_check_contract,
         "workflow_output_contract_instruction": workflow_output_contract_instruction,
         "workflow_run_outcome": workflow_run_outcome,
         "WorkflowModelClient": WorkflowModelClient,

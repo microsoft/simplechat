@@ -766,8 +766,9 @@ def check_and_correct(
 
     ``invoke(messages, stage, response_format=...)`` must be authorized, budgeted,
     deadline-bounded and tool-free. Corrections do not receive a review response format.
-    ``validate(candidate)`` returns a list of safe deterministic deficiency codes.
-    Checkpoint failures propagate: uncertainty about a durable write must stop generation.
+    ``validate(candidate)`` returns a list of safe deterministic deficiency codes; a code whose
+    differences its author can act on is ``{"code", "issues"}`` (from 1.0.212: content written
+    for a file, given the file's refusal). Checkpoint failures propagate: uncertainty about a durable write must stop generation.
 
     The check is made claim by claim (``functions_claim_check``). Every finding goes to
     ``answer_again(candidate, findings)``, the answer step writing the answer again from its

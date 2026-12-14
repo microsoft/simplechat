@@ -234,6 +234,9 @@ TURN_PIECE = "turn_context"
 # field is content throughout. Before, every value of a slide deck was a claim, so its schema
 # version, its slide count and every box's measurements were shown as unconfirmed statements.
 CONTENT_KEY = "x-content"
+# The key ``answer_content`` gives an answer that is one value read whole by its schema, not an
+# object of named outputs (from 1.0.212). No output is named with the empty string.
+WHOLE_ANSWER = ""
 CONTENT_TEXT = "text"
 CONTENT_BLOCK = "block"
 CONTENT_KINDS = (CONTENT_TEXT, CONTENT_BLOCK)
@@ -740,7 +743,17 @@ def answer_content(contract):
     fields (``CONTENT_KEY``) is read by that schema: only those fields are content. Any other
     output, such as records or a value whose schema marks nothing, is content throughout. The
     output's own schema decides, never the names of its fields (from 1.0.56).
+
+    A contract with no outputs whose answer is one value (a workflow task's) and whose
+    ``schema`` marks content fields is read by that schema as a whole: ``{WHOLE_ANSWER:
+    schema}`` (from 1.0.212). It is how a slide deck a workflow task writes for its file is read,
+    as a chat step's deck is.
     """
+    if (
+        isinstance(contract, dict) and not isinstance(contract.get("outputs"), list)
+        and isinstance(contract.get("schema"), dict) and _declares_content(contract["schema"])
+    ):
+        return {WHOLE_ANSWER: contract["schema"]}
     if not isinstance(contract, dict) or not isinstance(contract.get("outputs"), list):
         return None
     profiles = contract.get("profiles") if isinstance(contract.get("profiles"), dict) else {}
@@ -912,7 +925,9 @@ def _segments(candidate, json_text, *, with_empty=False, content=None, records=N
                 for index, child in enumerate(item):
                     typed(child, f"{path}[{index}]", rule, root)
 
-    if isinstance(value, dict) and isinstance(content, dict):
+    if isinstance(content, dict) and WHOLE_ANSWER in content:
+        typed(value, "", content[WHOLE_ANSWER], content[WHOLE_ANSWER])
+    elif isinstance(value, dict) and isinstance(content, dict):
         for name, child in value.items():
             schema = content.get(name)
             if (

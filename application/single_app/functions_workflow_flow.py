@@ -719,7 +719,22 @@ def compile_workflow_flow(workflow):
         kinds = {contract_kind(contract, selector) for contract, selector in source_contracts(bindings[0]["source"]).values()}
         if kinds != {bindings[0]["expected_kind"]}:
             raise WorkflowDefinitionError("A file task's input must be exactly the kind its binding declares.")
-        workflow_file_source_kind(file_output, bindings[0]["expected_kind"])
+        source_kind = workflow_file_source_kind(file_output, bindings[0]["expected_kind"])
+        if source_kind == "structured_value":
+            # A profile with a schema of its own (a slide deck) is made only from content written
+            # for it, so the content was held to the file's checks before it is rendered (from 1.0.212).
+            from functions_generated_export_registry import prepared_content_schema
+
+            if prepared_content_schema(file_output["output_format"], file_output["profile"]):
+                wanted = {"output_format": file_output["output_format"], "profile": file_output["profile"]}
+                if any(
+                    contract.get("prepared_for") != wanted
+                    for contract, _selector in source_contracts(bindings[0]["source"]).values()
+                ):
+                    raise WorkflowDefinitionError(
+                        f"A {file_output['output_format']} file with profile {file_output['profile']} is made from "
+                        "content written for it: its producer's output contract names the file in prepared_for.",
+                    )
 
     def check_predicate(predicate, bindings):
         used = {binding["name"]: binding for binding in bindings}

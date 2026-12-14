@@ -369,6 +369,21 @@ The legacy message PPTX planner has an LLM fallback,
 path bypasses that call. This new Render profile uses neither path and never
 imports the legacy route or composes slides implicitly.
 
+From **1.0.212** the registry gives any author of prepared content the schema
+and check its file applies before the file is made:
+`prepared_content_schema(output_format, profile)` returns the profile's
+`input_schema`, and `check_prepared_content(output_format, profile, value,
+available_images=None)` (`functions_generated_file_exports.py`) validates a
+structured value against it and, for a slide deck, runs
+`prepare_generated_slide_deck`: counts, limits, geometry and text fit. Errors
+are the owners' typed errors with their differences (`issues` or `detail`), and
+`limit_exceeded` for too many slides names the rule `slides_over_limit`. With
+`available_images`, an image shape whose reference the author was not supplied
+is refused as `invalid_data` with rule `image_unavailable`. A workflow task
+that writes a file's content (`prepared_for`, see
+[Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md)) is held to this
+check, as a chat compose step's deck is held to the same deck preparation.
+
 ### Bounds, Ownership and Failure Behavior
 
 Structured/text serialization writes to a private temporary binary file in the working
