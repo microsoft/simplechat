@@ -41,6 +41,7 @@ APP = ROOT / "application" / "single_app"
 if str(APP) not in sys.path:
     sys.path.insert(0, str(APP))
 
+from platform_hooks import platform_hook
 from functions_terms_of_use_config import (
     TERMS_OF_USE_REVISION_KEY,
     get_terms_of_use_config,
@@ -352,6 +353,7 @@ def load_update_settings(store):
         "_get_app_settings_store": lambda: store,
         "log_event": lambda *_args, **_kwargs: None,
         "is_tabular_processing_enabled": lambda _settings: False,
+        "platform_hook": platform_hook,
     }
     for name in (
         "normalize_group_workflow_assignment_settings", "normalize_agents_page_promoted_popular_settings",

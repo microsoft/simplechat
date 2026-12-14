@@ -485,15 +485,21 @@ def test_plugin_repairs_preserve_other_plugins_and_reject_failed_writes(
 
 def load_service_health_function(function_name, store):
     filename = "functions_service_health.py"
-    tree = ast.parse((APP_DIR / filename).read_text(encoding="utf-8"))
-    namespace = {
-        node.targets[0].id: ast.literal_eval(node.value)
-        for node in tree.body
-        if isinstance(node, ast.Assign)
-        and isinstance(node.targets[0], ast.Name)
-        and node.targets[0].id.startswith("SEMANTIC_SEARCH_")
-    }
-    for helper_name in ("get_default_service_health", "_utc_now_iso", "_sanitize_error_summary"):
+    defaults_filename = "functions_service_health_defaults.py"
+    namespace = {}
+    for source in (defaults_filename, filename):
+        tree = ast.parse((APP_DIR / source).read_text(encoding="utf-8"))
+        namespace.update({
+            node.targets[0].id: ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id.startswith("SEMANTIC_SEARCH_")
+        })
+    namespace["get_default_service_health"] = load_function(
+        defaults_filename, "get_default_service_health", store, **namespace
+    )
+    for helper_name in ("_utc_now_iso", "_sanitize_error_summary"):
         namespace[helper_name] = load_function(filename, helper_name, store, **namespace)
     return load_function(filename, function_name, store, **namespace)
 
