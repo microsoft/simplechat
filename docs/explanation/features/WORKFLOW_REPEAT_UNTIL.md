@@ -533,8 +533,8 @@ python -m pytest -q .\functional_tests\test_workflow_repeat_execution.py -k real
 The first selection passed **64 tests**, with the threshold case deselected.
 The separate threshold selection passed **1 test** in approximately **402
 seconds**. That duration is local test evidence, not a production performance
-guarantee. Since 1.0.238 the threshold case takes about @@THRESH@@ seconds on the
-same kind of machine.
+guarantee. Version 1.0.238 made each round cost the same however many came before it;
+see the [round cost fix](../fixes/WORKFLOW_REPEAT_ROUND_COST_FIX.md) for current timings.
 
 **These are fictional, closed fixtures, not live Azure, Cosmos, Blob, model,
 or publication-service validation.** They exercise the production runner,
