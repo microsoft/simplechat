@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.243)**
+
+#### Bug Fixes
+
+*   **An Agent's File Can Hold the Rows of Several Action Results**
+    *   A file a reply owes could take the rows of one action function. When a request covered several, such as the warning samples, alarms and events of a telemetry review, no file was made. The agent now names a list of results. Each row says which result it came from, and the columns are the union.
+    *   The agent can keep only the rows the request is about, with a condition on one column of each result, and can keep an argument of its calls as a column, such as the parameter each history was read for.
+    *   An agent that named its action by the name on its own tool list was told that the function had not been called. Either name of the action now works, and two actions of the same type can be told apart.
+    *   The agent is told how many rows were kept, left out and dropped as repeats. A name that cannot be used returns what can be named, with row counts and columns.
+    *   (Ref: `generated_file_plugin.py`, `functions_generated_file_exports.py`, `plugin_invocation_logger.py`, `test_generated_file_several_named_results.py`, `FILE_FROM_SEVERAL_NAMED_RESULTS_FIX.md`)
+
 ### **(v1.0.236)**
 
 #### Bug Fixes
