@@ -229,7 +229,7 @@ class OperationJournal:
         """A connector sent a write and lost its answer: end the step and keep the call claimed.
 
         The connector returns the loss as its result, which would otherwise be saved as a
-        finished call (from 1.0.246).
+        finished call (from 1.0.240).
         """
         if self.failure is None:
             self.failure = OperationRecoveryError()

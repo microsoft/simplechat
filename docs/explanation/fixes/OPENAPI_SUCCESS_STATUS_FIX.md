@@ -1,8 +1,8 @@
-# OpenAPI Success Status Fix (v1.0.246)
+# OpenAPI Success Status Fix (v1.0.240)
 
-Fixed/Implemented in version: **1.0.246**
+Fixed/Implemented in version: **1.0.240**
 
-Related configuration update: `VERSION = "1.0.246"` in `application/single_app/config.py`.
+Related configuration update: `VERSION = "1.0.240"` in `application/single_app/config.py`.
 
 ## Issue
 

@@ -2,8 +2,8 @@
 # test_openapi_success_status_outcomes.py
 """
 Functional test for HTTP success statuses and unknown write outcomes of HTTP actions.
-Version: 1.0.246
-Implemented in: 1.0.246
+Version: 1.0.240
+Implemented in: 1.0.240
 
 This test ensures that the OpenAPI action reports every 2xx answer as a success (200, 201,
 202, 204, an empty body and a write answered in text), keeps redaction, truncation and

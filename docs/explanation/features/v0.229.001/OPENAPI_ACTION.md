@@ -256,7 +256,7 @@ The plugin includes comprehensive error handling:
 
 ### API Answers
 
-From **1.0.246**, every 2xx status is a success:
+From **1.0.240**, every 2xx status is a success:
 
 - JSON is returned as the API sent it. Large answers are shortened.
 - 202 is returned with `status: "accepted"` and a message that the work is not finished.
