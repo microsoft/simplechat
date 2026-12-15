@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.234)**
+
+#### Bug Fixes
+
+*   **Pull Request CI Runs the Tests That Scan Every Module**
+    *   Pull requests into Development run only the test files a change can affect. A test that walks a folder and checks every file names no module, so no change selected it. In 1.0.224 a second built `log_event` message reached the planner this way, and the test that counts them failed on Development only.
+    *   A test that lists a folder, in its own code, in helper code it imports or in a script it runs, is now selected for every change. The selector reads this from the code, so a new test of this kind is covered without being added to a list.
+    *   This adds about 85 test files to a pull request into Development.
+    *   (Ref: `scripts/select_tests.py`, `test_functional_suite_ci_runner.py`, `FUNCTIONAL_TEST_SELECTION_WHOLE_TREE_TESTS_FIX.md`)
+
 ### **(v1.0.231)**
 
 #### Bug Fixes
