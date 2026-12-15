@@ -430,7 +430,7 @@ def test_tabular_invocation_slicing_is_extracted_without_route_runtime_import():
     assert get_new_plugin_invocations(invocations, len(invocations) + 1) == []
     assert ("route_backend_chats" in sys.modules) is route_was_loaded
 
-    # One definition, which chat and workflow both import (1.0.237).
+    # One definition, which chat and workflow both import (1.0.251).
     assert get_new_plugin_invocations.__module__ == "functions_tabular_invocations"
     assert CHAT_SOURCES.read_text(encoding="utf-8").count("def get_new_plugin_invocations(") == 1
 
