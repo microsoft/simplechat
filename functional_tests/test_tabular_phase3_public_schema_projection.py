@@ -341,7 +341,7 @@ def test_row_source_checks_and_generic_finalizer_guard():
         "success": True,
         "plugin_name": "GeneratedFile",
         "function_name": "use_action_result",
-        "function_result": json.dumps({"selected": True, "function_name": "lookup_rows", "plugin_name": ""}),
+        "function_result": json.dumps({"selected": True, "results": [{"function_name": "lookup_rows"}]}),
     }
     passthrough_payload = build_generated_file_export(
         "Create a CSV with exactly these columns: Risk, Reason.",

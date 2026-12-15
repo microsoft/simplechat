@@ -73,8 +73,8 @@ AGENT_CITATIONS = [
         "function_name": exports.NAMED_ACTION_RESULT_FUNCTION_NAME,
         "success": True,
         "function_result": json.dumps({
-            "selected": True, "function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin",
-            "row_count": 1, "call_count": 1, "columns": COLUMNS, "rows_truncated": False,
+            "selected": True, "row_count": 1, "columns": COLUMNS, "rows_truncated": False,
+            "results": [{"function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin"}],
         }),
     },
 ]

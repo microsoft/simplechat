@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for CSV artifacts built from the rows a reply names.
-Version: 1.0.90
-Implemented in: 0.260.007; the rows the reply names in 1.0.90
+Version: 1.0.243
+Implemented in: 0.260.007; the rows the reply names in 1.0.90; a list of results in 1.0.243
 
 Two customer conversations asked a telemetry agent to retrieve BatteryVoltage1 and create a
 CSV. The agent retrieved 900 authorized samples, but the published artifact held 3 rows in one
@@ -44,7 +44,7 @@ from functions_generated_file_exports import (  # noqa: E402
     build_generated_file_export,
     build_generated_file_output_guidance,
     find_named_action_result,
-    resolve_named_action_result,
+    resolve_named_action_results,
     resolve_pending_generated_file_format,
 )
 
@@ -122,9 +122,16 @@ def named(function_name, plugin_name='', success=True, selected=True):
         'function_name': NAMED_ACTION_RESULT_FUNCTION_NAME,
         'success': success,
         'function_result': json.dumps({
-            'selected': selected, 'function_name': function_name, 'plugin_name': plugin_name,
+            'selected': selected, 'results': [{'function_name': function_name, 'plugin_name': plugin_name}],
         }),
     }
+
+
+def resolve_one(function_results, function_name, plugin_name=''):
+    """One named result, as the tool resolves it (a list of results from 1.0.243)."""
+    return resolve_named_action_results(
+        function_results, [{'function_name': function_name, 'plugin_name': plugin_name}],
+    )
 
 
 def build_sample_excerpt_reply(excerpt_row_count=3):
@@ -209,11 +216,11 @@ def test_clarification_turn_publishes_no_artifact():
 def test_named_pages_are_one_dataset_without_discovery_rows():
     """Every page of the named function, in call order; the turn's other calls are not rows."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
-    resolved = resolve_named_action_result(FULL_TURN_FUNCTION_RESULTS, 'list_parameter_history')
-    assert resolved['row_count'] == len(TELEMETRY_ROWS) and resolved['call_count'] == 2
+    resolved = resolve_one(FULL_TURN_FUNCTION_RESULTS, 'list_parameter_history')
+    assert resolved['row_count'] == len(TELEMETRY_ROWS) and resolved['results'][0]['call_count'] == 2
     assert resolved['rows'] == TELEMETRY_ROWS
     assert resolved['columns'] == list(TELEMETRY_COLUMNS)
-    assert resolved['plugin_name'] == 'YamcsPlugin' and resolved['rows_truncated'] is False
+    assert resolved['results'][0]['plugin_name'] == 'YamcsPlugin' and resolved['rows_truncated'] is False
 
     # A page that re-reads rows an earlier page gave adds only its new rows; repeats inside
     # one response are records the action counted, and stay.
@@ -221,40 +228,41 @@ def test_named_pages_are_one_dataset_without_discovery_rows():
         {**FULL_TURN_FUNCTION_RESULTS[2], 'function_result': {'rows': TELEMETRY_ROWS[:450]}},
         {**FULL_TURN_FUNCTION_RESULTS[3], 'function_result': {'rows': TELEMETRY_ROWS[400:]}},
     ]
-    assert resolve_named_action_result(overlapping, 'list_parameter_history')['row_count'] == 900
+    assert resolve_one(overlapping, 'list_parameter_history')['row_count'] == 900
     repeated = [{**FULL_TURN_FUNCTION_RESULTS[2], 'function_result': {'rows': [TELEMETRY_ROWS[0]] * 2}}]
-    assert resolve_named_action_result(repeated, 'list_parameter_history')['row_count'] == 2
+    assert resolve_one(repeated, 'list_parameter_history')['row_count'] == 2
 
 
 def test_a_name_the_turn_does_not_resolve_is_a_typed_finding():
     """Each finding is a closed code with typed detail; no rows are read from elsewhere."""
     assert_app_version_at_least(IMPLEMENTED_VERSION)
-    assert resolve_named_action_result(FULL_TURN_FUNCTION_RESULTS, ' ') == {'finding': 'function_name_missing'}
-    not_called = resolve_named_action_result(FULL_TURN_FUNCTION_RESULTS, 'get_parameter_values')
-    assert not_called == {
-        'finding': 'function_not_called',
-        'nameable_functions': ['list_instances', 'list_parameters', 'list_parameter_history'],
-    }
+    assert resolve_one(FULL_TURN_FUNCTION_RESULTS, ' ')['finding'] == 'function_name_missing'
+    not_called = resolve_one(FULL_TURN_FUNCTION_RESULTS, 'get_parameter_values')
+    assert not_called['finding'] == 'function_not_called'
+    assert [(item['function_name'], item['row_count']) for item in not_called['nameable_results']] == [
+        ('list_instances', 1), ('list_parameters', 1), ('list_parameter_history', 900),
+    ]
     # A selection is never itself a result to name, and a failed call is not a result.
     failed = [{**TELEMETRY_FUNCTION_RESULTS[0], 'success': False}, named('list_parameter_history')]
-    assert resolve_named_action_result(failed, 'list_parameter_history')['finding'] == 'function_not_called'
-    assert resolve_named_action_result(failed, NAMED_ACTION_RESULT_FUNCTION_NAME)['finding'] == 'function_not_called'
+    assert resolve_one(failed, 'list_parameter_history')['finding'] == 'function_not_called'
+    assert resolve_one(failed, NAMED_ACTION_RESULT_FUNCTION_NAME)['finding'] == 'function_not_called'
 
     two_plugins = TELEMETRY_FUNCTION_RESULTS + [{
         **TELEMETRY_FUNCTION_RESULTS[0], 'plugin_name': 'BackupYamcsPlugin',
         'function_result': {'rows': TELEMETRY_ROWS[:5]},
     }]
-    assert resolve_named_action_result(two_plugins, 'list_parameter_history') == {
-        'finding': 'function_ambiguous', 'plugin_names': ['YamcsPlugin', 'BackupYamcsPlugin'],
-    }
-    chosen = resolve_named_action_result(two_plugins, 'list_parameter_history', 'BackupYamcsPlugin')
-    assert chosen['row_count'] == 5 and chosen['plugin_name'] == 'BackupYamcsPlugin'
+    assert resolve_one(two_plugins, 'list_parameter_history')['refused_results'] == [{
+        'index': 0, 'error_code': 'function_ambiguous', 'function_name': 'list_parameter_history',
+        'plugin_names': ['YamcsPlugin', 'BackupYamcsPlugin'],
+    }]
+    chosen = resolve_one(two_plugins, 'list_parameter_history', 'BackupYamcsPlugin')
+    assert chosen['row_count'] == 5 and chosen['results'][0]['plugin_name'] == 'BackupYamcsPlugin'
 
     prose = [{
         'plugin_name': 'NotesPlugin', 'function_name': 'summarize', 'success': True,
         'function_result': 'The voltage stayed critical for the whole window.',
     }]
-    assert resolve_named_action_result(prose, 'summarize') == {'finding': 'result_has_no_rows', 'call_count': 1}
+    assert resolve_one(prose, 'summarize')['refused_results'][0]['error_code'] == 'result_has_no_rows'
 
 
 def test_a_selection_that_no_longer_resolves_makes_no_file():
@@ -276,7 +284,7 @@ def test_only_the_last_successful_selection_names_the_rows():
         named('list_instances', selected=False),
     ]
     resolved = find_named_action_result(function_results)
-    assert resolved['function_name'] == 'list_parameter_history' and resolved['row_count'] == 900
+    assert resolved['results'][0]['function_name'] == 'list_parameter_history' and resolved['row_count'] == 900
     assert find_named_action_result(FULL_TURN_FUNCTION_RESULTS) is None
     assert find_named_action_result(None) is None
 
