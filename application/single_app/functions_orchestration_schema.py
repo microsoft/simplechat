@@ -2117,7 +2117,7 @@ def validate_dependency_plan(
                 arguments['conversation_references'] = references
             if capability_id == 'conversation_send':
                 from functions_conversation_references import ConversationReferenceError
-                from functions_orchestration_conversation_capabilities import normalize_conversation_send
+                from functions_conversation_send_contract import normalize_conversation_send
 
                 try:
                     arguments = normalize_conversation_send(arguments)

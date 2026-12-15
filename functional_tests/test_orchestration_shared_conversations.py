@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for Orchestrate in shared conversations.
-Version: 0.261.415
+Version: 1.0.236
 Implemented in: 0.261.270
 
 Before 0.261.270 an orchestrated request in a shared conversation created a private
@@ -116,9 +116,11 @@ def shared(real_http_harness, modules, monkeypatch):
             raise PermissionError("You are not a participant in this collaborative conversation")
         return {"membership_status": models.MEMBERSHIP_STATUS_ACCEPTED}
 
-    monkeypatch.setattr(collaboration, "cosmos_collaboration_conversations_container", conversations)
+    participation = importlib.import_module("functions_collaboration_participation")
+    for owner in (collaboration, participation):
+        monkeypatch.setattr(owner, "cosmos_collaboration_conversations_container", conversations)
+        monkeypatch.setattr(owner, "assert_user_can_participate_in_collaboration_conversation", participate)
     monkeypatch.setattr(collaboration, "cosmos_collaboration_messages_container", messages)
-    monkeypatch.setattr(collaboration, "assert_user_can_participate_in_collaboration_conversation", participate)
     monkeypatch.setattr(
         collaboration, "COLLABORATION_EVENT_PUBLISHERS",
         [lambda conversation_id, event: events.append((conversation_id, deepcopy(event)))],

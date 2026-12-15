@@ -1,7 +1,7 @@
 # test_public_document_read_apis.py
 """
 Functional tests for immutable-target, read-only public workspace document APIs.
-Version: 0.261.407
+Version: 1.0.236
 Implemented in: 0.261.132
 Reader downloads: the list flag and per-document actions surface download for a reader
 when downloads are enabled for the workspace: 0.261.186
@@ -280,12 +280,11 @@ def environment(monkeypatch):
 
         load_real_module(scoped, "functions_document_queries")
 
-        document_namespace = {"re": re}
+        document_namespace = {"re": re, "ARCHIVED_REVISION_BLOB_PATH_MODE": "archived_revision"}
         tree = ast.parse((APP_ROOT / "functions_documents.py").read_text(encoding="utf-8"))
         constant_names = {
             "NUMERIC_DOCUMENT_SORT_FIELDS", "TEXT_DOCUMENT_SORT_FIELDS",
             "ALLOWED_DOCUMENT_SORT_FIELDS", "DEFAULT_DOCUMENT_SORT_FIELD", "TAG_COLOR_PATTERN",
-            "ARCHIVED_REVISION_BLOB_PATH_MODE",
         }
         constants = [
             node for node in tree.body if isinstance(node, ast.Assign)
@@ -305,6 +304,7 @@ def environment(monkeypatch):
         document_namespace.setdefault("_blob_exists", Mock(return_value=True))
         document_namespace.setdefault("is_pdf_or_image_file_name", lambda name: str(name or "").lower().endswith(".pdf"))
         scoped.setitem(sys.modules, "functions_documents", module_stub("functions_documents", **document_namespace))
+        scoped.setitem(sys.modules, "functions_document_locations", module_stub("functions_document_locations"))
 
         # Resolve screening only after replacing application bootstrap dependencies.
         from content_screening import access as screening_access
@@ -528,7 +528,7 @@ def test_reader_download_action_follows_the_workspace_download_switch(environmen
     be established, exactly as the management fixture does for the write routes.
     """
     login(environment, "reader")
-    sys.modules["functions_documents"].get_document_blob_storage_info = (
+    sys.modules["functions_document_locations"].get_document_blob_storage_info = (
         lambda document, prefer_archived=False: ("public-documents", document.get("blob_path"))
     )
 

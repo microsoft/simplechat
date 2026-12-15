@@ -1,7 +1,7 @@
 # test_document_provenance_versions_and_guards.py
 """
 Functional tests for document provenance across versions, client guards, and list scopes.
-Version: 1.0.164
+Version: 1.0.236
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.194
 
@@ -61,6 +61,7 @@ from collaboration_models import (
 )
 from content_screening import access
 from content_screening.contracts import SCREENING_FIELD, ScreeningValidationError
+import functions_document_origin as document_origin
 import functions_document_provenance as provenance
 from test_support.versioning import assert_app_version_at_least
 
@@ -496,7 +497,7 @@ def read_client(monkeypatch):
         "get_document_record": lambda **kwargs: deepcopy(records[kwargs["document_id"]]),
         "jsonify": jsonify,
         "public_document_payload": access.public_document_payload,
-        "ORIGIN_KIND_FIELD": provenance.ORIGIN_KIND_FIELD,
+        "ORIGIN_KIND_FIELD": document_origin.ORIGIN_KIND_FIELD,
         "remember_document_origin_summary": provenance.remember_document_origin_summary,
     }, module_imports=True)
 
@@ -878,7 +879,7 @@ def chat_upload(tmp_path):
         "_copy_workspace_upload_source": lambda temp_file_path, file_name: temp_file_path,
     })["queue_personal_workspace_upload_from_temp_file"]
     namespace = load_functions(
-        "functions_collaboration.py",
+        "functions_collaboration_participation.py",
         {"is_personal_collaboration_conversation", "is_group_collaboration_conversation"},
         {
             "PERSONAL_MULTI_USER_CHAT_TYPE": PERSONAL_MULTI_USER_CHAT_TYPE,

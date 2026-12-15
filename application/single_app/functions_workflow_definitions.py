@@ -10,7 +10,7 @@ from functions_workflow_configuration import (
     WorkflowConfigurationError, normalize_chat_execution, workflow_configuration_for_save,
 )
 from functions_conversation_references import ConversationReferenceError, normalize_conversation_references
-from functions_orchestration_conversation_capabilities import normalize_conversation_send
+from functions_conversation_send_contract import normalize_conversation_send
 from functions_workflow_definition_contract import (
     WORKFLOW_BINDABLE_OUTPUTS,
     WORKFLOW_OUTPUT_KINDS,
@@ -33,6 +33,7 @@ from functions_workflow_definition_contract import (
     normalize_workflow_prepared_for,
     validate_workflow_publication_completion,
     workflow_output_kind_matches,
+    validate_private_workflow_conversations,
 )
 from public_source_policy import ALL_AVAILABLE, current_public_source_policy, normalize_public_source_policy
 
@@ -365,19 +366,6 @@ def normalize_workflow_conversation_references(values, *, user_id, group_id=""):
     if len(conversations) > 5:
         raise WorkflowDefinitionError("Choose at most five conversations across all inputs.")
     return result
-
-
-def validate_private_workflow_conversations(workflow):
-    has_sources = bool(workflow.get("conversation_reference_inputs"))
-    has_sends = any(task.get("conversation_send") for task in workflow.get("tasks") or [])
-    if not (has_sources or has_sends):
-        return
-    delivery = workflow.get("results_delivery") or {}
-    if (workflow.get("group_id") or workflow.get("public_workspace_id")
-            or workflow.get("is_shared") or workflow.get("shared_with")
-            or delivery.get("conversation_type", "personal") != "personal"
-            or delivery.get("recipient_ids") or delivery.get("all_group_members")):
-        raise WorkflowDefinitionError("Private conversation evidence cannot be published by a shared workflow.")
 
 
 def _normalize_bindings(values, earlier_tasks):

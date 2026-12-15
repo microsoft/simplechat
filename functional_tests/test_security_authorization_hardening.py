@@ -1,7 +1,7 @@
 # test_security_authorization_hardening.py
 """
 Functional test for security authorization hardening.
-Version: 0.261.516
+Version: 1.0.236
 Implemented in: 0.241.007; 0.241.010; 0.241.011; 0.241.013; 0.241.014; 0.241.022
 
 This test ensures Azure AI Search filter literals are escaped, active group
@@ -450,7 +450,7 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
             # Plain personal conversations: not a shared conversation's record, not linked to one.
             "is_shared_conversation_backing": lambda conversation_item: False,
             "build_conversation_participation_context": load_functions(
-                os.path.join(ROOT_DIR, "application", "single_app", "functions_collaboration.py"),
+                os.path.join(ROOT_DIR, "application", "single_app", "functions_collaboration_participation.py"),
                 {"build_conversation_participation_context"},
                 {
                     "is_collaboration_source_conversation": lambda conversation_item: False,

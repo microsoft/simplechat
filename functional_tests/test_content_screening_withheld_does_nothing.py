@@ -2,7 +2,7 @@
 # test_content_screening_withheld_does_nothing.py
 """
 Functional test for Content Screening doing nothing while it is withheld from 1.0.
-Version: 1.0.181
+Version: 1.0.236
 Implemented in: 1.0.164
 
 This test ensures that, while ``CONTENT_SCREENING_AVAILABLE`` is False:
@@ -277,9 +277,9 @@ class AccessHarness:
             "functions_public_workspaces": module("functions_public_workspaces", find_public_workspace_by_id=lambda _id: None),
             "functions_settings": Tripwire("functions_settings"),
             "content_screening.storage": Tripwire("content_screening.storage"),
-            "functions_document_provenance": module("functions_document_provenance", document_origin_kind=lambda _doc: None),
-            "functions_documents": module(
-                "functions_documents",
+            "functions_document_origin": module("functions_document_origin", document_origin_kind=lambda _doc: None),
+            "functions_document_locations": module(
+                "functions_document_locations",
                 get_document_blob_storage_info=lambda document, **_kwargs: (
                     document.get("blob_container"), document.get("blob_path"),
                 ),

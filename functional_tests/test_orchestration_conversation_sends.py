@@ -2,7 +2,7 @@
 # test_orchestration_conversation_sends.py
 """
 Functional test for orchestration and personal workflow conversation sends.
-Version: 0.261.381
+Version: 1.0.236
 Implemented in: 0.261.381
 
 This test ensures that conversation_send enforces a manual approval floor and
@@ -26,14 +26,12 @@ from functions_conversation_handoffs import (
     ConversationHandoffStore,
 )
 from functions_conversation_references import normalize_conversation_references
-from functions_orchestration_conversation_capabilities import (
-    run_conversation_capability,
+from functions_conversation_send_approvals import (
     validate_conversation_send_approval,
-)
-from functions_workflow_conversation_references import (
-    enqueue_workflow_conversation_send,
     validate_workflow_conversation_send_approval,
 )
+from functions_orchestration_conversation_capabilities import run_conversation_capability
+from functions_workflow_conversation_sends import enqueue_workflow_conversation_send
 from functions_workflow_definitions import (
     WorkflowDefinitionError,
     normalize_workflow_definition,

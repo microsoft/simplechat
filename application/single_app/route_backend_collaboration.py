@@ -6,7 +6,8 @@ import time
 import uuid
 from copy import deepcopy
 
-from content_screening.access import build_available_document_response, public_history_messages
+from content_screening.access import build_available_document_response
+from content_screening.history import public_history_messages
 from content_screening.contracts import ScreeningError
 import app_settings_cache
 from azure.core.exceptions import AzureError

@@ -2,7 +2,7 @@
 # test_orchestration_server_continuation_approval.py
 """
 Functional test for the approval record of an attempt the server continues by itself.
-Version: 1.0.201
+Version: 1.0.236
 Implemented in: 1.0.50
 Corrections scripted as the candidate object a correction is asked for, in: 1.0.55
 
@@ -396,7 +396,7 @@ def test_the_approval_floor_holds_through_the_approval_continued_under(modules):
 
 def test_a_server_approval_never_sends_to_another_conversation(modules, monkeypatch):
     print("Testing a conversation send needs the person's own approval, never the server's...")
-    capabilities = importlib.import_module("functions_orchestration_conversation_capabilities")
+    approvals = importlib.import_module("functions_conversation_send_approvals")
     runs = importlib.import_module("functions_orchestration_runs")
     arguments = {"destination_conversation_id": "conversation-2", "instruction": "Summarize the thread."}
     person = {"mode": "manual", "state": "approved", "approved_at": "2026-12-01T10:00:00+00:00", "approved_by": "owner"}
@@ -415,7 +415,7 @@ def test_a_server_approval_never_sends_to_another_conversation(modules, monkeypa
                 {"step_id": "send", "capability_id": "conversation_send", "enabled": True, "arguments": arguments},
             ]},
         })
-        return capabilities.validate_conversation_send_approval(
+        return approvals.validate_conversation_send_approval(
             "owner", CONVERSATION, "conversation-2", "Summarize the thread.", None,
             {"kind": "orchestration", "run_id": "run-2", "revision": 0, "step_id": "send"},
         )

@@ -1,7 +1,7 @@
 # test_saved_results_container_access_chat_orchestration.py
 """
 Functional test for upload-only content screening in chat, Analyze and orchestration.
-Version: 1.0.164
+Version: 1.0.236
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.232
 
@@ -44,6 +44,7 @@ for _path in (str(APP_ROOT), str(TESTS_ROOT)):
 
 # Application and fixture imports follow the standalone path setup.
 from content_screening import access as screening_access  # noqa: E402
+from content_screening import history as screening_history  # noqa: E402
 from content_screening.contracts import DocumentHeldError, ScreeningError  # noqa: E402
 from functions_orchestration_result_contracts import ResultContractError  # noqa: E402
 from functions_orchestration_results import ResultUnavailableError  # noqa: E402
@@ -416,7 +417,7 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
             "_filter_messages_for_export": list,
             "sanitize_saved_analysis_messages": saved.sanitize_saved_analysis_messages,
             "hydrate_agent_citations_from_artifacts": lambda raw_messages, payloads: raw_messages,
-            "public_history_messages": screening_access.public_history_messages,
+            "public_history_messages": screening_history.public_history_messages,
             "exclude_superseded_orchestration_attempts": import_app_module(
                 "functions_orchestration_attempts",
             ).exclude_superseded_orchestration_attempts,
@@ -444,7 +445,7 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
                 attachment = self.workspace_attachment()
                 self.change_source(change)
                 reads_before = self.personal.reads["document-1"]
-                history = screening_access.public_history_messages([deepcopy(reply)], "user-1")
+                history = screening_history.public_history_messages([deepcopy(reply)], "user-1")
                 self.assertEqual(self.personal.reads["document-1"], reads_before)
                 exported = {message["id"]: message for message in self.export([deepcopy(reply), attachment])}
                 for message in (history[0], exported["assistant-message"]):
@@ -538,7 +539,7 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
             self.chat_artifact_authorizer(self.generated_artifact(workspace_document_id="document-1"))(
                 "user-1", "conversation-1", "artifact-1",
             )
-        history = screening_access.public_history_messages([self.workspace_attachment()], "user-1")
+        history = screening_history.public_history_messages([self.workspace_attachment()], "user-1")
         self.assertTrue(history[0]["content_unavailable"])
         self.assertNotIn("ATTACHMENT_TEXT", json.dumps(history))
 
@@ -546,7 +547,7 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
         self.hold()
         calls = []
         with self.app.test_request_context():
-            history = screening_access.public_history_messages([self.assistant_reply()], "user-1")
+            history = screening_history.public_history_messages([self.assistant_reply()], "user-1")
             self.assertEqual(history[0]["content"], REPLY)
             answer = screening_access.guard_model_callable(lambda: calls.append("replayed") or "ok", [], "user-1")
             self.assertEqual(answer(), "ok")

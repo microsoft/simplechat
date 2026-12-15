@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test: the public chat document list and its tag counts leave out pending artifacts.
-Version: 0.261.347
+Version: 1.0.236
 Implemented in: 0.261.183
 
 GET /api/public_workspace_documents and GET /api/public_workspace_documents/tags serve the V2 and
@@ -73,7 +73,7 @@ DIRECTORY = {"public-a": True, "public-b": True, "public-hidden": False}
 READ_PATHS = {"index": True, "source": False}
 DOCUMENT_CONSTANTS = {
     "NUMERIC_DOCUMENT_SORT_FIELDS", "TEXT_DOCUMENT_SORT_FIELDS", "ALLOWED_DOCUMENT_SORT_FIELDS",
-    "DEFAULT_DOCUMENT_SORT_FIELD", "TAG_COLOR_PATTERN", "ARCHIVED_REVISION_BLOB_PATH_MODE",
+    "DEFAULT_DOCUMENT_SORT_FIELD", "TAG_COLOR_PATTERN",
 }
 DOCUMENT_HELPERS = {
     "_safe_int", "_safe_float", "_get_document_family_key", "_document_revision_sort_key",
@@ -134,7 +134,7 @@ def _passthrough(function):
 
 def _document_helpers():
     """The real functions_documents helpers the chat routes use, run from their source."""
-    namespace = {"re": re}
+    namespace = {"re": re, "ARCHIVED_REVISION_BLOB_PATH_MODE": "archived_revision"}
     tree = ast.parse((APP_ROOT / "functions_documents.py").read_text(encoding="utf-8"))
     constants = [
         node for node in tree.body if isinstance(node, ast.Assign)

@@ -1,7 +1,7 @@
 # test_document_revision_current_version_fix.py
 """
 Functional test for document revision current-version behavior.
-Version: 0.240.022
+Version: 1.0.236
 Implemented in: 0.240.022
 
 This test ensures duplicate-name uploads preserve revision metadata, only the
@@ -16,6 +16,7 @@ from test_support.versioning import assert_app_version_at_least
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CONFIG_FILE = os.path.join(REPO_ROOT, 'application', 'single_app', 'config.py')
 FUNCTIONS_DOCUMENTS = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_documents.py')
+DOCUMENT_LOCATIONS = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_document_locations.py')
 FUNCTIONS_SEARCH = os.path.join(REPO_ROOT, 'application', 'single_app', 'functions_search.py')
 PERSONAL_ROUTE = os.path.join(REPO_ROOT, 'application', 'single_app', 'route_backend_documents.py')
 GROUP_ROUTE = os.path.join(REPO_ROOT, 'application', 'single_app', 'route_backend_group_documents.py')
@@ -53,10 +54,7 @@ def test_revision_metadata_helpers_exist():
         'def delete_document_revision(',
         'carried_forward = _build_carried_forward_metadata(',
         'CURRENT_ALIAS_BLOB_PATH_MODE = "current_alias"',
-        'ARCHIVED_REVISION_BLOB_PATH_MODE = "archived_revision"',
-        'def build_current_blob_path(',
         'def build_archived_blob_path(',
-        'def get_document_blob_storage_info(',
         'def get_document_blob_delete_targets(',
         'def _archive_previous_document_blob(',
         'def _promote_document_blob_to_current_alias(',
@@ -68,6 +66,14 @@ def test_revision_metadata_helpers_exist():
         'blob_path_mode',
     ]:
         assert marker in documents_content, f'Missing revision metadata marker: {marker}'
+
+    locations_content = read_file_text(DOCUMENT_LOCATIONS)
+    for marker in [
+        'ARCHIVED_REVISION_BLOB_PATH_MODE = "archived_revision"',
+        'def build_current_blob_path(',
+        'def get_document_blob_storage_info(',
+    ]:
+        assert marker in locations_content, f'Missing document location marker: {marker}'
 
     assert 'normalize_document_revision_families(' in search_content, (
         'Hybrid search should normalize duplicate revision families before searching.'
@@ -85,7 +91,7 @@ def test_blob_revision_paths_preserve_current_alias_and_archive_history():
 
     documents_content = read_file_text(FUNCTIONS_DOCUMENTS)
 
-    assert 'return f"{scope_id}/{blob_filename}"' in documents_content, (
+    assert 'return f"{scope_id}/{blob_filename}"' in read_file_text(DOCUMENT_LOCATIONS), (
         'Current revisions should keep the existing workspace alias path.'
     )
     assert 'return f"{scope_id}/{revision_family_id}/{document_id}/{file_name}"' in documents_content, (

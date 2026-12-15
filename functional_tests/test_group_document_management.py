@@ -1,7 +1,7 @@
 # test_group_document_management.py
 """
 Functional tests for immutable-target group document management.
-Version: 1.0.164
+Version: 1.0.236
 Implemented in: 0.261.129
 A tag vocabulary conflict answers one coded sentence, from the pre-check or a lost patch: 0.261.167
 New tags are defined before any document carries them, so a conflict writes no document: 0.261.168
@@ -313,9 +313,10 @@ def management(environment):
     # The real definitions strip carried-forward origins and refuse client-supplied ones.
     provenance = importlib.import_module("functions_document_provenance")
     namespace.update({name: getattr(provenance, name) for name in (
-        "ORIGIN_FIELD_NAMES", "ORIGIN_KIND_FIELD", "DocumentOriginError",
+        "ORIGIN_FIELD_NAMES", "DocumentOriginError",
         "apply_document_provenance", "remember_document_origin_summary", "validate_origin",
     )})
+    namespace["ORIGIN_KIND_FIELD"] = importlib.import_module("functions_document_origin").ORIGIN_KIND_FIELD
     # Metadata edits apply directly; only the real source-format rule guards a screened rename.
     execute_functions("content_screening/service.py", {"validate_screened_metadata_update"}, namespace)
     execute_functions("functions_documents.py", {
@@ -342,7 +343,8 @@ def management(environment):
         patch.setattr(env.management, name, namespace[name])
         patch.setattr(env.route, name, namespace[name], raising=False)
     patch.setattr(env.group_access, "_blob_exists", namespace["_blob_exists"])
-    patch.setattr(sys.modules["functions_documents"], "get_document_blob_storage_info", namespace["get_document_blob_storage_info"])
+    for holder in ("functions_documents", "functions_document_locations"):
+        patch.setattr(sys.modules[holder], "get_document_blob_storage_info", namespace["get_document_blob_storage_info"])
     patch.setattr(sys.modules["functions_documents"], "get_document", namespace["get_document"], raising=False)
     patch.setattr(env.group_access, "is_group_workspace_file_download_enabled",
                   lambda _settings, group: env.downloads and not group.get("disable_file_downloads", False))

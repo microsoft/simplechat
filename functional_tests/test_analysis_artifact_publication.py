@@ -1,7 +1,7 @@
 # test_analysis_artifact_publication.py
 """
 Functional tests for explicit existing-artifact publication and retry receipts.
-Version: 0.261.396
+Version: 1.0.236
 Implemented in: 0.261.109
 Saved-result access wording aligned in: 0.261.232
 
@@ -248,7 +248,8 @@ def publication(monkeypatch):
     )
     install("functions_appinsights", log_event=lambda *args, **kwargs: None)
     install("functions_settings", get_settings=lambda: {"enable_content_screening": False})
-    install("functions_collaboration", build_conversation_participation_context=check_conversation)
+    for owner in ("functions_collaboration", "functions_collaboration_participation"):
+        install(owner, build_conversation_participation_context=check_conversation)
     install("functions_documents", create_document=create_document, update_document=update_document,
         allowed_file=lambda name: name.endswith((".md", ".csv", ".json", ".xml", ".xsd", ".docx", ".pdf")))
     install("functions_generated_file_approvals", assert_generated_file_approval_allows_download=check_artifact)

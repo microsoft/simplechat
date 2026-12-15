@@ -1,7 +1,7 @@
 # test_content_screening_read_boundaries.py
 """
 Behavioral tests for search, native caches, and resumed source consumption.
-Version: 1.0.164
+Version: 1.0.236
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Upload-only export checks covered in: 0.261.232
@@ -34,6 +34,7 @@ import unittest
 from flask import jsonify, request
 from test_content_screening_access import APP_ROOT, FakeContainer, ScreeningAccessFixture, fake_module
 from content_screening import access
+from content_screening import history as screening_history
 from document_metadata_identity import document_cache_identity
 from content_screening.contracts import DocumentHeldError, ScreeningConflictError, ScreeningError, document_is_available, hash_payload
 from functions_document_status import is_document_processing_complete, is_document_processing_failure
@@ -393,7 +394,7 @@ class ResumedEvidenceBoundaryTests(ScreeningAccessFixture):
             "route_backend_chats.py", {"_refresh_workspace_linked_history_message"},
             {
                 "get_current_user_id": lambda: "user-1",
-                "refresh_workspace_attachment": access.refresh_workspace_attachment,
+                "refresh_workspace_attachment": screening_history.refresh_workspace_attachment,
                 "assert_document_available": access.assert_document_available,
                 "assert_document_chunks_available": access.assert_document_chunks_available,
                 "document_provenance": access.document_provenance,

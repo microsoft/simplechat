@@ -1,7 +1,7 @@
 # test_group_document_read_apis.py
 """
 Functional tests for explicitly scoped group document browsing.
-Version: 1.0.164
+Version: 1.0.236
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.128
 
@@ -247,7 +247,7 @@ def environment(monkeypatch):
             tree = ast.parse((APP_ROOT / "functions_documents.py").read_text(encoding="utf-8"))
             constant_names = {
                 "NUMERIC_DOCUMENT_SORT_FIELDS", "TEXT_DOCUMENT_SORT_FIELDS", "ALLOWED_DOCUMENT_SORT_FIELDS",
-                "DEFAULT_DOCUMENT_SORT_FIELD", "ARCHIVED_REVISION_BLOB_PATH_MODE", "TAG_COLOR_PATTERN",
+                "DEFAULT_DOCUMENT_SORT_FIELD", "TAG_COLOR_PATTERN",
             }
             constants = [
                 node for node in tree.body if isinstance(node, ast.Assign)
@@ -267,9 +267,12 @@ def environment(monkeypatch):
                 "get_default_tag_color", "get_workspace_tag_definitions", "build_workspace_tags_from_counts",
                 "get_workspace_tags", "validate_tags", "validate_tag_color",
                 "is_pdf_file_name", "is_pdf_or_image_file_name",
+                "_document_with_current_bookkeeping",
+            }, document_namespace)
+            document_namespace["ARCHIVED_REVISION_BLOB_PATH_MODE"] = "archived_revision"
+            execute_functions("functions_document_locations.py", {
                 "_get_document_scope_id", "_get_blob_container_name", "build_current_blob_path",
                 "get_document_blob_storage_info",
-                "_document_with_current_bookkeeping",
             }, document_namespace)
             document_namespace.update({
                 "document_is_available": lambda document: "content_screening" not in document,
@@ -289,6 +292,11 @@ def environment(monkeypatch):
             # an in-memory settings container, queued work is only recorded, and Search still refuses.
             load_document_search_sync_definitions(document_namespace)
             scoped.setitem(sys.modules, "functions_documents", module_stub("functions_documents", **document_namespace))
+            scoped.setitem(sys.modules, "functions_document_locations", module_stub(
+                "functions_document_locations", **{name: document_namespace[name] for name in (
+                    "get_document_blob_storage_info", "_get_search_client",
+                )},
+            ))
             # Resolve screening only after replacing application bootstrap dependencies.
             from content_screening import access
             from content_screening.contracts import (

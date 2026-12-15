@@ -59,7 +59,7 @@ When chat, search or an orchestration reads an uploaded document as an input, tw
 - document selection, including chat uploads selected for a document action (`_resolve_conversation_task_documents`)
 - file bytes and previews (`read_available_document_bytes`)
 - opening a cited document (`get_document` in `route_enhanced_citations.py`)
-- workspace attachments shown in chat history (`refresh_workspace_attachment`)
+- workspace attachments shown in chat history (`refresh_workspace_attachment` in `content_screening/history.py`)
 - orchestration and Analyze steps that read documents themselves (`resolve_orchestration_source_manifest`, `read_orchestration_source_metadata`, `verify_orchestration_input_sources`, `OrchestrationResultAccess.authorize_input_sources`)
 - the input guards in document analysis and comparison
 
@@ -81,7 +81,7 @@ The same rule applies when a chat request or an orchestration run publishes its 
 
 | Area | File | Change |
 | --- | --- | --- |
-| History | `content_screening\access.py` | `public_history_messages` never replaces assistant or tool content or stored citations. It refreshes only workspace-backed file and image messages, which are input reads. Generated-file messages keep their container checks through `sanitize_generated_artifact_history`. |
+| History | `content_screening\access.py` (since 1.0.236, `content_screening\history.py`) | `public_history_messages` never replaces assistant or tool content or stored citations. It refreshes only workspace-backed file and image messages, which are input reads. Generated-file messages keep their container checks through `sanitize_generated_artifact_history`. |
 | Chat | `route_backend_chats.py` | Model history no longer re-checks stored replies, prior tool results or citations. Agent citations produced in the current turn are still checked. Saved-analysis follow-up and save errors name the conversation, not source access. |
 | Saved Analyze | `functions_saved_analysis.py` | Save and read paths for chat and orchestration results check the container and lineage only. The recorded sources become provenance (`source_snapshot_changed` is always false). |
 | Orchestration | `functions_orchestration_results.py`, `functions_orchestration_source_access.py` | Retained results check the producer, conversation and run, lineage, and external sources. They never read workspace sources. `authorize_orchestration_sources` becomes `verify_orchestration_input_sources`, and `authorize_sources` becomes `authorize_input_sources`. Both are used only when a step reads documents. |

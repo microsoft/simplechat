@@ -1,7 +1,7 @@
 # test_analyze_backend_saved_integration.py
 """
 Behavioral integration tests for Analyze presentation and saved-data chat reuse.
-Version: 0.261.512
+Version: 1.0.236
 Implemented in: 0.261.109
 Container-only saved-result access covered in: 0.261.232
 Message family constants added to the chat harness in: 0.261.234
@@ -47,6 +47,7 @@ from test_saved_analysis_service import ChatSections, read_options, saved, saved
 from test_support.app_stubs import import_app_module, stubbed_config
 
 from content_screening import access as screening_access
+from content_screening import history as screening_history
 from content_screening.contracts import DocumentHeldError, ScreeningError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -431,7 +432,7 @@ def chat(saved_chat, monkeypatch):
         "PROVENANCE_FIELD": screening_access.PROVENANCE_FIELD,
         "assert_evidence_available": screening_access.assert_evidence_available,
         "guard_model_callable": screening_access.guard_model_callable,
-        "refresh_workspace_attachment": screening_access.refresh_workspace_attachment,
+        "refresh_workspace_attachment": screening_history.refresh_workspace_attachment,
         "assert_current_request_sources_available": screening_access.assert_current_request_sources_available,
         "current_request_source_provenance": screening_access.current_request_source_provenance,
         "get_current_user_id": lambda: "owner", "get_current_user_info": lambda: {"user_id": "owner"},

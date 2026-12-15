@@ -1281,7 +1281,7 @@ def _render_docx_file_export(
     if markdown_like:
         # Operations imports saved-result helpers; defer this existing renderer
         # until authorized file generation rather than creating a module cycle.
-        from functions_simplechat_operations import _append_markdown_like_content_to_docx
+        from functions_docx_markdown import _append_markdown_like_content_to_docx
 
         _append_markdown_like_content_to_docx(document, assistant_content)
     else:
