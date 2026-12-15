@@ -43,6 +43,7 @@ from functions_orchestration_result_contracts import (
     ResultContractError,
     TaskResult,
     canonical_bytes,
+    holds_value,
 )
 from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, OrchestrationResults
 
@@ -1322,6 +1323,7 @@ def _execute_relational(step, context, service, producer, manifest, snapshots, b
     checks = ("complete_authorized_tables", "validated_relational_operations", "precise_decimal_values",
               "declared_match_cardinality", "exact_row_lineage")
     count = len(calculated["records"])
+    empty = _state_columns_without_a_value(calculated)
     _refuse_outside_data_range(_calculation_observation(calculated["coverage"]), count)
     complete = Completeness("complete", count, count, coverage, "valid", checks, ())
     columns = tuple(RecordColumn.from_dict(column) for column in calculated["columns"])
@@ -1341,8 +1343,13 @@ def _execute_relational(step, context, service, producer, manifest, snapshots, b
     )
     _check_cancel(cancel_requested)
     return _with_calculation_observation(
-        _step_result(status="completed", summary=f"Calculated and retained {count:,} records from {len(snapshots)} files.",
-                     task_result=task),
+        _step_result(
+            status="completed",
+            summary=_with_columns_without_a_value(
+                f"Calculated and retained {count:,} records from {len(snapshots)} files.", empty, calculated,
+            ),
+            task_result=task,
+        ),
         calculated["coverage"], step, context,
     )
 
@@ -1545,11 +1552,12 @@ def _result_profile(calculated):
         values = [record.get(name) for record in records]
         entry = {
             "name": name,
-            "records_without_a_value": sum(1 for value in values if value is None or value == ""),
+            "records_without_a_value": sum(1 for value in values if not holds_value(value)),
             "different_values": len({json.dumps(value, sort_keys=True, default=str) for value in values}),
         }
-        entry.update(_field_values([value for value in values if value is not None and value != ""]))
+        entry.update(_field_values([value for value in values if holds_value(value)]))
         fields.append(entry)
+    empty = columns_without_a_value(calculated)
     return {
         "rows_read": [
             {"dataset": item.get("dataset"), "rows": item.get("row_count"),
@@ -1562,9 +1570,56 @@ def _result_profile(calculated):
         ],
         "records_returned": len(records),
         "output_fields": fields,
+        # The output fields no record holds a value in, by name (from 1.0.229): the same fact
+        # the result's per-column counts keep once it is retained.
+        **({"output_fields_without_a_value_in_any_record": empty} if empty else {}),
         **({"rules_not_defined": deepcopy(calculated["rules_not_defined"])}
            if calculated.get("rules_not_defined") else {}),
     }
+
+
+def _state_columns_without_a_value(calculated):
+    """Put the columns no record holds a value in into the calculation's coverage; return them.
+
+    From 1.0.229. The coverage is what the answer reads, beside the rules the program states;
+    the step's observation is built from it. The retained records keep the same fact per
+    column, counted as they are written.
+    """
+    empty = columns_without_a_value(calculated)
+    if empty:
+        calculated["coverage"]["columns_without_a_value"] = {
+            "columns": empty, "records": len(calculated["records"]),
+        }
+    return empty
+
+
+def _with_columns_without_a_value(summary, empty, calculated):
+    """The step's summary, stating how many of its columns hold no value (from 1.0.229).
+
+    Before, a result whose columns held nothing read as a full one (run 24, TRE-14 t1:
+    "Calculated and retained 152 prepared records", four of nine columns empty in all 152).
+    """
+    if not empty:
+        return summary
+    columns = len(calculated.get("columns") or ())
+    if len(empty) == 1:
+        return f"{summary} 1 of {columns:,} columns holds no value in any record."
+    return f"{summary} {len(empty):,} of {columns:,} columns hold no value in any record."
+
+
+def columns_without_a_value(calculated):
+    """The output columns no record of a calculation's result holds a value in (from 1.0.229).
+
+    In column order. Empty for a result with no records: a result that returned nothing is
+    already stated by its record count and its filters' observations.
+    """
+    records = calculated.get("records") or []
+    if not records:
+        return []
+    return [
+        column.get("name") for column in calculated.get("columns") or ()
+        if not any(holds_value(record.get(column.get("name"))) for record in records)
+    ]
 
 
 # The most a calculation step's observation holds in its step record, which is saved in the
@@ -1576,14 +1631,74 @@ def _observation_chars(observation):
     return len(json.dumps(observation, ensure_ascii=False, default=str))
 
 
-def _calculation_observation(coverage):
-    """The step result's record of a calculation's filters that kept none of their rows, or None.
+def _calculation_observation(coverage, statement=None):
+    """The step result's record of what a completed calculation's result holds, or None.
 
     From 1.0.46. Each filter's observation is in the coverage the answer reads, by its step.
     The step record carries them to a plan revision, which reads saved step rows and not the
     coverage. A record over ``CALCULATION_OBSERVATION_MAX_CHARS`` keeps each column's range
     and leaves out the values asked for; past that, the codes and counts.
+
+    From 1.0.229 it also states the output columns no record holds a value in
+    (``columns_without_a_value``, from the coverage), and ``statement``, the statement its
+    author kept the result with when it read the result. A step with neither a filter nor a
+    rule observation gets ``calculation_columns_without_a_value`` as its own.
     """
+    observation = _filters_and_rules_observation(coverage)
+    empty = (coverage or {}).get("columns_without_a_value")
+    if not isinstance(empty, dict) or not empty.get("columns"):
+        return observation
+    stated = _statement_at_review_observation(statement)
+    if observation is None:
+        from functions_tabular_relational import COLUMNS_WITHOUT_A_VALUE_OBSERVATION
+
+        observation = {
+            "code": COLUMNS_WITHOUT_A_VALUE_OBSERVATION, "records_returned": coverage.get("output_rows"),
+        }
+    observation = {
+        **observation, "columns_without_a_value": deepcopy(empty),
+        **({"statement_at_review": stated} if stated else {}),
+    }
+    if _observation_chars(observation) > CALCULATION_OBSERVATION_MAX_CHARS and stated:
+        observation["statement_at_review"] = {
+            key: value for key, value in stated.items() if key != "author_reason"
+        }
+    if _observation_chars(observation) > CALCULATION_OBSERVATION_MAX_CHARS:
+        observation["columns_without_a_value"] = {
+            "column_count": len(empty["columns"]), "records": empty.get("records"),
+            "columns_not_listed": "larger_than_a_step_record_carries",
+        }
+    return observation
+
+
+# What the server's check established when an author's statement about its own result kept
+# that result: the program that ran already states the rule, with every field the rule names
+# written and free to hold no value (from 1.0.161; recorded from 1.0.229).
+STATEMENT_AT_REVIEW_CHECK = "rule_already_stated_by_the_kept_program"
+
+
+def _statement_at_review_observation(statement):
+    """The author's statement that kept its result, in the shape of a standing statement, or None.
+
+    The kind, the name and what the check established are the server's facts. The reason is
+    the author's own words, marked as such, with its bound.
+    """
+    if not isinstance(statement, dict) or statement.get("kind") not in STATEMENT_KINDS:
+        return None
+    name = statement.get("name") if isinstance(statement.get("name"), str) else ""
+    reason = statement.get("reason") if isinstance(statement.get("reason"), str) else ""
+    return {
+        "stated_by": "calculation_author",
+        "kind": statement["kind"],
+        **({"name_checked": name[:STATEMENT_NAME_CHARS]} if name else {}),
+        "server_check": STATEMENT_AT_REVIEW_CHECK,
+        "author_reason": reason[:AUTHOR_REASON_CHARS],
+        "author_reason_is": "the_author_s_own_words_not_checked_by_the_server",
+    }
+
+
+def _filters_and_rules_observation(coverage):
+    """The observation of filters that kept no rows and of rules not defined, or None."""
     from functions_tabular_relational import (
         FILTER_MATCHED_NO_ROWS, FILTER_OBSERVATION_CODES, FILTER_OUTSIDE_DATA_RANGE,
         RULES_NOT_DEFINED_OBSERVATION,
@@ -1635,12 +1750,12 @@ def _calculation_observation(coverage):
     return observation
 
 
-def _with_calculation_observation(result, coverage, step, context):
-    """``result`` with the observation of filters that kept no rows, logged and in the ledger.
+def _with_calculation_observation(result, coverage, step, context, statement=None):
+    """``result`` with the observation of what its result holds, logged and in the ledger.
 
     Codes and counts only in the log and the ledger: never a column, a value or a range.
     """
-    return _with_step_observation(result, _calculation_observation(coverage), step, context)
+    return _with_step_observation(result, _calculation_observation(coverage, statement), step, context)
 
 
 def _refuse_outside_data_range(observation, record_count):
@@ -1692,14 +1807,21 @@ def _with_step_observation(result, observation, step, context):
         return result
     filters = observation.get("filters")
     rules = observation.get("rules_not_defined")
+    empty = observation.get("columns_without_a_value")
+    empty_count = (
+        len(empty["columns"]) if isinstance(empty, dict) and isinstance(empty.get("columns"), list)
+        else empty.get("column_count", 0) if isinstance(empty, dict) else 0
+    )
     count = (
         len(filters) if isinstance(filters, list) else observation["filter_count"]
-        if "filter_count" in observation else len(rules) if isinstance(rules, list) else 0
+        if "filter_count" in observation else len(rules) if isinstance(rules, list) else empty_count
     )
     log_event(
         "[ORCHESTRATION_NATIVE] A calculation filter kept none of the rows it was given."
         if filters is not None or "filter_count" in observation
-        else "[ORCHESTRATION_NATIVE] A calculation stated rules its sources do not define.",
+        else "[ORCHESTRATION_NATIVE] A calculation stated rules its sources do not define."
+        if rules is not None
+        else "[ORCHESTRATION_NATIVE] A calculation result has columns no record holds a value in.",
         extra={
             **workflow_log_context(
                 run_id=getattr(context, "run_id", None),
@@ -1710,8 +1832,13 @@ def _with_step_observation(result, observation, step, context):
             "filter_count": len(filters) if isinstance(filters, list) else observation.get("filter_count", 0),
             "record_count": observation.get("records_returned"),
             "rule_count": len(rules) if isinstance(rules, list) else 0,
+            # From 1.0.229: output columns no record holds a value in, and whether the author
+            # kept the result with a statement when it read it.
+            "columns_without_a_value_count": empty_count,
+            "statement_at_review": "statement_at_review" in observation,
             "observation_complete": "detail_not_kept" not in observation
-            and "values_asked_not_kept" not in observation,
+            and "values_asked_not_kept" not in observation
+            and not (isinstance(empty, dict) and "columns_not_listed" in empty),
         },
     )
     ledger_of(context).append(
@@ -3299,9 +3426,22 @@ def _execute_prepared_relational(
                         # reply to its result, keeps the result too (from 1.0.161): the program
                         # says everything the statement does.
                         restated = None if kept else _rule_a_program_states(program, correction["program"])
+                        reply = program
                         if kept or restated:
                             program = deepcopy(correction["program"])
                         outcome = "accepted" if kept else "rule_already_stated" if restated else "revised"
+                        if restated:
+                            # The author answered its result with a statement, and the program
+                            # that ran already states it, so the result is kept. The statement
+                            # is kept with it for the step's observation (from 1.0.229). Before,
+                            # it was recorded as the review's outcome and dropped (run 24,
+                            # TRE-14 t1: four columns empty in all 152 records, kept this way).
+                            state["statement_at_review"] = {
+                                "kind": STATEMENT_RULE, "name": restated[:STATEMENT_NAME_CHARS],
+                                "reason": _author_statement(reply) or "",
+                            }
+                        else:
+                            state.pop("statement_at_review", None)
                         if outcome != "revised" or correction.get("category") == RESULT_REVIEW:
                             exchange.ledger.append(
                                 "step", "program_author", "observation", code=RESULT_REVIEW,
@@ -3722,6 +3862,7 @@ def _execute_prepared_relational(
         "precise_decimal_values", "declared_match_cardinality", "exact_row_lineage",
     )
     count = len(calculated["records"])
+    empty = _state_columns_without_a_value(calculated)
     _refuse_outside_data_range(_calculation_observation(calculated["coverage"]), count)
     complete = Completeness("complete", count, count, coverage, "valid", checks, ())
     outputs = [
@@ -3749,10 +3890,13 @@ def _execute_prepared_relational(
     )
     return _with_calculation_observation(
         _step_result(
-            status="completed", summary=f"Calculated and retained {count:,} prepared records.",
+            status="completed",
+            summary=_with_columns_without_a_value(
+                f"Calculated and retained {count:,} prepared records.", empty, calculated,
+            ),
             task_result=task,
         ),
-        calculated["coverage"], step, context,
+        calculated["coverage"], step, context, statement=state.get("statement_at_review"),
     )
 
 

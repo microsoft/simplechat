@@ -314,12 +314,13 @@ def _definitions(filename, seed=None, names=None):
 
 def document_action_policy_module():
     """Load the actual pure settings policy without importing its execution engines."""
-    limits = _definitions("functions_document_analysis.py", names={
-        "CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS", "WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS",
-    })
+    # The defaults, limits and action types live in their own leaf module (1.0.228);
+    # functions_document_actions imports them back, so the stand-in exposes both.
+    defaults = _definitions("functions_document_action_defaults.py")
     module = types.ModuleType("functions_document_actions")
+    module.__dict__.update({name: value for name, value in defaults.items() if not name.startswith("__")})
     module.__dict__.update(_definitions(
-        "functions_document_actions.py", seed={**limits, "copy": copy},
+        "functions_document_actions.py", seed={**defaults, "copy": copy},
     ))
     return module
 

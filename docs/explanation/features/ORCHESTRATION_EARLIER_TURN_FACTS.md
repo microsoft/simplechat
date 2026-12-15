@@ -1,7 +1,7 @@
 # Orchestration Earlier Turn Facts
 
-Version: 1.0.200
-Implemented in: 1.0.200
+Version: 1.0.230
+Implemented in: 1.0.200 (earlier outputs, section 2a: 1.0.230)
 
 ## Overview
 
@@ -108,6 +108,44 @@ ended. `sources.read` is what that turn's plan read, not evidence for this turn.
 on what to plan was added. The sentence on selected answers bound to an answer step moved ahead
 of the `conversation_only` passage, since it now holds under both policies.
 
+### 2a. Earlier outputs a later turn changes (from 1.0.230)
+
+```mermaid
+flowchart TD
+    S[A step completes] --> O{Its typed results show an output?<br/>map, shared map, chart, operation, image, file}
+    O -- yes --> K[Step record: shown_outputs kind, digest, key<br/>Turn ledger: output_made and output_made_from]
+    O -- no --> N[Nothing recorded]
+    K --> F[Next turn: the offered result carries<br/>made_by, shown_outputs, made_from, rendered_as]
+    F --> P{A plan step uses the same action or agent?}
+    P -- no --> A[Plan admitted]
+    P -- yes --> B{It reads the output, or a result it was made from,<br/>directly or through a plan step?}
+    B -- yes --> A
+    B -- no --> R[Refused: earlier_output_not_bound<br/>finding names each output and its sources]
+    R --> C[Planner corrects the plan]
+```
+
+A map an action drew, a chart, an operation in an outside service, a generated image and a
+rendered file are outputs the person was shown. `functions_orchestration_shown_outputs.py` holds
+one table, `CAPABILITY_SHOWN_OUTPUTS`, with a row for every capability: how a completed step of
+it yields outputs, which typed argument names its maker, and how a later turn is held to them.
+
+- **Recorded:** a completed step's outputs are read from typed results only (a tool's
+  `render_type`, a chart block, operation receipts, an image result, a committed file) and kept
+  on the step record as `shown_outputs` (`kind`, `digest`, `key`). The turn ledger gets an
+  `output_made` entry per output and an `output_made_from` entry per input the step read.
+- **Told to the planner:** each offered result in `retained_results` may carry `made_by` (the
+  `action_ref` or `agent_name`), `shown_outputs` (the kinds), `made_from` (the aliases of the
+  results its step read) and `rendered_as` (the files rendered from it). The run ledger's
+  `artifacts` list the turn's non-file outputs with the result that holds each and its sources.
+- **The rule `earlier_output_not_bound`:** a step of an action or an agent that made an offered
+  earlier output must read that output, or a result it was made from, directly or through a step
+  of the plan. The finding names each such output, its kinds and its sources. It is a binding
+  check, never a reading of the task. Image and file steps are not held to it: their inputs
+  become the new output's content, so an unrelated earlier output would end up in the new one.
+  Workflow hand-off files are never offered to a later plan, so nothing binds them.
+
+Fix: [EARLIER_OUTPUT_NOT_BOUND_FIX.md](../fixes/EARLIER_OUTPUT_NOT_BOUND_FIX.md).
+
 ### 3. An inherited scope is not asked about
 
 Since 1.0.193 a turn that states no sources reads the chat's latest stated ones
@@ -124,6 +162,15 @@ cost one more planner call, though the person selected nothing that turn.
 
 A turn whose person stated its sources is unchanged: told once, and the reply lists the unread
 sources.
+
+### 4. What an earlier result holds, by column
+
+From 1.0.229, each column of an earlier `records-v1` result in `retained_result_details` carries
+`rows_with_a_value`: how many of its items hold a value in that column, read from the result's
+own counts. A result written before 1.0.229 has no counts, and its columns are described as
+before. In run 24, TRE-14 turn 2's planner was offered a 152-item result whose four requested
+columns held nothing, and asked the person to name the items. See
+[RUN24_EMPTY_RESULT_COLUMNS_FIX.md](../fixes/RUN24_EMPTY_RESULT_COLUMNS_FIX.md).
 
 ### Log records and the turn ledger
 

@@ -41,9 +41,14 @@
    "existing_result alias. retained_results lists those aliases: each is a result an earlier",
    "turn of this conversation produced and the server kept, with the capability that produced",
    "it, the question its step answered, the document_ids it was made from, its columns and its",
-   "item_count. read_by_shown_answers names the earlier answer messages whose answer step read",
-   "it; its items are in the order that answer read them. A step that reads one reads exactly the",
-   "data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
+   "item_count. A column with rows_with_a_value states how many of those items hold a value in",
+   "it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read",
+   "it; its items are in the order that answer read them. Where present, made_by names the action or",
+   "agent that made it, shown_outputs the kinds of output the person was shown from it (map,",
+   "shared_map, chart, operation, image), made_from the aliases of the earlier results it was made",
+   "from, and rendered_as the files rendered from it. A step that uses the action or agent of an",
+   "offered result's made_by reads that result or a result it was made from. A step that reads one",
+   "reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
    "edges express ordering, not permission to consume undeclared sibling data. Missing producers,",
    "disabled producers, unsupported kinds, unknown output names, and cycles are errors.",
    "Do not put raw result references, producer identity, storage handles, callbacks, or file",
@@ -642,9 +647,14 @@
    "existing_result alias. retained_results lists those aliases: each is a result an earlier",
    "turn of this conversation produced and the server kept, with the capability that produced",
    "it, the question its step answered, the document_ids it was made from, its columns and its",
-   "item_count. read_by_shown_answers names the earlier answer messages whose answer step read",
-   "it; its items are in the order that answer read them. A step that reads one reads exactly the",
-   "data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
+   "item_count. A column with rows_with_a_value states how many of those items hold a value in",
+   "it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read",
+   "it; its items are in the order that answer read them. Where present, made_by names the action or",
+   "agent that made it, shown_outputs the kinds of output the person was shown from it (map,",
+   "shared_map, chart, operation, image), made_from the aliases of the earlier results it was made",
+   "from, and rendered_as the files rendered from it. A step that uses the action or agent of an",
+   "offered result's made_by reads that result or a result it was made from. A step that reads one",
+   "reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
    "edges express ordering, not permission to consume undeclared sibling data. Missing producers,",
    "disabled producers, unsupported kinds, unknown output names, and cycles are errors.",
    "Do not put raw result references, producer identity, storage handles, callbacks, or file",
@@ -1048,9 +1058,14 @@
    "existing_result alias. retained_results lists those aliases: each is a result an earlier",
    "turn of this conversation produced and the server kept, with the capability that produced",
    "it, the question its step answered, the document_ids it was made from, its columns and its",
-   "item_count. read_by_shown_answers names the earlier answer messages whose answer step read",
-   "it; its items are in the order that answer read them. A step that reads one reads exactly the",
-   "data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
+   "item_count. A column with rows_with_a_value states how many of those items hold a value in",
+   "it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read",
+   "it; its items are in the order that answer read them. Where present, made_by names the action or",
+   "agent that made it, shown_outputs the kinds of output the person was shown from it (map,",
+   "shared_map, chart, operation, image), made_from the aliases of the earlier results it was made",
+   "from, and rendered_as the files rendered from it. A step that uses the action or agent of an",
+   "offered result's made_by reads that result or a result it was made from. A step that reads one",
+   "reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
    "edges express ordering, not permission to consume undeclared sibling data. Missing producers,",
    "disabled producers, unsupported kinds, unknown output names, and cycles are errors.",
    "Do not put raw result references, producer identity, storage handles, callbacks, or file",
@@ -1466,9 +1481,14 @@
    "existing_result alias. retained_results lists those aliases: each is a result an earlier",
    "turn of this conversation produced and the server kept, with the capability that produced",
    "it, the question its step answered, the document_ids it was made from, its columns and its",
-   "item_count. read_by_shown_answers names the earlier answer messages whose answer step read",
-   "it; its items are in the order that answer read them. A step that reads one reads exactly the",
-   "data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
+   "item_count. A column with rows_with_a_value states how many of those items hold a value in",
+   "it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read",
+   "it; its items are in the order that answer read them. Where present, made_by names the action or",
+   "agent that made it, shown_outputs the kinds of output the person was shown from it (map,",
+   "shared_map, chart, operation, image), made_from the aliases of the earlier results it was made",
+   "from, and rendered_as the files rendered from it. A step that uses the action or agent of an",
+   "offered result's made_by reads that result or a result it was made from. A step that reads one",
+   "reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
    "edges express ordering, not permission to consume undeclared sibling data. Missing producers,",
    "disabled producers, unsupported kinds, unknown output names, and cycles are errors.",
    "Do not put raw result references, producer identity, storage handles, callbacks, or file",
@@ -1927,9 +1947,14 @@
    "existing_result alias. retained_results lists those aliases: each is a result an earlier",
    "turn of this conversation produced and the server kept, with the capability that produced",
    "it, the question its step answered, the document_ids it was made from, its columns and its",
-   "item_count. read_by_shown_answers names the earlier answer messages whose answer step read",
-   "it; its items are in the order that answer read them. A step that reads one reads exactly the",
-   "data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
+   "item_count. A column with rows_with_a_value states how many of those items hold a value in",
+   "it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read",
+   "it; its items are in the order that answer read them. Where present, made_by names the action or",
+   "agent that made it, shown_outputs the kinds of output the person was shown from it (map,",
+   "shared_map, chart, operation, image), made_from the aliases of the earlier results it was made",
+   "from, and rendered_as the files rendered from it. A step that uses the action or agent of an",
+   "offered result's made_by reads that result or a result it was made from. A step that reads one",
+   "reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
    "edges express ordering, not permission to consume undeclared sibling data. Missing producers,",
    "disabled producers, unsupported kinds, unknown output names, and cycles are errors.",
    "Do not put raw result references, producer identity, storage handles, callbacks, or file",
@@ -2504,9 +2529,14 @@
    "existing_result alias. retained_results lists those aliases: each is a result an earlier",
    "turn of this conversation produced and the server kept, with the capability that produced",
    "it, the question its step answered, the document_ids it was made from, its columns and its",
-   "item_count. read_by_shown_answers names the earlier answer messages whose answer step read",
-   "it; its items are in the order that answer read them. A step that reads one reads exactly the",
-   "data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
+   "item_count. A column with rows_with_a_value states how many of those items hold a value in",
+   "it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read",
+   "it; its items are in the order that answer read them. Where present, made_by names the action or",
+   "agent that made it, shown_outputs the kinds of output the person was shown from it (map,",
+   "shared_map, chart, operation, image), made_from the aliases of the earlier results it was made",
+   "from, and rendered_as the files rendered from it. A step that uses the action or agent of an",
+   "offered result's made_by reads that result or a result it was made from. A step that reads one",
+   "reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
    "edges express ordering, not permission to consume undeclared sibling data. Missing producers,",
    "disabled producers, unsupported kinds, unknown output names, and cycles are errors.",
    "Do not put raw result references, producer identity, storage handles, callbacks, or file",
@@ -3086,9 +3116,14 @@
    "existing_result alias. retained_results lists those aliases: each is a result an earlier",
    "turn of this conversation produced and the server kept, with the capability that produced",
    "it, the question its step answered, the document_ids it was made from, its columns and its",
-   "item_count. read_by_shown_answers names the earlier answer messages whose answer step read",
-   "it; its items are in the order that answer read them. A step that reads one reads exactly the",
-   "data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
+   "item_count. A column with rows_with_a_value states how many of those items hold a value in",
+   "it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read",
+   "it; its items are in the order that answer read them. Where present, made_by names the action or",
+   "agent that made it, shown_outputs the kinds of output the person was shown from it (map,",
+   "shared_map, chart, operation, image), made_from the aliases of the earlier results it was made",
+   "from, and rendered_as the files rendered from it. A step that uses the action or agent of an",
+   "offered result's made_by reads that result or a result it was made from. A step that reads one",
+   "reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
    "edges express ordering, not permission to consume undeclared sibling data. Missing producers,",
    "disabled producers, unsupported kinds, unknown output names, and cycles are errors.",
    "Do not put raw result references, producer identity, storage handles, callbacks, or file",
@@ -59033,7 +59068,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -59237,7 +59272,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -59476,7 +59511,7 @@
         "validation_code": "workflow_blueprint_invalid",
         "validation_rule": "reference_unknown",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1882 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236"
+        "error_site": "functions_orchestration_workflows.py:prepare_workflow_proposal_arguments:440 < functions_orchestration_schema.py:validate_dependency_plan:1883 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241"
        }
       },
       {
@@ -59706,7 +59741,7 @@
         "validation_code": "workflow_run_invalid",
         "validation_rule": "workflow_not_durable",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1765 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236"
+        "error_site": "functions_orchestration_workflow_runs.py:prepare_workflow_run_arguments:359 < functions_orchestration_schema.py:validate_dependency_plan:1766 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241"
        }
       },
       {
@@ -60292,7 +60327,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -60496,7 +60531,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -61041,7 +61076,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -61245,7 +61280,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -62051,7 +62086,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -62253,7 +62288,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -63339,7 +63374,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -63541,7 +63576,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -64627,7 +64662,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -64829,7 +64864,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -65394,7 +65429,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -65598,7 +65633,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -66171,7 +66206,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -66375,7 +66410,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -67476,7 +67511,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -67680,7 +67715,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -68397,7 +68432,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -68601,7 +68636,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -69434,7 +69469,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -69638,7 +69673,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"
@@ -70225,7 +70260,7 @@
         "validation_code": "result_step_limit",
         "validation_rule": null,
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1672 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:1673 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "plan_step_count": 9,
         "plan_step_limit": 8
        }
@@ -70429,7 +70464,7 @@
         "validation_code": "source_binding_invalid",
         "validation_rule": "document_limit_exceeded",
         "refusal_repeated": false,
-        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2020 < functions_orchestration_schema.py:validate_plan:2276 < functions_orchestration_schema.py:normalize_plan:3680 < functions_orchestration_planner.py:_normalize:2758 < functions_orchestration_planner.py:plan_request:3236",
+        "error_site": "functions_orchestration_schema.py:validate_dependency_plan:2021 < functions_orchestration_schema.py:validate_plan:2277 < functions_orchestration_schema.py:normalize_plan:3790 < functions_orchestration_planner.py:_normalize:2763 < functions_orchestration_planner.py:plan_request:3241",
         "step_id_hash": "09cbad3beca70ddbcc89819d841b26bc8be195122240185d5388f152f88a107c",
         "capability_id": "document_analyze",
         "argument_field": "document_ids"

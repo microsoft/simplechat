@@ -14,6 +14,38 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A plan you edit yourself is not held to an earlier answer. Questions saved before this version give no fact.
     *   (Ref: `elicitation_typed_choices.py`, `elicitation_shapes.py`, `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `ORCHESTRATION_TYPED_FORM_ANSWERS_FIX.md`)
 
+### **(v1.0.230)**
+
+#### Bug Fixes
+
+*   **A Follow-Up That Changes an Earlier Output Binds It**
+    *   A follow-up that changed a map an earlier turn drew could run the map action with no input: in run 24, USFS-03's "label the whole plan" drew a new map with one marker. The map's content was kept, but nothing told the planner which earlier result was the map, which action made it, or what it was drawn from.
+    *   A completed step now records what it showed the person (a map, a shared map change, a chart, an operation, an image, a file), read from typed tool, image and file results, and the turn ledger names each output and the results it was made from in its `artifact` field.
+    *   The planner is told, for each earlier result it may read, which action or agent made it, what it showed, the results it was made from and the files rendered from it. The run ledger lists the turn's maps, charts and operations beside its files.
+    *   A new plan rule, `earlier_output_not_bound`: a step that uses the action or agent of an earlier output must read that output or a result it was made from. It checks bindings only, never the task's words. Image and file steps are told the facts but not held to the rule, because their inputs become the new output's content.
+    *   (Ref: `functions_orchestration_shown_outputs.py`, `functions_orchestration_executor.py`, `functions_orchestration_services.py`, `functions_orchestration_schema.py`, `functions_orchestration_turn_ledger.py`, `test_orchestration_earlier_output_binding.py`, `test_orchestration_run24_usfs03_outputs.py`, `EARLIER_OUTPUT_NOT_BOUND_FIX.md`)
+
+### **(v1.0.229)**
+
+#### Bug Fixes
+
+*   **Empty Result Columns Are Stated**
+    *   Every table a step keeps now records, per column, how many rows hold a value (null and empty text hold none). The count is taken as the rows are written, so every producer has it. A result kept before this version keeps its exact descriptor and is read as before.
+    *   A calculation whose result has columns that no record holds a value in says so in its summary ("4 of 9 columns hold no value in any record"), in its observation, and in the coverage the answer reads. In run 24, TRE-14 turn 1 reported "Calculated and retained 152 prepared records" while four of its nine columns were empty in all 152.
+    *   When the calculation's author kept such a result by stating that a rule no source defines blocks those columns, the statement is kept in the step's observation, with the author's reason marked as the author's words. Before, it was dropped.
+    *   A later turn's planner sees, for each column of an earlier result, how many rows hold a value.
+    *   (Ref: `functions_orchestration_result_contracts.py`, `functions_orchestration_results.py`, `functions_orchestration_native_results.py`, `functions_orchestration_services.py`, `test_orchestration_run24_column_value_counts.py`, `test_orchestration_run24_empty_columns_observation.py`, `RUN24_EMPTY_RESULT_COLUMNS_FIX.md`)
+
+### **(v1.0.228)**
+
+#### Bug Fixes
+
+*   **Settings Defaults and the Legacy Action Check Move to Leaf Modules**
+    *   `functions_settings` imported `functions_document_actions` and `json_schema_validation` for one small helper each: the default document action capabilities and the check that stops retired Microsoft Graph actions from coming back through a settings save. Those two imports held 28 modules below the platform band, so their imports of settings, configuration and services counted as upward links.
+    *   The helpers, with the constants and checks they use, now live in two new modules that import nothing from the application: `functions_document_action_defaults` and `legacy_action_validation`. The old modules import them back, so every existing import keeps working and returns the same object. No value or condition changed.
+    *   The 28 modules move to the services band, and the import layering guard's allow-list goes from 173 to 154 links. This is the first step of removing the cycles through settings; the cycles themselves go in the next changes.
+    *   (Ref: `functions_settings.py`, `functions_document_action_defaults.py`, `legacy_action_validation.py`, `import_layers.json`, `IMPORT_LAYERING_SETTINGS_LEAF_MODULES_FIX.md`)
+
 ### **(v1.0.224)**
 
 #### Bug Fixes
@@ -59,6 +91,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When a request fails the same way twice in a turn, the planner's revision is told so, and a revised plan that asks for exactly that request again is refused, whatever its steps are called. Before, the same failed read ran four times under three names.
     *   A new test fails when the engine can fail a run without a stage, or record a code without a message.
     *   (Ref: `functions_tabular_generated_exports.py`, `functions_orchestration_native_results.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_failures.py`, `test_orchestration_run24_repeated_failure.py`, `RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md`)
+
 ### **(v1.0.220)**
 
 #### Bug Fixes

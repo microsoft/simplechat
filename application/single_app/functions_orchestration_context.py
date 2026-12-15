@@ -63,6 +63,7 @@ from functions_orchestration_registry import (
     resolve_available_capability_ids,
 )
 from functions_orchestration_schema import validate_elicitation_response
+from functions_orchestration_shown_outputs import run_shown_outputs
 from functions_prompt_metadata import build_prompt_selection_metadata
 from functions_request_calendar import request_calendar
 from functions_model_catalog import ModelCatalogError
@@ -2410,6 +2411,10 @@ def build_run_ledger(runs, settings=None, answered_questions=None, source_scopes
                 }
                 for item in (run.get('artifacts') or ())[:LEDGER_MAX_DOCUMENTS_PER_RUN]
                 if isinstance(item, dict)
+            ] + [
+                # What else the turn showed (a map, a chart, an operation, an image), the result
+                # that holds it and the results it was made from (from 1.0.230).
+                item for item in run_shown_outputs(run, LEDGER_MAX_DOCUMENTS_PER_RUN)
             ],
             'outcome': run.get('planning_outcome') or turn_outcome(attempts),
         })

@@ -1,6 +1,6 @@
 # Orchestration Turn Ledger
 
-Version: 1.0.167
+Version: 1.0.230
 Implemented in: 0.261.501
 
 ## Overview
@@ -53,7 +53,8 @@ a value that is not a code, a count, an identifier, a flag or a digest.
 | `kind` | `call`, `finding`, `observation`, `recovery`, `started`, `ended` or `budget` |
 | `run_id`, `step_id`, `capability_id` | Where it happened, when that applies |
 | `follows_run_id` | For an attempt, the attempt it follows |
-| `producer_step_id`, `producer_capability_id` | For a recovery, the step whose result it concerns |
+| `producer_step_id`, `producer_capability_id` | For a recovery, the step whose result it concerns. For `output_made_from`, the step that made a result the output was made from |
+| `producer_run_id` | For `output_made_from`, the run of that step: this turn's, or an earlier turn's (from 1.0.230) |
 | `code`, `rule` | The server's code for the finding, failure or outcome |
 | `outcome` | How it ended. For a finding: `asked_again`, `repeated`, `ceiling` or `not_correctable` |
 | `recovery` | The recovery the server applied |
@@ -62,7 +63,7 @@ a value that is not a code, a count, an identifier, a flag or a digest.
 | `calls`, `count`, `reply_budget`, `round`, `round_limit` | Counts |
 | `reused` | For a step, whether its result came from a checkpoint |
 | `detail`, `closer_look` | For a finding: whether it held more than the rule it broke, and whether it went back with a closer look at the place it names (from 1.0.161). For a failed step's finding to the planner, `detail` is true when the planner is given the step's observation or the finding's own detail (from 1.0.222; before, only the observation counted) |
-| `artifact` | The kind, digest and store key of what was judged. Never its content |
+| `artifact` | The kind, digest and store key of what was judged; on `output_made` and `output_made_from` entries, the kind (`map`, `shared_map`, `chart`, `operation`, `image`, `file`), digest and key of an output a step showed (from 1.0.230). Never its content |
 | `unrecorded` | How many facts were left out of this entry because their values did not fit |
 
 Recording never fails a turn:
@@ -79,6 +80,7 @@ Recording never fails a turn:
 | Planner | Each call with its output budget, each finding with what happened to it, and how planning ended |
 | Attempt | Its start (run, attempt number, the attempt it follows) and its end (status, failure code), recorded before its lease is released |
 | Step | Its end: status, failure code, model requests made, and whether it was reused |
+| Step output (from 1.0.230) | One `output_made` observation per output a completed step showed, with `artifact`; one `output_made_from` observation per input the step read, naming that input's producer |
 | Calculation program | Each call, each finding, and a finding carried from the previous attempt |
 | Action step | A request returned for correction, and a reply that started no function call |
 | Question function | A specification returned to the agent that wrote it |
@@ -146,6 +148,7 @@ codes only:
 | `finding_count`, `new_finding_count`, `repeated_finding_count` | Findings, and how many were new |
 | `asked_again_count`, `ceiling_count` | Findings sent back, and findings that met the ceiling |
 | `closer_look_count` | Findings that went back with a closer look (from 1.0.161) |
+| `output_count` | Outputs the turn's steps showed (from 1.0.230). Output entries are not counted as told: they are not in `observation_count` |
 | `attempt_count`, `step_count`, `failed_step_count` | The turn's attempts and steps |
 | `recovery_count`, `recovered_count` | Step and attempt recoveries applied, and step recoveries after which the step completed |
 | `last_attempt_outcome`, `last_attempt_code` | How the last attempt ended |

@@ -26,6 +26,10 @@ against the fixture, and every difference is one of these deliberate changes:
   layout are asked with server-written questions;
 - error_site in planner logs: line numbers in the orchestration modules this change edits.
 
+Recaptured in 1.0.229 (per-column value counts on retained results). Every difference is
+the planner contract's sentence on rows_with_a_value for an earlier result's columns, and
+the one-line shift it makes in the planner's error_site line numbers.
+
 Recaptured in 1.0.224 (run 24 class 5, answerable questions). The capture was diffed line by
 line against the fixture, and every difference is one of these deliberate changes:
 - planner prompt: the question shape gains clarification_context.reason, with the rule that one
@@ -125,6 +129,12 @@ diffed line by line against the fixture, and every difference is one of these de
 - plans: the normalized intent keeps delivery ("now");
 - the per-step document refusal: "The complete source selection exceeds the document limit of one
   step." with steps_of_this_capability_a_plan_may_have in its feedback;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
+
+Recaptured in 1.0.230 (earlier outputs a later turn changes). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
+  and states that a step using an earlier output's maker reads it or what it was made from;
 - error_site in planner logs: line numbers in the orchestration modules this change edits.
 
 Never regenerate the fixture to make this test pass. After merging an upstream planner
