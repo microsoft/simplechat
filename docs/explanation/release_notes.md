@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.233)**
+
+#### Bug Fixes
+
+*   **Settings and Key Vault No Longer Import the Services Above Them**
+    *   `functions_settings` and `functions_keyvault` are imported by most of the application, but they reached up into higher modules: four for a default value or a check (Web IQ, Cosmos throughput, service health, workflow limits), and six for functions they call at run time (sign-in, profile image, global agents, screening, embedding compatibility, Key Vault reminders and the model endpoint identity rule). Each of those reaches closed an import cycle through the platform.
+    *   The four pure pieces moved into new leaf modules that import nothing from the application: `functions_web_iq_policy`, `functions_cosmos_throughput_defaults`, `functions_service_health_defaults` and `functions_workflow_limit_policy`. The old modules import them back, so every existing import keeps working and returns the same object.
+    *   The ten run-time calls became named hooks in `platform_hooks`. `platform_hook_registration` registers them when `app.py`, `simplechat_scheduler.py` or the test process imports it; each hook imports its owner when called, as the local import it replaces did. A hook called before registration raises `PlatformHookNotRegisteredError`, which the broad `except Exception` handlers around some calls cannot swallow. There is no default and no fallback path.
+    *   No value, condition or handler changed. The import layering guard's allow-list goes from 154 to 144 links, and no allowed link touches a platform module any more.
+    *   (Ref: `platform_hooks.py`, `platform_hook_registration.py`, `functions_settings.py`, `functions_keyvault.py`, `import_layers.json`, `IMPORT_LAYERING_PLATFORM_HOOKS_FIX.md`)
+
 ### **(v1.0.232)**
 
 #### Bug Fixes

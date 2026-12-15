@@ -2,8 +2,9 @@
 # test_analysis_unavailable_message_families.py
 """
 Functional test for the wording of AnalysisResultUnavailable by message family.
-Version: 0.261.234
+Version: 1.0.233
 Implemented in: 0.261.234
+1.0.233: the loop error classes are read from functions_workflow_limit_policy.py.
 
 This test ensures every AnalysisResultUnavailable raised in application/single_app has a
 determined message family (a source document, the conversation, workflow or run that holds a
@@ -127,7 +128,8 @@ def _site_problem(path, node, function):
 
 def _loop_reauthorization_codes():
     """Every WorkflowLoopInputError code reauthorize_workflow_loop_document can raise."""
-    limits = ast.parse((APP_ROOT / "functions_workflow_limits.py").read_text(encoding="utf-8"))
+    # The loop error classes live in the workflow limit policy leaf module.
+    limits = ast.parse((APP_ROOT / "functions_workflow_limit_policy.py").read_text(encoding="utf-8"))
     defaults = {}
     for node in limits.body:
         if isinstance(node, ast.ClassDef) and node.name in {"WorkflowLoopInputError", "WorkflowLoopLimitError"}:

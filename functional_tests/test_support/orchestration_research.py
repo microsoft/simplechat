@@ -137,7 +137,7 @@ def _definitions(filename, seed=None, names=None):
             RESULT_CONTRACTS_FILE, names={"IMAGE_ASSET_KIND", "RESULT_KINDS"},
         )
         merge = _definitions("functions_tabular_merge.py", names={"TABULAR_COLUMN_MAPPING_PROFILE"})
-        web_iq = _definitions("functions_web_iq.py")
+        web_iq = _definitions("functions_web_iq.py", seed=_definitions("functions_web_iq_policy.py"))
         seed = {
             "IMAGE_ASSET_KIND": contracts["IMAGE_ASSET_KIND"], "RESULT_KINDS": contracts["RESULT_KINDS"],
             "TABULAR_COLUMN_MAPPING_PROFILE": merge["TABULAR_COLUMN_MAPPING_PROFILE"],
@@ -155,7 +155,7 @@ def _definitions(filename, seed=None, names=None):
             "blob_container_readiness.py",
             names={"STORAGE_FAILURE_CODE", "STORAGE_FAILURE_MESSAGE"},
         )
-        web_iq = _definitions("functions_web_iq.py")
+        web_iq = _definitions("functions_web_iq.py", seed=_definitions("functions_web_iq_policy.py"))
         analysis = _definitions(
             "functions_document_analysis_results.py",
             seed=_definitions(

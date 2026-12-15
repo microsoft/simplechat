@@ -26,6 +26,10 @@ from chat_link_contract import chat_link_reference_from_path
 import re
 from functions_appinsights import log_event
 from config import *
+# Registers the settings and Key Vault platform hooks before any request runs.
+from platform_hook_registration import require_registered_platform_hooks
+
+require_registered_platform_hooks()
 import markdown2
 from flask import (
     Flask,
