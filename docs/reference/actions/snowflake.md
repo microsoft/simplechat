@@ -25,6 +25,8 @@ Use Snowflake when analytics data is stored in Snowflake and users need governed
 - Password, key-pair private key, OAuth token, or compatible reusable identity.
 - Agents/actions enabled with [`enable_semantic_kernel`]({{ '/admin/agents-actions/' | relative_url }}).
 
+For numbered steps with screenshots, from creating a read-only Snowflake user to asking the first question, see [Connect Snowflake]({{ '/guides/connect-snowflake/' | relative_url }}).
+
 ## Configure the action
 
 1. Choose **Snowflake**.
@@ -51,6 +53,7 @@ Use Snowflake when analytics data is stored in Snowflake and users need governed
 
 ## Related
 
+- [Connect Snowflake, step by step]({{ '/guides/connect-snowflake/' | relative_url }})
 - [Databricks](../databricks/)
 - [SQL Query](../sql-query/)
 - [Actions reference index]({{ '/reference/actions/' | relative_url }})

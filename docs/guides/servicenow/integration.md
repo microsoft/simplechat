@@ -142,7 +142,31 @@ Admin Password: [provided by ServiceNow]
    - **Password needs reset: ☐ UNCHECK THIS** (important for API access)
    - Save for later use
 
-### Step 3: Test REST API Access
+### Step 3: Allow Username and Password on the API
+
+Skip this step if the action will use OAuth. **OAuth is recommended for production**: follow [ServiceNow OAuth setup]({{ '/guides/servicenow/oauth-setup/' | relative_url }}). Username and password suits development and testing.
+
+On newer releases, ServiceNow accepts a username and password on its API only from accounts that are allowed to use them. As an administrator, open the integration user's record and:
+
+1. On the **Roles** tab, add the `snc_basic_auth_api_access` role.
+2. Make sure **Password needs reset** is cleared.
+3. Save the record.
+
+Give the role only to the accounts SimpleChat signs in with, not to a whole group. ServiceNow describes the setting and the role in [Basic authentication restriction](https://www.servicenow.com/docs/r/platform-security/authentication/basic-auth-restriction.html).
+
+The account decides what people see. "My tickets" lists the tickets of the account the action signs in with, so where people ask about their own work, each person should use their own account and a personal action. Someone who only reports and follows their own incidents doesn't need the `itil` role. Working on other people's incidents does.
+
+### Step 4: Turn On the Knowledge API (Optional)
+
+The knowledge base action in this guide reads articles through the Table API and doesn't need this step. Do it if you want to search articles with ServiceNow's own Knowledge Management API, which comes with the free **Knowledge API** app:
+
+1. As an administrator, open **Application Manager** and search for **Knowledge API**.
+2. Open it and select **Install**.
+3. Keep **Install now** and select **Install** again.
+
+This API can be called without signing in, and it returns articles from any knowledge base that is open to the public. Before you install it, check that only knowledge bases meant for the public are open to everyone. See ServiceNow's [Knowledge Management REST API](https://www.servicenow.com/docs/r/api-reference/rest-apis/knowledge-api.html).
+
+### Step 5: Test REST API Access
 
 1. Navigate to: **System Web Services** → **REST** → **REST API Explorer**
 2. URL: `https://devXXXXX.service-now.com/$restapi.do`
@@ -207,6 +231,23 @@ The integration uses two OpenAPI specification files that define all ServiceNow 
 **Operations:**
 - `searchKnowledgeFacets` - Search knowledge articles with progressive fallback strategy
 - `getKnowledgeArticle` - Retrieve full content of specific knowledge article
+
+#### One action for tickets and articles
+
+If you turned on the Knowledge API, one action can reach both tickets and articles. Write a spec with only the operations people need, and use a base URL that stops at `/api`:
+
+**Base URL:** `https://devXXXXX.service-now.com/api`
+
+- `GET /now/table/incident` - Query incidents
+- `GET /sn_km_api/knowledge/articles` - Search knowledge articles
+
+The base URL and the spec's paths must join into the full address, so each spec needs its own base URL:
+
+| Spec | Base URL |
+| --- | --- |
+| Incident samples | `https://devXXXXX.service-now.com/api/now` |
+| Knowledge base samples | `https://devXXXXX.service-now.com` |
+| Your own spec with the paths above | `https://devXXXXX.service-now.com/api` |
 
 ### OpenAPI Specification Files
 
@@ -276,7 +317,7 @@ Display Name: ServiceNow - Manage Incidents
 Type: OpenAPI
 Description: Complete incident management - query, create, update, retrieve details, and get statistics
 OpenAPI Spec: [Upload sample_servicenow_incident_api.yaml or sample_servicenow_incident_api_basicauth.yaml]
-Base URL: https://devXXXXX.service-now.com
+Base URL: https://devXXXXX.service-now.com/api/now
 
 Operations Included:
   - queryIncidents: Query/filter incidents with advanced search
@@ -300,6 +341,12 @@ Option B - OAuth Bearer Token (Recommended for Production):
 
 Scope: Global or Group
 ```
+
+**To use a saved sign-in instead of typing it into the action:**
+
+1. Go to **My Workspace > Identities** and select **New identity**.
+2. Check **Actions**, set **Authentication method** to **Username and password**, enter the ServiceNow account, and select **Create identity**.
+3. In the action, choose that identity under **Reusable identity**.
 
 **Repeat Step 1 for Knowledge Base Action:**
 
@@ -370,6 +417,10 @@ Prompt: "Show me open critical incidents created in the last 7 days"
 ```
 
 Expected: Agent queries incidents with appropriate filters and displays results in table format.
+
+You can also ask about the account's own tickets: "In ServiceNow, what tickets do I have open?"
+
+{% include media.html src="guides/servicenow-integration-open-tickets.png" alt="A chat answer listing two open ServiceNow incidents with their status, priority and last update." title="Open tickets in chat" width="1352" height="228" %}
 
 ### Test 2: Create Incident
 ```
@@ -545,8 +596,9 @@ The fix is included in Simple Chat v0.235.026+. The OpenAPI plugin factory now a
 - Verify username (simplechat6_servicenow_support_service) and password are correct
 - Check integration user is active
 - Confirm user has `rest_api_explorer` role
+- For a 401 with a username and password, check the password, then that the user has the `snc_basic_auth_api_access` role and **Password needs reset** is cleared
 - Test credentials in REST API Explorer first
-- Ensure Base URL is correct: `https://devXXXXX.service-now.com/api/now`
+- Ensure the Base URL matches the spec, as listed in [One action for tickets and articles](#one-action-for-tickets-and-articles). For the incident samples it is `https://devXXXXX.service-now.com/api/now`
 
 #### Issue: "No results returned" for queries
 **Solution:**

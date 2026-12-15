@@ -70,6 +70,20 @@ resolution instead. These identifiers are not interchangeable. See the
 [Microsoft CREATE USER reference](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-user-transact-sql)
 and [ODBC managed identity guidance](https://learn.microsoft.com/en-us/sql/connect/odbc/using-azure-active-directory).
 
+### Give the app's managed identity read access to Azure SQL
+
+1. Connect to the database, not `master`, with a Microsoft Entra account that can create users, such as the server's Microsoft Entra admin.
+2. Run these statements. For a system-assigned identity, the name is the App Service name:
+
+   ```sql
+   CREATE USER [YOUR-APP-SERVICE-NAME] FROM EXTERNAL PROVIDER;
+   ALTER ROLE db_datareader ADD MEMBER [YOUR-APP-SERVICE-NAME];
+   ```
+
+3. In the action, choose **Managed identity** and use the connection check.
+
+See Microsoft's [App Service to Azure SQL tutorial](https://learn.microsoft.com/en-us/azure/app-service/tutorial-connect-msi-sql-database). If the server doesn't allow public network access, see [Enterprise networking]({{ '/guides/enterprise-networking/' | relative_url }}).
+
 ## Example prompts
 
 - "How many open support tickets were created last week by product area?"

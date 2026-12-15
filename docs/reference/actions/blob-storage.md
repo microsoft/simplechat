@@ -26,6 +26,15 @@ Use it when an agent should work with a controlled container path without broad 
 - Users also need access to the action through workspace or governance policy where applicable.
 
 
+### Give the app's managed identity access
+
+1. In the Azure portal, open the storage account or the container and select **Access control (IAM)**.
+2. Add a role assignment for the app's managed identity: [**Storage Blob Data Reader**](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/storage#storage-blob-data-reader) to list and read, or **Storage Blob Data Contributor** if the action also uploads.
+
+For the portal steps, see [Use managed identity]({{ '/guides/use-managed-identity/' | relative_url }}).
+
+If public network access is turned off for the account, add a private endpoint and private DNS zone for it and connect the app to that network. See [Enterprise networking]({{ '/guides/enterprise-networking/' | relative_url }}). Connecting the app to a network in the Azure portal [restarts it](https://learn.microsoft.com/en-us/azure/app-service/configure-vnet-integration-enable), so choose a quiet time.
+
 ## Configuration overview
 
 Choose **Authentication Type**:

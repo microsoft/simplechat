@@ -25,6 +25,20 @@ Use Tableau when users need to find or reason about Tableau assets without switc
 - Personal Access Token name/secret or username/password.
 - Agents/actions enabled with [`enable_semantic_kernel`]({{ '/admin/agents-actions/' | relative_url }}).
 
+### Find the server and site
+
+Open Tableau in your browser and look at the address:
+
+- **Server URL** is the part up to the first single slash, such as `https://us-east-1.online.tableau.com`.
+- **Site Content URL** is the part after `/#/site/`, up to the next slash.
+
+### Choose the sign-in method
+
+- Use **Username and Password** where your site allows it.
+- Use a **Personal Access Token** when your site requires one. Tableau Cloud does for accounts that sign in with Tableau multi-factor authentication.
+
+Personal access tokens are off by default on Tableau Cloud sites activated in June 2023 or later. A site administrator can turn them on in Tableau under **Settings**, with **Enable personal access tokens**. Tokens expire after 15 days in a row without use. See [Tableau: personal access tokens](https://help.tableau.com/current/online/en-us/security_personal_access_tokens.htm).
+
 ## Configure the action
 
 1. Choose **Tableau**.
