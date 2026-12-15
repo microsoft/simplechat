@@ -13,7 +13,6 @@ from functions_native_tabular_compute import (
     NativeTabularComputeError,
     build_native_tabular_compute_callback,
 )
-from functions_tabular_invocations import get_new_plugin_invocations
 
 
 def _load_tabular_helper(helper_name):
@@ -97,6 +96,13 @@ def build_tabular_computed_results_system_message(*args, **kwargs):
 
 def build_tabular_related_document_evidence_summary(*args, **kwargs):
     return _load_tabular_helper('build_tabular_related_document_evidence_summary')(*args, **kwargs)
+
+
+def get_new_plugin_invocations(invocations, baseline_count):
+    """Return only the plugin invocations created after the baseline count."""
+    from functions_tabular_invocations import get_new_plugin_invocations as read_new_invocations
+
+    return read_new_invocations(invocations, baseline_count)
 
 
 async def maybe_create_tabular_generated_output(*args, **kwargs):

@@ -12,11 +12,12 @@ assistant content in stream lifecycle counters.
 
 import sys
 from pathlib import Path
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTE_FILE = ROOT / "application" / "single_app" / "route_backend_chats.py"
+ROUTE_FILE = CHAT_SOURCES
 CONFIG_FILE = ROOT / "application" / "single_app" / "config.py"
 RUNTIME_FILE = ROOT / "application" / "single_app" / "functions_model_endpoint_runtime.py"
 WORKFLOW_FILE = ROOT / "application" / "single_app" / "functions_workflow_runner.py"

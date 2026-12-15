@@ -233,6 +233,7 @@ def run_probe():
 
     with offline_app_imports(), ExitStack() as stack:
         import route_backend_chats as chats
+        import functions_personal_conversation_access as conversation_access
         import route_backend_conversation_export as export
 
         messages = _container([
@@ -250,6 +251,7 @@ def run_probe():
             "persist_chat_reply": lambda container, document, *a, **k: container.upsert_item(document),
         }.items():
             stack.enter_context(patch.object(chats, name, value))
+        stack.enter_context(patch.object(conversation_access, "cosmos_conversations_container", conversations))
 
         app = Flask("task-list-probe")
         app.config["TESTING"] = True

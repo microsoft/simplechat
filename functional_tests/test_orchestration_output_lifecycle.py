@@ -215,11 +215,13 @@ def production_modules():
         modules = SimpleNamespace(
             operations=importlib.import_module("functions_simplechat_operations"),
             sources=importlib.import_module("functions_generated_artifact_sources"),
+            history=importlib.import_module("functions_generated_artifact_history"),
+            access=importlib.import_module("functions_chat_artifact_access"),
             routes=importlib.import_module("route_enhanced_citations"),
             config=importlib.import_module("config"),
             schema=importlib.import_module("functions_orchestration_schema"),
         )
-        for module in (modules.operations, modules.sources, modules.routes):
+        for module in (modules.operations, modules.sources, modules.history, modules.access, modules.routes):
             if Path(module.__file__).resolve().parent != APP:
                 raise AssertionError("The lifecycle test did not import a real production module.")
         yield modules
@@ -264,13 +266,13 @@ class Lifecycle:
         self.output_streams = []
         self.authorization_calls = []
         self.app = Flask("orchestration-output-lifecycle")
-        for module in (modules.operations, modules.routes, modules.config):
+        for module in (modules.operations, modules.access, modules.routes, modules.config):
             monkeypatch.setattr(module, "cosmos_conversations_container", self.conversations)
             monkeypatch.setattr(module, "cosmos_messages_container", self.messages)
         monkeypatch.setitem(modules.config.CLIENTS, "storage_account_office_docs_client", self.blobs)
         monkeypatch.setattr(modules.operations, "storage_account_personal_chat_container_name", "chat")
         monkeypatch.setattr(modules.operations, "log_event", lambda *args, **kwargs: None)
-        monkeypatch.setattr(modules.sources, "log_event", lambda *args, **kwargs: None)
+        monkeypatch.setattr(modules.history, "log_event", lambda *args, **kwargs: None)
         # A merged file's original files are read through this owner-supplied reader.
         self.document_bytes_reader = None
         self.service = self.restart()
@@ -740,7 +742,7 @@ def test_staged_history_and_download_are_withheld_until_output_commit(lifecycle)
                 lifecycle.modules.routes._get_authorized_chat_artifact_message(
                     "owner", "conversation-1", message["id"],
                 )
-            safe = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+            safe = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
         observations.append(safe)
         outputs = lifecycle.service.list_public_outputs("run-1")
         committed = lifecycle.service.committed_artifacts("run-1")
@@ -755,22 +757,22 @@ def test_staged_history_and_download_are_withheld_until_output_commit(lifecycle)
     assert state["state"] == "completed" and len(observations) == 1
     message = lifecycle.service.transport.message(lifecycle.raw(output), committed=True)
     with lifecycle.app.test_request_context():
-        safe = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+        safe = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
     encoded = json.dumps(safe)
     assert "generated_artifact_source" not in encoded and "blob_path" not in encoded
     assert safe["filename"] == state["file_name"]
     lifecycle.results.denied.add("document-1")
     lifecycle.results.held.add("document-1")
     with lifecycle.app.test_request_context():
-        kept = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
-        kept_cache = lifecycle.modules.sources.sanitize_generated_artifact_history(safe, "owner")
+        kept = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
+        kept_cache = lifecycle.modules.history.sanitize_generated_artifact_history(safe, "owner")
     assert not kept.get("content_unavailable") and kept["filename"] == state["file_name"]
     assert not kept_cache.get("content_unavailable")
     assert json.loads(lifecycle.download(state)) == ROWS
     lifecycle.capabilities = False
     with lifecycle.app.test_request_context():
-        blocked = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
-        blocked_cache = lifecycle.modules.sources.sanitize_generated_artifact_history(safe, "owner")
+        blocked = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
+        blocked_cache = lifecycle.modules.history.sanitize_generated_artifact_history(safe, "owner")
     assert blocked["content_unavailable"] is True
     assert blocked_cache["content_unavailable"] is True
     assert "Saved workflow" not in blocked_cache["content"]
@@ -780,7 +782,7 @@ def test_staged_history_and_download_are_withheld_until_output_commit(lifecycle)
         lifecycle.service.manual_retry(output["output_id"], "revoked-retry")
     lifecycle.capabilities = True
     with lifecycle.app.test_request_context():
-        restored = lifecycle.modules.sources.sanitize_generated_artifact_history(blocked_cache, "owner")
+        restored = lifecycle.modules.history.sanitize_generated_artifact_history(blocked_cache, "owner")
     assert not restored.get("content_unavailable") and restored["filename"] == state["file_name"]
 
 
@@ -880,7 +882,7 @@ def test_stop_fences_every_publication_boundary_and_cleans_staging(lifecycle, bo
                 lifecycle.modules.routes._get_authorized_chat_artifact_message(
                     "owner", "conversation-1", message["id"],
                 )
-            hidden = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+            hidden = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
         assert hidden["content_unavailable"] is True
     lifecycle.now += timedelta(seconds=11)
     cleaned = lifecycle.service.reconcile(output["output_id"])
@@ -973,7 +975,7 @@ def test_completed_download_history_and_retry_reauthorize_current_state(lifecycl
     with pytest.raises((PermissionError, ValueError, ScreeningError)):
         lifecycle.service.manual_retry(output["output_id"], "revoked-manual")
     with lifecycle.app.test_request_context():
-        safe = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+        safe = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
     assert safe["content_unavailable"] is True
     assert safe["metadata"] == {"generated_artifact_origin": "orchestration_retained_output"}
     assert "blob_path" not in safe
@@ -994,7 +996,7 @@ def test_completed_file_download_and_history_survive_source_changes(lifecycle, c
         lifecycle.results.sources["document-1"]["source_version"] = 2
     assert json.loads(lifecycle.download(output)) == ROWS
     with lifecycle.app.test_request_context():
-        safe = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+        safe = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
     assert not safe.get("content_unavailable") and safe["filename"] == output["file_name"]
     projection = lifecycle.service.list_public_outputs("run-1")[0]
     assert projection["available"] is True and projection["artifact_message_id"] == output["artifact_message_id"]
@@ -1167,7 +1169,7 @@ def _output_read_message(lifecycle, completed, operation):
     message = lifecycle.service.transport.message(lifecycle.raw(completed), committed=True)
     if operation == "history_cached_file":
         with lifecycle.app.test_request_context():
-            message = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+            message = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
     elif operation == "history_card":
         cards = lifecycle.service.committed_artifacts("run-1")
         message = {
@@ -1179,7 +1181,7 @@ def _output_read_message(lifecycle, completed, operation):
         message = lifecycle.output_history()
         if operation == "history_cached_outputs":
             with lifecycle.app.test_request_context():
-                message = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+                message = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
     elif operation == "history_top_level_card":
         message = lifecycle.output_history()
         del message["metadata"]["orchestration"]["outputs"]
@@ -1189,7 +1191,7 @@ def _output_read_message(lifecycle, completed, operation):
 def _read_outputs(lifecycle, operation, message):
     if operation.startswith("history_"):
         with lifecycle.app.test_request_context():
-            return lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+            return lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
     return getattr(lifecycle.service, operation)("run-1")
 
 
@@ -1290,7 +1292,7 @@ def test_nested_output_history_refreshes_denied_siblings_before_hydration(lifecy
     real_authorize = lifecycle.service.authorize_execution
     lifecycle.service.authorize_execution = lambda record, **kwargs: record["id"] != hidden["output_id"]
     with lifecycle.app.test_request_context():
-        safe = lifecycle.modules.sources.sanitize_generated_artifact_history(message, "owner")
+        safe = lifecycle.modules.history.sanitize_generated_artifact_history(message, "owner")
         screening_error = getattr(g, "content_screening_error", None)
     outputs = safe["metadata"]["orchestration"]["outputs"]
     by_id = {output["output_id"]: output for output in outputs}
@@ -1311,7 +1313,7 @@ def test_nested_output_history_refreshes_denied_siblings_before_hydration(lifecy
         assert cards[1]["artifact_message_id"] == visible["artifact_message_id"]
     lifecycle.service.authorize_execution = real_authorize
     with lifecycle.app.test_request_context():
-        restored = lifecycle.modules.sources.sanitize_generated_artifact_history(safe, "owner")
+        restored = lifecycle.modules.history.sanitize_generated_artifact_history(safe, "owner")
     restored_by_id = {
         output["output_id"]: output for output in restored["metadata"]["orchestration"]["outputs"]
     }
@@ -1341,7 +1343,7 @@ def test_nested_history_refreshes_empty_cache_without_importing_routes(lifecycle
         g.content_screening_sources = deepcopy(prior_sources)
         with monkeypatch.context() as scoped:
             scoped.setattr(builtins, "__import__", reject_route_import)
-            refreshed = lifecycle.modules.sources.sanitize_generated_artifact_history(cached, "owner")
+            refreshed = lifecycle.modules.history.sanitize_generated_artifact_history(cached, "owner")
         error = g.content_screening_error
         sources = g.content_screening_sources
     assert cached["metadata"]["orchestration"]["outputs"] == []
@@ -1361,18 +1363,18 @@ def test_nested_history_rechecks_saved_retry_controls(lifecycle, state):
     cached = lifecycle.output_history(with_cards=False)
     lifecycle.results.denied.add("document-1")
     with lifecycle.app.test_request_context():
-        kept = lifecycle.modules.sources.sanitize_generated_artifact_history(cached, "owner")
+        kept = lifecycle.modules.history.sanitize_generated_artifact_history(cached, "owner")
     assert kept["metadata"]["orchestration"]["outputs"][0]["available"] is True
     lifecycle.capabilities = False
     with lifecycle.app.test_request_context():
-        safe = lifecycle.modules.sources.sanitize_generated_artifact_history(cached, "owner")
+        safe = lifecycle.modules.history.sanitize_generated_artifact_history(cached, "owner")
     masked = safe["metadata"]["orchestration"]["outputs"][0]
     assert masked["state"] == state and masked["available"] is False
     assert masked["can_retry"] is False and masked["next_retry_at"] is None
     lifecycle.capabilities = True
     lifecycle.now = lifecycle.deadline + timedelta(seconds=1)
     with lifecycle.app.test_request_context():
-        expired = lifecycle.modules.sources.sanitize_generated_artifact_history(cached, "owner")
+        expired = lifecycle.modules.history.sanitize_generated_artifact_history(cached, "owner")
     current = expired["metadata"]["orchestration"]["outputs"][0]
     assert current["state"] == "failed" and current["can_retry"] is False
     assert current["error_code"] == "output_deadline_exceeded"
@@ -1391,7 +1393,7 @@ def test_nested_history_clears_links_when_the_owning_scope_is_unavailable(lifecy
         conversation.update({"user_id": "other-owner"} if change == "owner" else {"orchestration_deleted": True})
         lifecycle.conversations.upsert_item(conversation)
     with lifecycle.app.test_request_context():
-        safe = lifecycle.modules.sources.sanitize_generated_artifact_history(cached, "owner")
+        safe = lifecycle.modules.history.sanitize_generated_artifact_history(cached, "owner")
     assert safe["metadata"]["orchestration"]["outputs"] == []
     assert safe["generated_artifacts"] == []
 
@@ -1402,7 +1404,7 @@ def test_nested_history_requires_registered_service_instead_of_trusting_cache(li
     monkeypatch.setattr(importlib.import_module("functions_orchestration_artifacts"), "_service_factory", None)
     with lifecycle.app.test_request_context():
         with pytest.raises(OutputError) as failure:
-            lifecycle.modules.sources.sanitize_generated_artifact_history(cached, "owner")
+            lifecycle.modules.history.sanitize_generated_artifact_history(cached, "owner")
     assert failure.value.code == "output_service_required"
 
 
