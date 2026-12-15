@@ -1,7 +1,7 @@
 # test_workflow_results_delivery.py
 """Real-owner workflow audit and result-publication regressions.
 
-Version: 0.261.343
+Version: 1.0.236
 Implemented in: 0.261.343
 
 The installed Cosmos SDK shapes every point/write response. Only external I/O
@@ -35,6 +35,7 @@ def delivery(initialized_application, monkeypatch):
     runner = importlib.import_module('functions_workflow_runner')
     publisher = importlib.import_module('functions_workflow_results_delivery')
     collaboration = importlib.import_module('functions_collaboration')
+    participation = importlib.import_module('functions_collaboration_participation')
     operations = importlib.import_module('functions_simplechat_operations')
     notifications = importlib.import_module('functions_notifications')
     groups = importlib.import_module('functions_group')
@@ -53,9 +54,10 @@ def delivery(initialized_application, monkeypatch):
     for module in (runner, operations, collaboration):
         monkeypatch.setattr(module, 'cosmos_conversations_container', conversations)
         monkeypatch.setattr(module, 'cosmos_messages_container', messages)
-    monkeypatch.setattr(collaboration, 'cosmos_collaboration_conversations_container', shared_conversations)
+    for module in (collaboration, participation):
+        monkeypatch.setattr(module, 'cosmos_collaboration_conversations_container', shared_conversations)
+        monkeypatch.setattr(module, 'cosmos_collaboration_user_state_container', states)
     monkeypatch.setattr(collaboration, 'cosmos_collaboration_messages_container', shared_messages)
-    monkeypatch.setattr(collaboration, 'cosmos_collaboration_user_state_container', states)
     monkeypatch.setattr(runner, 'cosmos_collaboration_messages_container', shared_messages)
     monkeypatch.setattr(notifications, 'cosmos_notifications_container', notification_store)
     monkeypatch.setattr(groups, 'cosmos_groups_container', group_store)
