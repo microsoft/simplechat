@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 from collaboration_models import is_shared_conversation_backing
-from content_screening.access import public_history_messages
+from content_screening.history import public_history_messages
 from content_screening.contracts import DocumentHeldError
 from azure.identity import DefaultAzureCredential
 from config import *

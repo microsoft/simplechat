@@ -59,17 +59,19 @@ chat work doesn't clutter workspace tags.
 
 ### Architecture
 
-`functions_document_provenance.py` owns the feature.
+`functions_document_provenance.py` owns the feature. `functions_document_origin.py` holds the
+origin record itself: its fields, its validation, the coarse kind and the refusal of client
+origin fields. The shared route guards use only that module.
 
 | Responsibility | Functions |
 | --- | --- |
-| Validate and build origin records | `validate_origin`, `build_workflow_origin`, `build_chat_origin` |
+| Validate and build origin records | `validate_origin` (`functions_document_origin.py`), `build_workflow_origin`, `build_chat_origin` |
 | Stamp a new document version | `apply_document_provenance`, called by `create_document` |
 | Derive a published artifact's origin and tag | `derive_publication_origin`, `publication_origin_fields` |
 | Stamp a chat upload | `chat_upload_origin` |
 | Resolve what one reader may see | `resolve_origin_summary` |
 | Build list filters | `origin_list_filter` |
-| Refuse client origin fields | `reject_origin_fields` |
+| Refuse client origin fields | `reject_origin_fields` (`functions_document_origin.py`) |
 
 `create_document` takes `origin` and `server_tags` keyword arguments, and
 `update_document` refuses every origin field. The shared document route guards

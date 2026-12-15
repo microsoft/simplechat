@@ -116,6 +116,7 @@ def stop_modules():
                         )._authorize_personal_conversation_read,
                         collaboration=importlib.import_module("route_backend_collaboration"),
                         collaboration_owner=importlib.import_module("functions_collaboration"),
+                        collaboration_participation=importlib.import_module("functions_collaboration_participation"),
                     ))
                     ready.set()
                     finished.wait()
@@ -224,6 +225,9 @@ def stop_world(stop_modules, monkeypatch):
         })
     monkeypatch.setattr(stop_modules.collaboration_owner, "cosmos_collaboration_conversations_container", shared)
     monkeypatch.setattr(stop_modules.collaboration_owner, "cosmos_collaboration_user_state_container", members)
+    participation = stop_modules.collaboration_participation
+    monkeypatch.setattr(participation, "cosmos_collaboration_conversations_container", shared)
+    monkeypatch.setattr(participation, "cosmos_collaboration_user_state_container", members)
     monkeypatch.setattr(stop_modules.collaboration_owner, "cosmos_collaboration_messages_container", shared_messages)
     monkeypatch.setattr(stop_modules.collaboration_owner, "cosmos_conversations_container", conversations)
     monkeypatch.setattr(stop_modules.collaboration_owner, "cosmos_messages_container", messages)

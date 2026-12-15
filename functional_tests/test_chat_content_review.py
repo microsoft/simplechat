@@ -1,7 +1,7 @@
 # test_chat_content_review.py
 """
 Functional tests for private unchecked-chat review and durable reply removal.
-Version: 1.0.164
+Version: 1.0.236
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 
@@ -38,7 +38,7 @@ from flask import Blueprint, Flask, jsonify, request, session
 APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
 sys.path.insert(0, str(APP))
 
-from content_screening.contracts import ScreeningValidationError
+from content_screening.contracts import ScreeningError, ScreeningValidationError
 from content_screening.policies import STARTER_RULE_TEMPLATES, default_policy
 from functions_chat_content_checks import (
     CHECK_METADATA, REMOVED_REPLY_MESSAGE, attach_chat_check, evaluate_chat_content,
@@ -430,7 +430,7 @@ class ChatContentReviewRouteTests(unittest.TestCase):
             "list_unchecked_chat_content": list_unchecked_chat_content,
             "recheck_chat_message": recheck_chat_message,
             "ChatContentReviewConflict": ChatContentReviewConflict,
-            "ScreeningError": review.ScreeningError, "ScreeningValidationError": ScreeningValidationError,
+            "ScreeningError": ScreeningError, "ScreeningValidationError": ScreeningValidationError,
             "CosmosAccessConditionFailedError": CosmosAccessConditionFailedError,
             "CosmosResourceNotFoundError": CosmosResourceNotFoundError, "AzureError": AzureError,
             "cosmos_safety_container": self.safety,

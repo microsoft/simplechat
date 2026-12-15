@@ -2,7 +2,7 @@
 # test_code_scanning_regex_hardening.py
 """
 Functional test for the code scanning fixes: slow regular expressions and unescaped markup.
-Version: 1.0.92
+Version: 1.0.236
 Implemented in: 1.0.92
 
 This test ensures that each rewritten regular expression is the one the application uses,
@@ -103,6 +103,7 @@ def test_new_patterns_are_wired_in():
     print("Testing the rewritten patterns are the ones in use...")
     export = _source("route_backend_conversation_export.py")
     operations = _source("functions_simplechat_operations.py")
+    docx_markdown = _source("functions_docx_markdown.py")
     audit = _source("functions_native_audit.py")
     revisions = _source("functions_message_block_revisions.py")
     tex = _source("functions_tex_export.py")
@@ -110,14 +111,15 @@ def test_new_patterns_are_wired_in():
     assert export.count(f"r'{HEADING_NEW}'") == 5 and f"r'{HEADING_OLD}'" not in export
     assert r"re.compile(r'^\s*#{1,6}\s+(\S(?:.*\S)?)\s*$')" in export
     assert f"re.sub(r'{LINK_NEW}', r'\\1', text)" in export and LINK_OLD not in export
-    assert f're.sub(r"{LINK_NEW}", r"\\1 (\\2)", cleaned_text)' in operations and LINK_OLD not in operations
+    assert f're.sub(r"{LINK_NEW}", r"\\1 (\\2)", cleaned_text)' in docx_markdown
+    assert LINK_OLD not in docx_markdown and LINK_OLD not in operations
     assert export.count(r"r'^(?:[-*+]|\d+[.)])\s+(\S.*)$'") == 2
     assert r"r'^#{1,6}\s+(\S.*)$'" in export
     assert r"r'(?<=[.!?])\s+|\s?;\s+'" in export
     assert r"re.sub(r'<img[^<>]*>', _describe_powerpoint_inline_image" in export
     assert r"re.sub(r'<[^<>]+>', ' ', sanitized)" in export
-    assert r'r"^(#{1,6})\s+(\S.*)$"' in operations
-    assert r'r"^[-*+]\s+(\S.*)$"' in operations and r'r"^\d+[.)]\s+(\S.*)$"' in operations
+    assert r'r"^(#{1,6})\s+(\S.*)$"' in docx_markdown
+    assert r'r"^[-*+]\s+(\S.*)$"' in docx_markdown and r'r"^\d+[.)]\s+(\S.*)$"' in docx_markdown
     assert r'r"^\s*(?:\|\s*)?:?-{3,}:?(?:\s*\|\s*:?-{3,}:?)+(?:\s*\|)?\s*$"' in audit
     assert audit.count(r"\[#[^\[\]\r\n]+\]") == 2
     assert r"(`{3,}|~{3,})[ \t]*([^ \t\n].*|)$')" in revisions

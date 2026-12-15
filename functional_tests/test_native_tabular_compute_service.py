@@ -1,7 +1,7 @@
 # test_native_tabular_compute_service.py
 """
 Real native query, transformation, checkpoint and data-only service regressions.
-Version: 1.0.221
+Version: 1.0.236
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Replay-location revision identity check added in: 0.261.141
@@ -242,8 +242,8 @@ def native_runtime(
             commit_generated_chat_artifact_publication_for_user=publish,
             upload_generated_analysis_artifact_stream_for_user=publish,
         ),
-        "functions_documents": _module(
-            "functions_documents",
+        "functions_document_locations": _module(
+            "functions_document_locations",
             get_document_blob_storage_info=lambda value, **kwargs: (value["blob_container"], value["blob_path"]),
         ),
         "functions_model_endpoint_runtime": _module(

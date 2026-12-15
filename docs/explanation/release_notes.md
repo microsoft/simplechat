@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.236)**
+
+#### Bug Fixes
+
+*   **The Shared Helpers No Longer Import the Modules Built on Them**
+    *   The document access checks, the mixed-source reader, the publication readiness check, the endpoint routing rules, the export visuals, the generated file exports and the conversation capabilities each imported modules that are built on them. Twenty such imports closed import cycles.
+    *   The shared rules moved into ten modules below them, such as `functions_document_locations` (where a document's file and index are), `functions_collaboration_participation` (who takes part in a shared conversation) and `functions_export_visual_markup` (the markup every chart, diagram and formula uses). Where other modules import a moved name from its old module, it is still there and is the same object.
+    *   Cleaning stored conversation history moved up to `content_screening.history`, and queueing a workflow's conversation send to `functions_workflow_conversation_sends`, because both call the higher modules.
+    *   Document access, exports, conversation steps and saved records behave as before. The import layering guard's allow-list goes from 134 to 112 links.
+    *   (Ref: `content_screening/access.py`, `content_screening/history.py`, `functions_document_locations.py`, `functions_collaboration_participation.py`, `functions_analysis_source_contract.py`, `import_layers.json`, `IMPORT_LAYERING_PLATFORM_HELPERS_FIX.md`)
+
 ### **(v1.0.235)**
 
 #### Bug Fixes

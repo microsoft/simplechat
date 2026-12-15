@@ -1,7 +1,7 @@
 # test_content_screening_pipeline.py
 """
 Functional integration tests for workspace admission and reviewed publication.
-Version: 1.0.164
+Version: 1.0.236
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 The exec namespace carries ONENOTE_EXTENSIONS, which the upload path reads from 0.261.189: 0.261.189
@@ -344,6 +344,9 @@ def pipeline(monkeypatch):
     helpers.process_document_upload_background = namespace["process_document_upload_background"]
     helpers._execute_document_search_write = namespace["_execute_document_search_write"]
     monkeypatch.setitem(sys.modules, "functions_documents", helpers)
+    locations = types.ModuleType("functions_document_locations")
+    locations.get_document_blob_storage_info = helpers.get_document_blob_storage_info
+    monkeypatch.setitem(sys.modules, "functions_document_locations", locations)
     config = types.ModuleType("config")
     config.cosmos_content_screening_container = metadata
     config.cosmos_user_documents_container = containers["personal"]

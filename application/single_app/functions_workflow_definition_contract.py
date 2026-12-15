@@ -211,3 +211,16 @@ def normalize_workflow_output_contract(value):
             )
         normalized["prepared_for"] = normalize_workflow_prepared_for(contract["prepared_for"])
     return normalized
+
+
+def validate_private_workflow_conversations(workflow):
+    has_sources = bool(workflow.get("conversation_reference_inputs"))
+    has_sends = any(task.get("conversation_send") for task in workflow.get("tasks") or [])
+    if not (has_sources or has_sends):
+        return
+    delivery = workflow.get("results_delivery") or {}
+    if (workflow.get("group_id") or workflow.get("public_workspace_id")
+            or workflow.get("is_shared") or workflow.get("shared_with")
+            or delivery.get("conversation_type", "personal") != "personal"
+            or delivery.get("recipient_ids") or delivery.get("all_group_members")):
+        raise WorkflowDefinitionError("Private conversation evidence cannot be published by a shared workflow.")

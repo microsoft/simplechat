@@ -173,7 +173,7 @@ def publication_handoff_observed(receipt, document):
 
 def _index_count(receipt, document):
     # Reuse the native scoped Search client. No ranked search or filename matching.
-    from functions_documents import _get_search_client
+    from functions_document_locations import _get_search_client
 
     destination = receipt["destination"]
     scope = destination["workspace_scope"]

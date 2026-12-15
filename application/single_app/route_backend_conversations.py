@@ -8,7 +8,8 @@ from functools import partial
 
 from azure.core.exceptions import AzureError
 
-from content_screening.access import build_available_document_response, public_history_messages, read_available_document_bytes
+from content_screening.access import build_available_document_response, read_available_document_bytes
+from content_screening.history import public_history_messages
 from content_screening.contracts import ScreeningError
 from collaboration_models import (
     GROUP_MULTI_USER_CHAT_TYPE,

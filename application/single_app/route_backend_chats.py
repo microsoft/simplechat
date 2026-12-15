@@ -1,6 +1,5 @@
 # route_backend_chats.py
 from content_screening.access import (
-    refresh_workspace_attachment,
     PROVENANCE_FIELD,
     assert_current_request_sources_available,
     assert_document_available,
@@ -12,6 +11,7 @@ from content_screening.access import (
     guard_chat_service,
     guard_model_callable,
 )
+from content_screening.history import refresh_workspace_attachment
 from content_screening.contracts import DocumentHeldError, ScreeningConflictError, ScreeningError, document_is_available
 from functions_document_status import is_document_processing_complete, is_document_processing_failure
 from agent_execution_context import AgentExecutionCancelled, DelegationBudget

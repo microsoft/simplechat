@@ -2,7 +2,7 @@
 # test_public_document_management.py
 """
 Functional tests for immutable-target public workspace document management.
-Version: 0.261.268
+Version: 1.0.236
 Implemented in: 0.261.133
 Guarded tag vocabulary (R5.8): the lost patch answers one coded conflict: 0.261.173
 The revision delete double returns the real delete_document_revision's shape, deleted_mode included: 0.261.179
@@ -294,6 +294,7 @@ def management(environment):
     }
     for name, value in updates.items():
         setattr(functions_documents, name, value)
+    sys.modules["functions_document_locations"].get_document_blob_storage_info = fake_blob_storage_info
     env.document_helpers.update(updates)
 
     file_sync = module_stub(

@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for group conversation source storage.
-Version: 0.261.505
+Version: 1.0.236
 Implemented in: 0.261.024
 Ported to the React branch in: 0.261.106
 Soft-delete helper seeded in the harness in: 0.261.257
@@ -53,6 +53,7 @@ from functions_workflow_result_masking import (  # noqa: E402
 )
 
 COLLABORATION_FILE = APP_ROOT / 'functions_collaboration.py'
+PARTICIPATION_FILE = APP_ROOT / 'functions_collaboration_participation.py'
 ROUTE_FILE = APP_ROOT / 'route_backend_collaboration.py'
 RUNTIME_FILE = APP_ROOT / 'functions_m365_runtime.py'
 SOURCE_ID = 'source-conversation'
@@ -83,23 +84,26 @@ ARTIFACT_HELPERS = load_source_members(
     assignment_names={'ASSISTANT_ARTIFACT_ROLE', 'ASSISTANT_ARTIFACT_CHUNK_ROLE'},
     namespace={'Any': Any, 'Dict': Dict, 'List': List, 'Optional': Optional},
 )
-COLLABORATION_FUNCTIONS = {
-    '_copy_citation_tracking_conversation_fields',
+PARTICIPATION_FUNCTIONS = {
     'is_collaboration_conversation',
     'is_personal_collaboration_conversation',
     'is_group_collaboration_conversation',
     'get_collaboration_visibility_mode',
-    'is_invited_group_collaboration_conversation',
-    'is_explicit_membership_collaboration',
     'get_collaboration_conversation',
     'get_collaboration_user_state',
     'get_collaboration_user_state_or_none',
     'get_personal_collaboration_participant',
+    'ensure_collaboration_user_state_for_participant',
+    '_bootstrap_collaboration_user_state_from_participant',
+    'assert_user_can_view_collaboration_conversation',
+}
+COLLABORATION_FUNCTIONS = {
+    '_copy_citation_tracking_conversation_fields',
+    'is_invited_group_collaboration_conversation',
+    'is_explicit_membership_collaboration',
     'get_personal_collaboration_role',
     '_build_group_member_lookup',
     '_normalize_group_conversation_participants',
-    'ensure_collaboration_user_state_for_participant',
-    '_bootstrap_collaboration_user_state_from_participant',
     'serialize_collaboration_conversation',
     'get_personal_collaboration_conversation_by_source_conversation',
     '_is_eligible_legacy_personal_conversation',
@@ -112,7 +116,6 @@ COLLABORATION_FUNCTIONS = {
     '_persist_created_collaboration_conversation',
     'create_personal_collaboration_conversation_record',
     'create_group_collaboration_conversation_record',
-    'assert_user_can_view_collaboration_conversation',
     'invite_personal_collaboration_participants',
     'sync_collaboration_conversation_metadata_from_source',
     'ensure_collaboration_source_conversation',
@@ -387,6 +390,9 @@ class ConversionHarness:
             f'cosmos_{name}_container': container
             for name, container in self.containers.items()
         })
+        namespace = load_source_members(
+            str(PARTICIPATION_FILE), PARTICIPATION_FUNCTIONS, namespace=namespace,
+        )
         self.namespace = load_source_members(
             str(COLLABORATION_FILE),
             COLLABORATION_FUNCTIONS,

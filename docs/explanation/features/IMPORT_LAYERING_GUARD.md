@@ -125,6 +125,8 @@ list went to 144 links, and none has a platform module at either end.
 1.0.235 gave the workflow stores three modules of shared definitions, passed two
 functions in from above as required arguments and raised six modules: the list went
 to 134 links.
+1.0.236 gave the shared helpers twelve modules of their own, ten below the modules
+that held the code and two above, and raised one module: the list went to 112 links.
 
 ## Usage Instructions
 

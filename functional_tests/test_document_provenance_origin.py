@@ -1,7 +1,7 @@
 # test_document_provenance_origin.py
 """
 Functional tests for server-owned document provenance (origin).
-Version: 0.261.231
+Version: 1.0.236
 Implemented in: 0.261.194
 Run links stopped re-checking the run's saved results in: 0.261.231
 
@@ -38,6 +38,7 @@ if str(APP_ROOT) not in sys.path:
 
 # The module under test imports only Flask at load time; its application
 # dependencies are resolved lazily, so the fakes below are installed per test.
+import functions_document_origin as document_origin
 import functions_document_provenance as provenance
 from test_support.versioning import assert_app_version_at_least
 
@@ -373,7 +374,7 @@ def test_validation_rejects_missing_required_fields_and_non_objects():
 
 def test_stored_origins_are_revalidated_before_use():
     kinds = [
-        provenance.document_origin_kind(document) for document in (
+        document_origin.document_origin_kind(document) for document in (
             {"origin": deepcopy(VALID_WORKFLOW_ORIGIN)},
             {"origin": {**VALID_WORKFLOW_ORIGIN, "kind": "upload"}},
             {"origin_kind": "workflow"},
@@ -448,7 +449,7 @@ def test_a_malformed_server_origin_fails_before_any_write():
 ])
 def test_client_payloads_naming_an_origin_field_at_any_depth_are_rejected(payload):
     with pytest.raises(provenance.DocumentOriginError) as raised:
-        provenance.reject_origin_fields(payload)
+        document_origin.reject_origin_fields(payload)
     assert raised.value.code == "document_origin_server_managed"
     assert raised.value.status_code == 400
 
@@ -463,7 +464,7 @@ def test_client_payloads_naming_an_origin_field_at_any_depth_are_rejected(payloa
     [],
 ])
 def test_ordinary_payloads_pass_the_origin_guard(payload):
-    provenance.reject_origin_fields(payload)
+    document_origin.reject_origin_fields(payload)
 
 
 # --- Deriving a published artifact's origin -------------------------------------------
@@ -777,15 +778,15 @@ def test_summaries_attach_only_to_the_matching_single_document_payload(world):
     world.conversations.records["conversation-1"] = {"id": "conversation-1", "user_id": "actor", "title": "Budget"}
     app = Flask(__name__)
     record = chat_document()
-    outside_a_request = provenance.attached_origin_summary({"id": "document-1", "origin_kind": "chat"})
+    outside_a_request = document_origin.attached_origin_summary({"id": "document-1", "origin_kind": "chat"})
     assert outside_a_request == {"id": "document-1", "origin_kind": "chat"}
     with app.test_request_context("/api/documents/document-1?origin_summary=1"):
         remembered = provenance.remember_document_origin_summary("actor", record)
         assert remembered["label"] == "Created in chat \u00b7 Budget"
-        attached = provenance.attached_origin_summary({"id": "document-1", "origin_kind": "chat"})
+        attached = document_origin.attached_origin_summary({"id": "document-1", "origin_kind": "chat"})
         assert attached["origin_summary"] == remembered
         mismatched = [
-            provenance.attached_origin_summary(payload) for payload in (
+            document_origin.attached_origin_summary(payload) for payload in (
                 {"id": "document-1", "origin_kind": "workflow"},
                 {"id": "document-1"},
                 {"id": "document-2", "origin_kind": "chat"},

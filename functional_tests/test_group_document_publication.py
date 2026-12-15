@@ -1,7 +1,7 @@
 # test_group_document_publication.py
 """
 Functional tests for scoped generated-artifact publication decisions.
-Version: 1.0.164
+Version: 1.0.236
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.131
 
@@ -118,13 +118,12 @@ def publication(publication_modules):
     # Retain the real personal-conversation authorization without importing
     # unrelated collaboration storage/bootstrap dependencies.
     conversation_helpers = {"COLLABORATION_SOURCE_KIND": "collaboration_source"}
-    execute_functions("functions_collaboration.py", {
+    execute_functions("functions_collaboration_participation.py", {
         "is_collaboration_source_conversation", "get_collaboration_conversation_for_source",
         "build_conversation_participation_context",
     }, conversation_helpers)
-    patch.setitem(sys.modules, "functions_collaboration", module_stub(
-        "functions_collaboration", **conversation_helpers,
-    ))
+    for holder in ("functions_collaboration", "functions_collaboration_participation"):
+        patch.setitem(sys.modules, holder, module_stub(holder, **conversation_helpers))
     isolate_unused_rendering_and_model_dependencies(patch)
     saved = load_real_module(patch, "functions_saved_analysis")
     sources = load_real_module(patch, "functions_generated_artifact_sources")

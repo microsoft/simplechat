@@ -1,7 +1,7 @@
 # test_content_screening_history.py
 """
 Functional regressions for public history and native evidence quarantine.
-Version: 1.0.164
+Version: 1.0.236
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.106
 Upload-only history checks covered in: 0.261.232
@@ -35,6 +35,7 @@ from werkzeug.test import Client
 from test_content_screening_access import APP_ROOT, ScreeningAccessFixture
 from test_support.app_stubs import import_app_module
 from content_screening import access
+from content_screening import history as screening_history
 from content_screening.contracts import DocumentHeldError, ScreeningError
 
 
@@ -196,7 +197,7 @@ class ScreeningHistoryTests(ScreeningAccessFixture):
                 "functions_message_deletion",
             ).exclude_soft_deleted_messages,
             "hydrate_image_messages": lambda messages, **kwargs: messages,
-            "public_history_messages": access.public_history_messages,
+            "public_history_messages": screening_history.public_history_messages,
             "sanitize_saved_analysis_messages": import_app_module("functions_saved_analysis").sanitize_saved_analysis_messages,
             "hydrate_m365_pending_action_cards": lambda messages, _reader, _conversation: messages,
             "deepcopy": deepcopy, "List": List, "Dict": Dict, "Any": Any,
@@ -222,7 +223,7 @@ class ScreeningHistoryTests(ScreeningAccessFixture):
 
     def test_screened_attachment_history_uses_only_current_clean_text(self):
         self.modules["functions_documents"].get_ordered_document_chunks = lambda *args, **kwargs: [self.search_result()]
-        result = access.public_history_messages([{
+        result = screening_history.public_history_messages([{
             "id": "file-message", "role": "image", "workspace_document_id": "document-1",
             "file_content": "REMOVED_PRIVATE_TEXT", "extracted_text": "REMOVED_PRIVATE_TEXT",
             "blob_path": "reviewer-only-original", "metadata": {"vision_analysis": {"text": "REMOVED_PRIVATE_TEXT"}},

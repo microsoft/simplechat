@@ -1,7 +1,7 @@
 # test_orchestration_external_root_runtime.py
 """
 Actual HTTP external Gather through the default root and explicit JSON Render.
-Version: 0.261.139
+Version: 1.0.236
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 
@@ -34,6 +34,7 @@ def test_actual_http_default_root_gather_retains_renders_and_rechecks_after_rest
     # Source-review imports require the initialized application fixture.
     review = importlib.import_module("functions_source_review")
     screening = importlib.import_module("content_screening.access")
+    screening_history = importlib.import_module("content_screening.history")
     authority = {"roles": ("User",)}
     identity_calls = []
     page_calls = []
@@ -127,7 +128,7 @@ def test_actual_http_default_root_gather_retains_renders_and_rechecks_after_rest
         assert outputs[0]["state"] == "completed"
         assert outputs[0]["available"] is not revoke_after_completion
         with runtime.app.test_request_context():
-            history = screening.public_history_messages([message], "owner")
+            history = screening_history.public_history_messages([message], "owner")
         if revoke_after_completion:
             assert current["run"]["generated_artifacts"] == []
             assert history[0]["generated_artifacts"] == []

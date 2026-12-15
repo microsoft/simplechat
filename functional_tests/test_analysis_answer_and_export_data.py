@@ -1,7 +1,7 @@
 # test_analysis_answer_and_export_data.py
 """
 Functional tests for readable Analyze answers and authoritative export values.
-Version: 1.0.90
+Version: 1.0.236
 Implemented in: 0.261.109
 
 Display text is not the data handoff, and intermediate notes cannot replace
@@ -46,15 +46,15 @@ APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
 
 @pytest.fixture
 def docx_markdown_renderer(monkeypatch):
-    """Use the existing operations renderer without initializing its Azure clients."""
-    path = APP / "functions_simplechat_operations.py"
+    """Use the existing Word renderer without initializing Azure clients."""
+    path = APP / "functions_docx_markdown.py"
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     names = {"_clean_markdown_like_text", "_append_markdown_like_content_to_docx"}
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
     assert {node.name for node in nodes} == names
     namespace = {"re": re}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), namespace)
-    monkeypatch.setitem(sys.modules, "functions_simplechat_operations", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "functions_docx_markdown", SimpleNamespace(
         _append_markdown_like_content_to_docx=namespace["_append_markdown_like_content_to_docx"],
     ))
 

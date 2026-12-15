@@ -40,7 +40,8 @@ from functions_group_document_access import (
     require_group_document_read_context,
 )
 from functions_settings import get_settings
-from functions_document_provenance import ORIGIN_KIND_FIELD, remember_document_origin_summary
+from functions_document_origin import ORIGIN_KIND_FIELD
+from functions_document_provenance import remember_document_origin_summary
 from functions_group_document_policy import group_document_approval_pending
 from functions_group_document_policy import GROUP_DOCUMENT_MANAGER_ROLES
 from functions_group_document_collaboration import (

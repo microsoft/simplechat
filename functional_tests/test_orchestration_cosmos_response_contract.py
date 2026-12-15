@@ -1,7 +1,7 @@
 # test_orchestration_cosmos_response_contract.py
 """Real orchestration boundaries accept the pinned Cosmos SDK's mapping responses.
 
-Version: 0.261.380
+Version: 1.0.236
 Implemented in: 0.261.140
 
 Authenticated HTTP routes, claims, result/output stores, publication and scheduler
@@ -220,6 +220,7 @@ def test_complete_csv_download_and_history_use_sdk_responses(storage_runtime):
     assert response.status_code == 200 and saved["status"] == "completed", events
     services = harness.services()
     screening = importlib.import_module("content_screening.access")
+    screening_history = importlib.import_module("content_screening.history")
     messages = harness.assistant_messages()
     with harness.publication_only(services):
         detail = storage_runtime.client.get(
@@ -234,7 +235,7 @@ def test_complete_csv_download_and_history_use_sdk_responses(storage_runtime):
         reader = csv.DictReader(io.StringIO(downloaded.decode("utf-8")))
         actual = list(reader)
         with storage_runtime.app.test_request_context():
-            history = screening.public_history_messages(messages, "owner")
+            history = screening_history.public_history_messages(messages, "owner")
     assert reader.fieldnames == ["State", "Capital"]
     assert len(actual) == len({row["State"] for row in actual}) == 50
     assert actual == rows

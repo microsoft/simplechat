@@ -50,9 +50,9 @@ from functions_public_document_policy import (
     public_document_visible_to_role,
 )
 from functions_settings import get_settings
+from functions_document_origin import ORIGIN_KIND_FIELD
 from functions_document_provenance import (
     ORIGIN_CONVERSATION_FILTER_PARAM,
-    ORIGIN_KIND_FIELD,
     ORIGIN_RUN_FILTER_PARAM,
     ORIGIN_SUMMARY_PARAM,
     ORIGIN_WORKFLOW_FILTER_PARAM,
