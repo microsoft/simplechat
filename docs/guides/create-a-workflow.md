@@ -223,6 +223,12 @@ the week, the day of the month or the time. The proposal uses exactly the
 schedule you chose. A day of the month past the end of a shorter month runs on
 its last day.
 
+When one of your saved workflows already does what you ask, chat asks first: **Use
+<your workflow>** or **Create a new workflow**. From **1.0.231**, choosing **Use** does
+the request now, in chat, from that workflow's tasks and the sources it reads. No new
+workflow is proposed and the saved workflow is not started. Choosing **Create a new
+workflow** proposes one as described above.
+
 To change a proposal you haven't decided on yet, ask in the same conversation,
 for example "make it the 15th instead". The new card replaces the old one, which
 then reads **Replaced** and can't be created. A workflow you already created is

@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.231)**
+
+#### Bug Fixes
+
+*   **A Chosen Option Is a Fact the Plan Keeps**
+    *   When you choose "Use <your saved workflow>", the request is now done in chat from that workflow's tasks and sources. No new workflow is proposed and no run of the saved workflow is started. In run 24 (ARMY-10) a plan proposed a new workflow after this choice, with an assumption that the request overrode the answer, and read none of the ten selected sources.
+    *   Questions whose options name a saved workflow, a new workflow, a merge layout ("All rows on one sheet" or "Each file on its own sheet") or a selected source are now written by the server, and each option carries a typed value, not only its label.
+    *   The accepted value is given to the planner as a fact the plan is checked against, not as text added to the request. A plan that contradicts it is returned to the planner with the value, the question and what failed: for a chosen saved workflow, a step that proposes, starts or hands off work, a later delivery, or an answer that does not name the workflow.
+    *   Selected sources you were offered and did not choose are no longer required reading, and the plan may not read them.
+    *   A plan you edit yourself is not held to an earlier answer. Questions saved before this version give no fact.
+    *   (Ref: `elicitation_typed_choices.py`, `elicitation_shapes.py`, `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `route_backend_orchestration.py`, `ORCHESTRATION_TYPED_FORM_ANSWERS_FIX.md`)
+
 ### **(v1.0.230)**
 
 #### Bug Fixes

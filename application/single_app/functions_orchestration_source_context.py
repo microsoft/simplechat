@@ -28,6 +28,9 @@ CLARIFICATION_REASONS = frozenset({
     "business_rule", "conversation_target",
     # A workflow proposal's schedule, asked with fields the server writes (from 1.0.179).
     "workflow_schedule",
+    # Use a saved workflow or create a new one, and a spreadsheet merge's layout: questions whose
+    # options the server writes, each with a typed value the plan is held to (from 1.0.231).
+    "workflow_choice", "merge_layout",
 })
 
 
