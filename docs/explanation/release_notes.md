@@ -12,6 +12,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The plan editor file also follows four earlier application changes: the run detail's single read of both file lists, one planner question per reason in a turn, the reasoning notice shown in the Review drawer, and a web search bound to the answer that reads it. It goes from 5 failed, 2 passed and 7 errors to 7 passed.
     *   Of the 102 UI test files that share the stub or the plan editor harness, 53 now pass in full, up from 38, and setup and teardown errors fall from 253 to 37. Only test code changed; the application behaves as before.
     *   (Ref: `ui_tests/fixtures/v2_pending_action_stubs.py`, `test_v2_orchestration_plan_editor_backend.py`, `test_orchestration_conversation_context_routes.py`, `docs/contributing/testing.md`, `UI_TEST_BACKGROUND_POLL_STUB_FIX.md`)
+### **(v1.0.248)**
+
+#### Bug Fixes
+
+*   **An Answer Written From Agents That Read a Table Is No Longer Refused**
+    *   When an answer step read agent or action results that were made from a table, the plan had to declare the table, and the run then refused the step because it looked only at each input's own sources. The turn failed on every attempt with "The operation did not produce the complete named results declared by the plan", though every earlier step had completed. The run now follows what each result was made from, the way the plan rule does.
+    *   An answer step refused for what its inputs are now records which condition was not met, the documents it needed, the documents that reached it and what each input reads. The planner is given this when it revises the plan. Before, it was told only that the result was invalid.
+    *   A revised plan whose answer step would be refused for the same condition is returned to the planner before it runs, even when its instruction is reworded or its inputs are renamed.
+    *   (Ref: `functions_orchestration_result_runtime.py`, `functions_orchestration_schema.py`, `functions_orchestration_plan_successor.py`, `RUN25_TABLE_REACH_FIX.md`)
+
 ### **(v1.0.247)**
 
 #### Bug Fixes

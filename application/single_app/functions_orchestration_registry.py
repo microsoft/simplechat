@@ -2743,3 +2743,14 @@ def describe_registry(*, contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION):
         'capability_ids': all_capability_ids(contract_version=contract_version),
         'roles': [ROLE_GATHER, ROLE_REASON, ROLE_RENDER],
     }
+
+
+def reach_follows(capability_id):
+    """Whether what a result was made from reaches the step that reads it (from 1.0.248).
+
+    False for a composed answer: it is its text, not the sources behind it. The one stop rule
+    of "which documents reach a step". Plan time asks it of a plan's bindings
+    (``step_input_sources``) and run time of the saved results' lineage
+    (``validate_tabular_requirement_readers``).
+    """
+    return capability_id != CAPABILITY_COMPOSE
