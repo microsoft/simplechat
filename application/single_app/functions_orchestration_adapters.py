@@ -2607,7 +2607,6 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
     from agent_execution_context import AgentExecutionCancelled
     from agent_interaction_contracts import AgentInteractionRequired
     from functions_action_credentials import credential_continuation
-    from functions_action_manifest import action_type_is_read_only
 
     arguments = _arguments(step)
     action_ref = _text(arguments.get('action_ref'))
@@ -2623,12 +2622,15 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
         )
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Cancelled before using the action.')
-    if action_type_is_read_only(selected):
+
+    def record_read_only():
         # Recorded with the step, whatever it then does: a step of an action that only reads
-        # may be run again without confirmation (from 0.261.553).
+        # may be run again without confirmation (from 0.261.553). The action's stored record
+        # says so, which ``invoke_action`` reads; the catalog entry here does not hold it.
         read_only = getattr(context, 'read_only_action_steps', None)
         if isinstance(read_only, set):
             read_only.add(step['step_id'])
+
     display_name = _text(selected.get('display_name') or selected.get('name'), 200)
     _emit(emit, _progress(step, CAPABILITY_ACTION_INVOKE, f'Using action {display_name}'))
     visual_request = _step_visuals(context, settings, task, step=step)
@@ -2729,6 +2731,7 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
             result = asyncio.run(invoke_action(
                 action_ref, task, context, settings=settings, user_id=user_id,
                 cancel_requested=lambda: _is_cancelled(cancel_requested),
+                on_read_only=record_read_only,
                 **invocation_kwargs,
             ))
     except (AgentExecutionCancelled, OrchestrationInvocationCancelledError):
@@ -2768,6 +2771,9 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
                 **(getattr(exc, 'orchestration_diagnostics', None) or {}),
             },
         )
+        if isinstance(getattr(exc, 'orchestration_observation', None), dict):
+            # Which calls failed and the status each was answered with, for the plan revision.
+            failed_result['observation'] = exc.orchestration_observation
         return failed_result
     citations = _agent_citations(
         None, user_id, _ctx(context, 'conversation_id'), set(),
@@ -2794,14 +2800,51 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
             f'{summary} {chart_summary}' if arguments.get('execution_intent') == 'operate'
             else f'Used {display_name} ({result["calls"]} function calls) and {chart_summary[0].lower()}{chart_summary[1:]}'
         )
-    return build_step_result(
+    observation = result.get('observation')
+    completed = build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=summary,
-        notes=[f'Action "{display_name}" findings:\n{result["findings"]}', *_m365_sources_notes(citations)],
+        notes=[
+            f'Action "{display_name}" findings:\n{result["findings"]}',
+            *_action_call_notes(display_name, observation), *_m365_sources_notes(citations),
+        ],
         citations=citations,
         artifacts=result['artifacts'],
         operation_receipts=result.get('operation_receipts'),
     )
+    if observation:
+        completed['observation'] = observation
+    return completed
+
+
+def _action_call_notes(display_name, observation):
+    """What the server observed of the step's calls that returned no data, for the answer.
+
+    Written from the typed outcomes, beside the action's own findings, so the answer step has
+    it as a fact whatever the action's model wrote (from 1.0.243).
+    """
+    from functions_orchestration_failures import CALL_NOT_FOUND
+
+    if not isinstance(observation, dict):
+        return []
+    lines = []
+    for call in observation.get('calls') or ():
+        stated = f'HTTP {call["status_code"]}' if 'status_code' in call else call.get('error_type') or 'no type'
+        outcome = (
+            'the service answered that what was asked for was not found'
+            if call['outcome'] == CALL_NOT_FOUND else 'the call failed'
+        )
+        function = ' '.join(filter(None, (call.get('method'), call.get('function') or 'function')))
+        lines.append(
+            f'- Call {call["position"]}, {function} with arguments '
+            f'{json.dumps(call["arguments"], ensure_ascii=False)}: {outcome} ({stated}).'
+        )
+    if observation.get('calls_not_all_listed'):
+        lines.append('- Further calls that returned no data are not listed.')
+    return [
+        f'Recorded by the server for action "{display_name}": of {observation["call_count"]} calls, '
+        'these returned no data.\n' + '\n'.join(lines)
+    ]
 
 
 def _m365_sources_notes(citations):

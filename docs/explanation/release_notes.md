@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.243)**
+
+#### Bug Fixes
+
+*   **A Service's "Not Found" Is an Answer, Not a Broken Action**
+    *   When a service answered an action's call with HTTP 404 or 410, chat orchestration counted the call as failed. The step failed, the answer was skipped, and the reply told the person to ask an admin. The step now completes, and the answer is told which call found nothing, so the reply can say so.
+    *   Any other error status still fails the step when no call succeeded. The step now records which call it was, its arguments and the status, so a revised plan can act on it.
+    *   An OpenAPI action whose specification holds only GET and HEAD operations is now read-only. A failed step of one is tried again without asking for confirmation. An action with any other operation, even one that is turned off, still asks.
+    *   The OpenAPI, Bitbucket, Cosmos DB query, SQL query, SQL schema, Log Analytics and RocksDB plugins now state the type of every error they return. A test reads the plugin code and fails on an untyped one.
+    *   (Ref: `functions_orchestration_actions.py`, `functions_action_manifest.py`, `functions_orchestration_adapters.py`, `openapi_plugin.py`, `test_orchestration_action_not_found_result.py`, `ACTION_NOT_FOUND_RESULT_AND_READ_ONLY_OPENAPI_FIX.md`)
+
 ### **(v1.0.238)**
 
 #### Bug Fixes

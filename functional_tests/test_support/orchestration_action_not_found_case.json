@@ -1,0 +1,166 @@
+{
+  "source": "A run 25 turn (build 1.0.235). Ids, names, text and the host are replaced; the steps, bindings, statuses and codes are as saved.",
+  "plan": {
+    "steps": [
+      {
+        "step_id": "read_reports",
+        "capability_id": "action_invoke",
+        "title": "Step",
+        "rationale": "Scrubbed.",
+        "arguments": {
+          "action_ref": "ACTION_REF",
+          "execution_intent": "gather",
+          "visuals": [
+            "chart"
+          ],
+          "task": "Retrieve the report counts by year for product code ZZZ0."
+        },
+        "depends_on": [],
+        "inputs": {},
+        "outputs": [
+          {
+            "name": "prepared",
+            "kind": "structured-v1"
+          }
+        ],
+        "optional": false,
+        "enabled": true,
+        "estimated_cost": "medium",
+        "role": "gather",
+        "status": "pending"
+      },
+      {
+        "step_id": "write_summary",
+        "capability_id": "compose",
+        "title": "Step",
+        "rationale": "Scrubbed.",
+        "arguments": {
+          "instruction": "Summarize the reporting trend from the retrieved results and state its limits.",
+          "knowledge_basis": "sources",
+          "response_policy": "available_information",
+          "content_intent": "substantive",
+          "visuals": [
+            "chart"
+          ]
+        },
+        "depends_on": [
+          "read_reports"
+        ],
+        "inputs": {
+          "report_data": {
+            "binding": {
+              "version": "orchestration-input-binding-v1",
+              "step_id": "read_reports",
+              "output_name": "prepared",
+              "existing_result": null
+            },
+            "allow_partial": true
+          }
+        },
+        "outputs": [
+          {
+            "name": "answer",
+            "kind": "markdown-v1"
+          }
+        ],
+        "optional": false,
+        "enabled": true,
+        "estimated_cost": "low",
+        "role": "reason",
+        "status": "pending",
+        "model_task": "analysis",
+        "delivers": [
+          "answer",
+          "trend_chart"
+        ]
+      }
+    ],
+    "deliverables": [
+      {
+        "id": "answer",
+        "kind": "answer",
+        "requested": "explicit",
+        "status": "planned",
+        "description": "Scrubbed."
+      },
+      {
+        "id": "trend_chart",
+        "kind": "chart",
+        "requested": "suggested",
+        "status": "planned",
+        "description": "Scrubbed."
+      }
+    ],
+    "final_response": {
+      "version": "orchestration-input-binding-v1",
+      "step_id": "write_summary",
+      "output_name": "answer",
+      "existing_result": null
+    }
+  },
+  "saved_steps": [
+    {
+      "step_id": "read_reports",
+      "step_index": 0,
+      "capability_id": "action_invoke",
+      "role": "gather",
+      "status": "failed",
+      "effects_uncertain": true,
+      "checkpoint_available": false,
+      "reused": false,
+      "failure": {
+        "code": "action_results_missing"
+      }
+    },
+    {
+      "step_id": "write_summary",
+      "step_index": 1,
+      "capability_id": "compose",
+      "role": "reason",
+      "status": "skipped",
+      "effects_uncertain": false,
+      "checkpoint_available": false,
+      "reused": false,
+      "failure": {
+        "code": "dependency_unavailable"
+      }
+    }
+  ],
+  "saved_status": "failed",
+  "specification": {
+    "openapi": "3.0.0",
+    "info": {
+      "title": "Reports",
+      "version": "1"
+    },
+    "paths": {
+      "/reports.json": {
+        "get": {
+          "operationId": "countReports",
+          "summary": "Count reports",
+          "parameters": [
+            {
+              "name": "search",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "count",
+              "in": "query",
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -610,6 +610,10 @@ could repeat external effects, read and confirm the warning before continuing.
 The retry resumes at the orchestration-step boundary, not inside that agent's
 tool loop.
 
+A step of an action that only reads is retried without this warning. That covers
+Document Search and Yamcs and, from **1.0.243**, an OpenAPI action whose
+operations are all GET or HEAD.
+
 A step that starts a saved workflow asks for the same confirmation, because its
 workflow may already have started. Its retry never starts the workflow twice: if
 the plan already started it, the retry links that run instead of starting another.

@@ -78,17 +78,48 @@ def _compact_type(declared):
     return re.sub(r"[\s_-]", "", declared).lower()
 
 
-def action_type_is_read_only(action):
-    """Whether the action's stored type is one whose functions only read.
+# The HTTP methods that only read, by HTTP's own definition of a safe method.
+READ_ONLY_HTTP_METHODS = frozenset({"get", "head"})
 
-    Read from the action's own configuration, never from a plan: a step's intent is what the
-    planner wrote, and a plan could call a write a read.
+
+def _openapi_operations_only_read(action):
+    """Whether every operation of a stored OpenAPI action's own specification is GET or HEAD.
+
+    An operation is every object-valued key of a path, which is what ``OpenApiPlugin`` makes a
+    function of, so a key this does not know counts as able to act. An operation the action
+    does not enable counts too. A specification that is not stored with the action, or that
+    holds no operation, says nothing, so the action is treated as able to act.
+    """
+    spec = action.get("openapi_spec_content")
+    fields = action.get("additionalFields")
+    if not spec and isinstance(fields, dict):
+        spec = fields.get("openapi_spec_content")
+    paths = spec.get("paths") if isinstance(spec, dict) else None
+    if not isinstance(paths, dict) or not all(isinstance(item, dict) for item in paths.values()):
+        return False
+    methods = [
+        method for item in paths.values() for method, operation in item.items() if isinstance(operation, dict)
+    ]
+    return bool(methods) and all(
+        isinstance(method, str) and method.lower() in READ_ONLY_HTTP_METHODS for method in methods
+    )
+
+
+def action_is_read_only(action):
+    """Whether a stored action's functions only read.
+
+    Read from the action's own stored record, never from a plan: a step's intent is what the
+    planner wrote, and a plan could call a write a read. The type answers for a type whose
+    plugin has been read; an OpenAPI action's functions are its specification's operations, so
+    the specification answers for it (from 1.0.243).
     """
     try:
-        declared = resolve_action_type(action)
+        declared = _compact_type(resolve_action_type(action))
     except (TypeError, ValueError):
         return False
-    return _compact_type(declared) in READ_ONLY_ACTION_TYPES
+    return declared in READ_ONLY_ACTION_TYPES or (
+        declared == "openapi" and _openapi_operations_only_read(action)
+    )
 
 
 def is_document_search_action(manifest):

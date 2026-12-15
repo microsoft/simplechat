@@ -31,7 +31,7 @@ from agent_execution_context import (
     agent_execution,
 )
 from functions_action_catalog import resolve_action_manifest
-from functions_action_manifest import is_document_search_action
+from functions_action_manifest import action_is_read_only, is_document_search_action
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_argument_refusal import ARGUMENT_REFUSED
 from functions_chart_operations import (
@@ -45,6 +45,9 @@ from functions_chart_operations import (
 )
 from functions_m365_approvals import M365PolicyError
 from functions_native_audit import native_page_chain_state
+from functions_orchestration_failures import (
+    CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, action_calls_observation,
+)
 from functions_orchestration_invocation_capture import require_invocation_capture
 from functions_orchestration_turn_ledger import (
     FINDING_ASKED_AGAIN, FINDING_CEILING, FINDING_NOT_CORRECTABLE, record_in_step,
@@ -82,14 +85,56 @@ _LOG_TOKEN = re.compile(r'[a-z][a-z0-9_]{0,79}')
 FUNCTION_REFUSED_ARGUMENTS = ARGUMENT_REFUSED
 
 
-def _function_result_failed(value):
-    """Whether a function returned an error as its result, in the shape plugins report one."""
+# The HTTP statuses that answer the thing asked: it is not there, or no longer there.
+NOT_FOUND_HTTP_STATUSES = frozenset({404, 410})
+
+
+def _result_object(value):
+    """A function's result as an object, when it is one or is the JSON text of one."""
     if isinstance(value, str):
         try:
             value = json.loads(value)
         except (TypeError, ValueError):
-            return False
-    return isinstance(value, dict) and (value.get('success') is False or bool(value.get('error')))
+            return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _function_result_outcome(value):
+    """What one function call came to: ``returned``, ``not_found`` or ``failed`` (from 1.0.243).
+
+    A service that says the thing asked for is not there has answered the call. That is read
+    from the result's typed parts only, in the three ways plugins state it: an HTTP status,
+    the ``not_found`` error type, and Microsoft 365's closed ``error`` code. Any other error a
+    plugin reports is a call that failed. Nothing is read from a message or a reply's words.
+    """
+    value = _result_object(value)
+    error = value.get('error')
+    if value.get('success') is not False and not error:
+        return CALL_RETURNED
+    error_type = value.get('error_type')
+    code = error.get('code') if isinstance(error, dict) else error
+    if (
+        (error_type == 'http_status' and value.get('status_code') in NOT_FOUND_HTTP_STATUSES)
+        or error_type == 'not_found' or code == 'not_found'
+    ):
+        return CALL_NOT_FOUND
+    return CALL_FAILED
+
+
+def _call_record(invocation, outcome):
+    """One call's outcome with its typed parts and its redacted arguments, for the observation."""
+    record = {'function': getattr(invocation.function, 'name', None), 'outcome': outcome}
+    if outcome != CALL_RETURNED:
+        from semantic_kernel_plugins.plugin_invocation_logger import sanitize_plugin_invocation_value
+
+        value = _result_object(invocation.result.value if invocation.result is not None else None)
+        record.update({name: value.get(name) for name in ('error_type', 'status_code', 'method')})
+        arguments = dict(invocation.arguments or {})
+        if set(arguments) == {'kwargs'} and isinstance(arguments['kwargs'], dict):
+            # An OpenAPI operation is a function of ``**kwargs``: its arguments are inside.
+            arguments = arguments['kwargs']
+        record['arguments'] = sanitize_plugin_invocation_value(arguments)
+    return record
 
 
 def _note_function_result(context, invocation, call_index, manifest):
@@ -101,13 +146,15 @@ def _note_function_result(context, invocation, call_index, manifest):
     a lookup was blocked, both steps completed, and the cause had to be read from the reply
     (0.261.552). From 0.261.553 every call is logged by its code-owned names, and an error is
     entered in the turn's ledger as a finding of the action's model: one it can act on when
-    the function refused the call's arguments, and one it cannot otherwise.
+    the function refused the call's arguments, and one it cannot otherwise. From 1.0.243 a
+    service's "not found" is entered as the server's observation, not as a finding.
+    Returns the call's outcome.
     """
     value = invocation.result.value if invocation.result is not None else None
-    failed = _function_result_failed(value)
-    if isinstance(value, str):
-        value = {}
-    error_type = value.get('error_type') if failed else None
+    outcome = _function_result_outcome(value)
+    failed = outcome == CALL_FAILED
+    value = _result_object(value)
+    error_type = value.get('error_type') if outcome != CALL_RETURNED else None
     error_type = error_type if isinstance(error_type, str) and _LOG_TOKEN.fullmatch(error_type) else None
     name = getattr(invocation.function, 'name', None)
     plugin_type = manifest.get('type') if isinstance(manifest, dict) else None
@@ -116,12 +163,20 @@ def _note_function_result(context, invocation, call_index, manifest):
             record_in_step(
                 context, 'action_model', 'finding',
                 {'error_type': error_type, **{
-                    key: value[key] for key in ('argument', 'operation') if isinstance(value.get(key), str)
-                }} if error_type else None,
+                    key: value[key] for key in ('argument', 'operation', 'method')
+                    if isinstance(value.get(key), str)
+                }, **(
+                    {'status_code': value['status_code']} if type(value.get('status_code')) is int else {}
+                )} if error_type else None,
                 code='action_function_error', rule=error_type or 'function_error', new=True,
                 outcome=(
                     FINDING_ASKED_AGAIN if error_type == FUNCTION_REFUSED_ARGUMENTS else FINDING_NOT_CORRECTABLE
                 ),
+            )
+        elif outcome == CALL_NOT_FOUND:
+            record_in_step(
+                context, 'server', 'observation', code='action_call_not_found',
+                rule=error_type or 'not_found',
             )
         log_event(
             '[ORCHESTRATION_ADAPTERS] Action function called.',
@@ -136,13 +191,16 @@ def _note_function_result(context, invocation, call_index, manifest):
                 'plugin_type': (
                     plugin_type if isinstance(plugin_type, str) and _LOG_TOKEN.fullmatch(plugin_type) else None
                 ),
-                'function_outcome': 'error' if failed else 'returned',
+                'function_outcome': 'error' if failed else outcome,
                 'action_error_type': error_type,
             },
         )
     except Exception:
         # A record of the call. It never changes what the call returned.
         pass
+    return outcome
+
+
 CHART_STEP_RESULT_SUMMARY_LIMIT = 8000
 DOCUMENT_SOURCE_READ_FUNCTIONS = frozenset({
     'search_documents', 'retrieve_document_chunks', 'get_document_accessibility_report', 'summarize_document',
@@ -175,7 +233,7 @@ CHART_STEP_INSTRUCTIONS = (
 class ActionExecutionError(RuntimeError):
     """A user-safe failure of the selected action."""
 
-    def __init__(self, message="", *, failure_code=None, diagnostics=None, rule=None):
+    def __init__(self, message="", *, failure_code=None, diagnostics=None, rule=None, observation=None):
         super().__init__(message)
         self.orchestration_failure_code = failure_code
         # Which check stopped the action, as a closed token for the log. Never shown or sent.
@@ -187,6 +245,8 @@ class ActionExecutionError(RuntimeError):
             key: value for key, value in (diagnostics or {}).items()
             if isinstance(value, int) and not isinstance(value, bool)
         }
+        # What the step's calls came to, kept on its record for the plan revision. Never logged.
+        self.orchestration_observation = observation
 
 
 def _document_read_profile(source, *, document_read_mode):
@@ -722,9 +782,12 @@ async def invoke_action(
     action_ref, task, context, *, settings, user_id, cancel_requested, invocation_capture=None,
     visual_request=None, m365_request_key=None, m365_origin=None,
     execution_intent='gather', named_inputs=None, document_sources=None, document_source_check=None,
-    document_read_mode=None,
+    document_read_mode=None, on_read_only=None,
 ):
     """Run only this action's enabled functions and return its findings and invocation scope.
+
+    ``on_read_only`` is called when the action's stored record shows its functions only read,
+    before any of them runs.
 
     ``visual_request`` comes from the planner's structured step visuals. When it asks for a
     chart, a chart sub-step draws it from the exact gathered results after the action's own
@@ -806,6 +869,8 @@ async def invoke_action(
             user_groups=getattr(context, 'active_group_ids', None) or None,
             user_roles=list(identity.roles),
         )
+        if on_read_only is not None and action_is_read_only(manifest):
+            on_read_only()
         bound_ids = []
         document_profiles = {}
         if document_sources is not None:
@@ -898,6 +963,7 @@ async def invoke_action(
         replies = []
         outputs = []
         retrieved = []
+        call_records = []
         chart_messages = []
         execution_settings = None
         model_configuration = None
@@ -1194,7 +1260,9 @@ async def invoke_action(
                         failure_code='document_action_read_failed',
                     )
                     raise failure
-                _note_function_result(context, invocation, call_index, manifest)
+                call_records.append(_call_record(
+                    invocation, _note_function_result(context, invocation, call_index, manifest),
+                ))
                 if bound_ids and invocation.result is not None:
                     _track_native_inventory_page(native_chains, invocation)
                 if invocation.result is not None:
@@ -1521,10 +1589,13 @@ async def invoke_action(
                         'bound_document_count': len(bound_ids), 'function_call_limit': limit,
                     },
                 )
-            if not m365_step and all(_function_result_failed(output) for output in outputs):
+            observation = action_calls_observation(call_records)
+            if not m365_step and all(record['outcome'] == CALL_FAILED for record in call_records):
                 # Every call returned an error, so the step gathered nothing (from 0.261.553).
                 # It used to complete, and the answer was written from the errors: one reply
                 # said a deck could not be prepared beside a deck built from a blocked lookup.
+                # A call the service answered with "not found" did not fail (from 1.0.243): the
+                # step completes, and the answer is given which call found nothing.
                 # A Microsoft 365 step is left as it was: its refusals stop the step by their
                 # own rule above, and what remains (an item that is not there) is a finding.
                 raise ActionExecutionError(
@@ -1534,6 +1605,7 @@ async def invoke_action(
                         'function_calls_started': calls, 'function_results_captured': len(outputs),
                         'request_correction_count': request_corrections, 'function_call_limit': limit,
                     },
+                    observation=observation,
                 )
             findings = '\n\n'.join(str(reply) for reply in replies or [] if str(reply).strip())
             if not findings:
@@ -1563,7 +1635,10 @@ async def invoke_action(
                 if isinstance(output, dict) and isinstance(output.get('artifacts'), list):
                     artifacts.extend(output['artifacts'])
             chart_titles = []
-            if charts_requested:
+            if charts_requested and all(record['outcome'] != CALL_RETURNED for record in call_records):
+                # No call returned data, so there is nothing to draw and no model is asked to.
+                findings = f'{findings}\n\nThe requested chart was not created: no call returned data.'
+            elif charts_requested:
                 before_charts = {id(invocation) for invocation in budget.invocations()}
                 try:
                     chart_history, chart_replies = await _create_step_charts(
@@ -1605,6 +1680,11 @@ async def invoke_action(
                 'calls': calls,
                 'charts': len(chart_titles),
                 'operation_receipts': deepcopy(journal.receipts) if journal is not None else [],
+                # A step that has data and a failed call beside it is as before; one that found
+                # nothing for a call says so, with every call that returned no data.
+                'observation': observation if any(
+                    record['outcome'] == CALL_NOT_FOUND for record in call_records
+                ) else None,
             }
         finally:
             usage = getattr(context, 'token_usage', None)

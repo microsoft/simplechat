@@ -547,6 +547,60 @@ def request_names_observation(kind, not_found, available, *, document_id=None, d
     return observation
 
 
+# What the calls of an action step came to, when one found nothing there or failed (from 1.0.243).
+# Kept on the step's record as its observation, so a plan revision reads which call it was, its
+# arguments and the status the service replied with. Before, the record of a failed action step
+# held a code and a fixed message (run 25, OAGT-05: one GET answered HTTP 404).
+ACTION_CALL_OUTCOMES = 'action_call_outcomes'
+# The call came back with data; the thing it asked for is not there, which is the service's
+# answer to it; or the call itself failed.
+CALL_RETURNED, CALL_NOT_FOUND, CALL_FAILED = 'returned', 'not_found', 'failed'
+ACTION_CALLS_MAX = 10
+ACTION_CALL_ARGUMENTS_MAX = 12
+ACTION_CALL_ARGUMENT_CHARS = 200
+
+
+def action_calls_observation(calls):
+    """The typed observation of an action step's calls that returned no data, or None.
+
+    ``calls`` holds every call in order: ``function``, ``outcome``, ``arguments`` (already
+    redacted) and, where the result was typed, ``error_type``, ``status_code`` and ``method``.
+    Nothing of a service's reply text is kept. The list is bounded and says when it is cut.
+    """
+    calls = list(calls or ())
+    stated = []
+    for position, call in enumerate(calls, start=1):
+        if call.get('outcome') not in (CALL_NOT_FOUND, CALL_FAILED):
+            continue
+        entry = {'position': position, 'outcome': call['outcome']}
+        if isinstance(call.get('function'), str) and call['function']:
+            entry['function'] = call['function'][:OBSERVED_NAME_CHARS]
+        if type(call.get('error_type')) is str and _CLOSED_CODE.fullmatch(call['error_type']):
+            entry['error_type'] = call['error_type']
+        if type(call.get('status_code')) is int:
+            entry['status_code'] = call['status_code']
+        if type(call.get('method')) is str and re.fullmatch(r'[A-Z]{3,10}', call['method']):
+            entry['method'] = call['method']
+        arguments = call.get('arguments') if isinstance(call.get('arguments'), dict) else {}
+        entry['arguments'] = {
+            str(name)[:OBSERVED_NAME_CHARS]: (
+                value if value is None or isinstance(value, (bool, int, float))
+                else (value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str))[
+                    :ACTION_CALL_ARGUMENT_CHARS]
+            )
+            for name, value in list(arguments.items())[:ACTION_CALL_ARGUMENTS_MAX]
+        }
+        stated.append(entry)
+    if not stated:
+        return None
+    observation = {
+        'code': ACTION_CALL_OUTCOMES, 'call_count': len(calls), 'calls': stated[:ACTION_CALLS_MAX],
+    }
+    if len(stated) > ACTION_CALLS_MAX:
+        observation['calls_not_all_listed'] = True
+    return observation
+
+
 # What an engine that stopped said about it (from 1.0.221). ``engine_code`` and ``stage`` are
 # the engine's closed values; a stop that stated none has these instead, never another code's.
 ENGINE_FAULT = 'engine_fault'
