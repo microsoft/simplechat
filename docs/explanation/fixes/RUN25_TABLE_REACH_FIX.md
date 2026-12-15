@@ -44,7 +44,8 @@ the reply and the planner put the declaration back.
 
 | File | Change |
 |---|---|
-| `functions_orchestration_schema.py` | `reach_follows`: the one stop rule (a composed answer is its text), used by `step_input_sources` |
+| `functions_orchestration_registry.py` | `reach_follows`: the one stop rule (a composed answer is its text), below both modules that use it |
+| `functions_orchestration_schema.py` | `step_input_sources` uses the rule |
 | `functions_orchestration_result_runtime.py` | `_reached_document_ids` follows saved lineage by that rule; every refusal of the tabular check states a rule or its document ids; `answer_preparation_refusal` |
 | `functions_orchestration_failures.py` | The observation `answer_preparation_refused` and the facts each code states; the failure's subject leaves input names out |
 | `functions_orchestration_composition.py` | A refused answer step returns the observation, the contract's code and the subject |

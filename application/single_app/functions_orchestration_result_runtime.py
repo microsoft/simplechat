@@ -22,6 +22,7 @@ from functions_orchestration_invocation_capture import (
 )
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE, DEPENDENCY_PLAN_CONTRACT_VERSION, get_capability, get_capability_result_outputs,
+    reach_follows,
 )
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, MAX_DESCRIPTOR_BYTES, MAX_EXTERNAL_SOURCES, Completeness, Coverage, ExternalSourceRef,
@@ -33,7 +34,7 @@ from functions_orchestration_progress import partial_input_accepted
 from functions_orchestration_results import (
     MAX_LINEAGE_RESULTS, MAX_VALUE_BYTES, NamedOutput, OrchestrationResults, ResultUnavailableError, _reference,
 )
-from functions_orchestration_schema import reach_follows, step_input_specs
+from functions_orchestration_schema import step_input_specs
 
 
 def raise_source_service_failure(error):

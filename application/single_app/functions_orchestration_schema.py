@@ -97,7 +97,7 @@ from functions_orchestration_registry import (
     get_capability,
     get_capability_document_limit,
     get_capability_result_outputs,
-    required_capability_ids,
+    reach_follows, required_capability_ids,
     resolve_available_capability_ids,
 )
 from functions_orchestration_result_contracts import (
@@ -3190,17 +3190,6 @@ def _source_documents(binding, producer, *, result_documents, selected_document_
             document_ids = list(selected_document_ids)
         return document_ids
     return _string_list((result_documents or {}).get(binding.get('existing_result')))
-
-
-def reach_follows(capability_id):
-    """Whether what a result was made from reaches the step that reads it (from 1.0.248).
-
-    False for a composed answer: it is its text, not the sources behind it. The one stop rule
-    of "which documents reach a step". Plan time asks it of a plan's bindings
-    (``step_input_sources``) and run time of the saved results' lineage
-    (``validate_tabular_requirement_readers``).
-    """
-    return capability_id != CAPABILITY_COMPOSE
 
 
 def step_input_sources(
