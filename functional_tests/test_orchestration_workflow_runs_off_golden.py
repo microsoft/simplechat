@@ -2,7 +2,7 @@
 # test_orchestration_workflow_runs_off_golden.py
 """
 Functional test for the chat orchestration workflow runs setting-off golden.
-Version: 1.0.209
+Version: 1.0.224
 Implemented in: 0.261.212
 
 This test ensures that, with ``enable_chat_orchestration_workflow_runs`` off (the default) and
@@ -20,6 +20,12 @@ workflow runs existed. It compares, against a committed golden fixture:
 The fixture was captured on the unmodified base (0.261.209, before any workflow run change).
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
+
+Recaptured in 1.0.224 (run 24 class 5, answerable questions). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the question shape gains clarification_context.reason, with the rule that one
+  reason is asked once a turn; retained_results describes read_by_shown_answers;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
 
 Recaptured in 1.0.193 (run 23 fix A: the chat's source scope is a server record). Every
 difference is the planner context's new ``source_scope`` field, each earlier run's

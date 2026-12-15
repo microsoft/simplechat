@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_claim_check import GAP_INFORMATION, GAP_PERSON
-from functions_orchestration_failures import failure_signature
+from functions_orchestration_failures import SIGNATURE_COMPARED_ON_THE_STEP, failure_signature
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, ROLE_GATHER, approval_floor_capability_ids,
     external_effect_capability_ids, get_capability,
@@ -70,6 +70,23 @@ GATHER_AGAIN_NO_GATHER_STEP = 'no_gather_step'
 # A step runs after the answer step without reading what it writes (from 1.0.145). The planner
 # is asked while the answer step runs, so what the attempt completes must be known then.
 GATHER_AGAIN_STEP_AFTER_ANSWER = 'step_after_answer'
+# The attempt delivers the answer an earlier attempt held, because the attempts after the hold
+# ended without one (from 1.0.223). It is the hold's end, so it holds nothing again.
+GATHER_AGAIN_HOLD_ENDED = 'hold_ended'
+
+# What follows the last attempt of a turn whose answer was held to gather again, when no later
+# attempt completed (from 1.0.223): an attempt that delivers the held answer from its saved check.
+HELD_ANSWER_KIND = 'held_answer'
+RECOVERY_DELIVER_HELD_ANSWER = 'deliver_held_answer'
+# The server's reasons for not following a failed attempt that end the turn's attempts. When one
+# of them ends the attempts after a hold, the held answer is the turn's answer (from 1.0.223).
+# Not among them: the person's cancel (``not_failed``), a setting that is off (``disabled``), and
+# a plan that waits for the person's approval (``needs_approval``): those turns have not ended on
+# the server's side, or ended on the person's.
+HOLD_ENDING_REASONS = frozenset({
+    'not_eligible', 'confirmation_required', 'external_effect', 'repeats', 'turn_call_budget',
+    'round_limit', 'stalled',
+})
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'
@@ -176,7 +193,9 @@ def _reads(step_id, by_id, seen=None):
     return seen
 
 
-def gather_again_decision(settings, steps, *, attempt_index, followed, final_step_id=None, gap_round=None):
+def gather_again_decision(
+    settings, steps, *, attempt_index, followed, final_step_id=None, gap_round=None, hold_delivery=False,
+):
     """Why this attempt may not hold an answer that states a gap, or None when it may.
 
     Every condition is a fact the server holds before the answer step runs, and each has its
@@ -198,7 +217,11 @@ def gather_again_decision(settings, steps, *, attempt_index, followed, final_ste
     - ``step_after_answer``: a step after the answer step (``final_step_id``) does not read it
       (from 1.0.145). The planner decides while the answer step runs, so every step the attempt
       completes has to have run by then.
+    - ``hold_ended``: the attempt delivers an answer an earlier attempt held (``hold_delivery``;
+      from 1.0.223). The hold has ended, so its answer is never held again.
     """
+    if hold_delivery is True:
+        return GATHER_AGAIN_HOLD_ENDED
     if not gather_again_enabled(settings):
         return GATHER_AGAIN_SETTING_OFF
     if followed is not True:
@@ -336,7 +359,7 @@ def _failed_steps(record):
 # An answer step's check is judged again from the answer it writes on each attempt; its code
 # does not say which requirement was unmet. Its failures are compared on the step, as before
 # 1.0.189, so the answer check's own recovery and the gather-again loop are unchanged.
-_COMPARED_ON_THE_STEP = frozenset({ANSWER_STATES_GAP_CODE, 'completeness_incomplete', 'completeness_unavailable'})
+_COMPARED_ON_THE_STEP = SIGNATURE_COMPARED_ON_THE_STEP
 
 
 def _failed_signatures(record):
@@ -531,6 +554,46 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
             if decision is not None:
                 return decision, None
     return {'kind': kind, 'recovery': recovery_id, 'round': rounds + 1, 'round_limit': limit}, None
+
+
+def is_hold_delivery(record):
+    """Whether this attempt delivers an answer an earlier attempt of its turn held (from 1.0.223)."""
+    held = (record or {}).get('hold_delivery') if isinstance(record, dict) else None
+    return isinstance(held, dict) and isinstance(held.get('held_run_id'), str) and bool(held['held_run_id'])
+
+
+def held_answer_continuation(record, reason, held, settings):
+    """The hold's end: the attempt that delivers a held answer, or None (from 1.0.223).
+
+    An attempt that held an answer to gather again kept it as the turn's answer unless a later
+    attempt completed. ``record`` is a failed attempt after that hold, ``reason`` the server's
+    code for not following it, and ``held`` the nearest earlier attempt of the turn that holds an
+    answer (``answer_held``), read by the caller from the attempt's lineage. When the attempts
+    after the hold ended without an answer (``HOLD_ENDING_REASONS``), the held answer is
+    delivered by one more attempt that runs the holder's plan from its saved steps and saved
+    check, with no model call. Before 1.0.223 nothing followed, and the turn ended with no answer
+    though one was prepared (run 24, OWEB-08).
+
+    It is one decision, never two: an attempt that is itself such a delivery, or that holds an
+    answer of its own, is never followed this way. The person's cancel, a plan waiting for their
+    approval, and a setting turned off are not ends the server reached, so nothing is delivered
+    for them. The delivery is not a round of the turn and makes no model call, so neither the
+    round limit nor the call budget stops it.
+    """
+    if (
+        reason not in HOLD_ENDING_REASONS or not gather_again_enabled(settings)
+        or not isinstance(record, dict) or not isinstance(held, dict)
+        or record.get('status') != 'failed' or record.get('cancellation_requested_at')
+        or is_hold_delivery(record) or answer_held(record)
+        or held.get('id') in (None, record.get('id')) or held.get('status') != 'failed'
+        or not answer_held(held) or held.get('turn_id') != record.get('turn_id')
+    ):
+        return None
+    rounds = max(0, int(record.get('attempt_index') or 1) - 1)
+    return {
+        'kind': HELD_ANSWER_KIND, 'recovery': RECOVERY_DELIVER_HELD_ANSWER, 'held_run_id': held['id'],
+        'round': rounds + 1, 'round_limit': round_limit(settings),
+    }
 
 
 def continuation_decided(record):

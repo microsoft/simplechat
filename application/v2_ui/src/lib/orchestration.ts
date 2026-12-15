@@ -98,7 +98,7 @@ export interface OrchestrationRecovery {
     /** Only a server-confirmed checker checkpoint may use the check-only recovery label. */
     retry_scope?: 'check' | 'step';
     /** The server's decision that the next attempt stays inside the approved plan and may start unasked. */
-    auto_continue?: { kind: 'retry' | 'available_information' };
+    auto_continue?: { kind: 'retry' | 'available_information' | 'held_answer' };
 }
 
 /** The server's check, after a run, of whether the answer shows a chart or diagram the user asked for. */
@@ -185,7 +185,9 @@ export function normalizeOrchestrationRecovery(value: unknown): OrchestrationRec
     const ids = (value: unknown): string[] => Array.isArray(value)
         ? value.filter((id): id is string => typeof id === 'string') : [];
     const autoKind = recordOf(data.auto_continue).kind;
-    const autoContinueKind = autoKind === 'retry' || autoKind === 'available_information' ? autoKind : undefined;
+    // `held_answer`: the attempt that delivers an answer an earlier attempt held (from 1.0.223).
+    const autoContinueKind = autoKind === 'retry' || autoKind === 'available_information' || autoKind === 'held_answer'
+        ? autoKind : undefined;
     return {
         eligible: data.eligible,
         source_run_id: data.source_run_id,

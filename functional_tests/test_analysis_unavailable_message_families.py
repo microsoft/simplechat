@@ -2,8 +2,9 @@
 # test_analysis_unavailable_message_families.py
 """
 Functional test for the wording of AnalysisResultUnavailable by message family.
-Version: 0.261.234
+Version: 1.0.233
 Implemented in: 0.261.234
+1.0.233: the loop error classes are read from functions_workflow_limit_policy.py.
 
 This test ensures every AnalysisResultUnavailable raised in application/single_app has a
 determined message family (a source document, the conversation, workflow or run that holds a

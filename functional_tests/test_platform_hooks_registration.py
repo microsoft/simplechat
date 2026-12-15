@@ -2,8 +2,8 @@
 # test_platform_hooks_registration.py
 """
 Functional test for the platform hooks registered once at startup.
-Version: 1.0.232
-Implemented in: 1.0.232
+Version: 1.0.233
+Implemented in: 1.0.233
 
 This test ensures that settings and Key Vault reach the services they call only through
 named hooks, that both process entries register every hook, and that a hook called before

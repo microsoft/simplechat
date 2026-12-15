@@ -1,8 +1,9 @@
 # test_orchestration_relational_results.py
 """
 Functional tests for authorized, retained multi-file calculation results.
-Version: 1.0.189
+Version: 1.0.221
 Implemented in: 0.261.437; 0.261.446
+An engine error with no case is an engine fault, in: 1.0.221
 A finding given before goes back with a closer look; a rule its program states keeps a reviewed
 result; a rule stands only for an author with no program; a published figure keeps its value, in: 1.0.161
 A statement that stands names an operation the schema lacks (pivot is one from 1.0.55) in: 1.0.55
@@ -1274,7 +1275,7 @@ def test_prepared_relational_owner_uses_complete_input_and_checkpoints_program(m
             assert result["status"] == "failed", result
             assert result["failure"]["native_code"] in {
                 "native_inputs_unsupported", "native_access_unavailable",
-                "native_source_changed", "native_execution_failed",
+                "native_source_changed", "native_engine_fault",
             }
             assert calls == [] and len(commits(runtime)) == initial_commits
             return
@@ -1722,7 +1723,8 @@ def test_preparation_argument_rejects_duplicate_profile_names(monkeypatch):
         "native_role": "join_right_key", "native_category": "name_not_in_prefix",
         "native_step_op": "join", "native_step_index": 0, "native_missing_count": 1,
     }),
-    ("evaluation", "native_execution_failed", {
+    # From 1.0.221 an engine error the bridge has no case for is an engine fault.
+    ("evaluation", "native_engine_fault", {
         "execution_code": "division_by_zero_is_not_allowed", "native_check": "step_evaluation",
         "native_step_op": "derive", "native_step_index": 1,
     }),
@@ -1743,7 +1745,10 @@ def test_runtime_failures_log_a_stable_code_and_location_without_source_values(m
             }
         result = execute(runtime)
         assert result["status"] == "failed" and result["failure"]["native_code"] == native_code
-        assert len(records) == 1 and logged.items() <= records[0].items()
+        # The bridge's record; an engine fault also logs its observation, by codes (from 1.0.221).
+        bridge = [record for record in records if "native_code" in record]
+        assert len(bridge) == 1 and logged.items() <= bridge[0].items()
+        assert len(records) == (2 if native_code == "native_engine_fault" else 1)
         assert "private_marker" not in repr(records) and "007" not in repr(records)
         assert commits(runtime) == [] and runtime.provider.calls == []
 

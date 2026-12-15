@@ -1,10 +1,11 @@
 # test_orchestration_elicitation_routes.py
 """
 Route-level clarification regressions for the single orchestration contract.
-Version: 0.261.367
+Version: 1.0.224
 Implemented in: 0.261.139
 Single orchestration contract updated in: 0.261.139
 Empty-history clarification continuation fixed in: 0.261.367
+Questions state a typed reason, asked once a turn, from: 1.0.224
 
 Ports still-relevant clarification route behavior from the removed legacy-plan tests
 onto the Gather / Reason / Render plan and run routes.
@@ -33,9 +34,10 @@ def event_document(response, event_type):
     return match["elicitation" if event_type == "orchestration_elicitation" else "plan"]
 
 
-def style_question(message="Choose a response style."):
+def style_question(message="Choose a response style.", reason="user_intent"):
     return {
         "kind": "elicitation", "message": message,
+        "clarification_context": {"reason": reason, "document_ids": []},
         "requested_schema": {
             "type": "object",
             "properties": {"style": {"type": "string", "enum": ["brief", "detailed"]}},
@@ -85,9 +87,10 @@ def run_plan(runtime, plan, reply="Completed answer."):
     return frames
 
 
-def input_question(field, title, field_type="string"):
+def input_question(field, title, field_type="string", reason="business_rule"):
     return {
         "kind": "elicitation", "message": title,
+        "clarification_context": {"reason": reason, "document_ids": []},
         "requested_schema": {
             "type": "object", "properties": {field: {"type": field_type, "title": title}},
             "required": [field],
@@ -177,6 +180,8 @@ def test_empty_history_answer_reaches_saved_plan_and_file(
 
 
 def test_empty_history_still_allows_essential_second_question(empty_history_runtime):
+    # From 1.0.224 a second question in a turn is asked only when its typed reason has no answer
+    # yet; a question of the first one's reason is refused (test_orchestration_question_reason_once).
     runtime = empty_history_runtime
     harness = runtime.harness
     request = "Prepare an order note. Ask me for the delivery date and destination first."
@@ -186,7 +191,7 @@ def test_empty_history_still_allows_essential_second_question(empty_history_runt
         "message": request, "approval_mode": "manual",
     }, buffered=True)
     first = event_document(response, "orchestration_elicitation")
-    harness.replies.append(json.dumps(input_question("destination", "Where should it be delivered?")))
+    harness.replies.append(json.dumps(input_question("destination", "Where should it be delivered?", reason="user_intent")))
     response = runtime.client.post("/api/v2/orchestration/plan", json=reply_payload(
         first, turn_id="two-questions", content={"date": "2027-02-12"},
     ), buffered=True)
@@ -230,7 +235,7 @@ def test_split_and_combined_answer_prompts_reach_execution_once(real_http_harnes
 def test_answers_accumulate_across_questions_and_retries(real_http_harness):
     runtime = real_http_harness
     first = begin(runtime, turn_id="route-accumulate")
-    runtime.harness.replies.extend([json.dumps(resolution()), json.dumps(style_question("What tone should I use?"))])
+    runtime.harness.replies.extend([json.dumps(resolution()), json.dumps(style_question("What tone should I use?", reason="business_rule"))])
     first_payload = reply_payload(
         first, turn_id="route-accumulate", context={"style": {"text": "First clarification wording."}},
     )

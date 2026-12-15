@@ -1,7 +1,8 @@
 // test_v2_elicitation_answers.ts
-// Version: 0.261.411
+// Version: 1.0.224
 // Implemented in: 0.261.096
 // Open-choice coverage added in: 0.261.411
+// One answer per line for a suggested list added in: 1.0.224
 // Validates primitive answers and answer-local context without a browser or Azure services.
 
 import assert from 'node:assert/strict';
@@ -9,6 +10,7 @@ import { documentContextItem, PERSONAL_SCOPE, tagContextItem } from '../applicat
 import {
     buildElicitationAnswer,
     createElicitationDraft,
+    elicitationCountHint,
     elicitationFieldKind,
     elicitationPages,
 } from '../application/v2_ui/src/lib/elicitationAnswers';
@@ -57,6 +59,39 @@ const chatAttachment: ComposerReference = {
     spec.requested_schema.properties.focus.maxItems = 1;
     const tooMany = buildElicitationAnswer(spec, draft, {});
     assert.match(tooMany.errors.focus, /at most 1/);
+}
+
+{
+    // A list's own answers are one per line (from 1.0.224; run 24, TRE-14's three items).
+    const spec = question({ items: { type: 'array', items: { type: 'string' }, minItems: 3, maxItems: 3 } });
+    spec.ui_hints.fields = {
+        items: { input: 'choices', choices: [{ value: 'N7-PO11', label: 'N7-PO11' }], allow_custom: true },
+    };
+    const draft = createElicitationDraft(spec);
+    draft.values.items = ['N7-PO11'];
+    draft.customFields.items = true;
+    draft.customValues.items = 'N7-PO13\n\n  N7-PO14  \n';
+    const built = buildElicitationAnswer(spec, draft, {});
+    assert.deepEqual(built.errors, {});
+    assert.deepEqual(built.response.content, { items: ['N7-PO11', 'N7-PO13', 'N7-PO14'] });
+    draft.customValues.items = 'N7-PO13';
+    assert.match(buildElicitationAnswer(spec, draft, {}).errors.items, /at least 3/);
+    draft.customValues.items = `N7-PO13\n${'x'.repeat(4001)}`;
+    assert.match(buildElicitationAnswer(spec, draft, {}).errors.items, /one per line/);
+    const field = spec.requested_schema.properties.items;
+    assert.equal(elicitationCountHint(field, true), 'Give 3 answers.');
+    assert.equal(elicitationCountHint({ ...field, maxItems: 5 }, true), 'Give 3 to 5 answers.');
+    assert.equal(elicitationCountHint({ ...field, maxItems: undefined }, true), 'Give at least 3 answers.');
+    assert.equal(elicitationCountHint({ type: 'array', maxItems: 2 }, false), 'Give up to 2 answers.');
+    assert.equal(elicitationCountHint({ type: 'array' }, true), null);
+    assert.equal(elicitationCountHint({ type: 'string' }, true), null);
+    // A single suggested answer stays one text, line breaks and all.
+    const single = question({ audience: { type: 'string' } });
+    single.ui_hints.fields = { audience: { input: 'choices', choices: [{ value: 'Team', label: 'Team' }], allow_custom: true } };
+    const singleDraft = createElicitationDraft(single);
+    singleDraft.customFields.audience = true;
+    singleDraft.customValues.audience = 'Partners\nand vendors';
+    assert.deepEqual(buildElicitationAnswer(single, singleDraft, {}).response.content, { audience: 'Partners\nand vendors' });
 }
 
 function question(properties: Record<string, ElicitationFieldSchema>, required = Object.keys(properties)): Elicitation {

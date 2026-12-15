@@ -123,6 +123,7 @@ from functions_orchestration_context import (
     source_scope_request,
     source_scope_summary,
     merge_elicitation_context,
+    answered_question_record,
     normalize_elicitation_answer,
     conversation_user_urls,
     history_message_limit,
@@ -172,11 +173,12 @@ from functions_orchestration_checkpoints import (
 from functions_orchestration_approval import attempt_approval_row
 from functions_orchestration_recovery import (
     ExecutionLease, RecoveryError, accepted_plan_revision, checkpoint_store, close_server_continuation,
-    hand_back_server_continuation,
+    hand_back_server_continuation, prepare_held_answer,
     prepare_retry, public_execution_fields, recovery_projection, refused_plan_revision, request_cancellation,
     revision_basis, successor_reused_step_ids, validate_resume,
     reconcile_for_reading,
 )
+from functions_orchestration_failures import AUTHOR_STATEMENT_STANDS
 from functions_orchestration_plan_successor import (
     ATTEMPT_OUTCOME_OBSERVATION, PlanRevision, RENDER_CONTENT_REFUSED, refused_content_producers,
 )
@@ -247,9 +249,10 @@ from functions_orchestration_planner import (
 )
 from functions_orchestration_models import resolve_orchestration_model
 from functions_orchestration_progress import (
-    ANSWER_STATES_GAP_CODE, OFFER_PATH_RETRY_REQUEST, OFFER_PATH_RUN_READ, OFFER_PATH_STREAM_END,
-    OUTCOME_NEEDS_APPROVAL, answer_held, automatic_continuation,
-    log_automatic_continuation,
+    ANSWER_STATES_GAP_CODE, HELD_ANSWER_KIND, HOLD_ENDING_REASONS, OFFER_PATH_RETRY_REQUEST,
+    OFFER_PATH_RUN_READ, OFFER_PATH_STREAM_END,
+    OUTCOME_NEEDS_APPROVAL, answer_held, automatic_continuation, held_answer_continuation,
+    is_hold_delivery, log_automatic_continuation,
     log_continuation_offer, one_turn_enabled, reactive_loop_enabled, repeated_correction_finding,
     round_limit,
 )
@@ -2686,8 +2689,53 @@ def _automatic_continuation(record, recovery, user_id, settings):
                 }, settings, parent=parent,
             )
         # The turn's budget of model calls is spent (from 0.261.514): no attempt follows.
-        return None, 'turn_call_budget'
+        decision, reason = None, 'turn_call_budget'
+    if decision is None and reason in HOLD_ENDING_REASONS:
+        # The attempts after a hold ended without an answer: the held answer is the turn's, and
+        # one more attempt delivers it from its saved check (from 1.0.223).
+        delivery = held_answer_continuation(
+            record, reason, _answer_holder(record, user_id, parent), settings,
+        )
+        if delivery is not None:
+            return delivery, None
     return decision, reason
+
+
+# How far back the lineage of a turn's attempts is read for the attempt that held its answer. A
+# turn has at most ``MAX_ROUND_LIMIT`` rounds, each of a few attempts.
+_HOLDER_LOOKBACK = 16
+
+
+def _answer_holder(record, user_id, parent=None):
+    """The nearest earlier attempt of this attempt's turn that holds an answer, or None (1.0.223).
+
+    Read along ``retry_of_run_id``; every link must be the one its parent names as its next
+    attempt, in the same turn. An attempt that delivered a held answer ends the search: its hold
+    has already ended. Read only; history that cannot be read gives None, so nothing follows.
+    """
+    current = record
+    candidate = parent
+    for _step in range(_HOLDER_LOOKBACK):
+        parent_id = current.get('retry_of_run_id') if isinstance(current, dict) else None
+        if not parent_id or is_hold_delivery(current):
+            return None
+        if not isinstance(candidate, dict) or candidate.get('id') != parent_id:
+            try:
+                candidate = get_orchestration_run(
+                    parent_id, user_id, conversation_id=record.get('conversation_id'), strict=True,
+                )
+            except AzureError:
+                return None
+        if (
+            not isinstance(candidate, dict) or candidate.get('id') != parent_id
+            or candidate.get('latest_attempt_run_id') != current.get('id')
+            or candidate.get('turn_id') != record.get('turn_id') or is_hold_delivery(candidate)
+        ):
+            return None
+        if answer_held(candidate):
+            return candidate
+        current, candidate = candidate, None
+    return None
 
 
 def _turn_calls_used(record, user_id, settings):
@@ -2837,6 +2885,17 @@ def _with_turn_continuation(frames, run_id, conversation_id, user_id, settings):
     return [*frames[:-1], serialize_sse({**payload, 'turn_continues': continuation})]
 
 
+def _finding_has_detail(row, finding):
+    """Whether the planner is given something to act on for a failed step (from 1.0.222).
+
+    Its observation, or a finding with its detail. Before, only the observation was counted, so
+    the turn's ``finding_without_detail_count`` counted a finding whose detail the planner had.
+    """
+    if isinstance(row, dict) and isinstance(row.get('observation'), dict) and row['observation']:
+        return True
+    return isinstance(finding, dict) and isinstance(finding.get('detail'), dict) and bool(finding['detail'])
+
+
 def _step_findings(record, steps, turn_ledger, authorize):
     """What the author of each failed step was last told, by step ID.
 
@@ -2851,11 +2910,19 @@ def _step_findings(record, steps, turn_ledger, authorize):
     for row in steps or ():
         if not isinstance(row, dict) or row.get('status') != 'failed' or not isinstance(row.get('step_id'), str):
             continue
-        last = next((entry for entry in reversed(told) if entry.get('step_id') == row['step_id']), None) or {}
-        finding = {name: last[name] for name in ('author', 'code', 'rule') if isinstance(last.get(name), str)}
-        authoring = _calculation_authoring_row(record, row, authorize)
-        if isinstance(authoring, dict) and isinstance(authoring.get('last_finding'), dict):
-            finding['detail'] = authoring['last_finding']
+        observation = row.get('observation') if isinstance(row.get('observation'), dict) else {}
+        if observation.get('code') == AUTHOR_STATEMENT_STANDS:
+            # The step ended on its author's own statement, which is its observation (from
+            # 1.0.222). The statement was not a finding its author was given, so no finding is
+            # shown for it. Before, the planner read the statement as the detail of the last
+            # finding the author had been given, under that finding's code (TRE-15 t1, run 24).
+            finding = {}
+        else:
+            last = next((entry for entry in reversed(told) if entry.get('step_id') == row['step_id']), None) or {}
+            finding = {name: last[name] for name in ('author', 'code', 'rule') if isinstance(last.get(name), str)}
+            authoring = _calculation_authoring_row(record, row, authorize)
+            if isinstance(authoring, dict) and isinstance(authoring.get('last_finding'), dict):
+                finding['detail'] = authoring['last_finding']
         refusal = (row.get('failure') or {}).get('render_refusal')
         if isinstance(refusal, dict) and isinstance(refusal.get('rule'), str):
             # A file refused for the content it was given (from 1.0.2). The rule is the
@@ -2928,10 +2995,12 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
     plan, successor, code, rule, error_type = None, None, None, None, None
     try:
         steps, kept = revision_basis(record)
+        findings = _step_findings(record, steps, turn_ledger, authorize)
         successor = PlanRevision(
-            record, steps, kept, findings=_step_findings(record, steps, turn_ledger, authorize),
+            record, steps, kept, findings=findings,
             round_number=decision['round'], round_limit=decision['round_limit'],
             reusable=lambda candidate: successor_reused_step_ids(record, candidate),
+            earlier=_earlier_attempts(record, user_id, decision['round_limit']),
         )
         # What the planner is told before it revises: how the attempt ended. Counts only.
         turn_ledger.append(
@@ -2946,7 +3015,7 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
                 turn_ledger.append(
                     'step', 'planner', 'finding', run_id=run_id, step_id=row.get('step_id'),
                     capability_id=row.get('capability_id'), code=failure['code'], outcome=FINDING_ASKED_AGAIN,
-                    detail=isinstance(row.get('observation'), dict),
+                    detail=_finding_has_detail(row, findings.get(row.get('step_id'))),
                 )
         outcome = build_plan_edit_outcome(
             record, {'action': 'revise'}, user_id, settings, phase_seconds=_inputs_started(phases),
@@ -3013,6 +3082,34 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
         round=decision['round'], round_limit=decision['round_limit'],
     )
     return plan is not None
+
+
+def _earlier_attempts(record, user_id, round_limit):
+    """The turn's attempts before ``record``, oldest first, as ``(plan, step rows)`` (from 1.0.221).
+
+    Read by following each attempt to the one it followed, no further back than the turn's
+    rounds. What the repeat rule counts with the failed attempt's own steps. An attempt that
+    cannot be read, or whose steps cannot be trusted, ends the history there: the rule then
+    counts fewer failures, never more.
+    """
+    earlier = []
+    parent_id = record.get('retry_of_run_id')
+    seen = {record.get('id')}
+    limit = max(0, int(round_limit or 0)) + 1
+    while isinstance(parent_id, str) and parent_id and parent_id not in seen and len(earlier) < limit:
+        seen.add(parent_id)
+        try:
+            parent = get_orchestration_run(
+                parent_id, user_id, conversation_id=record.get('conversation_id'), strict=True,
+            )
+            if not isinstance(parent, dict) or parent.get('turn_id') != record.get('turn_id'):
+                break
+            rows, _kept = revision_basis(parent)
+        except Exception:
+            break
+        earlier.append((parent.get('plan'), rows))
+        parent_id = parent.get('retry_of_run_id')
+    return list(reversed(earlier))
 
 
 def _follow_attempt(execution, *, run_id, conversation_id, user_id, settings, followed):
@@ -3553,6 +3650,15 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                 return False
         use_available = decision['kind'] in ('available_information', 'revise_plan')
         expected_kind = 'available_information' if use_available else decision['kind']
+        held_answer = decision['kind'] == HELD_ANSWER_KIND
+
+        def confirm_held(current):
+            # The server still decides to deliver the same held answer (from 1.0.223).
+            again, _why = _automatic_continuation(current, recovery_projection(current), user_id, settings)
+            if again is None or again['kind'] != HELD_ANSWER_KIND or again.get('held_run_id') != decision['held_run_id']:
+                raise RecoveryError(
+                    'This attempt is not continued automatically.', code='automatic_continuation_unavailable',
+                )
 
         def validate_retry(current):
             if _is_workflow_replay_run(current):
@@ -3570,6 +3676,19 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
         submission_id = uuid.uuid4().hex
         for prepare_try in range(1, _PREPARE_NEXT_TRIES + 1):
             try:
+                if held_answer:
+                    # The attempts after a hold ended without an answer: the next attempt
+                    # delivers the held one from its saved check (from 1.0.223).
+                    child = prepare_held_answer(
+                        run_id, user_id, {
+                            'conversation_id': conversation_id, 'submission_id': submission_id,
+                            'expected_version': recovery.get('expected_version'),
+                        },
+                        held_run_id=decision['held_run_id'], authorize=authorize, confirm=confirm_held,
+                        validate=lambda held: _validate_retry_context(held, user_id, settings, preparing=True),
+                        message_container=cosmos_messages_container, server_continuation=True,
+                    )
+                    break
                 child = prepare_retry(
                     run_id, user_id, {
                         'conversation_id': conversation_id, 'submission_id': submission_id,
@@ -4687,14 +4806,7 @@ def register_route_backend_orchestration(bp):
                         question, response, answer_context,
                         user_id, conversation_id, settings=settings,
                     )
-                    answered = {
-                        'elicitation_id': question['elicitation_id'],
-                        'revision': question['revision'],
-                        'question': question['message'],
-                        'action': validated['action'],
-                        'answer': validated['content'],
-                        'context': normalized_context,
-                    }
+                    answered = answered_question_record(question, validated, normalized_context)
                     if isinstance(question.get('workflow_schedule'), dict):
                         answered.update(_workflow_schedule_answer_fields(
                             question['workflow_schedule'], validated, settings,
@@ -5180,6 +5292,8 @@ def register_route_backend_orchestration(bp):
                     """The source form, offering the documents the named turns read."""
                     elicitation = normalize_elicitation({
                         'message': exc.message,
+                        # Its answer is the turn's answer on which sources (from 1.0.224).
+                        'clarification_context': {'reason': 'source_selection'},
                         'requested_schema': {
                             'type': 'object',
                             'properties': {

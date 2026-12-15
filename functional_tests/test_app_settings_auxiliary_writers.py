@@ -1,8 +1,9 @@
 # test_app_settings_auxiliary_writers.py
 """
 Functional tests for auxiliary app-settings writers.
-Version: 0.261.269
+Version: 1.0.233
 Implemented in: 0.261.025
+1.0.233: service health defaults are read from functions_service_health_defaults.py.
 Logging timers checked through the shared UTC helpers: 0.261.269
 
 Execute isolated production functions through AST extraction, without importing

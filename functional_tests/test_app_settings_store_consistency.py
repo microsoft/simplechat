@@ -1,8 +1,9 @@
 # test_app_settings_store_consistency.py
 """
 Regression tests for shared settings and conditional writes.
-Version: 0.261.483
+Version: 1.0.233
 Implemented in: 0.261.025
+1.0.233: the copied update_settings reaches its hooks through platform_hook.
 Multi-endpoint new-instance default coverage added in: 0.261.043
 Disabled Terms of Use persistence regression: 0.261.050 (#1615)
 Retired orchestration settings normalizer loaded in: 0.261.139

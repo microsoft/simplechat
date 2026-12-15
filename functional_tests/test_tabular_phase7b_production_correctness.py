@@ -2,7 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for Phase 7B production tabular correctness planning.
-Version: 0.250.181
+Version: 1.0.221
+Empty-cell staging and failure stage helpers updated in: 1.0.221
 Implemented in: 0.250.179; Advanced Security cleanup updated in 0.250.181
 
 This test ensures real Search and Analyze shared-facade requests need no
@@ -183,7 +184,7 @@ def _load_checkpoint_writer():
     )
     blobs = {}
 
-    def upload(path, payload, metadata=None, overwrite=True):
+    def upload(path, payload, metadata=None, overwrite=True, **_options):
         del metadata
         if not overwrite and path in blobs:
             raise FileExistsError(path)

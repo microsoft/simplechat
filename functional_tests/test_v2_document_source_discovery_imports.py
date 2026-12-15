@@ -1,9 +1,10 @@
 # test_v2_document_source_discovery_imports.py
 """Cold document-source discovery and route failures against real configuration.
 
-Version: 1.0.164
+Version: 1.0.233
 A hold is checked with Content Screening active; withheld, no screening state is shown: 1.0.164
 Implemented in: 0.261.400
+1.0.233: the subprocess probe registers the platform hooks.
 DAI-first discovery and source fallback implemented in: 0.261.404
 
 Only external storage/cache I/O is replaced. Real config, discovery, DAI,

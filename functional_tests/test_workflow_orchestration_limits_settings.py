@@ -2,8 +2,9 @@
 #!/usr/bin/env python3
 """
 Functional test for the admin limits on workflows created from chat.
-Version: 0.261.512
+Version: 1.0.233
 Implemented in: 0.261.202
+1.0.233: the copied update_settings reaches its hooks through platform_hook.
 Shared schedule policy and legacy retirement coverage implemented in: 0.261.317
 
 The chat workflow count cap stays independent, but all workflow origins use the general

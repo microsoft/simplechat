@@ -1,7 +1,7 @@
 # test_orchestration_plan_revision_routes.py
 """
 Functional tests for conversational, pre-execution plan revisions.
-Version: 0.261.505
+Version: 1.0.224
 Implemented in: 0.261.102
 Authorized model routing through revisions and clarification: 0.261.103
 Unroutable Auto revisions report model_unavailable: 0.261.134
@@ -68,6 +68,7 @@ def revised_plan(task='Compare pricing for the wineries near Grants Pass.', sear
 def question():
     return {
         'kind': 'elicitation', 'message': 'Which weekday should the comparison cover?',
+        'clarification_context': {'reason': 'business_rule', 'document_ids': []},
         'requested_schema': {
             'type': 'object', 'properties': {'day': {'type': 'string', 'title': 'Weekday'}},
             'required': ['day'],

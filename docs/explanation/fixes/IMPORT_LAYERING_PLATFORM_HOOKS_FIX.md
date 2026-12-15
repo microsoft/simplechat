@@ -1,8 +1,8 @@
 # Import Layering: Platform Hooks Fix
 
-**Version: 1.0.232**
+**Version: 1.0.233**
 
-Fixed in version: **1.0.232**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.233**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

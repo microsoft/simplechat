@@ -1,8 +1,8 @@
 # Import Layering: Settings Leaf Modules Fix
 
-**Version: 1.0.219**
+**Version: 1.0.228**
 
-Fixed in version: **1.0.219**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.228**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

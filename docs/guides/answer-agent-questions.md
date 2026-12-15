@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "1.0.195"
+version: "1.0.224"
 ---
 
 ## Give the facts that change the answer
@@ -26,6 +26,12 @@ Choose a suggested answer or **Write my own** if the question offers it. A round
 selection marker means one answer; checkboxes allow several. A custom answer can
 replace a single suggestion or accompany selected answers in a multi-select
 question. Closed choices deliberately do not offer custom values.
+
+From 1.0.224, a question that asks for several answers takes your own answers one
+per line, each up to 4,000 characters, and says how many it needs, for example
+"Give 3 answers." A question is only shown when the page can collect the number of
+answers it asks for. Once you have answered a question, the planner plans with
+that answer; it does not ask you the same point again in the same turn.
 
 Use **Next** and **Back** to work through the set. **Add context or a file** opens
 the richer input when an explanation, saved prompt, or source is useful. For a
@@ -95,6 +101,11 @@ If the request is already continuing, refresh its saved status instead of sendin
 the original task again. A changed agent, revoked source permission, or uncertain
 tool outcome can prevent safe continuation. SimpleChat reports that condition
 rather than automatically repeating completed actions.
+
+If the continuation fails after you answer, the conversation keeps a reply that
+says the saved work could not finish (from 1.0.220). The turn is never left with
+your question and no answer, and the work is not run again on its own. A reply the
+agent had already saved before the failure stays as it is.
 
 While a standalone agent continues, the composer's **Stop** targets that saved
 request. After reopening the conversation, **Stop saved work** requests the same

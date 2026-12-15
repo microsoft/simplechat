@@ -1,8 +1,9 @@
 # test_workflow_loop_limits.py
 """
 Functional tests for strict workflow loop policy and non-secret editor options.
-Version: 0.261.497
+Version: 1.0.233
 Implemented in: 0.261.117
+1.0.233: the copied update_settings reaches its hooks through platform_hook.
 
 Exercises production settings normalization, the Classic POST validation block,
 the settings writer, and the editor projection without starting application clients.

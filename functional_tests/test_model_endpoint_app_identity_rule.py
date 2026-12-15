@@ -1,8 +1,9 @@
 # test_model_endpoint_app_identity_rule.py
 """
 Functional test for the application identity rule on group and personal model endpoints.
-Version: 0.261.140
+Version: 1.0.233
 Implemented in: 0.261.140
+1.0.233: Key Vault enforces the rule through the platform hook.
 
 Group and personal (``user`` scope) model endpoints are configured by
 non-administrators. When an endpoint's authentication resolves to the application's

@@ -20,8 +20,9 @@ def planner_question(question, clarification_context=None):
             "required": ["clarification"],
         },
     }
-    if clarification_context:
-        reply["clarification_context"] = clarification_context
+    # Every planner question states its typed reason (from 1.0.224); a question the resolver raised
+    # without one is the person's intent.
+    reply["clarification_context"] = clarification_context or {"reason": "user_intent", "document_ids": []}
     return json.dumps(reply)
 
 

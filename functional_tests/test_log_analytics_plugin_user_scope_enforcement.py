@@ -1,8 +1,9 @@
 # test_log_analytics_plugin_user_scope_enforcement.py
 """
 Functional test for Log Analytics plugin user-scope enforcement.
-Version: 0.261.516
+Version: 1.0.233
 Implemented in: 0.241.012; 0.241.022
+1.0.233: the copied settings helpers reach their hooks through platform_hook.
 
 This test ensures the Log Analytics plugin no longer exposes a caller-controlled
 `user_id` parameter, query history binds to the authenticated user on the
