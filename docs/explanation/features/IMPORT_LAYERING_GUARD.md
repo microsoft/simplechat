@@ -107,7 +107,7 @@ imported name:
 
 | Test, in order | Mechanism |
 |---|---|
-| The importer is a platform module (settings, secrets, sign-in calling up) | **Register once at startup**: the platform module owns a named hook with no default; one composition module in the app band registers the real function. A hook called before it is registered raises a clear error. |
+| The importer is a platform module (settings, secrets, sign-in calling up) | **Register once at startup**: the platform module calls a named hook from `platform_hooks`, which has no default. `platform_hook_registration` registers each hook when a process entry imports it (`app.py`, `simplechat_scheduler.py`, and the test process through `functional_tests/conftest.py`); each hook imports its owner when called, as the local import it replaces did. A hook called before it is registered raises `PlatformHookNotRegisteredError`, which derives from `BaseException` so an `except Exception` handler cannot swallow it. |
 | The imported definition, with everything it uses, has no import path back to the importer | **Move it down** to a module in the band of its own highest dependency. The old module keeps the name importable from the new home. |
 | Otherwise | **Pass it in** as an argument: the lower function takes the value or callable; the higher caller supplies it. No default that imports. |
 
@@ -119,6 +119,9 @@ band only because a lower module imported it may then rise: edit its band in
 keep the change only if the test still passes. `--update` never raises a band;
 after a raise it drops the links that no longer point upward. 1.0.228 raised 28
 modules from base to services this way, and the list went from 173 to 154 links.
+1.0.233 moved four more pure pieces out of modules `functions_settings` imported,
+raised eleven modules and replaced the platform's ten upward calls with hooks: the
+list went to 144 links, and none has a platform module at either end.
 
 ## Usage Instructions
 

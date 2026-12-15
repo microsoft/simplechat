@@ -1,8 +1,9 @@
 # test_model_endpoint_app_identity_rule.py
 """
 Functional test for the application identity rule on group and personal model endpoints.
-Version: 0.261.140
+Version: 1.0.233
 Implemented in: 0.261.140
+1.0.233: Key Vault enforces the rule through the platform hook.
 
 Group and personal (``user`` scope) model endpoints are configured by
 non-administrators. When an endpoint's authentication resolves to the application's
@@ -177,7 +178,11 @@ def test_every_enforcement_point_uses_the_one_module():
     assert _calls("route_backend_models.py", "resolve_request_endpoint_payload", "check_application_identity_request")
     assert _calls("route_backend_models.py", "save_scoped_endpoint_secrets", "check_application_identity_save")
     assert _calls("functions_group_endpoint_access.py", "_write_endpoint_change", "check_application_identity_save")
-    assert _calls("functions_keyvault.py", "keyvault_model_endpoint_get_helper", "resolve_application_identity_for_use")
+    # Key Vault sits below the identity module, so it reaches it through the registered platform hook.
+    assert [
+        call for call in _calls("functions_keyvault.py", "keyvault_model_endpoint_get_helper", "platform_hook")
+        if call.args and getattr(call.args[0], "value", None) == "resolve_application_identity_for_use"
+    ]
     # Nothing else re-implements the host check.
     for path in APP_DIR.glob("*.py"):
         if path.name in ("functions_model_endpoint_app_identity.py", "functions_azure_endpoint_validation.py"):

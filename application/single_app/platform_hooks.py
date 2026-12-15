@@ -1,0 +1,65 @@
+# platform_hooks.py
+"""Calls from the platform (settings, Key Vault) up into services, registered once at startup.
+
+``functions_settings`` and ``functions_keyvault`` are imported by most of the application, so
+they cannot import the services they call without forming import cycles. Each such call is a
+named hook here. ``platform_hook_registration`` registers the real functions when it is
+imported, and every process entry (``app.py`` and ``simplechat_scheduler.py``) imports it
+before serving work.
+
+There is no default and no fallback import. A hook called before registration raises
+``PlatformHookNotRegisteredError``, which derives from ``BaseException`` so the broad
+``except Exception`` handlers around some hook calls cannot log and swallow it.
+"""
+
+PLATFORM_HOOK_NAMES = (
+    "embedding_settings_write_guard",
+    "get_all_global_agents",
+    "get_current_user_id",
+    "get_user_profile_image",
+    "initialize_screening_policy",
+    "mark_key_vault_secret_reminder_disabled",
+    "resolve_application_identity_for_use",
+    "resolve_key_vault_secret_reminder_config",
+    "upsert_key_vault_secret_reminder",
+    "validate_screening_configuration",
+)
+
+_registered_hooks = {}
+
+
+class PlatformHookNotRegisteredError(BaseException):
+    """A platform hook was called in a process that never imported the registration module."""
+
+    def __init__(self, name):
+        self.hook_name = name
+        super().__init__(
+            f"Platform hook '{name}' is not registered. Import platform_hook_registration "
+            "in the process entry before calling settings or Key Vault operations."
+        )
+
+
+def register_platform_hooks(**hooks):
+    """Register the functions behind the named hooks; every name must be a known hook."""
+    unknown = sorted(set(hooks) - set(PLATFORM_HOOK_NAMES))
+    if unknown:
+        raise ValueError(f"Unknown platform hook(s): {', '.join(unknown)}")
+    for name, function in hooks.items():
+        if not callable(function):
+            raise TypeError(f"Platform hook '{name}' must be callable.")
+    _registered_hooks.update(hooks)
+
+
+def platform_hook(name):
+    """Return the registered function for ``name``; raise if the process never registered it."""
+    if name not in PLATFORM_HOOK_NAMES:
+        raise ValueError(f"Unknown platform hook: {name}")
+    try:
+        return _registered_hooks[name]
+    except KeyError:
+        raise PlatformHookNotRegisteredError(name) from None
+
+
+def unregistered_platform_hooks():
+    """Names not yet registered in this process, in declaration order."""
+    return tuple(name for name in PLATFORM_HOOK_NAMES if name not in _registered_hooks)

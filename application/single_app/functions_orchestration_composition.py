@@ -64,6 +64,7 @@ from functions_orchestration_deliverables import (
     charts_without_values, compose_deliverable_guidance, missing_compose_visuals, place_deck_images,
     place_image_tokens, proposed_workflow_reports, strip_charts_without_values,
 )
+from functions_orchestration_failures import RECORDS_ENUMERATION_DIFFERS
 from functions_orchestration_memory import OrchestrationMemoryError
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE, CAPABILITY_GENERATE_IMAGE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN, COMPOSE_WORKFLOWS_ARGUMENT,
@@ -290,13 +291,62 @@ def _output_shape(specification):
         )
         return (
             f'Output {name} is a JSON array with one object per row, not CSV or table text. Each '
-            f'object has exactly the keys {keys}. Shape: {example}'
+            f'object has exactly the keys {keys}. Shape: {example}{_enumeration_sentence(specification)}'
         )
     if kind == 'markdown-v1':
         return f'Output {name} is one non-empty JSON string of Markdown.'
     if kind == 'text-v1':
         return f'Output {name} is one non-empty JSON string of plain text.'
     return f'Output {name} is the JSON value its declared schema or profile describes.'
+
+
+def _enumeration_sentence(specification):
+    """What the rows of a records output are, as its plan declared them (from 1.0.232), or ''."""
+    enumerates = specification.get('enumerates')
+    if not isinstance(enumerates, dict) or enumerates.get('rows') not in ('all', 'selected'):
+        return ''
+    sources = ', '.join(_quoted(name) for name in enumerates.get('inputs') or ())
+    if enumerates['rows'] == 'all':
+        return f' Its rows: one for each item of input {sources}.'
+    return f' Its rows: the items of input {sources} that meet {_quoted(enumerates.get("condition"))}.'
+
+
+def records_enumeration_differences(outputs, values, readers):
+    """Each records output whose row count differs from what its ``enumerates`` declaration states.
+
+    Items in are the sum of the named inputs' item counts, from their references: nothing is read
+    again. ``all`` differs when rows out are not items in; ``selected`` when rows out exceed items
+    in. ``authored`` names no input, so there is nothing to count. In run 24 the registers an answer
+    step wrote changed row count between runs (OIG-10 13 against 27, FAA-10 2 against 16), and
+    nothing stated what any of them had to cover.
+    """
+    found = []
+    for specification in outputs:
+        enumerates = specification.get('enumerates')
+        value = values.get(specification['name'])
+        if specification.get('kind') != 'records-v1' or not isinstance(enumerates, dict) or type(value) is not list:
+            continue
+        named = enumerates.get('inputs') or ()
+        if enumerates.get('rows') not in ('all', 'selected') or not named or any(name not in readers for name in named):
+            continue
+        items_in, rows_out = sum(readers[name].reference.item_count for name in named), len(value)
+        if rows_out == items_in or (enumerates['rows'] == 'selected' and rows_out < items_in):
+            continue
+        found.append({
+            'output': specification['name'], 'inputs': list(named), 'rows': enumerates['rows'],
+            'items_in': items_in, 'rows_out': rows_out,
+        })
+    return found
+
+
+def _records_enumeration_finding(differences):
+    """What the author of records whose count differs from their declaration is told, once."""
+    return ' '.join((
+        'A records output does not have the rows its plan declares: '
+        + json.dumps({'records_outputs_that_differ': differences}, ensure_ascii=False, sort_keys=True) + '.',
+        'rows all is one row for each item of its inputs; rows selected is at most one row for each item '
+        'of its inputs. Return each output with the rows it declares.',
+    ))
 
 
 def _compose_correction(error, outputs, *, plain_text=False):
@@ -2100,6 +2150,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             candidate_validation = {}
             # Whether this step's author has been told that a chart it wrote holds no values.
             chart_values_told = {'told': False}
+            enumeration_told = {'told': False}
             # The check's correction allowance as last saved: a file's refusal is returned
             # only while a correction remains to make it (from 1.0.9).
             allowance = {'used': 0, 'limit': 0}
@@ -2133,6 +2184,13 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 visual_rules = '' if chart_values_told['told'] else _compose_visual_rules(step, prepared)
                 if visual_rules:
                     return [visual_rules]
+                # Records whose rows differ from what their plan declares they enumerate go back to
+                # their author once (from 1.0.232). A reply that still differs stands, and the step
+                # states the difference.
+                differences = records_enumeration_differences(outputs, prepared, readers)
+                if differences and not enumeration_told['told']:
+                    enumeration_told['told'] = True
+                    return [_records_enumeration_finding(differences)]
                 # Content that meets every other rule is held to its files' rules, while a
                 # correction remains. Content refused after that is kept for its file step,
                 # which refuses it under the same rule, and the plan's revision is given it.
@@ -2497,6 +2555,17 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         JSON_OUTPUT_POLICY, *(_output_shape(output) for output in outputs),
                     )),
                 ))
+            differences = (
+                records_enumeration_differences(outputs, values, readers)
+                if correction is None and not check_policy['enabled'] else []
+            )
+            if differences:
+                # Records whose rows differ from what their plan declares (from 1.0.232). The
+                # answer check, when on, made this check for each candidate.
+                correction = ' '.join((
+                    _records_enumeration_finding(differences), JSON_OUTPUT_POLICY,
+                    *(_output_shape(output) for output in outputs),
+                ))
             if correction is None and not check_policy['enabled']:
                 # Content that meets every other rule is held to its files' rules (from
                 # 1.0.9). The answer check, when on, made this check for each candidate.
@@ -2665,6 +2734,50 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             result['observation'] = {
                 'code': CALCULATION_INPUTS_LEFT_OUT, 'inputs_left_out': list(inputs_left_out),
             }
+        declared = [
+            (specification.get('enumerates') or {}).get('rows') or 'not_stated'
+            for specification in outputs if specification.get('kind') == 'records-v1'
+        ]
+        if declared:
+            # How often each declaration is used, counts only (from 1.0.232).
+            log_event('[ORCHESTRATION_EXECUTOR] Records outputs state what they enumerate.', extra={
+                **workflow_log_context(
+                    run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                    step_id=step['step_id'],
+                ),
+                'capability_id': step['capability_id'], 'records_output_count': len(declared),
+                **{f'enumerates_{rows}_count': declared.count(rows) for rows in (
+                    'all', 'selected', 'authored', 'not_stated',
+                )},
+            })
+        standing = records_enumeration_differences(outputs, values, readers)
+        if standing:
+            # Records whose rows still differ from what their plan declares (from 1.0.232): kept
+            # as delivered, and stated. The step's record keeps it, the reply's note says it, and
+            # a later plan reads it. A step that already has an observation carries it as a member.
+            stated = {'code': RECORDS_ENUMERATION_DIFFERS, 'outputs': standing}
+            if isinstance(result.get('observation'), dict):
+                result['observation'][RECORDS_ENUMERATION_DIFFERS] = standing
+            else:
+                result['observation'] = stated
+            log_event(
+                '[ORCHESTRATION_EXECUTOR] Records differ from what their plan declares they enumerate.',
+                level=logging.WARNING,
+                extra={
+                    **workflow_log_context(
+                        run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                        step_id=step['step_id'],
+                    ),
+                    'capability_id': step['capability_id'], 'output_count': len(standing),
+                    'items_in': [item['items_in'] for item in standing],
+                    'rows_out': [item['rows_out'] for item in standing],
+                    'enumerates_rows': [item['rows'] for item in standing],
+                },
+            )
+            ledger_of(context).append(
+                'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
+                capability_id=step['capability_id'], code=RECORDS_ENUMERATION_DIFFERS, count=len(standing),
+            )
         if charts_left_out:
             # Saved on the step's record, which is where the run reads why a chart is missing.
             result['charts_left_out'] = charts_left_out

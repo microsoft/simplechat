@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for one question per point in a turn.
-Version: 1.0.224
+Version: 1.0.232
 Implemented in: 1.0.224
 
 Run 24's TRE-14 asked a second question for the items after the first answer had said which
@@ -82,8 +82,9 @@ def test_second_question_of_an_answered_reason_is_refused_with_the_answer(planni
     assert feedback == {'reason': 'conversation_target', 'answered': [{
         'elicitation_id': 'ask_form_one', 'action': 'accept', 'answer': TRE14_FORM_ONE_ANSWER['answer'],
     }]}, feedback
+    # One fixed message for every refusal by reason; the rule is in extra (from 1.0.232).
     refused = [record for record in caplog.records
-               if str(getattr(record, 'sc_message', '')).startswith('[ORCHESTRATION_PLANNER] Refused a question on a point')]
+               if str(getattr(record, 'sc_message', '')) == '[ORCHESTRATION_PLANNER] Refused a question by its typed reason.']
     assert refused, "The refusal must be logged"
     # Telemetry carries the reason code and rule, never the answer.
     assert getattr(refused[0], 'sc_reason', None) == 'conversation_target'

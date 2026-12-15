@@ -23,6 +23,7 @@ from functions_mcp_operations import MCP_CUSTOM_HEADERS_FIELD, MCP_PLUGIN_TYPE
 from functions_snowflake_operations import SNOWFLAKE_PLUGIN_TYPE, SNOWFLAKE_SENSITIVE_ADDITIONAL_FIELDS
 from functions_yamcs_operations import YAMCS_PLUGIN_TYPE, YAMCS_SENSITIVE_ADDITIONAL_FIELDS
 from functions_microsoft_decision_operations import MICROSOFT_DECISION_PLUGIN_TYPE
+from platform_hooks import platform_hook
 
 try:
     from azure.identity import DefaultAzureCredential
@@ -215,11 +216,9 @@ def _sync_plugin_secret_reminder(updated_plugin, path, secret_reference, scope_v
     if not isinstance(metadata, dict) or not isinstance(metadata.get(KEY_VAULT_SECRET_REMINDERS_METADATA_FIELD), dict):
         return
 
-    from functions_keyvault_reminders import (
-        mark_key_vault_secret_reminder_disabled,
-        resolve_key_vault_secret_reminder_config,
-        upsert_key_vault_secret_reminder,
-    )
+    mark_key_vault_secret_reminder_disabled = platform_hook('mark_key_vault_secret_reminder_disabled')
+    resolve_key_vault_secret_reminder_config = platform_hook('resolve_key_vault_secret_reminder_config')
+    upsert_key_vault_secret_reminder = platform_hook('upsert_key_vault_secret_reminder')
 
     reminder_config = resolve_key_vault_secret_reminder_config(updated_plugin, path)
     if reminder_config is None:
@@ -1484,12 +1483,8 @@ def keyvault_model_endpoint_get_helper(
         log_event(f"Scope '{scope}' is not supported. Supported scopes: {supported_scopes}", level=logging.ERROR)
         raise ValueError(f"Scope '{scope}' is not supported. Supported scopes: {supported_scopes}")
     if return_type == SecretReturnType.VALUE and scope in MODEL_ENDPOINT_ENDPOINT_KEYED_SCOPES:
-        # Deferred so the rule, and the settings helpers it reads, load only when a
-        # group or user endpoint is hydrated for use; this helper's importers and its
-        # import-time dependencies are otherwise unchanged.
-        from functions_model_endpoint_app_identity import resolve_application_identity_for_use
-
-        endpoint_dict = resolve_application_identity_for_use(endpoint_dict, scope)
+        # The identity rule reads settings, so it is a platform hook registered at startup.
+        endpoint_dict = platform_hook('resolve_application_identity_for_use')(endpoint_dict, scope)
 
     settings = app_settings_cache.get_settings_cache()
     enable_key_vault_secret_storage = settings.get("enable_key_vault_secret_storage", False)

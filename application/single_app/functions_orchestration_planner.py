@@ -109,7 +109,7 @@ from functions_orchestration_source_names import (
     sources_by_name_enabled,
 )
 from functions_orchestration_source_context import (
-    QUESTION_REASON_ALREADY_ANSWERED, SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT,
+    SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT,
     SOURCE_PLANNING_INSTRUCTIONS, WHICH_ITEM_CORRECTIONS, SourceClarificationError,
     answered_reason_guidance, answered_reason_refusal, check_selection_question,
     is_selection_question, normalize_selection_reference, offer_selected_sources,
@@ -764,7 +764,12 @@ projection is not. If the task requires that records projection, explicitly decl
 analysis-options-v2 with reconciled_records and preserve its required fields/calculations.
 compose must explicitly declare one
 or more supported named outputs. records-v1 requires columns:[{"name":"field",
-"value_type":"string","nullable":false}] in exact order. structured-v1 can specify a
+"value_type":"string","nullable":false}] in exact order, and enumerates, what its rows are:
+{"inputs":["<input name>"],"rows":"all"} for one row per item of those records inputs,
+{"inputs":["<input name>"],"rows":"selected","condition":"<what selects them>"} for some
+of them, or {"rows":"authored"} when no input of the step holds its items. The server
+counts the rows against the inputs. A csv or xlsx file of every row of one table, in
+columns that table holds, binds that table itself. structured-v1 can specify a
 self-contained inline JSON schema or one offered profile. Only explicitly accepted partial
 inputs may be consumed; a partial result cannot become complete by composition.
 For ordinary answers and narrative documents, declare response_policy:
@@ -3107,10 +3112,9 @@ def plan_request(
             )
             if refused_reason is not None:
                 rule, feedback = refused_reason
+                # One fixed message; validation_rule says which refusal it is (from 1.0.232).
                 log_event(
-                    '[ORCHESTRATION_PLANNER] Refused a question on a point already answered in this turn.'
-                    if rule == QUESTION_REASON_ALREADY_ANSWERED else
-                    '[ORCHESTRATION_PLANNER] Refused a question without a typed reason.',
+                    '[ORCHESTRATION_PLANNER] Refused a question by its typed reason.',
                     level=logging.WARNING, extra={
                         **correlation, 'stage': 'plan_clarification', 'attempt': attempt,
                         'validation_rule': rule, 'reason': feedback.get('reason'),

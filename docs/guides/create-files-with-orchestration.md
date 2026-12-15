@@ -69,6 +69,12 @@ the original native records for the export. Samples are not the complete
 dataset and must not supply totals or replace the original rows with generated
 text. Only a Render task produces the downloadable CSV or XLSX.
 
+A register or summary table that a writing step prepares states what its rows are: one for
+each item of a table the plan read, the items a stated condition selects, or rows it writes
+itself. The app counts the rows against that statement. If they differ, the file is still
+delivered, and the reply's **Record notes** say what was declared and what was written. A file
+of every row of a table, in columns that table holds, is made from the table itself.
+
 The planner may still ask which worksheet, source or reporting rule you intend.
 It should not ask you to paste an available selected file merely because its
 contents are not embedded in the planning prompt. Large files, unusual headers

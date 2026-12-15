@@ -506,6 +506,10 @@ REQUEST_NAME_KINDS = ('column', 'sheet', 'table')
 # author's reason marked as the author's words. Before, the step's record held a code and a fixed
 # message; the planner read the statement only as the detail of a different finding.
 AUTHOR_STATEMENT_STANDS = 'author_statement_stands'
+# Records an answer step wrote whose rows differ from what their plan declares they enumerate
+# (from 1.0.232): rows all is one row per item of the input, rows selected at most one. Kept on the
+# step's record as its observation, stated in the reply's note, and read by a later plan.
+RECORDS_ENUMERATION_DIFFERS = 'records_enumeration_differs'
 OBSERVED_NAMES_MAX = 256
 OBSERVED_NAME_CHARS = 200
 

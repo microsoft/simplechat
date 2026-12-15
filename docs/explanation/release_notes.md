@@ -12,6 +12,33 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   This adds about 85 test files to a pull request into Development.
     *   (Ref: `scripts/select_tests.py`, `test_functional_suite_ci_runner.py`, `FUNCTIONAL_TEST_SELECTION_WHOLE_TREE_TESTS_FIX.md`)
 
+### **(v1.0.233)**
+
+#### Bug Fixes
+
+*   **Settings and Key Vault No Longer Import the Services Above Them**
+    *   `functions_settings` and `functions_keyvault` are imported by most of the application, but they reached up into higher modules: four for a default value or a check (Web IQ, Cosmos throughput, service health, workflow limits), and six for functions they call at run time (sign-in, profile image, global agents, screening, embedding compatibility, Key Vault reminders and the model endpoint identity rule). Each of those reaches closed an import cycle through the platform.
+    *   The four pure pieces moved into new leaf modules that import nothing from the application: `functions_web_iq_policy`, `functions_cosmos_throughput_defaults`, `functions_service_health_defaults` and `functions_workflow_limit_policy`. The old modules import them back, so every existing import keeps working and returns the same object.
+    *   The ten run-time calls became named hooks in `platform_hooks`. `platform_hook_registration` registers them when `app.py`, `simplechat_scheduler.py` or the test process imports it; each hook imports its owner when called, as the local import it replaces did. A hook called before registration raises `PlatformHookNotRegisteredError`, which the broad `except Exception` handlers around some calls cannot swallow. There is no default and no fallback path.
+    *   No value, condition or handler changed. The import layering guard's allow-list goes from 154 to 144 links, and no allowed link touches a platform module any more.
+    *   (Ref: `platform_hooks.py`, `platform_hook_registration.py`, `functions_settings.py`, `functions_keyvault.py`, `import_layers.json`, `IMPORT_LAYERING_PLATFORM_HOOKS_FIX.md`)
+
+### **(v1.0.232)**
+
+#### Bug Fixes
+
+*   **A Register States What It Lists, and the Server Counts It**
+    *   A records output that an answer step writes, such as the rows of a CSV register, now declares what its rows are: one row for each item of named records inputs, the items a stated condition selects (the condition is recorded), or rows the step writes itself. A new plan without the declaration is refused with the three forms.
+    *   The server counts the rows written against the inputs' items. A difference goes back to the answer step once; if it stands, the register is delivered as written and the reply's "Record notes" say what was declared and what was written.
+    *   A csv or xlsx file of every row of one table, in columns that table holds, now renders that table directly. The plan is told which table and profile to use. In run 24 FAA-10's summary CSV was an answer step's copy of a calculation's 2 records.
+    *   A later turn's planner sees what an earlier register declared, which results it listed and how many items they held. In run 24 OIG-10's register of 13 rows was written from two earlier answers, where run 23's listed 27 rows from the reconciled records and findings; nothing stated either.
+    *   Plans saved before this version run as they did.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_composition.py`, `functions_orchestration_services.py`, `functions_orchestration_deliverables.py`, `test_orchestration_run24_records_enumeration.py`, `test_orchestration_run24_register_replays.py`, `RUN24_RECORDS_ENUMERATION_FIX.md`)
+
+*   **The Planner Logs a Refused Question With a Fixed Message**
+    *   A question refused by its typed reason is logged as "Refused a question by its typed reason.", with the rule in the log's fields, so the log_event fixed-message check passes again.
+    *   (Ref: `functions_orchestration_planner.py`, `test_log_event_fixed_messages.py`, `test_orchestration_question_reason_once.py`)
+
 ### **(v1.0.231)**
 
 #### Bug Fixes
