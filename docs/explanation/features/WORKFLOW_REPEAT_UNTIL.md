@@ -226,6 +226,16 @@ or cached digest is not historical authorization. State and selected-producer
 lineage use bounded, cycle-detecting traversal rather than starting an
 unbounded recursive walk for each preceding round.
 
+Since **1.0.238** a worker walks each earlier round once. It keeps, for its own
+run only, which sources and publications each verified proof contributes, so a
+round costs the same at round 10 and at round 1,000. What it keeps is never a
+permission: every kept publication is checked again for the reader on each
+later check. One check reads the run's control row and each journal row once, and the
+next check reads them again. A page view or continuation of a late round runs
+outside that worker and still reads every earlier round, about 10 point reads
+a round. See the
+[round cost fix](../fixes/WORKFLOW_REPEAT_ROUND_COST_FIX.md) for measurements.
+
 Cancellation or deletion fences later state, transition, result, continuation,
 and publication writes. It does not undo an email, upload, or other completed
 external action. Native Analyze retains both workflow and work-unit fences.
@@ -523,7 +533,8 @@ python -m pytest -q .\functional_tests\test_workflow_repeat_execution.py -k real
 The first selection passed **64 tests**, with the threshold case deselected.
 The separate threshold selection passed **1 test** in approximately **402
 seconds**. That duration is local test evidence, not a production performance
-guarantee.
+guarantee. Since 1.0.238 the threshold case takes about @@THRESH@@ seconds on the
+same kind of machine.
 
 **These are fictional, closed fixtures, not live Azure, Cosmos, Blob, model,
 or publication-service validation.** They exercise the production runner,
