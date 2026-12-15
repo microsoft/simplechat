@@ -213,6 +213,39 @@ function parseScalar(value: unknown, type: string): string | number | boolean | 
         : undefined;
 }
 
+const MAX_CUSTOM_ANSWER_LENGTH = 4000;
+
+/** The person's own answers to a suggested field: one per line for a list, else the whole text. */
+function customAnswers(text: string, kind: ElicitationFieldKind): string[] {
+    if (kind !== 'suggestedMultiple') {
+        return text.trim() ? [text.trim()] : [];
+    }
+    return text.split('\n').map((line) => line.trim()).filter(Boolean);
+}
+
+/** How many answers a list field takes, for the person, or null for a field with no bound. */
+export function elicitationCountHint(field: ElicitationFieldSchema, required: boolean): string | null {
+    if (field.type !== 'array') {
+        return null;
+    }
+    const minimum = Math.max(field.minItems ?? 0, required ? 1 : 0);
+    const maximum = field.maxItems;
+    const answers = (count: number) => `${count} ${count === 1 ? 'answer' : 'answers'}`;
+    if (maximum !== undefined && minimum === maximum) {
+        return `Give ${answers(minimum)}.`;
+    }
+    if (maximum !== undefined && minimum > 1) {
+        return `Give ${minimum} to ${maximum} answers.`;
+    }
+    if (minimum > 1) {
+        return `Give at least ${answers(minimum)}.`;
+    }
+    if (maximum !== undefined) {
+        return `Give up to ${answers(maximum)}.`;
+    }
+    return null;
+}
+
 export interface BuiltElicitationAnswer {
     response: ElicitationResponse;
     context: ElicitationContext;
@@ -273,11 +306,16 @@ export function buildElicitationAnswer(
             if (selected.some((value) => typeof value !== 'string' || !allowed.includes(value))) {
                 errors[name] = 'Choose from the suggestions or write your own answer.';
             } else {
-                const custom = draft.customFields?.[name] ? (draft.customValues?.[name] ?? '').trim() : '';
-                if (draft.customFields?.[name] && (!hint?.allow_custom || !custom || custom.length > 4000)) {
-                    errors[name] = 'Enter your answer (up to 4,000 characters).';
+                // A list's own answers are one per line, so it collects as many as its minimum asks
+                // (from 1.0.224); a single answer stays one text.
+                const own = draft.customFields?.[name] ? customAnswers(draft.customValues?.[name] ?? '', kind) : [];
+                if (draft.customFields?.[name] && (!hint?.allow_custom || !own.length
+                    || own.some((value) => value.length > MAX_CUSTOM_ANSWER_LENGTH))) {
+                    errors[name] = kind === 'suggestedMultiple'
+                        ? 'Enter your answers, one per line (up to 4,000 characters each).'
+                        : 'Enter your answer (up to 4,000 characters).';
                 }
-                const values = [...new Set([...selected, ...(custom ? [custom] : [])])];
+                const values = [...new Set([...selected, ...own])];
                 if (values.length) content[name] = kind === 'suggestedMultiple' ? values : values[0];
             }
         } else if (kind === 'files') {

@@ -37,6 +37,7 @@ from functions_orchestration_result_contracts import (
     canonical_bytes,
     choice,
     digest,
+    holds_value,
     identifier,
     integer,
     output_name,
@@ -70,6 +71,9 @@ _MANIFEST_FIELDS = frozenset({"version", "producer", "role", "status", "lineage"
 _OUTPUT_FIELDS = frozenset({
     "kind", "columns", "completeness", "content_sha256", "size_bytes", "item_count", "character_count", "storage",
 })
+# Written for every records-v1 output from 1.0.229: how many records hold a value in each
+# column. A manifest saved before has no such member and is read as it was.
+_OUTPUT_COLUMN_VALUES = "column_value_counts"
 _LINEAGE_FIELDS = frozenset({"origin", "source_policy", "sources", "upstream", "allow_partial_inputs"})
 # Characters per saved record of an encoded JSON value. Readers join the records back together.
 _VALUE_RECORD_CHARS = 16384
@@ -364,7 +368,13 @@ def _lineage(value):
 
 
 def _reference(producer, name, output, manifest_sha256):
-    if type(output) is not dict or set(output) != _OUTPUT_FIELDS or type(output["columns"]) is not list:
+    if (
+        type(output) is not dict or set(output) - {_OUTPUT_COLUMN_VALUES} != _OUTPUT_FIELDS
+        or type(output["columns"]) is not list
+    ):
+        raise ResultContractError("result_manifest_invalid")
+    counts = output.get(_OUTPUT_COLUMN_VALUES)
+    if _OUTPUT_COLUMN_VALUES in output and type(counts) is not list:
         raise ResultContractError("result_manifest_invalid")
     reference = ResultRef(
         producer=producer, output_name=name, kind=output["kind"], manifest_sha256=manifest_sha256,
@@ -372,6 +382,7 @@ def _reference(producer, name, output, manifest_sha256):
         item_count=output["item_count"], completeness=Completeness.from_dict(output["completeness"]),
         columns=tuple(RecordColumn.from_dict(item) for item in output["columns"]),
         character_count=output["character_count"],
+        column_value_counts=tuple(counts) if counts is not None else None,
     )
     storage = output["storage"]
     if (
@@ -753,13 +764,22 @@ class OrchestrationResults:
                 account(b"[")
                 count = 0
                 identities = set()
+                # Records holding a value in each column, counted as they are written (from
+                # 1.0.229): a result can be complete and still hold nothing in a column, and
+                # nothing after this write could tell (run 24, TRE-14 t1: 152 records, four
+                # columns empty in every one).
+                filled = [0] * len(output.columns)
                 for item in output.value:
                     if count >= output.completeness.actual_count:
                         raise ResultContractError("result_count_invalid")
                     encoded = canonical_bytes(item)
                     item = json.loads(encoded)
                     _validate_item(output.kind, item, output.columns, source_snapshots)
-                    if output.kind != "records-v1":
+                    if output.kind == "records-v1":
+                        for index, column in enumerate(output.columns):
+                            if holds_value(item[column.name]):
+                                filled[index] += 1
+                    else:
                         key = item["evidence_id"] if output.kind == "evidence-set-v1" else _source_key(item)
                         if key in identities:
                             raise ResultContractError("result_duplicate_item")
@@ -792,6 +812,8 @@ class OrchestrationResults:
                 "size_bytes": size_bytes, "item_count": count, "storage": writer.finish(),
                 "character_count": len(output.value) if output.kind in _TEXT_KINDS else None,
             }
+            if output.kind == "records-v1":
+                stored_outputs[output.name][_OUTPUT_COLUMN_VALUES] = filled
         manifest = {
             "version": TASK_RESULT_VERSION, "producer": producer.to_dict(), "role": role, "status": status,
             "lineage": lineage, "outputs": stored_outputs,

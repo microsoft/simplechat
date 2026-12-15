@@ -2,7 +2,7 @@
 # test_orchestration_run9_findings.py
 """
 Functional test for the findings of the fifth test run (build 0.261.514).
-Version: 1.0.195
+Version: 1.0.229
 Implemented in: 0.261.524
 A field declared non-nullable that holds no value is a counted finding, in: 1.0.55
 
@@ -364,6 +364,8 @@ def test_the_planner_is_told_what_an_earlier_result_is_and_reading_it_reads_its_
             types.SimpleNamespace(name="region", value_type="string"),
             types.SimpleNamespace(name="total", value_type="number"),
         ),
+        # A result written before 1.0.229 keeps no per-column counts.
+        column_value_counts=None,
     )
     assert services._result_detail(first, reference, ["sales", "catalog"]) == {
         "produced_by": "tabular_analyze", "output_name": "records", "item_count": 4,

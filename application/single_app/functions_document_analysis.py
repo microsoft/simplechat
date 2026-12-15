@@ -39,14 +39,16 @@ from functions_generated_file_exports import get_requested_structured_artifact_f
 from functions_orchestration_execution_policy import generated_file_publication_allowed
 from search_scope_utils import normalize_search_id_list, normalize_search_scope
 from functions_workflow_result_store import AnalysisWorkUnitConflictError
+from functions_document_action_defaults import (
+    CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
+    WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
+)
 
 
 DEFAULT_WINDOW_UNIT = 'pages'
 DEFAULT_MAX_RETRIES_PER_WINDOW = 1
 DEFAULT_REDUCTION_BATCH_SIZE = 5
 DEFAULT_MAX_REDUCTION_ROUNDS = 4
-CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS = 3
-WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS = 10
 
 
 def _get_search_service_helpers():

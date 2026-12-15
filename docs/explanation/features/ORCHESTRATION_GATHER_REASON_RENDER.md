@@ -405,10 +405,17 @@ RecordColumn(name, value_type, nullable=False)
 ResultRef(
     producer, output_name, kind, manifest_sha256, content_sha256,
     size_bytes, item_count, completeness, columns=(), character_count=None,
+    column_value_counts=None,
 )
 TaskResult(producer, role, status, outputs)
 InputBinding(step_id=None, output_name=None, existing_result=None)
 ```
+
+`column_value_counts` (from 1.0.229) is, for a `records-v1` result, how many records hold a
+value in each column, in column order: the store counts them as it writes the records (null
+and empty text hold none). It is `None` for a result written before; such a descriptor has no
+member of that name, and `to_dict()` leaves it out, so its digest is unchanged. See
+[RUN24_EMPTY_RESULT_COLUMNS_FIX.md](../fixes/RUN24_EMPTY_RESULT_COLUMNS_FIX.md).
 
 Descriptors use `to_dict()` and strict `from_dict()` methods. Tuples serialize as
 JSON arrays; unknown fields, missing fields, unsupported versions, coercible but

@@ -369,6 +369,15 @@ def validate_columns(columns, kind):
         raise ResultContractError("result_schema_invalid")
 
 
+def holds_value(value):
+    """Whether a record's cell holds a value: anything but null and the empty string (from 1.0.229).
+
+    One rule for every count of filled cells: a retained table's per-column counts and a
+    calculation's result review both read it.
+    """
+    return value is not None and value != ""
+
+
 def validate_record(record, columns):
     if type(record) is not dict or set(record) != {column.name for column in columns}:
         raise ResultContractError("result_schema_invalid")
@@ -439,6 +448,10 @@ class ResultRef(_Contract):
     completeness: Completeness
     columns: tuple[RecordColumn, ...] = ()
     character_count: int | None = None
+    # How many records hold a value in each column, in column order (from 1.0.229). Counted as
+    # the records are written, for every records-v1 result written since; None for a result
+    # written before, whose saved descriptor has no such member and keeps the digest it had.
+    column_value_counts: tuple[int, ...] | None = None
     VERSION = RESULT_REF_VERSION
 
     def __post_init__(self):
@@ -453,6 +466,16 @@ class ResultRef(_Contract):
         if self.completeness.actual_count != self.item_count:
             raise ResultContractError("result_count_invalid")
         validate_columns(self.columns, self.kind)
+        if self.column_value_counts is not None:
+            if (
+                self.kind != "records-v1" or type(self.column_value_counts) is not tuple
+                or len(self.column_value_counts) != len(self.columns)
+            ):
+                raise ResultContractError("result_count_invalid")
+            for count in self.column_value_counts:
+                integer(count)
+                if count > self.item_count:
+                    raise ResultContractError("result_count_invalid")
         if self.kind in {"text-v1", "markdown-v1"}:
             integer(self.character_count)
             if not self.character_count <= self.size_bytes <= 4 * self.character_count:
@@ -462,12 +485,31 @@ class ResultRef(_Contract):
         if len(canonical_bytes(self.to_dict())) > MAX_DESCRIPTOR_BYTES:
             raise ResultContractError("result_descriptor_too_large")
 
+    def to_dict(self):
+        value = super().to_dict()
+        if self.column_value_counts is None:
+            # A result written before 1.0.229 keeps the exact descriptor, and so the digest,
+            # every alias, lineage entry and receipt already holds.
+            del value["column_value_counts"]
+        return value
+
+    def column_values(self):
+        """``{column name: records holding a value}``, or None for a result written before 1.0.229."""
+        if self.column_value_counts is None:
+            return None
+        return {column.name: count for column, count in zip(self.columns, self.column_value_counts)}
+
     @classmethod
     def from_dict(cls, value):
+        if type(value) is dict and "column_value_counts" not in value:
+            value = {**value, "column_value_counts": None}
         values = cls._values(value)
         values["producer"] = ProducerIdentity.from_dict(values["producer"])
         values["completeness"] = Completeness.from_dict(values["completeness"])
         values["columns"] = tuple(RecordColumn.from_dict(item) for item in _list(values["columns"]))
+        counts = values["column_value_counts"]
+        if counts is not None:
+            values["column_value_counts"] = tuple(_list(counts))
         return cls(**values)
 
 

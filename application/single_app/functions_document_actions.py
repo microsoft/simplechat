@@ -3,13 +3,21 @@
 
 import copy
 
-from functions_document_analysis import (
+from functions_document_action_defaults import (
     CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
+    DEFAULT_DOCUMENT_ACTION_CAPABILITIES,
+    DOCUMENT_ACTION_TYPE_ANALYZE,
+    DOCUMENT_ACTION_TYPE_COMPARISON,
+    DOCUMENT_ACTION_TYPE_MERGE,
+    MERGE_CHAT_DEFAULT_MAX_DOCUMENTS,
+    MERGE_CHAT_DEFAULT_MAX_ROWS,
+    MERGE_WORKFLOW_DEFAULT_MAX_DOCUMENTS,
+    MERGE_WORKFLOW_DEFAULT_MAX_ROWS,
     WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-    normalize_document_analysis_targets,
+    get_default_document_action_capabilities,
 )
+from functions_document_analysis import normalize_document_analysis_targets
 from functions_document_analysis_results import normalize_analysis_options
-# Not functions_search: functions_settings imports this module, and functions_search imports config.
 from search_scope_utils import normalize_search_id_list
 from functions_workflow_document_selection import (
     MAX_RECENT_WINDOW_MINUTES, normalize_document_selection, validate_recent_window,
@@ -18,9 +26,6 @@ from functions_workflow_document_selection import (
 
 DOCUMENT_ACTION_TYPE_NONE = 'none'
 DOCUMENT_ACTION_TYPE_SEARCH = 'search'
-DOCUMENT_ACTION_TYPE_ANALYZE = 'analyze'
-DOCUMENT_ACTION_TYPE_COMPARISON = 'comparison'
-DOCUMENT_ACTION_TYPE_MERGE = 'merge'
 DOCUMENT_ACTION_TYPE_CHOOSE = 'choose'
 DOCUMENT_ACTION_ANALYSIS_MODE_COMBINED = 'combined'
 DOCUMENT_ACTION_ANALYSIS_MODE_PER_DOCUMENT = 'per_document'
@@ -60,29 +65,6 @@ DOCUMENT_ACTION_LIMIT_BOUNDS = {
 # Merging is bounded by rows as well as files: a few very large files can cost more than
 # many small ones. CSV exports allow at most 1,000,000 records.
 MERGE_ROW_LIMIT_BOUNDS = {'min': 1000, 'max': 1_000_000}
-MERGE_CHAT_DEFAULT_MAX_DOCUMENTS = 10
-MERGE_WORKFLOW_DEFAULT_MAX_DOCUMENTS = 100
-MERGE_CHAT_DEFAULT_MAX_ROWS = 250_000
-MERGE_WORKFLOW_DEFAULT_MAX_ROWS = 1_000_000
-DEFAULT_DOCUMENT_ACTION_CAPABILITIES = {
-    DOCUMENT_ACTION_TYPE_ANALYZE: {
-        'enabled': True,
-        'chat_max_documents': CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-        'workflow_max_documents': WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-    },
-    DOCUMENT_ACTION_TYPE_COMPARISON: {
-        'enabled': True,
-        'chat_max_documents': CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-        'workflow_max_documents': WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-    },
-    DOCUMENT_ACTION_TYPE_MERGE: {
-        'enabled': True,
-        'chat_max_documents': MERGE_CHAT_DEFAULT_MAX_DOCUMENTS,
-        'workflow_max_documents': MERGE_WORKFLOW_DEFAULT_MAX_DOCUMENTS,
-        'chat_max_rows': MERGE_CHAT_DEFAULT_MAX_ROWS,
-        'workflow_max_rows': MERGE_WORKFLOW_DEFAULT_MAX_ROWS,
-    },
-}
 # Classic chat and its document-action payloads only know Analyze and Comparison. Merge is
 # reached through V2 orchestration and workflow tasks, so it is never offered to a caller
 # that does not ask for it explicitly.
@@ -206,10 +188,6 @@ def _coerce_merge_row_limit(value, default_value):
     except (TypeError, ValueError):
         normalized_value = int(default_value)
     return max(MERGE_ROW_LIMIT_BOUNDS['min'], min(MERGE_ROW_LIMIT_BOUNDS['max'], normalized_value))
-
-
-def get_default_document_action_capabilities():
-    return copy.deepcopy(DEFAULT_DOCUMENT_ACTION_CAPABILITIES)
 
 
 def normalize_document_action_capabilities(settings_or_capabilities=None):

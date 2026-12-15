@@ -13,6 +13,38 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A new plan rule, `earlier_output_not_bound`: a step that uses the action or agent of an earlier output must read that output or a result it was made from. It checks bindings only, never the task's words. Image and file steps are told the facts but not held to the rule, because their inputs become the new output's content.
     *   (Ref: `functions_orchestration_shown_outputs.py`, `functions_orchestration_executor.py`, `functions_orchestration_services.py`, `functions_orchestration_schema.py`, `functions_orchestration_turn_ledger.py`, `test_orchestration_earlier_output_binding.py`, `test_orchestration_run24_usfs03_outputs.py`, `EARLIER_OUTPUT_NOT_BOUND_FIX.md`)
 
+### **(v1.0.229)**
+
+#### Bug Fixes
+
+*   **Empty Result Columns Are Stated**
+    *   Every table a step keeps now records, per column, how many rows hold a value (null and empty text hold none). The count is taken as the rows are written, so every producer has it. A result kept before this version keeps its exact descriptor and is read as before.
+    *   A calculation whose result has columns that no record holds a value in says so in its summary ("4 of 9 columns hold no value in any record"), in its observation, and in the coverage the answer reads. In run 24, TRE-14 turn 1 reported "Calculated and retained 152 prepared records" while four of its nine columns were empty in all 152.
+    *   When the calculation's author kept such a result by stating that a rule no source defines blocks those columns, the statement is kept in the step's observation, with the author's reason marked as the author's words. Before, it was dropped.
+    *   A later turn's planner sees, for each column of an earlier result, how many rows hold a value.
+    *   (Ref: `functions_orchestration_result_contracts.py`, `functions_orchestration_results.py`, `functions_orchestration_native_results.py`, `functions_orchestration_services.py`, `test_orchestration_run24_column_value_counts.py`, `test_orchestration_run24_empty_columns_observation.py`, `RUN24_EMPTY_RESULT_COLUMNS_FIX.md`)
+
+### **(v1.0.228)**
+
+#### Bug Fixes
+
+*   **Settings Defaults and the Legacy Action Check Move to Leaf Modules**
+    *   `functions_settings` imported `functions_document_actions` and `json_schema_validation` for one small helper each: the default document action capabilities and the check that stops retired Microsoft Graph actions from coming back through a settings save. Those two imports held 28 modules below the platform band, so their imports of settings, configuration and services counted as upward links.
+    *   The helpers, with the constants and checks they use, now live in two new modules that import nothing from the application: `functions_document_action_defaults` and `legacy_action_validation`. The old modules import them back, so every existing import keeps working and returns the same object. No value or condition changed.
+    *   The 28 modules move to the services band, and the import layering guard's allow-list goes from 173 to 154 links. This is the first step of removing the cycles through settings; the cycles themselves go in the next changes.
+    *   (Ref: `functions_settings.py`, `functions_document_action_defaults.py`, `legacy_action_validation.py`, `import_layers.json`, `IMPORT_LAYERING_SETTINGS_LEAF_MODULES_FIX.md`)
+
+### **(v1.0.224)**
+
+#### Bug Fixes
+
+*   **Questions the Page Can Answer, Asked Once per Point**
+    *   A follow-up question is shown only in a shape the chat page can fill. One table lists every admitted field shape with the page control that draws it and how many values that control collects. A list that needs more answers than its control can give, or whose bounds contradict, is refused before it is shown, and the planner is told why with counts. Run 24 showed a form that needed three written items when the page could collect two, so the form could only be declined.
+    *   On the V2 page, a list with suggestions now takes your own answers one per line. A list states how many answers it takes, for example "Give 3 answers."
+    *   Every planner question states its typed reason. A second question of a reason already answered in the same turn is refused, and the planner is shown the answer, so it plans with that answer instead of asking again. Each refusal is logged with its reason code. Two questions of one reason can no longer be asked in one turn.
+    *   Each earlier result offered to the planner says which shown answers read it, in the order they read it. "The first five" of such an answer can then be read from that result without a question.
+    *   (Ref: `elicitation_shapes.py`, `functions_orchestration_schema.py`, `functions_orchestration_source_context.py`, `functions_orchestration_services.py`, `elicitationAnswers.ts`, `ElicitationCard.tsx`, `ORCHESTRATION_ANSWERABLE_QUESTIONS_FIX.md`)
+
 ### **(v1.0.223)**
 
 #### Bug Fixes
