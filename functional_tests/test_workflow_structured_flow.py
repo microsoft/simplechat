@@ -1,7 +1,7 @@
 # test_workflow_structured_flow.py
 """
 Isolated regression coverage for the structured v3 compiler, exact results and journal.
-Version: 0.261.430
+Version: 1.0.235
 Implemented in: 0.261.116
 Results stopped re-checking their sources in: 0.261.231
 
@@ -41,6 +41,7 @@ from functions_document_analysis_checkpoints import analysis_checkpoints_for_wor
 from functions_workflow_runtime_store import WorkflowRuntimeConflict, WorkflowRuntimeLease, WorkflowRuntimeStore
 from functions_workflow_structured_execution import StructuredWorkflowExecution
 from functions_workflow_validation import validate_workflow_task_output
+from functions_workflow_repeat_state import prepare_repeat_grant
 from test_workflow_durable_execution import Clock, RuntimeContainer
 
 
@@ -327,7 +328,8 @@ def test_approval_is_bound_to_exact_attempt_and_old_gate_cannot_approve_retry(ru
     first_gate = waiting["gate"]
     assert first_gate["node_id"] == node["id"] and first_gate["attempt"] == 1
     store.decide(expected_version=waiting["version"], gate_id=first_gate["id"], choice="approve",
-                 actor_user_id="owner", request_id="approve-1")
+                 actor_user_id="owner", request_id="approve-1",
+                 prepare_repeat_grant=prepare_repeat_grant)
     execute()
     with WorkflowRuntimeLease(store, owner_id="invalidate") as lease:
         controller = StructuredWorkflowExecution(store, lease, workflow, "run")
@@ -339,7 +341,8 @@ def test_approval_is_bound_to_exact_attempt_and_old_gate_cannot_approve_retry(ru
     assert second["gate"]["attempt"] == 2 and second["gate"]["id"] != first_gate["id"]
     with pytest.raises(WorkflowRuntimeConflict):
         store.decide(expected_version=second["version"], gate_id=first_gate["id"], choice="approve",
-                     actor_user_id="owner", request_id="stale-approval")
+                     actor_user_id="owner", request_id="stale-approval",
+                     prepare_repeat_grant=prepare_repeat_grant)
 
 
 def test_production_task_sequence_reuses_dispatcher_and_exact_results(runtime):
@@ -408,7 +411,8 @@ def test_control_budget_and_deadline_include_waits_without_counting_payload_writ
             store.journal_commit(lease.token, "unit", f"checkpoint-{index}", {"state": "completed"})
         store.wait(lease.token, state="waiting_approval", gate={"id": "gate", "kind": "approval", "choices": ["approve", "reject"]})
     waiting = store.read()
-    store.decide(expected_version=waiting["version"], gate_id="gate", choice="approve", actor_user_id="owner", request_id="allow")
+    store.decide(expected_version=waiting["version"], gate_id="gate", choice="approve", actor_user_id="owner", request_id="allow",
+                 prepare_repeat_grant=prepare_repeat_grant)
     with WorkflowRuntimeLease(store, owner_id="limit-worker") as lease:
         with pytest.raises(WorkflowSuspended, match="paused"):
             store.journal_commit(lease.token, "decision", "second", {"choice": "else"}, admission=True)

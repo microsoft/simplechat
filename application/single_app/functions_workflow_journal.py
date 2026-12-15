@@ -7,8 +7,20 @@ from copy import deepcopy
 
 from azure.cosmos import exceptions as cosmos_exceptions
 
+from functions_workflow_execution_context import WorkflowSuspended
 from functions_workflow_identity import canonical_digest, workflow_execution_id
 from functions_workflow_policy_errors import safe_workflow_failure_summary, workflow_result_availability
+from functions_workflow_runtime_contract import (
+    NEXT_STATE_BY_DECISION,
+    RESUMABLE_STATES,
+    TERMINAL_STATES,
+    WorkflowRuntimeConflict,
+    _bounded_json_copy,
+    _require_id,
+    _validate_gate,
+    log_repeat_event,
+    repeat_summary,
+)
 
 
 JOURNAL_TYPE = "workflow_runtime_journal"
@@ -94,9 +106,6 @@ class WorkflowJournalMixin:
 
     @staticmethod
     def _journal_conflict(code):
-        # Runtime store imports this mixin; resolve its public error only at use.
-        from functions_workflow_runtime_store import WorkflowRuntimeConflict
-
         raise WorkflowRuntimeConflict(code)
 
     def journal_commit(self, token, kind, key, payload, *, updates=None, admission=False, immutable=False):
@@ -117,14 +126,10 @@ class WorkflowJournalMixin:
             if admission and previous is None:
                 admitted = int(control.get("admitted_count") or 0)
                 if admitted >= control["max_executions"]:
-                    from functions_workflow_execution import WorkflowSuspended
-
                     self.pause_execution_limit(token, "execution_budget_exceeded")
                     raise WorkflowSuspended("paused")
                 replacement["admitted_count"] = admitted + 1
             if self._now().isoformat() >= control["deadline_at"]:
-                from functions_workflow_execution import WorkflowSuspended
-
                 self.pause_execution_limit(token, "deadline_exceeded")
                 raise WorkflowSuspended("paused")
             sequence = previous["sequence"] if previous else int(control.get("journal_sequence") or 0) + 1
@@ -170,9 +175,6 @@ class WorkflowJournalMixin:
 
     def journal_commit_many(self, token, entries, *, updates=None, counters=None):
         """Commit a bounded transition behind one immutable acknowledgement marker."""
-        from functions_workflow_execution import WorkflowSuspended
-        from functions_workflow_runtime_store import _bounded_json_copy, _validate_gate
-
         if (
             not isinstance(entries, list) or not 1 <= len(entries) <= 12
             or not entries[0].get("immutable")
@@ -317,9 +319,12 @@ class WorkflowJournalMixin:
         return {"items": entries, "next_cursor": next_cursor,
                 "total_count": total}
 
-    def journal_decide(self, *, expected_version, gate_id, choice, actor_user_id, request_id):
-        from functions_workflow_runtime_store import NEXT_STATE_BY_DECISION, _require_id
+    def journal_decide(self, *, expected_version, gate_id, choice, actor_user_id, request_id, prepare_repeat_grant):
+        """Record one decision. ``prepare_repeat_grant`` authorizes a manual Repeat continuation.
 
+        It reads this journal through the Repeat state and node results above it, so the caller
+        passes it in (``functions_workflow_repeat_state.prepare_repeat_grant``).
+        """
         if type(expected_version) is not int:
             self._journal_conflict("stale_version")
         for name, value in (("gate_id", gate_id), ("choice", choice),
@@ -347,8 +352,6 @@ class WorkflowJournalMixin:
                 self._journal_conflict("deadline_exceeded")
             repeat_row, repeat_head = None, None
             if choice == "continue_repeat":
-                from functions_workflow_repeat_state import prepare_repeat_grant
-
                 if int(control.get("admitted_count") or 0) >= control["max_executions"]:
                     self._replace(control, self._limit_pause(control, "execution_budget_exceeded"))
                     self._journal_conflict("execution_budget_exceeded")
@@ -377,8 +380,6 @@ class WorkflowJournalMixin:
             counts = dict(control.get("journal_counts") or {})
             operations = [("replace", (control["id"], replacement), {"if_match_etag": control["_etag"]})]
             if repeat_head is not None:
-                from functions_workflow_repeat_state import repeat_summary
-
                 body = {key: value for key, value in repeat_row.items() if not key.startswith("_")}
                 body["payload"] = repeat_head
                 operations.append(("replace", (body["id"], body), {"if_match_etag": repeat_row["_etag"]}))
@@ -417,8 +418,6 @@ class WorkflowJournalMixin:
             try:
                 self.container.execute_item_batch(batch_operations=operations, partition_key=self.identity["run_id"])
                 if repeat_head is not None:
-                    from functions_workflow_repeat_state import log_repeat_event
-
                     log_repeat_event(self, decision)
                 return self._read_control()
             except (cosmos_exceptions.CosmosBatchOperationError, cosmos_exceptions.CosmosHttpResponseError) as exc:
@@ -427,16 +426,12 @@ class WorkflowJournalMixin:
                 marker = self.journal_read("request", request_key)
                 if marker and marker["payload"] == wanted:
                     if repeat_head is not None:
-                        from functions_workflow_repeat_state import log_repeat_event
-
                         log_repeat_event(self, decision)
                     return self._read_control()
                 raise
         self._journal_conflict("etag_conflict")
 
     def _repeat_cancellation_operations(self, control, replacement):
-        from functions_workflow_repeat_state import repeat_summary
-
         cursor = control.get("cursor") or {}
         path = cursor.get("iteration_path") or []
         identifiers = set()
@@ -469,8 +464,6 @@ class WorkflowJournalMixin:
         return operations
 
     def journal_request(self, action, *, actor_user_id, request_id, expected_version=None):
-        from functions_workflow_runtime_store import RESUMABLE_STATES, TERMINAL_STATES, _require_id
-
         _require_id(actor_user_id, "actor_user_id")
         _require_id(request_id, "request_id")
         key = [action, request_id]

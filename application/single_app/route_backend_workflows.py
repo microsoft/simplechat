@@ -709,6 +709,7 @@ def _workflow_document_selection_preview_response(*, group=False):
     from functions_document_actions import get_workflow_document_selection_limit
     from functions_workflow_document_selection import DocumentSelectionError, resolve_document_selection
     from functions_workflow_limits import WorkflowLoopInputError, WorkflowLoopLimitError
+    from functions_workflow_loop_inputs import iter_workflow_loop_documents
 
     user_id = get_current_user_id()
     try:
@@ -729,7 +730,9 @@ def _workflow_document_selection_preview_response(*, group=False):
         } or action.get('type') not in {'analyze', 'search', 'comparison', 'merge', 'choose'}:
             return jsonify({'error': 'Invalid task document selection.'}), 400
         limit = get_workflow_document_selection_limit(action['type'], settings=settings)
-        result = resolve_document_selection(context, action, settings, actor_user_id=user_id, limit=limit)
+        result = resolve_document_selection(
+            context, action, settings, actor_user_id=user_id, limit=limit, iter_documents=iter_workflow_loop_documents,
+        )
         return jsonify({
             'count': result['count'], 'count_exact': True, 'limit': limit, 'within_limit': True,
             'cutoff_ts': result['cutoff_ts'], 'items': [entry['document'] for entry in result['entries'][:50]],

@@ -1,7 +1,7 @@
 # test_workflow_runtime_integration.py
 """
 Functional tests for durable submission and the actual workflow runner.
-Version: 0.261.380
+Version: 1.0.235
 Implemented in: 0.261.111
 
 Queue, recreated worker, task checkpoint, approval, and projections run through
@@ -29,6 +29,7 @@ from functions_workflow_results import (
     load_workflow_task_input,
     persist_workflow_task_result,
 )
+from functions_workflow_repeat_state import prepare_repeat_grant
 import functions_workflow_runtime as runtime
 
 
@@ -282,6 +283,7 @@ def test_approval_survives_a_worker_restart_without_repeating_first_task(integra
     make_store(workflow, run_id).decide(
         expected_version=waiting["version"], gate_id=waiting["gate"]["id"],
         choice="approve", actor_user_id="owner", request_id="approval-request",
+        prepare_repeat_grant=prepare_repeat_grant,
     )
     clock.advance()
     runtime.continue_durable_workflow_run(workflow, run_id)

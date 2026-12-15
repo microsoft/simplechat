@@ -5,12 +5,14 @@ import hashlib
 import json
 import logging
 import uuid
-from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
 
+from functions_workflow_execution_context import (
+    WorkflowSuspended, current_workflow_execution, workflow_execution_scope,
+)
 from functions_workflow_result_store import load_workflow_task_result, save_workflow_task_result
-from functions_workflow_runtime_store import WorkflowRuntimeConflict
+from functions_workflow_runtime_contract import WorkflowRuntimeConflict
 from functions_workflow_policy_errors import (
     WorkflowTaskPolicyError,
     safe_workflow_failure_summary,
@@ -19,30 +21,23 @@ from functions_workflow_policy_errors import (
 from functions_m365_approvals import M365ApprovalRequired
 from m365_interaction import M365SignInRequired
 
+# The names other modules import from here, including those defined in functions_workflow_execution_context.
+__all__ = [
+    "DurableWorkflowExecution",
+    "WorkflowSuspended",
+    "assert_workflow_execution_owned",
+    "current_workflow_execution",
+    "durable_workflow_enabled",
+    "execution_fingerprint",
+    "log_workflow_unit_failure",
+    "note_workflow_effect",
+    "workflow_checkpoint_scope_guard",
+    "workflow_execution_scope",
+    "workflow_unit",
+]
 
-_execution = ContextVar("durable_workflow_execution", default=None)
+
 _operation = ContextVar("durable_workflow_operation", default=None)
-
-
-class WorkflowSuspended(BaseException):
-    """A durable wait releases the worker; ordinary task retries must not catch it."""
-
-    def __init__(self, state):
-        self.state = state
-        super().__init__(state)
-
-
-def current_workflow_execution():
-    return _execution.get()
-
-
-@contextmanager
-def workflow_execution_scope(execution):
-    token = _execution.set(execution)
-    try:
-        yield execution
-    finally:
-        _execution.reset(token)
 
 
 def execution_fingerprint(value):

@@ -1,7 +1,7 @@
 # test_workflow_structured_publication.py
 """
 Native Analyze and publication service integration for structured workflows.
-Version: 0.261.497
+Version: 1.0.235
 Implemented in: 0.261.116
 Publication completion implemented in: 0.261.118
 Saved results stopped re-checking their sources in: 0.261.231
@@ -32,6 +32,7 @@ from functions_workflow_result_store import WorkflowResultStore
 from test_workflow_result_store import FakeBlobService
 from functions_artifact_publication_readiness import begin_publication_processing, finish_publication_processing
 from functions_workflow_readiness import workflow_outputs_ready
+from functions_workflow_repeat_state import prepare_repeat_grant
 
 
 @pytest.fixture
@@ -268,6 +269,7 @@ def test_unmet_policy_pauses_instead_of_continue_on_error(publication_flow):
         fixture.store.decide(
             expected_version=control["version"], gate_id=control["gate"]["id"], choice="resume",
             actor_user_id="owner", request_id=f"resume-publication-{index}",
+            prepare_repeat_grant=prepare_repeat_grant,
         )
         with pytest.raises(WorkflowSuspended):
             fixture.execute()

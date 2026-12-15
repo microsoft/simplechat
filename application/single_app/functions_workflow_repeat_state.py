@@ -13,39 +13,37 @@ from functions_workflow_bindings import WorkflowInputError
 from functions_workflow_identity import canonical_digest, workflow_execution_id, workflow_node_identity
 from functions_workflow_limits import WORKFLOW_MAX_EXECUTION_ADMISSIONS, WORKFLOW_REPEAT_ITERATIONS_MAX
 from functions_workflow_result_store import load_workflow_node_result, _quota_bytes
-from functions_workflow_runtime_store import WorkflowRuntimeConflict, workflow_runtime_store
+from functions_workflow_runtime_contract import (
+    REPEAT_SUMMARY_FIELDS,
+    WorkflowRuntimeConflict,
+    log_repeat_event,
+    repeat_summary,
+    validate_repeat_gate_summary,
+)
+from functions_workflow_runtime_store import workflow_runtime_store
+
+# The names other modules import from here, including those defined in functions_workflow_runtime_contract.
+__all__ = [
+    "REPEAT_STATE_VERSION",
+    "REPEAT_SUMMARY_FIELDS",
+    "WorkflowRuntimeConflict",
+    "current_repeat_state",
+    "load_repeat_admission",
+    "load_repeat_head",
+    "load_repeat_state",
+    "log_repeat_event",
+    "prepare_repeat_grant",
+    "prepare_repeat_state",
+    "repeat_identity",
+    "repeat_iteration_receipt",
+    "repeat_node",
+    "repeat_summary",
+    "validate_repeat_gate_summary",
+    "validate_repeat_source_receipt",
+]
 
 
 REPEAT_STATE_VERSION = "workflow-repeat-state-v1"
-REPEAT_SUMMARY_FIELDS = frozenset({
-    "execution_id", "node_id", "completed_iteration", "next_iteration", "batch_number", "batch_size",
-    "batch_usage", "completed_count", "exhaustion_count", "continuation_count", "state", "partial",
-})
-
-
-def repeat_summary(head):
-    return {
-        **{name: deepcopy(head[name]) for name in REPEAT_SUMMARY_FIELDS if name in head},
-        "completed_iteration": head["completed_count"] - 1,
-    }
-
-
-def validate_repeat_gate_summary(value):
-    if (
-        not isinstance(value, dict) or set(value) != REPEAT_SUMMARY_FIELDS
-        or any(not isinstance(value.get(name), str) or not value[name] for name in ("execution_id", "node_id"))
-        or any(type(value.get(name)) is not int or value[name] < 0 for name in (
-            "completed_iteration", "next_iteration", "batch_number", "batch_size", "batch_usage",
-            "completed_count", "exhaustion_count", "continuation_count",
-        ))
-        or not 1 <= value["batch_size"] <= WORKFLOW_REPEAT_ITERATIONS_MAX
-        or value["batch_usage"] != value["batch_size"]
-        or value["next_iteration"] != value["completed_count"]
-        or value["completed_iteration"] + 1 != value["next_iteration"]
-        or value["state"] != "waiting_manual_continue" or type(value["partial"]) is not bool
-    ):
-        raise WorkflowRuntimeConflict("invalid_repeat_gate")
-    return value
 
 
 def _selectors(identity):
@@ -497,19 +495,3 @@ def prepare_repeat_grant(store, control, gate, *, actor_user_id):
     }
 
 
-def log_repeat_event(store, decision):
-    # Logging initialization depends on application configuration; use the existing
-    # logger only after an authoritative journal decision has committed.
-    from functions_appinsights import log_event
-
-    event = "workflow_repeat_manually_continued" if decision.get("choice") == "continue_repeat" else "workflow_repeat_batch_exhausted"
-    log_event(
-        f"[WORKFLOW_SCHEDULER] {event}",
-        extra={
-            "event_name": event, "event_id": decision["event_id"],
-            **{name: value for name, value in store.identity.items() if name in {"workflow_id", "run_id", "scope_type", "scope_id"}},
-            **{name: decision[name] for name in ("execution_id", "node_id", "gate_id", "request_id", "actor_user_id", "decided_at") if name in decision},
-            **{name: value for name, value in (decision.get("repeat") or {}).items()
-               if name in {"batch_number", "batch_size", "completed_count", "exhaustion_count", "continuation_count"}},
-        },
-    )

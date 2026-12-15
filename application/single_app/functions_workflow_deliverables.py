@@ -29,17 +29,14 @@ from werkzeug.utils import secure_filename
 
 from functions_generated_export_contracts import GeneratedFileExportError, GeneratedFileExportRequest
 from functions_generated_export_registry import (
-    ASSEMBLED_DOCUMENT_PROFILE,
-    DOCUMENT_TRANSFORM_PROFILE,
     GENERATED_FILE_EXPORT_REGISTRY,
+    WORKFLOW_FILE_DOCUMENT_PROFILES,
     resolve_generated_file_export_format,
 )
-from functions_workflow_definitions import WorkflowDefinitionError
+from functions_workflow_definition_contract import WorkflowDefinitionError
 
 
 WORKFLOW_FILE_OUTPUT_FIELDS = frozenset({'deliverable', 'output_format', 'profile', 'title', 'sheet_name', 'columns'})
-# Profiles that read workspace documents rather than the run's own results.
-WORKFLOW_FILE_DOCUMENT_PROFILES = (ASSEMBLED_DOCUMENT_PROFILE, DOCUMENT_TRANSFORM_PROFILE)
 # The node output kind a file task binds, and the registry source kinds it may be read as.
 WORKFLOW_FILE_INPUT_KINDS = {
     'records': ('records',),

@@ -16,6 +16,21 @@ MERGE_CHAT_DEFAULT_MAX_DOCUMENTS = 10
 MERGE_WORKFLOW_DEFAULT_MAX_DOCUMENTS = 100
 MERGE_CHAT_DEFAULT_MAX_ROWS = 250_000
 MERGE_WORKFLOW_DEFAULT_MAX_ROWS = 1_000_000
+# A workflow Merge task combines many files into one output file. The kind decides which
+# files it reads and what it produces; a kind missing from
+# functions_document_actions.MERGE_KINDS_AVAILABLE is refused.
+MERGE_KIND_TABULAR = 'tabular'
+MERGE_KIND_WORKBOOK = 'workbook'
+MERGE_KIND_PDF = 'pdf'
+MERGE_KIND_DOCX = 'docx'
+MERGE_KIND_PPTX = 'pptx'
+MERGE_KIND_EXTENSIONS = {
+    MERGE_KIND_TABULAR: ('.csv', '.xlsx', '.xlsm', '.xls'),
+    MERGE_KIND_WORKBOOK: ('.csv', '.xlsx', '.xlsm', '.xls'),
+    MERGE_KIND_PDF: ('.pdf',),
+    MERGE_KIND_DOCX: ('.docx',),
+    MERGE_KIND_PPTX: ('.pptx',),
+}
 DEFAULT_DOCUMENT_ACTION_CAPABILITIES = {
     DOCUMENT_ACTION_TYPE_ANALYZE: {
         'enabled': True,
