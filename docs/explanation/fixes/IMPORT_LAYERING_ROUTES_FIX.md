@@ -83,7 +83,7 @@ called, so importing it still loads neither `config` nor a route.
 
 ### Behaviour
 
-Unchanged. The same functions run with the same arguments, checks, errors and log events. Four moved
+Unchanged. The same functions run with the same arguments, checks, errors and log events. Two moved
 functions read the tabular parity names with `globals().get(...)`, which finds only names of the module
 the function is in. They now refer to those names directly, so a missing one is an error and not a
 silently skipped event.
