@@ -530,6 +530,7 @@ Refresh Token Lifespan: 604800 (7 days)
 | **Rotation** | Manual password change | Automatic with refresh tokens |
 | **Audit Trail** | Username-based | Token-based (better tracking) |
 | **Revocation** | Change password (affects all) | Revoke individual tokens |
+| **Account access** | Needs the `snc_basic_auth_api_access` role on newer releases ([how to add it]({{ '/guides/servicenow/integration/' | relative_url }}#step-3-allow-username-and-password-on-the-api)) | Doesn't use that role for API calls |
 | **Best For** | Development/Testing | Production environments |
 
 ---

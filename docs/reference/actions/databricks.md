@@ -26,6 +26,8 @@ Use Databricks when governed analytics data lives in Databricks and users should
 - Personal access token, bearer token, service principal, managed identity, or compatible reusable identity.
 - Agents/actions enabled with [`enable_semantic_kernel`]({{ '/admin/agents-actions/' | relative_url }}).
 
+For numbered steps with screenshots, from adding SimpleChat's managed identity to asking the first question, see [Connect Databricks]({{ '/guides/connect-databricks/' | relative_url }}).
+
 ## Configure the action
 
 1. Choose **Databricks**.
@@ -60,6 +62,7 @@ Connection testing appears in **Authentication**, after the selected Databricks 
 
 ## Related
 
+- [Connect Databricks, step by step]({{ '/guides/connect-databricks/' | relative_url }})
 - [SQL Query](../sql-query/)
 - [Snowflake](../snowflake/)
 - [Actions reference index]({{ '/reference/actions/' | relative_url }})

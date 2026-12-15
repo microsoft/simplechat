@@ -142,7 +142,21 @@ Admin Password: [provided by ServiceNow]
    - **Password needs reset: ☐ UNCHECK THIS** (important for API access)
    - Save for later use
 
-### Step 3: Test REST API Access
+### Step 3: Allow Username and Password on the API
+
+Skip this step if the action will use OAuth. **OAuth is recommended for production**: follow [ServiceNow OAuth setup]({{ '/guides/servicenow/oauth-setup/' | relative_url }}). Username and password suits development and testing.
+
+On newer releases, ServiceNow accepts a username and password on its API only from accounts that are allowed to use them. As an administrator, open the integration user's record and:
+
+1. On the **Roles** tab, add the `snc_basic_auth_api_access` role.
+2. Make sure **Password needs reset** is cleared.
+3. Save the record.
+
+Give the role only to the accounts SimpleChat signs in with, not to a whole group. ServiceNow describes the setting and the role in [Basic authentication restriction](https://www.servicenow.com/docs/r/platform-security/authentication/basic-auth-restriction.html).
+
+The account decides what people see. "My tickets" lists the tickets of the account the action signs in with, so where people ask about their own work, each person should use their own account and a personal action. Someone who only reports and follows their own incidents doesn't need the `itil` role. Working on other people's incidents does.
+
+### Step 4: Test REST API Access
 
 1. Navigate to: **System Web Services** → **REST** → **REST API Explorer**
 2. URL: `https://devXXXXX.service-now.com/$restapi.do`
@@ -301,6 +315,12 @@ Option B - OAuth Bearer Token (Recommended for Production):
 Scope: Global or Group
 ```
 
+**To use a saved sign-in instead of typing it into the action:**
+
+1. Go to **My Workspace > Identities** and select **New identity**.
+2. Check **Actions**, set **Authentication method** to **Username and password**, enter the ServiceNow account, and select **Create identity**.
+3. In the action, choose that identity under **Reusable identity**.
+
 **Repeat Step 1 for Knowledge Base Action:**
 
 #### Action 2: Knowledge Base Search (Optional)
@@ -370,6 +390,10 @@ Prompt: "Show me open critical incidents created in the last 7 days"
 ```
 
 Expected: Agent queries incidents with appropriate filters and displays results in table format.
+
+You can also ask about the account's own tickets: "In ServiceNow, what tickets do I have open?"
+
+{% include media.html src="guides/servicenow-integration-open-tickets.png" alt="A chat answer listing two open ServiceNow incidents with their status, priority and last update." title="Open tickets in chat" width="1352" height="228" %}
 
 ### Test 2: Create Incident
 ```
@@ -545,6 +569,7 @@ The fix is included in Simple Chat v0.235.026+. The OpenAPI plugin factory now a
 - Verify username (simplechat6_servicenow_support_service) and password are correct
 - Check integration user is active
 - Confirm user has `rest_api_explorer` role
+- For a 401 with a username and password, check the password, then that the user has the `snc_basic_auth_api_access` role and **Password needs reset** is cleared
 - Test credentials in REST API Explorer first
 - Ensure Base URL is correct: `https://devXXXXX.service-now.com/api/now`
 

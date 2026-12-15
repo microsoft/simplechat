@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.244)**
+
+#### New Features
+
+*   **Step-by-Step Guides for Connecting Snowflake and Databricks**
+    *   Connect Snowflake covers the key pair, a read-only Snowflake user, the SimpleChat identity, the action and a first question, with screenshots.
+    *   Connect Databricks covers the workspace, the service principal for SimpleChat's managed identity, the SQL warehouse and its permission, the action and a first question. It links to Microsoft's steps for each part.
+    *   The ServiceNow integration guide adds how to prepare an account that signs in to the API with a username and password, and recommends OAuth for production.
+    *   The Tableau, SQL Database, Blob Storage and Cosmos Query pages add how to find the connection details or give SimpleChat's managed identity access.
+    *   (Ref: `docs/guides/connect-snowflake.md`, `docs/guides/connect-databricks.md`, `docs/guides/servicenow/integration.md`, `docs/reference/actions/`)
+
 ### **(v1.0.236)**
 
 #### Bug Fixes

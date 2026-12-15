@@ -26,6 +26,8 @@ Use an action when a model needs to do more than write an answer, such as query 
 - Workspace actions require `per_user_semantic_kernel` when actions are personal or group scoped.
 - Have the OpenAPI file, endpoint, credential, reusable identity, or MCP server details required by the action type.
 
+For a full walkthrough of one service, see [Connect Snowflake]({{ '/guides/connect-snowflake/' | relative_url }}), [Connect Databricks]({{ '/guides/connect-databricks/' | relative_url }}) or [ServiceNow integration]({{ '/guides/servicenow/integration/' | relative_url }}).
+
 ## Personal actions in V2
 
 In V2, **My Workspace > Actions > New action** opens the native type chooser and

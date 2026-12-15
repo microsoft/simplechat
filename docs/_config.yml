@@ -154,6 +154,12 @@ navigation:
         - title: All how-to guides
           url: /guides/
           icon: bi bi-journal-code
+        - title: Connect Snowflake
+          url: /guides/connect-snowflake/
+          icon: bi bi-snow
+        - title: Connect Databricks
+          url: /guides/connect-databricks/
+          icon: bi bi-database
         - title: ServiceNow guides
           url: /guides/servicenow/
           match: /guides/servicenow/
