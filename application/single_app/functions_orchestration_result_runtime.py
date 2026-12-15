@@ -28,11 +28,12 @@ from functions_orchestration_result_contracts import (
     InputBinding, PartialInputNotAcceptedError, NARRATIVE_READY_CHECK, ResultContractError, ResultNotReadyError,
     ResultRef, TaskResult, canonical_bytes, canonical_digest, narrative_result_ready, output_name,
 )
+from functions_orchestration_failures import answer_preparation_observation
 from functions_orchestration_progress import partial_input_accepted
 from functions_orchestration_results import (
     MAX_LINEAGE_RESULTS, MAX_VALUE_BYTES, NamedOutput, OrchestrationResults, ResultUnavailableError, _reference,
 )
-from functions_orchestration_schema import step_input_specs
+from functions_orchestration_schema import reach_follows, step_input_specs
 
 
 def raise_source_service_failure(error):
@@ -159,12 +160,79 @@ def _lineage_ids(reader):
     }
 
 
-def validate_tabular_requirement_readers(step, readers, service):
+def _reached_document_ids(readers, service, plan_producers, required_ids):
+    """The documents that reach a step through its inputs, by the saved results' lineage.
+
+    The run-time reading of ``step_input_sources`` (from 1.0.239). A result's own sources are
+    only what its step read itself: an agent or action result names none and holds what it was
+    given as ``upstream``. Until 1.0.239 only a direct input's own sources were counted, so a
+    table read by an agent's input did not reach the answer, though the plan rule had required
+    the answer to declare it (run 25, OAGT-04: four attempts, no answer).
+
+    A composed answer read by a step of this plan is not followed (``reach_follows``). Inside an
+    earlier turn's result every parent is, as plan time counts every document such a result was
+    made from. ``plan_producers`` are the producers of this plan's results, kept ones included.
+    Lineage is read only while a required document has not been reached.
+    """
+    reached, pending = set(), []
+    for reader in readers.values():
+        reached |= _lineage_ids(reader) - {None, ''}
+        # (reader, whether a step of this plan reads it)
+        pending.append((reader, True))
+    visited = set()
+    while pending and not required_ids <= reached:
+        reader, read_by_this_plan = pending.pop(0)
+        producer = reader.reference.producer
+        if read_by_this_plan and not reach_follows(producer.capability_id):
+            continue
+        for parent in reader.upstream_references():
+            key = parent.producer, parent.manifest_sha256, producer in plan_producers
+            if key in visited:
+                continue
+            if len(visited) >= MAX_LINEAGE_RESULTS:
+                raise ResultContractError('result_lineage_limit')
+            visited.add(key)
+            opened = service.open_result(parent, allow_partial=True)
+            reached |= _lineage_ids(opened) - {None, ''}
+            pending.append((opened, producer in plan_producers))
+    return reached
+
+
+def answer_preparation_refusal(step, readers, error):
+    """The observation of an answer step refused for what its inputs are (from 1.0.239).
+
+    What each input reads is the server's own: from the step's binding and, for an input that
+    was opened, its saved result. No content and no identity of a run or a person.
+    """
+    readers = readers if isinstance(readers, dict) else {}
+    inputs_read = []
+    for name, declared in ((step or {}).get('inputs') or {}).items():
+        binding = declared.get('binding') if isinstance(declared, dict) else None
+        binding = binding if isinstance(binding, dict) else {}
+        read = {'reads': 'earlier_result' if binding.get('existing_result') else 'plan_step'}
+        reader = readers.get(name)
+        if reader is not None:
+            read.update(
+                capability_id=reader.reference.producer.capability_id,
+                output_name=reader.reference.output_name,
+                completeness=reader.completeness.status,
+            )
+        elif binding.get('output_name'):
+            read.update(output_name=binding['output_name'], completeness='not_opened')
+        inputs_read.append((name, read))
+    requirement = ((step or {}).get('arguments') or {}).get('tabular_requirement')
+    facts = {
+        'required_document_ids': (requirement or {}).get('document_ids'), 'rule': error.rule,
+        **(error.diagnostics if isinstance(error.diagnostics, dict) else {}),
+    }
+    return answer_preparation_observation(error.code, facts=facts, inputs_read=inputs_read)
+
+
+def validate_tabular_requirement_readers(step, readers, service, *, plan_producers=frozenset()):
     requirement = (step.get('arguments') or {}).get('tabular_requirement')
     if requirement is None:
         return
     required_ids = set(requirement['document_ids'])
-    covered_ids = set()
     complete_record_ids = set()
     calculation_records = []
     calculation_outputs = {}
@@ -175,7 +243,6 @@ def validate_tabular_requirement_readers(step, readers, service):
             source.get('document_id') for source in reader.lineage_sources()
             if isinstance(source, dict) and source.get('document_id')
         }
-        covered_ids.update(source_ids)
         producer = reader.reference.producer
         if (
             reader.result_kind == 'records-v1'
@@ -194,8 +261,12 @@ def validate_tabular_requirement_readers(step, readers, service):
                 and reader.completeness.status == 'complete'
             ):
                 preparation_readers.append((reader, source_ids))
+    covered_ids = _reached_document_ids(readers, service, plan_producers, required_ids)
     if not required_ids <= covered_ids:
-        raise ResultContractError('result_tabular_sources_incomplete')
+        raise ResultContractError('result_tabular_sources_incomplete', diagnostics={
+            'covered_document_ids': sorted(covered_ids),
+            'document_ids_not_reached': sorted(required_ids - covered_ids),
+        })
     if requirement['mode'] == 'overview':
         return
     if requirement['mode'] == 'calculation_answer':
@@ -204,10 +275,10 @@ def validate_tabular_requirement_readers(step, readers, service):
             or len(preparation_readers) != 1
             or not required_ids <= preparation_readers[0][1]
         ):
-            raise ResultContractError('result_tabular_preparation_incomplete')
+            raise ResultContractError('result_tabular_preparation_incomplete', rule='preparation_not_single')
         preparation_reader, preparation_sources = preparation_readers[0]
         if preparation_sources != required_ids:
-            raise ResultContractError('result_tabular_preparation_incomplete')
+            raise ResultContractError('result_tabular_preparation_incomplete', rule='preparation_sources_differ')
         preparation = read_complete_input(preparation_reader)
         if (
             type(preparation) is not dict
@@ -226,11 +297,11 @@ def validate_tabular_requirement_readers(step, readers, service):
                 for item in preparation['datasets']
             )
         ):
-            raise ResultContractError('result_tabular_preparation_incomplete')
+            raise ResultContractError('result_tabular_preparation_incomplete', rule='preparation_context_invalid')
         authoritative_sources = []
         for source in preparation.get('source_snapshots') or []:
             if not isinstance(source, dict):
-                raise ResultContractError('result_tabular_preparation_incomplete')
+                raise ResultContractError('result_tabular_preparation_incomplete', rule='preparation_snapshots_invalid')
             authoritative_sources.append({
                 key: value for key, value in source.items() if key != 'content_sha256'
             })
@@ -242,14 +313,14 @@ def validate_tabular_requirement_readers(step, readers, service):
                 source.get('document_id') for source in authoritative_sources
             } != required_ids
         ):
-            raise ResultContractError('result_tabular_preparation_incomplete')
+            raise ResultContractError('result_tabular_preparation_incomplete', rule='preparation_snapshots_differ')
         expected_profile = hashlib.sha256(canonical_bytes({
             'datasets': preparation['datasets'],
             'source_snapshots': preparation.get('source_snapshots'),
             'analytical_request_sha256': preparation['analytical_request_sha256'],
         })).hexdigest()
         if preparation.get('profile_sha256') != expected_profile:
-            raise ResultContractError('result_tabular_preparation_incomplete')
+            raise ResultContractError('result_tabular_preparation_incomplete', rule='preparation_profile_differs')
         calculation_readers = [
             reader for reader in readers.values()
             if reader.reference.producer.capability_id == 'tabular_analyze'
@@ -306,7 +377,10 @@ def validate_tabular_requirement_readers(step, readers, service):
                 raise _calculation_incomplete('calculation_manifest_incomplete', by_name[name])
         return
     if not required_ids <= complete_record_ids:
-        raise ResultContractError('result_tabular_records_incomplete')
+        raise ResultContractError('result_tabular_records_incomplete', diagnostics={
+            'document_ids_with_complete_records': sorted(complete_record_ids),
+            'document_ids_without_complete_records': sorted(required_ids - complete_record_ids),
+        })
     if requirement['mode'] == 'complete_records':
         return
     qualifying = [

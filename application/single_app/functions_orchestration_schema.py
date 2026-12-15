@@ -3192,6 +3192,17 @@ def _source_documents(binding, producer, *, result_documents, selected_document_
     return _string_list((result_documents or {}).get(binding.get('existing_result')))
 
 
+def reach_follows(capability_id):
+    """Whether what a result was made from reaches the step that reads it (from 1.0.239).
+
+    False for a composed answer: it is its text, not the sources behind it. The one stop rule
+    of "which documents reach a step". Plan time asks it of a plan's bindings
+    (``step_input_sources``) and run time of the saved results' lineage
+    (``validate_tabular_requirement_readers``).
+    """
+    return capability_id != CAPABILITY_COMPOSE
+
+
 def step_input_sources(
     step, steps_by_id, *, result_producers=None, result_documents=None, selected_document_ids=None,
 ):
@@ -3252,7 +3263,7 @@ def step_input_sources(
             sources.append(record)
             if producer is not None and producer['step_id'] not in visited:
                 visited.add(producer['step_id'])
-                if producer.get('capability_id') != CAPABILITY_COMPOSE:
+                if reach_follows(producer.get('capability_id')):
                     pending.append((producer, False))
     return sources
 

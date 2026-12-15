@@ -51,6 +51,15 @@ it on the failed step (``failed_the_same_way``) beside the step's observation. I
 (ARMY-10 t2) one table read stopped on the same engine error four times: the revisions asked for
 it again, unchanged, under the names ``_v3`` and ``_v3_v4``.
 
+An answer step refused for what its inputs are (observation ``answer_preparation_refused``) is
+compared by that condition and not by its request (``step_condition``; from 1.0.239): what its
+inputs were checked against and what each reads, without its instruction and without the names
+it gives its inputs. When the failure states that the same inputs fail the same way
+(``repeats_on_retry``), a step that would meet the same condition is refused after one failure
+(``same_condition_as``); other failures are still counted twice. In run 25 (OAGT-04) one answer
+step was refused for the same condition four times: each revision reworded its instruction, and
+two renamed its inputs, so no request was equal to another.
+
 A plan that breaks one of these is refused with what broke it, by name. The planner is told
 through the same bounded correction as for a first plan.
 
@@ -79,7 +88,9 @@ from functions_gap_loop import CANNOT_BE_FILLED_REASONS, step_definition
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE, ROLE_GATHER, approval_floor_capability_ids, external_effect_capability_ids,
 )
-from functions_orchestration_failures import REQUEST_NAMES_NOT_FOUND, counted_failure_signature
+from functions_orchestration_failures import (
+    ANSWER_PREPARATION_ARGUMENTS, ANSWER_PREPARATION_REFUSED, REQUEST_NAMES_NOT_FOUND, counted_failure_signature,
+)
 from functions_orchestration_schema import (
     ANSWER_STATES_GAP_CODE, PLAN_DELIVERY_NOW, PlanValidationError, plan_document_ids, preparation_columns_not_found,
     safe_failure, validate_generated_plan_tabular_admission,
@@ -144,6 +155,41 @@ def step_request(step, steps_by_id, _depth=0):
             resolved[name] = value
         step = {**step, 'inputs': resolved}
     return step_definition(step)
+
+
+def step_condition(step, steps_by_id):
+    """What an answer step's inputs are checked against before it writes (from 1.0.239).
+
+    The arguments that check reads (``ANSWER_PREPARATION_ARGUMENTS``) and what each input reads:
+    what the bound step asks (``step_request``) or the earlier result, the output, and whether a
+    partial or missing one is accepted. Not the instruction, and not what the step calls itself
+    or its inputs: none of them changes whether the inputs meet the condition.
+    """
+    step = step if isinstance(step, dict) else {}
+    arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+    reads = []
+    for value in (step.get('inputs') or {}).values() if isinstance(step.get('inputs'), dict) else ():
+        value = value if isinstance(value, dict) else {}
+        binding = value.get('binding') if isinstance(value.get('binding'), dict) else {}
+        bound = steps_by_id.get(binding.get('step_id'))
+        reads.append(json.dumps({
+            'reads': step_request(bound, steps_by_id) if isinstance(bound, dict) and bound is not step else None,
+            'existing_result': binding.get('existing_result'), 'output_name': binding.get('output_name'),
+            'allow_partial': value.get('allow_partial') is True, 'optional': value.get('optional') is True,
+        }, sort_keys=True, ensure_ascii=False, default=str))
+    return json.dumps({
+        'capability_id': step.get('capability_id'),
+        'arguments': {name: arguments.get(name) for name in ANSWER_PREPARATION_ARGUMENTS},
+        'reads': sorted(reads),
+    }, sort_keys=True, ensure_ascii=False, default=str)
+
+
+def _refused_condition(row, step, steps_by_id):
+    """The condition a failed step was refused for, or None when it was not refused for one."""
+    observation = row.get('observation') if isinstance(row.get('observation'), dict) else {}
+    if not step or observation.get('code') != ANSWER_PREPARATION_REFUSED:
+        return None
+    return step_condition(step, steps_by_id)
 
 
 def _returned(row, output_names):
@@ -500,6 +546,11 @@ class PlanRevision:
                 found.setdefault(signature, []).append({
                     'attempt': order, 'step_id': row.get('step_id'),
                     'request': step_request(step, by_id) if step else None,
+                    # What it was refused for, and whether it said the same inputs fail the
+                    # same way (from 1.0.239).
+                    'condition': _refused_condition(row, step, by_id),
+                    'repeats': (row.get('failure') or {}).get('repeats_on_retry') is True,
+                    'observation': row.get('observation'),
                 })
         return found
 
@@ -625,29 +676,42 @@ class PlanRevision:
         return headers
 
     def repeated_requests(self, plan):
-        """The steps of ``plan`` to run that ask for a request whose failure repeated (1.0.221)."""
-        repeating = self._repeating()
-        if not repeating:
-            return []
-        failed = {}
-        for (capability_id, code, _cause, execution_code, _subject), failures in repeating.items():
+        """The steps of ``plan`` to run that ask again for what was refused (1.0.221, 1.0.239).
+
+        A step whose request failed twice the same way, or whose inputs would meet the condition
+        an answer step was refused for: after one failure when that failure states the same
+        inputs fail the same way, and after two otherwise.
+        """
+        failed, refused = {}, {}
+        for (capability_id, code, _cause, execution_code, _subject), failures in self._failures_of_the_turn().items():
+            repeated = len(failures) >= REPEATED_FAILURE_TIMES
+            facts = {
+                'capability_id': capability_id, 'code': code,
+                **({'execution_code': execution_code} if execution_code else {}), 'times': len(failures),
+            }
             for item in failures:
-                if item['request'] is not None:
-                    failed.setdefault(item['request'], {
-                        'capability_id': capability_id, 'code': code,
-                        **({'execution_code': execution_code} if execution_code else {}),
-                        'times': len(failures), 'failed_as': [],
-                    })['failed_as'].append(item['step_id'])
+                if item['condition'] is not None:
+                    if repeated or item['repeats']:
+                        shown = _finding_shown(item['observation'])
+                        refused.setdefault(item['condition'], {
+                            **facts, **({'observation': shown} if shown else {}), 'failed_as': [],
+                        })['failed_as'].append(item['step_id'])
+                elif repeated and item['request'] is not None:
+                    failed.setdefault(item['request'], {**facts, 'failed_as': []})['failed_as'].append(item['step_id'])
+        if not failed and not refused:
+            return []
         by_id = {step.get('step_id'): step for step in _steps(plan)}
         again = []
         for step in _steps(plan):
             if step.get('step_id') in self.kept or not step.get('enabled', True):
                 continue
-            match = failed.get(step_request(step, by_id))
+            match, same = failed.get(step_request(step, by_id)), 'same_request_as'
+            if not match and refused:
+                match, same = refused.get(step_condition(step, by_id)), 'same_condition_as'
             if match:
                 again.append({
                     'step_id': step.get('step_id'),
-                    'same_request_as': list(dict.fromkeys(match['failed_as'])),
+                    same: list(dict.fromkeys(match['failed_as'])),
                     **{key: value for key, value in match.items() if key != 'failed_as'},
                 })
         return again
@@ -910,6 +974,15 @@ class PlanRevision:
         # A step that asks for what failed twice the same way in this turn (from 1.0.221). In run
         # 24 (ARMY-10 t2) the same table read was run four times under three names.
         again = self.repeated_requests(final)
+        if any('same_condition_as' in item for item in again):
+            raise _refused(
+                FAILED_REQUEST_REPEATED,
+                'An answer step would be refused for the same condition as a step of this turn: the '
+                'same requirement over inputs that read the same results. Its instruction and the '
+                'names of its inputs are not part of the condition. Change the requirement or what '
+                'the inputs read, or state the deliverables it serves as not delivered.',
+                steps_that_repeat_a_failed_request=again,
+            )
         if again:
             raise _refused(
                 FAILED_REQUEST_REPEATED,

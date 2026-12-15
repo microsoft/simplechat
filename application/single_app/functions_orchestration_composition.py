@@ -64,7 +64,7 @@ from functions_orchestration_deliverables import (
     charts_without_values, compose_deliverable_guidance, missing_compose_visuals, place_deck_images,
     place_image_tokens, proposed_workflow_reports, strip_charts_without_values,
 )
-from functions_orchestration_failures import RECORDS_ENUMERATION_DIFFERS
+from functions_orchestration_failures import RECORDS_ENUMERATION_DIFFERS, observation_subject
 from functions_orchestration_memory import OrchestrationMemoryError
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE, CAPABILITY_GENERATE_IMAGE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN, COMPOSE_WORKFLOWS_ARGUMENT,
@@ -74,12 +74,12 @@ from functions_orchestration_registry import (
 from functions_generated_export_registry import PREPARED_SLIDE_DECK_VERSION
 from functions_orchestration_result_contracts import (
     AVAILABLE_INFORMATION_POLICY, NARRATIVE_READY_CHECK,
-    IMAGE_ASSET_KIND, Completeness, Coverage, RecordColumn, ResultContractError, canonical_bytes,
+    IMAGE_ASSET_KIND, Completeness, Coverage, RecordColumn, ResultContractError, TaskResult, canonical_bytes,
     narrative_result_ready, uses_available_information, validate_record,
 )
 from functions_orchestration_result_runtime import (
-    CALCULATION_INPUTS_LEFT_OUT, CALCULATION_INPUTS_NOT_SINGLE, calculation_inputs_left_out,
-    raise_source_service_failure, read_complete_input,
+    CALCULATION_INPUTS_LEFT_OUT, CALCULATION_INPUTS_NOT_SINGLE, answer_preparation_refusal,
+    calculation_inputs_left_out, raise_source_service_failure, read_complete_input,
     read_result_document_citations, read_result_source_coverage, require_result_service,
     resolve_step_inputs, validate_tabular_requirement_readers,
 )
@@ -587,6 +587,18 @@ def _contract_error_fields(error):
     if type(diagnostics.get('outputs_not_produced')) is str:
         fields['outputs_not_produced'] = diagnostics['outputs_not_produced']
     return fields
+
+
+def _preparation_refusal_fields(observation):
+    """How many documents a refused answer step needed and how many reached it: counts only."""
+    if not isinstance(observation, dict):
+        return {}
+    return {
+        field: len(observation[name]) for field, name in (
+            ('required_document_count', 'required_document_ids'),
+            ('covered_document_count', 'covered_document_ids'),
+        ) if isinstance(observation.get(name), list)
+    }
 
 
 def _gathering_fields(gathering):
@@ -1534,6 +1546,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
     completeness_report = None
     # Inputs an answer on a turn's last attempt did not use, by name (from 1.0.86).
     inputs_left_out = ()
+    # True while the inputs are resolved and checked: a contract refusal then is about what the
+    # inputs are, and is the step's observation (from 1.0.239).
+    preparing = True
     # What writing the answer took, for the run's log (section 6.5; from 1.0.8).
     gathering = {'writes': 0, 'rounds': 0, 'calls': 0, 'asked_again': 0, 'divided': 0, 'statement_count': 0}
     try:
@@ -1546,8 +1561,12 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         answer_by_claims = early_policy['enabled'] and early_policy.get('semantic_enabled', True)
         with service.read_operation():
             readers = resolve_step_inputs(step, context)
+            # The results of this plan's steps, those an earlier attempt made included.
+            plan_producers = frozenset(
+                task.producer for task in context.task_results.values() if type(task) is TaskResult
+            )
             try:
-                validate_tabular_requirement_readers(step, readers, service)
+                validate_tabular_requirement_readers(step, readers, service, plan_producers=plan_producers)
             except ResultContractError as refused:
                 # On the turn's last attempt (attempt_is_final), an answer given an earlier turn's
                 # calculation beside its plan's own answers from its own and says the earlier
@@ -1559,7 +1578,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 if not left_out:
                     raise
                 readers = {name: reader for name, reader in readers.items() if name not in left_out}
-                validate_tabular_requirement_readers(step, readers, service)
+                validate_tabular_requirement_readers(step, readers, service, plan_producers=plan_producers)
                 inputs_left_out = left_out
                 log_event(
                     '[ORCHESTRATION_EXECUTOR] An answer left out an earlier calculation of its sources.',
@@ -1599,6 +1618,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     if source_cov is not None:
                         entry['source_coverage'] = source_cov
                 inputs[name] = entry
+        preparing = False
         if is_debug_enabled():
             log_event('[ORCHESTRATION_EXECUTOR] Composition input contract verified.', extra={
                 **workflow_log_context(
@@ -2854,7 +2874,12 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             failure = build_failure('result_invalid', repeats_on_retry=True if code in (
                 'result_tabular_sources_incomplete', 'result_tabular_records_incomplete',
                 'result_tabular_calculation_incomplete', 'result_gather_call_limit',
-            ) else None)
+            ) else None, execution_code=code)
+            if preparing and isinstance(exc, ResultContractError):
+                # Which condition the inputs did not meet, with the ids it was checked against
+                # (from 1.0.239). The planner was told only result_invalid (run 25, OAGT-04).
+                refused_observation = answer_preparation_refusal(step, readers, exc)
+                failure['subject_sha256'] = observation_subject(refused_observation)
         else:
             failure = failure_from_exception(exc, answering=True)
         log_event(
@@ -2874,6 +2899,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # An answer whose own input did not fit says by how much, as its check does.
                 **(context_budget_log_fields(exc.audit) if isinstance(exc, WorkflowContextBudgetError) else {}),
                 **_contract_error_fields(exc),
+                **_preparation_refusal_fields(refused_observation),
                 # What writing the answer took before it stopped (section 6.5; from 1.0.8).
                 **(_gathering_fields(gathering) if gathering['calls'] or gathering['writes'] else {}),
             },
