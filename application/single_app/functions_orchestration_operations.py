@@ -225,6 +225,15 @@ class OperationJournal:
         if self.failure is not None:
             raise self.failure
 
+    def mark_outcome_unknown(self):
+        """A connector sent a write and lost its answer: end the step and keep the call claimed.
+
+        The connector returns the loss as its result, which would otherwise be saved as a
+        finished call (from 1.0.240).
+        """
+        if self.failure is None:
+            self.failure = OperationRecoveryError()
+
     def _change(self, mutate):
         from azure.core import MatchConditions
         from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceNotFoundError
@@ -400,6 +409,7 @@ class OperationJournal:
                 raise
             self.failure = OperationRecoveryError()
             raise
+        self.require_valid()
         value = invocation.result.value if invocation.result is not None else None
         if invocation.result is None:
             invocation.result = FunctionResult(function=invocation.function.metadata, value=None)
