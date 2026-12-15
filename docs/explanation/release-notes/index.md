@@ -573,7 +573,7 @@ This page includes the latest release notes inline. Older release sections are s
 *   **Step-by-Step Guides for Connecting Snowflake and Databricks**
     *   Connect Snowflake covers the key pair, a read-only Snowflake user, the SimpleChat identity, the action and a first question, with screenshots.
     *   Connect Databricks covers the workspace, the service principal for SimpleChat's managed identity, the SQL warehouse and its permission, the action and a first question. It links to Microsoft's steps for each part.
-    *   The ServiceNow integration guide adds how to prepare an account that signs in to the API with a username and password, and recommends OAuth for production.
+    *   The ServiceNow integration guide adds how to prepare an account that signs in to the API with a username and password, and recommends OAuth for production. It also adds the optional Knowledge API app for article search, and lists the base URL each spec needs.
     *   The Tableau, SQL Database, Blob Storage and Cosmos Query pages add how to find the connection details or give SimpleChat's managed identity access.
     *   (Ref: `docs/guides/connect-snowflake.md`, `docs/guides/connect-databricks.md`, `docs/guides/servicenow/integration.md`, `docs/reference/actions/`)
 

@@ -156,7 +156,17 @@ Give the role only to the accounts SimpleChat signs in with, not to a whole grou
 
 The account decides what people see. "My tickets" lists the tickets of the account the action signs in with, so where people ask about their own work, each person should use their own account and a personal action. Someone who only reports and follows their own incidents doesn't need the `itil` role. Working on other people's incidents does.
 
-### Step 4: Test REST API Access
+### Step 4: Turn On the Knowledge API (Optional)
+
+The knowledge base action in this guide reads articles through the Table API and doesn't need this step. Do it if you want to search articles with ServiceNow's own Knowledge Management API, which comes with the free **Knowledge API** app:
+
+1. As an administrator, open **Application Manager** and search for **Knowledge API**.
+2. Open it and select **Install**.
+3. Keep **Install now** and select **Install** again.
+
+This API can be called without signing in, and it returns articles from any knowledge base that is open to the public. Before you install it, check that only knowledge bases meant for the public are open to everyone. See ServiceNow's [Knowledge Management REST API](https://www.servicenow.com/docs/r/api-reference/rest-apis/knowledge-api.html).
+
+### Step 5: Test REST API Access
 
 1. Navigate to: **System Web Services** → **REST** → **REST API Explorer**
 2. URL: `https://devXXXXX.service-now.com/$restapi.do`
@@ -221,6 +231,23 @@ The integration uses two OpenAPI specification files that define all ServiceNow 
 **Operations:**
 - `searchKnowledgeFacets` - Search knowledge articles with progressive fallback strategy
 - `getKnowledgeArticle` - Retrieve full content of specific knowledge article
+
+#### One action for tickets and articles
+
+If you turned on the Knowledge API, one action can reach both tickets and articles. Write a spec with only the operations people need, and use a base URL that stops at `/api`:
+
+**Base URL:** `https://devXXXXX.service-now.com/api`
+
+- `GET /now/table/incident` - Query incidents
+- `GET /sn_km_api/knowledge/articles` - Search knowledge articles
+
+The base URL and the spec's paths must join into the full address, so each spec needs its own base URL:
+
+| Spec | Base URL |
+| --- | --- |
+| Incident samples | `https://devXXXXX.service-now.com/api/now` |
+| Knowledge base samples | `https://devXXXXX.service-now.com` |
+| Your own spec with the paths above | `https://devXXXXX.service-now.com/api` |
 
 ### OpenAPI Specification Files
 
@@ -290,7 +317,7 @@ Display Name: ServiceNow - Manage Incidents
 Type: OpenAPI
 Description: Complete incident management - query, create, update, retrieve details, and get statistics
 OpenAPI Spec: [Upload sample_servicenow_incident_api.yaml or sample_servicenow_incident_api_basicauth.yaml]
-Base URL: https://devXXXXX.service-now.com
+Base URL: https://devXXXXX.service-now.com/api/now
 
 Operations Included:
   - queryIncidents: Query/filter incidents with advanced search
@@ -571,7 +598,7 @@ The fix is included in Simple Chat v0.235.026+. The OpenAPI plugin factory now a
 - Confirm user has `rest_api_explorer` role
 - For a 401 with a username and password, check the password, then that the user has the `snc_basic_auth_api_access` role and **Password needs reset** is cleared
 - Test credentials in REST API Explorer first
-- Ensure Base URL is correct: `https://devXXXXX.service-now.com/api/now`
+- Ensure the Base URL matches the spec, as listed in [One action for tickets and articles](#one-action-for-tickets-and-articles). For the incident samples it is `https://devXXXXX.service-now.com/api/now`
 
 #### Issue: "No results returned" for queries
 **Solution:**
