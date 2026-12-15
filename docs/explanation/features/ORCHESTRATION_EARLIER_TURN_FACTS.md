@@ -172,6 +172,15 @@ before. In run 24, TRE-14 turn 2's planner was offered a 152-item result whose f
 columns held nothing, and asked the person to name the items. See
 [RUN24_EMPTY_RESULT_COLUMNS_FIX.md](../fixes/RUN24_EMPTY_RESULT_COLUMNS_FIX.md).
 
+### 5. What an earlier register listed
+
+From 1.0.232, an earlier records output an answer step wrote carries `enumerates` in
+`retained_result_details`: `rows` as declared, the `inputs` it named, for `selected` its
+condition, and where those inputs' results can be read back from the run, their aliases
+(`results`) and their items together (`items_in`). A register of 13 rows then reads as 13
+selected from a stated number of items, or as written by the step with no input to count. See
+[RUN24_RECORDS_ENUMERATION_FIX.md](../fixes/RUN24_RECORDS_ENUMERATION_FIX.md).
+
 ### Log records and the turn ledger
 
 | Record | Fields |

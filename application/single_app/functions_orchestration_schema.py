@@ -1077,6 +1077,203 @@ def _validate_native_evidence_output(raw, outputs):
         )
 
 
+# What a records output written by a compose step lists (from 1.0.232). Each such output states
+# it, so the server can count it: one row for every item of the named inputs ("all"), the items
+# of those inputs a stated condition selects ("selected", with the condition recorded), or rows
+# no input of the step holds, written by the step itself ("authored"). In run 24 the registers an
+# answer step wrote changed row count between runs (OIG-10 13 against 27, FAA-10 2 against 16),
+# and nothing stated what any of them had to cover. A register can list the rows of more than
+# one table (run 23's OIG-10 register listed reconciled records and evidence findings), so a
+# declaration names one or more inputs and counts their items together.
+RECORDS_ENUMERATION_KEY = 'enumerates'
+RECORDS_ENUMERATION_ALL = 'all'
+RECORDS_ENUMERATION_SELECTED = 'selected'
+RECORDS_ENUMERATION_AUTHORED = 'authored'
+RECORDS_ENUMERATION_ROWS = (
+    RECORDS_ENUMERATION_ALL, RECORDS_ENUMERATION_SELECTED, RECORDS_ENUMERATION_AUTHORED,
+)
+RECORDS_ENUMERATION_CONDITION_MAX = 300
+RECORDS_ENUMERATION_INPUTS_MAX = 8
+RECORDS_ENUMERATION_FORMS = {
+    RECORDS_ENUMERATION_ALL: {'inputs': ['<an input of this step>'], 'rows': RECORDS_ENUMERATION_ALL},
+    RECORDS_ENUMERATION_SELECTED: {
+        'inputs': ['<an input of this step>'], 'rows': RECORDS_ENUMERATION_SELECTED,
+        'condition': '<the condition that selects its rows, at most 300 characters>',
+    },
+    RECORDS_ENUMERATION_AUTHORED: {'rows': RECORDS_ENUMERATION_AUTHORED},
+}
+
+
+def records_enumeration_problem(enumerates, step):
+    """What is wrong with an output's ``enumerates`` declaration, as a rule name, or None."""
+    if type(enumerates) is not dict:
+        return 'records_enumeration_invalid'
+    rows = enumerates.get('rows')
+    if rows not in RECORDS_ENUMERATION_ROWS:
+        return 'records_enumeration_invalid'
+    if rows == RECORDS_ENUMERATION_AUTHORED:
+        return None if set(enumerates) == {'rows'} else 'records_enumeration_invalid'
+    expected = {'inputs', 'rows'} | ({'condition'} if rows == RECORDS_ENUMERATION_SELECTED else set())
+    if set(enumerates) != expected:
+        return 'records_enumeration_invalid'
+    if rows == RECORDS_ENUMERATION_SELECTED:
+        condition = enumerates['condition']
+        if type(condition) is not str or not condition.strip() or len(condition) > RECORDS_ENUMERATION_CONDITION_MAX:
+            return 'records_enumeration_invalid'
+    named = enumerates['inputs']
+    if (
+        type(named) is not list or not 1 <= len(named) <= RECORDS_ENUMERATION_INPUTS_MAX
+        or any(type(name) is not str for name in named) or len(set(named)) != len(named)
+    ):
+        return 'records_enumeration_invalid'
+    inputs = step.get('inputs') if type(step.get('inputs')) is dict else {}
+    if any(name not in inputs for name in named):
+        return 'records_enumeration_input_unknown'
+    return None
+
+
+def _records_enumeration_feedback(step, output_name, **facts):
+    """What a records output's declaration must state, and the facts of this step, for its planner."""
+    inputs = step.get('inputs') if type(step.get('inputs')) is dict else {}
+    return {
+        'step_id': step.get('step_id'), 'output': output_name,
+        'inputs_this_step_has': sorted(name for name in inputs if type(name) is str)[:PLAN_FEEDBACK_MAX_PROBLEMS],
+        'enumerates_forms': deepcopy(RECORDS_ENUMERATION_FORMS),
+        **facts,
+        'correction': (
+            'Each records-v1 output of a compose step declares enumerates. Use rows all when it lists one '
+            'row for each item of the named records inputs, rows selected with the condition that picks '
+            'its rows when it lists some of them, and rows authored when no input of the step holds its items.'
+        ),
+    }
+
+
+def _records_outputs_written(step):
+    """The records-v1 outputs a compose step's model writes: not the server's own, not Word provenance."""
+    if step.get('capability_id') != CAPABILITY_COMPOSE or (step.get('arguments') or {}).get('annotation_provenance_input'):
+        return []
+    return [
+        output for output in step.get('outputs') or ()
+        if isinstance(output, dict) and output.get('kind') == 'records-v1'
+        and output.get('name') != NATIVE_EVIDENCE_OUTPUT
+    ]
+
+
+def require_records_enumerations(steps):
+    """Refuse a new plan with a records output that does not state what it enumerates (from 1.0.232).
+
+    Applied to planner output only (``normalize_plan``). A plan saved before keeps running: an
+    output without the declaration is read as not stated, and nothing counts its rows.
+    """
+    for step in steps or ():
+        if not step.get('enabled', True):
+            continue
+        for output in _records_outputs_written(step):
+            if RECORDS_ENUMERATION_KEY not in output:
+                raise _step_contract_error(
+                    'A records output states what it enumerates.', step,
+                    code='plan_outputs_invalid', rule='records_enumeration_required',
+                    feedback=_records_enumeration_feedback(step, output.get('name')),
+                )
+
+
+# How a file renders a table the plan already holds, by format: every column as it is, or the
+# columns named in options.columns.
+_TABLE_RENDER_PROFILES = {
+    'csv': ('exact_tabular_records_v1', 'tabular_records_v1'),
+    'xlsx': ('exact_tabular_workbook_v1', 'tabular_workbook_v1'),
+}
+
+
+def _enumerated_input(step, name, produced, existing_results):
+    """The binding, kind and columns (or None) of one input a declaration names, or None."""
+    named = (step.get('inputs') or {}).get(name)
+    if not isinstance(named, dict) or not isinstance(named.get('binding'), dict):
+        # Refused, with its rule, where the step's outputs are checked.
+        return None
+    binding = InputBinding.from_dict(named['binding'])
+    if binding.existing_result is not None:
+        reference = (existing_results or {}).get(binding.existing_result)
+        return binding, getattr(reference, 'kind', None), [
+            column.name for column in getattr(reference, 'columns', ())
+        ] or None
+    source = produced.get((binding.step_id, binding.output_name)) or {}
+    return binding, source.get('kind'), [
+        column.get('name') for column in source.get('columns') or () if isinstance(column, dict)
+    ] or None
+
+
+def _validate_records_enumerations(steps, existing_results):
+    """The declarations checked against the plan: inputs are rows, and a copy is not rendered.
+
+    A records output that enumerates ``all`` of one input and declares only columns that input
+    holds lists that input again. A csv or xlsx file of it renders that input directly; the plan
+    is refused and told which result to bind (from 1.0.232). In run 24 FAA-10's summary file was
+    rendered from the rows an answer step copied from a calculation's 2 records.
+    """
+    produced = {
+        (step['step_id'], output['name']): output for step in steps for output in step.get('outputs') or ()
+        if isinstance(output, dict)
+    }
+    renders = {}
+    for step in steps:
+        if step.get('capability_id') != 'render_file' or not step.get('enabled', True):
+            continue
+        for spec in step_input_specs(step):
+            if spec.binding.step_id is not None:
+                renders.setdefault((spec.binding.step_id, spec.binding.output_name), []).append(step)
+    for step in steps:
+        for output in _records_outputs_written(step):
+            enumerates = output.get(RECORDS_ENUMERATION_KEY)
+            if not isinstance(enumerates, dict) or enumerates.get('rows') == RECORDS_ENUMERATION_AUTHORED:
+                continue
+            read = [
+                (name, _enumerated_input(step, name, produced, existing_results))
+                for name in enumerates.get('inputs') or ()
+            ]
+            if any(found is None for _, found in read):
+                continue
+            not_rows = {name: found[1] for name, found in read if found[1] != 'records-v1'}
+            if not_rows:
+                raise _step_contract_error(
+                    'A records output enumerates the items of inputs that hold rows.', step,
+                    code='plan_outputs_invalid', rule='records_enumeration_input_not_records',
+                    feedback=_records_enumeration_feedback(
+                        step, output.get('name'), inputs_that_are_not_records=not_rows,
+                    ),
+                )
+            if enumerates['rows'] != RECORDS_ENUMERATION_ALL or len(read) != 1:
+                continue
+            name, (binding, _, columns) = read[0]
+            names = [column.get('name') for column in output.get('columns') or () if isinstance(column, dict)]
+            if columns is None or not set(names) <= set(columns):
+                continue
+            for render in renders.get((step['step_id'], output.get('name')), ()):
+                profiles = _TABLE_RENDER_PROFILES.get((render.get('arguments') or {}).get('output_format'))
+                if profiles is None:
+                    continue
+                render_with = (
+                    {'profile': profiles[0]} if names == columns
+                    else {'profile': profiles[1], 'options': {'columns': names}}
+                )
+                raise _step_contract_error(
+                    'A file of every row of a table, in columns that table holds, renders that table.', render,
+                    code='plan_outputs_invalid', rule='records_render_restates_its_input',
+                    feedback={
+                        'render_step_id': render.get('step_id'),
+                        'renders': {'step_id': step['step_id'], 'output': output.get('name')},
+                        'which_lists_every_row_of': {'input': name, 'columns': columns},
+                        'bind_the_render_to': binding.to_dict(),
+                        'with': render_with,
+                        'correction': (
+                            'Bind the file step\'s source to the table the output lists every row of, with '
+                            'the profile and columns given here, and drop the output from the compose step '
+                            'when nothing else reads it.'
+                        ),
+                    },
+                )
+
+
 def _dependency_outputs(raw, capability, composition_profiles, arguments):
     required, optional = get_capability_result_outputs(capability, arguments)
     fixed = [{'name': name, 'kind': kind} for name, kind in required.items()]
@@ -1165,7 +1362,8 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
         )
     for item in outputs:
         if (
-            type(item) is not dict or set(item) - {'name', 'kind', 'columns', 'schema', 'profile'}
+            type(item) is not dict
+            or set(item) - {'name', 'kind', 'columns', 'schema', 'profile', RECORDS_ENUMERATION_KEY}
             or not {'name', 'kind'}.issubset(item)
         ):
             raise _step_contract_error('The composition output declaration is invalid.', raw,
@@ -1197,6 +1395,17 @@ def _dependency_outputs(raw, capability, composition_profiles, arguments):
                     )
         elif 'columns' in item:
             raise PlanValidationError('Only records may declare columns.')
+        if RECORDS_ENUMERATION_KEY in item:
+            rule = (
+                'records_enumeration_not_records' if item['kind'] != 'records-v1'
+                else records_enumeration_problem(item[RECORDS_ENUMERATION_KEY], raw)
+            )
+            if rule is not None:
+                raise _step_contract_error(
+                    'A records output states what it enumerates in one of three forms.', raw,
+                    code='plan_outputs_invalid', rule=rule,
+                    feedback=_records_enumeration_feedback(raw, item['name']),
+                )
         if 'schema' in item:
             if item['kind'] != 'structured-v1':
                 raise PlanValidationError('An inline schema requires structured content.')
@@ -2174,6 +2383,7 @@ def validate_dependency_plan(
         bindings = [step_result_bindings(step) for step in accepted]
         dependencies = validate_input_bindings(bindings, existing_results=existing_results, max_steps=max_steps)
         _validate_render_requests(accepted, existing_results, export_catalog=export_catalog)
+        _validate_records_enumerations(accepted, existing_results)
         final_binding = None
         if plan.get('final_response') is not None:
             final_binding = InputBinding.from_dict(plan['final_response'])
@@ -3807,6 +4017,8 @@ def normalize_plan(
         workflow_planning=workflow_planning,
     )
 
+    require_records_enumerations(plan['steps'])
+
     plan['inputs'] = build_plan_inputs(
         plan, seeds=seeds, document_labels=document_labels, actions=actions,
         workflow_planning=workflow_planning,
@@ -3917,6 +4129,7 @@ def apply_plan_edits(
             max_steps=PLAN_HARD_MAX_STEPS,
         )
         _validate_render_requests(plan['steps'], existing_results, export_catalog=export_catalog)
+        _validate_records_enumerations(plan['steps'], existing_results)
         if plan.get('final_response'):
             binding = InputBinding.from_dict(plan['final_response'])
             if binding.step_id and not next(

@@ -260,6 +260,7 @@ def test_selected_workbook_profile_preserves_explicit_options(runtime):
     output = {
         'name': 'answer', 'kind': 'records-v1',
         'columns': [{'name': 'id', 'value_type': 'string', 'nullable': False}],
+        'enumerates': {'rows': 'authored'},
     }
     options = {'columns': ['id'], 'sheet_name': 'Prepared data'}
     raw = _raw_plan('xlsx', 'tabular_workbook_v1', output=output, options=options)

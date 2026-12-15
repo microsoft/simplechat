@@ -2745,6 +2745,7 @@ def test_csv_render_requires_an_explicit_projection_from_the_shared_catalog(harn
         compose_step(outputs=[{
             "name": "rows", "kind": "records-v1",
             "columns": [{"name": "id", "value_type": "string", "nullable": False}],
+            "enumerates": {"rows": "authored"},
         }]),
         table,
     ]
@@ -2782,7 +2783,8 @@ def test_explicit_multiple_renders_share_complete_prepared_content(harness):
     table["arguments"]["options"] = {"columns": ["id"]}
     harness.create(
         [
-            compose_step(outputs=[{"name": "rows", "kind": "records-v1", "columns": columns}]),
+            compose_step(outputs=[{"name": "rows", "kind": "records-v1", "columns": columns,
+                                    "enumerates": {"rows": "authored"}}]),
             table,
             render_step("data", "json", output="rows"),
         ],
@@ -3267,6 +3269,7 @@ def test_headless_catalog_checks_exact_profile_not_just_format(harness, admitted
             compose_step(outputs=[{
                 "name": "rows", "kind": "records-v1",
                 "columns": [{"name": "id", "value_type": "string", "nullable": False}],
+                "enumerates": {"rows": "authored"},
             }]),
             render_step("records", "json", output="rows"),
         ],
@@ -4045,6 +4048,7 @@ def test_delivery_refresh_uses_real_committed_files_without_execution(harness):
             compose_step(outputs=[{
                 "name": "rows", "kind": "records-v1",
                 "columns": [{"name": "id", "value_type": "string", "nullable": False}],
+                "enumerates": {"rows": "authored"},
             }]),
             table,
             render_step("data", "json", output="rows"),

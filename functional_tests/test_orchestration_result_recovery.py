@@ -1,7 +1,7 @@
 # test_orchestration_result_recovery.py
 """
 Native resumed guards and exact committed-result recovery for orchestration.
-Version: 1.0.229
+Version: 1.0.232
 Implemented in: 0.261.125
 Container-only committed-result recovery covered in: 0.261.232
 
