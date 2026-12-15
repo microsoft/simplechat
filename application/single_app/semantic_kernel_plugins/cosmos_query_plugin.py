@@ -172,6 +172,7 @@ class CosmosQueryPlugin(BasePlugin):
             return ResultWithMetadata(
                 {
                     "error": "Invalid Cosmos DB query.",
+                    "error_type": "query_invalid",
                     "issues": validation_result["issues"],
                     "recommendations": validation_result["recommendations"],
                     "query": query,
@@ -253,6 +254,7 @@ class CosmosQueryPlugin(BasePlugin):
             return ResultWithMetadata(
                 {
                     "error": str(exc),
+                    "error_type": "query_failed",
                     "query": query,
                     "parameters": normalized_parameters,
                     "items": [],
@@ -273,6 +275,7 @@ class CosmosQueryPlugin(BasePlugin):
             return ResultWithMetadata(
                 {
                     "error": str(exc),
+                    "error_type": "query_failed",
                     "query": query,
                     "parameters": normalized_parameters,
                     "items": [],

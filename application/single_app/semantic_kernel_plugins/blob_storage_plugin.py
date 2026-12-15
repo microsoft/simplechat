@@ -343,6 +343,7 @@ class BlobStoragePlugin(BasePlugin):
             return self._error_response(
                 f"Blob container '{self.container_name}' was not found.",
                 error_type="not_found",
+                reads_only=True,
             )
         except AzureError as exc:
             debug_print(
@@ -420,6 +421,7 @@ class BlobStoragePlugin(BasePlugin):
             return self._error_response(
                 f"Blob '{effective_blob_name}' was not found in container '{self.container_name}'.",
                 error_type="not_found",
+                reads_only=True,
             )
         except AzureError as exc:
             debug_print(
