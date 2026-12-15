@@ -21,13 +21,11 @@ from functions_fact_memory_context import build_fact_memory_prompt_payload
 from functions_model_capabilities import ModelTokenBudgetError
 from functions_model_endpoint_runtime import build_semantic_kernel_chat_service_for_model
 from functions_model_endpoint_validation import ModelEndpointValidationError
-from functions_tabular_generated_outputs import (
+from functions_tabular_invocations import (
     _extract_tabular_generated_output_attachment_names,
     _publish_tabular_response_token_usage,
     dedupe_tabular_file_contexts,
     emit_tabular_post_processing_thought,
-)
-from functions_tabular_invocations import (
     get_new_plugin_invocations,
     get_tabular_invocation_error_message,
     get_tabular_invocation_result_payload,

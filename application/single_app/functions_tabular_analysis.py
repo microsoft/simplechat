@@ -3,8 +3,7 @@
 The tabular analysis functions workflow execution uses, each loaded when it is first called.
 
 The functions themselves live in ``functions_tabular_sk_analysis``,
-``functions_tabular_related_documents``, ``functions_tabular_generated_outputs`` and
-``functions_mixed_source_tabular_evidence``.
+``functions_tabular_related_documents`` and ``functions_tabular_generated_outputs``.
 """
 
 from functions_native_analysis_results import open_native_tabular_result
@@ -16,11 +15,9 @@ from functions_native_tabular_compute import (
 
 
 def _load_tabular_helper(helper_name):
-    from functions_mixed_source_tabular_evidence import (
+    from functions_tabular_generated_outputs import (
         _execute_mixed_source_tabular_evidence,
         build_tabular_computed_results_system_message,
-    )
-    from functions_tabular_generated_outputs import (
         maybe_create_tabular_generated_output,
         maybe_queue_direct_tabular_generated_output,
         queue_direct_tabular_generated_output_from_plan,

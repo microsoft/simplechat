@@ -2,10 +2,8 @@
 from content_screening.access import (
     assert_current_request_sources_available,
     assert_document_available,
-    assert_document_chunks_available,
     assert_evidence_available,
     current_request_source_provenance,
-    document_provenance,
     filter_available_results,
     guard_chat_service,
     guard_model_callable,
@@ -44,21 +42,15 @@ from foundry_agent_runtime import FoundryAgentUserAuthenticationRequired
 from model_endpoint_clients import (
     AUXILIARY_MODEL_CALL_TIMEOUT_SECONDS,
     MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI,
-    MODEL_ENDPOINT_PROTOCOL_OPENAI_STYLE,
     MODEL_CONTEXT_MODE_FOLD_LATEST_USER,
     ModelEndpointBehavior,
     bind_callable_with_timeout,
-    build_anthropic_chat_client,
-    build_openai_client_timeout_options,
-    build_openai_style_chat_client,
     create_completion_with_reasoning,
     extract_chat_completion_response_text,
     infer_model_endpoint_protocol,
     normalize_chat_completion_text,
     resolve_model_inference_endpoint,
     resolve_document_action_timeout_seconds,
-    resolve_model_call_max_retries,
-    resolve_model_stream_read_timeout_seconds,
 )
 from functions_model_capabilities import (
     ModelTokenBudgetError,
@@ -165,29 +157,29 @@ from functions_chat_stream_registry import (
 )
 from functions_chat_values import _bounded_int, _safe_int, _truncate_log_text
 from functions_chat_web_search import build_web_search_query_text, perform_research_web_searches
-from functions_mixed_source_tabular_evidence import (
+from functions_personal_conversation_access import (
+    _authorize_personal_conversation_access,
+    _create_personal_conversation,
+)
+from functions_tabular_generated_outputs import (
     _build_tabular_background_handoff_content,
+    _build_tabular_generated_output_row_batches,
     _build_tabular_generated_output_system_message,
     _build_tabular_sk_citations_from_invocations,
     _execute_mixed_source_tabular_evidence,
     build_tabular_computed_results_system_message,
     build_tabular_inline_chart_citations,
     get_tabular_execution_mode,
-    get_tabular_status_thought_payloads,
-    maybe_queue_search_tabular_generated_output,
-)
-from functions_personal_conversation_access import (
-    _authorize_personal_conversation_access,
-    _create_personal_conversation,
-)
-from functions_tabular_generated_outputs import (
-    _build_tabular_generated_output_row_batches,
-    dedupe_tabular_file_contexts,
     get_tabular_generated_output_format,
+    get_tabular_status_thought_payloads,
     maybe_create_tabular_generated_output,
+    maybe_queue_search_tabular_generated_output,
     question_requests_tabular_structured_object_output,
 )
-from functions_tabular_invocations import get_new_plugin_invocations
+from functions_tabular_invocations import (
+    dedupe_tabular_file_contexts,
+    get_new_plugin_invocations,
+)
 from functions_tabular_related_documents import (
     _normalize_requested_scope_ids,
     augment_tabular_invocations_with_related_document_evidence,

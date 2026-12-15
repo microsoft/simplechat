@@ -44,11 +44,10 @@ Each new module holds definitions that moved as they were.
 |---|---|---|
 | `functions_chat_values` | bounded integers and shortened log text | base |
 | `functions_agent_stream_retry` | applying and restoring an agent's retry settings | base |
-| `functions_tabular_invocations` | reading tabular tool calls: results, errors, new calls, the source of a generated file | services |
+| `functions_tabular_invocations` | reading tabular tool calls: results, errors, new calls, the source of a generated file, and the small helpers the tabular modules share | services |
 | `functions_tabular_related_documents` | documents that tabular rows refer to | services |
-| `functions_tabular_generated_outputs` | creating or queueing a file from tabular results | services |
+| `functions_tabular_generated_outputs` | creating or queueing a file from tabular results, and the tabular evidence of a chat that also has documents | services |
 | `functions_tabular_sk_analysis` | the tabular analysis run | services |
-| `functions_mixed_source_tabular_evidence` | tabular evidence for a chat that also has documents | services |
 | `functions_chat_web_search` | web search, and several searches for one question | services |
 | `functions_chat_stream_registry` | the replies being streamed, their replay and status | services |
 | `functions_personal_conversation_access` | creating and authorizing a personal conversation | services |
@@ -60,7 +59,7 @@ Each new module holds definitions that moved as they were.
 | `functions_v2_bundle` | where the compiled V2 interface is, and whether it is built | base |
 
 The routes import the names they use from these modules, so each name they still use is the same
-object. `route_backend_chats.py` goes to 21,716 lines. It imports only the moved names it uses.
+object. `route_backend_chats.py` goes to 21,703 lines. It imports only the moved names it uses.
 
 `functions_orchestration_model_routing` calls `build_chat_model_catalog` in
 `functions_chat_model_catalog`, which the route's function only passed its arguments to.
@@ -100,13 +99,13 @@ route's module name as a string. It also checks that each moved definition has o
 
 ### Files modified
 
-- New: the seventeen modules above.
+- New: the sixteen modules above.
 - The five routes and the service modules the definitions came from: the definitions are replaced by
   imports.
 - The importers in the first table, `functions_workflow_chat_delivery_worker.py`,
   `content_screening/history.py`, `route_backend_action_credentials.py` and
   `route_backend_collaboration.py`: import the new modules.
-- `functional_tests/import_layers.json`: seventeen new modules, fourteen links removed.
+- `functional_tests/import_layers.json`: sixteen new modules, fourteen links removed.
 - `functional_tests/cosmos_response_boundaries.json`: the entries of the seven moved functions that read
   Cosmos follow them to their new files, and the module and import fingerprints are refreshed. No Cosmos
   read, query, write or response use changed.
@@ -117,7 +116,7 @@ route's module name as a string. It also checks that each moved definition has o
   access check itself and says so in a `bac-check` comment.
 - `scripts/benchmark_stream_replay.py`: finds the stream session code in either layout, so it still
   compares a version before this one with a later one.
-- `functional_tests/test_support/chat_sources.py` (new): the chat route and its twelve modules as one
+- `functional_tests/test_support/chat_sources.py` (new): the chat route and its eleven modules as one
   source, for tests that select chat functions by name or read how chat code is written.
 - Existing tests that load, patch or read the moved definitions use their new place. Assertions about
   behaviour are unchanged.

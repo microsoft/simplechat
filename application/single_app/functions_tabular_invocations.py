@@ -2,11 +2,15 @@
 """Read the results of tabular tool calls, and find the complete rows a file can be built from.
 
 Chat, workflows and saved native analysis all read the same invocations, so these readers live
-below them and import none of them.
+below them and import none of them. So do the small helpers the model analysis and the generated
+files share: file contexts, attachment names, token usage and progress notes.
 """
 
+import inspect
 import json
 import os
+import re
+from typing import Mapping
 
 from config import TABULAR_EXTENSIONS
 from functions_chat_values import _safe_int
@@ -324,3 +328,226 @@ def get_new_plugin_invocations(invocations, baseline_count):
         return []
 
     return list(invocations[baseline_count:])
+
+
+def _normalize_tabular_generated_output_field_label(value):
+    expanded_value = re.sub(r'([a-z0-9])([A-Z])', r'\1 \2', str(value or '').strip())
+    return re.sub(r'[^a-z0-9]+', ' ', expanded_value.casefold()).strip()
+
+
+def _is_tabular_generated_output_attachment_column_name(column_name):
+    normalized_column_name = _normalize_tabular_generated_output_field_label(column_name)
+    if not normalized_column_name:
+        return False
+
+    column_tokens = set(normalized_column_name.split())
+    if column_tokens & {
+        'attachment',
+        'attachments',
+        'appendix',
+        'appendices',
+        'document',
+        'documents',
+        'exhibit',
+        'exhibits',
+        'file',
+        'files',
+        'filename',
+        'filenames',
+        'pdf',
+        'pdfs',
+        'supporting',
+    }:
+        return True
+
+    condensed_label = normalized_column_name.replace(' ', '')
+    return any(
+        keyword in condensed_label
+        for keyword in (
+            'attachedfile',
+            'attachedfiles',
+            'attachmentname',
+            'attachmentnames',
+            'documentfile',
+            'documentfiles',
+            'documentname',
+            'documentnames',
+            'referencefile',
+            'referencefiles',
+            'supportingfile',
+            'supportingfiles',
+            'supportingdocument',
+            'supportingdocuments',
+        )
+    )
+
+
+def _split_tabular_generated_output_attachment_names(value):
+    if isinstance(value, list):
+        raw_candidates = value
+    else:
+        rendered_value = str(value or '').strip()
+        if not rendered_value:
+            return []
+
+        raw_candidates = None
+        if rendered_value.startswith('['):
+            try:
+                parsed_value = json.loads(rendered_value)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                parsed_value = None
+            if isinstance(parsed_value, list):
+                raw_candidates = parsed_value
+
+        if raw_candidates is None:
+            raw_candidates = re.split(r'[;|\n]+', rendered_value)
+
+    attachment_names = []
+    seen_attachment_names = set()
+    for raw_candidate in raw_candidates:
+        rendered_candidate = str(raw_candidate or '').strip().strip('"').strip("'")
+        if not rendered_candidate:
+            continue
+
+        lowered_candidate = rendered_candidate.casefold()
+        if lowered_candidate in seen_attachment_names:
+            continue
+
+        seen_attachment_names.add(lowered_candidate)
+        attachment_names.append(rendered_candidate)
+
+    return attachment_names
+
+
+def _extract_tabular_generated_output_attachment_names(row, source_file_name=None):
+    attachment_names = []
+    seen_attachment_names = set()
+
+    def add_attachment_name(candidate_name):
+        rendered_candidate_name = str(candidate_name or '').strip()
+        if not rendered_candidate_name:
+            return
+        if source_file_name and rendered_candidate_name.casefold() == str(source_file_name).strip().casefold():
+            return
+
+        lowered_candidate_name = rendered_candidate_name.casefold()
+        if lowered_candidate_name in seen_attachment_names:
+            return
+
+        seen_attachment_names.add(lowered_candidate_name)
+        attachment_names.append(rendered_candidate_name)
+
+    existing_attachment_names = row.get('attachment_names') if isinstance(row, dict) else None
+    for attachment_name in _split_tabular_generated_output_attachment_names(existing_attachment_names or []):
+        add_attachment_name(attachment_name)
+
+    if isinstance(row, dict):
+        referenced_documents = row.get('referenced_documents')
+        if isinstance(referenced_documents, list):
+            for referenced_document in referenced_documents:
+                if not isinstance(referenced_document, dict):
+                    continue
+                add_attachment_name(referenced_document.get('file_name'))
+
+        direct_file_name = str(row.get('file_name') or '').strip()
+        if direct_file_name and _is_tabular_related_document_candidate(direct_file_name):
+            add_attachment_name(direct_file_name)
+
+        related_reference_values = row.get('_related_document_reference_values')
+        if isinstance(related_reference_values, dict):
+            for column_name, column_value in related_reference_values.items():
+                if not _is_tabular_generated_output_attachment_column_name(column_name):
+                    continue
+                for attachment_name in _split_tabular_generated_output_attachment_names(column_value):
+                    add_attachment_name(attachment_name)
+
+        for column_name, column_value in row.items():
+            if not _is_tabular_generated_output_attachment_column_name(column_name):
+                continue
+            if isinstance(column_value, (dict, list, tuple, set)):
+                continue
+            for attachment_name in _split_tabular_generated_output_attachment_names(column_value):
+                add_attachment_name(attachment_name)
+
+    return attachment_names
+
+
+def _extract_tabular_response_token_usage(response):
+    """Return observed token usage from a Semantic Kernel response metadata payload."""
+    metadata = getattr(response, 'metadata', None)
+    metadata = metadata if isinstance(metadata, dict) else {}
+    usage = metadata.get('usage') or metadata.get('token_usage')
+    usage = usage if isinstance(usage, dict) else {}
+
+    def as_nonnegative_int(value):
+        try:
+            return max(0, int(value or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    prompt_tokens = as_nonnegative_int(usage.get('prompt_tokens'))
+    completion_tokens = as_nonnegative_int(usage.get('completion_tokens'))
+    total_tokens = as_nonnegative_int(usage.get('total_tokens'))
+    if not total_tokens and (prompt_tokens or completion_tokens):
+        total_tokens = prompt_tokens + completion_tokens
+    if not any((prompt_tokens, completion_tokens, total_tokens)):
+        return None
+    return {
+        'prompt_tokens': prompt_tokens,
+        'completion_tokens': completion_tokens,
+        'total_tokens': total_tokens,
+        'request_count': 1,
+    }
+
+
+def _publish_tabular_response_token_usage(response, token_usage_callback=None):
+    """Publish observed native model usage without changing existing return contracts."""
+    token_usage = _extract_tabular_response_token_usage(response)
+    if token_usage and callable(token_usage_callback):
+        token_usage_callback(token_usage)
+    return token_usage
+
+
+async def emit_tabular_post_processing_thought(thought_callback, content, detail=None, activity=None):
+    """Emit a tabular post-processing thought through an optional callback."""
+    if not callable(thought_callback):
+        return None
+
+    thought_payload = {
+        'step_type': 'tabular_analysis',
+        'content': str(content or '').strip(),
+    }
+    if detail is not None:
+        thought_payload['detail'] = detail
+    if isinstance(activity, dict) and activity:
+        thought_payload['activity'] = activity
+
+    callback_result = thought_callback(thought_payload)
+    if inspect.isawaitable(callback_result):
+        return await callback_result
+
+    return callback_result
+
+
+def dedupe_tabular_file_contexts(file_contexts=None):
+    """Return unique tabular file contexts while preserving the first-seen order."""
+    unique_contexts = []
+    seen_contexts = set()
+
+    for file_context in file_contexts or []:
+        if not isinstance(file_context, Mapping):
+            continue
+
+        context_key = (
+            str(file_context.get('file_name') or '').strip(),
+            str(file_context.get('source_hint') or 'workspace').strip().lower(),
+            str(file_context.get('group_id') or '').strip(),
+            str(file_context.get('public_workspace_id') or '').strip(),
+        )
+        if not context_key[0] or context_key in seen_contexts:
+            continue
+
+        seen_contexts.add(context_key)
+        unique_contexts.append(dict(file_context))
+
+    return unique_contexts

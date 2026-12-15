@@ -459,7 +459,6 @@
     "functions_microsoft_decision_operations": "base",
     "functions_migration_provenance": "base",
     "functions_mixed_source_orchestration": "services",
-    "functions_mixed_source_tabular_evidence": "services",
     "functions_model_budget_runtime": "base",
     "functions_model_capabilities": "base",
     "functions_model_catalog": "base",

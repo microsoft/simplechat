@@ -574,7 +574,7 @@ def test_mixed_source_inspection_uses_report_search_authorization_and_citations(
         "merge_excel_native_evidence": excel.merge_excel_native_evidence,
         "execute_tabular_evidence_sources": execute,
     }
-    _load_functions("functions_mixed_source_tabular_evidence.py", {"_execute_excel_native_inspection_evidence"}, namespace)
+    _load_functions("functions_tabular_generated_outputs.py", {"_execute_excel_native_inspection_evidence"}, namespace)
     result = namespace["_execute_excel_native_inspection_evidence"](
         [{"document_id": "doc-1", "scope": "group", "group_id": "group-1"}],
         "Show comments", "user-1", "conv-1", "selected",
@@ -584,7 +584,7 @@ def test_mixed_source_inspection_uses_report_search_authorization_and_citations(
     assert "Thread reply" in result["evidence_envelopes"][0]["summary"]
     assert result["agent_citations"] and not result["generated_outputs"]
     assert result["evidence_envelopes"][0]["coverage"]["worksheet_data_computed"] is False
-    _load_functions("functions_mixed_source_tabular_evidence.py", {"_execute_mixed_source_tabular_evidence"}, namespace)
+    _load_functions("functions_tabular_generated_outputs.py", {"_execute_mixed_source_tabular_evidence"}, namespace)
     namespace["is_excel_native_inspection_question"] = excel.is_excel_native_inspection_question
     routed = namespace["_execute_mixed_source_tabular_evidence"](
         tabular_sources=[{"document_id": "doc-1", "file_name": "inspection.xlsx", "scope": "group", "group_id": "group-1"}],
