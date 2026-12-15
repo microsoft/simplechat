@@ -352,7 +352,9 @@ def stated_gap_requirements(state):
     (``deliverable_missing``, ``information_missing`` or ``person_only``), and
     ``gap_deliverables``, the ids of the deliverables missing among them. A requirement a check
     saved before 1.0.132 has no kinds, and is read as ``information_missing``, which is what
-    every stated gap was taken to be then.
+    every stated gap was taken to be then. From 1.0.253 each has ``gap_statements``, the
+    answer's statements of what was not found with the inputs that show each; a check saved
+    before has none.
     """
     if not isinstance(state, dict) or not (
         state.get("status") == "complete" or answer_deliverable_with_gaps(state)
@@ -370,6 +372,8 @@ def stated_gap_requirements(state):
             "gap_deliverables": sorted({
                 value for value in item.get("gap_deliverables") or () if isinstance(value, str)
             }),
+            **({"gap_statements": deepcopy(item["gap_statements"])}
+               if isinstance(item.get("gap_statements"), list) else {}),
         }
         for item in state.get("requirements") or ()
         if isinstance(item, dict) and item.get("status") == "satisfied"
@@ -569,7 +573,7 @@ def settle_awaited(report, made_step_ids, completed_step_ids=()):
                 )
                 if "met_by" in item:
                     item["met_by"] = MET_BY_NOT_MET
-                    for key in ("gap_kinds", "gap_deliverables", "person_only_shown"):
+                    for key in ("gap_kinds", "gap_deliverables", "person_only_shown", "gap_statements"):
                         item.pop(key, None)
             elif line not in (item.get("shown") or ""):
                 item["shown"] = " ".join(part for part in (item.get("shown"), line) if part)
@@ -705,6 +709,8 @@ def public_completeness_report(state):
                     # What would fill each gap an answer states, and what the reply's note asks
                     # the person for a gap only they can fill (from 1.0.132).
                     "gap_kinds", "gap_deliverables", "person_only_shown",
+                    # Each statement of what was not found, with the inputs that show it (1.0.253).
+                    "gap_statements",
                     # What waits for a step that runs after the answer step, and how each was
                     # settled once the run's steps had run (from 1.0.147).
                     "awaits", "settled",

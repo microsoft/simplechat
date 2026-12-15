@@ -261,7 +261,7 @@ from functions_orchestration_progress import (
 )
 from functions_gap_loop import (
     GAP_CANNOT_BE_FILLED, GAP_DECISION_UNAVAILABLE, GAP_GATHER, GAP_NO_PLAN_ACCEPTED, GAP_TURN_CALL_BUDGET,
-    gap_decision, gap_round_facts,
+    NOT_ATTRIBUTED, gap_decision, gap_round_facts, gap_statements, turn_rounds,
 )
 from functions_orchestration_turn_ledger import (
     FINDING_ASKED_AGAIN, ledger_of, open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
@@ -3181,7 +3181,10 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
     model calls are spent, ``decision_unavailable`` when the planner could not be asked. Never
     raises. ``facts`` are the answer step's: ``step_id``, ``gaps``, ``gathered``, ``round``,
     ``earlier``, the round this attempt runs, and ``anchors``, what each gap that is a claim item
-    covers, which the round saves (``functions_gap_loop.gap_anchors``).
+    covers, which the round saves (``functions_gap_loop.gap_anchors``). From 1.0.253 they are also
+    ``closure``, what became of that round's gaps, and ``statements``, how many statements of what
+    was not found each step's result shows: the planner is given the turn's earlier rounds made
+    from them (``turn_rounds``), and the round it begins carries those rounds on.
 
     Before 1.0.145 the planner was asked only after the attempt ended, only when the server had
     found a selected document or a web capability the attempt had not used, and its plan was
@@ -3197,6 +3200,8 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
     gaps = facts.get('gaps') if isinstance(facts.get('gaps'), list) else []
     gathered = facts.get('gathered') if isinstance(facts.get('gathered'), dict) else {}
     round_number = facts.get('round') if type(facts.get('round')) is int and facts['round'] > 0 else 1
+    statements = facts.get('statements') if isinstance(facts.get('statements'), dict) else None
+    rounds = turn_rounds(facts.get('earlier'), gathered, facts.get('closure'), statements)
     limit = round_limit(settings)
     started = time.monotonic()
     phases = {}
@@ -3211,7 +3216,10 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                 record, steps, kept, findings=_step_findings(record, steps, turn_ledger, authorize),
                 round_number=round_number, round_limit=limit,
                 reusable=lambda candidate: successor_reused_step_ids(record, candidate),
-                gap={'step_id': facts.get('step_id'), 'gaps': gaps, 'gathered': gathered},
+                gap={
+                    'step_id': facts.get('step_id'), 'gaps': gaps, 'gathered': gathered,
+                    **({'rounds': rounds} if rounds else {}),
+                },
             )
             # What the planner is told before it decides: how many gaps the answer states.
             turn_ledger.append(
@@ -3235,7 +3243,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                     run_id, user_id, {'plan_revision': accepted_plan_revision(
                         plan, wider=successor.wider, gap=gap_round_facts(
                             round_number, successor.new_gather, gaps, gathered, earlier=facts.get('earlier'),
-                            anchors=facts.get('anchors'),
+                            anchors=facts.get('anchors'), rounds=rounds, statements=statements,
                         ),
                     )},
                     conversation_id=conversation_id,
@@ -3263,6 +3271,9 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
             'validation_rule': decision.get('rule'), 'error_type': error_type,
             'attempt_index': getattr(context, 'attempt_index', None),
             'round': round_number, 'round_limit': limit, 'information_gap_count': len(gaps),
+            # What the planner was given of the gaps and the rounds before (from 1.0.253).
+            'earlier_round_count': len(rounds), 'gap_statement_count': len(gap_statements(gaps)),
+            'gap_statement_not_attributed_count': (statements or {}).get(NOT_ATTRIBUTED, 0),
             'gathered_step_count': len(gathered),
             'gathered_source_count': sum(
                 item.get('sources') for item in gathered.values()
