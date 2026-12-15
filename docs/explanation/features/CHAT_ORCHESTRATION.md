@@ -743,7 +743,7 @@ If the intended conversation source is absent or ambiguous,
 the resolver raises a question instead of assuming a search across all
 workspaces. Existing explicit source selections retain their precedence.
 That question goes to the planner, which knows the documents, agents and actions
-available, and either asks it or plans the work. Since **1.0.239**, such a request is not
+available, and either asks it or plans the work. Since **1.0.247**, such a request is not
 limited to the conversation: what the resolver said about retrieval applies only to a
 request it resolved. See the
 [unresolved question sources fix](../fixes/ORCHESTRATION_UNRESOLVED_QUESTION_SOURCES_FIX.md).

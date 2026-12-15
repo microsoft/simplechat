@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for naming the wrong setting when an action connection test is refused.
-Version: 1.0.239
-Implemented in: 1.0.239
+Version: 1.0.247
+Implemented in: 1.0.247
 
 This test ensures that a connection test whose configuration is refused before connecting names
 the settings to correct in the response and in the log, and never repeats a setting's value.

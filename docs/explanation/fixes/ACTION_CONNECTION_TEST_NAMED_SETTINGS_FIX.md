@@ -1,8 +1,8 @@
 # Action Connection Test Named Settings Fix
 
-**Fixed in version: 1.0.239**
+**Fixed in version: 1.0.247**
 
-Version reference: `application/single_app/config.py`, `VERSION = "1.0.239"`.
+Version reference: `application/single_app/config.py`, `VERSION = "1.0.247"`.
 
 ## Issue
 

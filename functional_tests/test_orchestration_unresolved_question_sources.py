@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for the sources a plan may use when the request resolver raised a question.
-Version: 1.0.239
-Implemented in: 1.0.239
+Version: 1.0.247
+Implemented in: 1.0.247
 
 The resolver reads the conversation only. When it raises a question instead of resolving the
 request, its question goes to the planner, which knows the documents, agents and actions. This

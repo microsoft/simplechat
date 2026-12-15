@@ -5289,7 +5289,7 @@ def register_route_backend_orchestration(bp):
                     resolution['relationship'] = 'follow_up' if resolution.get('message_ids') else 'new_topic'
                     resolution['clarification'] = ''
                     # What the resolver said about sources was about a request it did not
-                    # resolve, so it limits nothing (from 1.0.239): whether to retrieve is
+                    # resolve, so it limits nothing (from 1.0.247): whether to retrieve is
                     # undecided, as for a request with nothing to resolve, and the planner
                     # decides. Original sources the request needs are still required.
                     resolution['requires_retrieval'] = None

@@ -1,6 +1,6 @@
 # Action Test Connection
 
-Current documentation version: **1.0.239**
+Current documentation version: **1.0.247**
 
 ## Overview
 
@@ -146,7 +146,7 @@ command or save a draft to make it testable.
 
 Failures return `{"success": false, "error": "..."}` with an HTTP status that reflects the cause: `400` for configuration problems, `403` for authentication or authorization failures, `404` for a missing resource, `501` for a missing optional package, and `502` for transport failures.
 
-Since **1.0.239**, settings refused before connecting are named. `error` lists them,
+Since **1.0.247**, settings refused before connecting are named. `error` lists them,
 `error_type` is `invalid_configuration`, and `details.settings` holds their paths, such as
 `endpoint` or `additionalFields.warehouse`. The `[ACTION_TEST] Configuration rejected` log record
 has the same paths in `sc_reason`. Values are never included. See
