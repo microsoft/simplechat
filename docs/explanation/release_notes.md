@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.242)**
+
+#### Bug Fixes
+
+*   **An Agent's Form Inside an Orchestrated Run Shows Its Fields Without a Reload**
+    *   When an agent step asked a question, the V2 page could show "Submitting your answers…" with no fields, though nothing had been sent. The form appeared only after a reload.
+    *   This happened when the page follows a run by reading its saved progress. The page still counted itself busy with a run that was waiting for the person. It now stops as soon as it reads that the run is waiting, as it already did for a run it streams.
+    *   The composer, message Retry, and continuing a run with saved credentials are available during the wait too. The form is still held while another reply of the conversation is streaming.
+    *   (Ref: `orchestrationController.ts` `releaseWaitingSurface`, `test_v2_orchestration_polled_person_wait.mjs`, `test_v2_orchestration_agent_form_wait.py`, `POLLED_RUN_PERSON_WAIT_FORM_FIX.md`)
+
 ### **(v1.0.240)**
 
 #### Bug Fixes
