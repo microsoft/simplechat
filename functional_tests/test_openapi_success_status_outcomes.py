@@ -83,10 +83,10 @@ def _call(plugin, logger, name, response):
 
 
 def _succeeded(result, invocation, citations, label):
-    from functions_orchestration_actions import _function_result_failed
+    from functions_orchestration_actions import _function_result_outcome
 
     _check(invocation.success is True and invocation.error_message is None, f"{label} was recorded as a failure")
-    _check(not _function_result_failed(result), f"an orchestration step would fail on {label}")
+    _check(_function_result_outcome(result) == "returned", f"an orchestration step would fail on {label}")
     _check(len(citations) == 1, f"{label} was not tracked for citations")
 
 
@@ -146,7 +146,7 @@ def _client_error(logger):
             result, invocation, citations = _call(plugin, logger, name, _response(status, body))
             _check(invocation.success is False and invocation.error_message == f"HTTP {status}", "4xx must fail")
             _check(result["error"] == f"HTTP {status}" and result["status_code"] == status, "4xx result changed")
-            _check("error_type" not in result, "a refused request has a known outcome")
+            _check(result["error_type"] == "http_status", "a refused request has a known outcome")
             _check(SECRET not in json.dumps(result) and not citations, "4xx redaction or tracking changed")
 
 
@@ -176,7 +176,7 @@ def _unknown_outcome(logger):
             _check(result["error_type"] == "outcome_unknown", f"{answer!r} must be reported as unknown")
             _check("Do not repeat it" in result["message"], "the model must be told not to repeat the write")
         result, _invocation, _citations = _call(plugin, logger, "listTickets", answer)
-        _check("error_type" not in result, "a read has no outcome to lose")
+        _check(result["error_type"] in ("http_status", "request_failed"), "a read has no outcome to lose")
 
 
 def _known_outcome(logger):
@@ -187,7 +187,8 @@ def _known_outcome(logger):
     refused = requests.exceptions.ConnectionError(MaxRetryError(None, URL, NewConnectionError(None, "refused")))
     for answer in (requests.exceptions.ConnectTimeout("no connection"), refused, _response(500, b"failed")):
         result, invocation, _citations = _call(plugin, logger, "createTicket", answer)
-        _check(invocation.success is False and "error_type" not in result, f"{answer!r} must not be reported as unknown")
+        _check(invocation.success is False, f"{answer!r} is not a success")
+        _check(result["error_type"] in ("http_status", "request_failed"), f"{answer!r} must not be reported as unknown")
 
 
 def _journal(_logger, loop):

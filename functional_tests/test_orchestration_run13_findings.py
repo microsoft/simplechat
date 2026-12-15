@@ -483,13 +483,13 @@ def test_one_run_of_a_program_is_timed():
 # --- an action that only reads may run again ------------------------------------------------
 
 def test_read_only_is_the_actions_own_type_never_the_plans_word(runtime):
-    from functions_action_manifest import READ_ONLY_ACTION_TYPES, action_type_is_read_only
+    from functions_action_manifest import READ_ONLY_ACTION_TYPES, action_is_read_only
 
-    assert action_type_is_read_only({"type": "yamcs"}) and action_type_is_read_only({"type": " Yamcs "})
-    assert action_type_is_read_only({"metadata": {"type": "yamcs"}})
+    assert action_is_read_only({"type": "yamcs"}) and action_is_read_only({"type": " Yamcs "})
+    assert action_is_read_only({"metadata": {"type": "yamcs"}})
     for other in ({"type": "msgraph"}, {"type": "openapi"}, {"type": "snowflake"}, {"type": ""}, {}, None, "yamcs",
                   {"type": "servicenow", "execution_intent": "gather", "read_only": True}):
-        assert action_type_is_read_only(other) is False, other
+        assert action_is_read_only(other) is False, other
     assert READ_ONLY_ACTION_TYPES == frozenset({"yamcs", "documentsearch", "documentsearchplugin", "search"}), (
         "a type is added only after its plugin is read"
     )
@@ -509,8 +509,9 @@ def test_the_executor_records_a_step_of_a_read_only_action(runtime):
     acting = types.SimpleNamespace(run_id="run-1", read_only_action_steps=set())
     record = executor._step_record(acting, step, 0, "running", {}, "2026-12-03T18:32:41Z", None, 0)
     assert "action_read_only" not in record and record["effects_uncertain"] is True
-    adapters = _read("application", "single_app", "functions_orchestration_adapters.py")
-    assert "if action_type_is_read_only(selected):" in adapters
+    # Read from the action's stored record, where the action is run (from 1.0.249).
+    actions = _read("application", "single_app", "functions_orchestration_actions.py")
+    assert "if on_read_only is not None and action_is_read_only(manifest):" in actions
 
 
 def test_a_read_only_action_runs_again_without_confirmation(runtime):
@@ -554,13 +555,15 @@ def test_a_read_only_action_runs_again_without_confirmation(runtime):
 def test_a_step_whose_every_call_returned_an_error_fails(runtime):
     import functions_orchestration_actions as actions
 
-    failed = actions._function_result_failed
+    def failed(value):
+        return actions._function_result_outcome(value) == "failed"
+
     assert failed({"success": False, "error": "x"}) and failed({"error": "blocked"})
     assert failed('{"success": false, "error": "x"}')
     assert not failed({"success": True, "rows": []}) and not failed({"rows": []})
     assert not failed("plain text") and not failed(None) and not failed(["x"])
     source = _read("application", "single_app", "functions_orchestration_actions.py")
-    assert "if not m365_step and all(_function_result_failed(output) for output in outputs):" in source
+    assert "if not m365_step and CALL_RETURNED not in outcomes and (" in source
     assert "rule='function_results_all_errors'," in source
 
 
