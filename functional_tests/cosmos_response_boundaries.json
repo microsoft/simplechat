@@ -7391,7 +7391,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "d8cd8fe41167b423b009bc3aed55f2d88342a0a16779b12bb8d5af221831cb81"
+        "imports_sha256": "bbb7e2a30d19ca58c2e103025c31ef377f279fd4540510d2ce19e81934cdc43c"
       },
       "classification": "sdk-default",
       "contract": "Counts point reads and passes each one unchanged to the shared JournalContainer, so the response keeps the SDK-default shape.",
@@ -7406,7 +7406,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "d8cd8fe41167b423b009bc3aed55f2d88342a0a16779b12bb8d5af221831cb81"
+        "imports_sha256": "bbb7e2a30d19ca58c2e103025c31ef377f279fd4540510d2ce19e81934cdc43c"
       },
       "classification": "sdk-default",
       "contract": "Counts point reads and passes each one unchanged to the shared JournalContainer, so the response keeps the SDK-default shape.",

@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "application" / "single_app"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import functions_workflow_node_results as node_results
 from functions_analysis_access import AnalysisResultUnavailable, build_analysis_access
 from functions_workflow_execution import current_workflow_execution
 from functions_workflow_execution_history import workflow_execution_history
@@ -115,7 +114,7 @@ def test_round_reads_and_walk_steps_do_not_grow_with_the_round_number(monkeypatc
     for name in ("read_item", "replace_item", "create_item", "execute_item_batch"):
         counted(container, name, name)
     # Every proof a walk reaches, new or kept, is digested once; every new one is also expanded.
-    counted(node_results, "canonical_digest", "walk_steps")
+    counted(sys.modules[WorkflowLineageAuthorization.__module__], "canonical_digest", "walk_steps")
     counted(WorkflowLineageAuthorization, "_children", "expanded_proofs")
 
     class Calls(list):
