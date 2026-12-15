@@ -78,7 +78,7 @@ def test_the_document_search_plugin_has_only_the_read_functions_it_was_listed_fo
 
 def test_every_document_search_alias_is_read_only():
     from functions_action_manifest import (
-        DOCUMENT_SEARCH_TYPE_ALIASES, READ_ONLY_ACTION_TYPES, action_type_is_read_only, is_document_search_action,
+        DOCUMENT_SEARCH_TYPE_ALIASES, READ_ONLY_ACTION_TYPES, action_is_read_only, is_document_search_action,
     )
 
     assert DOCUMENT_SEARCH_TYPE_ALIASES <= READ_ONLY_ACTION_TYPES
@@ -86,12 +86,12 @@ def test_every_document_search_alias_is_read_only():
                      "DocumentSearchPlugin", "search"):
         manifest = {"type": declared}
         assert is_document_search_action(manifest), declared
-        assert action_type_is_read_only(manifest) is True, declared
-        assert action_type_is_read_only({"metadata": {"type": declared}}) is True, declared
+        assert action_is_read_only(manifest) is True, declared
+        assert action_is_read_only({"metadata": {"type": declared}}) is True, declared
     # Read from the action's own type, never from what a plan calls it.
     for other in ({"type": "msgraph"}, {"type": "openapi"}, {"type": "documents_upload"}, {},
                   {"type": "servicenow", "execution_intent": "gather", "read_only": True}):
-        assert action_type_is_read_only(other) is False, other
+        assert action_is_read_only(other) is False, other
 
 
 def test_a_failed_document_search_step_needs_no_confirmation():

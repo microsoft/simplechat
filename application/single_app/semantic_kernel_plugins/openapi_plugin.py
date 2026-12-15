@@ -1290,15 +1290,17 @@ class OpenApiPlugin(BasePlugin):
                     raw_text = _redact_openapi_string(response.text)
                     debug_print(f"Returning raw text: {raw_text[:200]}...")
                     report_plugin_invocation_failure("JSON parse error")
-                    return {"error": "JSON parse error", "raw_response": raw_text}
+                    return {"error": "JSON parse error", "error_type": "response_not_json", "raw_response": raw_text}
             else:
                 debug_print(f"ERROR - Status {response.status_code}")
                 error_response = _redact_openapi_string(response.text)
                 debug_print(f"Error response: {error_response}")
                 
-                # Create error result
+                # Create error result. Its type, status and method say what happened; a
+                # caller never has to read the body's words (from 1.0.249).
                 error_result = {
                     "error": f"HTTP {response.status_code}",
+                    "error_type": "http_status",
                     "status_code": response.status_code,
                     "response": error_response,
                     "url": _redact_openapi_url(response.url),
@@ -1322,6 +1324,7 @@ class OpenApiPlugin(BasePlugin):
             log_event("[OPEN_API_PLUGIN] Request error for operation", extra={"operation_name": operation_id, "error": str(redacted_request_error)}, level=logging.ERROR)
             error_result = {
                 "error": f"Request failed: {redacted_request_error}",
+                "error_type": "request_failed",
                 "operation_id": operation_id,
                 "path": path,
                 "method": method.upper(),
@@ -1339,6 +1342,7 @@ class OpenApiPlugin(BasePlugin):
             log_event("[OPEN_API_PLUGIN] Unexpected error in operation", extra={"operation_name": operation_id, "error": str(redacted_error)}, level=logging.ERROR)
             error_result = {
                 "error": f"Unexpected error: {redacted_error}",
+                "error_type": "operation_failed",
                 "operation_id": operation_id,
                 "exception_type": type(e).__name__
             }

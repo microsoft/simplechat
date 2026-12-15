@@ -651,7 +651,9 @@ class RocksDbPlugin(BasePlugin):
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        payload = {"operation": operation, "error": sanitize_log_message(error)}
+        payload = {
+            "operation": operation, "error": sanitize_log_message(error), "error_type": "operation_failed",
+        }
         if context:
             payload.update(context)
         return RocksDbResult(payload, self.metadata)
@@ -666,6 +668,7 @@ class RocksDbPlugin(BasePlugin):
                     f"The '{operation}' operation is blocked because this RocksDB action is "
                     "configured as read-only."
                 ),
+                "error_type": "read_only",
                 "read_only": True,
             },
             self.metadata,
