@@ -1,7 +1,7 @@
 # test_native_audit_answer_delivery.py
 """Selected-file native audits through Auto routing, checked correction and delivery.
 
-Version: 1.0.201
+Version: 1.0.236
 Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.425
 Multi-source citation authority added in: 0.261.428
@@ -541,8 +541,9 @@ def configure_supporting_chunks(delivery, monkeypatch, supporting_document_id=RI
         search_calls.append(deepcopy(kwargs))
         return iter([deepcopy(chunk)])
 
-    monkeypatch.setattr(document_owner, "CLIENTS", {
-        **document_owner.CLIENTS, "search_client_user": SimpleNamespace(search=search),
+    document_locations = importlib.import_module("functions_document_locations")
+    monkeypatch.setattr(document_locations, "CLIENTS", {
+        **document_locations.CLIENTS, "search_client_user": SimpleNamespace(search=search),
     })
     delivery.supporting_source = SimpleNamespace(
         name=supporting_name, text=supporting_text, search_calls=search_calls,

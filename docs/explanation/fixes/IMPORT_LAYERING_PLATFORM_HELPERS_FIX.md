@@ -116,7 +116,7 @@ errors are raised. Stored records, responses and log events keep their shape.
 - `functional_tests/test_platform_helper_layering.py` (new): each moved definition has
   one copy, the old modules hand out the same objects, none of the seven modules or the
   new ones has an allowed link, and the base modules load only base modules.
-- 34 existing tests load, patch or read the moved definitions from their new files.
+- 35 existing tests load, patch or read the moved definitions from their new files.
   Their assertions are unchanged: `test_analysis_answer_and_export_data.py`,
   `test_analysis_artifact_publication.py`, `test_analyze_backend_saved_integration.py`,
   `test_chat_content_review.py`, `test_code_scanning_regex_hardening.py`,
@@ -128,7 +128,8 @@ errors are raised. Stored records, responses and log events keep their shape.
   `test_document_revision_current_version_fix.py`,
   `test_group_collaboration_source_storage_fix.py`, `test_group_document_management.py`,
   `test_group_document_publication.py`, `test_group_document_read_apis.py`,
-  `test_native_tabular_compute_service.py`, `test_orchestration_conversation_sends.py`,
+  `test_native_audit_answer_delivery.py`, `test_native_tabular_compute_service.py`,
+  `test_orchestration_conversation_sends.py`,
   `test_orchestration_cosmos_response_contract.py`,
   `test_orchestration_external_root_runtime.py`, `test_orchestration_harness_routes.py`,
   `test_orchestration_server_continuation_approval.py`,
