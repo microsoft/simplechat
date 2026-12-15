@@ -51,6 +51,7 @@ def _resolve_authorized_conversation_context(user_id, conversation_id):
     artifact writes use to decide whether an approval is required.
     """
     try:
+        # bac-check: ignore - this is the access check: build_conversation_participation_context below refuses the caller.
         conversation_item = cosmos_conversations_container.read_item(
             item=conversation_id,
             partition_key=conversation_id,

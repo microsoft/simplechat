@@ -321,7 +321,7 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
     users.create_item({"id": "owner", "settings": {}})
     monkeypatch.setattr(harness.config, "cosmos_user_settings_container", users)
     monkeypatch.setattr(harness.config, "SECRET_KEY", "workflow-offline-private-digest-key-32")
-    chats = importlib.import_module("route_backend_chats")
+    web_search = importlib.import_module("functions_chat_web_search")
     searches = []
 
     def provider_search(**kwargs):
@@ -355,7 +355,7 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
 
     # The real orchestration adapter, capture, configuration attestation, retained
     # source provider, checkpoints and answer composition remain in use.
-    monkeypatch.setattr(chats, "perform_web_search", provider_search)
+    monkeypatch.setattr(web_search, "perform_web_search", provider_search)
     answer = harness_step()
     answer["inputs"] = {"source": {"binding": {
         "version": "orchestration-input-binding-v1", "step_id": "search",

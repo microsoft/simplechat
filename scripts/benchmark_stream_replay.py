@@ -2,7 +2,7 @@
 """Benchmark how a streamed chat answer reaches the browser, before and after batched replay saves.
 
 Runs the shipped stream session code (ActiveConversationStreamSession in
-route_backend_chats.py, with the cache layer in app_settings_cache.py) from two
+functions_chat_stream_registry.py, with the cache layer in app_settings_cache.py) from two
 versions of the repository: a base git ref, by default HEAD (the code before the
 change under test), and the working tree. Storage is in memory, but every Cosmos
 and Redis call waits as it would over a network: the round trip, plus the time
@@ -67,7 +67,13 @@ from functions_stream_timing import StreamTiming  # noqa: E402
 
 
 WORKING_TREE = "working-tree"
-ROUTE_FILE = "application/single_app/route_backend_chats.py"
+# The session classes and their helpers were in the chat route until 1.0.237, which moved them down
+# into two modules. A version's sources are whichever of these files it has.
+SESSION_FILES = (
+    "application/single_app/route_backend_chats.py",
+    "application/single_app/functions_chat_values.py",
+    "application/single_app/functions_chat_stream_registry.py",
+)
 CACHE_FILE = "application/single_app/app_settings_cache.py"
 WORDS = 1000
 PIECES = 1300
@@ -488,16 +494,23 @@ class StorageLink:
 
 
 def load_sources(ref):
-    """Source text of the stream route and cache layer: from git for a ref, from disk for the working tree."""
+    """Session sources and cache layer source: from git for a ref, from disk for the working tree."""
     if ref == WORKING_TREE:
-        return tuple((ROOT / name).read_text(encoding="utf-8") for name in (ROUTE_FILE, CACHE_FILE))
-    return tuple(
-        subprocess.run(
-            ["git", "show", f"{ref}:{name}"], cwd=ROOT, check=True, capture_output=True,
-            text=True, encoding="utf-8",
-        ).stdout
-        for name in (ROUTE_FILE, CACHE_FILE)
-    )
+        names = [name for name in SESSION_FILES if (ROOT / name).is_file()]
+        texts = [(ROOT / name).read_text(encoding="utf-8") for name in (*names, CACHE_FILE)]
+    else:
+        names = subprocess.run(
+            ["git", "ls-tree", "--name-only", ref, "--", *SESSION_FILES], cwd=ROOT, check=True,
+            capture_output=True, text=True, encoding="utf-8",
+        ).stdout.split()
+        texts = [
+            subprocess.run(
+                ["git", "show", f"{ref}:{name}"], cwd=ROOT, check=True, capture_output=True,
+                text=True, encoding="utf-8",
+            ).stdout
+            for name in (*names, CACHE_FILE)
+        ]
+    return texts[:-1], texts[-1]
 
 
 def load_version(ref):
@@ -521,10 +534,10 @@ def load_cache_module(source, label):
     return module
 
 
-def load_session_module(source, cache, clock, writer):
-    """The stream session classes from a version of the route, bound to that version's cache layer."""
+def load_session_module(sources, cache, clock, writer):
+    """The stream session classes from a version of the app, bound to that version's cache layer."""
     definitions = []
-    for node in ast.parse(source).body:
+    for node in (node for source in sources for node in ast.parse(source).body):
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in SESSION_NAMES:
             definitions.append(node)
         elif isinstance(node, ast.Assign) and any(
@@ -545,7 +558,7 @@ def load_session_module(source, cache, clock, writer):
         "_authorize_personal_conversation_access": lambda *args, **kwargs: {},
         "AzureError": AzureError, "STREAM_REPLAY_WRITER": writer,
     }
-    exec(compile(ast.Module(body=definitions, type_ignores=[]), str(APP / "route_backend_chats.py"), "exec"), namespace)
+    exec(compile(ast.Module(body=definitions, type_ignores=[]), str(APP / "functions_chat_stream_registry.py"), "exec"), namespace)
     return SimpleNamespace(**namespace)
 
 
@@ -609,7 +622,7 @@ def run_measurement(spec):
     if scenario != "nothing-saved":
         ref = spec["base_ref"] if scenario == "cosmos-before" else WORKING_TREE
         version = load_version(ref)
-        route_source, cache_source = load_sources(ref)
+        session_sources, cache_source = load_sources(ref)
         cache = load_cache_module(cache_source, scenario)
         container = MemoryContainer()
         containers = container
@@ -636,7 +649,7 @@ def run_measurement(spec):
         if cache.app_cache_is_using_redis != (scenario == "redis"):
             raise RuntimeError(f"The cache layer did not configure the {scenario} scenario.")
         writer = StreamReplayWriter(interval_seconds=STREAM_REPLAY_FLUSH_SECONDS * clock.scale)
-        module = load_session_module(route_source, cache, clock, writer)
+        module = load_session_module(session_sources, cache, clock, writer)
         for index in range(streams):
             submission_id = f"{SUBMISSION_PREFIX}{index:012x}"
             attempt = StorageLink(AttemptRecord(submission_id), kind="attempt", network=network, clock=clock, log=log)

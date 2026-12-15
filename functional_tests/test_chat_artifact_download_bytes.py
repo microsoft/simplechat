@@ -156,8 +156,9 @@ def artifact_download(saved_chat):
         ),
     }
     load_definitions("functions_simplechat_operations.py", {"download_blob_content"}, namespace)
+    load_definitions("functions_chat_artifact_access.py", {"_get_authorized_chat_artifact_message"}, namespace)
     load_definitions("route_enhanced_citations.py", {
-        "_get_authorized_chat_artifact_message", "_resolve_generated_artifact_file_name",
+        "_resolve_generated_artifact_file_name",
         "_normalize_response_file_name", "_build_content_disposition",
         "_serve_chat_artifact_download", "download_chat_artifact", "enforce_screened_citation_response",
     }, namespace)

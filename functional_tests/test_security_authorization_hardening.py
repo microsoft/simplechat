@@ -16,6 +16,7 @@ import ast
 import os
 import sys
 from typing import Any, Dict, List
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -52,7 +53,7 @@ GROUP_PROMPTS_FILE = os.path.join(ROOT_DIR, "application", "single_app", "route_
 GROUPS_FILE = os.path.join(ROOT_DIR, "application", "single_app", "route_backend_groups.py")
 APPROVALS_FILE = os.path.join(ROOT_DIR, "application", "single_app", "functions_approvals.py")
 CONTROL_CENTER_FILE = os.path.join(ROOT_DIR, "application", "single_app", "route_backend_control_center.py")
-CHATS_FILE = os.path.join(ROOT_DIR, "application", "single_app", "route_backend_chats.py")
+CHATS_FILE = CHAT_SOURCES
 TABULAR_PLUGIN_FILE = os.path.join(
     ROOT_DIR,
     "application",
@@ -110,7 +111,7 @@ def read_config_version():
 
 
 def load_functions(file_path, function_names, namespace=None):
-    source = read_file_text(file_path)
+    source = file_path.read_text() if file_path is CHATS_FILE else read_file_text(file_path)
     parsed = ast.parse(source, filename=file_path)
     selected_nodes = [
         node for node in parsed.body

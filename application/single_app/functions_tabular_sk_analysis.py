@@ -28,7 +28,7 @@ from functions_tabular_generated_outputs import (
     emit_tabular_post_processing_thought,
 )
 from functions_tabular_invocations import (
-    get_new_plugin_invocations as _shared_get_new_plugin_invocations,
+    get_new_plugin_invocations,
     get_tabular_invocation_error_message,
     get_tabular_invocation_result_payload,
     is_tabular_filename,
@@ -515,11 +515,6 @@ def build_multi_file_tabular_distinct_value_analysis(successful_results, failed_
         'per_file_results': per_file_results,
         'failed_files': failed_results,
     }, indent=2, default=str)
-
-
-def get_new_plugin_invocations(invocations, baseline_count):
-    """Compatibility shim for existing chat-route imports and call sites."""
-    return _shared_get_new_plugin_invocations(invocations, baseline_count)
 
 
 def split_tabular_plugin_invocations(invocations):

@@ -25,6 +25,7 @@ sys.path.insert(0, str(APP_ROOT))
 
 import functions_mixed_source_orchestration as orchestration  # pyright: ignore[reportMissingImports]
 from functions_tabular_analysis import get_new_plugin_invocations  # pyright: ignore[reportMissingImports]
+from test_support.chat_sources import CHAT_SOURCES
 
 
 def _load_evidence_comparison():
@@ -58,7 +59,7 @@ def _load_evidence_comparison():
 
 
 def _load_route_helpers(function_names, namespace=None):
-    route_path = APP_ROOT / "route_backend_chats.py"
+    route_path = CHAT_SOURCES
     source = route_path.read_text(encoding="utf-8")
     tree = ast.parse(source, filename=str(route_path))
     selected_nodes = [
@@ -429,19 +430,9 @@ def test_tabular_invocation_slicing_is_extracted_without_route_runtime_import():
     assert get_new_plugin_invocations(invocations, len(invocations) + 1) == []
     assert ("route_backend_chats" in sys.modules) is route_was_loaded
 
-    tabular_source = (APP_ROOT / "functions_tabular_analysis.py").read_text(encoding="utf-8")
-    route_source = (APP_ROOT / "route_backend_chats.py").read_text(encoding="utf-8")
-    function_source = ast.get_source_segment(
-        tabular_source,
-        next(
-            node
-            for node in ast.parse(tabular_source).body
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "get_new_plugin_invocations"
-        ),
-    ) or ""
-    assert "_load_chat_helper" not in function_source
-    assert "return _shared_get_new_plugin_invocations" in route_source
+    # One definition, which chat and workflow both import (1.0.237).
+    assert get_new_plugin_invocations.__module__ == "functions_tabular_invocations"
+    assert CHAT_SOURCES.read_text(encoding="utf-8").count("def get_new_plugin_invocations(") == 1
 
 
 def test_manifest_and_tabular_cancellation_stop_work_without_failure_downgrade():

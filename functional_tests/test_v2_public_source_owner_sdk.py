@@ -356,7 +356,7 @@ def test_enhanced_citation_owner_returns_sdk_artifact_and_uses_plain_upload_rows
         "assert_generated_chat_artifact_is_published_for_user": lambda *_args: None,
     }
     owner = _source_owner(
-        "route_enhanced_citations.py", {"_get_authorized_chat_artifact_message"}, namespace,
+        "functions_chat_artifact_access.py", {"_get_authorized_chat_artifact_message"}, namespace,
     )
     artifact = owner["_get_authorized_chat_artifact_message"]("reader", "conversation", "artifact")
     assert type(artifact) is CosmosDict and artifact["_etag"] == point["_etag"]

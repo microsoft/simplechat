@@ -31,7 +31,7 @@ import json
 from pathlib import Path
 import sys
 from typing import Any, Dict, List
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from flask import jsonify
@@ -340,6 +340,15 @@ def test_orchestration_still_checks_uploaded_documents_it_reads_as_inputs(change
 class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
     def setUp(self):
         super().setUp()
+        # These replies carry no generated file, so reading their history opens none.
+        history_imports = patch.dict(sys.modules, {
+            "functions_chat_artifact_access": fake_module(
+                "functions_chat_artifact_access",
+                _get_authorized_chat_artifact_message=Mock(side_effect=AssertionError("No file is opened here.")),
+            ),
+        })
+        history_imports.start()
+        self.addCleanup(history_imports.stop)
         self.telemetry = patch.dict(sys.modules, {
             "functions_appinsights": fake_module(
                 "functions_appinsights", log_event=lambda *args, **kwargs: None,
@@ -397,7 +406,7 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
         }
 
     def chat_artifact_authorizer(self, message):
-        return load_body("route_enhanced_citations.py", "_get_authorized_chat_artifact_message", {
+        return load_body("functions_chat_artifact_access.py", "_get_authorized_chat_artifact_message", {
             "cosmos_conversations_container": self.conversations,
             "cosmos_messages_container": FakeContainer({message["id"]: message}),
             "CosmosResourceNotFoundError": MissingDocument,

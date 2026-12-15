@@ -241,7 +241,7 @@ def artifact_source():
         "assert_generated_file_approval_allows_download": approval_check,
         "assert_document_available": lambda *args, **kwargs: pytest.fail("Artifact reauthorized original documents."),
     }
-    run_definitions("route_enhanced_citations.py", {"_get_authorized_chat_artifact_message"}, namespace)
+    run_definitions("functions_chat_artifact_access.py", {"_get_authorized_chat_artifact_message"}, namespace)
 
     @contextmanager
     def open_stream(record, *, check):

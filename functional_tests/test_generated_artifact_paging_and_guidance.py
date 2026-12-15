@@ -38,6 +38,7 @@ if str(APP_DIR) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 from functions_generated_file_exports import (  # noqa: E402
@@ -297,7 +298,7 @@ def test_route_resolves_guidance_format_from_clarification():
     """The chat routes must resolve guidance from the pending format, not the raw message."""
     print("Testing route guidance format resolution...")
     try:
-        route_source = (APP_DIR / 'route_backend_chats.py').read_text(encoding='utf-8')
+        route_source = CHAT_SOURCES.read_text(encoding='utf-8')
 
         # The definition, the two chat paths, and (since 1.0.59) the file publication that
         # finishes an agent reply written after the person answered the agent's form.

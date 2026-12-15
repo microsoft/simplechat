@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.237)**
+
+#### Bug Fixes
+
+*   **Services No Longer Import Route Modules**
+    *   Orchestration, workflows, agents, the Control Center and the content review imported route modules to use functions defined there. Fourteen such imports closed import cycles, and one more was a lookup by module name.
+    *   Those functions moved, unchanged, into seventeen modules, such as `functions_tabular_sk_analysis` (the tabular analysis run), `functions_chat_web_search` (web search), `functions_chat_stream_registry` (replies being streamed) and `functions_personal_conversation_access` (who may use a personal conversation). `route_backend_chats.py` goes from 33,422 to 21,716 lines.
+    *   A new test fails when a module below the routes imports a route or holds a route's module name as a string. The broken access control check now also covers the moved conversation reads.
+    *   Chat, search, generated files, workflows and the Control Center behave as before. The import layering guard's allow-list goes from 112 to 98 links.
+    *   (Ref: `route_backend_chats.py`, `functions_tabular_sk_analysis.py`, `functions_chat_web_search.py`, `functions_chat_stream_registry.py`, `import_layers.json`, `test_route_layering.py`, `IMPORT_LAYERING_ROUTES_FIX.md`)
+
 ### **(v1.0.236)**
 
 #### Bug Fixes

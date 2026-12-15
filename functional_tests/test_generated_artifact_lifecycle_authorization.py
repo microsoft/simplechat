@@ -26,7 +26,7 @@ file_policy = import_app_module("functions_orchestration_execution_policy")
 ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = ROOT / "application" / "single_app"
 OPERATIONS_FILE = APP_ROOT / "functions_simplechat_operations.py"
-ROUTE_FILE = APP_ROOT / "route_enhanced_citations.py"
+ACCESS_FILE = APP_ROOT / "functions_chat_artifact_access.py"
 EXPORT_MODULE = APP_ROOT / "functions_tabular_generated_exports.py"
 IMPLEMENTED_VERSION = "0.250.180"
 
@@ -109,8 +109,8 @@ def load_operation_helpers(conversation_item, message_item, run_item=None):
 
 
 def load_route_helper(message_item, publication_assertion, approval_assertion=None):
-    source = ROUTE_FILE.read_text(encoding="utf-8")
-    tree = ast.parse(source, filename=str(ROUTE_FILE))
+    source = ACCESS_FILE.read_text(encoding="utf-8")
+    tree = ast.parse(source, filename=str(ACCESS_FILE))
     helper = next(
         node for node in tree.body
         if isinstance(node, ast.FunctionDef) and node.name == "_get_authorized_chat_artifact_message"
@@ -125,7 +125,7 @@ def load_route_helper(message_item, publication_assertion, approval_assertion=No
     }
     module = ast.Module(body=[helper], type_ignores=[])
     ast.fix_missing_locations(module)
-    exec(compile(module, str(ROUTE_FILE), "exec"), namespace)
+    exec(compile(module, str(ACCESS_FILE), "exec"), namespace)
     return namespace["_get_authorized_chat_artifact_message"]
 
 

@@ -1,7 +1,7 @@
 # module_imports.py
 """Give selected application definitions the names their own module imports.
 
-Version: 0.261.511
+Version: 1.0.237
 Implemented in: 0.261.511
 
 A harness that copies a few functions out of an application file must also provide
@@ -14,7 +14,8 @@ always win.
 
 import ast
 
-from test_support.agent_delegation import APP_ROOT
+from test_support.chat_sources import CHAT_SOURCES
+from test_support.agent_delegation import application_source
 
 
 def read_names(nodes):
@@ -28,10 +29,11 @@ def read_names(nodes):
 def load_module_imports(file_name, nodes, namespace, *, assignments=False):
     """Run ``file_name``'s import statements for the names ``nodes`` read and ``namespace`` lacks.
 
+    ``file_name`` is a file of the application, or ``chat_sources.CHAT_SOURCES``.
     With ``assignments``, module-level constants the definitions read are run too.
     Returns ``namespace``.
     """
-    tree = ast.parse((APP_ROOT / file_name).read_text(encoding="utf-8-sig"))
+    tree = ast.parse(application_source(file_name).read_text(encoding="utf-8-sig"))
     wanted = read_names(nodes) - set(namespace)
     body = []
     for node in tree.body:

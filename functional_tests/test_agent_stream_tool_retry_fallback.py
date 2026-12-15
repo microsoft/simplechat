@@ -11,6 +11,7 @@ calling disabled for retryable tool-choice and header-size failures.
 
 from pathlib import Path
 import traceback
+from test_support.chat_sources import CHAT_SOURCES
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +25,7 @@ def assert_contains(file_path: Path, expected: str) -> None:
 
 def test_agent_stream_retry_helpers() -> None:
     print("🧪 Running test_agent_stream_retry_helpers...")
-    chats_path = ROOT / "application" / "single_app" / "route_backend_chats.py"
+    chats_path = CHAT_SOURCES
 
     assert_contains(chats_path, "def classify_agent_stream_retry_mode(stream_error):")
     assert_contains(chats_path, "def apply_agent_stream_retry_mode(agent, retry_mode):")
@@ -38,7 +39,7 @@ def test_agent_stream_retry_helpers() -> None:
 
 def test_agent_stream_retry_wiring() -> None:
     print("🧪 Running test_agent_stream_retry_wiring...")
-    chats_path = ROOT / "application" / "single_app" / "route_backend_chats.py"
+    chats_path = CHAT_SOURCES
 
     assert_contains(chats_path, "candidate_retry_plan = classify_agent_stream_retry_mode(stream_error)")
     assert_contains(chats_path, "if candidate_retry_plan and not accumulated_content and attempt_number == 0 and not delegation_budget.attempts:")

@@ -189,6 +189,7 @@ from functions_tabular_generated_outputs import (
     maybe_create_tabular_generated_output,
     question_requests_tabular_structured_object_output,
 )
+from functions_tabular_invocations import get_new_plugin_invocations
 from functions_tabular_related_documents import (
     _normalize_requested_scope_ids,
     augment_tabular_invocations_with_related_document_evidence,
@@ -196,7 +197,6 @@ from functions_tabular_related_documents import (
 )
 from functions_tabular_sk_analysis import (
     build_tabular_file_context,
-    get_new_plugin_invocations,
     get_tabular_tool_thought_payloads,
     is_tabular_schema_summary_question,
     run_tabular_analysis_with_thought_tracking,

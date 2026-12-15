@@ -280,7 +280,7 @@ These changes are small and sit in code that other work owns:
 - `functions_orchestration_planner.py`: the accepted-plan record.
 - `functions_appinsights.py`: allowlist entries for `offer_path`, `wait_kind`, `claim_holder`
   (codes), `step_shapes` (a code list) and `output_id_hash` (a hash).
-- `route_backend_chats.py` (`perform_research_web_searches`): see the fix document for item 92.
+- `functions_chat_web_search.py` (`perform_research_web_searches`; in `route_backend_chats.py` until 1.0.237): see the fix document for item 92.
 
 ### Files
 

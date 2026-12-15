@@ -29,11 +29,12 @@ import functions_m365_execution as execution
 from functions_m365_citations import set_request_m365_display_time_zone
 from action_runtime_contracts import action_binding_key
 from m365_interaction import M365SignInRequired
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.m365 import CosmosContainer
 
 
 def production_chat_helpers(namespace):
-    path = APP / "route_backend_chats.py"
+    path = CHAT_SOURCES
     tree = ast.parse(path.read_text(encoding="utf-8-sig"))
     names = {"_set_authorized_chat_request_context", "_create_personal_conversation"}
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
@@ -127,7 +128,7 @@ def test_selected_action_is_bound_before_preflight_and_new_chat_survives_auth_pa
 
 
 def test_stream_authorizes_selected_actions_before_any_kernel_initialization():
-    tree = ast.parse((APP / "route_backend_chats.py").read_text(encoding="utf-8-sig"))
+    tree = ast.parse(CHAT_SOURCES.read_text(encoding="utf-8-sig"))
     streams = [
         node for node in ast.walk(tree)
         if isinstance(node, ast.FunctionDef) and node.name == "generate"

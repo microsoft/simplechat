@@ -277,7 +277,7 @@ def test_proven_empty_native_query_is_a_valid_zero_record_result(native_run, mon
     invocation = SimpleNamespace(result=ToolResult(json.dumps({
         "filename": native_run.source["file_name"], "data": [], "returned_rows": 0, "total_matches": 0,
     })))
-    monkeypatch.setitem(sys.modules, "route_backend_chats", SimpleNamespace(
+    monkeypatch.setitem(sys.modules, "functions_tabular_invocations", SimpleNamespace(
         _build_tabular_generated_output_source_candidate=lambda values: None,
         get_tabular_invocation_error_message=lambda value: None,
         get_tabular_invocation_result_payload=lambda value: json.loads(value.result),

@@ -193,7 +193,7 @@ def test_actual_chat_handoff_uses_known_records_when_relevance_has_no_matches(re
         "EXCEL_EVIDENCE_MARKER": excel.EXCEL_EVIDENCE_MARKER,
         "execute_tabular_evidence_sources": lambda sources, callback, mode, **kwargs: [callback(source) for source in sources],
     }
-    _load_functions("route_backend_chats.py", {"_execute_excel_native_inspection_evidence"}, namespace)
+    _load_functions("functions_mixed_source_tabular_evidence.py", {"_execute_excel_native_inspection_evidence"}, namespace)
     result = namespace["_execute_excel_native_inspection_evidence"](
         [{"document_id": "doc", "scope": "group", "group_id": "group"}],
         "List every cell note and threaded comment and the saved cell values",

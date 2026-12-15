@@ -477,7 +477,7 @@ def test_analyze_publication_check_shows_the_family_message(chat, family, messag
 
 
 def test_history_placeholders_no_longer_blame_access_confirmation():
-    from functions_generated_artifact_sources import _UNAVAILABLE_HISTORY
+    from functions_generated_artifact_history import _UNAVAILABLE_HISTORY
 
     for placeholder in (saved.UNAVAILABLE_ANALYSIS_MESSAGE, _UNAVAILABLE_HISTORY):
         assert "could not be confirmed" not in placeholder

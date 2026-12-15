@@ -44,6 +44,8 @@ from semantic_kernel.functions import kernel_function
 
 from test_document_analysis_lossless_artifacts import load_module_functions
 from test_saved_analysis_service import ChatSections, read_options, saved, saved_chat
+from test_support.agent_delegation import application_source
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import import_app_module, stubbed_config
 
 from content_screening import access as screening_access
@@ -95,7 +97,7 @@ def model_budget(limits):
 
 
 def load_functions(filename, names, namespace):
-    path = APP / filename
+    path = application_source(filename)
     tree = ast.parse(path.read_text(encoding="utf-8"))
     nodes = [
         node for node in ast.walk(tree)
@@ -621,7 +623,7 @@ def chat(saved_chat, monkeypatch):
         "_apply_admin_new_conversation_model_defaults", "_has_chat_agent_selection",
         "_normalize_default_reasoning_effort",
     }
-    load_functions("route_backend_chats.py", names, namespace)
+    load_functions(CHAT_SOURCES, names, namespace)
 
     def background_response(factory, **kwargs):
         events = []
@@ -865,7 +867,7 @@ def test_local_agent_saved_followup_disables_tools_and_budgets_real_instructions
         "_resolve_canonical_chat_agent": lambda *args, **kwargs: selected,
         "load_user_semantic_kernel": load_agent,
     })
-    load_functions("route_backend_chats.py", {
+    load_functions("functions_agent_stream_retry.py", {
         "apply_agent_stream_retry_mode", "restore_agent_stream_retry_state",
     }, namespace)
     with chat.client.session_transaction() as user_session:

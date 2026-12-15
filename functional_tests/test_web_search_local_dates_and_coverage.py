@@ -147,7 +147,7 @@ def test_coverage_check_returns_a_typed_verdict():
 
 
 def _run_searches(monkeypatch, replies, *, deep_research_enabled=False):
-    import route_backend_chats as chats
+    import functions_chat_web_search as chats
 
     searches = []
 

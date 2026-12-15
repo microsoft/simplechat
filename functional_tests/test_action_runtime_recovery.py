@@ -83,8 +83,8 @@ def recovery_env(monkeypatch):
         healthy = bind_action_origin({"id": "mail", "name": "mail", "type": "m365_email"}, "personal", "alice")
         actions = [action, healthy]
         agent = {"id": "agent", "name": "FED agent", "actions_to_load": ["calendar", "mail"]}
-        monkeypatch.setitem(sys.modules, "route_backend_chats", seam(
-            "route_backend_chats", _resolve_canonical_chat_agent=lambda *args: deepcopy(agent),
+        monkeypatch.setitem(sys.modules, "functions_chat_agent_selection", seam(
+            "functions_chat_agent_selection", _resolve_canonical_chat_agent=lambda *args: deepcopy(agent),
         ))
 
         def load(kernel, names, values, *args, **kwargs):
@@ -529,6 +529,7 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
     import functions_settings
     import functions_authentication as authentication
     import route_backend_chats as chats
+    import functions_chat_agent_selection as selection
     import semantic_kernel_loader as loader
     from action_runtime_contracts import ActionLoadRequired, action_binding_key
     from functions_action_manifest import bind_action_origin
@@ -559,6 +560,7 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
     with patch.object(functions_settings, "get_settings", return_value=settings), \
          patch.object(chats, "get_settings", return_value=settings), \
          patch.object(chats, "_resolve_canonical_chat_agent", side_effect=lambda *args: deepcopy(agent)), \
+         patch.object(selection, "_resolve_canonical_chat_agent", side_effect=lambda *args: deepcopy(agent)), \
          patch.object(authentication, "get_user_profile_image", return_value=None), \
          patch.object(catalog, "resolve_action_manifest", side_effect=lambda *args: deepcopy(action)), \
          patch.object(loader, "load_agent_core_plugins", return_value=None), \
@@ -630,6 +632,7 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
     import functions_settings
     import functions_authentication as authentication
     import route_backend_chats as chats
+    import functions_chat_agent_selection as selection
     import semantic_kernel_loader as loader
     from action_runtime_contracts import ActionLoadRequired, action_binding_key
     from functions_action_manifest import bind_action_origin
@@ -673,6 +676,7 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
     with patch.object(functions_settings, "get_settings", return_value=settings), \
          patch.object(chats, "get_settings", return_value=settings), \
          patch.object(chats, "_resolve_canonical_chat_agent", side_effect=lambda *args: deepcopy(agent)), \
+         patch.object(selection, "_resolve_canonical_chat_agent", side_effect=lambda *args: deepcopy(agent)), \
          patch.object(authentication, "get_user_profile_image", return_value=None), \
          patch.object(catalog, "resolve_action_manifest", side_effect=lambda *args: deepcopy(action)), \
          patch.object(loader, "load_agent_core_plugins", return_value=None), \
