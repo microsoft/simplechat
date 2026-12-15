@@ -40,9 +40,11 @@ from functions_orchestration_registry import get_capability  # noqa: E402
 from functions_orchestration_services import _result_detail  # noqa: E402
 from test_support.orchestration_results import ResultFixture, complete  # noqa: E402
 import test_orchestration_dependency_runtime as dependency  # noqa: E402
-from test_orchestration_dependency_runtime import runtime  # noqa: E402,F401 (fixture)
 import test_orchestration_deliverables as deliverables  # noqa: E402
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402,F401
+
+# The executor runtime fixture, registered in this module for pytest.
+runtime = dependency.runtime
 
 
 def binding(step_id=None, output_name=None, existing=None):
@@ -188,6 +190,7 @@ def test_a_register_that_adds_to_its_table_is_admitted(change):
     enumerates = {"inputs": ["rows"], "rows": "all"}
     inputs = {"rows": binding("calculate", "records")}
     calculate = calculate_step()
+    before = []
     if change == "selected":
         enumerates = {"inputs": ["rows"], "rows": "selected", "condition": "Open items."}
     elif change == "two_inputs":
@@ -195,6 +198,7 @@ def test_a_register_that_adds_to_its_table_is_admitted(change):
         other["step_id"] = "other"
         inputs["more"] = binding("other", "records")
         enumerates = {"inputs": ["rows", "more"], "rows": "all"}
+        before = [other]
     elif change == "new_column":
         columns = [*COLUMNS, {"name": "next_action", "value_type": "string", "nullable": False}]
     elif change == "pdf":
@@ -203,9 +207,7 @@ def test_a_register_that_adds_to_its_table_is_admitted(change):
         calculate["outputs"][0].pop("columns")
     else:
         enumerates = {"rows": "authored"}
-    plan = [calculate, compose_step(enumerates, columns=columns, inputs=inputs), render]
-    if change == "two_inputs":
-        plan.insert(0, other)
+    plan = [*before, calculate, compose_step(enumerates, columns=columns, inputs=inputs), render]
     _validate_records_enumerations(plan, {})
 
 
