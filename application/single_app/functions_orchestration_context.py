@@ -39,6 +39,7 @@ import re
 from copy import deepcopy
 from datetime import datetime, timezone
 
+from elicitation_typed_choices import ACCEPTED_CHOICES_FIELD, accepted_choices_from
 from functions_appinsights import log_event, workflow_log_context
 from public_chat_scope_state import (
     PublicChatScopeError, aggregate_public_workspace_ids, current_public_chat_scope,
@@ -62,6 +63,7 @@ from functions_orchestration_registry import (
     resolve_available_capability_ids,
 )
 from functions_orchestration_schema import validate_elicitation_response
+from functions_orchestration_shown_outputs import run_shown_outputs
 from functions_prompt_metadata import build_prompt_selection_metadata
 from functions_request_calendar import request_calendar
 from functions_model_catalog import ModelCatalogError
@@ -1401,9 +1403,14 @@ def build_current_message_search_text(user_message, answered_questions):
 
 
 def build_elicitation_user_request(user_message, answered_questions):
+    """The request with the accepted answers appended as supplemental text.
+
+    An answer with typed choices is left out (from 1.0.231): it is not supplemental to the
+    request but a fact the plan is checked against, given to the planner as ``accepted_choices``.
+    """
     accepted = []
     for answer in answered_questions or []:
-        if answer.get('action', 'accept') != 'accept':
+        if answer.get('action', 'accept') != 'accept' or answer.get(ACCEPTED_CHOICES_FIELD):
             continue
         accepted.append({
             'question': answer.get('question', ''),
@@ -2404,6 +2411,10 @@ def build_run_ledger(runs, settings=None, answered_questions=None, source_scopes
                 }
                 for item in (run.get('artifacts') or ())[:LEDGER_MAX_DOCUMENTS_PER_RUN]
                 if isinstance(item, dict)
+            ] + [
+                # What else the turn showed (a map, a chart, an operation, an image), the result
+                # that holds it and the results it was made from (from 1.0.230).
+                item for item in run_shown_outputs(run, LEDGER_MAX_DOCUMENTS_PER_RUN)
             ],
             'outcome': run.get('planning_outcome') or turn_outcome(attempts),
         })
@@ -3032,6 +3043,10 @@ def build_planner_context(
         'message': _text(user_message),
         'user_request': build_elicitation_user_request(user_message, answered_questions),
         'clarifications': deepcopy(answered_questions or []),
+        # The answers the person chose from typed options, which the plan is held to (from 1.0.231).
+        # Present only when there are any, so a turn without them sees the context it always did.
+        **({'accepted_choices': accepted_choices_from(answered_questions)}
+           if accepted_choices_from(answered_questions) else {}),
         'original_message': _text(original_message) if original_message is not None else _text(user_message),
         'request_resolution': request_resolution or {},
         'request_calendar': request_calendar(time_zone, datetime.now(timezone.utc)),

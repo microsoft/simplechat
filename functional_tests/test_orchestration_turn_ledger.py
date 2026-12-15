@@ -304,7 +304,9 @@ def test_the_summary_is_counts_and_the_owner_reads_the_saved_record(logged):
         "repeated_finding_count": 1, "asked_again_count": 2, "ceiling_count": 0, "closer_look_count": 0,
         # From 0.261.549: these three findings name a rule and hold nothing to act on, and the
         # failed step's author was asked again, so no failed step went without a correction.
-        "finding_without_detail_count": 3, "failed_step_without_correction_count": 0, "attempt_count": 1,
+        "finding_without_detail_count": 3, "failed_step_without_correction_count": 0,
+        # From 1.0.230: outputs a step made are counted on their own, never as told.
+        "output_count": 0, "attempt_count": 1,
         "step_count": 2, "failed_step_count": 1, "recovery_count": 1, "recovered_count": 1,
         "last_attempt_outcome": "failed",
         "last_attempt_code": "native_execution_failed", "ledger_truncated": False, "ledger_saved": True,

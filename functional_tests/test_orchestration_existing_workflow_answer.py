@@ -2,7 +2,7 @@
 # test_orchestration_existing_workflow_answer.py
 """
 Functional test for an answer that states a saved workflow the user already has.
-Version: 1.0.201
+Version: 1.0.231
 Implemented in: 1.0.97
 
 This test ensures that an answer step can be given a saved workflow as a typed input. In run 19
@@ -185,9 +185,12 @@ def test_the_planner_asks_which_workflow_and_keeps_the_preview(planner):
     flat = " ".join(instructions.split())
     assert (
         "When one already does what the user asks and the user has not said whether to use it or to create "
-        "another, use the existing elicitation shape to ask before planning"
+        "another, ask before planning with the workflow choice question"
     ) in flat
-    assert '"Use <its name>" for each such workflow and "Create a new workflow"' in flat
+    # From 1.0.231 the server writes the options, each with a typed value the plan is held to.
+    assert '{"reason":"workflow_choice","document_ids":[],"workflows":[' in flat
+    assert 'The server writes its options ("Use <name>" for each, and "Create a new workflow")' in flat
+    assert 'do the request now, in this chat turn, from that workflow\'s definition' in flat
     assert 'name its handle in "workflows" of the compose step that answers' in flat
     assert "a recurring request still gets its preview of the current period" in flat
 
