@@ -12,6 +12,21 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A revised plan whose answer step would be refused for the same condition is returned to the planner before it runs, even when its instruction is reworded or its inputs are renamed.
     *   (Ref: `functions_orchestration_result_runtime.py`, `functions_orchestration_schema.py`, `functions_orchestration_plan_successor.py`, `RUN25_TABLE_REACH_FIX.md`)
 
+### **(v1.0.247)**
+
+#### Bug Fixes
+
+*   **A Question an Action Can Answer Is No Longer Limited to the Conversation**
+    *   Some questions that an available action could answer were answered with "cannot be determined", often as the first message of a chat. The first step reads only the conversation. When it could not interpret the question, what it said about sources still limited the plan to the conversation.
+    *   When that step raises a question instead of resolving the request, the planner now decides with every document, agent and action it has. It can still ask the person the question.
+    *   Changes to an earlier answer, such as "put that in a table", still use only the conversation.
+    *   (Ref: `route_backend_orchestration.py`, `test_orchestration_unresolved_question_sources.py`, `ORCHESTRATION_UNRESOLVED_QUESTION_SOURCES_FIX.md`)
+
+*   **Test Connection Names the Setting to Correct**
+    *   When an action's settings were refused before connecting, **Test Connection** said only that the configuration was invalid. It now names each setting to correct, such as `endpoint` or `warehouse`, and the log record does too. A setting's value is never shown or logged.
+    *   This covers OpenAPI, Azure Maps, Blob Storage, Databricks, Log Analytics, MCP, Microsoft Decision, Snowflake and Tableau actions.
+    *   (Ref: `route_backend_plugins.py`, `plugin_health_checker.py`, `functions_action_manifest.py`, `ACTION_CONNECTION_TEST_NAMED_SETTINGS_FIX.md`)
+
 ### **(v1.0.242)**
 
 #### Bug Fixes
