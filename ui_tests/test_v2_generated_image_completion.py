@@ -1,7 +1,7 @@
 # test_v2_generated_image_completion.py
 """
 Real-store and real-component coverage for generated image completion messages.
-Version: 0.261.361
+Version: 1.0.257
 Implemented in: 0.261.356
 
 Only HTTP is mocked. Live image_url completions, legacy image frames, saved-message
@@ -75,9 +75,6 @@ class CompletionApi(ImageReferenceApi):
             return
         if path.endswith("/metadata"):
             route.fulfill(json={})
-            return
-        if path == "/api/action-credentials/pending":
-            route.fulfill(json={"requests": []})
             return
         if path in ("/api/get_messages", "/api/v2/chat/messages"):
             if self.defer_messages:

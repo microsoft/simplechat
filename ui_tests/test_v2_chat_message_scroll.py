@@ -1,7 +1,7 @@
 # test_v2_chat_message_scroll.py
 """
 Real-component browser regression for V2 chat message reading positions.
-Version: 0.261.319
+Version: 1.0.257
 Implemented in: 0.261.318
 
 Production MessageList, chat store, completion handling and CSS run in Chromium.
@@ -26,7 +26,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
     editor_assets,
     editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload
+from v2_pending_action_stubs import answer_background_poll
 from test_v2_orchestration_streaming_bubble import INSTALL_STREAMS
 
 
@@ -48,10 +48,10 @@ class ScrollApi:
     def handle(self, route):
         request = route.request
         path = urlsplit(request.url).path
+        if answer_background_poll(route):
+            return
         if request.method == "GET" and path in self.assets:
             route.fulfill(path=str(self.assets[path]))
-        elif is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
         elif path == "/favicon.ico":
             route.fulfill(status=204)
         else:

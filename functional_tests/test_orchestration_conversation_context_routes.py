@@ -1,7 +1,7 @@
 # test_orchestration_conversation_context_routes.py
 """
 Functional tests for conversation context across current orchestration HTTP/SSE routes.
-Version: 1.0.224
+Version: 1.0.257
 Implemented in: 0.261.096
 Prompt attachment integration: 0.261.097
 Direct action integration: 0.261.098
@@ -11,6 +11,7 @@ Atomic plan revision persistence: 0.261.102
 Single orchestration contract updated in: 0.261.139
 Scoped saved planning identity added in: 0.261.325
 Read failures refused before the plan stream (source scope record): 1.0.193
+Rendering double answers the run detail route's single read of both file lists: 1.0.257
 
 Uses the production Flask orchestration Blueprint through the initialized offline
 Gather / Reason / Render harness. The tests keep the route-level conversation
@@ -424,6 +425,8 @@ class ConversationRouteTests(unittest.TestCase):
                 rendering=SimpleNamespace(
                     list_public_outputs=lambda run_id: [],
                     committed_artifacts=lambda run_id: [],
+                    # The run detail route reads both lists in one call (from 0.261.549).
+                    public_outputs_and_artifacts=lambda run_id: ([], []),
                 ),
                 external_source_admission=lambda *a, **k: None,
                 external_source_preflight=lambda *a, **k: None,

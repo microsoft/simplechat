@@ -48,7 +48,7 @@ from functions_prompt_metadata import build_prompt_selection_metadata  # noqa: E
 from test_v2_chat_context_selection import ContextApi, open_picker, pick_context  # noqa: E402
 from composer_helpers import open_composer_tools  # noqa: E402
 from v2_admin_settings import connect_options  # noqa: E402, F401
-from v2_pending_action_stubs import background_poll_payload, is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -142,11 +142,7 @@ class PromptApi:
         if path == "/favicon.ico":
             route.fulfill(status=204)
             return
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and path == "/api/action-credentials/pending":
-            route.fulfill(json={"requests": [], "csrf_token": "fixture-csrf"})
+        if answer_background_poll(route):
             return
 
         self.requests.append((request.method, path))
@@ -201,10 +197,6 @@ class PromptApi:
             "/api/documents", "/api/group_documents", "/api/public_workspace_documents"
         )):
             self.context.handle(route)
-            return
-        poll = background_poll_payload(request.method, path)
-        if poll is not None:
-            route.fulfill(json=poll)
             return
         self.unexpected.append(f"{request.method} {path}")
         route.fulfill(status=404, json={"error": "Unexpected prompt fixture request."})
