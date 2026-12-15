@@ -79,7 +79,7 @@ Without the route in between, four groups of functions would have closed cycles 
   `queue_direct_tabular_generated_output_from_plan` in `functions_tabular_generated_outputs`.
 
 `functions_tabular_analysis` still offers workflows the same functions and loads each when it is first
-called.
+called, so importing it still loads neither `config` nor a route.
 
 ### Behaviour
 
@@ -105,6 +105,8 @@ route's module name as a string. It also checks that each moved definition has o
 - `functional_tests/cosmos_response_boundaries.json`: the entries of the seven moved functions that read
   Cosmos follow them to their new files, and the module and import fingerprints are refreshed. No Cosmos
   read, query, write or response use changed.
+- `functional_tests/test_support/log_event_built_messages_held.json`: the 29 log messages built from
+  values that moved out of `route_backend_chats.py` are counted in their new files. The total is the same.
 - `scripts/check_broken_access_control.py`: also checks `functions_personal_conversation_access.py`, so
   the moved conversation reads stay under the check. `_resolve_authorized_conversation_context` is the
   access check itself and says so in a `bac-check` comment.
