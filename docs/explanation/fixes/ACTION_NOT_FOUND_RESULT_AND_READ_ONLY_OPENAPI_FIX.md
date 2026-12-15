@@ -35,7 +35,8 @@ The right reply was that nothing was found.
 
 - An HTTP error from the OpenAPI plugin has `error_type: http_status` beside its `status_code`
   and `method`. Its other errors are `response_not_json`, `request_failed`, `operation_failed`
-  and `destination_blocked`.
+  and `destination_blocked`. A write whose answer was lost keeps the type 1.0.240 gave it,
+  `outcome_unknown`, and the answer is told that it may or may not have been carried out.
 - The Bitbucket, Cosmos DB query, SQL query, SQL schema, Log Analytics and RocksDB plugins type
   their errors too. A Log Analytics query that ran and matched no rows is `not_found`.
 

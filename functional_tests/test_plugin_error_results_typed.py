@@ -118,6 +118,12 @@ def test_an_http_error_states_its_status_and_method_as_fields(openapi, monkeypat
     assert (result["error_type"], result["status_code"], result["method"]) == ("http_status", status, "GET")
 
 
+def test_a_write_whose_answer_was_lost_keeps_its_own_type_and_its_status(openapi, monkeypatch):
+    result = call(openapi, monkeypatch, Reply(502), "post")
+    assert (result["error_type"], result["status_code"], result["method"]) == ("outcome_unknown", 502, "POST")
+    assert call(openapi, monkeypatch, Reply(502))["error_type"] == "http_status"
+
+
 def test_the_other_errors_are_typed(openapi, monkeypatch):
     import requests
 

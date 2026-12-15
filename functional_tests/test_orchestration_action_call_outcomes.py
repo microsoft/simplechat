@@ -73,6 +73,22 @@ def test_the_observation_is_typed_and_bounded(runtime):  # noqa: F811
     assert odd["calls"] == [{"position": 1, "outcome": "failed", "arguments": {}}]
 
 
+def test_a_write_whose_answer_was_lost_is_not_stated_as_failed(runtime):  # noqa: F811
+    import functions_orchestration_actions as actions
+    import functions_orchestration_adapters as adapters
+    import functions_orchestration_failures as failures
+
+    lost = {"error": "HTTP 502", "error_type": "outcome_unknown", "status_code": 502, "method": "POST"}
+    assert actions._function_result_outcome(lost) == "failed", "it returned nothing and found nothing"
+    missing = {"outcome": "not_found", "error_type": "http_status", "status_code": 404, "method": "GET"}
+    [note] = adapters._action_call_notes("Reports", failures.action_calls_observation([
+        {**lost, "outcome": "failed", "function": "createReport"}, {**missing, "function": "readReport"},
+    ]))
+    created, read = note.splitlines()[1:]
+    assert "may or may not have been carried out (HTTP 502)" in created and "failed" not in created
+    assert "not found (HTTP 404)" in read
+
+
 def test_the_executor_keeps_the_observation(runtime):  # noqa: F811
     import functions_orchestration_failures as failures
 

@@ -55,6 +55,10 @@ import logging
 import re
 from typing import Dict, Any, List, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+import requests
+from urllib3.exceptions import NewConnectionError
+
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
 from semantic_kernel_plugins.plugin_invocation_logger import (
@@ -63,6 +67,7 @@ from semantic_kernel_plugins.plugin_invocation_logger import (
 )
 from functions_debug import debug_print
 from functions_appinsights import log_event
+from functions_operation_journal_context import current_operation_journal
 from functions_outbound_destinations import OutboundDestinationError
 from functions_outbound_http import guarded_request
 
@@ -102,6 +107,14 @@ OPENAPI_SECRET_ASSIGNMENT_RE = re.compile(
     r"(?i)\b(api[-_]?key|access[-_]?token|client[-_]?secret|connection[-_]?string|password|secret|subscription[-_]?key|token)=([^&\s,;]+)"
 )
 OPENAPI_AUTHORIZATION_VALUE_RE = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+")
+MAX_RESPONSE_SIZE = 100000  # Increased to ~100k characters for better news coverage
+OPENAPI_WRITE_METHODS = frozenset({"post", "put", "patch", "delete"})
+# A gateway answers these when it lost the API's own answer, so a write may have been done.
+OPENAPI_LOST_ANSWER_STATUSES = frozenset({502, 504})
+OPENAPI_UNKNOWN_OUTCOME_MESSAGE = (
+    "The request was sent, but the API's own answer was not received, so this operation may or may "
+    "not have been carried out. Do not repeat it. Check in the service whether it was done."
+)
 
 
 def _normalize_openapi_sensitive_key(key: Any) -> str:
@@ -165,6 +178,124 @@ def _redact_openapi_value(value: Any) -> Any:
     if isinstance(value, (list, tuple, set)):
         return [_redact_openapi_value(item) for item in value]
     return _redact_openapi_string(str(value))
+
+
+def _limit_openapi_response(result: Any) -> Any:
+    """Shorten a parsed response that is too large for the model's context."""
+    # Check response size and truncate if too large to prevent context overflow
+    result_str = str(result)
+    result_size = len(result_str)
+
+    if result_size > MAX_RESPONSE_SIZE:
+        debug_print(f"Response too large ({result_size} chars), truncating to {MAX_RESPONSE_SIZE} chars")
+        logging.warning(f"[OPEN_API_PLUGIN] Large response ({result_size} chars) truncated to prevent context overflow")
+
+        # If it's a list, take more items for news APIs
+        if isinstance(result, list) and len(result) > 10:
+            truncated_result = {
+                "truncated": True,
+                "original_count": len(result),
+                "showing_first": 10,
+                "data": result[:10],
+                "note": f"Response truncated - showing first 10 of {len(result)} items. Use more specific parameters to filter results.",
+                "suggestion": "Try adding filters like date, category, or country to reduce response size"
+            }
+            result = truncated_result
+        # If it's a dict with a list property, truncate the list more intelligently
+        elif isinstance(result, dict):
+            # Create a copy to avoid "dictionary changed size during iteration" error
+            result_copy = result.copy()
+            for key, value in result_copy.items():
+                if isinstance(value, list) and len(value) > 10:
+                    result[key] = value[:10]
+                    result[f"{key}_truncated"] = True
+                    result[f"{key}_original_count"] = len(value)
+            result["truncation_note"] = f"Large arrays truncated to first 10 items to prevent context overflow (original size: {result_size} chars)"
+            result["available_data"] = f"Showing 10 items from available {len(value) if 'value' in locals() else 'many'} items"
+        # If still too large, create a summary with more detail
+        if len(str(result)) > MAX_RESPONSE_SIZE:
+            result = {
+                "truncated": True,
+                "original_size_chars": result_size,
+                "summary": f"Response contains data but is too large ({result_size} chars) for context window",
+                "recommendation": "Use API parameters to filter results (e.g., date range, category, limit)",
+                "note": "The API returned valid data, but it needs to be filtered to be usable",
+                "data_available": True
+            }
+    return result
+
+
+def _openapi_success_result(response: Any, is_write: bool) -> Any:
+    """The result of an operation the API answered with any 2xx status.
+
+    JSON is returned as the API sent it. The other answers have no JSON to return, so their
+    result states what the status means: an empty body, a request accepted but not finished
+    (202), or the text a write answered with. A write is never an error because of its body:
+    reported as one, it would be repeated. Text in answer to a read raises ``ValueError``.
+    """
+    status = response.status_code
+    accepted = status == 202
+    if not (response.content or b"").strip():
+        return {
+            "status_code": status,
+            "status": "accepted" if accepted else "completed",
+            "message": (
+                "The API accepted the request but has not finished it. It returned no content."
+                if accepted else "The API completed the request and returned no content."
+            ),
+        }
+    try:
+        result = _limit_openapi_response(response.json())
+    except ValueError:
+        if not is_write:
+            raise
+        text = _redact_openapi_string(response.text)
+        result = {
+            "status_code": status,
+            "status": "accepted" if accepted else "completed",
+            "message": (
+                "The API accepted the request but has not finished it. Its answer is text, not JSON."
+                if accepted else "The API answered with a success status. Its answer is text, not JSON."
+            ),
+            "response": text[:MAX_RESPONSE_SIZE],
+        }
+        if len(text) > MAX_RESPONSE_SIZE:
+            result["truncated"] = True
+            result["original_size_chars"] = len(text)
+        return result
+    if accepted:
+        return {
+            "status_code": status,
+            "status": "accepted",
+            "message": "The API accepted the request but has not finished it.",
+            "response": result,
+        }
+    return result
+
+
+def _openapi_request_may_have_run(error: Exception) -> bool:
+    """Whether a failed request may have reached the API before its answer was lost."""
+    if isinstance(error, (
+        requests.exceptions.ConnectTimeout, requests.exceptions.SSLError, requests.exceptions.ProxyError,
+    )):
+        return False
+    if isinstance(error, requests.exceptions.ConnectionError):
+        # No connection was made: the host did not resolve or refused it.
+        reason = getattr(error.args[0], "reason", None) if error.args else None
+        return not isinstance(reason, NewConnectionError)
+    return isinstance(error, (
+        requests.exceptions.Timeout, requests.exceptions.ChunkedEncodingError,
+        requests.exceptions.ContentDecodingError, requests.exceptions.TooManyRedirects,
+    ))
+
+
+def _openapi_unknown_outcome() -> Dict[str, str]:
+    """Report a write whose outcome is unknown: to the running step's journal and in the result."""
+    journal = current_operation_journal()
+    if journal is not None:
+        journal.mark_outcome_unknown()
+    return {"error_type": "outcome_unknown", "message": OPENAPI_UNKNOWN_OUTCOME_MESSAGE}
+
 
 class OpenApiPlugin(BasePlugin):
     def __init__(self, 
@@ -832,7 +963,6 @@ class OpenApiPlugin(BasePlugin):
 
     def _call_api_operation(self, operation_id: str, path: str, method: str, operation_data: Dict[str, Any], **kwargs) -> Any:
         """Internal method to call a specific API operation."""
-        import requests
         import logging
         import datetime
         import time
@@ -846,6 +976,7 @@ class OpenApiPlugin(BasePlugin):
         
         # Track function call for citations
         call_start = time.time()
+        is_write = method.lower() in OPENAPI_WRITE_METHODS
         
         try:
             # Handle path parameters by replacing placeholders in the path
@@ -1133,55 +1264,12 @@ class OpenApiPlugin(BasePlugin):
             logging.info(f"[OPEN_API_PLUGIN] Response headers: {_redact_openapi_value(dict(response.headers))}")
             
             # Check if request was successful
-            if response.status_code == 200:
-                debug_print(f"SUCCESS - Status 200")
+            if 200 <= response.status_code < 300:
+                debug_print("SUCCESS - 2xx status")
                 try:
-                    result = response.json()
-                    debug_print(f"Successfully parsed JSON response")
+                    result = _openapi_success_result(response, is_write)
                     
-                    # Check response size and truncate if too large to prevent context overflow
-                    result_str = str(result)
-                    result_size = len(result_str)
-                    MAX_RESPONSE_SIZE = 100000  # Increased to ~100k characters for better news coverage
-                    
-                    if result_size > MAX_RESPONSE_SIZE:
-                        debug_print(f"Response too large ({result_size} chars), truncating to {MAX_RESPONSE_SIZE} chars")
-                        logging.warning(f"[OPEN_API_PLUGIN] Large response ({result_size} chars) truncated to prevent context overflow")
-                        
-                        # If it's a list, take more items for news APIs
-                        if isinstance(result, list) and len(result) > 10:
-                            truncated_result = {
-                                "truncated": True,
-                                "original_count": len(result),
-                                "showing_first": 10,
-                                "data": result[:10],
-                                "note": f"Response truncated - showing first 10 of {len(result)} items. Use more specific parameters to filter results.",
-                                "suggestion": "Try adding filters like date, category, or country to reduce response size"
-                            }
-                            result = truncated_result
-                        # If it's a dict with a list property, truncate the list more intelligently
-                        elif isinstance(result, dict):
-                            # Create a copy to avoid "dictionary changed size during iteration" error
-                            result_copy = result.copy()
-                            for key, value in result_copy.items():
-                                if isinstance(value, list) and len(value) > 10:
-                                    result[key] = value[:10]
-                                    result[f"{key}_truncated"] = True
-                                    result[f"{key}_original_count"] = len(value)
-                            result["truncation_note"] = f"Large arrays truncated to first 10 items to prevent context overflow (original size: {result_size} chars)"
-                            result["available_data"] = f"Showing 10 items from available {len(value) if 'value' in locals() else 'many'} items"
-                        # If still too large, create a summary with more detail
-                        if len(str(result)) > MAX_RESPONSE_SIZE:
-                            result = {
-                                "truncated": True,
-                                "original_size_chars": result_size,
-                                "summary": f"Response contains data but is too large ({result_size} chars) for context window",
-                                "recommendation": "Use API parameters to filter results (e.g., date range, category, limit)",
-                                "note": "The API returned valid data, but it needs to be filtered to be usable",
-                                "data_available": True
-                            }
-                    
-                    log_event("[OPEN_API_PLUGIN] Operation call succeeded with a JSON response", extra={"operation_name": operation_id})
+                    log_event("[OPEN_API_PLUGIN] Operation call succeeded", extra={"operation_name": operation_id, "status": str(response.status_code)})
                     if isinstance(result, dict) and len(result) < 10:
                         logging.info(f"[OPEN_API_PLUGIN] Response preview: {_redact_openapi_value(result)}")
                     elif isinstance(result, list) and len(result) < 5:
@@ -1219,6 +1307,8 @@ class OpenApiPlugin(BasePlugin):
                     "method": method.upper(),
                     "operation_id": operation_id
                 }
+                if is_write and response.status_code in OPENAPI_LOST_ANSWER_STATUSES:
+                    error_result.update(_openapi_unknown_outcome())
                 
                 debug_print(f"Returning error result: {error_result}")
                 log_event("[OPEN_API_PLUGIN] HTTP error from operation", extra={"operation_name": operation_id, "status": str(response.status_code)}, level=logging.ERROR)
@@ -1242,6 +1332,8 @@ class OpenApiPlugin(BasePlugin):
                 "base_url": _redact_openapi_url(self.base_url),
                 "url": _redact_openapi_url(full_url) if 'full_url' in locals() else "unknown",
             }
+            if is_write and _openapi_request_may_have_run(req_error):
+                error_result.update(_openapi_unknown_outcome())
             report_plugin_invocation_failure("OpenAPI request failed.")
             return error_result
         except Exception as e:

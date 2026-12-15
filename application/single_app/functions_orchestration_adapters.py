@@ -2832,7 +2832,10 @@ def _action_call_notes(display_name, observation):
         stated = f'HTTP {call["status_code"]}' if 'status_code' in call else call.get('error_type') or 'no type'
         outcome = (
             'the service answered that what was asked for was not found'
-            if call['outcome'] == CALL_NOT_FOUND else 'the call failed'
+            if call['outcome'] == CALL_NOT_FOUND
+            # A write whose answer was lost: the plugin cannot say that it was not done.
+            else 'the request was sent but its answer was lost, so it may or may not have been carried out'
+            if call.get('error_type') == 'outcome_unknown' else 'the call failed'
         )
         function = ' '.join(filter(None, (call.get('method'), call.get('function') or 'function')))
         lines.append(
