@@ -2,8 +2,8 @@
 # test_orchestration_run25_offer_lineage.py
 """
 Functional test for earlier results offered with everything they were made from.
-Version: 1.0.244
-Implemented in: 1.0.244
+Version: 1.0.250
+Implemented in: 1.0.250
 
 This test ensures, on the scrubbed saved turns of FEMA-02, FDA-10 and USFS-08 in run 25
 (run25_offer_lineage.json), that a follow-up whose request names only the last turn is offered

@@ -1,7 +1,7 @@
 # functions_orchestration_shown_outputs.py
 """What a step showed the person that a later turn can change, and what it was made from.
 
-Version: 1.0.244
+Version: 1.0.250
 Implemented in: 1.0.230
 
 A map an action drew, a chart, an operation in an outside service, a generated image and a
@@ -297,7 +297,7 @@ def earlier_output_facts(run, reference):
     - ``shown_outputs``: the kinds of output the person was shown from that step (map, chart,
       operation, image). Absent for steps recorded before 1.0.230;
     - ``made_from``: the aliases of the earlier results that step read, at most 8, and
-      ``made_from_not_listed`` for the rest. For a result of any capability from 1.0.244;
+      ``made_from_not_listed`` for the rest. For a result of any capability from 1.0.250;
     - ``rendered_as``: the files the run rendered from this result.
     """
     producer = reference.producer
@@ -316,7 +316,7 @@ def earlier_output_facts(run, reference):
         kinds = recorded_output_kinds(run, producer.step_id)
         if kinds:
             facts['shown_outputs'] = kinds
-    # Every result, an answer included (from 1.0.244): an answer written from records is offered
+    # Every result, an answer included (from 1.0.250): an answer written from records is offered
     # beside them, and only this says which of them it was written from.
     made_from = step_made_from(run, producer.step_id)
     if made_from:

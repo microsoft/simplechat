@@ -1,7 +1,7 @@
 # A Follow-Up Is Offered What Its Earlier Answer Was Made From
 
-Version: **1.0.244**
-Fixed in version: **1.0.244**
+Version: **1.0.250**
+Fixed in version: **1.0.250**
 
 ## Issue
 
@@ -21,7 +21,7 @@ between runs and FEMA-02's table lost two values.
 
 ## Version
 
-Fixed in **1.0.244**.
+Fixed in **1.0.250**.
 
 ## Technical Details
 
@@ -33,7 +33,7 @@ Fixed in **1.0.244**.
 | `functions_orchestration_shown_outputs.py` | `made_from` for a result of any capability |
 | `route_backend_orchestration.py` | `_offered_results` is the one place that decides the offer; the ledger's test for a visible message is shared with it |
 | `functions_orchestration_planner.py` | The contract describes the two new members |
-| `config.py` | 1.0.244 |
+| `config.py` | 1.0.250 |
 
 ### The design
 

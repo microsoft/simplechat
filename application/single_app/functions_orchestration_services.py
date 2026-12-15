@@ -412,7 +412,7 @@ def _with_made_from_not_offered(details, made_from):
 
     ``made_from`` maps an alias to every result its step read. Worked out once the offer is
     complete, so it counts each way a result is left out: the run limit, the alias limit, a
-    result that is incomplete or no longer accessible, a hidden turn (from 1.0.244).
+    result that is incomplete or no longer accessible, a hidden turn (from 1.0.250).
     """
     for alias, detail in details.items():
         missing = sum(item not in details for item in made_from.get(alias) or ())
@@ -423,7 +423,7 @@ def _with_made_from_not_offered(details, made_from):
 
 def offered_result_lineage(selected, runs, *, visible=None):
     """The runs whose results a turn is offered: those it selected, and every run holding a
-    result theirs were made from (from 1.0.244).
+    result theirs were made from (from 1.0.250).
 
     A follow-up named one turn and was offered that turn's results alone. When that turn's
     answer was written from records an earlier turn calculated, the records were not offered,

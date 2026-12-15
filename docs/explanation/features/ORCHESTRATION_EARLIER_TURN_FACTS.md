@@ -146,7 +146,7 @@ it yields outputs, which typed argument names its maker, and how a later turn is
 
 Fix: [EARLIER_OUTPUT_NOT_BOUND_FIX.md](../fixes/EARLIER_OUTPUT_NOT_BOUND_FIX.md).
 
-### 2b. Which earlier results a turn is offered (from 1.0.244)
+### 2b. Which earlier results a turn is offered (from 1.0.250)
 
 ```mermaid
 flowchart TD

@@ -769,7 +769,7 @@ def _offered_results(all_runs, resolution, context_ids, results, *, conversation
     """The earlier runs and results this turn is offered: the one place that decides it.
 
     The turns the request names (or, for a request that also reads sources, every turn it may
-    read), then every result theirs were made from (``offered_result_lineage``, from 1.0.244).
+    read), then every result theirs were made from (``offered_result_lineage``, from 1.0.250).
     ``context_ids`` are the messages a fresh content review admitted: a run outside them is
     neither selected nor followed. An earlier run the lineage reaches is offered only while its
     own turn is still visible in the conversation.

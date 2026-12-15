@@ -6,7 +6,7 @@ its plan, a retained result for every declared output of every step, and the ste
 with ``shown_outputs`` recorded by ``step_shown_outputs`` from the step's typed tool result,
 as this build records them. A binding to an earlier result, '@<turn>.<step_id>.<output>', is
 resolved to the alias that result is offered as. An output may carry its item count, and a turn
-that names its ``final`` result also has its messages and its saved aliases (from 1.0.244).
+that names its ``final`` result also has its messages and its saved aliases (from 1.0.250).
 """
 
 import hashlib
