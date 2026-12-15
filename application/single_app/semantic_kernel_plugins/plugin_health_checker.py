@@ -13,6 +13,7 @@ from functions_appinsights import log_event
 from functions_action_manifest import (
     MCP_STDIO_REMOVED_MESSAGE,
     McpConfigurationError,
+    SettingError,
     is_retired_mcp_stdio,
     resolve_action_type,
 )
@@ -121,19 +122,20 @@ class PluginHealthChecker:
     """Utility class for checking plugin health and validity."""
 
     @staticmethod
-    def _endpoint_origin_errors(endpoint, validator):
+    def _endpoint_origin_errors(endpoint, validator, setting='endpoint'):
         """Return validation errors for an endpoint that receives application credentials.
 
         Actions that authenticate with the application identity must only reach canonical Azure
         service origins. Without this check a caller-supplied endpoint would receive a token
-        minted for the application's own workload identity.
+        minted for the application's own workload identity. ``setting`` is where the address was
+        entered.
         """
         if not str(endpoint or '').strip():
             return []
         try:
             validator(endpoint)
         except ValueError as exc:
-            return [str(exc)]
+            return [SettingError(str(exc), setting)]
         return []
 
     @staticmethod
@@ -179,7 +181,7 @@ class PluginHealthChecker:
 
         auth_type_error = validate_plugin_auth_type_allowed(manifest)
         if auth_type_error:
-            errors.append(auth_type_error)
+            errors.append(SettingError(auth_type_error, 'auth.type'))
 
         # Validate specific plugin types
         if plugin_type in ['azure_function', 'queue_storage']:
@@ -208,29 +210,48 @@ class PluginHealthChecker:
             ).strip()
 
             if not auth:
-                errors.append("Blob storage plugin requires 'auth' field")
+                errors.append(SettingError("Blob storage plugin requires 'auth' field", 'auth'))
             if not container_name:
-                errors.append("Blob storage plugin requires 'container_name' in additionalFields")
+                errors.append(SettingError(
+                    "Blob storage plugin requires 'container_name' in additionalFields",
+                    'additionalFields.container_name',
+                ))
             if auth_type not in {'connection_string', 'identity', 'key'}:
-                errors.append("Blob storage plugin requires auth.type values 'connection_string', 'identity', or 'key'")
+                errors.append(SettingError(
+                    "Blob storage plugin requires auth.type values 'connection_string', 'identity', or 'key'",
+                    'auth.type',
+                ))
             if auth_type == 'connection_string':
                 if not auth.get('key'):
-                    errors.append("Blob storage plugin requires auth.key when auth.type='connection_string'")
+                    errors.append(SettingError(
+                        "Blob storage plugin requires auth.key when auth.type='connection_string'",
+                        'auth.key',
+                    ))
                 else:
                     derived_endpoint = derive_blob_endpoint_from_connection_string(auth.get('key') or '')
                     errors.extend(
                         PluginHealthChecker._endpoint_origin_errors(
                             derived_endpoint or endpoint,
                             validate_azure_blob_endpoint,
+                            'auth.key' if derived_endpoint else 'endpoint',
                         )
                     )
             if auth_type == 'key':
                 if not endpoint:
-                    errors.append("Blob storage plugin requires an 'endpoint' field when auth.type='key'")
+                    errors.append(SettingError(
+                        "Blob storage plugin requires an 'endpoint' field when auth.type='key'",
+                        'endpoint',
+                    ))
                 if not auth.get('key'):
-                    errors.append("Blob storage plugin requires auth.key when auth.type='key'")
+                    errors.append(SettingError(
+                        "Blob storage plugin requires auth.key when auth.type='key'",
+                        'auth.key',
+                    ))
             if auth_type == 'identity' and not endpoint:
-                errors.append("Blob storage plugin requires an 'endpoint' field when auth.type='identity'")
+                errors.append(SettingError(
+                    "Blob storage plugin requires an 'endpoint' field when auth.type='identity'",
+                    'endpoint',
+                ))
             if auth_type in {'identity', 'key'} and endpoint:
                 errors.extend(
                     PluginHealthChecker._endpoint_origin_errors(endpoint, validate_azure_blob_endpoint)
@@ -248,24 +269,42 @@ class PluginHealthChecker:
             identity_id = str(manifest.get('identity_id') or '').strip()
 
             if additional_fields.get('cloud') != DATABRICKS_CLOUD_AZURE_COMMERCIAL:
-                errors.append("Databricks plugin currently supports only additionalFields.cloud='azure_commercial'")
+                errors.append(SettingError(
+                    "Databricks plugin currently supports only additionalFields.cloud='azure_commercial'",
+                    'additionalFields.cloud',
+                ))
             if parsed_endpoint.scheme != 'https' or not parsed_endpoint.netloc:
-                errors.append("Databricks plugin requires an HTTPS workspace endpoint")
+                errors.append(SettingError("Databricks plugin requires an HTTPS workspace endpoint", 'endpoint'))
             else:
                 errors.extend(
                     PluginHealthChecker._endpoint_origin_errors(endpoint, validate_azure_databricks_endpoint)
                 )
             if not additional_fields.get('warehouse_id'):
-                errors.append("Databricks plugin requires additionalFields.warehouse_id")
+                errors.append(SettingError(
+                    "Databricks plugin requires additionalFields.warehouse_id",
+                    'additionalFields.warehouse_id',
+                ))
             if auth_type not in {'key', 'identity', 'servicePrincipal'}:
-                errors.append("Databricks plugin supports auth.type values 'key', 'identity', or 'servicePrincipal'")
+                errors.append(SettingError(
+                    "Databricks plugin supports auth.type values 'key', 'identity', or 'servicePrincipal'",
+                    'auth.type',
+                ))
             if auth_type == 'key' and not auth.get('key'):
-                errors.append("Databricks plugin requires auth.key for PAT or bearer-token authentication")
+                errors.append(SettingError(
+                    "Databricks plugin requires auth.key for PAT or bearer-token authentication",
+                    'auth.key',
+                ))
             if auth_type == 'identity' and not auth.get('identity') and not identity_id:
-                errors.append("Databricks plugin requires auth.identity for managed identity or reusable identity authentication")
+                errors.append(SettingError(
+                    "Databricks plugin requires auth.identity for managed identity or reusable identity authentication",
+                    'auth.identity',
+                ))
             if auth_type == 'servicePrincipal':
                 if not auth.get('identity') or not auth.get('key') or not auth.get('tenantId'):
-                    errors.append("Databricks service principal auth requires auth.identity, auth.key, and auth.tenantId")
+                    errors.append(SettingError(
+                        "Databricks service principal auth requires auth.identity, auth.key, and auth.tenantId",
+                        *(f'auth.{field}' for field in ('identity', 'key', 'tenantId') if not auth.get(field)),
+                    ))
 
         elif plugin_type == SNOWFLAKE_PLUGIN_TYPE:
             auth = manifest.get('auth', {}) if isinstance(manifest.get('auth'), dict) else {}
@@ -280,25 +319,50 @@ class PluginHealthChecker:
             snowflake_user = additional_fields.get('user') or auth.get('identity')
 
             if endpoint != SNOWFLAKE_DEFAULT_ENDPOINT:
-                errors.append(f"Snowflake plugin requires endpoint='{SNOWFLAKE_DEFAULT_ENDPOINT}'")
+                errors.append(SettingError(
+                    f"Snowflake plugin requires endpoint='{SNOWFLAKE_DEFAULT_ENDPOINT}'",
+                    'endpoint',
+                ))
             if not additional_fields.get('account'):
-                errors.append("Snowflake plugin requires additionalFields.account")
+                errors.append(SettingError(
+                    "Snowflake plugin requires additionalFields.account",
+                    'additionalFields.account',
+                ))
             if not additional_fields.get('warehouse'):
-                errors.append("Snowflake plugin requires additionalFields.warehouse")
+                errors.append(SettingError(
+                    "Snowflake plugin requires additionalFields.warehouse",
+                    'additionalFields.warehouse',
+                ))
             if auth_type not in {'key', 'identity', 'username_password'}:
-                errors.append("Snowflake plugin supports auth.type values 'key', 'identity', or 'username_password'")
+                errors.append(SettingError(
+                    "Snowflake plugin supports auth.type values 'key', 'identity', or 'username_password'",
+                    'auth.type',
+                ))
             if auth_type == 'identity' and not auth.get('identity') and not identity_id:
-                errors.append("Snowflake reusable identity auth requires auth.identity or identity_id")
+                errors.append(SettingError(
+                    "Snowflake reusable identity auth requires auth.identity or identity_id",
+                    'auth.identity',
+                ))
             if auth_method == SNOWFLAKE_AUTH_METHOD_PASSWORD:
                 if auth_type == 'username_password' and (not snowflake_user or not auth.get('key')):
-                    errors.append("Snowflake password auth requires a user and password")
+                    errors.append(SettingError(
+                        "Snowflake password auth requires a user and password",
+                        *(() if snowflake_user else ('additionalFields.user',)),
+                        *(() if auth.get('key') else ('auth.key',)),
+                    ))
             elif auth_method in {SNOWFLAKE_AUTH_METHOD_KEY_PAIR, SNOWFLAKE_AUTH_METHOD_OAUTH}:
                 if not snowflake_user:
-                    errors.append("Snowflake key-pair and OAuth auth require additionalFields.user")
+                    errors.append(SettingError(
+                        "Snowflake key-pair and OAuth auth require additionalFields.user",
+                        'additionalFields.user',
+                    ))
                 if auth_type == 'key' and not auth.get('key'):
-                    errors.append("Snowflake key-pair and OAuth auth require auth.key")
+                    errors.append(SettingError("Snowflake key-pair and OAuth auth require auth.key", 'auth.key'))
             else:
-                errors.append("Snowflake plugin requires additionalFields.auth_method to be password, key_pair, or oauth")
+                errors.append(SettingError(
+                    "Snowflake plugin requires additionalFields.auth_method to be password, key_pair, or oauth",
+                    'additionalFields.auth_method',
+                ))
 
         elif plugin_type == TABLEAU_PLUGIN_TYPE:
             auth = manifest.get('auth', {}) if isinstance(manifest.get('auth'), dict) else {}
@@ -316,27 +380,54 @@ class PluginHealthChecker:
             auth_method = additional_fields.get('auth_method')
 
             if parsed_endpoint.scheme != 'https' or not parsed_endpoint.netloc:
-                errors.append("Tableau plugin requires an HTTPS Tableau Server or Tableau Cloud endpoint")
+                errors.append(SettingError(
+                    "Tableau plugin requires an HTTPS Tableau Server or Tableau Cloud endpoint",
+                    'endpoint',
+                ))
             if auth_type not in {'key', 'username_password', 'identity'}:
-                errors.append("Tableau plugin supports auth.type values 'key', 'username_password', or 'identity'")
+                errors.append(SettingError(
+                    "Tableau plugin supports auth.type values 'key', 'username_password', or 'identity'",
+                    'auth.type',
+                ))
             if raw_auth_method and raw_auth_method not in {TABLEAU_AUTH_METHOD_PAT, TABLEAU_AUTH_METHOD_USERNAME_PASSWORD}:
-                errors.append("Tableau plugin supports additionalFields.auth_method values 'personal_access_token' or 'username_password'")
+                errors.append(SettingError(
+                    "Tableau plugin supports additionalFields.auth_method values 'personal_access_token' or 'username_password'",
+                    'additionalFields.auth_method',
+                ))
             if auth_method == TABLEAU_AUTH_METHOD_PAT:
                 if auth_type == 'key' and not auth.get('key'):
-                    errors.append("Tableau personal access token auth requires auth.key")
+                    errors.append(SettingError("Tableau personal access token auth requires auth.key", 'auth.key'))
                 if auth_type == 'key' and not (auth.get('identity') or additional_fields.get('pat_name')):
-                    errors.append("Tableau personal access token auth requires auth.identity or additionalFields.pat_name")
+                    errors.append(SettingError(
+                        "Tableau personal access token auth requires auth.identity or additionalFields.pat_name",
+                        'additionalFields.pat_name',
+                    ))
                 if auth_type == 'identity' and not auth.get('identity') and not identity_id:
-                    errors.append("Tableau reusable identity auth requires auth.identity or identity_id")
+                    errors.append(SettingError(
+                        "Tableau reusable identity auth requires auth.identity or identity_id",
+                        'auth.identity',
+                    ))
                 if auth_type == 'identity' and additional_fields.get('identity_auth_type') == 'api_key' and not additional_fields.get('pat_name'):
-                    errors.append("Tableau API key reusable identity auth requires additionalFields.pat_name")
+                    errors.append(SettingError(
+                        "Tableau API key reusable identity auth requires additionalFields.pat_name",
+                        'additionalFields.pat_name',
+                    ))
             elif auth_method == TABLEAU_AUTH_METHOD_USERNAME_PASSWORD:
                 if auth_type == 'username_password' and (not auth.get('identity') or not auth.get('key')):
-                    errors.append("Tableau username/password auth requires auth.identity and auth.key")
+                    errors.append(SettingError(
+                        "Tableau username/password auth requires auth.identity and auth.key",
+                        *(f'auth.{field}' for field in ('identity', 'key') if not auth.get(field)),
+                    ))
                 if auth_type == 'identity' and not auth.get('identity') and not identity_id:
-                    errors.append("Tableau reusable username/password identity auth requires auth.identity or identity_id")
+                    errors.append(SettingError(
+                        "Tableau reusable username/password identity auth requires auth.identity or identity_id",
+                        'auth.identity',
+                    ))
                 if auth_type == 'key':
-                    errors.append("Tableau username/password auth cannot use auth.type='key'")
+                    errors.append(SettingError(
+                        "Tableau username/password auth cannot use auth.type='key'",
+                        'auth.type',
+                    ))
 
             range_fields = {
                 'page_size': (TABLEAU_DEFAULT_PAGE_SIZE, TABLEAU_MIN_PAGE_SIZE, TABLEAU_MAX_PAGE_SIZE),
@@ -350,10 +441,16 @@ class PluginHealthChecker:
                 try:
                     parsed_value = int(raw_value)
                 except (TypeError, ValueError):
-                    errors.append(f"Tableau additionalFields.{field_name} must be an integer")
+                    errors.append(SettingError(
+                        f"Tableau additionalFields.{field_name} must be an integer",
+                        f'additionalFields.{field_name}',
+                    ))
                     continue
                 if parsed_value < minimum or parsed_value > maximum:
-                    errors.append(f"Tableau additionalFields.{field_name} must be between {minimum} and {maximum}")
+                    errors.append(SettingError(
+                        f"Tableau additionalFields.{field_name} must be between {minimum} and {maximum}",
+                        f'additionalFields.{field_name}',
+                    ))
 
         elif plugin_type == YAMCS_PLUGIN_TYPE:
             from action_credential_contracts import validate_credential_requirements
@@ -492,7 +589,10 @@ class PluginHealthChecker:
             if not isinstance(additional_fields, dict):
                 additional_fields = {}
             if 'workspaceId' not in additional_fields:
-                errors.append("Log Analytics plugin requires 'workspaceId' in additionalFields")
+                errors.append(SettingError(
+                    "Log Analytics plugin requires 'workspaceId' in additionalFields",
+                    'additionalFields.workspaceId',
+                ))
 
             # A custom cloud lets the manifest choose the token authority and the query endpoint.
             # For delegated auth the endpoint override also becomes the OAuth scope, so both values
@@ -502,12 +602,14 @@ class PluginHealthChecker:
                     PluginHealthChecker._endpoint_origin_errors(
                         additional_fields.get('authorityHost'),
                         validate_azure_entra_authority_host,
+                        'additionalFields.authorityHost',
                     )
                 )
                 errors.extend(
                     PluginHealthChecker._endpoint_origin_errors(
                         additional_fields.get('endpointOverride'),
                         validate_azure_monitor_query_endpoint,
+                        'additionalFields.endpointOverride',
                     )
                 )
 
@@ -531,72 +633,129 @@ class PluginHealthChecker:
             auth_method = normalize_mcp_auth_method(additional_fields.get('auth_method'))
 
             if transport not in MCP_SUPPORTED_TRANSPORTS:
-                errors.append("MCP plugin requires additionalFields.transport to be streamable_http, sse, or websocket")
+                errors.append(SettingError(
+                    "MCP plugin requires additionalFields.transport to be streamable_http, sse, or websocket",
+                    'additionalFields.transport',
+                ))
 
             if transport in MCP_REMOTE_TRANSPORTS:
-                errors.extend(validate_mcp_endpoint_for_transport(endpoint, transport))
+                errors.extend(
+                    SettingError(message, 'endpoint')
+                    for message in validate_mcp_endpoint_for_transport(endpoint, transport)
+                )
 
             if auth_type not in {'NoAuth', 'key', 'identity'}:
-                errors.append("MCP plugin supports auth.type values 'NoAuth', 'key', or 'identity'")
+                errors.append(SettingError(
+                    "MCP plugin supports auth.type values 'NoAuth', 'key', or 'identity'",
+                    'auth.type',
+                ))
             if auth_method not in MCP_SUPPORTED_AUTH_METHODS:
-                errors.append("MCP plugin requires a supported additionalFields.auth_method")
+                errors.append(SettingError(
+                    "MCP plugin requires a supported additionalFields.auth_method",
+                    'additionalFields.auth_method',
+                ))
             if auth_method in {'bearer', 'api_key', 'basic'} and auth_type != 'key':
-                errors.append("MCP bearer, api_key, and basic auth methods require auth.type='key'")
+                errors.append(SettingError(
+                    "MCP bearer, api_key, and basic auth methods require auth.type='key'",
+                    'auth.type',
+                ))
             if auth_method in {'bearer', 'api_key', 'basic'} and not auth.get('key'):
-                errors.append("MCP credential-based auth methods require auth.key")
+                errors.append(SettingError("MCP credential-based auth methods require auth.key", 'auth.key'))
             if auth_method == 'api_key':
                 api_key_header_name = str(additional_fields.get('api_key_header_name') or '').strip()
                 if not api_key_header_name:
-                    errors.append("MCP api_key auth requires additionalFields.api_key_header_name")
+                    errors.append(SettingError(
+                        "MCP api_key auth requires additionalFields.api_key_header_name",
+                        'additionalFields.api_key_header_name',
+                    ))
                 elif not is_valid_mcp_header_name(api_key_header_name):
-                    errors.append("MCP api_key auth requires a valid additionalFields.api_key_header_name")
+                    errors.append(SettingError(
+                        "MCP api_key auth requires a valid additionalFields.api_key_header_name",
+                        'additionalFields.api_key_header_name',
+                    ))
             if auth_method == 'basic' and not auth.get('identity'):
-                errors.append("MCP basic auth requires auth.identity for the username")
+                errors.append(SettingError("MCP basic auth requires auth.identity for the username", 'auth.identity'))
 
             custom_headers = additional_fields.get(MCP_CUSTOM_HEADERS_FIELD)
-            errors.extend(get_mcp_custom_header_validation_errors(custom_headers))
+            errors.extend(
+                SettingError(message, f'additionalFields.{MCP_CUSTOM_HEADERS_FIELD}')
+                for message in get_mcp_custom_header_validation_errors(custom_headers)
+            )
             if transport == 'websocket' and (auth_method != 'none' or custom_headers):
-                errors.append("MCP websocket transport does not support custom or authentication headers")
+                errors.append(SettingError(
+                    "MCP websocket transport does not support custom or authentication headers",
+                    'additionalFields.transport',
+                ))
 
             for timeout_field in ('request_timeout', 'connect_timeout', 'sse_read_timeout'):
                 timeout_value = additional_fields.get(timeout_field)
                 if not isinstance(timeout_value, int) or timeout_value < 1 or timeout_value > MCP_MAX_TIMEOUT_SECONDS:
-                    errors.append(f"MCP {timeout_field} must be between 1 and {MCP_MAX_TIMEOUT_SECONDS} seconds")
+                    errors.append(SettingError(
+                        f"MCP {timeout_field} must be between 1 and {MCP_MAX_TIMEOUT_SECONDS} seconds",
+                        f'additionalFields.{timeout_field}',
+                    ))
 
             retry_count = additional_fields.get('retry_count')
             if not isinstance(retry_count, int) or retry_count < 0 or retry_count > MCP_MAX_RETRY_COUNT:
-                errors.append(f"MCP retry_count must be between 0 and {MCP_MAX_RETRY_COUNT}")
+                errors.append(SettingError(
+                    f"MCP retry_count must be between 0 and {MCP_MAX_RETRY_COUNT}",
+                    'additionalFields.retry_count',
+                ))
 
             retry_backoff = additional_fields.get('retry_backoff_seconds')
             if not isinstance(retry_backoff, int) or retry_backoff < 1 or retry_backoff > MCP_MAX_RETRY_BACKOFF_SECONDS:
-                errors.append(f"MCP retry_backoff_seconds must be between 1 and {MCP_MAX_RETRY_BACKOFF_SECONDS} seconds")
+                errors.append(SettingError(
+                    f"MCP retry_backoff_seconds must be between 1 and {MCP_MAX_RETRY_BACKOFF_SECONDS} seconds",
+                    'additionalFields.retry_backoff_seconds',
+                ))
 
             allowed_tool_names = additional_fields.get('allowed_tool_names')
             if not isinstance(allowed_tool_names, list):
-                errors.append("MCP allowed_tool_names must be an array when provided")
+                errors.append(SettingError(
+                    "MCP allowed_tool_names must be an array when provided",
+                    'additionalFields.allowed_tool_names',
+                ))
 
             mcp_tools = additional_fields.get('mcp_tools')
             if not isinstance(mcp_tools, list):
-                errors.append("MCP mcp_tools must be an array when provided")
+                errors.append(SettingError(
+                    "MCP mcp_tools must be an array when provided",
+                    'additionalFields.mcp_tools',
+                ))
             else:
                 for tool in mcp_tools:
                     if not isinstance(tool, dict):
-                        errors.append("Each MCP tool metadata entry must be an object")
+                        errors.append(SettingError(
+                            "Each MCP tool metadata entry must be an object",
+                            'additionalFields.mcp_tools',
+                        ))
                         continue
                     if not str(tool.get('original_name') or '').strip():
-                        errors.append("Each MCP tool metadata entry requires original_name")
+                        errors.append(SettingError(
+                            "Each MCP tool metadata entry requires original_name",
+                            'additionalFields.mcp_tools',
+                        ))
                     if not str(tool.get('function_name') or '').strip():
-                        errors.append("Each MCP tool metadata entry requires function_name")
+                        errors.append(SettingError(
+                            "Each MCP tool metadata entry requires function_name",
+                            'additionalFields.mcp_tools',
+                        ))
 
         elif plugin_type == AZURE_MAPS_PLUGIN_TYPE:
             endpoint = manifest.get('endpoint')
             auth = manifest.get('auth', {}) if isinstance(manifest.get('auth'), dict) else {}
             if not endpoint:
-                errors.append(f"Azure Maps plugin requires an 'endpoint' field (use {AZURE_MAPS_DEFAULT_ENDPOINT})")
+                errors.append(SettingError(
+                    f"Azure Maps plugin requires an 'endpoint' field (use {AZURE_MAPS_DEFAULT_ENDPOINT})",
+                    'endpoint',
+                ))
             if auth.get('type') != 'key':
-                errors.append("Azure Maps plugin requires auth.type='key'")
+                errors.append(SettingError("Azure Maps plugin requires auth.type='key'", 'auth.type'))
             if not auth.get('key') and get_azure_maps_source(manifest) != AZURE_MAPS_SOURCE_SHARED_SERVER:
-                errors.append("Azure Maps plugin requires auth.key with an Azure Maps subscription key")
+                errors.append(SettingError(
+                    "Azure Maps plugin requires auth.key with an Azure Maps subscription key",
+                    'auth.key',
+                ))
         
         return len(errors) == 0, errors
 
