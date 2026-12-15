@@ -2,8 +2,8 @@
 # test_orchestration_run25_table_reach.py
 """
 Functional test for the documents that reach an answer step, read the same way at plan and run time.
-Version: 1.0.242
-Implemented in: 1.0.242
+Version: 1.0.248
+Implemented in: 1.0.248
 
 Run 25 (build 1.0.235), OAGT-04: an answer step read two agent steps, which read a table step. The
 plan rule required the answer to declare the table (``tabular_requirement_required``); the run-time
@@ -427,7 +427,7 @@ def _saved_world(runtime, attempt):  # noqa: F811
 
 
 def _without_the_walk(monkeypatch, runtime):  # noqa: F811
-    """The run-time reading before 1.0.242: a direct input's own sources only."""
+    """The run-time reading before 1.0.248: a direct input's own sources only."""
     monkeypatch.setattr(runtime.result_runtime, 'reach_follows', lambda capability_id: False)
 
 

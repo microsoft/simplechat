@@ -3193,7 +3193,7 @@ def _source_documents(binding, producer, *, result_documents, selected_document_
 
 
 def reach_follows(capability_id):
-    """Whether what a result was made from reaches the step that reads it (from 1.0.242).
+    """Whether what a result was made from reaches the step that reads it (from 1.0.248).
 
     False for a composed answer: it is its text, not the sources behind it. The one stop rule
     of "which documents reach a step". Plan time asks it of a plan's bindings

@@ -1,7 +1,7 @@
 # The Documents That Reach an Answer Step Are Read the Same Way at Plan Time and Run Time
 
-Version: 1.0.242
-Fixed in: 1.0.242
+Version: 1.0.248
+Fixed in: 1.0.248
 
 Class 1 of run 25 (build 1.0.235): an answer step that could not pass its own table rule. The
 plan rule and the run-time check disagreed about which documents reach a step, the step's failure
@@ -50,7 +50,7 @@ the reply and the planner put the declaration back.
 | `functions_orchestration_composition.py` | A refused answer step returns the observation, the contract's code and the subject |
 | `functions_orchestration_executor.py` | The step record keeps the observation |
 | `functions_orchestration_plan_successor.py` | `step_condition`; the repeat rule compares it |
-| `config.py` | 1.0.242 |
+| `config.py` | 1.0.248 |
 
 ### 1. One reading of what reaches a step
 

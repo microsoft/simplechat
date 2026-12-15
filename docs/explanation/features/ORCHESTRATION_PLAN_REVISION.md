@@ -1,6 +1,6 @@
 # Orchestration Plan Revision After A Failed Attempt
 
-Version: 1.0.242
+Version: 1.0.248
 Implemented in: 0.261.552
 
 ## Overview
@@ -218,7 +218,7 @@ answer and renders a workbook. The calculation fails twice on the same finding.
   revision could, and in run 22 (TRE-10) one answered from the prepared rows with figures of
   the composing model's own. If the calculation keeps failing, the turn ends failed at the
   round limit. See `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`.
-- From 1.0.242, when the answer step itself was refused for what its inputs are, the planner
+- From 1.0.248, when the answer step itself was refused for what its inputs are, the planner
   is given the condition: the documents the step needed, the ones that reached it and what each
   input reads. A revision that would meet the same condition is returned to the planner, even
   with another instruction or other input names. See `RUN25_TABLE_REACH_FIX.md`.

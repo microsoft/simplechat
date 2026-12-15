@@ -1547,7 +1547,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
     # Inputs an answer on a turn's last attempt did not use, by name (from 1.0.86).
     inputs_left_out = ()
     # True while the inputs are resolved and checked: a contract refusal then is about what the
-    # inputs are, and is the step's observation (from 1.0.242).
+    # inputs are, and is the step's observation (from 1.0.248).
     preparing = True
     # What writing the answer took, for the run's log (section 6.5; from 1.0.8).
     gathering = {'writes': 0, 'rounds': 0, 'calls': 0, 'asked_again': 0, 'divided': 0, 'statement_count': 0}
@@ -2877,7 +2877,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             ) else None, execution_code=code)
             if preparing and isinstance(exc, ResultContractError):
                 # Which condition the inputs did not meet, with the ids it was checked against
-                # (from 1.0.242). The planner was told only result_invalid (run 25, OAGT-04).
+                # (from 1.0.248). The planner was told only result_invalid (run 25, OAGT-04).
                 refused_observation = answer_preparation_refusal(step, readers, exc)
                 failure['subject_sha256'] = observation_subject(refused_observation)
         else:

@@ -163,9 +163,9 @@ def _lineage_ids(reader):
 def _reached_document_ids(readers, service, plan_producers, required_ids):
     """The documents that reach a step through its inputs, by the saved results' lineage.
 
-    The run-time reading of ``step_input_sources`` (from 1.0.242). A result's own sources are
+    The run-time reading of ``step_input_sources`` (from 1.0.248). A result's own sources are
     only what its step read itself: an agent or action result names none and holds what it was
-    given as ``upstream``. Until 1.0.242 only a direct input's own sources were counted, so a
+    given as ``upstream``. Until 1.0.248 only a direct input's own sources were counted, so a
     table read by an agent's input did not reach the answer, though the plan rule had required
     the answer to declare it (run 25, OAGT-04: four attempts, no answer).
 
@@ -199,7 +199,7 @@ def _reached_document_ids(readers, service, plan_producers, required_ids):
 
 
 def answer_preparation_refusal(step, readers, error):
-    """The observation of an answer step refused for what its inputs are (from 1.0.242).
+    """The observation of an answer step refused for what its inputs are (from 1.0.248).
 
     What each input reads is the server's own: from the step's binding and, for an input that
     was opened, its saved result. No content and no identity of a run or a person.
