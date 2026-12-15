@@ -1,7 +1,7 @@
 # module_imports.py
 """Give selected application definitions the names their own module imports.
 
-Version: 1.0.251
+Version: 1.0.256
 Implemented in: 0.261.511
 
 A harness that copies a few functions out of an application file must also provide

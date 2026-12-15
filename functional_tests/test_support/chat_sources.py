@@ -1,8 +1,8 @@
 # chat_sources.py
 """The chat route and the modules split out of it, read as one source.
 
-Version: 1.0.251
-Implemented in: 1.0.251
+Version: 1.0.256
+Implemented in: 1.0.256
 
 Chat functions that services also use moved from ``route_backend_chats`` into the modules
 listed here (import layering, stage 4). A test that selects chat definitions by name, or

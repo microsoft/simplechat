@@ -433,7 +433,7 @@ def test_tabular_invocation_slicing_is_extracted_without_route_runtime_import():
     assert ("route_backend_chats" in sys.modules) is route_was_loaded
 
     # One definition, which chat imports and workflows load through functions_tabular_analysis
-    # on the first call, so importing that module loads no configuration (1.0.251).
+    # on the first call, so importing that module loads no configuration (1.0.256).
     calls = []
     with patch.object(
         importlib.import_module("functions_tabular_invocations"), "get_new_plugin_invocations",

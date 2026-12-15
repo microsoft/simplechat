@@ -67,7 +67,7 @@ from functions_stream_timing import StreamTiming  # noqa: E402
 
 
 WORKING_TREE = "working-tree"
-# The session classes and their helpers were in the chat route until 1.0.251, which moved them down
+# The session classes and their helpers were in the chat route until 1.0.256, which moved them down
 # into two modules. A version's sources are whichever of these files it has.
 SESSION_FILES = (
     "application/single_app/route_backend_chats.py",
