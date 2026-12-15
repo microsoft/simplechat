@@ -97,7 +97,7 @@ from functions_orchestration_registry import (
     get_capability,
     get_capability_document_limit,
     get_capability_result_outputs,
-    required_capability_ids,
+    reach_follows, required_capability_ids,
     resolve_available_capability_ids,
 )
 from functions_orchestration_result_contracts import (
@@ -3252,7 +3252,7 @@ def step_input_sources(
             sources.append(record)
             if producer is not None and producer['step_id'] not in visited:
                 visited.add(producer['step_id'])
-                if producer.get('capability_id') != CAPABILITY_COMPOSE:
+                if reach_follows(producer.get('capability_id')):
                     pending.append((producer, False))
     return sources
 

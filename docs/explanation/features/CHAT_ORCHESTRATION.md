@@ -740,8 +740,13 @@ full input against the selected model's budget. It does not silently substitute
 the clipped preview or reopen masked/hidden content. Count and reference-metadata
 limits can still exclude older whole turns; this is not an unlimited transcript.
 If the intended conversation source is absent or ambiguous,
-the resolver asks for clarification instead of assuming a search across all
+the resolver raises a question instead of assuming a search across all
 workspaces. Existing explicit source selections retain their precedence.
+That question goes to the planner, which knows the documents, agents and actions
+available, and either asks it or plans the work. Since **1.0.247**, such a request is not
+limited to the conversation: what the resolver said about retrieval applies only to a
+request it resolved. See the
+[unresolved question sources fix](../fixes/ORCHESTRATION_UNRESOLVED_QUESTION_SOURCES_FIX.md).
 Since **0.261.349**, a current request can supply that source in ordinary prose.
 Words such as "this", "above", or the noun "review" are a reason to check the
 meaning, not proof that historical text is missing. The bounded resolver decides
