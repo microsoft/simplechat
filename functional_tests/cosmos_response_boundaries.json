@@ -25,7 +25,7 @@
     "functional_tests/test_analyze_live_write_fences.py::test_stop_between_guard_read_and_payload_batch_is_conditional::point-seam-1": "eca9a3d25c3efdfc044e702cb5bdadb8d01f21ff51f060e4f83d76ec7c8db238",
     "functional_tests/test_analyze_live_write_fences.py::test_user_turn_retry_association_is_conditional_and_actor_bound::point-seam-1": "65a265d658851ff14f6a4ec48ee5afb4e343c4c233304c782e8de396107c2234",
     "functional_tests/test_app_settings_embedding_write_guard.py::test_guard_covers_cas_and_shared_publication::point-seam-1": "35efd968dac1374a92b820c977f571811555f724a6daf8fc36f928be6302a8db",
-    "functional_tests/test_content_screening_settings_api.py::ScreeningApiTests.setUp::point-seam-1": "8e130eca232d45a8ebfe7d8a684c55543e7dd97556516c83e02f0d09f12fee7b",
+    "functional_tests/test_content_screening_settings_api.py::ScreeningApiTests.setUp::point-seam-1": "dcd8f30e4c17496b859765de2df243c0b6c1c2eba66e5b5d20c424ed5b19bd36",
     "functional_tests/test_control_center_group_writers.py::after_first_read::point-seam-1": "bbd4db92437dfe64b7d4554ee5e171dbe69271036427b44d1af6ca0032b29d4b",
     "functional_tests/test_document_analysis_work_recovery.py::test_lost_unit_completion_acknowledgement_resumes_the_committed_payload::point-seam-1": "95200f2a066f0aeb1dc0031f5adbb989e719e01fab3eaf538d69e89ede188327",
     "functional_tests/test_document_transform_sources.py::artifact_source::point-seam-1": "9eb201527904bec8d41f9919e8c3dc48c180942ef522059ebf6cb9d4160f1535",
@@ -675,10 +675,10 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "106f8e3f0f5a261a2352347d5a7eef22eb274ad8b89371df93856e7f06c764b2"
+        "imports_sha256": "993a6af2d46927df3b8a6ac0471812e7551b1309c60b1285e2cca3a8d3b85fe3"
       },
       "classification": "sdk-default",
-      "contract": "Point reads and writes now return installed-SDK CosmosDict objects with session-token hooks, ETag state and conditional failures preserved; no query or batch response is modeled by this double.",
+      "contract": "Point reads and writes now return installed-SDK CosmosDict objects with session-token hooks, ETag state and conditional failures preserved; no query or batch response is modeled by this double. Re-reviewed 1.0.232: only the module's imports changed (it imports platform_hook for the settings functions it copies from source); the double's own body is unchanged.",
       "tests": [
         "functional_tests/test_app_settings_store_consistency.py",
         "functional_tests/test_app_settings_store_plain_dict_reads.py"
@@ -1237,10 +1237,10 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "e34e847fcf0dcc725db48294d97deb5b1b37898a23f6560a2a7668f5bf82c05e"
+        "imports_sha256": "e8e3552173a6b3f9fa2b377779335b32b80d24af05b9927f99f2d8a2ec603261"
       },
       "classification": "explicit-compatibility",
-      "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
+      "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override. Re-reviewed 1.0.232: only the module's imports changed (it imports platform_hook for the settings functions it copies from source); the double's own body is unchanged.",
       "tests": [
         "functional_tests/test_content_screening_settings_api.py"
       ]
