@@ -251,7 +251,7 @@ def run_probe():
             "persist_chat_reply": lambda container, document, *a, **k: container.upsert_item(document),
         }.items():
             stack.enter_context(patch.object(chats, name, value))
-        stack.enter_context(patch.object(conversation_access, "cosmos_conversations_container", conversations))
+        stack.enter_context(patch.object(conversation_access.config, "cosmos_conversations_container", conversations))
 
         app = Flask("task-list-probe")
         app.config["TESTING"] = True

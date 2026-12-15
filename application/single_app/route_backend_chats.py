@@ -1,6 +1,5 @@
 # route_backend_chats.py
 from content_screening.access import (
-    PROVENANCE_FIELD,
     assert_current_request_sources_available,
     assert_document_available,
     assert_document_chunks_available,
@@ -41,7 +40,7 @@ from semantic_kernel_plugins.plugin_invocation_logger import (
     get_plugin_logger,
     sanitize_plugin_invocation_value,
 )
-from foundry_agent_runtime import FoundryAgentUserAuthenticationRequired, resolve_authority
+from foundry_agent_runtime import FoundryAgentUserAuthenticationRequired
 from model_endpoint_clients import (
     AUXILIARY_MODEL_CALL_TIMEOUT_SECONDS,
     MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI,
@@ -50,7 +49,6 @@ from model_endpoint_clients import (
     ModelEndpointBehavior,
     bind_callable_with_timeout,
     build_anthropic_chat_client,
-    build_openai_client_timeout,
     build_openai_client_timeout_options,
     build_openai_style_chat_client,
     create_completion_with_reasoning,
@@ -476,9 +474,6 @@ from functions_assistant_table_exports import (
 )
 from functions_web_search_results import (
     note_web_search_unavailable,
-)
-from functions_web_iq import (
-    get_web_search_provider,
 )
 from functions_generated_file_exports import (
     build_generated_file_artifact_metadata,

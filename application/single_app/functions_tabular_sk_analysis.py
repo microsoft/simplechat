@@ -4400,7 +4400,6 @@ async def run_tabular_sk_analysis(user_question, tabular_filenames, user_id,
                             baseline_invocation_count = len(invocations_after)
                             continue
 
-                        previous_execution_gap_messages = []
                         log_event(
                             f"[TABULAR_SK_ANALYSIS] Analysis complete via {len(successful_analytical_invocations)} analytical tool call(s) on attempt {attempt_number}",
                             extra={

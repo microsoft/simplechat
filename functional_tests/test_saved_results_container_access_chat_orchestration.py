@@ -30,6 +30,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 from typing import Any, Dict, List
 from unittest.mock import Mock, patch
 
@@ -407,8 +408,10 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
 
     def chat_artifact_authorizer(self, message):
         return load_body("functions_chat_artifact_access.py", "_get_authorized_chat_artifact_message", {
-            "cosmos_conversations_container": self.conversations,
-            "cosmos_messages_container": FakeContainer({message["id"]: message}),
+            "config": SimpleNamespace(
+                cosmos_conversations_container=self.conversations,
+                cosmos_messages_container=FakeContainer({message["id"]: message}),
+            ),
             "CosmosResourceNotFoundError": MissingDocument,
             "build_conversation_participation_context": self.authorize_conversation,
             "assert_generated_file_approval_allows_download": lambda user_id, item: None,

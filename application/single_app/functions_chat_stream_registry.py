@@ -14,7 +14,7 @@ from datetime import datetime
 from azure.core.exceptions import AzureError
 
 import app_settings_cache
-from config import cosmos_conversation_handoffs_container, cosmos_messages_container, VERSION
+import config
 from functions_appinsights import log_chat_execution_outcome, log_event
 from functions_chat_checked_history import retracted_stream_payload
 from functions_chat_content_checks import strip_private_chat_checks
@@ -495,7 +495,7 @@ class ActiveConversationStreamSession:
             execution_path="direct", status=outcome, outcome=outcome,
             conversation_id=self.conversation_id,
             turn_id=metadata.get("user_message_id") or self._analysis_message_id,
-            failure={"code": code}, application_version=VERSION,
+            failure={"code": code}, application_version=config.VERSION,
         )
 
     def retract(self, payload):
@@ -1028,7 +1028,7 @@ class ActiveConversationStreamRegistry:
                     if selected_submission else {}
                 )
                 attempt_store = ChatAttemptStore(
-                    cosmos_conversation_handoffs_container, cosmos_messages_container,
+                    config.cosmos_conversation_handoffs_container, config.cosmos_messages_container,
                     actor_id=user_id, conversation_id=conversation_id, submission_id=selected_submission,
                     destination_id=authorized_destination.get('collaboration_conversation_id') or conversation_id,
                     authorize=lambda: _authorize_personal_conversation_access(user_id, conversation_id),

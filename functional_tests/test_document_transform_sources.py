@@ -234,8 +234,10 @@ def artifact_source():
 
     namespace = {
         "CosmosResourceNotFoundError": NotFound,
-        "cosmos_conversations_container": SimpleNamespace(read_item=lambda **kwargs: deepcopy(conversation)),
-        "cosmos_messages_container": SimpleNamespace(read_item=lambda **kwargs: deepcopy(artifact)),
+        "config": SimpleNamespace(
+            cosmos_conversations_container=SimpleNamespace(read_item=lambda **kwargs: deepcopy(conversation)),
+            cosmos_messages_container=SimpleNamespace(read_item=lambda **kwargs: deepcopy(artifact)),
+        ),
         "build_conversation_participation_context": participate,
         "assert_generated_chat_artifact_is_published_for_user": publication_check,
         "assert_generated_file_approval_allows_download": approval_check,

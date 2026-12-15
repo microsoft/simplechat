@@ -3,7 +3,7 @@
 
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
-from config import cosmos_conversations_container, cosmos_messages_container
+import config
 from content_screening.access import assert_document_available
 from functions_collaboration_participation import build_conversation_participation_context
 from functions_generated_file_approvals import assert_generated_file_approval_allows_download
@@ -17,7 +17,7 @@ def _get_authorized_chat_artifact_message(user_id, conversation_id, message_id):
         raise ValueError('conversation_id and message_id are required')
 
     try:
-        conversation_item = cosmos_conversations_container.read_item(
+        conversation_item = config.cosmos_conversations_container.read_item(
             item=normalized_conversation_id,
             partition_key=normalized_conversation_id,
         )
@@ -29,7 +29,7 @@ def _get_authorized_chat_artifact_message(user_id, conversation_id, message_id):
     build_conversation_participation_context(user_id, conversation_item)
 
     try:
-        message_item = cosmos_messages_container.read_item(
+        message_item = config.cosmos_messages_container.read_item(
             item=normalized_message_id,
             partition_key=normalized_conversation_id,
         )

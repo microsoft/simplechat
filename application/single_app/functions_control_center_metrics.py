@@ -3,16 +3,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from config import (
-    CLIENTS,
-    cosmos_activity_logs_container,
-    cosmos_conversations_container,
-    cosmos_group_documents_container,
-    cosmos_messages_container,
-    cosmos_user_documents_container,
-    storage_account_group_documents_container_name,
-    storage_account_user_documents_container_name,
-)
+import config
 from functions_debug import debug_print
 from functions_group import update_group_document_with_etag_guard
 
@@ -138,7 +129,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                 SELECT c.id, c.last_updated FROM c WHERE c.user_id = @user_id
             """
             user_conversations_params = [{"name": "@user_id", "value": user.get('id')}]
-            user_conversations = list(cosmos_conversations_container.query_items(
+            user_conversations = list(config.cosmos_conversations_container.query_items(
                 query=user_conversations_query,
                 parameters=user_conversations_params,
                 enable_cross_partition_query=True
@@ -198,7 +189,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                             WHERE m.conversation_id IN ({', '.join(param_placeholders)})
                         """
                         
-                        count_result = list(cosmos_messages_container.query_items(
+                        count_result = list(config.cosmos_messages_container.query_items(
                             query=messages_count_query,
                             parameters=in_params,
                             enable_cross_partition_query=True
@@ -214,7 +205,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                             WHERE m.conversation_id IN ({', '.join(param_placeholders)})
                         """
                         
-                        size_result = list(cosmos_messages_container.query_items(
+                        size_result = list(config.cosmos_messages_container.query_items(
                             query=messages_size_query,
                             parameters=in_params,
                             enable_cross_partition_query=True
@@ -238,7 +229,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                                     FROM m
                                     WHERE m.conversation_id = @conv_id
                                 """
-                                count_result = list(cosmos_messages_container.query_items(
+                                count_result = list(config.cosmos_messages_container.query_items(
                                     query=individual_count_query,
                                     parameters=individual_params,
                                     enable_cross_partition_query=True
@@ -251,7 +242,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                                     FROM m
                                     WHERE m.conversation_id = @conv_id
                                 """
-                                size_result = list(cosmos_messages_container.query_items(
+                                size_result = list(config.cosmos_messages_container.query_items(
                                     query=individual_size_query,
                                     parameters=individual_params,
                                     enable_cross_partition_query=True
@@ -277,7 +268,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                 WHERE c.user_id = @user_id AND c.activity_type = 'user_login'
             """
             login_params = [{"name": "@user_id", "value": user.get('id')}]
-            total_logins = list(cosmos_activity_logs_container.query_items(
+            total_logins = list(config.cosmos_activity_logs_container.query_items(
                 query=total_logins_query,
                 parameters=login_params,
                 enable_cross_partition_query=True
@@ -290,7 +281,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                 WHERE c.user_id = @user_id AND c.activity_type = 'user_login'
                 ORDER BY c.timestamp DESC
             """
-            last_login_result = list(cosmos_activity_logs_container.query_items(
+            last_login_result = list(config.cosmos_activity_logs_container.query_items(
                 query=last_login_query,
                 parameters=login_params,
                 enable_cross_partition_query=True
@@ -311,7 +302,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                 WHERE c.user_id = @user_id AND c.type = 'document_metadata'
             """
             doc_metrics_params = [{"name": "@user_id", "value": user.get('id')}]
-            doc_count_result = list(cosmos_user_documents_container.query_items(
+            doc_count_result = list(config.cosmos_user_documents_container.query_items(
                 query=doc_count_query,
                 parameters=doc_metrics_params,
                 enable_cross_partition_query=True
@@ -323,7 +314,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                 FROM c 
                 WHERE c.user_id = @user_id AND c.type = 'document_metadata'
             """
-            doc_pages_result = list(cosmos_user_documents_container.query_items(
+            doc_pages_result = list(config.cosmos_user_documents_container.query_items(
                 query=doc_pages_query,
                 parameters=doc_metrics_params,
                 enable_cross_partition_query=True
@@ -344,7 +335,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                 debug_print(f"💾 [STORAGE DEBUG] Starting storage calculation for user {user.get('id')}")
                 try:
                     # Query actual file sizes from Azure Storage
-                    storage_client = CLIENTS.get("storage_account_office_docs_client")
+                    storage_client = config.CLIENTS.get("storage_account_office_docs_client")
                     debug_print(f"💾 [STORAGE DEBUG] Storage client retrieved: {storage_client is not None}")
                     if storage_client:
                         user_folder_prefix = f"{user.get('id')}/"
@@ -353,7 +344,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                         debug_print(f"💾 [STORAGE DEBUG] Looking for blobs with prefix: {user_folder_prefix}")
                         
                         # List all blobs in the user's folder
-                        container_client = storage_client.get_container_client(storage_account_user_documents_container_name)
+                        container_client = storage_client.get_container_client(config.storage_account_user_documents_container_name)
                         blob_list = container_client.list_blobs(name_starts_with=user_folder_prefix)
                         
                         blob_count = 0
@@ -374,7 +365,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                             SELECT c.file_name, c.number_of_pages FROM c 
                             WHERE c.user_id = @user_id AND c.type = 'document_metadata'
                         """
-                        storage_docs = list(cosmos_user_documents_container.query_items(
+                        storage_docs = list(config.cosmos_user_documents_container.query_items(
                             query=storage_size_query,
                             parameters=doc_metrics_params,
                             enable_cross_partition_query=True
@@ -422,7 +413,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                 AND IS_DEFINED(c.usage.total_tokens)
                 AND IS_NUMBER(c.usage.total_tokens)
             """
-            token_totals = list(cosmos_activity_logs_container.query_items(
+            token_totals = list(config.cosmos_activity_logs_container.query_items(
                 query=token_total_query,
                 parameters=[{"name": "@user_id", "value": user_id}],
                 partition_key=user_id
@@ -571,7 +562,7 @@ def enhance_group_with_activity(group, force_refresh=False):
                 doc_count_query = "SELECT VALUE COUNT(1) FROM c WHERE c.group_id = @group_id"
                 doc_count_params = [{"name": "@group_id", "value": group_id}]
                 
-                doc_count_results = list(cosmos_group_documents_container.query_items(
+                doc_count_results = list(config.cosmos_group_documents_container.query_items(
                     query=doc_count_query,
                     parameters=doc_count_params,
                     enable_cross_partition_query=True
@@ -602,7 +593,7 @@ def enhance_group_with_activity(group, force_refresh=False):
                 WHERE c.group_id = @group_id AND c.type = 'document_metadata'
             """
             doc_metrics_params = [{"name": "@group_id", "value": group_id}]
-            doc_count_result = list(cosmos_group_documents_container.query_items(
+            doc_count_result = list(config.cosmos_group_documents_container.query_items(
                 query=doc_count_query,
                 parameters=doc_metrics_params,
                 enable_cross_partition_query=True
@@ -614,7 +605,7 @@ def enhance_group_with_activity(group, force_refresh=False):
                 FROM c 
                 WHERE c.group_id = @group_id AND c.type = 'document_metadata'
             """
-            doc_pages_result = list(cosmos_group_documents_container.query_items(
+            doc_pages_result = list(config.cosmos_group_documents_container.query_items(
                 query=doc_pages_query,
                 parameters=doc_metrics_params,
                 enable_cross_partition_query=True
@@ -642,7 +633,7 @@ def enhance_group_with_activity(group, force_refresh=False):
             """
             recent_activity_params = [{"name": "@group_id", "value": group_id}]
             
-            recent_docs = list(cosmos_group_documents_container.query_items(
+            recent_docs = list(config.cosmos_group_documents_container.query_items(
                 query=recent_activity_query,
                 parameters=recent_activity_params,
                 enable_cross_partition_query=True
@@ -699,7 +690,7 @@ def enhance_group_with_activity(group, force_refresh=False):
                 {"name": "@week_ago", "value": week_ago_str}
             ]
             
-            recent_count_results = list(cosmos_group_documents_container.query_items(
+            recent_count_results = list(config.cosmos_group_documents_container.query_items(
                 query=recent_activity_count_query,
                 parameters=recent_activity_count_params,
                 enable_cross_partition_query=True
@@ -720,7 +711,7 @@ def enhance_group_with_activity(group, force_refresh=False):
                 debug_print(f"💾 [GROUP STORAGE DEBUG] Starting storage calculation for group {group_id}")
                 try:
                     # Query actual file sizes from Azure Storage for group documents
-                    storage_client = CLIENTS.get("storage_account_office_docs_client")
+                    storage_client = config.CLIENTS.get("storage_account_office_docs_client")
                     debug_print(f"💾 [GROUP STORAGE DEBUG] Storage client retrieved: {storage_client is not None}")
                     if storage_client:
                         group_folder_prefix = f"{group_id}/"
@@ -729,7 +720,7 @@ def enhance_group_with_activity(group, force_refresh=False):
                         debug_print(f"💾 [GROUP STORAGE DEBUG] Looking for blobs with prefix: {group_folder_prefix}")
                         
                         # List all blobs in the group's folder - use GROUP documents container, not user documents
-                        container_client = storage_client.get_container_client(storage_account_group_documents_container_name)
+                        container_client = storage_client.get_container_client(config.storage_account_group_documents_container_name)
                         blob_list = container_client.list_blobs(name_starts_with=group_folder_prefix)
                         
                         blob_count = 0
@@ -751,7 +742,7 @@ def enhance_group_with_activity(group, force_refresh=False):
                             SELECT c.file_name, c.number_of_pages FROM c 
                             WHERE c.group_id = @group_id AND c.type = 'document_metadata'
                         """
-                        storage_docs = list(cosmos_group_documents_container.query_items(
+                        storage_docs = list(config.cosmos_group_documents_container.query_items(
                             query=storage_size_query,
                             parameters=doc_metrics_params,
                             enable_cross_partition_query=True

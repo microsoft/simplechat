@@ -15,6 +15,7 @@ workspace rendering escapes untrusted text.
 import ast
 import os
 import sys
+from types import SimpleNamespace
 from typing import Any, Dict, List
 from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
@@ -447,7 +448,9 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
         },
         {
             "CosmosResourceNotFoundError": DummyNotFoundError,
-            "cosmos_conversations_container": DummyConversationContainer({"id": "conv-1", "user_id": "user-1"}),
+            "config": SimpleNamespace(
+                cosmos_conversations_container=DummyConversationContainer({"id": "conv-1", "user_id": "user-1"}),
+            ),
             # Plain personal conversations: not a shared conversation's record, not linked to one.
             "is_shared_conversation_backing": lambda conversation_item: False,
             "build_conversation_participation_context": load_functions(
@@ -486,7 +489,7 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
     authorized_item = authorize_conversation("user-1", "conv-1")
     assert authorized_item["user_id"] == "user-1"
 
-    namespace["cosmos_conversations_container"] = DummyConversationContainer({"id": "conv-1", "user_id": "user-2"})
+    namespace["config"].cosmos_conversations_container = DummyConversationContainer({"id": "conv-1", "user_id": "user-2"})
     try:
         authorize_conversation("user-1", "conv-1")
     except PermissionError:
@@ -494,7 +497,7 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
     else:
         raise AssertionError("Expected foreign conversation ownership to raise PermissionError")
 
-    namespace["cosmos_conversations_container"] = DummyConversationContainer(exc=DummyNotFoundError())
+    namespace["config"].cosmos_conversations_container = DummyConversationContainer(exc=DummyNotFoundError())
     try:
         authorize_conversation("user-1", "missing-conv")
     except LookupError:

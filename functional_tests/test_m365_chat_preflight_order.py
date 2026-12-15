@@ -77,7 +77,7 @@ def test_selected_action_is_bound_before_preflight_and_new_chat_survives_auth_pa
 
     namespace = production_chat_helpers({
         "g": g, "request": request, "datetime": datetime, "uuid": uuid,
-        "cosmos_conversations_container": conversations,
+        "config": SimpleNamespace(cosmos_conversations_container=conversations),
         "log_conversation_creation": logged, "invalidate_conversation_cache_for_item": Mock(),
         "get_m365_execution_context": execution.get_m365_execution_context,
         "initialize_m365_chat_context": Mock(side_effect=AssertionError("The stream already owns its context.")),

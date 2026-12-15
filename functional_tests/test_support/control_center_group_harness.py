@@ -171,6 +171,10 @@ def control_center_group_environment():
             "CLIENTS": {},
             "_control_center_group_snapshot_cache": {},
             "storage_account_group_documents_container_name": "group-documents",
+            "config": SimpleNamespace(
+                CLIENTS={}, cosmos_group_documents_container=documents,
+                storage_account_group_documents_container_name="group-documents",
+            ),
         }
         execute_functions(METRICS_SOURCE, {"enhance_group_with_activity"}, namespace)
         tree = ast.parse((APP_ROOT / SOURCE).read_text(encoding="utf-8"))

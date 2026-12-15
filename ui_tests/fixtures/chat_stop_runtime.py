@@ -165,10 +165,11 @@ def stop_world(stop_modules, monkeypatch):
     monkeypatch.setattr(chats, "get_current_user_id", lambda: "owner")
     for module in (chats, stop_modules.streams):
         monkeypatch.setattr(module, "_authorize_personal_conversation_access", authorize)
+        monkeypatch.setattr(module, "log_event", lambda *args, **kwargs: None)
+    for module in (chats, stop_modules.streams.config):
         monkeypatch.setattr(module, "cosmos_conversation_handoffs_container", controls)
         monkeypatch.setattr(module, "cosmos_messages_container", messages)
-        monkeypatch.setattr(module, "log_event", lambda *args, **kwargs: None)
-    for module in (chats, stop_modules.access):
+    for module in (chats, stop_modules.access.config):
         monkeypatch.setattr(module, "cosmos_conversations_container", conversations)
     monkeypatch.setattr(stop_modules.streams, "get_settings", lambda *args, **kwargs: {})
     cache_module = chats.app_settings_cache

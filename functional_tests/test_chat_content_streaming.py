@@ -152,10 +152,11 @@ def stream_classes(cache, authoritative):
         "logging": logging, "datetime": datetime, "app_settings_cache": cache,
         "StreamTiming": StreamTiming, "is_waiting_frame": is_waiting_frame,
         "log_event": Mock(), "strip_private_chat_checks": strip_private_chat_checks,
-        "log_chat_execution_outcome": Mock(), "VERSION": "0.261.341",
+        "log_chat_execution_outcome": Mock(), "config": SimpleNamespace(
+            VERSION="0.261.341", cosmos_conversation_handoffs_container=object(), cosmos_messages_container=object(),
+        ),
         "retracted_stream_payload": authoritative,
-        "ChatAttemptStore": Mock(), "cosmos_conversation_handoffs_container": object(),
-        "cosmos_messages_container": object(), "_authorize_personal_conversation_access": Mock(return_value={}),
+        "ChatAttemptStore": Mock(), "_authorize_personal_conversation_access": Mock(return_value={}),
         "AzureError": AzureError, "STREAM_REPLAY_WRITER": ManualReplayWriter(),
     }
     exec(compile(ast.Module(body=definitions, type_ignores=[]), str(source), "exec"), namespace)

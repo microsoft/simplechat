@@ -201,6 +201,9 @@ def artifact_services(publication, monkeypatch):
         "mimetypes": mimetypes, "quote": quote, "secure_filename": secure_filename,
         "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
         "cosmos_conversations_container": services.conversations, "cosmos_messages_container": services.messages,
+        "config": SimpleNamespace(
+            cosmos_conversations_container=services.conversations, cosmos_messages_container=services.messages,
+        ),
         "build_conversation_participation_context": conversation_access,
         "assert_generated_file_approval_allows_download": services.module.assert_generated_file_approval_allows_download,
         "assert_generated_chat_artifact_is_published_for_user": operations["assert_generated_chat_artifact_is_published_for_user"],

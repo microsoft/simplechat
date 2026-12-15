@@ -553,6 +553,10 @@ def load_session_module(sources, cache, clock, writer):
         "logging": logging, "datetime": datetime, "app_settings_cache": cache, "StreamTiming": StreamTiming,
         "log_event": lambda *args, **kwargs: None, "strip_private_chat_checks": strip_private_chat_checks,
         "log_chat_execution_outcome": lambda *args, **kwargs: None, "VERSION": "benchmark",
+        # The class reads these from config here, and by name in the older versions this also loads.
+        "config": SimpleNamespace(
+            VERSION="benchmark", cosmos_conversation_handoffs_container=None, cosmos_messages_container=None,
+        ),
         "retracted_stream_payload": lambda *args, **kwargs: None, "ChatAttemptStore": None,
         "cosmos_conversation_handoffs_container": None, "cosmos_messages_container": None,
         "_authorize_personal_conversation_access": lambda *args, **kwargs: {},

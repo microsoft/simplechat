@@ -141,6 +141,7 @@ def artifact_download(saved_chat):
         "CosmosResourceNotFoundError": FakeNotFound,
         "CLIENTS": {"storage_account_office_docs_client": SimpleNamespace(get_blob_client=get_blob_client)},
         "cosmos_conversations_container": conversations, "cosmos_messages_container": messages,
+        "config": SimpleNamespace(cosmos_conversations_container=conversations, cosmos_messages_container=messages),
         "build_conversation_participation_context": participate,
         "assert_generated_file_approval_allows_download": approval,
         "assert_generated_chat_artifact_is_published_for_user": publication["assert_generated_chat_artifact_is_published_for_user"],

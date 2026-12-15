@@ -88,6 +88,11 @@ functions read the tabular parity names with `globals().get(...)`, which finds o
 the function is in. They now refer to those names directly, so a missing one is an error and not a
 silently skipped event.
 
+Four of the new modules (`functions_chat_artifact_access`, `functions_chat_stream_registry`,
+`functions_control_center_metrics` and `functions_personal_conversation_access`) read their Cosmos
+containers as `config.<name>` when they use them. `route_backend_chats.py` sets two of those names on
+`config`, so a name imported once could hold an older object.
+
 ### Guards
 
 `test_route_layering.py` (new) fails when a module below the routes band imports a route or holds a

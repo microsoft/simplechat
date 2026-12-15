@@ -14,7 +14,6 @@ always win.
 
 import ast
 
-from test_support.chat_sources import CHAT_SOURCES
 from test_support.agent_delegation import application_source
 
 

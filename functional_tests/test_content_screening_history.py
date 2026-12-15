@@ -24,6 +24,7 @@ import ast
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from copy import deepcopy
+import importlib
 import json
 from types import SimpleNamespace
 from typing import Any, Dict, List
@@ -38,7 +39,7 @@ from content_screening import access
 from content_screening import history as screening_history
 from content_screening.contracts import DocumentHeldError, ScreeningError
 # history.py loads this at its first use; load it before the fixture replaces the modules it imports.
-import functions_generated_artifact_history  # noqa: F401
+importlib.import_module("functions_generated_artifact_history")
 
 
 def load_body(file_name, function_name, namespace, *, nested=False):

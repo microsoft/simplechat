@@ -26,7 +26,6 @@ from unittest.mock import Mock, patch
 
 from flask import Blueprint, Flask, jsonify, request, session
 import werkzeug
-from test_support.chat_sources import CHAT_SOURCES
 
 
 APP_ROOT = Path(__file__).resolve().parents[2] / "application" / "single_app"

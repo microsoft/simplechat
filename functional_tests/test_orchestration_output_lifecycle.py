@@ -266,7 +266,7 @@ class Lifecycle:
         self.output_streams = []
         self.authorization_calls = []
         self.app = Flask("orchestration-output-lifecycle")
-        for module in (modules.operations, modules.access, modules.routes, modules.config):
+        for module in (modules.operations, modules.routes, modules.config):
             monkeypatch.setattr(module, "cosmos_conversations_container", self.conversations)
             monkeypatch.setattr(module, "cosmos_messages_container", self.messages)
         monkeypatch.setitem(modules.config.CLIENTS, "storage_account_office_docs_client", self.blobs)

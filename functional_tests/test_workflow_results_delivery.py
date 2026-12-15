@@ -231,7 +231,7 @@ def test_results_accept_ordinary_followup_context_and_keep_delivered_answer_in_m
     chats = importlib.import_module('route_backend_chats')
     shared_routes = importlib.import_module('route_backend_collaboration')
     access = importlib.import_module('functions_personal_conversation_access')
-    for module in (chats, access):
+    for module in (chats, access.config):
         monkeypatch.setattr(module, 'cosmos_conversations_container', delivery.conversations)
     monkeypatch.setattr(chats, 'cosmos_messages_container', delivery.messages)
     monkeypatch.setattr(chats, 'debug_print', lambda *_args, **_kwargs: None)

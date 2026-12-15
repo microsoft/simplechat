@@ -31,8 +31,8 @@ def download_outputs(harness):
     app = Flask("orchestration-reason-render")
     payloads = {}
     with harness.monkeypatch.context() as patched, harness.publication_only(services):
-        # The route serves the file; functions_chat_artifact_access loads and authorizes its message.
-        for module in (routes, access):
+        # The route serves the file; functions_chat_artifact_access reads its message through config.
+        for module in (routes, access.config):
             patched.setattr(module, "cosmos_conversations_container", harness.conversations)
             patched.setattr(module, "cosmos_messages_container", harness.messages)
         outputs = services.rendering.list_public_outputs("run-1")

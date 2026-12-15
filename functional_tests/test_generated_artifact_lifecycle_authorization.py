@@ -13,6 +13,7 @@ Denied orchestration file scopes must not commit staged message metadata.
 
 import ast
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, Optional
 from datetime import datetime, timezone
 
@@ -117,8 +118,10 @@ def load_route_helper(message_item, publication_assertion, approval_assertion=No
     )
     namespace = {
         "CosmosResourceNotFoundError": FakeNotFound,
-        "cosmos_conversations_container": FakeContainer({"conversation-1": {"user_id": "user-1"}}),
-        "cosmos_messages_container": FakeContainer({"message-1": message_item}),
+        "config": SimpleNamespace(
+            cosmos_conversations_container=FakeContainer({"conversation-1": {"user_id": "user-1"}}),
+            cosmos_messages_container=FakeContainer({"message-1": message_item}),
+        ),
         "build_conversation_participation_context": _fake_participation_context,
         "assert_generated_file_approval_allows_download": approval_assertion or (lambda user_id, message_item: None),
         "assert_generated_chat_artifact_is_published_for_user": publication_assertion,

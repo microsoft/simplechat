@@ -7,7 +7,7 @@ from datetime import datetime
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
 from collaboration_models import is_shared_conversation_backing
-from config import cosmos_conversations_container
+import config
 from functions_activity_logging import log_conversation_creation
 from functions_collaboration_participation import build_conversation_participation_context
 from functions_conversation_cache import invalidate_conversation_cache_for_item
@@ -26,7 +26,7 @@ def _create_personal_conversation(user_id, conversation_id=None):
         'strict': False,
         'chat_type': 'new'
     }
-    cosmos_conversations_container.upsert_item(conversation_item)
+    config.cosmos_conversations_container.upsert_item(conversation_item)
 
     log_conversation_creation(
         user_id=user_id,
@@ -36,7 +36,7 @@ def _create_personal_conversation(user_id, conversation_id=None):
     )
 
     conversation_item['added_to_activity_log'] = True
-    cosmos_conversations_container.upsert_item(conversation_item)
+    config.cosmos_conversations_container.upsert_item(conversation_item)
     invalidate_conversation_cache_for_item(conversation_item, reason="conversation_created")
     return conversation_item
 
@@ -52,7 +52,7 @@ def _resolve_authorized_conversation_context(user_id, conversation_id):
     """
     try:
         # bac-check: ignore - this is the access check: build_conversation_participation_context below refuses the caller.
-        conversation_item = cosmos_conversations_container.read_item(
+        conversation_item = config.cosmos_conversations_container.read_item(
             item=conversation_id,
             partition_key=conversation_id,
         )

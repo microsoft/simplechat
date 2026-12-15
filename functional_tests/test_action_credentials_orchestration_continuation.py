@@ -31,9 +31,6 @@ def configure_real_credentials(harness, monkeypatch, raw):
     credentials = importlib.import_module("functions_action_credentials")
     continuation = importlib.import_module("functions_action_credential_continuation")
     runtime = importlib.import_module("functions_action_credential_runtime")
-    # The check reads its container from the module, and the runtime also takes it from config.
-    access = importlib.import_module("functions_personal_conversation_access")
-    monkeypatch.setattr(access, "cosmos_conversations_container", harness.conversations)
     monkeypatch.setattr(harness.config, "cosmos_conversations_container", harness.conversations)
     actions = AtomicMemoryContainer("id")
     actions.create_item(dict(raw))
