@@ -7384,6 +7384,36 @@
         "functional_tests/test_workflow_repeat_recovery.py"
       ]
     },
+    "functional_tests/test_workflow_repeat_round_cost.py::test_cold_history_reads_stay_proportional_to_the_rounds_before_it::point-seam-1": {
+      "boundary": {
+        "sha256": "bcc35815b08bc5846b2fd26d326095ec4d92da42a16d6bc2bc7315b581f5d87c",
+        "methods": [
+          "read_item"
+        ],
+        "kind": "seam",
+        "imports_sha256": "bbb7e2a30d19ca58c2e103025c31ef377f279fd4540510d2ce19e81934cdc43c"
+      },
+      "classification": "sdk-default",
+      "contract": "Counts point reads and passes each one unchanged to the shared JournalContainer, so the response keeps the SDK-default shape.",
+      "tests": [
+        "functional_tests/test_workflow_repeat_round_cost.py"
+      ]
+    },
+    "functional_tests/test_workflow_repeat_round_cost.py::test_one_walk_reads_the_control_row_and_each_journal_row_once::point-seam-1": {
+      "boundary": {
+        "sha256": "bcc35815b08bc5846b2fd26d326095ec4d92da42a16d6bc2bc7315b581f5d87c",
+        "methods": [
+          "read_item"
+        ],
+        "kind": "seam",
+        "imports_sha256": "bbb7e2a30d19ca58c2e103025c31ef377f279fd4540510d2ce19e81934cdc43c"
+      },
+      "classification": "sdk-default",
+      "contract": "Counts point reads and passes each one unchanged to the shared JournalContainer, so the response keeps the SDK-default shape.",
+      "tests": [
+        "functional_tests/test_workflow_repeat_round_cost.py"
+      ]
+    },
     "functional_tests/test_workflow_reply_replaces_agent_posted_message.py::FakeContainer": {
       "boundary": {
         "sha256": "c3b916df13bfea644be4f03a68eecab3ce723c46de0e1edf85d3481386c8c43f",
@@ -26923,15 +26953,15 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
+        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
       },
       "classification": "sdk-compatible",
-      "contract": "Fenced batch operation bodies/statuses are separate from SDK point documents. The committed row is reread through journal_read; typed failure fields do not introduce a strict sink for raw CosmosDict. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Fenced batch operation bodies/statuses are separate from SDK point documents. The committed row is reread through journal_read; typed failure fields do not introduce a strict sink for raw CosmosDict. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
       "tests": [
         "functional_tests/test_workflow_policy_failures.py",
         "functional_tests/test_workflow_durable_execution.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_commit_many": {
       "boundary": {
@@ -26945,15 +26975,15 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
+        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
       },
       "classification": "sdk-compatible",
-      "contract": "Atomic fenced transition batches retain their status/body-list contract, immutable acknowledgments and exact journal identities; point row verification remains with the journal owner. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Atomic fenced transition batches retain their status/body-list contract, immutable acknowledgments and exact journal identities; point row verification remains with the journal owner. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
       "tests": [
         "functional_tests/test_workflow_durable_execution.py",
         "functional_tests/test_workflow_runtime_store.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_decide": {
       "boundary": {
@@ -26967,15 +26997,15 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
+        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
       },
       "classification": "sdk-compatible",
-      "contract": "Version-bound decision batches consume operation status separately from point rows. Recovery diagnostics remain allowlisted scalar JSON, never SDK exception/body objects. Re-reviewed 1.0.235: the caller now passes the Repeat grant function instead of a local import, and the other local imports are module-level; the same function runs at the same point and the Cosmos reads, batch writes and response use are unchanged.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Version-bound decision batches consume operation status separately from point rows. Recovery diagnostics remain allowlisted scalar JSON, never SDK exception/body objects. Re-reviewed 1.0.235: the caller now passes the Repeat grant function instead of a local import, and the other local imports are module-level; the same function runs at the same point and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
       "tests": [
         "functional_tests/test_workflow_policy_failures.py",
         "functional_tests/test_workflow_durable_execution.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_page": {
       "boundary": {
@@ -26989,38 +27019,16 @@
           }
         ],
         "batches": [],
-        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
+        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
       },
       "classification": "sdk-compatible",
-      "contract": "Paged query rows and nested journal payloads are plain SDK JSON. Public execution/attempt failure projection explicitly selects typed fields and availability without copying private provider payloads.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Paged query rows and nested journal payloads are plain SDK JSON. Public execution/attempt failure projection explicitly selects typed fields and availability without copying private provider payloads. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
       "tests": [
         "functional_tests/test_workflow_result_routes.py::test_structured_failure_projection_keeps_only_typed_diagnostics",
         "functional_tests/test_workflow_structured_flow.py",
         "functional_tests/test_workflow_runtime_store.py"
-      ]
-    },
-    "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_read": {
-      "boundary": {
-        "sha256": "0e7fb77a51acff91267a563ac4ec3a2633a945fc7dc34ec85b687e24eaba7c75",
-        "points": [
-          {
-            "method": "read_item",
-            "receiver": "self.container",
-            "response": "consumed"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
-      },
-      "classification": "sdk-compatible",
-      "contract": "The SDK point is verified as a Mapping for run/journal identity and projected payload fields. Native SDK-default runtime tests preserve ETags and exact execution/attempt selectors through failure and recovery.",
-      "evidence_scope": "owner-runtime",
-      "tests": [
-        "functional_tests/test_workflow_policy_failures.py",
-        "functional_tests/test_workflow_durable_execution.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_request": {
       "boundary": {
@@ -27034,15 +27042,38 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
+        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
       },
       "classification": "sdk-compatible",
-      "contract": "Request/cancellation batches remain atomic behind the workflow fence. Batch responses are not normalized as documents; stored control and journal identities are checked by their existing Mapping owners. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged.",
-      "evidence_scope": "owner-runtime",
+      "contract": "Request/cancellation batches remain atomic behind the workflow fence. Batch responses are not normalized as documents; stored control and journal identities are checked by their existing Mapping owners. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged. Re-reviewed 1.0.238: journal_read now delegates its row read to journal_row in the same module; this function's Cosmos calls and response use are unchanged.",
       "tests": [
         "functional_tests/test_workflow_durable_execution.py",
         "functional_tests/test_workflow_runtime_store.py"
-      ]
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_row": {
+      "boundary": {
+        "sha256": "d3b3658f7b3eef34533866dd2354f30202a13183482cfdc4eb4a943e656c0e91",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "self.container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "e73ab60bdd4173fb5ae4d8cfa3ffbc2c5641da04c367d09cb62712bb867767d3"
+      },
+      "classification": "sdk-compatible",
+      "contract": "The row read of journal_read, for a caller that has already read and verified the control row (journal_read itself, and one lineage walk). The SDK point is verified as a Mapping for run/journal identity and projected payload fields. Native SDK-default runtime tests preserve ETags and exact execution/attempt selectors through failure and recovery.",
+      "tests": [
+        "functional_tests/test_workflow_policy_failures.py",
+        "functional_tests/test_workflow_durable_execution.py",
+        "functional_tests/test_workflow_repeat_round_cost.py"
+      ],
+      "evidence_scope": "owner-runtime"
     },
     "application/single_app/functions_workflow_plan_replay.py::_read_conversation": {
       "boundary": {
