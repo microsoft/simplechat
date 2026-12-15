@@ -1,8 +1,8 @@
 # test_v2_orchestration_reasoning_tab.py
 """
 UI test for the Reasoning tab of an orchestrated answer.
-Version: 1.0.239
-Implemented in: 1.0.239
+Version: 1.0.245
+Implemented in: 1.0.245
 
 An orchestrated turn records no thoughts, so the tab said no reasoning steps were recorded. It now
 reads them from the answer's saved run. This drives the real message list, inspector and plan panel
