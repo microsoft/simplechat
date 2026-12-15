@@ -15,12 +15,11 @@ from functions_workflow_limits import WORKFLOW_MAX_EXECUTION_ADMISSIONS, WORKFLO
 from functions_workflow_result_store import load_workflow_node_result, _quota_bytes
 from functions_workflow_runtime_contract import (
     REPEAT_SUMMARY_FIELDS,
-    WorkflowRuntimeConflict,
     log_repeat_event,
     repeat_summary,
     validate_repeat_gate_summary,
 )
-from functions_workflow_runtime_store import workflow_runtime_store
+from functions_workflow_runtime_store import WorkflowRuntimeConflict, workflow_runtime_store
 
 # The names other modules import from here, including those defined in functions_workflow_runtime_contract.
 __all__ = [

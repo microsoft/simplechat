@@ -126,7 +126,8 @@ shape.
   `test_workflow_runtime_store.py`, whose runs have no Repeat, passes a function that
   fails if it is called. `test_workflow_document_selection.py` passes `iter_documents`.
 - `test_workflow_cancellation.py` and `test_workflow_delete_recovery_routes.py` read
-  `WorkflowRuntimeConflict` from the runtime contract's source.
+  `WorkflowRuntimeConflict` from the runtime contract's source, and
+  `test_v2_workflow_run_action_clients.mjs` reads `RESUMABLE_STATES` there.
 - `functional_tests/test_support/log_event_built_messages_held.json`: the entry for the
   one built message in `log_repeat_event` follows it to `functions_workflow_runtime_contract.py`.
   The total is unchanged.
