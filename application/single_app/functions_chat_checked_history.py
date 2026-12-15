@@ -13,6 +13,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from content_screening.contracts import ScreeningError, ScreeningValidationError
 from functions_chat_content_checks import (
     CHECK_METADATA, REMOVED_REPLY_MESSAGE, ChatContentDecision, retract_message_content,
+    strip_private_chat_checks,
 )
 
 
@@ -106,3 +107,22 @@ def checked_history_messages(messages, *, stores=None, for_model=False):
             continue
         result.append(current)
     return result
+
+
+def retracted_stream_payload(conversation_id, message_id, *, stores=None):
+    if not conversation_id or not message_id:
+        return None
+    stores = stores or get_chat_review_stores()
+    try:
+        message = stores.messages.read_item(item=message_id, partition_key=conversation_id)
+    except CosmosResourceNotFoundError:
+        return None
+    if message.get("conversation_id") != conversation_id or not reply_is_retracted(message):
+        return None
+    return {
+        "done": True, "role": "safety", "blocked": True, "replace_content": True,
+        "conversation_id": conversation_id, "message_id": message_id,
+        "content": message["content"], "full_content": message["content"],
+        "metadata": strip_private_chat_checks(message.get("metadata") or {}, metadata=True),
+        "hybrid_citations": [], "web_search_citations": [], "agent_citations": [],
+    }
