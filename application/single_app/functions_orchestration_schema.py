@@ -107,6 +107,7 @@ from functions_orchestration_deliverables import COMPLETED_WORK_ANSWER_ID, Deliv
 # The wait rules import this module lazily, so importing them here does not form a cycle.
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
 from functions_orchestration_source_names import scope_continued, source_coverage, source_coverage_review
+from functions_orchestration_shown_outputs import CAPABILITY_SHOWN_OUTPUTS, LATER_CHANGE_BIND, step_maker
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, display_header_name,
@@ -2736,7 +2737,111 @@ def validate_plan_requirements(
         plan, required_capabilities=required_capability_ids(seeds), result_producers=result_producers,
         result_documents=result_documents,
     )
+    validate_earlier_output_bindings(plan, result_producers)
     return plan
+
+
+EARLIER_OUTPUT_FEEDBACK_MAX = 8
+
+
+def _earlier_output_lineage(aliases, result_producers):
+    """The offered results ``aliases`` are, and every offered result they were made from."""
+    found, pending = set(), list(aliases)
+    while pending:
+        alias = pending.pop()
+        if alias in found or alias not in (result_producers or {}):
+            continue
+        found.add(alias)
+        pending.extend(result_producers[alias].get('made_from') or ())
+    return found
+
+
+def _results_reaching(step, steps_by_id):
+    """The earlier results a step reads: bound to it, or to any step of the plan it reads."""
+    found, seen, pending = set(), set(), [step]
+    while pending:
+        current = pending.pop()
+        if current['step_id'] in seen:
+            continue
+        seen.add(current['step_id'])
+        for declared in (current.get('inputs') or {}).values():
+            binding = declared.get('binding') if isinstance(declared, dict) else None
+            if not isinstance(binding, dict):
+                continue
+            if isinstance(binding.get('existing_result'), str):
+                found.add(binding['existing_result'])
+            producer = steps_by_id.get(binding.get('step_id'))
+            if producer is not None:
+                pending.append(producer)
+    return found
+
+
+def validate_earlier_output_bindings(plan, result_producers):
+    """A step that uses the maker of an offered earlier output reads that output (from 1.0.230).
+
+    An earlier turn's map, chart or operation is offered to this turn as the result of the step
+    that made it. A step of this plan with the same maker (the same action, the same agent)
+    must have, among its inputs or the inputs of the plan steps it reads, one such result or a
+    result one was made from. Run 24, USFS-03 turn 4: the label step ran the map action with no
+    input and drew a map with one marker, though the map and the geometry it was drawn from
+    were both offered.
+
+    A binding check, never a reading of the step's task: it reads capability ids, the maker's
+    typed argument, aliases and bindings. It holds only where the capability reads its inputs
+    as context (``LATER_CHANGE_BIND``), and only for offered results that showed something
+    (``shown_outputs``; a document read by the same action is not an output), so the planner can
+    always satisfy it. A step that makes something unrelated is refused once and then reads the
+    earlier output as one more input.
+    """
+    if not result_producers:
+        return
+    steps_by_id = {
+        step['step_id']: step for step in (plan.get('steps') or ())
+        if isinstance(step, dict) and isinstance(step.get('step_id'), str) and step.get('enabled', True)
+    }
+    for step in steps_by_id.values():
+        row = CAPABILITY_SHOWN_OUTPUTS.get(step.get('capability_id'))
+        if not row or row['later_change'] != LATER_CHANGE_BIND:
+            continue
+        maker = step_maker(step)
+        if maker is None:
+            continue
+        values = {name: value for name, value in maker.items() if name != 'capability_id'}
+        outputs = sorted(
+            alias for alias, facts in result_producers.items()
+            if isinstance(facts, dict) and facts.get('capability_id') == maker['capability_id']
+            and facts.get('made_by') == values and facts.get('shown_outputs')
+        )
+        if not outputs:
+            continue
+        reached = _results_reaching(step, steps_by_id)
+        if reached & _earlier_output_lineage(outputs, result_producers):
+            continue
+        raise _step_contract_error(
+            'This step uses the maker of an earlier output it does not read.',
+            step, code='plan_inputs_invalid', rule='earlier_output_not_bound',
+            feedback={
+                'step': step['step_id'],
+                'made_by': values,
+                'required': (
+                    'Bind one of these earlier results, or a result it was made from, as a named '
+                    'input of this step or of a step it reads.'
+                ),
+                'earlier_outputs': [
+                    {
+                        'alias': alias,
+                        'shown_outputs': result_producers[alias].get('shown_outputs') or [],
+                        'made_from': [
+                            item for item in result_producers[alias].get('made_from') or ()
+                            if item in result_producers
+                        ][:EARLIER_OUTPUT_FEEDBACK_MAX],
+                    }
+                    for alias in outputs[:EARLIER_OUTPUT_FEEDBACK_MAX]
+                ],
+                'the_step_reads': sorted(reached)[:EARLIER_OUTPUT_FEEDBACK_MAX],
+            },
+            binding_problem='earlier_output_not_bound',
+        )
 
 
 def _input_producer_steps(step, steps_by_id):
@@ -2815,6 +2920,11 @@ def retained_result_producers(existing_results, result_details):
             'capability_id': detail.get('produced_by'),
             'native_section': detail.get('native_section'),
             'native_operation': detail.get('native_operation'),
+            # What made an output a later turn may change, and the results it was made from
+            # (from 1.0.230): ``earlier_output_not_bound`` reads them.
+            'made_by': detail.get('made_by') if isinstance(detail.get('made_by'), dict) else None,
+            'made_from': _string_list(detail.get('made_from')),
+            'shown_outputs': _string_list(detail.get('shown_outputs')),
             'output_name': detail.get('output_name'),
             'complete': getattr(completeness, 'status', None) == 'complete',
             'producer_key': (

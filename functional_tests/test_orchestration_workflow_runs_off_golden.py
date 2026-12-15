@@ -146,6 +146,12 @@ diffed line by line against the fixture, and every difference is one of these de
   step." with steps_of_this_capability_a_plan_may_have in its feedback;
 - error_site in planner logs: line numbers in the orchestration modules this change edits.
 
+Recaptured in 1.0.230 (earlier outputs a later turn changes). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
+  and states that a step using an earlier output's maker reads it or what it was made from;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
+
 Never regenerate the fixture to make this test pass. After merging an upstream planner
 change, regenerate it from the upstream commit itself (without this feature):
 

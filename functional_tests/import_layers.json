@@ -579,6 +579,7 @@
     "functions_orchestration_scheduler": "services",
     "functions_orchestration_schema": "services",
     "functions_orchestration_services": "services",
+    "functions_orchestration_shown_outputs": "base",
     "functions_orchestration_source_access": "services",
     "functions_orchestration_source_context": "base",
     "functions_orchestration_source_names": "base",
