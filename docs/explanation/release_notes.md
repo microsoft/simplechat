@@ -12,6 +12,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The composer, message Retry, and continuing a run with saved credentials are available during the wait too. The form is still held while another reply of the conversation is streaming.
     *   (Ref: `orchestrationController.ts` `releaseWaitingSurface`, `test_v2_orchestration_polled_person_wait.mjs`, `test_v2_orchestration_agent_form_wait.py`, `POLLED_RUN_PERSON_WAIT_FORM_FIX.md`)
 
+### **(v1.0.238)**
+
+#### Bug Fixes
+
+*   **Each Round of a Repeat Until Workflow Costs the Same as the Last**
+    *   A Repeat until block slowed down as it ran, because every check of a saved result walked all the earlier rounds again. The worker now walks each earlier round once. In a 1,000-round test batch, the app's own work per round went from 1.07 seconds to 0.09 seconds at round 800 to 900, and the number of Cosmos reads per round from 358 to 264.
+    *   Opening the history or state of a late round, and continuing a paused run, read each row once instead of many times: 280 reads instead of 2,179 after 25 rounds, and 10,030 instead of 84,079 after 1,000.
+    *   Access is checked as before. Every publication in an earlier round is still checked for the current reader at each check, and a row that changed since the last check is read again.
+    *   (Ref: `functions_workflow_node_results.py`, `functions_workflow_journal.py`, `functions_workflow_structured_execution.py`, `test_workflow_repeat_round_cost.py`, `WORKFLOW_REPEAT_ROUND_COST_FIX.md`)
+
 ### **(v1.0.236)**
 
 #### Bug Fixes

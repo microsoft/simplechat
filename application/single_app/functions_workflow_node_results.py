@@ -58,6 +58,72 @@ def read_consumed_inputs(manifest, load_section):
     return list(iter_consumed_inputs(manifest, load_section))
 
 
+# A Repeat walk reads about four journal rows a round, so this holds every row of the longest run the
+# admission limit allows. Passing either bound costs a second read or a second walk, never an answer.
+_WALK_ROWS_MAX = 16384
+_LINEAGE_CLOSURES_MAX = 32768
+
+
+class _WalkReads:
+    """The run's control row and journal rows, each read once for one lineage walk.
+
+    Every walk starts with none, so a row that changed since the last walk is read again.
+    """
+
+    def __init__(self, store):
+        self._store = store
+        self._control = None
+        self._rows = OrderedDict()
+
+    def read(self):
+        if self._control is None:
+            self._control = self._store().read()
+        return self._control
+
+    def journal_read(self, kind, key):
+        self.read()
+        memo = (kind, canonical_digest(key))
+        if memo not in self._rows:
+            self._rows[memo] = self._store().journal_row(kind, key)
+            if len(self._rows) > _WALK_ROWS_MAX:
+                self._rows.popitem(last=False)
+        self._rows.move_to_end(memo)
+        return self._rows[memo]
+
+
+class _LineageClosure:
+    """The sources and publications a proof contributes, and the closures of the proofs under it.
+
+    It says what a lineage contains, never who may read it. A proof that adds nothing to a
+    single closure shares that closure, so a chain of them does not grow with the rounds.
+    """
+
+    __slots__ = ("sources", "publications", "children")
+
+    def __init__(self, sources, publications, children):
+        self.sources, self.publications, self.children = sources, publications, children
+
+
+class _ProofFrame:
+    """One proof being walked."""
+
+    __slots__ = ("key", "proofs", "sources", "publications", "children")
+
+    def __init__(self, key, proofs):
+        self.key, self.proofs = key, proofs
+        self.sources, self.publications, self.children = {}, [], {}
+
+    def add(self, closure):
+        if closure is not None:
+            self.children[id(closure)] = closure
+
+    def closure(self):
+        children = tuple(self.children.values())
+        if not self.sources and not self.publications and len(children) < 2:
+            return children[0] if children else None
+        return _LineageClosure(self.sources, tuple(self.publications), children)
+
+
 class WorkflowLineageAuthorization:
     """One bounded iterative graph for results, mixed paths and temporal state proofs.
 
@@ -68,6 +134,11 @@ class WorkflowLineageAuthorization:
     re-resolved for the reader. Frozen document items are provenance here too;
     reading one as an input checks it (``load_frozen_item_value``).
     ``source_resolver`` is accepted for existing callers and is not used.
+
+    Each proof is walked once. A worker keeps the closure of every finished proof for
+    its own run, so a later walk that reaches the proof reports its sources and checks
+    its publications for this reader without descending again. The closure holds no
+    reader's decision.
     """
 
     def __init__(self, workflow, run_id, *, reader_user_id=None, load_result=load_workflow_node_result,
@@ -79,9 +150,9 @@ class WorkflowLineageAuthorization:
         self._store = store
         self._compiled = None
         self.loaded = OrderedDict()
-        self.active, self.visited = set(), set()
+        self.active, self.visited = set(), {}
         self.sources, self.source_ids = {}, set()
-        self._recording = None
+        self._frame = None
         self._proof_cache = None
         # Reuse immutable graph structure only within this active worker request;
         # publication destination authority is never cached.
@@ -125,9 +196,10 @@ class WorkflowLineageAuthorization:
 
     def source_seen(self, source):
         source = analysis_source_snapshot([source])[0]
-        if self._recording is not None:
-            self._recording["sources"].append(source)
         digest = canonical_digest(source)
+        if self._frame is not None and self._proof_cache is not None:
+            # One copy of each source, however many rounds read it.
+            self._frame.sources[digest] = self._proof_cache["sources"].setdefault(digest, source)
         if digest in self.source_ids:
             return
         self.source_ids.add(digest)
@@ -136,48 +208,29 @@ class WorkflowLineageAuthorization:
         if self.source_callback is not None:
             self.source_callback(source)
 
-    def _publication_access(self, publication):
+    def _publication_access(self, publication, reads):
         from functions_artifact_publication import authorize_publication_status_read
 
         authorize_publication_status_read(
-            self.reader_user_id, publication, actor_user_id=self.store.read()["actor_user_id"],
+            self.reader_user_id, publication, actor_user_id=reads.read()["actor_user_id"],
         )
-        if self._recording is not None:
-            self._recording["publications"].append(publication)
+        if self._frame is not None:
+            self._frame.publications.append(publication)
 
-    def _cached_children(self, key, proof):
-        cache = self._proof_cache
-        cached = cache["entries"].get(key) if cache is not None else None
-        if cached is not None:
-            cache["entries"].move_to_end(key)
-            entry, _ = cached
-            for source in entry["sources"]:
-                self.source_seen(source)
-            for publication in entry["publications"]:
-                self._publication_access(publication)
-            yield from entry["dependencies"]
-            return
-        entry = {"dependencies": [], "sources": [], "publications": []}
-        children = iter(self._children(proof))
-        while True:
-            self._recording = entry if cache is not None else None
-            try:
-                child = next(children, None)
-            finally:
-                self._recording = None
-            if child is None:
-                break
-            if cache is not None:
-                entry["dependencies"].append(child)
-            yield child
-        if cache is not None:
-            size = len(json.dumps(entry, ensure_ascii=True).encode("ascii"))
-            if size <= 1024 * 1024:
-                cache["entries"][key] = (entry, size)
-                cache["bytes"] += size
-                while cache["bytes"] > 32 * 1024 * 1024 or len(cache["entries"]) > 32768:
-                    _, (_, removed_size) = cache["entries"].popitem(last=False)
-                    cache["bytes"] -= removed_size
+    def _replay(self, closure, replayed, reads):
+        """Report a finished lineage's sources and check its publications for this reader."""
+        pending = [closure]
+        while pending:
+            current = pending.pop()
+            if current is None or id(current) in replayed:
+                continue
+            replayed.add(id(current))
+            for digest, source in current.sources.items():
+                if digest not in self.source_ids:
+                    self.source_seen(source)
+            for publication in current.publications:
+                self._publication_access(publication, reads)
+            pending.extend(reversed(current.children))
 
     def access(self):
         # source_snapshot_changed stays in the shape shared with saved analysis
@@ -188,27 +241,47 @@ class WorkflowLineageAuthorization:
         }
 
     def walk(self, roots):
-        if self._proof_cache is not None:
-            self.store.read()
-        pending = [(None, iter(roots))]
-        while pending:
-            key, children = pending[-1]
-            proof = next(children, None)
-            if proof is None:
-                if key is not None:
-                    self.active.remove(key)
-                    self.visited.add(key)
-                pending.pop()
-                continue
-            child_key = canonical_digest(proof)
-            if child_key in self.active or len(self.visited) + len(self.active) >= 100000:
-                raise AnalysisResultUnavailable("analysis_lineage_invalid")
-            if child_key in self.visited:
-                continue
-            self.active.add(child_key)
-            pending.append((child_key, iter(self._cached_children(child_key, proof))))
+        self._walk(roots, _WalkReads(lambda: self.store))
 
-    def _children(self, proof):
+    def _walk(self, roots, reads):
+        finished = self._proof_cache["closures"] if self._proof_cache is not None else {}
+        if self._proof_cache is not None:
+            reads.read()
+        replayed = set()
+        pending = [_ProofFrame(None, iter(roots))]
+        while pending:
+            frame = pending[-1]
+            self._frame = frame
+            try:
+                proof = next(frame.proofs, None)
+            finally:
+                self._frame = None
+            if proof is None:
+                pending.pop()
+                if frame.key is not None:
+                    closure = frame.closure()
+                    self.active.remove(frame.key)
+                    self.visited[frame.key] = closure
+                    pending[-1].add(closure)
+                    if self._proof_cache is not None:
+                        finished[frame.key] = closure
+                        if len(finished) > _LINEAGE_CLOSURES_MAX:
+                            finished.popitem(last=False)
+                continue
+            key = canonical_digest(proof)
+            if key in self.active or len(self.visited) + len(self.active) >= 100000:
+                raise AnalysisResultUnavailable("analysis_lineage_invalid")
+            if key not in self.visited and key in finished:
+                finished.move_to_end(key)
+                self._replay(finished[key], replayed, reads)
+                self.visited[key] = finished[key]
+            if key in self.visited:
+                frame.add(self.visited[key])
+                continue
+            self.active.add(key)
+            pending.append(_ProofFrame(key, iter(self._children(proof, reads))))
+
+    def _children(self, proof, reads):
         kind, *arguments = proof
         if kind == "result":
             identity, reference = arguments
@@ -223,7 +296,7 @@ class WorkflowLineageAuthorization:
             ):
                 raise AnalysisResultUnavailable("analysis_lineage_invalid")
             if current.get("publication"):
-                self._publication_access(current["publication"])
+                self._publication_access(current["publication"], reads)
             if identity["iteration_path"]:
                 yield ("path", identity, current.get("iteration_inputs") or [])
             if current.get("frozen_loop"):
@@ -269,18 +342,18 @@ class WorkflowLineageAuthorization:
                 from functions_workflow_repeat_state import load_repeat_admission, load_repeat_state
 
                 binding = receipt["repeat_state"]
-                row = self.store.journal_read("loop", binding.get("loop_execution_id"))
+                row = reads.journal_read("loop", binding.get("loop_execution_id"))
                 identity = ((row or {}).get("payload") or {}).get("identity")
                 if not identity or identity["node_id"] != binding.get("loop_id"):
                     raise AnalysisResultUnavailable("workflow_repeat_source_invalid")
                 admission, expected = load_repeat_admission(
-                    self.workflow, self.run_id, identity, binding.get("iteration"), store=self.store,
+                    self.workflow, self.run_id, identity, binding.get("iteration"), store=reads,
                 )
                 if binding != {**expected, "state_name": binding.get("state_name")}:
                     raise AnalysisResultUnavailable("workflow_repeat_source_invalid")
                 state, _ = load_repeat_state(
                     self.workflow, self.run_id, identity, admission["before_state_ref"],
-                    store=self.store, load_result=self.load_result, compiled=self.compiled,
+                    store=reads, load_result=self.load_result, compiled=self.compiled,
                 )
                 slot = (state["slots"].get(binding.get("state_name")) or {}).get("receipt") or {}
                 if any(receipt.get(name) != slot.get(name) for name in ("producer", "result_ref", "output_name", "output_ref")):
@@ -293,7 +366,7 @@ class WorkflowLineageAuthorization:
             identity, reference = arguments
             state, _ = load_repeat_state(
                 self.workflow, self.run_id, identity, reference,
-                store=self.store, load_result=self.load_result, compiled=self.compiled,
+                store=reads, load_result=self.load_result, compiled=self.compiled,
             )
             if identity["iteration_path"]:
                 yield ("path", identity, state.get("iteration_inputs") or [])
@@ -309,14 +382,14 @@ class WorkflowLineageAuthorization:
             from functions_workflow_repeat_state import load_repeat_admission
 
             identity, iteration = arguments
-            admission, _ = load_repeat_admission(self.workflow, self.run_id, identity, iteration, store=self.store)
+            admission, _ = load_repeat_admission(self.workflow, self.run_id, identity, iteration, store=reads)
             yield ("state", identity, admission["before_state_ref"])
         elif kind == "path":
             from functions_workflow_iterations import iteration_path_proofs
 
             identity, receipts = arguments
             _, dependencies = iteration_path_proofs(
-                self.workflow, self.run_id, identity, receipts=receipts, store=self.store, load_result=self.load_result,
+                self.workflow, self.run_id, identity, receipts=receipts, store=reads, load_result=self.load_result,
             )
             yield from dependencies
         elif kind in {"frozen", "frozen_item"}:
@@ -329,7 +402,7 @@ class WorkflowLineageAuthorization:
                 raise AnalysisResultUnavailable("workflow_loop_identity_invalid")
             identity = binding["producer"]
             manifest, reference, _ = load_frozen_loop(
-                self.workflow, self.run_id, identity, store=self.store, load_result=self.load_result,
+                self.workflow, self.run_id, identity, store=reads, load_result=self.load_result,
             )
             if reference != binding.get("manifest_ref"):
                 raise AnalysisResultUnavailable("workflow_loop_manifest_invalid")
@@ -382,10 +455,7 @@ class WorkflowLineageAuthorization:
     def authorize_result(self, identity, reference, *, manifest=None):
         if manifest is not None:
             if self._proof_cache is not None:
-                key = canonical_digest(("result", identity, reference))
-                removed = self._proof_cache["entries"].pop(key, None)
-                if removed is not None:
-                    self._proof_cache["bytes"] -= removed[1]
+                self._proof_cache["closures"].pop(canonical_digest(("result", identity, reference)), None)
             self.loaded[(canonical_digest(identity), canonical_digest(reference))] = manifest
         self.walk([("result", identity, reference)])
         return self.load(identity, reference)
@@ -393,10 +463,11 @@ class WorkflowLineageAuthorization:
     def authorize_repeat(self, identity, reference):
         from functions_workflow_repeat_state import load_repeat_state
 
-        self.walk([("state", identity, reference)])
+        reads = _WalkReads(lambda: self.store)
+        self._walk([("state", identity, reference)], reads)
         return load_repeat_state(
             self.workflow, self.run_id, identity, reference,
-            store=self.store, load_result=self.load_result, compiled=self.compiled,
+            store=reads, load_result=self.load_result, compiled=self.compiled,
         )[0]
 
 
