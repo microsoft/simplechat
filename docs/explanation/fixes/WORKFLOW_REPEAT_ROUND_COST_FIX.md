@@ -109,6 +109,15 @@ Point reads when each user does the action once, from the counts above. Each use
 | Open the last round of a 25-round Repeat | After | 280 | 2,800 | 28,000 | 280,000 |
 | Open the last round of a 200-round Repeat | Before | 16,879 | 168,790 | 1,687,900 | 16,879,000 |
 | Open the last round of a 200-round Repeat | After | 2,030 | 20,300 | 203,000 | 2,030,000 |
+
+### Test files in CI
+
+Each file runs alone in its own process, on a shared runner.
+
+| File | Before | After |
+|---|---|---|
+| `test_workflow_flow_inspection.py` | 486 to 790 s | 74 s |
+| `test_workflow_repeat_execution.py` | 849 s | 71 s |
 <!-- /measurements -->
 
 ### What is still proportional to the rounds
