@@ -16,7 +16,10 @@ simulated, and the run reaches its wait through the page's own five-second read.
 from playwright.sync_api import expect
 
 # The fixtures folder is put on the import path by the module below.
-from test_v2_guided_user_input import connect_options, input_page  # noqa: F401
+from test_v2_guided_user_input import connect_options, input_page
+
+# pytest finds the connection fixture by its name in this module.
+__all__ = ["connect_options"]
 
 
 FORM = "Follow-up questions"
