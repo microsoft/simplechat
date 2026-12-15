@@ -89,6 +89,10 @@ class WorkflowJournalMixin:
 
     def journal_read(self, kind, key):
         self._read_control()
+        return self.journal_row(kind, key)
+
+    def journal_row(self, kind, key):
+        """Read one journal row for a caller that has already read the run's control row."""
         if kind not in JOURNAL_KINDS:
             raise ValueError("Unsupported workflow journal record kind.")
         try:
