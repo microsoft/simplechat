@@ -2,8 +2,8 @@
 # test_orchestration_action_call_outcomes.py
 """
 Functional test for how an action step reads its calls and its action's definition.
-Version: 1.0.243
-Implemented in: 1.0.243
+Version: 1.0.249
+Implemented in: 1.0.249
 
 This test ensures that one rule says what a function call came to (returned, not found or
 failed) from the result's typed parts and never from its words; that the step's observation

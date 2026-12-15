@@ -111,7 +111,7 @@ def action_is_read_only(action):
     Read from the action's own stored record, never from a plan: a step's intent is what the
     planner wrote, and a plan could call a write a read. The type answers for a type whose
     plugin has been read; an OpenAPI action's functions are its specification's operations, so
-    the specification answers for it (from 1.0.243).
+    the specification answers for it (from 1.0.249).
     """
     try:
         declared = _compact_type(resolve_action_type(action))

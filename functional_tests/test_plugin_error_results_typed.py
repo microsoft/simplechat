@@ -2,8 +2,8 @@
 # test_plugin_error_results_typed.py
 """
 Functional test for the types of the error results action plugins return.
-Version: 1.0.243
-Implemented in: 1.0.243
+Version: 1.0.249
+Implemented in: 1.0.249
 
 This test ensures that every error result an action plugin builds says what kind of error it is
 in ``error_type``, so a caller never reads the words of a message. The plugin modules are read

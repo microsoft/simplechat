@@ -1209,7 +1209,7 @@ class OpenApiPlugin(BasePlugin):
                 debug_print(f"Error response: {error_response}")
                 
                 # Create error result. Its type, status and method say what happened; a
-                # caller never has to read the body's words (from 1.0.243).
+                # caller never has to read the body's words (from 1.0.249).
                 error_result = {
                     "error": f"HTTP {response.status_code}",
                     "error_type": "http_status",

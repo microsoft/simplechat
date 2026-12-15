@@ -547,7 +547,7 @@ def request_names_observation(kind, not_found, available, *, document_id=None, d
     return observation
 
 
-# What the calls of an action step came to, when one found nothing there or failed (from 1.0.243).
+# What the calls of an action step came to, when one found nothing there or failed (from 1.0.249).
 # Kept on the step's record as its observation, so a plan revision reads which call it was, its
 # arguments and the status the service replied with. Before, the record of a failed action step
 # held a code and a fixed message (run 25, OAGT-05: one GET answered HTTP 404).

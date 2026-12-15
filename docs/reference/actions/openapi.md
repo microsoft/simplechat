@@ -66,7 +66,7 @@ before upgrading an existing integration.
 
 ## What a reply's status means
 
-From **1.0.243**, chat orchestration reads the HTTP status of an operation that did not succeed:
+From **1.0.249**, chat orchestration reads the HTTP status of an operation that did not succeed:
 
 | Status | What the plan does |
 |---|---|

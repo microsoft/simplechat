@@ -929,7 +929,7 @@ def _recorded_observation_codes():
     # that stopped said about it (from 1.0.221), a calculation author's statement that stood
     # (from 1.0.222), and records whose rows differ from what their plan declares they
     # enumerate (from 1.0.232).
-    # What the calls of an action step came to: not found, or failed with its status (from 1.0.243).
+    # What the calls of an action step came to: not found, or failed with its status (from 1.0.249).
     return (
         ACTION_CALL_OUTCOMES,
         RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES,

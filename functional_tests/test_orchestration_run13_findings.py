@@ -509,7 +509,7 @@ def test_the_executor_records_a_step_of_a_read_only_action(runtime):
     acting = types.SimpleNamespace(run_id="run-1", read_only_action_steps=set())
     record = executor._step_record(acting, step, 0, "running", {}, "2026-12-03T18:32:41Z", None, 0)
     assert "action_read_only" not in record and record["effects_uncertain"] is True
-    # Read from the action's stored record, where the action is run (from 1.0.243).
+    # Read from the action's stored record, where the action is run (from 1.0.249).
     actions = _read("application", "single_app", "functions_orchestration_actions.py")
     assert "if on_read_only is not None and action_is_read_only(manifest):" in actions
 

@@ -100,7 +100,7 @@ def _result_object(value):
 
 
 def _function_result_outcome(value):
-    """What one function call came to: ``returned``, ``not_found`` or ``failed`` (from 1.0.243).
+    """What one function call came to: ``returned``, ``not_found`` or ``failed`` (from 1.0.249).
 
     A service that says the thing asked for is not there has answered the call. That is read
     from the result's typed parts only, in the three ways plugins state it: an HTTP status,
@@ -146,7 +146,7 @@ def _note_function_result(context, invocation, call_index, manifest):
     a lookup was blocked, both steps completed, and the cause had to be read from the reply
     (0.261.552). From 0.261.553 every call is logged by its code-owned names, and an error is
     entered in the turn's ledger as a finding of the action's model: one it can act on when
-    the function refused the call's arguments, and one it cannot otherwise. From 1.0.243 a
+    the function refused the call's arguments, and one it cannot otherwise. From 1.0.249 a
     service's "not found" is entered as the server's observation, not as a finding.
     Returns the call's outcome.
     """
@@ -1594,7 +1594,7 @@ async def invoke_action(
                 # Every call returned an error, so the step gathered nothing (from 0.261.553).
                 # It used to complete, and the answer was written from the errors: one reply
                 # said a deck could not be prepared beside a deck built from a blocked lookup.
-                # A call the service answered with "not found" did not fail (from 1.0.243): the
+                # A call the service answered with "not found" did not fail (from 1.0.249): the
                 # step completes, and the answer is given which call found nothing.
                 # A Microsoft 365 step is left as it was: its refusals stop the step by their
                 # own rule above, and what remains (an item that is not there) is a finding.

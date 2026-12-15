@@ -35288,7 +35288,7 @@
         "module_sha256": "5c10329fa185bfb940043ae5e4567a7048b708e9cc641a2681e07e9a4ff6b395"
       },
       "classification": "sdk-compatible",
-      "contract": "CosmosQueryPlugin.execute_query: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Reviewed in 1.0.243: only the error results gained a typed error_type field; the Cosmos calls and row handling are unchanged.",
+      "contract": "CosmosQueryPlugin.execute_query: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Reviewed in 1.0.249: only the error results gained a typed error_type field; the Cosmos calls and row handling are unchanged.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"

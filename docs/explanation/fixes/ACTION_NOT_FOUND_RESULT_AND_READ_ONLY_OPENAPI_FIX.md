@@ -1,7 +1,7 @@
 # A Service's "Not Found" Is a Result, and a Read-Only OpenAPI Action Can Be Tried Again
 
-Version: 1.0.243
-Fixed in: 1.0.243
+Version: 1.0.249
+Fixed in: 1.0.249
 
 ## Issue
 
