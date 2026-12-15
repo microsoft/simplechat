@@ -1,7 +1,7 @@
 # functions_workflow_loop_schema.py
 """Pure authored iterable validation; source authorization belongs to the reader."""
 
-from functions_workflow_definitions import WorkflowDefinitionError, _name, _object, _text
+from functions_workflow_definition_contract import WorkflowDefinitionError, _name, _object, _text
 
 
 WORKFLOW_LOOP_MAX_ITEMS = 5000

@@ -10,7 +10,7 @@ from functions_analysis_access import (
     AnalysisResultUnavailable,
     analysis_source_snapshot,
 )
-from functions_artifact_publication_readiness import public_publication_status
+from functions_artifact_publication_status import public_publication_status
 from functions_workflow_result_store import (
     DEFAULT_MAX_RESULT_SIZE_MB,
     _quota_bytes,

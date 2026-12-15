@@ -8030,7 +8030,9 @@ def _resolve_task_document_selection(workflow, action_config, settings):
     # Selection is prepared once per task/visit; saved source proofs are reauthorized on resume.
     # Load the cloud-backed catalog boundary only during task execution.
     from functions_workflow_document_selection import resolve_document_selection
-    from functions_workflow_loop_inputs import _authorize, _scope, reauthorize_workflow_loop_document
+    from functions_workflow_loop_inputs import (
+        _authorize, _scope, iter_workflow_loop_documents, reauthorize_workflow_loop_document,
+    )
 
     user_id = str(workflow.get('user_id') or '').strip()
     task = workflow.get('active_task') or {}
@@ -8041,6 +8043,7 @@ def _resolve_task_document_selection(workflow, action_config, settings):
     limit = _get_recent_workflow_document_limit(action_config.get('type'), settings)
     operation = lambda: resolve_document_selection(
         workflow, action_config, settings, actor_user_id=user_id, limit=limit,
+        iter_documents=iter_workflow_loop_documents,
         check=execution.check if execution is not None else None,
         run_id=execution.run_id if execution is not None else None,
     )

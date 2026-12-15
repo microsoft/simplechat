@@ -7,7 +7,7 @@ import re
 from copy import deepcopy
 
 from functions_workflow_configuration import normalize_chat_execution
-from functions_workflow_definitions import (
+from functions_workflow_definition_contract import (
     WORKFLOW_BINDABLE_OUTPUTS, WORKFLOW_OUTPUT_KINDS, WorkflowDefinitionError,
     _boolean, _name, _object, normalize_workflow_input_processing, normalize_workflow_output_contract,
     validate_workflow_publication_completion, workflow_output_kind_matches,

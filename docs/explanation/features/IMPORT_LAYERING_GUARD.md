@@ -122,6 +122,9 @@ modules from base to services this way, and the list went from 173 to 154 links.
 1.0.233 moved four more pure pieces out of modules `functions_settings` imported,
 raised eleven modules and replaced the platform's ten upward calls with hooks: the
 list went to 144 links, and none has a platform module at either end.
+1.0.235 gave the workflow stores three modules of shared definitions, passed two
+functions in from above as required arguments and raised six modules: the list went
+to 134 links.
 
 ## Usage Instructions
 

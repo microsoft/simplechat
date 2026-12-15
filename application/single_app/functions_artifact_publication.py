@@ -27,8 +27,8 @@ from functions_appinsights import log_event
 from functions_artifact_publication_readiness import (
     PUBLICATION_BINDING, PUBLICATION_SCREENING_HOLD_MESSAGE, inspect_publication_readiness,
     publication_binding_matches, publication_handoff_observed, publication_processing_observation,
-    public_publication_status,
 )
+from functions_artifact_publication_status import public_publication_status
 from functions_collaboration import build_conversation_participation_context
 from functions_document_provenance import publication_origin_fields
 from functions_documents import allowed_file, create_document, update_document

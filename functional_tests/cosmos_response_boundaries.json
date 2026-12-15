@@ -122,18 +122,18 @@
     "functional_tests/test_workflow_chat_delivery_concurrency.py::_barrier_first_run_reads::point-seam-1": "6153bfbc4347f43c269e039d85749015a1542abf63521718cdc0eaba8a4f3341",
     "functional_tests/test_workflow_chat_delivery_off_golden.py::_capture::point-seam-1": "20800a059a73612425d69f9db0ebdedd1dea174c7ccddf5ae111a8d0ece97a5e",
     "functional_tests/test_workflow_draft_service.py::test_a_failed_orchestration_count_fails_closed_wherever_the_cap_is_checked::point-seam-1": "7c3d38086a4008776603de7fe20aad1e8cfbdd24d289fdc0819350c5ee33aca5",
-    "functional_tests/test_workflow_durable_analysis.py::test_run_deletion_fences_never_prepared_and_existing_analyze_work::point-seam-1": "9c6bfc739980ceac5721fcdd90130815c26970470a3912ef8658e8a36a96db1f",
+    "functional_tests/test_workflow_durable_analysis.py::test_run_deletion_fences_never_prepared_and_existing_analyze_work::point-seam-1": "75aca2c569a09c785faf1570b8100f84e037a32f8c1110e8f17100601c61cbbb",
     "functional_tests/test_workflow_handoff_end_to_end.py::e2e::point-seam-1": "e2c35e481b335a835e185bf1cc5b454488222d357f8dd4da79e6be33802cd49c",
     "functional_tests/test_workflow_plan_replay_routes.py::test_a_store_failure_is_a_fixed_error_without_detail::point-seam-1": "920f27c09d9ce2ea29c73e1c2bc42e48e9646f6ebbeb37985c96e485a76e250c",
-    "functional_tests/test_workflow_repeat_recovery.py::test_lost_acknowledgement_does_not_duplicate_transitions_or_grants::point-seam-1": "7614f69da33ec545e443cbbf79fd488cfcf3fb3208dedc6b6b9ff3bab911fadf",
+    "functional_tests/test_workflow_repeat_recovery.py::test_lost_acknowledgement_does_not_duplicate_transitions_or_grants::point-seam-1": "5ed16d75c9f47fdfaa3b673e8234edb7252b7617e270d9713b04bbedeeb24bb6",
     "functional_tests/test_workflow_saved_output_artifacts.py::artifact_services::point-seam-1": "7c03901e85b8a0356c7f43bc53ded783c04e1f51f4d3aa9ff01fc66f396dd30b",
     "functional_tests/test_workflow_saved_output_artifacts.py::test_lost_acknowledgements_reuse_the_prepared_bytes_and_address.lose_message_ack::point-seam-1": "989a71d37a6e06ac12d174876e50befcf19a4aff4ce18e1426b6009a402be2b6",
     "functional_tests/test_workflow_saved_output_artifacts.py::test_lost_acknowledgements_reuse_the_prepared_bytes_and_address::point-seam-1": "b7a4c27022ee68592f4e6cf24a831e2a2466c22b1a8f705d6cf9782ad11f03be",
     "functional_tests/test_workflow_settings_reviewed_messages.py::test_a_delete_during_the_save_is_the_same_409::point-seam-1": "11df306eac15f712de0b0918b56472835dbccece35be2b91c97a02e43e6bd642",
     "functional_tests/test_workflow_settings_reviewed_messages.py::test_a_lookup_that_fails_once_keeps_the_existing_conflict::point-seam-1": "a65761664076730a428a8819bb7517483b5ae93aad589c41670cfd74774f9d16",
     "functional_tests/test_workflow_settings_reviewed_messages.py::test_a_transient_read_failure_is_never_reported_as_a_deletion::point-seam-1": "d13cd1900a1a4d0d7a4ea8deb22a2c848be4cd71dd4ed9b65e4c98fed58b1ad4",
-    "functional_tests/test_workflow_structured_flow.py::test_lost_decision_acknowledgement_does_not_double_admit_or_change_choice::point-seam-1": "fee7100a7d58ddac556562cfac9ef9438e988222bb6f008f9cbe5c0eee3f05e5",
-    "functional_tests/test_workflow_structured_flow.py::test_v3_analyze_writes_retain_workflow_and_native_guard_fences::point-seam-1": "be29791243116f7c5395c53e84339a037ca464e397e38d5037167d2ec5a7ca8f"
+    "functional_tests/test_workflow_structured_flow.py::test_lost_decision_acknowledgement_does_not_double_admit_or_change_choice::point-seam-1": "b99c545dcfc320bfaab0312f142604c42a0616324d438a6aac0230edc59c5367",
+    "functional_tests/test_workflow_structured_flow.py::test_v3_analyze_writes_retain_workflow_and_native_guard_fences::point-seam-1": "be70f9582bc3f52439586b31be256baecb586274fa53b5c84f6bd102fc6d4d80"
   },
   "doubles": {
     "functional_tests/test_action_credentials_orchestration_continuation.py::test_owned_continue_consumes_only_selected_wait_and_never_replays_completed_steps.continue_wait::point-seam-1": {
@@ -7226,7 +7226,7 @@
           "execute_item_batch"
         ],
         "kind": "seam",
-        "imports_sha256": "230f9f7f5bb87187d9b693a5a90fb9369d9228744c2219534812cb6a73bdc1c7"
+        "imports_sha256": "92ac1655b4764c95f70aa7f349fb205ab017954ea310f3d89df0c379d55ba208"
       },
       "classification": "explicit-compatibility",
       "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
@@ -7236,16 +7236,16 @@
     },
     "functional_tests/test_workflow_durable_execution.py::RuntimeContainer": {
       "boundary": {
-        "imports_sha256": "abc36412d2347d04ce02325685c69baf1c7fa49ee7f0b154126b83b5f4444f8f",
-        "inherited_bases": [],
-        "kind": "class",
+        "sha256": "b05742e5d59fde2d7c553b825106826aab35a2828d730eab8c086e839bab671d",
         "methods": [
           "create_item",
           "execute_item_batch",
           "read_item",
           "replace_item"
         ],
-        "sha256": "b05742e5d59fde2d7c553b825106826aab35a2828d730eab8c086e839bab671d"
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "4870f65d886a6c32f648f45e2cb1f858130bc2de243964bbe7e5c0abacb15a6c"
       },
       "classification": "sdk-default",
       "contract": "Installed azure-cosmos CosmosDict is the point/read/write default. Preserve ETags, IfNotModified replacement, partition routing and rollback-atomic batches; nested batch bodies remain plain JSON dictionaries.",
@@ -7263,7 +7263,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "d219351506bf861959b49538dfaca850e487b37839427dc51a2594057597118b"
+        "imports_sha256": "4e32b1fb48df7321cf4718cd4b7385548321b6a62819603f92dd8eb234dbc13a"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -7376,7 +7376,7 @@
           "execute_item_batch"
         ],
         "kind": "seam",
-        "imports_sha256": "9aa7b02551b8405e1deba6f48b8b2bbc5a59b8e39277cf912d0e6e67223a84da"
+        "imports_sha256": "de5981c58ebca398ddae359be38861689eece8c9822d1b5084e009a51e9e4a93"
       },
       "classification": "explicit-compatibility",
       "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
@@ -7461,7 +7461,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "47345fec7083bafdafc9e5480b170713a0271c02cd39993e8ffbfa3e18652c84"
+        "imports_sha256": "4e44bb25657af82257b297ac9c5249aba22010366c4112835e6c31b9dcbcbe43"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -7586,7 +7586,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "0e2a2c573490092eb6ab0bdbc8e7cf7c42108944c13a395ee46d53257a1bdbf3"
+        "imports_sha256": "6a3c9d48263d54f83fa0c0bf197ebc48b219e782d8fef214f464ed6c365d2123"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -7601,7 +7601,7 @@
           "execute_item_batch"
         ],
         "kind": "seam",
-        "imports_sha256": "0e2a2c573490092eb6ab0bdbc8e7cf7c42108944c13a395ee46d53257a1bdbf3"
+        "imports_sha256": "6a3c9d48263d54f83fa0c0bf197ebc48b219e782d8fef214f464ed6c365d2123"
       },
       "classification": "explicit-compatibility",
       "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
@@ -7616,7 +7616,7 @@
           "execute_item_batch"
         ],
         "kind": "seam",
-        "imports_sha256": "0e2a2c573490092eb6ab0bdbc8e7cf7c42108944c13a395ee46d53257a1bdbf3"
+        "imports_sha256": "6a3c9d48263d54f83fa0c0bf197ebc48b219e782d8fef214f464ed6c365d2123"
       },
       "classification": "explicit-compatibility",
       "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
@@ -7942,15 +7942,15 @@
     "functional_tests/test_workflow_chat_delivery_imports.py::embedded-PROBE::OfflineContainer": "57e0a5028a73e934671f6fd67fea3cc1e0bec95fd3d0cea24c6a34aaafa0ae4f",
     "functional_tests/test_workflow_definition_concurrency.py::Container": "4f636ecdf07b473645840ba33d20e1b466b389225d4fc47c9f51c7a16a949215",
     "functional_tests/test_workflow_definition_store_integration.py::WorkflowContainer": "3a9f42dcc26d3640dde6cb9e1d6dfb793995b4f173971ae1ec97f756c03506cc",
-    "functional_tests/test_workflow_for_each_execution.py::LoopJournalContainer": "91a930bf853c47faa0ab13f147522a5687a1cb796ace034282d97d7323d43530",
+    "functional_tests/test_workflow_for_each_execution.py::LoopJournalContainer": "cafd1ea0ae0b8d29a84950e5e2aa7328311b4e4a74f6cb364d7f43923745cf9d",
     "functional_tests/test_workflow_loop_inputs.py::Container": "b4197772fb9de84eb6c71ea810120845e1087db6b4e2ba9125afe7eb7029d4bf",
     "functional_tests/test_workflow_plan_replay_execution.py::RuntimeContainer": "261c47ef00ca665b097906fdb2604440033326e912735b162d4ec8a9f1b6c82c",
     "functional_tests/test_workflow_plan_replay_routes.py::WorkflowStore": "db411f5949920b2b097af517e6bd46ec12dfbbc4954566d5ab9ce13e9cf98fff",
     "functional_tests/test_workflow_private_analysis_records.py::Items": "bf3fe857ce402fc7ba8ffbb7b4163bebeff13f295de896f7f92e145a5e3565bd",
     "functional_tests/test_workflow_reply_replaces_agent_posted_message.py::FakeContainer": "d8c2864e6fc5992b088caea0d70813c79a48a1104cf440a05bd19537b1e5c059",
     "functional_tests/test_workflow_result_followup.py::Messages": "36d789c1247b2f2488093045647a6670d1f7f24e548aac09f24650f90e292b6d",
-    "functional_tests/test_workflow_runtime_integration.py::ServiceContainer": "4ae48fd03c872cf4f8b836aad0b8f535013d2c70901c08db60183d6751e01845",
-    "functional_tests/test_workflow_structured_flow.py::JournalContainer": "5fc9057c07e50a0237e91872bba232388b647da0b8dd7f708e95e6218134476f"
+    "functional_tests/test_workflow_runtime_integration.py::ServiceContainer": "dbd3e0f69a17824c6ff5f99eb322dd97a61bbc1f14c2c3eecbf8179e03c05d7c",
+    "functional_tests/test_workflow_structured_flow.py::JournalContainer": "3b0267318a3a985a7ae532969cf121347b8048fc9046f7a1fe9dbd4778707401"
   },
   "owners": {
     "application/external_apps/map_server/mapserver/cosmos_store.py::CosmosMapStore._query": {
@@ -10269,10 +10269,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "_authorize_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "_authorize_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10290,10 +10290,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "_decide_artifact_publication_with_content: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "_decide_artifact_publication_with_content: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10311,10 +10311,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "_destination_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "_destination_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10332,10 +10332,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "_notification_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "_notification_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10358,10 +10358,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "_receipt_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "_receipt_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10379,7 +10379,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "response-unused",
       "contract": "_replace_publication_destination: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -10398,10 +10398,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "authorize_publication_status_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "authorize_publication_status_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10419,10 +10419,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "enroll_legacy_artifact_publication: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "enroll_legacy_artifact_publication: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10440,10 +10440,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "read_artifact_publication_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "read_artifact_publication_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10466,10 +10466,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c1818bb7a2cc31eeda231801e9873882d6026ae8826c06f0069cbebbb54b8474"
+        "module_sha256": "fe08a4cdd51471d64dbec9e6e72cc8984e40b86a2a735d4039accf67f9d5cf1d"
       },
       "classification": "sdk-compatible",
-      "contract": "_processing_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_processing_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -26913,6 +26913,9 @@
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_commit": {
       "boundary": {
+        "sha256": "fb9bb4291c6e65bf58876764faa9e820d48efa1a6c74fad9c95ac1e426f8dfb9",
+        "points": [],
+        "queries": [],
         "batches": [
           {
             "method": "execute_item_batch",
@@ -26920,13 +26923,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "47c429a609e6582c368d713776a0649255e80ea0d692d5455842df8416218d3f",
-        "points": [],
-        "queries": [],
-        "sha256": "7802606a24180625608cb9fb299d8ccebd29841891a247f6ef7f12ed0f83831f"
+        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
       },
       "classification": "sdk-compatible",
-      "contract": "Fenced batch operation bodies/statuses are separate from SDK point documents. The committed row is reread through journal_read; typed failure fields do not introduce a strict sink for raw CosmosDict.",
+      "contract": "Fenced batch operation bodies/statuses are separate from SDK point documents. The committed row is reread through journal_read; typed failure fields do not introduce a strict sink for raw CosmosDict. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_policy_failures.py",
@@ -26935,6 +26935,9 @@
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_commit_many": {
       "boundary": {
+        "sha256": "4ad04e992ae8d643bc74693df2f202eecdb8b912bad45a0711a2566f582f3ccc",
+        "points": [],
+        "queries": [],
         "batches": [
           {
             "method": "execute_item_batch",
@@ -26942,13 +26945,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "47c429a609e6582c368d713776a0649255e80ea0d692d5455842df8416218d3f",
-        "points": [],
-        "queries": [],
-        "sha256": "76be0e82056e88bf278012769b6dd38b8dc40670135c74d086aebf851986a55e"
+        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
       },
       "classification": "sdk-compatible",
-      "contract": "Atomic fenced transition batches retain their status/body-list contract, immutable acknowledgments and exact journal identities; point row verification remains with the journal owner.",
+      "contract": "Atomic fenced transition batches retain their status/body-list contract, immutable acknowledgments and exact journal identities; point row verification remains with the journal owner. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_durable_execution.py",
@@ -26957,6 +26957,9 @@
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_decide": {
       "boundary": {
+        "sha256": "37b70ac4558756c5a1a61a18d120d307e1ed4db6e3b4ed623980228e91a982f2",
+        "points": [],
+        "queries": [],
         "batches": [
           {
             "method": "execute_item_batch",
@@ -26964,13 +26967,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "47c429a609e6582c368d713776a0649255e80ea0d692d5455842df8416218d3f",
-        "points": [],
-        "queries": [],
-        "sha256": "78c5787bd238a93595f12e364c355d04af9f19d16048237206ec7c77bf748a5f"
+        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
       },
       "classification": "sdk-compatible",
-      "contract": "Version-bound decision batches consume operation status separately from point rows. Recovery diagnostics remain allowlisted scalar JSON, never SDK exception/body objects.",
+      "contract": "Version-bound decision batches consume operation status separately from point rows. Recovery diagnostics remain allowlisted scalar JSON, never SDK exception/body objects. Re-reviewed 1.0.235: the caller now passes the Repeat grant function instead of a local import, and the other local imports are module-level; the same function runs at the same point and the Cosmos reads, batch writes and response use are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_policy_failures.py",
@@ -26979,8 +26979,7 @@
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_page": {
       "boundary": {
-        "batches": [],
-        "module_sha256": "47c429a609e6582c368d713776a0649255e80ea0d692d5455842df8416218d3f",
+        "sha256": "690c8da2b5607a0b9391160d9ef61687ef6e4298996c31b379d6fe835caff5a7",
         "points": [],
         "queries": [
           {
@@ -26989,7 +26988,8 @@
             "response": "consumed"
           }
         ],
-        "sha256": "690c8da2b5607a0b9391160d9ef61687ef6e4298996c31b379d6fe835caff5a7"
+        "batches": [],
+        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
       },
       "classification": "sdk-compatible",
       "contract": "Paged query rows and nested journal payloads are plain SDK JSON. Public execution/attempt failure projection explicitly selects typed fields and availability without copying private provider payloads.",
@@ -27002,8 +27002,7 @@
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_read": {
       "boundary": {
-        "batches": [],
-        "module_sha256": "47c429a609e6582c368d713776a0649255e80ea0d692d5455842df8416218d3f",
+        "sha256": "0e7fb77a51acff91267a563ac4ec3a2633a945fc7dc34ec85b687e24eaba7c75",
         "points": [
           {
             "method": "read_item",
@@ -27012,7 +27011,8 @@
           }
         ],
         "queries": [],
-        "sha256": "0e7fb77a51acff91267a563ac4ec3a2633a945fc7dc34ec85b687e24eaba7c75"
+        "batches": [],
+        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
       },
       "classification": "sdk-compatible",
       "contract": "The SDK point is verified as a Mapping for run/journal identity and projected payload fields. Native SDK-default runtime tests preserve ETags and exact execution/attempt selectors through failure and recovery.",
@@ -27024,6 +27024,9 @@
     },
     "application/single_app/functions_workflow_journal.py::WorkflowJournalMixin.journal_request": {
       "boundary": {
+        "sha256": "7b6bed1360ccd59dd281d5acc765d76c015969a88efbbc0142559bec0e526aa8",
+        "points": [],
+        "queries": [],
         "batches": [
           {
             "method": "execute_item_batch",
@@ -27031,13 +27034,10 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "47c429a609e6582c368d713776a0649255e80ea0d692d5455842df8416218d3f",
-        "points": [],
-        "queries": [],
-        "sha256": "ebd1ff632967d8104191240ee511f3af5fb59d800013670c367bf9b2bcbbf5c6"
+        "module_sha256": "53a5b2cca793a4e78e3d5f41c98beec826717956a27f2c4809821005f71944f9"
       },
       "classification": "sdk-compatible",
-      "contract": "Request/cancellation batches remain atomic behind the workflow fence. Batch responses are not normalized as documents; stored control and journal identities are checked by their existing Mapping owners.",
+      "contract": "Request/cancellation batches remain atomic behind the workflow fence. Batch responses are not normalized as documents; stored control and journal identities are checked by their existing Mapping owners. Re-reviewed 1.0.235: names it imported locally (the conflict error, the suspend signal, the gate checks, the Repeat log and summary) are now module-level imports from the two contract modules; the same objects are used and the Cosmos reads, batch writes and response use are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_durable_execution.py",
@@ -27207,7 +27207,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27228,7 +27228,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27249,7 +27249,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27275,7 +27275,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27296,7 +27296,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "response-unused",
       "contract": "WorkflowResultStore._delete_analysis_controls: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27315,7 +27315,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27336,7 +27336,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "response-unused",
       "contract": "WorkflowResultStore._delete_records: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27355,7 +27355,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27376,7 +27376,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27397,7 +27397,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27434,7 +27434,7 @@
             "response": "returned"
           }
         ],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27466,7 +27466,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27492,7 +27492,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "response-unused",
       "contract": "WorkflowResultStore.cancel_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27522,7 +27522,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "response-unused",
       "contract": "WorkflowResultStore.delete_run_results: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27546,7 +27546,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "response-unused",
       "contract": "WorkflowResultStore.fence_analysis_attempt: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27565,7 +27565,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "response-unused",
       "contract": "WorkflowResultStore.rollover_orchestration_result_guard: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27584,7 +27584,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c91fde0ea9b7d77b8ae7923932eafebf834b475342296a10ef09e5c1c7171a4f"
+        "module_sha256": "a58793823a6cd0b468953e5fbeacbd425ad3ccd91aa75314804425e360e592b1"
       },
       "classification": "sdk-compatible",
       "contract": "Manifest/lifecycle/chunk point reads accept Mapping via _require_fields; strict execution callbacks use normalized orchestration lease reads and payloads are parsed JSON. Runtime-only logging is injected after configuration bootstrap; quota reads remain Mapping-compatible and no client/callback enters a stored document. Re-reviewed 1.0.166: the module change keeps, per store, an open of a committed orchestration result it verified (commit or receipt row, fenced manifest record and descriptor of at most 128 KB, all created once) and answers a later open after a read of the guard made now through `_analysis_guard`, falling back to every read when the guard is missing or deleted; `_load` is split into `_read_manifest` and `_read_payload` with the same reads. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.168: sharing the store's checks of its attempt within one bounded read (`shared_execution_checks`; `_OrchestrationResultExecution.check`, which makes no Cosmos call itself) changed the module fingerprint only; this owner's body, its Cosmos calls and its response consumers are as reviewed above. Re-review at 1.0.181: the boundary's own AST is unchanged; the shared execution-check scope moved to functions_execution_check_scope.py (CodeQL import cycle), outside every owner, which changed only the module/import fingerprint.",
@@ -27606,7 +27606,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e526ab344055c783779b65807af1225294697dce7b626834e41a2f4bebcd5354"
+        "module_sha256": "b5ca009ba697b08d677f2fcdd948063302259a8e45b5893331aaefb6934315e8"
       },
       "classification": "sdk-compatible",
       "contract": "authorize_workflow_run_read: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Review 0.261.380: Module-only safe result-summary metadata extension; this storage owner AST and response consumer are unchanged.",
@@ -27652,7 +27652,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "normalized-strict",
       "contract": "Audit ownership and existing target checks use Mapping fields. Retained file/image/chunk point documents are normalized before strict source authorization and reference remapping; returned writes are unused. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27679,7 +27679,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "response-unused",
       "contract": "Assistant, citation and conversation upsert responses are discarded. The authored assistant dictionary is returned without SDK metadata; unread state is persisted on the Mapping-compatible conversation input. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27705,7 +27705,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "sdk-compatible",
       "contract": "A replayed SDK message is checked through nested metadata/run_id field reads and returned unchanged. Assistant tracking consumes its id and thread metadata through Mapping access; new-message upsert responses are discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27727,7 +27727,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "normalized-strict",
       "contract": "A copied-image SDK point response is normalized before collaboration mirroring. Other backing and destination messages go through their existing authorized delivery owners. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27769,7 +27769,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "normalized-strict",
       "contract": "Existing/collision audit point documents are owner-checked and normalized before returning to the workflow runner. New create/upsert responses are unused; run-bound IDs preserve retries and manual titles. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27792,7 +27792,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "sdk-compatible",
       "contract": "_get_latest_thread_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27819,7 +27819,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "sdk-compatible",
       "contract": "SDK point messages are read through Mapping access, checked for posted_via=agent_action, and assigned plain nested supersession metadata. Upsert responses are discarded; missing or failed messages retain the existing best-effort path. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27846,7 +27846,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "sdk-compatible",
       "contract": "The SDK conversation is inspected and mutated through Mapping access for workflow/hidden state. Its upsert response is discarded, and the cache update uses the user_id field; read/write failures retain the existing False result. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27878,7 +27878,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "sdk-compatible",
       "contract": "SDK conversations use Mapping ownership/group checks and unread/citation updates. Existing SDK messages feed the same Mapping-compatible summary update and are normalized before returning; new authored message upsert responses are discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27900,7 +27900,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "response-unused",
       "contract": "Artifact upsert responses are discarded; compact citation dictionaries returned by the artifact builder are retained. Failed writes use the existing citation fallback without consuming an SDK response. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27921,7 +27921,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "sdk-compatible",
       "contract": "_query_merge_candidate_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27943,7 +27943,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "sdk-compatible",
       "contract": "_query_recent_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -27965,7 +27965,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "sdk-compatible",
       "contract": "A resumed SDK user-message point response supplies id and nested thread metadata through Mapping access to assistant tracking. Policy failures add application-owned error/error_code strings to the locally authored run record; no point wrapper enters a new strict sink. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Runtime usage review: storage call/response boundaries are unchanged; actual initialized logger SDK-default reads/writes and workflow finalization supplement existing owner-runtime consumer regressions. Coverage is representative, not exhaustive. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.7: the run now holds its Microsoft 365 time zone, m365_display_time_zone(run_record['time_zone']), for every step after its run record is saved, so that part of the body sits one level deeper inside the with block; the cosmos_messages_container.read_item point and the Mapping reads of its SDK user-message response are unchanged. Existing owner-runtime evidence is retained. Reviewed in 1.0.210: the run record update also copies deliverable_outcomes, a list of typed file outcomes from the merged task results. The run document write and its response handling are unchanged. Review 1.0.211: the finished run record it upserts gains two authored fields, file_counts ({delivered, not_delivered} integers from the file outcomes) and partial_causes (a closed list, only on a completed_partial run). Both are written from the execution result, never read back from an SDK response; the upsert response handling and every Cosmos call are unchanged. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest. Re-review at 1.0.213: the function's Cosmos points are unchanged; it now derives a Merge-only workflow's file outcome from the dispatch result in memory, with no storage call.",
@@ -27988,7 +27988,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "80df8c882a01bdef01768f77841a7b074e031de5bf6ae208b12f3888fcc3ba82"
+        "module_sha256": "15f4eb74a91a75a7bba8bca4eba9b3b78acb8a8cd972b90996741c9179b992ae"
       },
       "classification": "response-unused",
       "contract": "The unread/citation summary mutates its Mapping-compatible conversation input; the returned upsert response is discarded. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review 0.261.417: Only review transport/checker handling changed in this module; this owner AST and SDK response consumers are unchanged. Existing owner-runtime evidence is retained. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Review 1.0.211: a failed file task no longer stops the run (the run ends partly complete); the change is outside this owner, whose Cosmos call/response AST is unchanged, and the module fingerprint moved only for that. Re-reviewed 1.0.212: the owner's own AST is unchanged; the module's task check reads a file's prepared-content schema and returns its differences, which changed only the module digest.",
@@ -28014,7 +28014,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b406ffd3b9a47c5c1b3318cc6ae612ce18b7c04dcc4b25b77b0d01b1fc74568a"
+        "module_sha256": "686c2d0bd70052ea5b13a81e7a098aba838b5f31dd8a6252d017a47d2bd84e2c"
       },
       "classification": "sdk-compatible",
       "contract": "_bind_active_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
@@ -28050,7 +28050,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b406ffd3b9a47c5c1b3318cc6ae612ce18b7c04dcc4b25b77b0d01b1fc74568a"
+        "module_sha256": "686c2d0bd70052ea5b13a81e7a098aba838b5f31dd8a6252d017a47d2bd84e2c"
       },
       "classification": "sdk-compatible",
       "contract": "_project_runtime_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194 (body changed): it now calls `_sync_person_wait_alert` with the run it already read and the body it builds; that helper writes and removes notifications only and never raises. Its point reads, queries, batches and response handling are unchanged; its owner-runtime evidence was re-run and passes.",
@@ -28071,7 +28071,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "b406ffd3b9a47c5c1b3318cc6ae612ce18b7c04dcc4b25b77b0d01b1fc74568a"
+        "module_sha256": "686c2d0bd70052ea5b13a81e7a098aba838b5f31dd8a6252d017a47d2bd84e2c"
       },
       "classification": "sdk-compatible",
       "contract": "check_durable_workflows_once: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
@@ -28092,7 +28092,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b406ffd3b9a47c5c1b3318cc6ae612ce18b7c04dcc4b25b77b0d01b1fc74568a"
+        "module_sha256": "686c2d0bd70052ea5b13a81e7a098aba838b5f31dd8a6252d017a47d2bd84e2c"
       },
       "classification": "sdk-compatible",
       "contract": "continue_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
@@ -28133,7 +28133,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b406ffd3b9a47c5c1b3318cc6ae612ce18b7c04dcc4b25b77b0d01b1fc74568a"
+        "module_sha256": "686c2d0bd70052ea5b13a81e7a098aba838b5f31dd8a6252d017a47d2bd84e2c"
       },
       "classification": "sdk-compatible",
       "contract": "queue_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
@@ -28154,7 +28154,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b406ffd3b9a47c5c1b3318cc6ae612ce18b7c04dcc4b25b77b0d01b1fc74568a"
+        "module_sha256": "686c2d0bd70052ea5b13a81e7a098aba838b5f31dd8a6252d017a47d2bd84e2c"
       },
       "classification": "sdk-compatible",
       "contract": "resume_m365_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
@@ -28175,7 +28175,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b406ffd3b9a47c5c1b3318cc6ae612ce18b7c04dcc4b25b77b0d01b1fc74568a"
+        "module_sha256": "686c2d0bd70052ea5b13a81e7a098aba838b5f31dd8a6252d017a47d2bd84e2c"
       },
       "classification": "sdk-compatible",
       "contract": "workflow_runtime_status: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
@@ -28186,8 +28186,7 @@
     },
     "application/single_app/functions_workflow_runtime_store.py::WorkflowRuntimeStore._read_control": {
       "boundary": {
-        "batches": [],
-        "module_sha256": "30af75e6c3ea4f44a949d69765ddb18dfdeba28c25f38fa45aadb0dddd322e48",
+        "sha256": "f524b533206fcb5a9afc3f51b0e0a9e3743f40683224a9988d10cb77d6ba846e",
         "points": [
           {
             "method": "read_item",
@@ -28196,7 +28195,8 @@
           }
         ],
         "queries": [],
-        "sha256": "f524b533206fcb5a9afc3f51b0e0a9e3743f40683224a9988d10cb77d6ba846e"
+        "batches": [],
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "sdk-compatible",
       "contract": "_verify_identity accepts dictionary subclasses; control fields and _etag remain available, and _strip_cosmos_metadata projects plain replacements before bounded JSON validation.",
@@ -28208,8 +28208,7 @@
     },
     "application/single_app/functions_workflow_runtime_store.py::WorkflowRuntimeStore._replace": {
       "boundary": {
-        "batches": [],
-        "module_sha256": "30af75e6c3ea4f44a949d69765ddb18dfdeba28c25f38fa45aadb0dddd322e48",
+        "sha256": "49b1ecfa58161e4aa57e04ef2f663b68d0f61045062656581ccd545906325dfc",
         "points": [
           {
             "method": "replace_item",
@@ -28218,7 +28217,8 @@
           }
         ],
         "queries": [],
-        "sha256": "49b1ecfa58161e4aa57e04ef2f663b68d0f61045062656581ccd545906325dfc"
+        "batches": [],
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "sdk-compatible",
       "contract": "Conditional replacements retain SDK _etag identity; _verify_identity accepts CosmosDict and plain projected replacements enter bounded JSON validation.",
@@ -28230,8 +28230,7 @@
     },
     "application/single_app/functions_workflow_runtime_store.py::WorkflowRuntimeStore._verify_existing_record": {
       "boundary": {
-        "batches": [],
-        "module_sha256": "30af75e6c3ea4f44a949d69765ddb18dfdeba28c25f38fa45aadb0dddd322e48",
+        "sha256": "ab7406e8ef1ed75a2c52a5e928bfde344f07393b80f2642dcd227dca88f72bc7",
         "points": [
           {
             "method": "read_item",
@@ -28240,7 +28239,8 @@
           }
         ],
         "queries": [],
-        "sha256": "ab7406e8ef1ed75a2c52a5e928bfde344f07393b80f2642dcd227dca88f72bc7"
+        "batches": [],
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "sdk-compatible",
       "contract": "The stored point is a Mapping; _strip_cosmos_metadata constructs the plain immutable-body comparison without changing the separately held write-fence ETag.",
@@ -28252,8 +28252,7 @@
     },
     "application/single_app/functions_workflow_runtime_store.py::WorkflowRuntimeStore.initialize": {
       "boundary": {
-        "batches": [],
-        "module_sha256": "30af75e6c3ea4f44a949d69765ddb18dfdeba28c25f38fa45aadb0dddd322e48",
+        "sha256": "144df60afd6a838f1f3aaca394c9bd60ea406d66724a5e8cd1664e034b7aa969",
         "points": [
           {
             "method": "create_item",
@@ -28262,7 +28261,8 @@
           }
         ],
         "queries": [],
-        "sha256": "144df60afd6a838f1f3aaca394c9bd60ea406d66724a5e8cd1664e034b7aa969"
+        "batches": [],
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "sdk-compatible",
       "contract": "Created SDK control documents are verified as Mapping instances; request/snapshot identity and ETags survive initialization, and replacements are projected before strict JSON validation.",
@@ -28274,8 +28274,7 @@
     },
     "application/single_app/functions_workflow_runtime_store.py::WorkflowRuntimeStore.tombstone": {
       "boundary": {
-        "batches": [],
-        "module_sha256": "30af75e6c3ea4f44a949d69765ddb18dfdeba28c25f38fa45aadb0dddd322e48",
+        "sha256": "02550cd8959ceb2512c9f9e7aa1d07a0c14385c07f656a8d89d18d48977da010",
         "points": [
           {
             "method": "create_item",
@@ -28284,7 +28283,8 @@
           }
         ],
         "queries": [],
-        "sha256": "02550cd8959ceb2512c9f9e7aa1d07a0c14385c07f656a8d89d18d48977da010"
+        "batches": [],
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "sdk-compatible",
       "contract": "Tombstone create responses are Mapping-compatible control documents; existing identity verification and fenced replacement preserve the terminal deletion boundary.",
@@ -28296,6 +28296,9 @@
     },
     "application/single_app/functions_workflow_runtime_store.py::WorkflowRuntimeStore.write_record": {
       "boundary": {
+        "sha256": "2ff6f956594bbd4e85705c20540b5ca97d6ab7d9be82e1e3cffe9b27e2a82d44",
+        "points": [],
+        "queries": [],
         "batches": [
           {
             "method": "execute_item_batch",
@@ -28303,10 +28306,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "30af75e6c3ea4f44a949d69765ddb18dfdeba28c25f38fa45aadb0dddd322e48",
-        "points": [],
-        "queries": [],
-        "sha256": "2ff6f956594bbd4e85705c20540b5ca97d6ab7d9be82e1e3cffe9b27e2a82d44"
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "response-unused",
       "contract": "The fenced batch response is discarded; batch status/body arrays are not normalized as point documents. Write errors remain visible and the stored record is verified through its owner.",
@@ -34642,7 +34642,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "351f6b2916c5772333a55037839274ce87c812e8456db4721f10fbb79c47711f"
+        "module_sha256": "42f408c3f9916b468eae990e82a9da2727549cc3ad891de496a1bf857b2bd9b2"
       },
       "classification": "sdk-compatible",
       "contract": "The real route-module loader checks workflow chat type and exact normalized group identity through SDK Mapping fields, then explicitly constructs a public dictionary without underscore metadata. Membership is rechecked by its route caller. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config.",
@@ -34663,7 +34663,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "351f6b2916c5772333a55037839274ce87c812e8456db4721f10fbb79c47711f"
+        "module_sha256": "42f408c3f9916b468eae990e82a9da2727549cc3ad891de496a1bf857b2bd9b2"
       },
       "classification": "sdk-compatible",
       "contract": "The real route-module loader checks personal owner and workflow chat type on the SDK point Mapping, then constructs a dictionary excluding underscore metadata. Runtime evidence imports the production module rather than an AST copy. Re-review at 1.0.186: the point read now names its receiver as config.cosmos_conversations_container, the same container looked up on the config module at call time instead of a by-value import (CodeQL import-of-mutable-attribute); the read_item call, its arguments and the response handling are unchanged, and the owner-runtime evidence test passes with the container patched on config.",
@@ -35709,15 +35709,15 @@
     "application/single_app/functions_approvals.py::mark_approval_executed": "0c7c65b4bc1609a0441bfbdcd16b54d38ed23eb8763e955e12643b8d59a026fb",
     "application/single_app/functions_approvals.py::resolve_content_screening_approval": "7a2f5b255a8604a97d1bb373882a2efc1c1e68cd197b2e356df9d67f101bc3d2",
     "application/single_app/functions_approvals.py::withdraw_approval_request": "9109a0c2fd76cb563c683d1f004d4861bb41bd7972c709038ed3efeb2116c0de",
-    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "1bfbc166f9786278ce687954b98a83e15e183906342ff5d64404804160a2652a",
-    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "68c022620b612b279e23ec25a5119a7c72cd9e35e4b72225b5b55e37386e6c62",
-    "application/single_app/functions_artifact_publication.py::_destination_document": "4f9b78fd4fc714b094d76e1a135f2dfd2b10190045f8a7e17feb4edb520dfb4b",
-    "application/single_app/functions_artifact_publication.py::_notification_exists": "aff09dcbf6e0e4e8df7c3075587fd12f57978433c5b7582d7856982c0bbbf8e3",
-    "application/single_app/functions_artifact_publication.py::_receipt_change": "d27bb1fbb899477fe1607e6c2aeaf9a801b31acbe8b3a271b572133d102bc1e4",
-    "application/single_app/functions_artifact_publication.py::authorize_publication_status_read": "1ecc9ad307f49423f6fbb0d8ed34a2e04d493d1f8704d0f610508924e755ade5",
-    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "5f42ea96b1ded3aa7478d1b82dc1b4e7ae78424984f21af816f5b0fbc49d9334",
-    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "6011ba52f2980e803b251a1a34a7da657f37b7c74dd614f10cd974b1b6fbbc06",
-    "application/single_app/functions_artifact_publication_readiness.py::_processing_change": "519644f7980453ad394ca43fdb6db17c06ec1590a8eea7d7f9c0eacda332e4e3",
+    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "84402fcba0f78a1d8b4d24965cacecf721a7f0d7496a276c7d69e2b88e443d2c",
+    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "fc3ff4ee98a7acb8f53a3c4c9c4e2c15601d706fd6bd5d67ee2b330a64ee0ed4",
+    "application/single_app/functions_artifact_publication.py::_destination_document": "4262fc8d1d744c5671f5a886ce12f5262e4b461d42d4795d61b84c1337e842d0",
+    "application/single_app/functions_artifact_publication.py::_notification_exists": "27f0c49243370bb08f7867bdca608d39c88d83a7479c196b18cf815b49b243b8",
+    "application/single_app/functions_artifact_publication.py::_receipt_change": "8bb9608a568721bf4ace5010cdb660b80572403189f3d7df4d59f37daee1e9f6",
+    "application/single_app/functions_artifact_publication.py::authorize_publication_status_read": "80c0d20bcbe86fe8ac1d067ab3cde66132c52cb31b7b2deeb91cc4e7e8c5f3c1",
+    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "15ed215aa3ce40f62974a56d786321327185957e178e047353d65a22a97f828b",
+    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "87cff29e91d720db8e97ec950e575df92b8f28ec7bc2b12974e73fc8d02bc0dd",
+    "application/single_app/functions_artifact_publication_readiness.py::_processing_change": "98bcd89d5a1c66261612e0037f8853c96a20502ca0564e2f1e8096a4a2bec350",
     "application/single_app/functions_chat_content_review.py::_clear_conversation_projection": "4c2f8853079302274b1733e7231ebefe8fce8f51f496119a3a590a9d3bdb1f00",
     "application/single_app/functions_chat_content_review.py::count_unchecked_chat_content": "6908b36a9488d7bc42a4248da8faece0f1430e468b2e69fe447863ee65035f48",
     "application/single_app/functions_chat_content_review.py::persist_chat_reply": "7814a2e97664ffc14dba906d5ac47f9e469df9486562fa2f27cbd4c012bf3b28",

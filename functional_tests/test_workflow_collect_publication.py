@@ -1,7 +1,7 @@
 # test_workflow_collect_publication.py
 """
 Functional tests for real Collect-to-shared-export-to-publication execution.
-Version: 0.261.231
+Version: 1.0.235
 Implemented in: 0.261.119
 Saved exports stopped re-checking their sources in: 0.261.231
 
@@ -28,6 +28,7 @@ from functions_workflow_execution import WorkflowSuspended
 from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_node_results import open_workflow_record_input
 from functions_workflow_readiness import workflow_outputs_ready
+from functions_workflow_repeat_state import prepare_repeat_grant
 
 
 def publication_config(policy="submitted", scope="personal"):
@@ -207,6 +208,7 @@ def test_lost_queue_ack_preserves_artifact_and_destination_without_unbounded_ret
         fixture["store"].decide(
             expected_version=control["version"], gate_id=control["gate"]["id"],
             choice="resume", actor_user_id="owner", request_id=f"resume-{index}",
+            prepare_repeat_grant=prepare_repeat_grant,
         )
         with pytest.raises(WorkflowSuspended):
             fixture["execute"]()

@@ -29,6 +29,7 @@ from functions_workflow_definitions import (
 from functions_workflow_execution import DurableWorkflowExecution, WorkflowSuspended, workflow_execution_scope
 from functions_workflow_structured_execution import StructuredWorkflowExecution
 from functions_workflow_flow import compile_workflow_flow
+from functions_workflow_repeat_state import prepare_repeat_grant
 from functions_workflow_readiness import WorkflowOutputUnavailable, workflow_outputs_ready
 from functions_workflow_result_store import delete_workflow_run_results, load_workflow_task_result, save_workflow_task_result
 from functions_workflow_result_store import load_workflow_runtime_result, save_workflow_runtime_result
@@ -484,6 +485,7 @@ def decide_workflow_runtime(workflow, run_id, data, *, actor_user_id, resume=Fal
         control = store.decide(
             expected_version=data.get("expected_version"), gate_id=data.get("gate_id"),
             choice=data.get("choice"), actor_user_id=actor_user_id, request_id=request_id,
+            prepare_repeat_grant=prepare_repeat_grant,
         )
     if control["state"] == "queued":
         _bind_active_run(services, snapshot, run_id, runtime_version=control["version"])

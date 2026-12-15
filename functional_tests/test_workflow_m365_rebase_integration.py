@@ -1,7 +1,7 @@
 # test_workflow_m365_rebase_integration.py
 """
 Functional regressions for Development M365 and native/durable workflow integration.
-Version: 0.261.497
+Version: 1.0.235
 Implemented in: 0.261.122
 
 Real definition CAS, durable controllers, dispatch, result storage, and repeated
@@ -37,6 +37,7 @@ from functions_workflow_execution import current_workflow_execution
 from functions_workflow_result_store import WorkflowResultStore
 from functions_workflow_results import authorize_workflow_task_result_read, persist_workflow_task_result
 from functions_workflow_runtime_store import WorkflowRuntimeConflict
+from functions_workflow_repeat_state import prepare_repeat_grant
 from m365_interaction import M365_AUTH_INTERACTION_CODES, M365SignInRequired
 import functions_workflow_runtime as runtime
 
@@ -259,6 +260,7 @@ def test_m365_wait_and_continuation_reuse_the_leased_run_and_completed_tasks(
             store.decide(
                 expected_version=control["version"], gate_id=control["gate"]["id"],
                 choice=choice, actor_user_id="owner", request_id=f"not-m365-{choice}",
+                prepare_repeat_grant=prepare_repeat_grant,
             )
     runtime.continue_durable_workflow_run(workflow, run_id)
     assert len(requests) == (0 if preflight else 1)

@@ -1,7 +1,7 @@
 # test_workflow_repeat_recovery.py
 """
 Functional tests for Repeat atomic recovery, live authority and lifetime budgets.
-Version: 0.261.231
+Version: 1.0.235
 Implemented in: 0.261.120
 Repeat state stopped re-checking its sources in: 0.261.231
 
@@ -30,6 +30,7 @@ from functions_workflow_node_results import load_workflow_node_input
 from functions_workflow_repeat_history import workflow_repeat_iterations_page, workflow_repeat_state_page
 from functions_workflow_result_store import WorkflowResultStore
 from functions_workflow_runtime_store import WorkflowRuntimeConflict
+from functions_workflow_repeat_state import prepare_repeat_grant
 from test_workflow_for_each_execution import execute_loop, loop_runtime
 from test_workflow_repeat_execution import (
     continue_repeat, execute_repeat, repeat_definition, repeat_head, repeat_runtime,
@@ -126,7 +127,8 @@ def test_uncertain_effect_uses_existing_recovery_gate_not_manual_batch_grant(mon
     with pytest.raises(WorkflowRuntimeConflict):
         continue_repeat(store, "not-a-recovery")
     store.decide(expected_version=control["version"], gate_id=gate["id"],
-                 choice="retry", actor_user_id="owner", request_id="recover-effect")
+                 choice="retry", actor_user_id="owner", request_id="recover-effect",
+                 prepare_repeat_grant=prepare_repeat_grant)
     flow, _ = execute_repeat(workflow, store, result_for_task=effect, replay_safe=False)
     assert flow.finished and len(effects) == 2 and effects[0] == effects[1]
     assert repeat_head(workflow, store)["batch_usage"] == 1
@@ -252,7 +254,8 @@ def test_grants_and_unfinished_history_take_access_from_the_run_not_its_sources(
     authorize_workflow_run_read(workflow, "run", reader_user_id="owner")
     approval = store.read()
     store.decide(expected_version=approval["version"], gate_id=approval["gate"]["id"],
-                 choice="approve", actor_user_id="owner", request_id="approved-round")
+                 choice="approve", actor_user_id="owner", request_id="approved-round",
+                 prepare_repeat_grant=prepare_repeat_grant)
     with pytest.raises(WorkflowSuspended):
         execute_repeat(workflow, store, target=2, envelope_transform=source_provenance)
     before = store.read()["repeat_counts"]
@@ -320,7 +323,8 @@ def test_batch_grant_does_not_approve_the_next_body_attempt(monkeypatch):
         execute_repeat(workflow, store, target=2, calls=calls)
     first = copy.deepcopy(store.read())
     store.decide(expected_version=first["version"], gate_id=first["gate"]["id"],
-                 choice="approve", actor_user_id="owner", request_id="round-zero-approved")
+                 choice="approve", actor_user_id="owner", request_id="round-zero-approved",
+                 prepare_repeat_grant=prepare_repeat_grant)
     with pytest.raises(WorkflowSuspended):
         execute_repeat(workflow, store, target=2, calls=calls)
     continue_repeat(store)
@@ -332,7 +336,8 @@ def test_batch_grant_does_not_approve_the_next_body_attempt(monkeypatch):
     assert second["gate"]["id"] != first["gate"]["id"]
     assert len([call for call in calls if call[0] == "body"]) == 1
     store.decide(expected_version=second["version"], gate_id=second["gate"]["id"],
-                 choice="approve", actor_user_id="owner", request_id="round-one-approved")
+                 choice="approve", actor_user_id="owner", request_id="round-one-approved",
+                 prepare_repeat_grant=prepare_repeat_grant)
     flow, _ = execute_repeat(workflow, store, target=2, calls=calls)
     assert flow.finished and repeat_head(workflow, store)["continuation_count"] == 1
 
@@ -345,7 +350,8 @@ def test_cancelled_exhaustion_retains_rounds_without_a_continuation_grant(monkey
     control = store.read()
     if use_decision:
         store.decide(expected_version=control["version"], gate_id=control["gate"]["id"],
-                     choice="cancel", actor_user_id="owner", request_id="cancel-exhaustion")
+                     choice="cancel", actor_user_id="owner", request_id="cancel-exhaustion",
+                     prepare_repeat_grant=prepare_repeat_grant)
     else:
         store.request_cancel(actor_user_id="owner", request_id="cancel-run")
     head = repeat_head(workflow, store)
@@ -375,7 +381,8 @@ def test_cancelled_body_gate_marks_its_admitted_round_and_repeat(monkeypatch, st
     control = store.read()
     store.decide(expected_version=control["version"], gate_id=control["gate"]["id"],
                  choice="reject" if stage == "approval" else "cancel",
-                 actor_user_id="owner", request_id="cancel-body-gate")
+                 actor_user_id="owner", request_id="cancel-body-gate",
+                 prepare_repeat_grant=prepare_repeat_grant)
     head = repeat_head(workflow, store)
     iteration = store.journal_read("iteration", [head["execution_id"], 0])["payload"]
     assert store.read()["state"] == head["state"] == iteration["state"] == "cancelled"
@@ -492,8 +499,6 @@ def test_monitoring_events_contain_only_stable_sanitized_correlation(monkeypatch
 
 
 def test_deadline_is_rechecked_after_continuation_source_authorization(monkeypatch):
-    from functions_workflow_repeat_state import prepare_repeat_grant
-
     workflow, store, _, clock, _ = repeat_runtime(monkeypatch, maximum=1)
     with pytest.raises(WorkflowSuspended):
         execute_repeat(workflow, store, target=2)
@@ -503,9 +508,8 @@ def test_deadline_is_rechecked_after_continuation_source_authorization(monkeypat
         clock.now += timedelta(seconds=86400)
         return prepared
 
-    monkeypatch.setattr("functions_workflow_repeat_state.prepare_repeat_grant", authorize_then_expire)
     with pytest.raises(WorkflowRuntimeConflict) as error:
-        continue_repeat(store)
+        continue_repeat(store, prepare_repeat_grant=authorize_then_expire)
     assert error.value.code == "deadline_exceeded"
     assert repeat_head(workflow, store)["continuation_count"] == 0
     assert store.read()["gate"]["choices"] == ["cancel"]
