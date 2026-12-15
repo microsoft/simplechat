@@ -94,7 +94,7 @@ these hold:
   as a stall. From 1.0.221 a tabular engine that stopped gives the failure its own code
   (`engine_fault`) and an observation naming its code, stage, operation and tables, so two
   tables that fail are two signatures, and the planner's revision is told when a request
-  failed the same way twice in the turn and may not ask for it again. From 1.0.239 an answer
+  failed the same way twice in the turn and may not ask for it again. From 1.0.242 an answer
   step refused for what its inputs are has an observation too (`answer_preparation_refused`),
   and a revision that would meet the same condition is refused after one such failure. See
   [RUN25_TABLE_REACH_FIX.md](../fixes/RUN25_TABLE_REACH_FIX.md);

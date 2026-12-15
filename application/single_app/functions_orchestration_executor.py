@@ -928,7 +928,7 @@ def _recorded_observation_codes():
     # step asked of its source that the source does not hold (from 1.0.189), what an engine
     # that stopped said about it (from 1.0.221), a calculation author's statement that stood
     # (from 1.0.222), records whose rows differ from what their plan declares they
-    # enumerate (from 1.0.232), and an answer step refused for what its inputs are (1.0.239).
+    # enumerate (from 1.0.232), and an answer step refused for what its inputs are (1.0.242).
     return (
         RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES,
         CALCULATION_INPUTS_NOT_SINGLE, CALCULATION_INPUTS_LEFT_OUT, REQUEST_NAMES_NOT_FOUND,

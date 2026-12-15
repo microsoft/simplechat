@@ -465,7 +465,7 @@ text, not the tables behind it. A refusal lists the earlier results that hold
 each named document (`earlier_results_holding_named_documents`). See
 `docs/explanation/fixes/EARLIER_RESULTS_AS_SOURCES_FIX.md`.
 
-From 1.0.239 the run time follows what each input was made from, as the plan rules do. A
+From 1.0.242 the run time follows what each input was made from, as the plan rules do. A
 table read by a step that feeds an agent or action step reaches the answer that reads the
 agent's or action's result. Before, the plan had to declare that table and the run refused
 the answer step. The modes that need complete records or a calculation still read direct

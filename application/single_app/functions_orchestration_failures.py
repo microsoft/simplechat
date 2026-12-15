@@ -510,7 +510,7 @@ AUTHOR_STATEMENT_STANDS = 'author_statement_stands'
 # (from 1.0.232): rows all is one row per item of the input, rows selected at most one. Kept on the
 # step's record as its observation, stated in the reply's note, and read by a later plan.
 RECORDS_ENUMERATION_DIFFERS = 'records_enumeration_differs'
-# An answer step refused before it wrote anything, for what its inputs are (from 1.0.239). Kept
+# An answer step refused before it wrote anything, for what its inputs are (from 1.0.242). Kept
 # on the step's record as its observation: the contract's closed code, the facts it was checked
 # against and what each input reads. In run 25 (OAGT-04) the planner was told only
 # "result_invalid" and returned the refused shape three times.
@@ -588,7 +588,7 @@ def engine_fault_observation(*, engine_code, stage, operation=None, document_ids
     return observation
 
 
-# The facts each refusal of an answer step's preparation states (from 1.0.239), by the contract's
+# The facts each refusal of an answer step's preparation states (from 1.0.242), by the contract's
 # closed code. A refusal of any other code states its code and what the inputs read.
 ANSWER_PREPARATION_FACTS = {
     'result_tabular_sources_incomplete': (
@@ -602,14 +602,14 @@ ANSWER_PREPARATION_FACTS = {
     'result_tabular_calculation_incomplete': ('required_document_ids', 'rule'),
 }
 # The arguments of an answer step its inputs are checked against before it writes: the
-# condition a refusal is about, which a revision's check compares (from 1.0.239).
+# condition a refusal is about, which a revision's check compares (from 1.0.242).
 ANSWER_PREPARATION_ARGUMENTS = ('tabular_requirement',)
 ANSWER_PREPARATION_IDS_MAX = 50
 ANSWER_PREPARATION_INPUTS_MAX = 20
 
 
 def answer_preparation_observation(execution_code, *, facts=None, inputs_read=()):
-    """The typed observation of an answer step refused for what its inputs are (from 1.0.239).
+    """The typed observation of an answer step refused for what its inputs are (from 1.0.242).
 
     ``facts`` are the ones ``ANSWER_PREPARATION_FACTS`` names for the code: lists of document ids
     and a closed rule. ``inputs_read`` is one ``(input name, what it reads)`` pair per input.
@@ -646,7 +646,7 @@ def observation_subject(observation):
     """A digest of what a refusal was about: its observation without the source's own listing.
 
     Two refusals of the same names in the same document have the same subject, whatever the step
-    that asked was called, and (from 1.0.239) whatever it called its inputs. None for no
+    that asked was called, and (from 1.0.242) whatever it called its inputs. None for no
     observation.
     """
     if not isinstance(observation, dict) or not observation:

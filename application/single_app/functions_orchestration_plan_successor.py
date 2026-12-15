@@ -52,7 +52,7 @@ it on the failed step (``failed_the_same_way``) beside the step's observation. I
 it again, unchanged, under the names ``_v3`` and ``_v3_v4``.
 
 An answer step refused for what its inputs are (observation ``answer_preparation_refused``) is
-compared by that condition and not by its request (``step_condition``; from 1.0.239): what its
+compared by that condition and not by its request (``step_condition``; from 1.0.242): what its
 inputs were checked against and what each reads, without its instruction and without the names
 it gives its inputs. When the failure states that the same inputs fail the same way
 (``repeats_on_retry``), a step that would meet the same condition is refused after one failure
@@ -158,7 +158,7 @@ def step_request(step, steps_by_id, _depth=0):
 
 
 def step_condition(step, steps_by_id):
-    """What an answer step's inputs are checked against before it writes (from 1.0.239).
+    """What an answer step's inputs are checked against before it writes (from 1.0.242).
 
     The arguments that check reads (``ANSWER_PREPARATION_ARGUMENTS``) and what each input reads:
     what the bound step asks (``step_request``) or the earlier result, the output, and whether a
@@ -547,7 +547,7 @@ class PlanRevision:
                     'attempt': order, 'step_id': row.get('step_id'),
                     'request': step_request(step, by_id) if step else None,
                     # What it was refused for, and whether it said the same inputs fail the
-                    # same way (from 1.0.239).
+                    # same way (from 1.0.242).
                     'condition': _refused_condition(row, step, by_id),
                     'repeats': (row.get('failure') or {}).get('repeats_on_retry') is True,
                     'observation': row.get('observation'),
@@ -676,7 +676,7 @@ class PlanRevision:
         return headers
 
     def repeated_requests(self, plan):
-        """The steps of ``plan`` to run that ask again for what was refused (1.0.221, 1.0.239).
+        """The steps of ``plan`` to run that ask again for what was refused (1.0.221, 1.0.242).
 
         A step whose request failed twice the same way, or whose inputs would meet the condition
         an answer step was refused for: after one failure when that failure states the same
