@@ -1,4 +1,4 @@
-# A Service's "Not Found" Is a Result, and a Read-Only OpenAPI Action Can Be Tried Again
+# A Read Answered "Not Found" Is a Result, and a Read-Only OpenAPI Action Can Be Tried Again
 
 Version: 1.0.249
 Fixed in: 1.0.249
@@ -49,13 +49,27 @@ state it:
 | Stated as | By |
 |---|---|
 | `error_type: http_status` with status 404 or 410 | OpenAPI |
-| `error_type: not_found` | Blob Storage, SimpleChat, Log Analytics, Microsoft Decision |
+| `error_type: not_found` | Blob Storage, Bitbucket, Log Analytics |
 | `error: not_found` | Microsoft 365, whose `error` value is a closed code |
+
+It applies to reads only. A write whose target is not there was not done, so it is a failed call
+whatever the status, and the steps that depend on it do not run. Whether a call only read is
+itself a typed fact:
+
+| Stated by | For |
+|---|---|
+| The HTTP `method`: GET or HEAD | OpenAPI |
+| `reads_only: true`, written where the plugin's read found nothing | Blob Storage (list and read), Bitbucket, Log Analytics |
+| The functions Microsoft 365 names as writes (`M365_WRITE_FUNCTIONS`) | Microsoft 365 |
+
+A call that states nothing is taken as able to write. That covers every SimpleChat function, a Blob
+Storage upload, and Microsoft Decision, where a 404 means the configured address is wrong.
 
 Any other error is a failed call. No message and no reply text is read. Microsoft 365 steps
 already completed when an item was not there; they keep their own rule for refusals.
 
-- A step fails only when every call **failed**. One that found nothing completes.
+- A step whose calls returned no data fails, unless a read found nothing and no write failed. That one
+  completes.
 - The completed step carries a typed observation, `action_call_outcomes`: each call that returned
   no data, with its function, arguments, status and method. The answer step is given the same
   facts as a note the server writes beside the action's findings.
@@ -90,7 +104,8 @@ HTTP reply and the models' replies are stand-ins.
 
 | Service replies | Before | After |
 |---|---|---|
-| 404 or 410 | Step failed, answer skipped, confirmation asked | Step completes, the answer is told nothing was found |
+| 404 or 410 to a read | Step failed, answer skipped, confirmation asked | Step completes, the answer is told nothing was found |
+| 404 or 410 to a write | Step failed with no detail | Step fails with the status and method in its observation; the answer step does not run |
 | 400, 429, 500, 503 | Step failed with no detail, confirmation asked | Step fails with the status in its observation; the next attempt follows without confirmation |
 | 500, from an action that also has a POST | Confirmation asked | Confirmation asked |
 
@@ -106,6 +121,10 @@ HTTP reply and the models' replies are stand-ins.
 - GET and HEAD are taken to read, as HTTP defines them. A service that changes something on a GET
   would be called again without confirmation.
 - A step that stops before its action's record is read is not marked read-only. No function ran.
+
+- A step that has data from one call and a failed write beside it still completes, as it did before.
+- A Microsoft 365 step completes when its calls returned errors, as it did before. A write that Graph
+  itself answered with an error stops the step through the operation journal.
 
 ## Follow-ups
 

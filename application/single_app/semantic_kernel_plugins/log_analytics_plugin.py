@@ -503,7 +503,10 @@ class LogAnalyticsPlugin(BasePlugin):
                 }
             if not results:
                 # The query ran and matched nothing: the service's answer, not a failed call.
-                return {"error": "No rows found for the query and timeframe.", "error_type": "not_found"}
+                return {
+                    "error": "No rows found for the query and timeframe.",
+                    "error_type": "not_found", "reads_only": True,
+                }
             return results
         except Exception as e:
             logging.error(f"[LA] Error processing query results: {e}")

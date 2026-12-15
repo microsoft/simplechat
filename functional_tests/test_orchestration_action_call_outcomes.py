@@ -29,13 +29,17 @@ from test_orchestration_dependency_runtime import runtime  # noqa: E402,F401 (fi
 @pytest.mark.parametrize("value, outcome", [
     ({"rows": []}, "returned"), ("plain text", "returned"), (None, "returned"), ([1], "returned"),
     ({"success": True, "rows": []}, "returned"),
-    # The three typed ways a plugin states that the thing asked for is not there.
-    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404}, "not_found"),
-    ({"error": "HTTP 410", "error_type": "http_status", "status_code": 410}, "not_found"),
-    ({"success": False, "error": "x", "error_type": "not_found"}, "not_found"),
-    ({"error": "not_found", "message": "x"}, "not_found"),
-    ({"error": {"code": "not_found", "message": "x"}}, "not_found"),
-    ('{"error": "HTTP 404", "error_type": "http_status", "status_code": 404}', "not_found"),
+    # A read whose result states in a typed way that the thing asked for is not there.
+    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "GET"}, "not_found"),
+    ({"error": "HTTP 410", "error_type": "http_status", "status_code": 410, "method": "HEAD"}, "not_found"),
+    ({"success": False, "error": "x", "error_type": "not_found", "reads_only": True}, "not_found"),
+    ('{"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "GET"}', "not_found"),
+    # The same from a write, or from a call that does not say it only read.
+    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "POST"}, "failed"),
+    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "DELETE"}, "failed"),
+    ({"error": "HTTP 404", "error_type": "http_status", "status_code": 404}, "failed"),
+    ({"success": False, "error": "x", "error_type": "not_found"}, "failed"),
+    ({"error": "not_found", "message": "x"}, "failed"),
     # Every other error is a call that failed, whatever its message says.
     ({"error": "HTTP 500", "error_type": "http_status", "status_code": 500}, "failed"),
     ({"error": "HTTP 429", "error_type": "http_status", "status_code": 429}, "failed"),
@@ -48,6 +52,37 @@ def test_one_rule_reads_what_a_call_came_to(runtime, value, outcome):  # noqa: F
     import functions_orchestration_actions as actions
 
     assert actions._function_result_outcome(value) == outcome
+
+
+def test_microsoft_365_says_by_function_which_calls_write(runtime):  # noqa: F811
+    import functions_orchestration_actions as actions
+    from functions_m365_operations import M365_WRITE_FUNCTIONS
+
+    manifest = {"type": "msgraph"}
+    for missing in ({"error": "not_found", "status_code": 404}, {"error": {"code": "not_found"}}):
+        assert actions._function_result_outcome(missing, "read_mail_message", manifest) == "not_found"
+        assert M365_WRITE_FUNCTIONS
+        for function in M365_WRITE_FUNCTIONS:
+            assert actions._function_result_outcome(missing, function, manifest) == "failed", function
+
+
+def test_only_the_reads_of_a_plugin_state_that_they_only_read():
+    """``reads_only`` is written where a plugin's read found nothing, never in one that writes."""
+    import ast
+    from pathlib import Path
+
+    stated = {}
+    for path in (Path(APP_ROOT) / "semantic_kernel_plugins").glob("*.py"):
+        for function in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(function, ast.FunctionDef) and any(
+                (isinstance(node, ast.keyword) and node.arg == "reads_only")
+                or (isinstance(node, ast.Constant) and node.value == "reads_only") for node in ast.walk(function)
+            ):
+                stated.setdefault(path.name, set()).add(function.name)
+    assert stated == {
+        "blob_storage_plugin.py": {"list_container_contents", "read_file_content"},
+        "bitbucket_plugin.py": {"_invoke"}, "log_analytics_plugin.py": {"run_query"},
+    }
 
 
 def test_the_observation_is_typed_and_bounded(runtime):  # noqa: F811

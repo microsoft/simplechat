@@ -563,7 +563,7 @@ def test_a_step_whose_every_call_returned_an_error_fails(runtime):
     assert not failed({"success": True, "rows": []}) and not failed({"rows": []})
     assert not failed("plain text") and not failed(None) and not failed(["x"])
     source = _read("application", "single_app", "functions_orchestration_actions.py")
-    assert "if not m365_step and all(record['outcome'] == CALL_FAILED for record in call_records):" in source
+    assert "if not m365_step and CALL_RETURNED not in outcomes and (" in source
     assert "rule='function_results_all_errors'," in source
 
 

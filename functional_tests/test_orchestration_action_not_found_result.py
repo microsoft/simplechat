@@ -5,8 +5,9 @@ Functional test for an action call a service answers with an HTTP status.
 Version: 1.0.249
 Implemented in: 1.0.249
 
-This test ensures that a service's "not found" (HTTP 404 or 410) is the result of an action
-step and not a broken action, that any other status fails the step with the status in its
+This test ensures that a read answered "not found" (HTTP 404 or 410) is the result of an
+action step and not a broken action, that a write answered so fails its step and what depends
+on it does not run, that any other status fails the step with the status in its
 observation, and that a step of an OpenAPI action that can only read is tried again without
 confirmation. The plan and step rows are a saved run 25 turn (OAGT-05), scrubbed: its one GET
 was answered HTTP 404, the step failed, the answer step was skipped and nothing followed.
@@ -75,7 +76,7 @@ def turn(modules, monkeypatch):  # noqa: F811
     monkeypatch.setattr(asyncio, "run", modules.execution_loop.run_until_complete)
 
     state = SimpleNamespace(
-        case=case, replies=[], requests=[], compose_calls=[], manifest=None, calls=1,
+        case=case, replies=[], requests=[], compose_calls=[], manifest=None, calls=1, operations=["countReports"],
         specification=deepcopy(case["specification"]),
     )
 
@@ -118,7 +119,7 @@ def turn(modules, monkeypatch):  # noqa: F811
         )
         if made < state.calls:
             return [ChatMessageContent(role=AuthorRole.ASSISTANT, items=[FunctionCallContent(
-                id=f"call-{made}", name="reports-countReports",
+                id=f"call-{made}", name=f"reports-{state.operations[made % len(state.operations)]}",
                 arguments=json.dumps({"kwargs": {"search": SEARCH, "count": "year"}}),
             )])]
         return [ChatMessageContent(role=AuthorRole.ASSISTANT, content="The lookup is finished.")]
@@ -248,6 +249,34 @@ def test_any_other_status_fails_the_step_and_the_attempt_is_followed_without_con
     offered, (decision, reason) = recovery_of(run)
     assert offered["requires_confirmation"] is False
     assert reason is None and decision["kind"] in ("retry", "revise_plan")
+
+
+@pytest.mark.parametrize("status", [404, 410])
+@pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
+def test_a_write_whose_target_was_not_found_fails_and_what_depends_on_it_does_not_run(turn, method, status):
+    paths = turn.specification["paths"]["/reports.json"]
+    paths[method] = paths.pop("get")
+    turn.replies = [Reply(status)]
+    run = turn.run()
+    write, answer = run.rows
+    assert write["status"] == "failed" and write["failure"]["code"] == "action_results_missing"
+    call = write["observation"]["calls"][0]
+    assert (call["outcome"], call["error_type"], call["status_code"], call["method"]) == (
+        "failed", "http_status", status, method.upper(),
+    )
+    assert answer["status"] == "skipped" and not turn.compose_calls
+    assert "action_read_only" not in write and write["effects_uncertain"] is True
+
+
+def test_a_read_that_found_nothing_does_not_make_up_for_a_write_that_was_not_done(turn):
+    turn.specification["paths"]["/reports.json"]["delete"] = {"operationId": "deleteReport", "responses": {}}
+    turn.calls, turn.operations = 2, ["countReports", "deleteReport"]
+    turn.replies = [Reply(404), Reply(404)]
+    run = turn.run()
+    assert [row["status"] for row in run.rows] == ["failed", "skipped"]
+    assert [(call["method"], call["outcome"]) for call in run.rows[0]["observation"]["calls"]] == [
+        ("GET", "not_found"), ("DELETE", "failed"),
+    ]
 
 
 def test_an_action_that_can_act_still_waits_for_confirmation(turn):

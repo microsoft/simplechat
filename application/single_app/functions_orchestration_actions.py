@@ -31,7 +31,9 @@ from agent_execution_context import (
     agent_execution,
 )
 from functions_action_catalog import resolve_action_manifest
-from functions_action_manifest import action_is_read_only, is_document_search_action
+from functions_action_manifest import (
+    READ_ONLY_HTTP_METHODS, action_is_read_only, is_document_search_action,
+)
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_argument_refusal import ARGUMENT_REFUSED
 from functions_chart_operations import (
@@ -99,13 +101,31 @@ def _result_object(value):
     return value if isinstance(value, dict) else {}
 
 
-def _function_result_outcome(value):
+def _call_only_reads(value, function_name=None, manifest=None):
+    """Whether a call that returned an error is known to have only read.
+
+    Stated by the HTTP method in its result, by ``reads_only`` from a plugin whose function is
+    not one HTTP request, or, for Microsoft 365, by the functions that application names as
+    writes. A call that states none of these is taken as able to write.
+    """
+    if is_m365_action_manifest(manifest):
+        from functions_m365_operations import M365_WRITE_FUNCTIONS
+
+        return isinstance(function_name, str) and function_name not in M365_WRITE_FUNCTIONS
+    method = value.get('method')
+    if isinstance(method, str):
+        return method.lower() in READ_ONLY_HTTP_METHODS
+    return value.get('reads_only') is True
+
+
+def _function_result_outcome(value, function_name=None, manifest=None):
     """What one function call came to: ``returned``, ``not_found`` or ``failed`` (from 1.0.249).
 
-    A service that says the thing asked for is not there has answered the call. That is read
+    A service that says the thing a read asked for is not there has answered it. That is read
     from the result's typed parts only, in the three ways plugins state it: an HTTP status,
-    the ``not_found`` error type, and Microsoft 365's closed ``error`` code. Any other error a
-    plugin reports is a call that failed. Nothing is read from a message or a reply's words.
+    the ``not_found`` error type, and Microsoft 365's closed ``error`` code. A write whose
+    target is not there was not done, so it failed, as does any other error a plugin reports.
+    Nothing is read from a message or a reply's words.
     """
     value = _result_object(value)
     error = value.get('error')
@@ -116,12 +136,12 @@ def _function_result_outcome(value):
     if (
         (error_type == 'http_status' and value.get('status_code') in NOT_FOUND_HTTP_STATUSES)
         or error_type == 'not_found' or code == 'not_found'
-    ):
+    ) and _call_only_reads(value, function_name, manifest):
         return CALL_NOT_FOUND
     return CALL_FAILED
 
 
-def _call_record(invocation, outcome):
+def _call_record(invocation, outcome, manifest):
     """One call's outcome with its typed parts and its redacted arguments, for the observation."""
     record = {'function': getattr(invocation.function, 'name', None), 'outcome': outcome}
     if outcome != CALL_RETURNED:
@@ -129,6 +149,12 @@ def _call_record(invocation, outcome):
 
         value = _result_object(invocation.result.value if invocation.result is not None else None)
         record.update({name: value.get(name) for name in ('error_type', 'status_code', 'method')})
+        # A call refused for its arguments did nothing. Any other failed call that is not known
+        # to have only read may be a write that was not done.
+        record['write_failed'] = (
+            outcome == CALL_FAILED and value.get('error_type') != FUNCTION_REFUSED_ARGUMENTS
+            and not _call_only_reads(value, record['function'], manifest)
+        )
         arguments = dict(invocation.arguments or {})
         if set(arguments) == {'kwargs'} and isinstance(arguments['kwargs'], dict):
             # An OpenAPI operation is a function of ``**kwargs``: its arguments are inside.
@@ -151,12 +177,12 @@ def _note_function_result(context, invocation, call_index, manifest):
     Returns the call's outcome.
     """
     value = invocation.result.value if invocation.result is not None else None
-    outcome = _function_result_outcome(value)
+    name = getattr(invocation.function, 'name', None)
+    outcome = _function_result_outcome(value, name, manifest)
     failed = outcome == CALL_FAILED
     value = _result_object(value)
     error_type = value.get('error_type') if outcome != CALL_RETURNED else None
     error_type = error_type if isinstance(error_type, str) and _LOG_TOKEN.fullmatch(error_type) else None
-    name = getattr(invocation.function, 'name', None)
     plugin_type = manifest.get('type') if isinstance(manifest, dict) else None
     try:
         if failed:
@@ -1261,7 +1287,7 @@ async def invoke_action(
                     )
                     raise failure
                 call_records.append(_call_record(
-                    invocation, _note_function_result(context, invocation, call_index, manifest),
+                    invocation, _note_function_result(context, invocation, call_index, manifest), manifest,
                 ))
                 if bound_ids and invocation.result is not None:
                     _track_native_inventory_page(native_chains, invocation)
@@ -1590,12 +1616,16 @@ async def invoke_action(
                     },
                 )
             observation = action_calls_observation(call_records)
-            if not m365_step and all(record['outcome'] == CALL_FAILED for record in call_records):
+            outcomes = {record['outcome'] for record in call_records}
+            if not m365_step and CALL_RETURNED not in outcomes and (
+                CALL_NOT_FOUND not in outcomes or any(record['write_failed'] for record in call_records)
+            ):
                 # Every call returned an error, so the step gathered nothing (from 0.261.553).
                 # It used to complete, and the answer was written from the errors: one reply
                 # said a deck could not be prepared beside a deck built from a blocked lookup.
-                # A call the service answered with "not found" did not fail (from 1.0.249): the
-                # step completes, and the answer is given which call found nothing.
+                # A read the service answered with "not found" did not fail (from 1.0.249): the
+                # step completes, and the answer is given which call found nothing. It does not
+                # make up for a write that was not done.
                 # A Microsoft 365 step is left as it was: its refusals stop the step by their
                 # own rule above, and what remains (an item that is not there) is a finding.
                 raise ActionExecutionError(
@@ -1635,7 +1665,7 @@ async def invoke_action(
                 if isinstance(output, dict) and isinstance(output.get('artifacts'), list):
                     artifacts.extend(output['artifacts'])
             chart_titles = []
-            if charts_requested and all(record['outcome'] != CALL_RETURNED for record in call_records):
+            if charts_requested and CALL_RETURNED not in outcomes:
                 # No call returned data, so there is nothing to draw and no model is asked to.
                 findings = f'{findings}\n\nThe requested chart was not created: no call returned data.'
             elif charts_requested:
@@ -1682,9 +1712,7 @@ async def invoke_action(
                 'operation_receipts': deepcopy(journal.receipts) if journal is not None else [],
                 # A step that has data and a failed call beside it is as before; one that found
                 # nothing for a call says so, with every call that returned no data.
-                'observation': observation if any(
-                    record['outcome'] == CALL_NOT_FOUND for record in call_records
-                ) else None,
+                'observation': observation if CALL_NOT_FOUND in outcomes else None,
             }
         finally:
             usage = getattr(context, 'token_usage', None)
