@@ -138,6 +138,14 @@ questions with **Next** and **Back**. **Review answers** shows the complete set
 with Edit links; **Use these answers** sends it. A question may explicitly group
 several existing fields on one page.
 
+From 1.0.224 (`ORCHESTRATION_ANSWERABLE_QUESTIONS_FIX.md`), a question is admitted
+only in a field shape the page can collect to its minimum. The shapes and their
+controls are listed in `elicitation_shapes.py`, and a functional test runs every
+shape through this page. A list with suggestions takes the person's own answers
+one per line, and a list states how many answers it takes. Each planner question
+states a typed reason, and a second question of a reason already answered in the
+same turn is refused, with the answer returned to the planner.
+
 **Add context or a file** reveals the existing rich editor. It does not replace a
 required closed choice. File questions retain the authorized picker/upload path.
 **Continue without answers** declines the set without forwarding draft content.

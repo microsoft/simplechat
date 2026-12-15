@@ -25,8 +25,15 @@ it compares:
 Each way the wait can be off is compared: the key absent, ``False``, the string ``"true"``, ``1``,
 and a real ``True`` without Use Workflow Results In Chat, which the wait requires.
 
-The fixture was captured on the unmodified base, ``e1657efd9`` (before any wait change). Never
-regenerate it to make this test pass. After merging an upstream change to these paths, regenerate
+The fixture was captured on the unmodified base, ``e1657efd9`` (before any wait change).
+
+Recaptured in 1.0.230 (earlier outputs a later turn changes). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
+  and states that a step using an earlier output's maker reads it or what it was made from;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
+
+Never regenerate it to make this test pass. After merging an upstream change to these paths, regenerate
 it from the upstream commit itself, without this feature:
 
     python functional_tests/test_orchestration_workflow_run_wait_off_golden.py --write-golden
@@ -35,9 +42,22 @@ Recaptured in 1.0.232 (records outputs state what they enumerate). Every differe
 planner contract's sentence on enumerates for a compose records-v1 output, and the line
 shifts it and the new plan rules make in the error_site line numbers.
 
+Recaptured in 1.0.231 (run 24 class 4, typed form answers). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the clarification reasons gain workflow_choice and merge_layout; accepted_choices
+  are described as facts the plan is checked against; the workflow choice and the proposed merge
+  layout are asked with server-written questions;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
+
 Recaptured in 1.0.229 (per-column value counts on retained results). Every difference is
 the planner contract's sentence on rows_with_a_value for an earlier result's columns, and
 the one-line shift it makes in the planner's error_site line numbers.
+
+Recaptured in 1.0.224 (run 24 class 5, answerable questions). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the question shape gains clarification_context.reason, with the rule that one
+  reason is asked once a turn; retained_results describes read_by_shown_answers;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
 
 Recaptured in 1.0.193 (run 23 fix A: the chat's source scope is a server record). Every
 difference is the planner context's new ``source_scope`` field, each earlier run's

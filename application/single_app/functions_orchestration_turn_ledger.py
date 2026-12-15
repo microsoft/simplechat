@@ -74,6 +74,9 @@ _DIGEST = re.compile(r'[a-f0-9]{64}')
 _IDENTIFIER_FIELDS = (
     'run_id', 'step_id', 'capability_id', 'follows_run_id', 'producer_step_id', 'producer_capability_id',
     'approval_run_id',
+    # The run of a result a step read, beside ``producer_step_id`` (from 1.0.230): an output
+    # entry names every result it was made from, earlier turns' included.
+    'producer_run_id',
 )
 _CODE_FIELDS = ('code', 'rule', 'outcome', 'recovery', 'approval_mode')
 _COUNT_FIELDS = ('calls', 'reply_budget', 'attempt', 'round', 'round_limit', 'count', 'ceiling')
@@ -361,7 +364,9 @@ class TurnLedger:
         """Counts for one telemetry record. Codes and numbers only."""
         with self._lock:
             entries = [dict(entry) for entry in self._entries]
-        told = [entry for entry in entries if entry['kind'] in _TOLD_KINDS]
+        # An entry with an ``artifact`` records an output a step made (from 1.0.230); no
+        # author was told it.
+        told = [entry for entry in entries if entry['kind'] in _TOLD_KINDS and 'artifact' not in entry]
         by_author = {}
         for entry in entries:
             if entry['kind'] == 'call':
@@ -396,6 +401,7 @@ class TurnLedger:
                 if entry.get('outcome') == 'failed' and entry.get('code') != 'dependency_unavailable'
                 and (entry.get('run_id'), entry.get('step_id')) not in corrected
             ),
+            'output_count': sum(1 for entry in entries if entry.get('code') == 'output_made'),
             'attempt_count': sum(
                 1 for entry in entries if entry['kind'] == 'started' and entry['phase'] == 'attempt'
             ),

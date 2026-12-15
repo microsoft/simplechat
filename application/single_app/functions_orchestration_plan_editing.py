@@ -32,6 +32,7 @@ from functions_orchestration_context import (
     conversation_user_urls,
     conversation_workspace_lock,
     merge_elicitation_context,
+    answered_question_record,
     normalize_elicitation_answer,
     resolve_action_catalog,
     resolve_agent_catalog,
@@ -662,11 +663,7 @@ def build_plan_edit_outcome(
             }
         context['answered_questions'] = [
             *(context.get('answered_questions') or []),
-            {
-                'elicitation_id': question['elicitation_id'], 'revision': question['revision'],
-                'question': question['message'], 'action': validated['action'],
-                'answer': validated['content'], 'context': answer_context,
-            },
+            answered_question_record(question, validated, answer_context),
         ]
         if validated['action'] == 'accept':
             context['seeds'] = merge_elicitation_context(context.get('seeds'), answer_context)

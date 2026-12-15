@@ -1,8 +1,9 @@
 # test_group_action_fixture_parity.py
 """
 Per-route shape parity between the M4 group action UI fixture and the real routes.
-Version: 0.261.557
+Version: 1.0.228
 Implemented in: 0.261.161
+1.0.228: the legacy Graph action checks are read from legacy_action_validation.py.
 
 The V2 group Actions workbench and its editor mock the network with the closed HTTP fixture
 ``ui_tests/fixtures/group_actions.py``, whose dispatch lives in the shared
@@ -222,14 +223,15 @@ def seed_group_a(env, fixture):
 
 def real_type_resolution():
     """The real per-type definition name, auth types and schema directory `build_action_editor_types`
-    reads from ``json_schema_validation``."""
+    reads from ``json_schema_validation``, with the retired-type check it takes from
+    ``legacy_action_validation``."""
     namespace = {
         "re": re, "os": os, "json": json, "lru_cache": lru_cache,
         "SCHEMA_DIR": str(APP_ROOT / "static" / "json" / "schemas"),
     }
+    execute_functions("legacy_action_validation.py", {"is_legacy_msgraph_type"}, namespace)
     execute_functions("json_schema_validation.py", {
-        "is_legacy_msgraph_type", "normalize_plugin_definition_type",
-        "get_allowed_auth_types_for_plugin_type", "load_schema",
+        "normalize_plugin_definition_type", "get_allowed_auth_types_for_plugin_type", "load_schema",
     }, namespace)
     return namespace
 

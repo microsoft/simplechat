@@ -43,6 +43,11 @@ from azure.core.exceptions import AzureError
 from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 
 from config import cognitive_services_scope
+from elicitation_typed_choices import (
+    REASON_SOURCE_SELECTION, REASON_WORKFLOW_CHOICE, SERVER_WRITTEN_REASONS, TYPED_CHOICE_SPEC_FIELD,
+    TypedChoiceQuestionError, accepted_choices_from, merge_layout_question, source_selection_spec,
+    typed_choice_spec_is_admitted, workflow_choice_question,
+)
 from functions_action_manifest import is_document_search_action
 from functions_appinsights import exception_log_fields, is_debug_enabled, log_event, workflow_log_context
 from functions_document_analysis_results import narrative_analysis_options
@@ -104,8 +109,9 @@ from functions_orchestration_source_names import (
     sources_by_name_enabled,
 )
 from functions_orchestration_source_context import (
-    SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT, SOURCE_PLANNING_INSTRUCTIONS,
-    WHICH_ITEM_CORRECTIONS, SourceClarificationError, check_selection_question,
+    QUESTION_REASON_ALREADY_ANSWERED, SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT,
+    SOURCE_PLANNING_INSTRUCTIONS, WHICH_ITEM_CORRECTIONS, SourceClarificationError,
+    answered_reason_guidance, answered_reason_refusal, check_selection_question,
     is_selection_question, normalize_selection_reference, offer_selected_sources,
     offer_selection_choices, resolver_source_context, validate_source_clarification,
 )
@@ -547,9 +553,11 @@ Its arguments are {"blueprint":{...},"task_actions":[[...],...]}. The blueprint 
   Word documents into one "docx"; "pptx" appends the slides of PowerPoint decks into one "pptx".
   When the user wants spreadsheets merged into one Excel file, or names no format, and has not
   said whether every row goes on one sheet (kind "tabular" with "xlsx") or each file keeps its
-  own sheet (kind "workbook"), ask before proposing: one required single-choice string enum of
-  exactly "All rows on one sheet" and "Each file on its own sheet". "csv" output always means
-  one sheet.
+  own sheet (kind "workbook"), ask before proposing with the merge layout question:
+  clarification_context {"reason":"merge_layout","document_ids":[]} and no requested_schema; the
+  server writes its two options. Its answer is in accepted_choices as {"kind":"merge_layout",
+  "layout":"one_sheet" or "sheet_per_file"}, and the merge task must use that kind. "csv" output
+  always means one sheet.
   files "inputs"
   merges the task's two or more input documents in order; "changed" merges the files a file_sync
   trigger added or changed; "all" merges every matching file in the user's personal workspace;
@@ -570,13 +578,17 @@ the Microsoft 365 sources the organization turned on, and the task needs no agen
 the user's access.
 
 catalog.workflows are the user's existing workflows. When one already does what the user asks and
-the user has not said whether to use it or to create another, use the existing elicitation shape to
-ask before planning: one required single-choice string enum with "Use <its name>" for each such
-workflow and "Create a new workflow". When the user uses an existing workflow, propose none: name its
-handle in "workflows" of the compose step that answers, which is given that workflow's name,
-schedule and tasks, and say in the answer that it already does this. When the user wants another,
-propose it as usual. Either way, a recurring request still gets its preview of the current period,
-gathered and answered with the usual steps as above.
+the user has not said whether to use it or to create another, ask before planning with the workflow
+choice question: {"kind":"elicitation","message":"<why, one sentence>","clarification_context":
+{"reason":"workflow_choice","document_ids":[],"workflows":[<the handles of the workflows that already
+do this>]}}. The server writes its options ("Use <name>" for each, and "Create a new workflow"); write
+no requested_schema for it. The answer is in accepted_choices: {"kind":"saved_workflow","workflow":
+<handle>} or {"kind":"create_workflow"}. When the user uses an existing workflow, do the request now,
+in this chat turn, from that workflow's definition: propose none, start none, hand nothing off, set
+intent.delivery to "now", and name its handle in "workflows" of the compose step that answers, which
+is given that workflow's name, schedule and tasks; say in the answer that it already does this. When
+the user wants another, propose it as usual. Either way, a recurring request still gets its preview
+of the current period, gathered and answered with the usual steps as above.
 """
 
 # Appended to the system prompt only when the request offers the workflow_run capability, so a
@@ -729,8 +741,13 @@ existing_result alias. retained_results lists those aliases: each is a result an
 turn of this conversation produced and the server kept, with the capability that produced
 it, the question its step answered, the document_ids it was made from, its columns and its
 item_count. A column with rows_with_a_value states how many of those items hold a value in
-it; 0 means no item does. A step that reads one reads exactly the data the earlier answer was written
-from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on
+it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read
+it; its items are in the order that answer read them. Where present, made_by names the action or
+agent that made it, shown_outputs the kinds of output the person was shown from it (map,
+shared_map, chart, operation, image), made_from the aliases of the earlier results it was made
+from, and rendered_as the files rendered from it. A step that uses the action or agent of an
+offered result's made_by reads that result or a result it was made from. A step that reads one
+reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on
 edges express ordering, not permission to consume undeclared sibling data. Missing producers,
 disabled producers, unsupported kinds, unknown output names, and cycles are errors.
 Do not put raw result references, producer identity, storage handles, callbacks, or file
@@ -1087,11 +1104,17 @@ only suggest stay image proposal cards: a suggested image deliverable delivered 
     (None, """Clarifications. If you genuinely cannot plan without more information from the user, return
 this instead:
 {"kind":"elicitation","message":"<why you need more, one sentence>",
+"clarification_context":{"reason":"<source_content|source_selection|worksheet_selection|
+user_intent|business_rule|conversation_target|workflow_schedule|workflow_choice|merge_layout>",
+"document_ids":[]},
 "requested_schema":{"type":"object","properties":{"<field_name>":{"type":"string"|"number"|
 "integer"|"boolean"|"array","title":"<the question, phrased for a person>","enum":[...],
 "items":{"type":"string","enum":[...]}}},"required":["<field_name>"]},
 "ui_hints":{"pages":[["<field_name>"]],"fields":{"<file_field_only>":{"input":"files",
 "candidate_ids":["<actual candidate id>"]}}}}
+Every elicitation gives clarification_context.reason. One reason is asked once a turn: a
+clarification whose clarification_reason equals the new question's reason is that point's
+answer, so put every field of one reason in one question set.
 The schema must be a FLAT object of simple fields. No nested objects. For genuine fixed
 choices, use a scalar enum for single choice or array items.enum for multiple choices. For
 ordinary explanations, use a string without enum. For an open-ended preference with useful
@@ -1110,7 +1133,11 @@ upload different authorized files instead, without picking any suggestion. Tags 
 workspaces can supplement a file answer but do not replace the required file.
 Any answer can also include supplemental text, file/tag/workspace references, and a saved
 prompt expanded for that answer only. Read "clarifications" and "user_request" as part of the
-user's request, without replacing the original "message" or user selections. Plan around
+user's request, without replacing the original "message" or user selections. "accepted_choices",
+when present, are options the person chose from a question the server wrote, each a typed value
+(saved_workflow, create_workflow, merge_layout, selected_source). They are facts the plan is checked
+against, not supplemental text: a plan that contradicts one is refused, whatever its assumptions
+say. Plan around
 accepted source identities and explanations, including on repeated questions. Do not repeat a
 question that clarifications or earlier runs already answered or declined. Before returning
 an elicitation for a detail about the user, check memory.messages: if saved Instruction Memory
@@ -3042,6 +3069,68 @@ def plan_request(
                     refusals.append((exc.reason, None))
                     messages = [*messages, {'role': 'user', 'content': guidance}]
                     continue
+            typed_choice_spec = None
+            question_reason = (parsed.get('clarification_context') or {}).get('reason')
+            if question_reason in SERVER_WRITTEN_REASONS:
+                # A question whose options name a saved workflow, a new one or a merge layout is
+                # written by the server, each option with a typed value the next plan is held to
+                # (from 1.0.231; run 24, ARMY-10 proposed a new workflow after "Use" was chosen).
+                try:
+                    if question_reason == REASON_WORKFLOW_CHOICE:
+                        from functions_orchestration_workflow_context import workflow_planning_ready
+
+                        parsed, typed_choice_spec = workflow_choice_question(
+                            parsed, workflow_planning=workflow_planning,
+                            propose_available=CAPABILITY_WORKFLOW_PROPOSE in available_ids
+                            and workflow_planning_ready(workflow_planning),
+                        )
+                    else:
+                        parsed, typed_choice_spec = merge_layout_question(
+                            parsed, available_capability_ids=available_ids,
+                        )
+                except TypedChoiceQuestionError as exc:
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] Rejected a typed choice question.',
+                        level=logging.WARNING, extra={
+                            **correlation, 'stage': 'plan_clarification', 'reason': exc.reason, 'attempt': attempt,
+                        },
+                    )
+                    guidance = f'Validation reason: {exc.reason}. {exc.guidance}'
+                    if not _correctable(guidance, exc.reason):
+                        return _failure(exc.reason, exc, stage='plan_clarification', attempt=attempt)
+                    refusals.append((exc.reason, None))
+                    messages = [*messages, {'role': 'user', 'content': guidance}]
+                    continue
+            elif question_reason == REASON_SOURCE_SELECTION:
+                # The which-source choices offer_selection_choices wrote, typed by document id.
+                typed_choice_spec = source_selection_spec(parsed)
+            # One question per point in a turn (from 1.0.224; run 24, TRE-14 asked for the items
+            # a second time after the first answer had said which). The point is the question's
+            # typed reason; an answer of that reason already given in this turn is the finding.
+            refused_reason = answered_reason_refusal(
+                parsed.get('clarification_context'), context.get('clarifications') or (),
+            )
+            if refused_reason is not None:
+                rule, feedback = refused_reason
+                log_event(
+                    '[ORCHESTRATION_PLANNER] Refused a question on a point already answered in this turn.'
+                    if rule == QUESTION_REASON_ALREADY_ANSWERED else
+                    '[ORCHESTRATION_PLANNER] Refused a question without a typed reason.',
+                    level=logging.WARNING, extra={
+                        **correlation, 'stage': 'plan_clarification', 'attempt': attempt,
+                        'validation_rule': rule, 'reason': feedback.get('reason'),
+                        'answered_count': len(feedback.get('answered') or ()),
+                    },
+                )
+                guidance = answered_reason_guidance(rule, feedback)
+                if not _correctable(guidance, 'elicitation_invalid', rule):
+                    return _failure(rule, stage='plan_clarification', attempt=attempt)
+                refusals.append(('elicitation_invalid', rule))
+                messages = [
+                    *messages, {'role': 'assistant', 'content': reply},
+                    {'role': 'user', 'content': guidance},
+                ]
+                continue
             try:
                 fields = (parsed.get('ui_hints') or {}).get('fields') or {}
                 candidates = []
@@ -3060,6 +3149,9 @@ def plan_request(
                 if schedule_spec is not None:
                     # Server-set: the answer route turns this question's answer into a trigger.
                     elicitation['workflow_schedule'] = schedule_spec
+                if typed_choice_spec is not None and typed_choice_spec_is_admitted(elicitation, typed_choice_spec):
+                    # Server-set: the answer route turns the chosen options into typed values.
+                    elicitation[TYPED_CHOICE_SPEC_FIELD] = typed_choice_spec
                 if usage_seen:
                     elicitation['token_usage'] = dict(token_usage)
                 _ended('question')
@@ -3076,6 +3168,12 @@ def plan_request(
                     'The clarification could not be rendered. Return a complete corrected plan '
                     'for the unchanged request and authorized source selection, not another elicitation.'
                 )
+                if exc.rule:
+                    # What the page could not draw or collect, as the rule and its counts
+                    # (from 1.0.224), so the plan is written knowing why the question failed.
+                    guidance += '\nWhy, by rule: ' + json.dumps(
+                        {'validation_rule': exc.rule, **exc.diagnostics}, sort_keys=True, default=str,
+                    )
                 if not _correctable(guidance, exc.code, exc.rule):
                     return _failure('invalid_elicitation', exc, stage='plan_clarification', attempt=attempt)
                 refusals.append((exc.code, exc.rule))
@@ -3363,6 +3461,7 @@ def plan_request(
                     coverage_names=source_file_names if by_name else None,
                     result_documents=result_documents, result_producers=result_producers,
                     workflow_planning=workflow_planning,
+                    accepted_choices=accepted_choices_from(context.get('clarifications')),
                 )
             except PlanValidationError as exc:
                 if by_name and exc.rule == 'selected_documents_missing' and not coverage_told:
