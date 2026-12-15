@@ -32,6 +32,33 @@ class McpStdioRemovedError(McpConfigurationError):
         super().__init__(MCP_STDIO_REMOVED_MESSAGE, MCP_STDIO_REMOVED_CODE)
 
 
+class SettingError(str):
+    """A validation message that also says which settings it is about, by path, never by value."""
+
+    def __new__(cls, message, *settings):
+        error = super().__new__(cls, message)
+        error.settings = settings
+        return error
+
+
+class ActionSettingValidation(ValueError):
+    """A configuration was refused; ``settings`` holds the paths of the settings to correct.
+
+    The message may repeat what the author entered. Only ``settings`` is for a response or a log.
+    """
+
+    def __init__(self, message, settings=()):
+        super().__init__(message)
+        self.settings = tuple(dict.fromkeys(settings))
+
+    @classmethod
+    def from_errors(cls, errors, default_message):
+        """One refusal for a validator's messages; a plain message names no setting."""
+        return cls('; '.join(errors) or default_message, [
+            setting for error in errors for setting in getattr(error, 'settings', ())
+        ])
+
+
 def resolve_action_type(manifest):
     """Resolve supported MCP aliases without collapsing other runtime types."""
     if not isinstance(manifest, dict):

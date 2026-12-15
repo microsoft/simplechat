@@ -13,6 +13,31 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The OpenAPI, Bitbucket, Cosmos DB query, SQL query, SQL schema, Log Analytics and RocksDB plugins now state the type of every error they return. A test reads the plugin code and fails on an untyped one.
     *   (Ref: `functions_orchestration_actions.py`, `functions_action_manifest.py`, `functions_orchestration_adapters.py`, `openapi_plugin.py`, `test_orchestration_action_not_found_result.py`, `ACTION_NOT_FOUND_RESULT_AND_READ_ONLY_OPENAPI_FIX.md`)
 
+### **(v1.0.247)**
+
+#### Bug Fixes
+
+*   **A Question an Action Can Answer Is No Longer Limited to the Conversation**
+    *   Some questions that an available action could answer were answered with "cannot be determined", often as the first message of a chat. The first step reads only the conversation. When it could not interpret the question, what it said about sources still limited the plan to the conversation.
+    *   When that step raises a question instead of resolving the request, the planner now decides with every document, agent and action it has. It can still ask the person the question.
+    *   Changes to an earlier answer, such as "put that in a table", still use only the conversation.
+    *   (Ref: `route_backend_orchestration.py`, `test_orchestration_unresolved_question_sources.py`, `ORCHESTRATION_UNRESOLVED_QUESTION_SOURCES_FIX.md`)
+
+*   **Test Connection Names the Setting to Correct**
+    *   When an action's settings were refused before connecting, **Test Connection** said only that the configuration was invalid. It now names each setting to correct, such as `endpoint` or `warehouse`, and the log record does too. A setting's value is never shown or logged.
+    *   This covers OpenAPI, Azure Maps, Blob Storage, Databricks, Log Analytics, MCP, Microsoft Decision, Snowflake and Tableau actions.
+    *   (Ref: `route_backend_plugins.py`, `plugin_health_checker.py`, `functions_action_manifest.py`, `ACTION_CONNECTION_TEST_NAMED_SETTINGS_FIX.md`)
+
+### **(v1.0.242)**
+
+#### Bug Fixes
+
+*   **An Agent's Form Inside an Orchestrated Run Shows Its Fields Without a Reload**
+    *   When an agent step asked a question, the V2 page could show "Submitting your answers…" with no fields, though nothing had been sent. The form appeared only after a reload.
+    *   This happened when the page follows a run by reading its saved progress. The page still counted itself busy with a run that was waiting for the person. It now stops as soon as it reads that the run is waiting, as it already did for a run it streams.
+    *   The composer, message Retry, and continuing a run with saved credentials are available during the wait too. The form is still held while another reply of the conversation is streaming.
+    *   (Ref: `orchestrationController.ts` `releaseWaitingSurface`, `test_v2_orchestration_polled_person_wait.mjs`, `test_v2_orchestration_agent_form_wait.py`, `POLLED_RUN_PERSON_WAIT_FORM_FIX.md`)
+
 ### **(v1.0.240)**
 
 #### Bug Fixes

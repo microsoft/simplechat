@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "1.0.224"
+version: "1.0.242"
 ---
 
 ## Give the facts that change the answer
@@ -66,6 +66,10 @@ set chat to check replies before showing them. The page doesn't report the turn 
 an error: the turn is waiting for you. If you reload or come back later, the
 question is still there. In your personal conversations you also get a
 notification that a question is waiting, and it goes away once you answer.
+
+An agent that works as one step of an orchestrated request can ask too. The request
+then waits for you: the question appears in the conversation, and
+the rest of the request continues after you answer (from 1.0.242).
 
 Sometimes an agent's reply is sent back to it to correct, for example after a call
 it made with a wrong argument. If the agent then ends without writing anything,
