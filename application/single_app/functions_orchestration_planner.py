@@ -109,7 +109,7 @@ from functions_orchestration_source_names import (
     sources_by_name_enabled,
 )
 from functions_orchestration_source_context import (
-    QUESTION_REASON_ALREADY_ANSWERED, SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT,
+    SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT,
     SOURCE_PLANNING_INSTRUCTIONS, WHICH_ITEM_CORRECTIONS, SourceClarificationError,
     answered_reason_guidance, answered_reason_refusal, check_selection_question,
     is_selection_question, normalize_selection_reference, offer_selected_sources,
@@ -3112,10 +3112,9 @@ def plan_request(
             )
             if refused_reason is not None:
                 rule, feedback = refused_reason
+                # One fixed message; validation_rule says which refusal it is (from 1.0.232).
                 log_event(
-                    '[ORCHESTRATION_PLANNER] Refused a question on a point already answered in this turn.'
-                    if rule == QUESTION_REASON_ALREADY_ANSWERED else
-                    '[ORCHESTRATION_PLANNER] Refused a question without a typed reason.',
+                    '[ORCHESTRATION_PLANNER] Refused a question by its typed reason.',
                     level=logging.WARNING, extra={
                         **correlation, 'stage': 'plan_clarification', 'attempt': attempt,
                         'validation_rule': rule, 'reason': feedback.get('reason'),

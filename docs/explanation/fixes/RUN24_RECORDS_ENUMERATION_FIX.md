@@ -134,6 +134,25 @@ flat record.
   and `test_orchestration_harness_execution.py`. The planner
   goldens are recaptured through pytest; the Cosmos boundary digests are refreshed.
 
+## Also carried: a fixed planner log message
+
+The planner's log of a question refused by its typed reason (added in 1.0.224) chose its
+message with a conditional expression. the log_event policy needs fixed
+strings, and `functional_tests/test_log_event_fixed_messages.py` failed on Development 1.0.231
+with "Over the held count: {'functions_orchestration_planner.py': '2 (held 1)'}". The call
+now logs one fixed message, "Refused a question by its typed reason.", and the rule stays in
+`extra` as `validation_rule`. The held count in `log_event_built_messages_held.json` is
+unchanged, and the older held call is untouched. The Development test selection does not
+pick this test for a planner change, so it was run locally:
+
+| | `test_log_event_fixed_messages.py` |
+| --- | --- |
+| Before (Development 1.0.231, and this branch before the fix) | 1 failed, 3 passed |
+| After | 4 passed |
+
+`test_orchestration_question_reason_once.py` matched the old message; it now matches the
+fixed one and still checks the rule and reason in `extra` (6 passed).
+
 ## Validation: proof on saved data
 
 Fixture `functional_tests/fixtures/orchestration_run24_register_plans.json` holds the four

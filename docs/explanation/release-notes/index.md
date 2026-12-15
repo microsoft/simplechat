@@ -572,6 +572,10 @@ This page includes the latest release notes inline. Older release sections are s
     *   Plans saved before this version run as they did.
     *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_composition.py`, `functions_orchestration_services.py`, `functions_orchestration_deliverables.py`, `test_orchestration_run24_records_enumeration.py`, `test_orchestration_run24_register_replays.py`, `RUN24_RECORDS_ENUMERATION_FIX.md`)
 
+*   **The Planner Logs a Refused Question With a Fixed Message**
+    *   A question refused by its typed reason is logged as "Refused a question by its typed reason.", with the rule in the log's fields, so the log_event fixed-message check passes again.
+    *   (Ref: `functions_orchestration_planner.py`, `test_log_event_fixed_messages.py`, `test_orchestration_question_reason_once.py`)
+
 ### **(v1.0.231)**
 
 #### Bug Fixes
