@@ -2,15 +2,17 @@
 """
 Regression coverage for CodeQL py/cyclic-import, py/unsafe-cyclic-import, and
 py/side-effect-in-assert.
-Version: 0.261.487
+Version: 1.0.228
 Implemented in: 0.261.027
 Document action import boundary added in: 0.261.487
+1.0.228: the boundary moved to the two leaf modules functions_settings now imports.
 
 Import real cache/logging modules in fresh interpreters with configuration imports
 and network access blocked. Exercise initialization from supplied settings in both
 normal and optimized Python; module stubs cannot mask the dependency boundary.
-functions_settings imports functions_document_actions while it loads, so that module
-must load without configuration or settings imports.
+functions_settings imports functions_document_action_defaults and
+legacy_action_validation while it loads, so those modules must load without
+configuration or settings imports.
 """
 
 import ast
@@ -191,17 +193,19 @@ real_import = builtins.__import__
 def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
     # Relative imports such as Flask's own ".config" are not the application's modules.
     if level == 0 and name.removeprefix("application.").removeprefix("single_app.") in settings_modules:
-        raise AssertionError("functions_document_actions imported " + name + " while loading")
+        raise AssertionError("a module functions_settings loads imported " + name + " while loading")
     return real_import(name, globals, locals, fromlist, level)
 
 def no_network(*args, **kwargs):
     raise AssertionError("Network access during import")
 
 with patch.object(builtins, "__import__", guarded_import), patch.object(socket.socket, "connect", no_network):
-    actions = importlib.import_module("functions_document_actions")
-capabilities = actions.get_default_document_action_capabilities()
+    defaults = importlib.import_module("functions_document_action_defaults")
+    legacy = importlib.import_module("legacy_action_validation")
+capabilities = defaults.get_default_document_action_capabilities()
 if not capabilities:
     raise AssertionError("Default document action capabilities are empty")
+legacy.validate_legacy_plugin_settings_update({}, {"plugins": []})
 print("PASS: document actions load without settings")
 '''
 
@@ -224,7 +228,7 @@ def test_real_imports_and_bootstrap_do_not_reenter_config(first_module, optimize
 
 
 def test_document_actions_load_without_reentering_settings():
-    """Loading this module first must not re-enter functions_settings, which imports names it has not defined yet."""
+    """Loading these modules first must not re-enter functions_settings, which imports names it has not defined yet."""
     result = subprocess.run(
         [sys.executable, "-B", "-c", DOCUMENT_ACTIONS_PROBE, str(APP)],
         capture_output=True,

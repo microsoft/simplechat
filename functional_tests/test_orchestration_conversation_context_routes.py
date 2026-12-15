@@ -1,7 +1,7 @@
 # test_orchestration_conversation_context_routes.py
 """
 Functional tests for conversation context across current orchestration HTTP/SSE routes.
-Version: 1.0.193
+Version: 1.0.224
 Implemented in: 0.261.096
 Prompt attachment integration: 0.261.097
 Direct action integration: 0.261.098
@@ -971,6 +971,8 @@ def test_declined_clarification_and_successive_questions_do_not_create_phantom_r
     harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": LATEST,
         "message_ids": [], "requires_retrieval": True, "clarification": "Which day?",
+        # A second question in the turn is another point: its own typed reason (from 1.0.224).
+        "clarification_context": {"reason": "business_rule", "document_ids": []},
     })]
     second_events = _plan(runtime, revision=1, elicitation=first, elicitation_response={
         "action": "accept", "content": {"clarification": "Seattle"},
@@ -1016,6 +1018,8 @@ def test_clarification_uses_saved_schema_and_rejects_mismatches(real_http_harnes
     harness.replies = [*resolver_question({
         "relationship": "clarification", "resolved_message": LATEST,
         "message_ids": [], "requires_retrieval": True, "clarification": "Which day?",
+        # A second question in the turn is another point: its own typed reason (from 1.0.224).
+        "clarification_context": {"reason": "business_rule", "document_ids": []},
     })]
 
     events = _plan(runtime, revision=1, elicitation=forged, elicitation_response={

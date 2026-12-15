@@ -104,8 +104,9 @@ from functions_orchestration_source_names import (
     sources_by_name_enabled,
 )
 from functions_orchestration_source_context import (
-    SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT, SOURCE_PLANNING_INSTRUCTIONS,
-    WHICH_ITEM_CORRECTIONS, SourceClarificationError, check_selection_question,
+    QUESTION_REASON_ALREADY_ANSWERED, SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT,
+    SOURCE_PLANNING_INSTRUCTIONS, WHICH_ITEM_CORRECTIONS, SourceClarificationError,
+    answered_reason_guidance, answered_reason_refusal, check_selection_question,
     is_selection_question, normalize_selection_reference, offer_selected_sources,
     offer_selection_choices, resolver_source_context, validate_source_clarification,
 )
@@ -729,8 +730,9 @@ existing_result alias. retained_results lists those aliases: each is a result an
 turn of this conversation produced and the server kept, with the capability that produced
 it, the question its step answered, the document_ids it was made from, its columns and its
 item_count. A column with rows_with_a_value states how many of those items hold a value in
-it; 0 means no item does. A step that reads one reads exactly the data the earlier answer was written
-from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on
+it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read
+it; its items are in the order that answer read them. A step that reads one reads exactly the
+data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on
 edges express ordering, not permission to consume undeclared sibling data. Missing producers,
 disabled producers, unsupported kinds, unknown output names, and cycles are errors.
 Do not put raw result references, producer identity, storage handles, callbacks, or file
@@ -1082,11 +1084,16 @@ only suggest stay image proposal cards: a suggested image deliverable delivered 
     (None, """Clarifications. If you genuinely cannot plan without more information from the user, return
 this instead:
 {"kind":"elicitation","message":"<why you need more, one sentence>",
+"clarification_context":{"reason":"<source_content|source_selection|worksheet_selection|
+user_intent|business_rule|conversation_target|workflow_schedule>","document_ids":[]},
 "requested_schema":{"type":"object","properties":{"<field_name>":{"type":"string"|"number"|
 "integer"|"boolean"|"array","title":"<the question, phrased for a person>","enum":[...],
 "items":{"type":"string","enum":[...]}}},"required":["<field_name>"]},
 "ui_hints":{"pages":[["<field_name>"]],"fields":{"<file_field_only>":{"input":"files",
 "candidate_ids":["<actual candidate id>"]}}}}
+Every elicitation gives clarification_context.reason. One reason is asked once a turn: a
+clarification whose clarification_reason equals the new question's reason is that point's
+answer, so put every field of one reason in one question set.
 The schema must be a FLAT object of simple fields. No nested objects. For genuine fixed
 choices, use a scalar enum for single choice or array items.enum for multiple choices. For
 ordinary explanations, use a string without enum. For an open-ended preference with useful
@@ -3037,6 +3044,33 @@ def plan_request(
                     refusals.append((exc.reason, None))
                     messages = [*messages, {'role': 'user', 'content': guidance}]
                     continue
+            # One question per point in a turn (from 1.0.224; run 24, TRE-14 asked for the items
+            # a second time after the first answer had said which). The point is the question's
+            # typed reason; an answer of that reason already given in this turn is the finding.
+            refused_reason = answered_reason_refusal(
+                parsed.get('clarification_context'), context.get('clarifications') or (),
+            )
+            if refused_reason is not None:
+                rule, feedback = refused_reason
+                log_event(
+                    '[ORCHESTRATION_PLANNER] Refused a question on a point already answered in this turn.'
+                    if rule == QUESTION_REASON_ALREADY_ANSWERED else
+                    '[ORCHESTRATION_PLANNER] Refused a question without a typed reason.',
+                    level=logging.WARNING, extra={
+                        **correlation, 'stage': 'plan_clarification', 'attempt': attempt,
+                        'validation_rule': rule, 'reason': feedback.get('reason'),
+                        'answered_count': len(feedback.get('answered') or ()),
+                    },
+                )
+                guidance = answered_reason_guidance(rule, feedback)
+                if not _correctable(guidance, 'elicitation_invalid', rule):
+                    return _failure(rule, stage='plan_clarification', attempt=attempt)
+                refusals.append(('elicitation_invalid', rule))
+                messages = [
+                    *messages, {'role': 'assistant', 'content': reply},
+                    {'role': 'user', 'content': guidance},
+                ]
+                continue
             try:
                 fields = (parsed.get('ui_hints') or {}).get('fields') or {}
                 candidates = []
@@ -3071,6 +3105,12 @@ def plan_request(
                     'The clarification could not be rendered. Return a complete corrected plan '
                     'for the unchanged request and authorized source selection, not another elicitation.'
                 )
+                if exc.rule:
+                    # What the page could not draw or collect, as the rule and its counts
+                    # (from 1.0.224), so the plan is written knowing why the question failed.
+                    guidance += '\nWhy, by rule: ' + json.dumps(
+                        {'validation_rule': exc.rule, **exc.diagnostics}, sort_keys=True, default=str,
+                    )
                 if not _correctable(guidance, exc.code, exc.rule):
                     return _failure('invalid_elicitation', exc, stage='plan_clarification', attempt=attempt)
                 refusals.append((exc.code, exc.rule))

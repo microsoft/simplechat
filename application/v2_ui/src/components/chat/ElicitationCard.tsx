@@ -15,6 +15,7 @@ import { answerElicitation, reconcileElicitationAnswer } from '../../lib/orchest
 import {
     buildElicitationAnswer,
     ELICITATION_PENDING_UPLOAD_MESSAGE,
+    elicitationCountHint,
     elicitationFieldKind,
     elicitationFieldLabel,
     elicitationFieldReferences,
@@ -431,6 +432,8 @@ function QuestionField({
             .filter((option) => ['string', 'number', 'boolean'].includes(typeof option))
             .map((option) => ({ value: option, label: String(option), detail: '' }));
     const multiple = kind === 'checkboxes' || kind === 'suggestedMultiple' || (files && field.type === 'array');
+    // How many answers a list takes, from its bounds (from 1.0.224).
+    const countHint = elicitationCountHint(field, required);
     const primaryEditor = kind === 'text' || (kind === 'arrayText' && field.items?.type === 'string');
     const nativeArray = kind === 'arrayText' && !primaryEditor;
     const inputClass = 'mt-1 w-full rounded-xl border border-edge bg-surface-2 px-3 py-2 text-sm text-text-1 focus:outline-none focus:ring-2 focus:ring-accent-ring';
@@ -443,7 +446,8 @@ function QuestionField({
                 {label}{required ? <span className="text-danger" aria-hidden="true"> *</span> : null}
             </legend>
             {field.description ? <p id={`${id}-description`} className="text-xs text-text-3">{field.description}</p> : null}
-            {multiple && !files ? <p className="text-xs text-text-3">Choose any that apply.</p> : null}
+            {countHint ? <p className="text-xs text-text-3">{countHint}</p>
+                : multiple && !files ? <p className="text-xs text-text-3">Choose any that apply.</p> : null}
             {options.length > 0 ? (
                 <div className="max-h-96 space-y-2 overflow-y-auto p-0.5">
                     {options.map((option, index) => (
@@ -485,11 +489,12 @@ function QuestionField({
                     ) : null}
                     {suggestions && custom ? (
                         <label className="block text-sm text-text-2">
-                            Your answer for {label}
-                            <textarea rows={2} maxLength={4000} className={inputClass}
+                            {multiple ? `Your answers for ${label}` : `Your answer for ${label}`}
+                            <textarea rows={multiple ? 3 : 2} maxLength={multiple ? undefined : 4000} className={inputClass}
                                 value={draft.customValues?.[name] ?? ''} disabled={draft.submitting}
                                 onChange={(event) => onCustomText(event.target.value)}
-                                aria-describedby={describedBy} placeholder="Write the answer that fits your task" />
+                                aria-describedby={describedBy}
+                                placeholder={multiple ? 'One answer per line' : 'Write the answer that fits your task'} />
                         </label>
                     ) : null}
                 </div>

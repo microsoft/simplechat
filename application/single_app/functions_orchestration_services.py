@@ -193,7 +193,65 @@ def _result_source_documents(run, step_id, earlier):
     return list(dict.fromkeys(found))
 
 
-def _result_detail(run, reference, documents):
+RESULT_DETAIL_SHOWN_ANSWERS_MAX = 4
+
+
+def shown_answer_inputs(runs):
+    """The answer messages each result was read by, by the result's digest (from 1.0.224).
+
+    A result is read by a shown answer when it is a direct input of the step that wrote a
+    completed turn's answer. The answer read its items in stored order, the order any later step
+    reads them in, so "the first five" of that answer are the first five items of this result
+    (run 24, TRE-14). Message ids, newest last, at most ``RESULT_DETAIL_SHOWN_ANSWERS_MAX``. The
+    rows themselves are not read here: a read that stops early cannot check the result's digest,
+    and every offered result would be authorized a second time.
+    """
+    found = {}
+    for run in sorted(
+        (item for item in runs or () if type(item) is dict), key=lambda item: str(item.get("created_at") or ""),
+    ):
+        message_id = run.get("assistant_message_id")
+        if run.get("status") != "completed" or not run.get("final_response") or type(message_id) is not str:
+            continue
+        try:
+            final = ResultRef.from_dict(run["final_response"])
+        except Exception:
+            # A saved final response that cannot be read names no answer step.
+            continue
+        steps = {
+            step.get("step_id"): step for step in (run.get("plan") or {}).get("steps") or ()
+            if type(step) is dict
+        }
+        answer_step = steps.get(final.producer.step_id) or {}
+        tasks = run.get("task_results") if type(run.get("task_results")) is dict else {}
+        saved = run.get("result_aliases") if type(run.get("result_aliases")) is dict else {}
+        inputs = answer_step.get("inputs") if type(answer_step.get("inputs")) is dict else {}
+        for named in inputs.values():
+            binding = named.get("binding") if type(named) is dict else None
+            if type(binding) is not dict:
+                continue
+            digests = []
+            if type(binding.get("step_id")) is str and binding["step_id"] in tasks:
+                try:
+                    task = TaskResult.from_dict(tasks[binding["step_id"]])
+                except Exception:
+                    # Refused, with its code, where the run's results are admitted.
+                    continue
+                digests.extend(
+                    canonical_digest(reference.to_dict()) for reference in task.outputs
+                    if reference.output_name == binding.get("output_name")
+                )
+            elif type(saved.get(binding.get("existing_result"))) is dict:
+                digests.append(canonical_digest(saved[binding["existing_result"]]))
+            for digest in digests:
+                readers = found.setdefault(digest, [])
+                if message_id not in readers:
+                    readers.append(message_id)
+                del readers[:-RESULT_DETAIL_SHOWN_ANSWERS_MAX]
+    return found
+
+
+def _result_detail(run, reference, documents, shown_in=None):
     """What an offered result is, for the planner that may read it (from 0.261.524).
 
     An alias, a kind and a completeness did not say what a result held, so a later turn
@@ -221,6 +279,11 @@ def _result_detail(run, reference, documents):
         shown = False
     if shown:
         detail["shown_to_the_user_as_an_answer"] = True
+    # The answers that read it, in its stored order (from 1.0.224): what "the first five" of such
+    # an answer points at.
+    readers = shown_in.get(canonical_digest(reference.to_dict())) if shown_in else None
+    if readers:
+        detail["read_by_shown_answers"] = list(readers)
     # Which native part of a document a reader read: a plan rule asks it of an input.
     if type(arguments.get("native_section")) is str and arguments["native_section"]:
         detail["native_section"] = arguments["native_section"][:40]
@@ -260,6 +323,8 @@ def _bounded_result_details(details):
                 "produced_by": detail["produced_by"], "output_name": detail["output_name"],
                 "item_count": detail["item_count"], "details_not_listed": True,
                 **({"shown_to_the_user_as_an_answer": True} if detail.get("shown_to_the_user_as_an_answer") else {}),
+                **({"read_by_shown_answers": detail["read_by_shown_answers"]}
+                   if "read_by_shown_answers" in detail else {}),
                 **({"native_section": detail["native_section"]} if "native_section" in detail else {}),
                 **({"native_operation": detail["native_operation"]} if "native_operation" in detail else {}),
             }
@@ -309,6 +374,7 @@ def describe_result_aliases(aliases, runs):
     """
     by_id = {run.get("id"): run for run in runs or () if type(run) is dict}
     digests = result_documents_by_digest(list(by_id.values()))
+    shown_in = shown_answer_inputs(list(by_id.values()))
     details, documents = {}, {}
     for alias, reference in (aliases or {}).items():
         try:
@@ -316,7 +382,7 @@ def describe_result_aliases(aliases, runs):
             if run is None:
                 continue
             made_from = _result_source_documents(run, reference.producer.step_id, digests)
-            details[alias] = _result_detail(run, reference, made_from)
+            details[alias] = _result_detail(run, reference, made_from, shown_in)
             documents[alias] = made_from
         except Exception:
             # One result that cannot be described is left as it was before: an alias alone.
@@ -339,6 +405,7 @@ def discover_result_aliases(runs, results, *, documents_by_result=None):
         **result_documents_by_digest(runs),
         **(documents_by_result if type(documents_by_result) is dict else {}),
     }
+    shown_in = shown_answer_inputs(runs)
 
     def found():
         return {
@@ -397,7 +464,7 @@ def discover_result_aliases(runs, results, *, documents_by_result=None):
                     continue
                 alias = f"saved_{canonical_digest(reference.to_dict())[:48]}"
                 aliases[alias] = reference
-                details[alias] = _result_detail(run, reference, made_from)
+                details[alias] = _result_detail(run, reference, made_from, shown_in)
                 documents[alias] = made_from
                 if len(aliases) == MAX_RESULT_ALIASES:
                     return found()

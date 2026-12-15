@@ -2,7 +2,7 @@
 # test_orchestration_merge_layout_question.py
 """
 Functional test for the question chat asks before merging spreadsheets into one Excel file.
-Version: 0.261.246
+Version: 1.0.224
 Implemented in: 0.261.246
 Refs: microsoft/simplechat#1619
 
@@ -66,6 +66,7 @@ def _layout_question():
     return {
         "kind": "elicitation",
         "message": "Merged spreadsheets can share one sheet or keep a sheet each.",
+        "clarification_context": {"reason": "user_intent", "document_ids": []},
         "requested_schema": {
             "type": "object",
             "properties": {"layout": {
