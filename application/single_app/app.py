@@ -27,7 +27,9 @@ import re
 from functions_appinsights import log_event
 from config import *
 # Registers the settings and Key Vault platform hooks before any request runs.
-import platform_hook_registration  # noqa: F401
+from platform_hook_registration import require_registered_platform_hooks
+
+require_registered_platform_hooks()
 import markdown2
 from flask import (
     Flask,

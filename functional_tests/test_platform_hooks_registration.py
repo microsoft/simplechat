@@ -14,6 +14,7 @@ handlers around some hook calls instead of being logged and swallowed.
 import ast
 import importlib
 from pathlib import Path
+import subprocess
 import sys
 
 import pytest
@@ -112,10 +113,10 @@ def test_registration_module_registers_every_hook_from_its_owner():
     """Each hook is a module-level function that imports its owner when called."""
     hooks = _fresh_hooks()
     tree = _tree("platform_hook_registration.py")
-    module_imports = {
-        node.module for node in tree.body if isinstance(node, (ast.ImportFrom, ast.Import))
-        for node in [node] if isinstance(node, ast.ImportFrom)
-    }
+    module_imports = {node.module for node in tree.body if isinstance(node, ast.ImportFrom)}
+    module_imports.update(
+        alias.name for node in tree.body if isinstance(node, ast.Import) for alias in node.names
+    )
     assert module_imports == {"platform_hooks"}, f"registration imports {module_imports} at module level"
     functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
     calls = [
@@ -159,7 +160,6 @@ def test_registering_imports_no_owner_module():
         "assert not platform_hooks.unregistered_platform_hooks(); "
         "print(sorted(set(sys.modules) - before))"
     )
-    import subprocess
     result = subprocess.run([sys.executable, "-c", script, str(APP)], capture_output=True, text=True, check=True)
     loaded = set(ast.literal_eval(result.stdout.strip().splitlines()[-1]))
     assert loaded == {"platform_hooks", "platform_hook_registration"}, loaded
@@ -167,12 +167,30 @@ def test_registering_imports_no_owner_module():
 
 
 @pytest.mark.parametrize("entry", PROCESS_ENTRIES)
-def test_each_process_entry_imports_the_registration_at_module_level(entry):
-    tree = _tree(entry)
-    assert any(
-        isinstance(node, ast.Import) and any(alias.name == "platform_hook_registration" for alias in node.names)
-        for node in tree.body
-    ), f"{entry} must import platform_hook_registration at module level"
+def test_each_process_entry_registers_and_checks_the_hooks_at_module_level(entry):
+    """Importing the module registers the hooks; the call stops startup if one is missing."""
+    body = _tree(entry).body
+    check = "require_registered_platform_hooks"
+    imported = [
+        index for index, node in enumerate(body)
+        if isinstance(node, ast.ImportFrom) and node.module == "platform_hook_registration"
+        and any(alias.name == check for alias in node.names)
+    ]
+    called = [
+        index for index, node in enumerate(body)
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
+        and getattr(node.value.func, "id", None) == check
+    ]
+    assert len(imported) == 1 and len(called) == 1, f"{entry} must import and call {check} at module level"
+    assert imported[0] < called[0]
+
+
+def test_the_startup_check_raises_when_a_hook_is_missing(monkeypatch):
+    registration = importlib.import_module("platform_hook_registration")
+    registration.require_registered_platform_hooks()
+    monkeypatch.setattr(registration, "unregistered_platform_hooks", lambda: ("get_current_user_id",))
+    with pytest.raises(RuntimeError, match="get_current_user_id"):
+        registration.require_registered_platform_hooks()
 
 
 if __name__ == "__main__":

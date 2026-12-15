@@ -10,6 +10,21 @@ from functions_service_health_defaults import (
     get_default_service_health,
 )
 
+# The names other modules import from here, including those defined in functions_service_health_defaults.
+__all__ = [
+    "SEMANTIC_SEARCH_HEALTH_KEY",
+    "SEMANTIC_SEARCH_OK_STATUS",
+    "SEMANTIC_SEARCH_QUOTA_ADMIN_RESOLUTION",
+    "SEMANTIC_SEARCH_QUOTA_STATUS",
+    "SEMANTIC_SEARCH_QUOTA_USER_MESSAGE",
+    "SEMANTIC_SEARCH_QUOTA_WARNING_TYPE",
+    "SemanticSearchQuotaExceededError",
+    "clear_semantic_search_quota_warning",
+    "get_default_service_health",
+    "is_semantic_search_quota_error",
+    "record_semantic_search_quota_exceeded",
+]
+
 
 SEMANTIC_SEARCH_QUOTA_STATUS = "quota_exceeded"
 SEMANTIC_SEARCH_QUOTA_WARNING_TYPE = "semantic_search_quota_exceeded"

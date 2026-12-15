@@ -2,7 +2,7 @@
 """Composition root for platform hooks: importing this module registers every hook once.
 
 ``app.py`` and ``simplechat_scheduler.py`` import it at the top, before any request or job
-runs. Tests that exercise settings or Key Vault paths without the application import it too.
+runs, and call ``require_registered_platform_hooks`` so a missing hook stops startup. Tests that exercise settings or Key Vault paths without the application import it too.
 
 Each hook imports its owner when called, exactly as the local imports it replaces did, so
 registering adds no module to the import order and a test that stubs or patches an owner
@@ -75,5 +75,9 @@ register_platform_hooks(
     validate_screening_configuration=validate_screening_configuration,
 )
 
-if unregistered_platform_hooks():
-    raise RuntimeError(f"Platform hooks left unregistered: {unregistered_platform_hooks()}")
+
+def require_registered_platform_hooks():
+    """Raise unless every platform hook is registered; each process entry calls this at startup."""
+    missing = unregistered_platform_hooks()
+    if missing:
+        raise RuntimeError(f"Platform hooks left unregistered: {missing}")

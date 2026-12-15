@@ -80,11 +80,11 @@ as the local import it replaces did. So registering adds no module to the import
 order, and a test that stubs or patches an owner module still reaches its stub.
 The imports are written out, so the layering guard sees them. `app.py` and
 `simplechat_scheduler.py` import the module at the top level, so both process
-entries register every hook before any request or job runs. The module also
-checks, at import, that no hook was left out.
+entries register every hook before any request or job runs. Each entry then calls
+`require_registered_platform_hooks()`, which stops startup if a hook was left out.
 
 The test process is a process entry too. `functional_tests/conftest.py` imports
-`platform_hook_registration` once, and subprocess probes that load the
+`platform_hook_registration` once and makes the same check, and subprocess probes that load the
 application import it themselves.
 
 `functions_settings` and `functions_keyvault` now call `platform_hook(...)` where
@@ -132,7 +132,10 @@ are no longer in a cycle with the services they call.
 - `functions_settings.py`: four import lines point at the leaf modules, and seven
   local imports become hook calls.
 - `functions_keyvault.py`: two local imports become hook calls.
-- `app.py`, `simplechat_scheduler.py`: import `platform_hook_registration`.
+- `app.py`, `simplechat_scheduler.py`: import `platform_hook_registration` and call
+  `require_registered_platform_hooks()`.
+- `functions_web_iq.py`, `functions_service_health.py`, `functions_workflow_limits.py`:
+  an `__all__` lists the public names, including those now defined in the leaf modules.
 - `functional_tests/import_layers.json`: six new modules, eleven modules raised,
   ten links removed.
 - `functional_tests/cosmos_response_boundaries.json`: `get_user_settings` and
@@ -144,11 +147,13 @@ are no longer in a cycle with the services they call.
   callables; every hook is called and every call names a hook; no hook call sits
   under a handler that catches `BaseException`; the registration module registers
   each hook from its owner, and registering imports no owner module; both process
-  entries import it at module level.
+  entries import it and make the startup check at module level; the check raises when
+  a hook is missing.
 - `functional_tests/test_app_settings_import_boundaries.py`: the probe that proves
   `functions_settings`' imports load without configuration now loads the four leaf
   modules and `platform_hooks`, and calls them.
-- `functional_tests/conftest.py`: imports `platform_hook_registration`.
+- `functional_tests/conftest.py`: imports `platform_hook_registration` and makes the
+  same check.
 - Test harnesses that copy settings or Key Vault functions out of source put
   `platform_hook` in the copied function's namespace:
   `test_app_settings_store_consistency.py`, `test_workflow_loop_limits.py`,
@@ -170,7 +175,7 @@ are no longer in a cycle with the services they call.
 ## Validation
 
 - `test_import_layering.py`: 6 passed; 144 allow-listed links.
-- `test_platform_hooks_registration.py`: 8 passed.
+- `test_platform_hooks_registration.py`: 9 passed.
 - `test_app_settings_import_boundaries.py`: 10 passed.
 - `test_module_all_exports.py`: 3 passed.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
