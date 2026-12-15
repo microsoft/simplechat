@@ -120,6 +120,9 @@ shape.
   fails if it is called. `test_workflow_document_selection.py` passes `iter_documents`.
 - `test_workflow_cancellation.py` and `test_workflow_delete_recovery_routes.py` read
   `WorkflowRuntimeConflict` from the runtime contract's source.
+- `functional_tests/test_support/log_event_built_messages_held.json`: the entry for the
+  one built message in `log_repeat_event` follows it to `functions_workflow_runtime_contract.py`.
+  The total is unchanged.
 - `functional_tests/known_failures.txt`: one entry removed.
   `test_the_builder_imports_nothing_from_flask_azure_or_settings` passes again, because
   the hand-off builder reaches the definition contract through the loop schema and no

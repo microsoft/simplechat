@@ -52,7 +52,7 @@
     "functions_workflow_alerts.py": 2,
     "functions_workflow_chat_delivery.py": 1,
     "functions_workflow_drafts.py": 2,
-    "functions_workflow_repeat_state.py": 1,
+    "functions_workflow_runtime_contract.py": 1,
     "functions_workflow_runner.py": 13,
     "functions_workspace_sections.py": 3,
     "plugin_validation_endpoint.py": 3,
