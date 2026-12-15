@@ -116,7 +116,7 @@ errors are raised. Stored records, responses and log events keep their shape.
 - `functional_tests/test_platform_helper_layering.py` (new): each moved definition has
   one copy, the old modules hand out the same objects, none of the seven modules or the
   new ones has an allowed link, and the base modules load only base modules.
-- 35 existing tests load, patch or read the moved definitions from their new files.
+- 36 existing tests load, patch or read the moved definitions from their new files.
   Their assertions are unchanged: `test_analysis_answer_and_export_data.py`,
   `test_analysis_artifact_publication.py`, `test_analyze_backend_saved_integration.py`,
   `test_chat_content_review.py`, `test_code_scanning_regex_hardening.py`,
@@ -138,7 +138,8 @@ errors are raised. Stored records, responses and log events keep their shape.
   `test_public_document_management.py`, `test_public_document_publication.py`,
   `test_public_document_read_apis.py`,
   `test_saved_results_container_access_chat_orchestration.py`,
-  `test_security_authorization_hardening.py`, `test_v2_conversation_export.py`,
+  `test_security_authorization_hardening.py`,
+  `test_shared_conversation_file_approval_fix.py`, `test_v2_conversation_export.py`,
   `test_workflow_loop_inputs.py`, `test_workflow_saved_output_artifacts.py`.
   `ui_tests/fixtures/chat_stop_runtime.py` also sets its stores on
   `functions_collaboration_participation`.

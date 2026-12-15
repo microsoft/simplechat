@@ -2,7 +2,7 @@
 # test_shared_conversation_file_approval_fix.py
 """
 Functional test for shared conversation file generation and owner approvals.
-Version: 0.261.551
+Version: 1.0.236
 Implemented in: 0.260.006
 
 This test ensures that a non-owner participant of a shared (collaborative) conversation can
@@ -123,7 +123,7 @@ def build_participant_context(group_id=''):
 def test_participation_context_allows_shared_conversation_participants():
     """Gate 1: participants resolve access through the linked shared conversation."""
     print('Testing shared conversation participation authorization...')
-    source = read_app_source('functions_collaboration.py')
+    source = read_app_source('functions_collaboration_participation.py')
     function_source = extract_function_source(source, 'build_conversation_participation_context')
 
     assert 'assert_user_can_participate_in_collaboration_conversation' in function_source, (
