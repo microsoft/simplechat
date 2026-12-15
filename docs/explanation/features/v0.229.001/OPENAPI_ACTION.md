@@ -254,6 +254,19 @@ The plugin includes comprehensive error handling:
 - **SecurityValidationError**: If uploaded file contains malicious content
 - **FileSizeError**: If uploaded file exceeds 5MB limit
 
+### API Answers
+
+From **1.0.245**, every 2xx status is a success:
+
+- JSON is returned as the API sent it. Large answers are shortened.
+- 202 is returned with `status: "accepted"` and a message that the work is not finished.
+- An empty answer, such as 204, is returned with `status: "completed"`.
+- A POST, PUT, PATCH or DELETE answered in text returns that text.
+
+Any other status is returned as an error with its `status_code`. When a POST, PUT, PATCH or DELETE was
+sent but its answer was lost, the error has `error_type: "outcome_unknown"`. Check the service before
+sending it again.
+
 ## API Endpoints
 
 The system provides secure REST endpoints for OpenAPI file management:
@@ -273,22 +286,6 @@ Response: {
     "spec_content": {...}
 }
 ```
-
-## Current Limitations
-
-- The `call_operation` method currently returns a stub response
-- Actual HTTP request implementation needs to be added
-- Response parsing and error handling for HTTP calls needs implementation
-
-## Future Enhancements
-
-To make this plugin fully functional, the following would need to be implemented:
-
-1. **HTTP Request Logic**: Actual HTTP calls using the auth configuration
-2. **URL Construction**: Building full URLs with path and query parameters
-3. **Response Handling**: Parsing and returning actual API responses
-4. **Error Handling**: HTTP error codes and API-specific error handling
-5. **Parameter Validation**: Validate required parameters before making calls
 
 ## Migration from Original
 

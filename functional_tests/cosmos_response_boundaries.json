@@ -21527,7 +21527,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "803eec7b45624124ae9afbab45fc9fa45090611660750cb849489b586df9ea09"
+        "module_sha256": "e3a900dfd38e6f54278cd4adc01a2ac5b27a799c17da24acb02790f5f911e3ba"
       },
       "classification": "normalized-strict",
       "contract": "The effect journal normalizes the SDK point mapping before deepcopy/canonical JSON. Conditional ETags and sticky unknown-effect outcomes are preserved; updated preparation prose is not delivery authority.",
