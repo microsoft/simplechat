@@ -64,6 +64,10 @@ stop for review rather than being blindly replayed. Remote agents without local 
 interception use a conservative invocation receipt. This is not provider-independent
 exactly-once delivery.
 
+From **1.0.240**, an OpenAPI action reports a create, update or delete whose answer was lost,
+such as a timeout after the request was sent. An `operate` step then stops for review, and the
+call is not repeated. A `gather` step keeps no receipts.
+
 ## Dependencies
 
 - The V2 chat interface and Chat Orchestration must be enabled.
