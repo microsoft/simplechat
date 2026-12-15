@@ -12,10 +12,12 @@ contracts from #1056, #1057, #1058, #1059, and #1060 under parent #1055.
 
 import sys
 import ast
+import importlib
 import importlib.util
 import time
 import types
 from pathlib import Path
+from unittest.mock import patch
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -430,8 +432,15 @@ def test_tabular_invocation_slicing_is_extracted_without_route_runtime_import():
     assert get_new_plugin_invocations(invocations, len(invocations) + 1) == []
     assert ("route_backend_chats" in sys.modules) is route_was_loaded
 
-    # One definition, which chat and workflow both import (1.0.251).
-    assert get_new_plugin_invocations.__module__ == "functions_tabular_invocations"
+    # One definition, which chat imports and workflows load through functions_tabular_analysis
+    # on the first call, so importing that module loads no configuration (1.0.251).
+    calls = []
+    with patch.object(
+        importlib.import_module("functions_tabular_invocations"), "get_new_plugin_invocations",
+        lambda *args: calls.append(args) or "from the one definition",
+    ):
+        assert get_new_plugin_invocations(invocations, 2) == "from the one definition"
+    assert calls == [(invocations, 2)]
     assert CHAT_SOURCES.read_text(encoding="utf-8").count("def get_new_plugin_invocations(") == 1
 
 
