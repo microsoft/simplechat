@@ -32,7 +32,7 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
         self.region_id = self.workflow["flow"]["id"]
         self.iteration_path = []
         self.iteration_inputs = []
-        self.lineage_proof_cache = {"entries": OrderedDict(), "bytes": 0}
+        self.lineage_proof_cache = {"closures": OrderedDict(), "sources": {}}
 
     def set_node(self, node, region_id, *, iteration_path=None, iteration_inputs=None):
         self.node = node
