@@ -205,7 +205,7 @@ def test_source_free_multiple_named_outputs_and_structured_types(runtime):
             'type': 'object', 'properties': {'enabled': {'type': 'boolean'}, 'nested': {'type': 'array'}},
             'required': ['enabled', 'nested'], 'additionalProperties': False,
         }},
-        {'name': 'rows', 'kind': 'records-v1', 'columns': columns},
+        {'name': 'rows', 'kind': 'records-v1', 'columns': columns, 'enumerates': {'rows': 'authored'}},
         {'name': 'report', 'kind': 'markdown-v1'},
     ]
     values = {
@@ -948,7 +948,7 @@ def test_full_record_collection_not_preview_reaches_one_call_consumer(runtime):
     columns = [{'name': 'id', 'value_type': 'string', 'nullable': False}]
     rows = [{'id': f'authoritative-record-{index:04d}'} for index in range(800)]
     case = runtime.make([
-        compose('source', outputs=[{'name': 'rows', 'kind': 'records-v1', 'columns': columns}]),
+        compose('source', outputs=[{'name': 'rows', 'kind': 'records-v1', 'columns': columns, 'enumerates': {'rows': 'authored'}}]),
         compose('answer', inputs={'rows': source_input('source', 'rows')}),
     ], ['All retained rows considered.'], final_response=binding('answer'))
     case.model.model_metadata = replace(case.model.model_metadata, context_window=250000, input_limit=200000)

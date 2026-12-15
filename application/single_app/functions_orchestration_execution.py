@@ -135,7 +135,8 @@ from functions_orchestration_context import (
 )
 from functions_orchestration_deliverables import (
     UNREAD_GATHER_MESSAGE, VISUAL_REASONS_OF_A_FINISHED_ANSWER, delivery_notes, gathered_charts, held_answer_note,
-    generated_image_assets, project_generated_images, show_gathered_charts, unread_gather_steps, visual_delivery,
+    generated_image_assets, project_generated_images, records_enumeration_note, show_gathered_charts,
+    unread_gather_steps, visual_delivery,
 )
 from functions_orchestration_events import (
     build_content_event,
@@ -2059,6 +2060,11 @@ class HarnessExecution:
             held_note = held_answer_note(self.record, prepared)
             if held_note:
                 content.append(held_note)
+            # Deterministic, model-free: records whose rows differ from what their plan declares
+            # they enumerate, delivered as written (from 1.0.232).
+            record_notes = records_enumeration_note(current.get("execution_steps"))
+            if record_notes:
+                content.append(record_notes)
             # Deterministic, model-free: the selected sources no step of the plan read. Said
             # only with an answer, which is what did not use them.
             unused_sources = source_coverage_note(self.record["plan"]) if prepared else ""

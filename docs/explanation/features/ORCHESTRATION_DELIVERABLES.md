@@ -214,6 +214,14 @@ everything you asked to receive."
   answer and the files summary, a deterministic **Delivery notes** list names each explicit
   deliverable that was not delivered or is unavailable, such as "Not delivered: An image of
   each president. 2 of 3 images were generated."
+- **Registers.** From **1.0.232** a records output an answer step writes declares what its rows
+  are (`enumerates`: every item of named records inputs, the items a stated condition selects,
+  or rows it authors). The server counts the rows written against the inputs' items; a
+  difference goes back to the step once, and one that stands is delivered with a **Record
+  notes** line after the delivery notes, such as `"register" has 2 rows. Its plan declares one
+  row for each of the 3 items of "states".` A csv or xlsx file of every row of one table, in
+  columns that table holds, renders that table rather than a copy of it. See
+  [RUN24_RECORDS_ENUMERATION_FIX.md](../fixes/RUN24_RECORDS_ENUMERATION_FIX.md).
 - **Charts and diagrams.** Since **0.261.293**, `visual_delivery` checks each explicit,
   planned chart and diagram meant for the answer. One the answer doesn't show gets a
   delivery note: "The chart could not be created from the retrieved data.", "The answer did

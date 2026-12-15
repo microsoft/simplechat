@@ -153,6 +153,8 @@ def admitted_result_aliases(record, results):
 RESULT_DETAIL_QUESTION_MAX = 600
 RESULT_DETAIL_COLUMNS_MAX = 40
 RESULT_DETAIL_DOCUMENTS_MAX = 50
+# The most of a declared selecting condition an earlier result's detail carries (from 1.0.232).
+RESULT_DETAIL_CONDITION_MAX = 300
 # What the planner is shown about earlier results, in all. The newest results are described
 # in full first; one that does not fit keeps what produced it and says the rest is not listed.
 RESULT_DETAILS_MAX_BYTES = 24 * 1024
@@ -310,6 +312,9 @@ def _result_detail(run, reference, documents, shown_in=None):
         ]
         if len(reference.columns) > RESULT_DETAIL_COLUMNS_MAX:
             detail["columns_not_listed"] = len(reference.columns) - RESULT_DETAIL_COLUMNS_MAX
+    enumerates = _enumerates_fact(run, step, reference.output_name)
+    if enumerates is not None:
+        detail["enumerates"] = enumerates
     # What this result holds as an output a later turn may change, what made it and what it was
     # made from, and the files rendered from it (from 1.0.230). The plan rule
     # ``earlier_output_not_bound`` reads the maker and the lineage.
@@ -323,6 +328,52 @@ def _result_detail(run, reference, documents, shown_in=None):
             extra={"stage": "earlier_output_facts", "error_type": type(error).__name__},
         )
     return detail
+
+
+def _enumerates_fact(run, step, output_name):
+    """What a records output of a compose step declared it enumerates, as a fact (from 1.0.232).
+
+    ``rows`` as declared; for ``all`` and ``selected`` the inputs it named, the aliases of the
+    results they read and their item count together, and for ``selected`` the condition. A
+    later plan can tell a register of 13 rows selected from 27 by a stated condition from one
+    its step wrote with no input to count (run 24, OIG-10 t3 against run 23).
+    """
+    output = next((
+        item for item in step.get("outputs") or ()
+        if type(item) is dict and item.get("name") == output_name
+    ), {})
+    declared = output.get("enumerates")
+    if type(declared) is not dict or declared.get("rows") not in ("all", "selected", "authored"):
+        return None
+    fact = {"rows": declared["rows"]}
+    if declared["rows"] == "authored":
+        return fact
+    named = [str(name)[:64] for name in declared.get("inputs") or () if type(name) is str][:8]
+    fact["inputs"] = named
+    if declared["rows"] == "selected" and type(declared.get("condition")) is str:
+        fact["condition"] = declared["condition"][:RESULT_DETAIL_CONDITION_MAX]
+    read = [_input_reference(run, step, name) for name in named]
+    if named and all(reference is not None for reference in read):
+        fact["results"] = [f"saved_{canonical_digest(reference.to_dict())[:48]}" for reference in read]
+        fact["items_in"] = sum(reference.item_count for reference in read)
+    return fact
+
+
+def _input_reference(run, step, name):
+    """The result a step's named input read in that run, or None when it cannot be read back."""
+    named = (step.get("inputs") or {}).get(name) if type(step.get("inputs")) is dict else None
+    binding = named.get("binding") if type(named) is dict else None
+    if type(binding) is not dict:
+        return None
+    try:
+        if type(binding.get("step_id")) is str:
+            task = (run.get("task_results") or {}).get(binding["step_id"])
+            return TaskResult.from_dict(task).output(binding.get("output_name")) if type(task) is dict else None
+        saved = (run.get("result_aliases") or {}).get(binding.get("existing_result"))
+        return ResultRef.from_dict(saved) if type(saved) is dict else None
+    except Exception:
+        # A saved result that cannot be read back names no result; the declaration still stands.
+        return None
 
 
 def _bounded_result_details(details):
@@ -340,6 +391,7 @@ def _bounded_result_details(details):
                    if "read_by_shown_answers" in detail else {}),
                 **({"native_section": detail["native_section"]} if "native_section" in detail else {}),
                 **({"native_operation": detail["native_operation"]} if "native_operation" in detail else {}),
+                **({"enumerates": detail["enumerates"]} if "enumerates" in detail else {}),
                 # Kept whole: a plan rule reads them, and each is bounded (from 1.0.230).
                 **{
                     name: detail[name] for name in ("made_by", "shown_outputs", "made_from", "rendered_as")
