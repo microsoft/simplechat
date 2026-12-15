@@ -383,6 +383,7 @@ class SQLQueryPlugin(BasePlugin):
             )
             error_result = {
                 "error": str(e),
+                "error_type": "connection_failed" if isinstance(e, SqlConnectionError) else "query_failed",
                 "query": query,
                 "columns": [],
                 "data": [],
@@ -455,6 +456,7 @@ class SQLQueryPlugin(BasePlugin):
             )
             error_result = {
                 "error": str(e),
+                "error_type": "connection_failed" if isinstance(e, SqlConnectionError) else "query_failed",
                 "query": query,
                 "value": None
             }
@@ -560,6 +562,7 @@ class SQLQueryPlugin(BasePlugin):
             )
             error_result = {
                 "error": str(e),
+                "error_type": "connection_failed" if isinstance(e, SqlConnectionError) else "query_failed",
                 "question": question,
                 "query": query,
                 "columns": [],
