@@ -296,9 +296,16 @@ def _result_detail(run, reference, documents, shown_in=None):
     if type(arguments.get("question")) is str and arguments["question"]:
         detail["question"] = arguments["question"][:RESULT_DETAIL_QUESTION_MAX]
     if reference.columns:
+        # How many of its items hold a value in each column (from 1.0.229), for a result written
+        # since its counts were kept. A planner offered "records, 152 items" could not tell that
+        # four of its columns held nothing (run 24, TRE-14 t2).
+        counts = reference.column_value_counts or ()
         detail["columns"] = [
-            {"name": column.name, "type": column.value_type}
-            for column in reference.columns[:RESULT_DETAIL_COLUMNS_MAX]
+            {
+                "name": column.name, "type": column.value_type,
+                **({"rows_with_a_value": counts[index]} if index < len(counts) else {}),
+            }
+            for index, column in enumerate(reference.columns[:RESULT_DETAIL_COLUMNS_MAX])
         ]
         if len(reference.columns) > RESULT_DETAIL_COLUMNS_MAX:
             detail["columns_not_listed"] = len(reference.columns) - RESULT_DETAIL_COLUMNS_MAX

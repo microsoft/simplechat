@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.229)**
+
+#### Bug Fixes
+
+*   **Empty Result Columns Are Stated**
+    *   Every table a step keeps now records, per column, how many rows hold a value (null and empty text hold none). The count is taken as the rows are written, so every producer has it. A result kept before this version keeps its exact descriptor and is read as before.
+    *   A calculation whose result has columns that no record holds a value in says so in its summary ("4 of 9 columns hold no value in any record"), in its observation, and in the coverage the answer reads. In run 24, TRE-14 turn 1 reported "Calculated and retained 152 prepared records" while four of its nine columns were empty in all 152.
+    *   When the calculation's author kept such a result by stating that a rule no source defines blocks those columns, the statement is kept in the step's observation, with the author's reason marked as the author's words. Before, it was dropped.
+    *   A later turn's planner sees, for each column of an earlier result, how many rows hold a value.
+    *   (Ref: `functions_orchestration_result_contracts.py`, `functions_orchestration_results.py`, `functions_orchestration_native_results.py`, `functions_orchestration_services.py`, `test_orchestration_run24_column_value_counts.py`, `test_orchestration_run24_empty_columns_observation.py`, `RUN24_EMPTY_RESULT_COLUMNS_FIX.md`)
+
 ### **(v1.0.228)**
 
 #### Bug Fixes
@@ -57,6 +68,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When a request fails the same way twice in a turn, the planner's revision is told so, and a revised plan that asks for exactly that request again is refused, whatever its steps are called. Before, the same failed read ran four times under three names.
     *   A new test fails when the engine can fail a run without a stage, or record a code without a message.
     *   (Ref: `functions_tabular_generated_exports.py`, `functions_orchestration_native_results.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_failures.py`, `test_orchestration_run24_repeated_failure.py`, `RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md`)
+
 ### **(v1.0.220)**
 
 #### Bug Fixes

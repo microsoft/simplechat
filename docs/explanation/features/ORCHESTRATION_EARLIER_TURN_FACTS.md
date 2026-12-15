@@ -125,6 +125,15 @@ cost one more planner call, though the person selected nothing that turn.
 A turn whose person stated its sources is unchanged: told once, and the reply lists the unread
 sources.
 
+### 4. What an earlier result holds, by column
+
+From 1.0.229, each column of an earlier `records-v1` result in `retained_result_details` carries
+`rows_with_a_value`: how many of its items hold a value in that column, read from the result's
+own counts. A result written before 1.0.229 has no counts, and its columns are described as
+before. In run 24, TRE-14 turn 2's planner was offered a 152-item result whose four requested
+columns held nothing, and asked the person to name the items. See
+[RUN24_EMPTY_RESULT_COLUMNS_FIX.md](../fixes/RUN24_EMPTY_RESULT_COLUMNS_FIX.md).
+
 ### Log records and the turn ledger
 
 | Record | Fields |

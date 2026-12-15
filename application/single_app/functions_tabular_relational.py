@@ -3678,7 +3678,12 @@ FILTER_MATCHED_NO_ROWS = "filter_matched_no_rows"
 FILTER_OBSERVATION_CODES = (FILTER_OUTSIDE_DATA_RANGE, FILTER_MATCHED_NO_ROWS)
 # A program that states business rules the sources do not define (from 1.0.55).
 RULES_NOT_DEFINED_OBSERVATION = "calculation_rules_not_defined"
-CALCULATION_OBSERVATION_CODES = (*FILTER_OBSERVATION_CODES, RULES_NOT_DEFINED_OBSERVATION)
+# A completed result with output columns no record holds a value in (from 1.0.229). The step's
+# own observation where it has no filter or rule observation; otherwise a member of that one.
+COLUMNS_WITHOUT_A_VALUE_OBSERVATION = "calculation_columns_without_a_value"
+CALCULATION_OBSERVATION_CODES = (
+    *FILTER_OBSERVATION_CODES, RULES_NOT_DEFINED_OBSERVATION, COLUMNS_WITHOUT_A_VALUE_OBSERVATION,
+)
 # The reading a range is stated in: a comparison's own ordered value_type, or for a comparison
 # without one, how its column reads (a date column as instants, so times are kept).
 _RANGE_READING = {"number": "number", "integer": "number", "date": "date", "datetime": "datetime"}
