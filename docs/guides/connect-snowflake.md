@@ -4,7 +4,7 @@ title: "Connect Snowflake"
 description: "Create a read-only Snowflake user, save its key in SimpleChat, and ask questions about Snowflake data in chat."
 section: "Guides"
 audience: user
-version: "1.0.244"
+version: "1.0.241"
 ---
 
 ## What this does
