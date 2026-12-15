@@ -167,7 +167,7 @@ from functions_orchestration_output_store import (
 from functions_orchestration_result_contracts import ResultContractError
 from functions_orchestration_services import (
     admitted_result_aliases, composition_profiles, describe_result_aliases, discover_result_aliases,
-    result_documents_by_digest,
+    offered_result_lineage, result_documents_by_digest,
     selected_conversation_results,
 )
 from functions_orchestration_checkpoints import (
@@ -765,6 +765,60 @@ def _admitted_export_catalog(user_id, conversation_id, *, settings=None, service
     return export_catalog
 
 
+def _offered_results(all_runs, resolution, context_ids, results, *, conversation_id, user_id):
+    """The earlier runs and results this turn is offered: the one place that decides it.
+
+    The turns the request names (or, for a request that also reads sources, every turn it may
+    read), then every result theirs were made from (``offered_result_lineage``, from 1.0.244).
+    ``context_ids`` are the messages a fresh content review admitted: a run outside them is
+    neither selected nor followed. An earlier run the lineage reaches is offered only while its
+    own turn is still visible in the conversation.
+    """
+    readable = [
+        record for record in all_runs
+        if context_ids is None
+        or record.get('user_message_id') in context_ids or record.get('assistant_message_id') in context_ids
+    ]
+    selected = readable
+    if resolution['requires_retrieval'] is False and resolution['message_ids']:
+        selected = [record for record in all_runs if record.get('assistant_message_id') in resolution['message_ids']]
+        admitted = {record.get('id') for record in (*readable, *selected)}
+        readable = [record for record in all_runs if record.get('id') in admitted]
+    visible_ids = None
+
+    def visible(record):
+        nonlocal visible_ids
+        if visible_ids is None:
+            visible_ids = _offerable_message_ids(readable, conversation_id, user_id)
+        return record.get('user_message_id') in visible_ids and (
+            not record.get('assistant_message_id') or record['assistant_message_id'] in visible_ids
+        )
+
+    lineage = offered_result_lineage(selected, readable, visible=visible)
+    retained = discover_result_aliases(
+        lineage['runs'], results,
+        # From every run read, before they are narrowed to the ones this turn may use:
+        # a result made from an earlier result has that result's documents.
+        documents_by_result=result_documents_by_digest(all_runs), offered=lineage['offered'],
+    )
+    return lineage['runs'], {**retained, 'runs_not_offered': lineage['runs_not_offered']}
+
+
+def _offerable_message_ids(runs, conversation_id, user_id):
+    """The messages of these runs that are still shown as they were saved; none when unreadable."""
+    try:
+        sources = _run_source_messages(runs, conversation_id)
+    except AzureError as exc:
+        log_event(
+            '[ORCHESTRATION] Could not check the earlier turns a result was made from; not offering them.',
+            level=logging.WARNING, extra={'error_type': type(exc).__name__},
+        )
+        return set()
+    return _visible_source_ids([
+        source for source in sanitize_saved_analysis_messages(sources, user_id) if not reply_is_retracted(source)
+    ])
+
+
 def _result_alias_facts(conversation_id, user_id):
     """The reader a plan edit or revision uses to describe the earlier results it holds."""
     def facts(aliases):
@@ -1095,6 +1149,44 @@ def _source_scope_summaries(conversation_id, user_id, scope_messages=None):
     return summaries
 
 
+def _run_source_messages(runs, conversation_id):
+    """The questions and answers of these runs, with the metadata that says whether each is shown."""
+    source_ids = list({
+        run[key] for run in runs for key in ('user_message_id', 'assistant_message_id')
+        if isinstance(run.get(key), str) and run[key]
+    })
+    return list(cosmos_messages_container.query_items(
+        query=(
+            'SELECT c.id, c.conversation_id, c.role, c.metadata FROM c WHERE c.conversation_id = @conversation_id '
+            'AND ARRAY_CONTAINS(@message_ids, c.id)'
+        ),
+        parameters=[
+            {'name': '@conversation_id', 'value': conversation_id},
+            {'name': '@message_ids', 'value': source_ids},
+        ],
+        partition_key=conversation_id,
+    )) if source_ids else []
+
+
+def _visible_source_ids(sources):
+    """The ids of the messages still shown whole: not masked, deleted or on another thread."""
+    visible = set()
+    for source in sources:
+        metadata = source.get('metadata') or {}
+        thread = (metadata.get('thread_info') or {}) if isinstance(metadata, dict) else None
+        if (
+            source.get('role') in ('user', 'assistant')
+            and isinstance(metadata, dict) and isinstance(thread, dict)
+            and not metadata.get('masked') and not metadata.get('masked_ranges')
+            and not metadata.get('is_generated_chat_artifact')
+            and not is_soft_deleted_message(source)
+            and (metadata.get('saved_analysis') or {}).get('available') is not False
+            and thread.get('active_thread') is not False
+        ):
+            visible.add(source['id'])
+    return visible
+
+
 def _load_ledger(conversation_id, user_id, settings, *, message_ids=None, scope_messages=None):
     """Earlier runs in this conversation, summarised for the planner.
 
@@ -1121,44 +1213,17 @@ def _load_ledger(conversation_id, user_id, settings, *, message_ids=None, scope_
     # A derived intent or clarification can repeat redacted text even when the message
     # snapshot excludes it. Omit the whole ledger entry when its source turn is hidden.
     _authorize_context_conversation(conversation_id, user_id)
-    source_ids = list({
-        run[key] for run in runs for key in ('user_message_id', 'assistant_message_id')
-        if isinstance(run.get(key), str) and run[key]
-    })
     try:
-        sources = list(cosmos_messages_container.query_items(
-            query=(
-                'SELECT c.id, c.conversation_id, c.role, c.metadata FROM c WHERE c.conversation_id = @conversation_id '
-                'AND ARRAY_CONTAINS(@message_ids, c.id)'
-            ),
-            parameters=[
-                {'name': '@conversation_id', 'value': conversation_id},
-                {'name': '@message_ids', 'value': source_ids},
-            ],
-            partition_key=conversation_id,
-        )) if source_ids else []
+        sources = _run_source_messages(runs, conversation_id)
     except AzureError as exc:
         log_event(
             '[ORCHESTRATION] Could not revalidate earlier run context; omitting the ledger.',
             level=logging.WARNING, extra={'error_type': type(exc).__name__},
         )
         return {'runs': [], 'answered_questions': [], 'truncated': True}
-    visible = set()
     sources = sanitize_saved_analysis_messages(sources, user_id)
     inherited_contexts = _remember_analysis_history_contexts(sources)
-    for source in sources:
-        metadata = source.get('metadata') or {}
-        thread = (metadata.get('thread_info') or {}) if isinstance(metadata, dict) else None
-        if (
-            source.get('role') in ('user', 'assistant')
-            and isinstance(metadata, dict) and isinstance(thread, dict)
-            and not metadata.get('masked') and not metadata.get('masked_ranges')
-            and not metadata.get('is_generated_chat_artifact')
-            and not is_soft_deleted_message(source)
-            and (metadata.get('saved_analysis') or {}).get('available') is not False
-            and thread.get('active_thread') is not False
-        ):
-            visible.add(source['id'])
+    visible = _visible_source_ids(sources)
     runs = [
         run for run in runs
         if run.get('user_message_id') in visible
@@ -5469,24 +5534,10 @@ def register_route_backend_orchestration(bp):
                     )
                     turn_context['seeds'] = deepcopy(seeds)
                     context['document_transform_references'] = deepcopy(seeds['document_transform_references'])
-                retained_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)
-                all_runs = list(retained_runs)
-                # From every run read, before they are narrowed to the ones this turn may use:
-                # a result made from an earlier result has that result's documents.
-                documents_by_result = result_documents_by_digest(retained_runs)
-                if resolution['requires_retrieval'] is False and resolution['message_ids']:
-                    retained_runs = [
-                        record for record in retained_runs
-                        if record.get('assistant_message_id') in resolution['message_ids']
-                    ]
-                elif context_ids is not None:
-                    retained_runs = [
-                        record for record in retained_runs
-                        if record.get('user_message_id') in context_ids or record.get('assistant_message_id') in context_ids
-                    ]
-                retained_runs = retained_runs[-10:]
-                retained = discover_result_aliases(
-                    retained_runs, services.results, documents_by_result=documents_by_result,
+                all_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)
+                retained_runs, retained = _offered_results(
+                    all_runs, resolution, context_ids, services.results,
+                    conversation_id=resolved_conversation_id, user_id=user_id,
                 )
                 if retained['unavailable_count']:
                     yield build_planning_thought(
@@ -5496,6 +5547,8 @@ def register_route_backend_orchestration(bp):
                 # What each offered result is, for the planner only: never saved with the turn.
                 context['retained_result_details'] = retained.get('details') or {}
                 context['retained_result_documents'] = retained.get('documents') or {}
+                if retained['runs_not_offered']:
+                    context['retained_results_lineage'] = {'runs_not_offered': retained['runs_not_offered']}
                 turn_context['result_aliases'] = {
                     alias: reference.to_dict() for alias, reference in existing_results.items()
                 }
