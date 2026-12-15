@@ -21,24 +21,6 @@ PUBLICATION_SCREENING_HOLD_MESSAGE = (
     "This publication destination is held by content screening and cannot be approved. "
     "Cancel the pending publication request and request publication again."
 )
-PUBLICATION_STATUS_FIELDS = (
-    "version", "id", "document_id", "document_version", "destination", "completion_policy",
-    "policy_satisfied", "state", "submission", "approval", "processing", "screening", "index",
-    "reason_code", "retryable", "unresolved_stages",
-)
-
-
-def public_publication_status(value):
-    if not isinstance(value, dict) or value.get("version") != 1:
-        raise ValueError("The publication completion status is unavailable.")
-    projected = {key: deepcopy(value[key]) for key in PUBLICATION_STATUS_FIELDS if key in value}
-    destination = value.get("destination")
-    if not isinstance(destination, dict) or destination.get("workspace_scope") not in {"personal", "group", "public"}:
-        raise ValueError("The publication destination is unavailable.")
-    projected["destination"] = {key: destination[key] for key in (
-        "workspace_scope", "group_id", "public_workspace_id",
-    ) if key in destination}
-    return projected
 
 
 def _container(document):

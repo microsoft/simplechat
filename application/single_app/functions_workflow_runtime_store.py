@@ -20,7 +20,7 @@ from azure.core import MatchConditions
 from azure.cosmos import exceptions as cosmos_exceptions
 from functions_workflow_journal import WorkflowJournalMixin
 from functions_workflow_identity import workflow_execution_id
-from functions_artifact_publication_readiness import public_publication_status
+from functions_artifact_publication_status import public_publication_status
 from functions_workflow_limits import WORKFLOW_REPEAT_ITERATIONS_DEFAULT, WORKFLOW_REPEAT_ITERATIONS_MAX
 from functions_m365_workflow_binding import M365_WAITING_STATES
 from functions_workflow_runtime_contract import (

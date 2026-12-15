@@ -237,6 +237,7 @@
     "functions_argument_refusal": "base",
     "functions_artifact_publication": "services",
     "functions_artifact_publication_readiness": "services",
+    "functions_artifact_publication_status": "base",
     "functions_assigned_knowledge": "services",
     "functions_assist_diagnostics": "base",
     "functions_assist_references": "base",

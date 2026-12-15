@@ -10269,10 +10269,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "_authorize_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "_authorize_artifact: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10290,10 +10290,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "_decide_artifact_publication_with_content: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "_decide_artifact_publication_with_content: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10311,10 +10311,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "_destination_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "_destination_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10332,10 +10332,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "_notification_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "_notification_exists: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10358,10 +10358,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "_receipt_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "_receipt_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10379,7 +10379,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "response-unused",
       "contract": "_replace_publication_destination: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -10398,10 +10398,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "authorize_publication_status_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "authorize_publication_status_read: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10419,10 +10419,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "enroll_legacy_artifact_publication: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "enroll_legacy_artifact_publication: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10440,10 +10440,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d6a0e6c82c5fc432b5888d1fbcfbd82e3b70c25f09417092f8adeebb08a14d42"
+        "module_sha256": "376b00198c880ec777e89b32b210e49ddcf73d18ce382575c3f133a2c45e89fc"
       },
       "classification": "sdk-compatible",
-      "contract": "read_artifact_publication_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint.",
+      "contract": "read_artifact_publication_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.213: the boundary's own AST is unchanged; the module now reads a workflow binding's node receipt only when the binding has one (a merged file's version 3 binding has none), which changed only the module fingerprint. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -10466,10 +10466,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c1818bb7a2cc31eeda231801e9873882d6026ae8826c06f0069cbebbb54b8474"
+        "module_sha256": "fe08a4cdd51471d64dbec9e6e72cc8984e40b86a2a735d4039accf67f9d5cf1d"
       },
       "classification": "sdk-compatible",
-      "contract": "_processing_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
+      "contract": "_processing_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.235: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
@@ -27606,7 +27606,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e526ab344055c783779b65807af1225294697dce7b626834e41a2f4bebcd5354"
+        "module_sha256": "b5ca009ba697b08d677f2fcdd948063302259a8e45b5893331aaefb6934315e8"
       },
       "classification": "sdk-compatible",
       "contract": "authorize_workflow_run_read: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Review 0.261.380: Module-only safe result-summary metadata extension; this storage owner AST and response consumer are unchanged.",
@@ -28196,7 +28196,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bcb2f7bb7cb97727cfa0cfcc61514129625175ee143d056a431d0f2f440ebf76"
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "sdk-compatible",
       "contract": "_verify_identity accepts dictionary subclasses; control fields and _etag remain available, and _strip_cosmos_metadata projects plain replacements before bounded JSON validation.",
@@ -28218,7 +28218,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bcb2f7bb7cb97727cfa0cfcc61514129625175ee143d056a431d0f2f440ebf76"
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "sdk-compatible",
       "contract": "Conditional replacements retain SDK _etag identity; _verify_identity accepts CosmosDict and plain projected replacements enter bounded JSON validation.",
@@ -28240,7 +28240,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bcb2f7bb7cb97727cfa0cfcc61514129625175ee143d056a431d0f2f440ebf76"
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "sdk-compatible",
       "contract": "The stored point is a Mapping; _strip_cosmos_metadata constructs the plain immutable-body comparison without changing the separately held write-fence ETag.",
@@ -28262,7 +28262,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bcb2f7bb7cb97727cfa0cfcc61514129625175ee143d056a431d0f2f440ebf76"
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "sdk-compatible",
       "contract": "Created SDK control documents are verified as Mapping instances; request/snapshot identity and ETags survive initialization, and replacements are projected before strict JSON validation.",
@@ -28284,7 +28284,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "bcb2f7bb7cb97727cfa0cfcc61514129625175ee143d056a431d0f2f440ebf76"
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "sdk-compatible",
       "contract": "Tombstone create responses are Mapping-compatible control documents; existing identity verification and fenced replacement preserve the terminal deletion boundary.",
@@ -28306,7 +28306,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "bcb2f7bb7cb97727cfa0cfcc61514129625175ee143d056a431d0f2f440ebf76"
+        "module_sha256": "9d585e475d9fba2a30d185d698e4c62ed00dceb67e60c5084ad2ab06b48f58f1"
       },
       "classification": "response-unused",
       "contract": "The fenced batch response is discarded; batch status/body arrays are not normalized as point documents. Write errors remain visible and the stored record is verified through its owner.",
@@ -35709,15 +35709,15 @@
     "application/single_app/functions_approvals.py::mark_approval_executed": "0c7c65b4bc1609a0441bfbdcd16b54d38ed23eb8763e955e12643b8d59a026fb",
     "application/single_app/functions_approvals.py::resolve_content_screening_approval": "7a2f5b255a8604a97d1bb373882a2efc1c1e68cd197b2e356df9d67f101bc3d2",
     "application/single_app/functions_approvals.py::withdraw_approval_request": "9109a0c2fd76cb563c683d1f004d4861bb41bd7972c709038ed3efeb2116c0de",
-    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "1bfbc166f9786278ce687954b98a83e15e183906342ff5d64404804160a2652a",
-    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "68c022620b612b279e23ec25a5119a7c72cd9e35e4b72225b5b55e37386e6c62",
-    "application/single_app/functions_artifact_publication.py::_destination_document": "4f9b78fd4fc714b094d76e1a135f2dfd2b10190045f8a7e17feb4edb520dfb4b",
-    "application/single_app/functions_artifact_publication.py::_notification_exists": "aff09dcbf6e0e4e8df7c3075587fd12f57978433c5b7582d7856982c0bbbf8e3",
-    "application/single_app/functions_artifact_publication.py::_receipt_change": "d27bb1fbb899477fe1607e6c2aeaf9a801b31acbe8b3a271b572133d102bc1e4",
-    "application/single_app/functions_artifact_publication.py::authorize_publication_status_read": "1ecc9ad307f49423f6fbb0d8ed34a2e04d493d1f8704d0f610508924e755ade5",
-    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "5f42ea96b1ded3aa7478d1b82dc1b4e7ae78424984f21af816f5b0fbc49d9334",
-    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "6011ba52f2980e803b251a1a34a7da657f37b7c74dd614f10cd974b1b6fbbc06",
-    "application/single_app/functions_artifact_publication_readiness.py::_processing_change": "519644f7980453ad394ca43fdb6db17c06ec1590a8eea7d7f9c0eacda332e4e3",
+    "application/single_app/functions_artifact_publication.py::_authorize_artifact": "84402fcba0f78a1d8b4d24965cacecf721a7f0d7496a276c7d69e2b88e443d2c",
+    "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "fc3ff4ee98a7acb8f53a3c4c9c4e2c15601d706fd6bd5d67ee2b330a64ee0ed4",
+    "application/single_app/functions_artifact_publication.py::_destination_document": "4262fc8d1d744c5671f5a886ce12f5262e4b461d42d4795d61b84c1337e842d0",
+    "application/single_app/functions_artifact_publication.py::_notification_exists": "27f0c49243370bb08f7867bdca608d39c88d83a7479c196b18cf815b49b243b8",
+    "application/single_app/functions_artifact_publication.py::_receipt_change": "8bb9608a568721bf4ace5010cdb660b80572403189f3d7df4d59f37daee1e9f6",
+    "application/single_app/functions_artifact_publication.py::authorize_publication_status_read": "80c0d20bcbe86fe8ac1d067ab3cde66132c52cb31b7b2deeb91cc4e7e8c5f3c1",
+    "application/single_app/functions_artifact_publication.py::enroll_legacy_artifact_publication": "15ed215aa3ce40f62974a56d786321327185957e178e047353d65a22a97f828b",
+    "application/single_app/functions_artifact_publication.py::read_artifact_publication_request": "87cff29e91d720db8e97ec950e575df92b8f28ec7bc2b12974e73fc8d02bc0dd",
+    "application/single_app/functions_artifact_publication_readiness.py::_processing_change": "98bcd89d5a1c66261612e0037f8853c96a20502ca0564e2f1e8096a4a2bec350",
     "application/single_app/functions_chat_content_review.py::_clear_conversation_projection": "4c2f8853079302274b1733e7231ebefe8fce8f51f496119a3a590a9d3bdb1f00",
     "application/single_app/functions_chat_content_review.py::count_unchecked_chat_content": "6908b36a9488d7bc42a4248da8faece0f1430e468b2e69fe447863ee65035f48",
     "application/single_app/functions_chat_content_review.py::persist_chat_reply": "7814a2e97664ffc14dba906d5ac47f9e469df9486562fa2f27cbd4c012bf3b28",

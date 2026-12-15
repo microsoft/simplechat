@@ -42,6 +42,7 @@ allows for these modules.
 |---|---|---|
 | `functions_workflow_execution_context` | the context variable for the current durable execution, `current_workflow_execution`, `workflow_execution_scope`, `WorkflowSuspended` | base |
 | `functions_workflow_runtime_contract` | the runtime state sets, gate rules, decision table and size bounds, `WorkflowRuntimeConflict`, the id, JSON and gate checks, and the Repeat summary, its gate check and its log event | services |
+| `functions_artifact_publication_status` | `public_publication_status` and its field list | base |
 | `functions_workflow_definition_contract` | `WorkflowDefinitionError`, the closed output and publication vocabularies, the field checks, and the output schema and output contract rules | base |
 
 Two constants moved into modules that already existed. `MERGE_KIND_EXTENSIONS` and
@@ -51,7 +52,11 @@ next to the two profiles it lists, so the definitions still load the registry on
 for a contract that names a file.
 
 The code moved as it was. The old modules import every moved name back, so existing
-imports keep working and return the same objects.
+imports keep working and return the same objects. The exception is
+`public_publication_status`: its four importers now import it from its new home. It left
+`functions_artifact_publication_readiness` because that module leads to content screening
+and, through a link a later stage removes, back to the result store. Importing it from
+there would have put the runtime contract in that cycle.
 
 Three links needed no more than that. The result store takes its conflict error from
 the contract, so it no longer imports the runtime store and the runtime store's read
@@ -89,7 +94,7 @@ shape.
 
 ### Files modified
 
-- New: `functions_workflow_execution_context.py`,
+- New: `functions_artifact_publication_status.py`, `functions_workflow_execution_context.py`,
   `functions_workflow_runtime_contract.py`, `functions_workflow_definition_contract.py`.
 - `functions_workflow_execution.py`, `functions_workflow_runtime_store.py`,
   `functions_workflow_repeat_state.py`, `functions_workflow_definitions.py`,
@@ -98,6 +103,8 @@ shape.
 - `functions_workflow_journal.py`, `functions_workflow_result_store.py`,
   `functions_workflow_document_selection.py`: local imports become imports at the top
   of the file, or an argument.
+- `functions_artifact_publication_readiness.py`, `functions_artifact_publication.py`,
+  `functions_workflow_results.py`: the publication status comes from its new module.
 - `functions_workflow_flow.py`, `functions_workflow_loop_schema.py`,
   `functions_workflow_deliverables.py`: import the definition contract.
 - `functions_document_action_defaults.py`, `functions_generated_export_registry.py`:

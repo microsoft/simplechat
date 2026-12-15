@@ -9,7 +9,7 @@ import json
 import math
 from copy import deepcopy
 
-from functions_artifact_publication_readiness import public_publication_status
+from functions_artifact_publication_status import public_publication_status
 from functions_m365_workflow_binding import M365_WAITING_STATES
 from functions_workflow_limit_policy import WORKFLOW_REPEAT_ITERATIONS_MAX
 
