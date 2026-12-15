@@ -51,7 +51,7 @@ inside services can be added later by editing the band file.
 | `functional_tests/import_layers.json` | The bands, the band of every module, rules for the band of a new module, the allow-list (`allowed_links`), `star_targets_without_all` and `loaders`. One entry per line, so a change shows as a small diff. |
 | `scripts/check_import_layers_shrink.py` | Fails a pull request when `allowed_links`, `star_targets_without_all` or `loaders` gains an entry compared with the base branch. |
 | `.github/workflows/functional-test-suite.yml` | Runs the shrink script in the `known-failures-shrink-only` job. |
-| `scripts/select_tests.py` | Adds `test_import_layering.py` to `ALWAYS_RUN`: any change to any module can break the layering, so the test runs on every pull request. It takes about 10 seconds. |
+| `scripts/select_tests.py` | Any change to any module can break the layering, so `test_import_layering.py` runs on every pull request. From 1.0.214 it was on the `ALWAYS_RUN` list; from 1.0.234 the selector finds it by rule, like every test that lists a folder. It takes about 10 seconds. |
 
 ### What counts as an import
 
@@ -156,8 +156,8 @@ python scripts/check_import_layers_shrink.py --base origin/Development
   needed is reported and dropped by `--update`; new and gone modules, undeclared
   loaders and star targets without `__all__`), one test of the shrink script, and
   the check of the real application.
-- `test_functional_suite_ci_runner.py` passes with the new `ALWAYS_RUN` entry and
-  workflow step.
+- `test_functional_suite_ci_runner.py` checks that a planner change selects this test, and
+  the workflow step.
 - Limits: the graph links `import a.b` to `a.b` and not to the package `a`, the
   same model CodeQL's alerts match (786 of 787 alert lines). What a declared loader
   loads by computed name is outside the graph.

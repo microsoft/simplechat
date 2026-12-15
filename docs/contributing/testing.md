@@ -149,15 +149,19 @@ a test file when:
   test that stubs `config`, or the tests that only check a version floor with
   `assert_app_version_at_least`;
 * it names a changed template, script, stylesheet or V2 UI file by file name;
-* or it is `test_functional_suite_ci_runner.py`, which checks the CI itself,
-  or `test_import_layering.py`, which reads the imports of every application
-  module.
+* it lists a folder (`os.walk`, `os.listdir`, `glob.glob`, `Path.rglob` and the
+  like) in its own code, in the helper code it imports, or in a script of
+  `scripts/` that it imports or names in a string. Such a test reads whatever
+  files it finds, so it names no module and any change can break it. The selector
+  sees this from the code: a new test of this kind runs on every pull request
+  without being added to a list;
+* or it is `test_functional_suite_ci_runner.py`, which checks the CI itself.
 
 A change to the test infrastructure runs every file. That covers
 `functional_tests/conftest.py`, the known-failures plugin, `run_tests.py`,
 `select_tests.py`, the requirements files and the workflow. Typical pull requests
-select 400–450 of the 2,040 files, in five jobs of about 10 minutes, compared
-with about 27 minutes for every file. A
+select 735 to 850 of the 2,220 files, in eight jobs. A version bump alone selects
+735, of which 140 are the tests that list a folder. A
 change to something much of the application uses, such as `get_settings` or
 anything `log_event` reads, selects 1,200 or more.
 
