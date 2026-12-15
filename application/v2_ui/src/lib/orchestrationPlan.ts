@@ -295,6 +295,22 @@ export function stepUnfinishedByEndedRun(status: StepStatus | undefined, runStat
         && (status === undefined || status === 'pending' || status === 'running' || status === 'waiting');
 }
 
+/** A step's status, as the plan panel and the Reasoning tab name it. */
+export const STEP_STATUS_LABELS: Record<StepStatus, string> = {
+    pending: 'Pending',
+    running: 'Running',
+    waiting: 'Waiting for results',
+    partial: 'Results with limits',
+    completed: 'Completed',
+    failed: 'Failed',
+    skipped: 'Skipped',
+    cancelled: 'Cancelled',
+};
+
+/** A step a failed or stopped run never finished. Nothing is working on it any more. */
+export const UNFINISHED_STEP_LABEL = 'Not finished';
+export const UNFINISHED_STEP_SUMMARY = 'The run ended before this step finished.';
+
 /** Shown for a deliverable whose steps the run ended before finishing. */
 export const RUN_ENDED_DELIVERABLE_REASON = 'The run ended before this was finished.';
 

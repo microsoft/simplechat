@@ -5,10 +5,9 @@ The stream events an orchestration run emits.
 
 Deliberately almost entirely *not* new. Progress rides the existing ``thought`` event,
 byte-for-byte the shape ``serialize_thought_event`` produces in ``route_backend_chats.py``,
-because that shape already has two consumers worth keeping: ``ThoughtTracker`` persists it
-to Cosmos as it arrives, and ``activityLanes.ts`` in the V2 client renders it as staged
-progress. Inventing a second progress event would mean a live run and a reloaded one drew
-differently, and that divergence is exactly the bug the shared shape prevents.
+because ``activityLanes.ts`` in the V2 client already renders that shape as staged progress.
+These events are not stored as thoughts: the saved run keeps the plan and every step's outcome,
+and ``orchestrationReasoning.ts`` in the V2 client reads an answer's reasoning steps from it.
 
 ``activityLanes.ts`` declares its lanes in a table and says in its own header that adding
 one should be a table entry rather than a second progress card. This module supplies the

@@ -667,6 +667,11 @@ reasoning looks exactly like reasoning being generated, rather than becoming a d
 presentation once the response finishes. The endpoint distinguishes "none recorded" from
 "capture is disabled", and the panel says which.
 
+An orchestrated answer records no thoughts. When the endpoint returns none and the message names
+a run, the panel reads the saved run and its steps through `lib/orchestrationReasoning.ts` and
+draws them with the same renderer, plus **Open the full plan**. The run routes decide who may
+read it; a participant who can't is told the saved run isn't available to them.
+
 **Details** reports the model or agent, reasoning effort, and capability usage. Enabled and
 used are tracked separately, and the difference is the useful part: a response where web
 search was available but never exercised explains itself. It also surfaces `history_context`,

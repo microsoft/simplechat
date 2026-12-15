@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.239)**
+
+#### Bug Fixes
+
+*   **The Reasoning Tab Shows the Steps of an Orchestrated Answer**
+    *   The **Reasoning** tab said "No reasoning steps were recorded for this response" for every orchestrated answer. An orchestrated turn saves a run rather than reasoning steps, and the tab never read the run.
+    *   It now shows how the turn was planned, then each step with its outcome, model, summary and time, and a button that opens the full plan. Earlier answers whose run is still saved show their steps too.
+    *   In a shared conversation, someone who can't open the run is told it isn't available to them. Turning reasoning capture off still hides the steps.
+    *   Opening a saved run in the **Plan** panel could say "This run did not keep a plan" when the page read the same run twice at once. It now shows the plan.
+    *   (Ref: `orchestrationReasoning.ts`, `MessageInspector.tsx`, `OrchestrationPlanPanel.tsx`, `ORCHESTRATION_EMPTY_REASONING_TAB_FIX.md`)
+
 ### **(v1.0.236)**
 
 #### Bug Fixes
