@@ -797,5 +797,3 @@ def origin_list_filter(user_id, args, *, group_id=None, settings=None, user_role
 def origin_filter_requested(args):
     """Return True when a list request names any origin filter parameter."""
     return args is not None and any(name in args for name in ORIGIN_FILTER_PARAMS)
-
-

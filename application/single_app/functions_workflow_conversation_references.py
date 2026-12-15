@@ -137,5 +137,3 @@ def resolve_workflow_conversation_inputs(
             if resolved_items else ""
         ),
     }
-
-
