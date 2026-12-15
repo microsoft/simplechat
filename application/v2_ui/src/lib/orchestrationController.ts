@@ -1248,6 +1248,33 @@ export async function approveAndRunPlan(params: {
     ));
 }
 
+/**
+ * Give the thread back while a run waits: the one thing a wait does to the page's busy state.
+ *
+ * Releases only the browser's streaming surface. The attempt stays in flight, without
+ * manufacturing an assistant answer or a new execution for the durable computation.
+ */
+function releaseWaitingSurface(conversationId: string, turnId: string | undefined): void {
+    useChatStore.getState().settleOrchestrationTurn(conversationId, { turnId, status: 'planned', attemptState: 'waiting' });
+}
+
+/**
+ * Release the surface of a run this page follows by reading it, once it waits on the person
+ * (from 1.0.242).
+ *
+ * A run this page streams says so on its stream. One it polls says so on its record, and the
+ * surface stayed up: the person's form showed "Submitting your answers…" with no fields, and
+ * could not be sent, until a reload (run 25, OWEB-06). A run this page is streaming right now is
+ * left alone, so a read that was overtaken by the answer's continuation cannot end it.
+ */
+function releasePolledPersonWait(conversationId: string, record: PersistedRun): void {
+    if (!record.turn_id || activeControllers.has(conversationId) || !isOrchestrationRunWaitingOnPerson(record)) return;
+    const chat = useChatStore.getState();
+    // With no orchestration surface on screen, what is streaming there is some other reply.
+    if (chat.activeConversationId === conversationId && !chat.orchestrationSurface) return;
+    releaseWaitingSurface(conversationId, record.turn_id);
+}
+
 async function executeSavedPlan(
     conversationId: string,
     turnId: string,
@@ -1338,9 +1365,7 @@ async function executeSavedPlan(
         if (selectPlan(current, conversationId, turnId)?.run_id === runId) {
             current.setPlan(conversationId, turnId, waitingPlan);
         }
-        // Release only the browser's streaming surface. Keep the attempt in flight, without
-        // manufacturing an assistant answer or a new execution for the durable computation.
-        useChatStore.getState().settleOrchestrationTurn(conversationId, { turnId, status: 'planned', attemptState: 'waiting' });
+        releaseWaitingSurface(conversationId, turnId);
     };
     const result = await runOrchestration(
         runBody,
@@ -1884,6 +1909,7 @@ export async function reconcileOrchestrationRun(conversationId: string, runId: s
             if (continueUnasked) void continueFailedRunAutomatically(conversationId, runId);
             return;
         }
+        releasePolledPersonWait(conversationId, record);
         current.updateRunRecovery(runId, {
             checking: false, transportUnknown: false,
             error: terminal ? 'The server is saving the final response. Checking saved status; no retry will start.' : null,
