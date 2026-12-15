@@ -41,7 +41,7 @@ _called_function = ContextVar("agent_called_function", default=None)
 
 @contextmanager
 def called_function(plugin_name, function_name):
-    """The kernel call being run, for the record its plugin writes of it (from 1.0.243).
+    """The kernel call being run, for the record its plugin writes of it (from 1.0.251).
 
     A call's record carries the plugin's class label. The agent knows the same tool by the name
     it has on the kernel, the action's name, so the record keeps that name too.

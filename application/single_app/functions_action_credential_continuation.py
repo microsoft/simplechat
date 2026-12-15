@@ -205,7 +205,7 @@ async def _function_boundary(context, next):
     try:
         if (_continuation.get() or {}).get("resume"):
             authorize_conversation(journal.user_id, journal.conversation_id)
-        # The call's record keeps the name the agent called it under (from 1.0.243).
+        # The call's record keeps the name the agent called it under (from 1.0.251).
         with called_function(*_call_name(context.function)):
             await next(context)
     except Exception as error:

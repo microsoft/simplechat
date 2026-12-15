@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for CSV artifacts built from the rows a reply names.
-Version: 1.0.243
-Implemented in: 0.260.007; the rows the reply names in 1.0.90; a list of results in 1.0.243
+Version: 1.0.251
+Implemented in: 0.260.007; the rows the reply names in 1.0.90; a list of results in 1.0.251
 
 Two customer conversations asked a telemetry agent to retrieve BatteryVoltage1 and create a
 CSV. The agent retrieved 900 authorized samples, but the published artifact held 3 rows in one
@@ -128,7 +128,7 @@ def named(function_name, plugin_name='', success=True, selected=True):
 
 
 def resolve_one(function_results, function_name, plugin_name=''):
-    """One named result, as the tool resolves it (a list of results from 1.0.243)."""
+    """One named result, as the tool resolves it (a list of results from 1.0.251)."""
     return resolve_named_action_results(
         function_results, [{'function_name': function_name, 'plugin_name': plugin_name}],
     )

@@ -216,7 +216,7 @@ MARKDOWN_OUTPUT_REQUEST_PATTERNS = (
 
 # The rows of a generated file are the rows the reply names (from 1.0.90): the table in the
 # reply, or the action results the agent named by calling GeneratedFile.use_action_result (one
-# result before 1.0.243, one or more since).
+# result before 1.0.251, one or more since).
 # The server no longer picks action rows itself, reaches back to an earlier turn, or reads the
 # request's wording to decide whether action rows may stand in for the reply.
 NAMED_ACTION_RESULT_PLUGIN_NAME = 'GeneratedFile'
@@ -859,7 +859,7 @@ def resolve_named_action_results(
 ) -> Dict[str, Any]:
     """The file rows of the action results an agent named, read from this turn's calls.
 
-    Each entry of ``named_results`` (from 1.0.243; one result before) holds:
+    Each entry of ``named_results`` (from 1.0.251; one result before) holds:
 
     - ``function_name``: the function as the agent called it, without its plugin prefix;
     - ``plugin_name`` (optional): the plugin, by the name the agent called it under or by the
