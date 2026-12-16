@@ -1727,7 +1727,9 @@ def requirements_from_claims(
     ``gap_deliverables``, the ids of the deliverables missing among them (``gap_of``; from
     1.0.132). One with a gap only the person can fill has ``person_only_shown``, a line for each
     such item (``SHOWN_PERSON_ONLY``). ``deliverables`` maps this answer's deliverable ids to their
-    kinds.
+    kinds. ``gap_statements`` lists every statement of what was not found (from 1.0.253): its item
+    and part, its words, and the ``pieces`` a verdict named as showing it, which is empty when
+    every piece was silent.
 
     A requirement that waits for a step that runs after the answer step lists what waits in
     ``awaits`` (from 1.0.147): for each, the step, its ``kind`` (``AWAITED_ITEM`` or
@@ -1781,6 +1783,15 @@ def requirements_from_claims(
                 ]
                 if person:
                     requirement["person_only_shown"] = person
+                # Every statement of what was not found, whole, with the pieces whose verdicts say
+                # they show it (from 1.0.253). ``reason`` quotes three of them for the report.
+                requirement["gap_statements"] = [
+                    {
+                        "item": item["id"], "part": claim["id"], "said": _claim_words(claim),
+                        "pieces": list(outcomes[claim["id"]]["pieces"]),
+                    }
+                    for item, absent, _kind, _named in gaps for claim in absent
+                ]
         return requirement
 
     def sentences(group):

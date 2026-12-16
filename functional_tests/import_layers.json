@@ -500,6 +500,7 @@
     "functions_orchestration_bootstrap": "services",
     "functions_orchestration_checkpoints": "services",
     "functions_orchestration_collaboration": "services",
+    "functions_orchestration_completed_results": "services",
     "functions_orchestration_composition": "services",
     "functions_orchestration_confirmation": "base",
     "functions_orchestration_context": "services",

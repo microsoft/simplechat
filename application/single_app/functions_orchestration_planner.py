@@ -82,12 +82,15 @@ from functions_orchestration_registry import (
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
     PLAN_BUDGET_EXCEEDED_CODE,
+    RECORDS_AUTHORED_READS_RECORDS,
     WORKFLOW_BLUEPRINT_INVALID_CODE,
     WORKFLOW_HANDOFF_INVALID_CODE,
     WORKFLOW_PROPOSAL_NOT_CONSUMABLE_CODE,
     WORKFLOW_RESULTS_INVALID_CODE,
     WORKFLOW_RUN_INVALID_CODE,
     PlanValidationError,
+    authored_records_observation,
+    authored_records_over_records,
     available_information_plan,
     derive_plan_defaults,
     effective_plan_step_limit,
@@ -439,6 +442,14 @@ GAP_REVISION_INSTRUCTIONS = """
 plan_revision.gap is present. Its answer step prepared an answer, and the answer's check says
 the answer met each requirement listed there only by stating that what was gathered does not
 hold it. approved_plan shows what each step read, and completed_steps what each returned.
+Where the gap has them: statements lists what the answer says was not found, each with the
+answer's inputs that show it (about_inputs, empty when the check named none). answer_inputs
+lists what the answer step reads, the step that made it, and its reading: whole when every part
+of the source that step was given was read (the step's arguments in approved_plan say what it
+was asked to take from it), partial, or returned_excerpts when it holds what a search or a
+service returned. earlier_rounds lists each gather already made in this turn for such gaps: its
+steps, how many sources each returned and how many were new to the turn, what became of each gap
+(gaps_after), and how many statements each step's result showed before and after it.
 Decide whether a gather this request may run can fill those gaps, and reply with exactly one of:
 - kind "plan": a plan whose steps to run now include at least one step of role gather that is
   not a completed step again, such as another query, another source, or a deeper read of a
@@ -745,7 +756,8 @@ it; 0 means no item does. read_by_shown_answers names the earlier answer message
 it; its items are in the order that answer read them. Where present, made_by names the action or
 agent that made it, shown_outputs the kinds of output the person was shown from it (map,
 shared_map, chart, operation, image), made_from the aliases of the earlier results it was made
-from, and rendered_as the files rendered from it. A step that uses the action or agent of an
+from, made_from_not_offered how many of those are not offered here, and rendered_as the files
+rendered from it. retained_results_lineage.runs_not_offered counts earlier runs left out by a limit. A step that uses the action or agent of an
 offered result's made_by reads that result or a result it was made from. A step that reads one
 reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on
 edges express ordering, not permission to consume undeclared sibling data. Missing producers,
@@ -762,14 +774,14 @@ outputs for the actual argument variant, not a different mode's outputs. In Anal
 omitted options mean source_observations: findings are available, but the optional records
 projection is not. If the task requires that records projection, explicitly declare
 analysis-options-v2 with reconciled_records and preserve its required fields/calculations.
-compose must explicitly declare one
-or more supported named outputs. records-v1 requires columns:[{"name":"field",
-"value_type":"string","nullable":false}] in exact order, and enumerates, what its rows are:
-{"inputs":["<input name>"],"rows":"all"} for one row per item of those records inputs,
-{"inputs":["<input name>"],"rows":"selected","condition":"<what selects them>"} for some
-of them, or {"rows":"authored"} when no input of the step holds its items. The server
-counts the rows against the inputs. A csv or xlsx file of every row of one table, in
-columns that table holds, binds that table itself. structured-v1 can specify a
+compose must explicitly declare one or more supported named outputs. records-v1 requires
+columns:[{"name":"field","value_type":"string","nullable":false}] in exact order (nullable false
+expects a value in every row; a cell with none is left empty and reported), and enumerates, what
+its rows are: {"inputs":["<input name>"],"rows":"all"} for one row per item of those records inputs,
+{"inputs":["<input name>"],"rows":"selected","condition":"<what selects them>"} for some of them,
+or {"rows":"authored"} when no input of the step holds its items; you are told once which records
+inputs such a step reads. The server counts the rows against the inputs. A csv or xlsx file of every
+row of one table, in columns that table holds, binds that table itself. structured-v1 can specify a
 self-contained inline JSON schema or one offered profile. Only explicitly accepted partial
 inputs may be consumed; a partial result cannot become complete by composition.
 For ordinary answers and narrative documents, declare response_policy:
@@ -2511,6 +2523,8 @@ def plan_request(
     # asked about them: the person selected nothing this turn (from 1.0.200). The plan still
     # records which of them it does not read.
     coverage_told = scope_continued(seeds)
+    # Whether the planner has been told which records inputs its authored records read.
+    authored_told = False
     answers_bound_recorded = []
     source_default = _selected_source_default(
         source_candidates, (seeds or {}).get('document_ids'), authorized_document_ids,
@@ -3510,6 +3524,39 @@ def plan_request(
                         else None
                     ),
                     attempt=attempt,
+                )
+            authored = authored_records_over_records(plan['steps'], existing_results)
+            if authored:
+                # Records declared authored by a step that reads records (from 1.0.254). Told once,
+                # as source coverage is: the planner names what the rows come from, or returns the
+                # same plan, which then stands and is recorded as one that does.
+                counts = {
+                    'output_count': len(authored),
+                    'records_input_count': sum(len(item['records_inputs_this_step_reads']) for item in authored),
+                }
+                observation = authored_records_observation(authored)
+                if not authored_told and exchange.told(
+                    observation, kind='observation', code=RECORDS_AUTHORED_READS_RECORDS,
+                ):
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] Told the planner which records inputs its authored records read.',
+                        extra={**correlation, 'stage': 'records_enumeration', 'attempt': attempt,
+                               'revision': revision, **counts},
+                    )
+                    messages = [
+                        *messages, {'role': 'assistant', 'content': reply},
+                        {'role': 'user', 'content': observation},
+                    ]
+                    authored_told = asked_again = True
+                    break
+                log_event(
+                    '[ORCHESTRATION_PLANNER] Records declared authored over records inputs stand.',
+                    extra={**correlation, 'stage': 'records_enumeration', 'attempt': attempt,
+                           'revision': revision, 'planner_told': authored_told, **counts},
+                )
+                exchange.ledger.append(
+                    'plan', 'server', 'observation', code=RECORDS_AUTHORED_READS_RECORDS,
+                    count=len(authored), outcome='stands', **exchange.where,
                 )
             break
         if asked_again:

@@ -12,6 +12,75 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The plan editor file also follows four earlier application changes: the run detail's single read of both file lists, one planner question per reason in a turn, the reasoning notice shown in the Review drawer, and a web search bound to the answer that reads it. It goes from 5 failed, 2 passed and 7 errors to 7 passed.
     *   Of the 102 UI test files that share the stub or the plan editor harness, 53 now pass in full, up from 38, and setup and teardown errors fall from 253 to 37. Only test code changed; the application behaves as before.
     *   (Ref: `ui_tests/fixtures/v2_pending_action_stubs.py`, `test_v2_orchestration_plan_editor_backend.py`, `test_orchestration_conversation_context_routes.py`, `docs/contributing/testing.md`, `UI_TEST_BACKGROUND_POLL_STUB_FIX.md`)
+
+### **(v1.0.255)**
+
+#### Bug Fixes
+
+*   **A Turn That Ends With No Answer Shows What Did Finish**
+    *   When every step before the answer had completed and the answer step failed, the reply said only why the request could not be finished. Agent replies and document analyses that were already saved stayed out of sight, and getting them meant asking again.
+    *   The reply now names the steps that finished and the steps that did not. In the V2 interface each finished result is a card under the reply, and opening a card reads that result.
+    *   Agent replies, action results, document analysis and comparison reports, spreadsheet analyses and prepared text are shown. A web search, web page or deep research step shows its sources as links. Files, images and workflows keep the cards they already have.
+    *   Access is confirmed and the content check applied each time a result is opened, and nothing is served once the reply is removed. A result that is withheld or can no longer be read is named with the reason.
+    *   Nothing is listed while the server goes on to another attempt, for a stopped run, or for a run that has an answer.
+    *   (Ref: `functions_orchestration_completed_results.py`, `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `CompletedResults.tsx`, `RUN25_COMPLETED_RESULTS_DELIVERED_FIX.md`)
+
+### **(v1.0.254)**
+
+#### Bug Fixes
+
+*   **A Cell With No Value Stays Empty Instead of Being Filled With Zero**
+    *   An answer step that wrote a table could not leave a cell empty in a column its plan declared as always filled. With no figure for one shelter, it wrote 0 in two columns, and the exported CSV showed 0 beds where the number was unknown.
+    *   Any cell of a table an answer step writes may now be empty, and the file leaves it blank. The plan's declaration is an expectation the server reports on: the step is told once which of those columns have empty cells, the reply's "Record notes" say how many rows have a value, and a later plan is given the same counts.
+    *   (Ref: `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `functions_orchestration_services.py`, `RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md`)
+
+*   **A Register Written From Other Tables Says So**
+    *   A step that read ten tables could declare that its register's rows came from none of them, and then nothing checked how many rows it wrote. The planner is now told once which tables such a step reads. It can name the ones the rows come from, so they are counted, or keep its plan.
+    *   A register can now name up to 32 inputs its rows come from, instead of 8. A later plan is told which tables a register's step read and how many items they held.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `functions_orchestration_services.py`, `RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md`)
+
+### **(v1.0.253)**
+
+#### Bug Fixes
+
+*   **The Planner Sees What Earlier Searches of a Turn Found Before It Searches Again**
+    *   When an answer says that something was not found, the planner decides whether another search could find it. It was shown a short summary of the missing items and nothing about the searches already made for them in the same turn, so it could choose one more search several times while most of the missing items were in files that had already been read in full.
+    *   The planner is now given every statement of what was not found, the inputs that show it, how each input was read (whole, partial, or the excerpts a search returned), and each earlier round: what it searched, how many sources were new, and whether the gap closed.
+    *   The planner still decides. The round limit and the rule that another round needs new sources have not changed.
+    *   (Ref: `functions_gap_loop.py`, `functions_claim_check.py`, `functions_orchestration_plan_successor.py`, `RUN25_GAP_ROUND_FACTS_FIX.md`)
+
+### **(v1.0.252)**
+
+#### Bug Fixes
+
+*   **Planner Golden Tests No Longer Fail When a Source Line Moves**
+    *   The saved fixture for chat orchestration with workflow hand-off unavailable held line numbers of four application modules. Adding a line above a function failed four test cases, although the planner did the same thing.
+    *   The fixture now holds the file and function where a refusal was raised, without the line. Every other difference still fails the comparison. Telemetry still logs the line number.
+    *   A new test reads every JSON fixture and names any that pins a line of an application source file.
+    *   (Ref: `functions_appinsights.py`, `test_support/golden_records.py`, `test_golden_fixtures_hold_no_source_line.py`, `test_orchestration_workflow_handoff_off_golden.py`, `GOLDEN_SOURCE_LINE_NUMBERS_FIX.md`)
+
+### **(v1.0.250)**
+
+#### Bug Fixes
+
+*   **A Follow-Up Is Offered the Records Its Earlier Answer Was Written From**
+    *   "Export that as a CSV" after two or more turns could be written again from the last answer's text. The planner was offered only the results of the turn the request named, so the records an earlier turn had calculated were missing, and row counts and values changed between runs.
+    *   A turn is now offered the results of the turns it names and every result those were made from, followed through the saved plans to the first one. The limit of 10 runs stays: the named turns keep their places and the nearest earlier turns fill the rest.
+    *   Each offered result, answers included, now says which results it was made from (`made_from`) and how many of those are not offered (`made_from_not_offered`).
+    *   A turn that is hidden, masked, removed or outside a fresh content review is never offered this way.
+    *   (Ref: `route_backend_orchestration.py`, `functions_orchestration_services.py`, `functions_orchestration_shown_outputs.py`, `functions_orchestration_planner.py`, `RUN25_OFFERED_RESULT_LINEAGE_FIX.md`)
+
+### **(v1.0.249)**
+
+#### Bug Fixes
+
+*   **A Read Answered "Not Found" Is a Result, Not a Broken Action**
+    *   When a service answered an action's read with HTTP 404 or 410, chat orchestration counted the call as failed. The step failed, the answer was skipped, and the reply told the person to ask an admin. The step now completes, and the answer is told which call found nothing, so the reply can say so. A create, update or delete answered 404 or 410 was not done, so its step still fails and what depends on it does not run.
+    *   Any other error status still fails the step when no call succeeded. The step now records which call it was, its arguments and the status, so a revised plan can act on it.
+    *   An OpenAPI action whose specification holds only GET and HEAD operations is now read-only. A failed step of one is tried again without asking for confirmation. An action with any other operation, even one that is turned off, still asks.
+    *   The OpenAPI, Bitbucket, Cosmos DB query, SQL query, SQL schema, Log Analytics and RocksDB plugins now state the type of every error they return. A test reads the plugin code and fails on an untyped one.
+    *   (Ref: `functions_orchestration_actions.py`, `functions_action_manifest.py`, `functions_orchestration_adapters.py`, `openapi_plugin.py`, `test_orchestration_action_not_found_result.py`, `ACTION_NOT_FOUND_RESULT_AND_READ_ONLY_OPENAPI_FIX.md`)
+
 ### **(v1.0.248)**
 
 #### Bug Fixes

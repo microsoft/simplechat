@@ -1,6 +1,6 @@
 # Orchestration Earlier Turn Facts
 
-Version: 1.0.230
+Version: 1.0.254
 Implemented in: 1.0.200 (earlier outputs, section 2a: 1.0.230)
 
 ## Overview
@@ -61,7 +61,7 @@ flowchart TD
   retracted message no longer equals the saved reply, so a kept original never replaces a
   changed answer. A run with no saved reply is not associated.
 - **Every named message is associated** (`route_backend_orchestration.py`), not only those of a
-  turn the resolver said needs no retrieval. Which runs are offered to the turn is unchanged.
+  turn the resolver said needs no retrieval. Which runs are offered to the turn is section 2b.
 - **The binding** (`plan_request`, `functions_orchestration_planner.py`) runs after the
   selected-source wiring, so an answer step the server already wired to this plan's reading
   steps is left as it is. It sets `knowledge_basis` to `sources` unless the planner wrote
@@ -146,6 +146,34 @@ it yields outputs, which typed argument names its maker, and how a later turn is
 
 Fix: [EARLIER_OUTPUT_NOT_BOUND_FIX.md](../fixes/EARLIER_OUTPUT_NOT_BOUND_FIX.md).
 
+### 2b. Which earlier results a turn is offered (from 1.0.250)
+
+```mermaid
+flowchart TD
+    Q[A follow-up] --> S{Needs no sources and<br/>names earlier answers?}
+    S -- yes --> N[Selected: the runs of those answers]
+    S -- no --> A[Selected: every run this turn may read]
+    N --> K[The newest 10 selected runs offer all their results]
+    A --> K
+    K --> L[Follow each result's saved bindings<br/>to the results it was made from, to the end]
+    L --> V{Its turn is still visible and inside<br/>any fresh content review?}
+    V -- no --> X[Not offered: made_from_not_offered counts it]
+    V -- yes --> R{Room within 10 runs?<br/>nearest first}
+    R -- yes --> O[Offered: only the results that were reached]
+    R -- no --> X
+```
+
+- **One function decides it:** `_offered_results` (`route_backend_orchestration.py`), with
+  `offered_result_lineage` (`functions_orchestration_services.py`) for the walk. The walk reads
+  bindings and aliases in saved plans, never text.
+- **`made_from` is on every offered result**, an answer included, so a planner can tell the
+  records from the answer written from them.
+- **`made_from_not_offered`** counts the results it was made from that this turn does not hold,
+  for any reason: the run or result limit, a result that is incomplete or no longer accessible,
+  a hidden turn. `retained_results_lineage.runs_not_offered` counts the runs the limit left out.
+
+Fix: [RUN25_OFFERED_RESULT_LINEAGE_FIX.md](../fixes/RUN25_OFFERED_RESULT_LINEAGE_FIX.md).
+
 ### 3. An inherited scope is not asked about
 
 Since 1.0.193 a turn that states no sources reads the chat's latest stated ones
@@ -172,6 +200,9 @@ before. In run 24, TRE-14 turn 2's planner was offered a 152-item result whose f
 columns held nothing, and asked the person to name the items. See
 [RUN24_EMPTY_RESULT_COLUMNS_FIX.md](../fixes/RUN24_EMPTY_RESULT_COLUMNS_FIX.md).
 
+From 1.0.254, a column of records an answer step wrote also carries `expected_in_every_row: true`
+when its plan declared it not nullable and some of its cells are empty.
+
 ### 5. What an earlier register listed
 
 From 1.0.232, an earlier records output an answer step wrote carries `enumerates` in
@@ -180,6 +211,10 @@ condition, and where those inputs' results can be read back from the run, their 
 (`results`) and their items together (`items_in`). A register of 13 rows then reads as 13
 selected from a stated number of items, or as written by the step with no input to count. See
 [RUN24_RECORDS_ENUMERATION_FIX.md](../fixes/RUN24_RECORDS_ENUMERATION_FIX.md).
+
+From 1.0.254, a register declared `authored` by a step that read records carries the names of
+those inputs (`records_inputs`) and their items together (`items_in`). See
+[RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md](../fixes/RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md).
 
 ### Log records and the turn ledger
 
