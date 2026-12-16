@@ -1,6 +1,6 @@
 # Orchestration Turn Ledger
 
-Version: 1.0.230
+Version: 1.0.255
 Implemented in: 0.261.501
 
 ## Overview
@@ -152,6 +152,7 @@ codes only:
 | `attempt_count`, `step_count`, `failed_step_count` | The turn's attempts and steps |
 | `recovery_count`, `recovered_count` | Step and attempt recoveries applied, and step recoveries after which the step completed |
 | `last_attempt_outcome`, `last_attempt_code` | How the last attempt ended |
+| `ended_failed_results_shown_count`, `ended_failed_results_withheld_count`, `ended_failed_results_not_readable_count` | When the last attempt ended the turn with no answer: the finished results its reply listed, by state (from 1.0.255) |
 | `turn_outcome` | The turn's status when the record was logged |
 
 ### Configuration

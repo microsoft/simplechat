@@ -599,6 +599,14 @@ Run view. The explanation distinguishes a measured timeout from a user-requested
 Stop and describes the work that could not finish. If answering also fails, a
 status explanation still reports the incomplete request.
 
+From **1.0.255**, when a request ends with no answer, the reply also names the
+steps that finished and the steps that did not. Each result you can read has a
+card under the reply. Select a card to open it: an agent's reply, an action's
+result, an analysis or comparison report, prepared text, or the links a web step
+found. Opening a card reads a saved result. It runs nothing again, and it does not
+affect **Retry from failed step**. A result marked as withheld or no longer
+readable has no card.
+
 For checkpoint-based runs without individual file recovery, use **Retry from
 failed step** when the run has recoverable saved progress.
 Review which steps will be reused and which work will execute. Completed steps

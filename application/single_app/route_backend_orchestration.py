@@ -73,7 +73,7 @@ from public_chat_scope_state import PublicChatScopeError, current_public_chat_sc
 from public_source_policy import current_public_source_policy, public_source_policy_context
 from functions_public_workspaces import resolve_public_chat_workspace_ids
 from functions_chat_content_checks import (
-    CHECK_METADATA, check_chat_content, orchestration_input_text,
+    CHECK_METADATA, check_chat_content, check_display_text, orchestration_input_text,
     should_withhold_chat_event, strip_private_chat_checks,
 )
 from functions_chat_content_review import (
@@ -147,6 +147,7 @@ from functions_image_references import ImageReferenceError
 import functions_conversation_reference_runtime as _conversation_reference_runtime
 from functions_conversation_references import ConversationReferenceError
 from functions_person_wait import build_person_wait
+from functions_orchestration_completed_results import STATE_SHOWN, listed_result, open_listed_result
 from functions_orchestration_events import (
     build_cancelled_event,
     build_conversation_metadata_event,
@@ -2666,6 +2667,8 @@ def _run_summary_row(record, *, include_artifacts=False):
         if "execution_steps" in row:
             row["execution_steps"] = _hide_removed_step_summaries(row["execution_steps"])
         row["artifact_count"] = 0
+        # A removed reply names no result, and the result route serves none.
+        row.pop("completed_results", None)
     return row
 
 
@@ -6730,6 +6733,71 @@ def register_route_backend_orchestration(bp):
             return jsonify({'error': 'The run steps could not be loaded.'}), 500
 
         return jsonify({'run_id': run_id, 'steps': steps}), 200
+
+    @bp.route("/api/v2/orchestration/runs/<run_id>/results/<step_id>", methods=["GET"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def orchestration_run_completed_result(run_id, step_id):
+        """One completed step's result, listed under a reply that has no answer (from 1.0.255).
+
+        Serves only a step that reply lists as readable: a client names no output and no saved
+        reference, so this is not a general reader of results. The run's owner, the conversation
+        and every source the result came from are confirmed again on each read, a reply that was
+        removed serves nothing, and text checked under other content settings is checked again.
+        """
+        user_id = get_current_user_id()
+        if not user_id:
+            return jsonify({'error': 'User not authenticated'}), 401
+
+        conversation_id = _text(request.args.get('conversation_id'))
+
+        def unavailable(exc, status, message):
+            log_event(
+                '[ORCHESTRATION_RUNS] A completed result could not be opened.',
+                level=logging.WARNING if status < 500 else logging.ERROR, extra={
+                    **workflow_log_context(run_id=run_id, conversation_id=conversation_id, step_id=step_id),
+                    'stage': 'completed_result', 'error_type': type(exc).__name__, 'status_code': status,
+                },
+            )
+            return jsonify({'error': message}), status
+
+        try:
+            record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id or None, strict=True)
+            if not record:
+                return jsonify({'error': 'Result not found.'}), 404
+            _authorize_context_conversation(record['conversation_id'], user_id)
+            if is_legacy_plan(record.get('plan')):
+                return _legacy_plan_response()
+            listed = listed_result(record, step_id)
+            # The reply is always read: one an administrator removed, or that was deleted, serves nothing.
+            if listed is None or _run_response_removed({**record, 'chat_content_checked_output': True}):
+                return jsonify({'error': 'Result not found.'}), 404
+            entry, reference = listed
+            settings = get_settings()
+            services = _orchestration_services(user_id, record['conversation_id'], settings=settings)
+            text, truncated = open_listed_result(entry, reference, services.results)
+            decision = check_display_text(
+                'step_result', {'text': text}, user_id=user_id, settings=settings,
+                stamp=entry.get('display_check'),
+            )
+        except ConversationContextError:
+            return jsonify({'error': 'Result not found.'}), 404
+        except (PermissionError, DocumentHeldError) as exc:
+            return unavailable(exc, 403, 'Access to this result could not be confirmed.')
+        except (ResultContractError, ValueError) as exc:
+            return unavailable(exc, 409, 'This result has changed or is no longer complete.')
+        except Exception as exc:
+            return unavailable(exc, 503, 'This result is temporarily unavailable. Try again.')
+        withheld = decision.state == 'withheld'
+        response = jsonify({
+            'run_id': run_id, 'step_id': step_id, 'title': entry['title'], 'form': entry['form'],
+            'state': decision.state if withheld else STATE_SHOWN,
+            'text': None if withheld else text, 'truncated': truncated and not withheld,
+            **({'notice': decision.notice} if withheld else {}),
+        })
+        response.headers['Cache-Control'] = 'no-store'
+        return response, 200
 
     def _workflow_proposal_response(run_id, conversation_id, decide):
         """Authorize a workflow proposal request's conversation and run, then answer it with ``decide``.

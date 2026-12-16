@@ -1063,6 +1063,15 @@ message reports incomplete work if the answering model cannot finish. The
 conversation does not depend on a successful model call to explain an execution
 failure.
 
+Since **1.0.255**, the reply of a turn that ends with no answer also names the steps
+that finished and the steps that failed, and each finished result opens from a card under
+it. `functions_orchestration_completed_results.py` holds the one table of which results
+are shown and why the others are not. An attempt the server follows with another lists
+nothing. The page reads one result at a time from
+`GET /api/v2/orchestration/runs/<run_id>/results/<step_id>`, which confirms access and the
+content check again. See the
+[completed results fix](../fixes/RUN25_COMPLETED_RESULTS_DELIVERED_FIX.md).
+
 Completed steps save full reusable results in private, versioned checkpoints.
 **Retry from failed step** creates a linked attempt of the same effective plan
 and restores valid completed results without calling their adapters again.
