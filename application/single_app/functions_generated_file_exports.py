@@ -1038,12 +1038,21 @@ def _resolve_named_entry(calls, entry):
     }
 
 
+def _payload_is_returned_error(payload):
+    """Whether a call returned an error object, which is no row of a file.
+
+    Several plugins return their error as an ordinary result, so the call's record says it
+    succeeded. This is the definition orchestration uses for an action's calls.
+    """
+    return isinstance(payload, dict) and (payload.get('success') is False or bool(payload.get('error')))
+
+
 def _gather_call_rows(candidates, argument_columns):
     """The rows of one function's calls, in call order, without those an earlier call gave."""
     pages = []
     for call in candidates:
         payload = _parse_function_result_payload(call.get('function_result'))
-        page_rows = _extract_function_result_rows(payload)
+        page_rows = [] if _payload_is_returned_error(payload) else _extract_function_result_rows(payload)
         if page_rows:
             pages.append((_call_arguments(call), payload, page_rows))
     arguments = _distinct(argument for call_arguments, _payload, _rows in pages for argument in call_arguments)

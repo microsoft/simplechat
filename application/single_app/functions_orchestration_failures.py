@@ -510,6 +510,11 @@ AUTHOR_STATEMENT_STANDS = 'author_statement_stands'
 # (from 1.0.232): rows all is one row per item of the input, rows selected at most one. Kept on the
 # step's record as its observation, stated in the reply's note, and read by a later plan.
 RECORDS_ENUMERATION_DIFFERS = 'records_enumeration_differs'
+# An answer step refused before it wrote anything, for what its inputs are (from 1.0.248). Kept
+# on the step's record as its observation: the contract's closed code, the facts it was checked
+# against and what each input reads. In run 25 (OAGT-04) the planner was told only
+# "result_invalid" and returned the refused shape three times.
+ANSWER_PREPARATION_REFUSED = 'answer_preparation_refused'
 OBSERVED_NAMES_MAX = 256
 OBSERVED_NAME_CHARS = 200
 
@@ -544,6 +549,60 @@ def request_names_observation(kind, not_found, available, *, document_id=None, d
         observation['dataset'] = dataset[:OBSERVED_NAME_CHARS]
     if type(engine_code) is str and _CLOSED_CODE.fullmatch(engine_code):
         observation['engine_code'] = engine_code
+    return observation
+
+
+# What the calls of an action step came to, when one found nothing there or failed (from 1.0.249).
+# Kept on the step's record as its observation, so a plan revision reads which call it was, its
+# arguments and the status the service replied with. Before, the record of a failed action step
+# held a code and a fixed message (run 25, OAGT-05: one GET answered HTTP 404).
+ACTION_CALL_OUTCOMES = 'action_call_outcomes'
+# The call came back with data; the thing it asked for is not there, which is the service's
+# answer to it; or the call itself failed.
+CALL_RETURNED, CALL_NOT_FOUND, CALL_FAILED = 'returned', 'not_found', 'failed'
+ACTION_CALLS_MAX = 10
+ACTION_CALL_ARGUMENTS_MAX = 12
+ACTION_CALL_ARGUMENT_CHARS = 200
+
+
+def action_calls_observation(calls):
+    """The typed observation of an action step's calls that returned no data, or None.
+
+    ``calls`` holds every call in order: ``function``, ``outcome``, ``arguments`` (already
+    redacted) and, where the result was typed, ``error_type``, ``status_code`` and ``method``.
+    Nothing of a service's reply text is kept. The list is bounded and says when it is cut.
+    """
+    calls = list(calls or ())
+    stated = []
+    for position, call in enumerate(calls, start=1):
+        if call.get('outcome') not in (CALL_NOT_FOUND, CALL_FAILED):
+            continue
+        entry = {'position': position, 'outcome': call['outcome']}
+        if isinstance(call.get('function'), str) and call['function']:
+            entry['function'] = call['function'][:OBSERVED_NAME_CHARS]
+        if type(call.get('error_type')) is str and _CLOSED_CODE.fullmatch(call['error_type']):
+            entry['error_type'] = call['error_type']
+        if type(call.get('status_code')) is int:
+            entry['status_code'] = call['status_code']
+        if type(call.get('method')) is str and re.fullmatch(r'[A-Z]{3,10}', call['method']):
+            entry['method'] = call['method']
+        arguments = call.get('arguments') if isinstance(call.get('arguments'), dict) else {}
+        entry['arguments'] = {
+            str(name)[:OBSERVED_NAME_CHARS]: (
+                value if value is None or isinstance(value, (bool, int, float))
+                else (value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str))[
+                    :ACTION_CALL_ARGUMENT_CHARS]
+            )
+            for name, value in list(arguments.items())[:ACTION_CALL_ARGUMENTS_MAX]
+        }
+        stated.append(entry)
+    if not stated:
+        return None
+    observation = {
+        'code': ACTION_CALL_OUTCOMES, 'call_count': len(calls), 'calls': stated[:ACTION_CALLS_MAX],
+    }
+    if len(stated) > ACTION_CALLS_MAX:
+        observation['calls_not_all_listed'] = True
     return observation
 
 
@@ -583,15 +642,72 @@ def engine_fault_observation(*, engine_code, stage, operation=None, document_ids
     return observation
 
 
+# The facts each refusal of an answer step's preparation states (from 1.0.248), by the contract's
+# closed code. A refusal of any other code states its code and what the inputs read.
+ANSWER_PREPARATION_FACTS = {
+    'result_tabular_sources_incomplete': (
+        'required_document_ids', 'covered_document_ids', 'document_ids_not_reached',
+    ),
+    'result_tabular_records_incomplete': (
+        'required_document_ids', 'document_ids_with_complete_records',
+        'document_ids_without_complete_records',
+    ),
+    'result_tabular_preparation_incomplete': ('required_document_ids', 'rule'),
+    'result_tabular_calculation_incomplete': ('required_document_ids', 'rule'),
+}
+# The arguments of an answer step its inputs are checked against before it writes: the
+# condition a refusal is about, which a revision's check compares (from 1.0.248).
+ANSWER_PREPARATION_ARGUMENTS = ('tabular_requirement',)
+ANSWER_PREPARATION_IDS_MAX = 50
+ANSWER_PREPARATION_INPUTS_MAX = 20
+
+
+def answer_preparation_observation(execution_code, *, facts=None, inputs_read=()):
+    """The typed observation of an answer step refused for what its inputs are (from 1.0.248).
+
+    ``facts`` are the ones ``ANSWER_PREPARATION_FACTS`` names for the code: lists of document ids
+    and a closed rule. ``inputs_read`` is one ``(input name, what it reads)`` pair per input.
+    What is read is listed in an order that does not follow the names, and the names are listed
+    apart, so ``observation_subject`` is the same for a step that renamed its inputs.
+    """
+    code = (
+        execution_code if type(execution_code) is str and _CLOSED_CODE.fullmatch(execution_code)
+        else 'result_contract_invalid'
+    )
+    observation = {'code': ANSWER_PREPARATION_REFUSED, 'execution_code': code}
+    facts = facts if isinstance(facts, dict) else {}
+    for name in ANSWER_PREPARATION_FACTS.get(code, ()):
+        value = facts.get(name)
+        if name == 'rule':
+            if type(value) is str and _CLOSED_CODE.fullmatch(value):
+                observation[name] = value
+            continue
+        identifiers = sorted({item[:OBSERVED_NAME_CHARS] for item in value or () if isinstance(item, str) and item})
+        observation[name] = identifiers[:ANSWER_PREPARATION_IDS_MAX]
+        if len(identifiers) > ANSWER_PREPARATION_IDS_MAX:
+            observation[f'{name}_not_all_listed'] = True
+    pairs = [(name, dict(read)) for name, read in inputs_read or () if isinstance(name, str) and isinstance(read, dict)]
+    observation['inputs_read'] = sorted(
+        (read for _name, read in pairs), key=lambda read: json.dumps(read, sort_keys=True, default=str),
+    )[:ANSWER_PREPARATION_INPUTS_MAX]
+    observation['input_names'] = sorted(name[:OBSERVED_NAME_CHARS] for name, _read in pairs)[:ANSWER_PREPARATION_INPUTS_MAX]
+    if len(pairs) > ANSWER_PREPARATION_INPUTS_MAX:
+        observation['inputs_read_not_all_listed'] = True
+    return observation
+
+
 def observation_subject(observation):
     """A digest of what a refusal was about: its observation without the source's own listing.
 
     Two refusals of the same names in the same document have the same subject, whatever the step
-    that asked was called. None for no observation.
+    that asked was called, and (from 1.0.248) whatever it called its inputs. None for no
+    observation.
     """
     if not isinstance(observation, dict) or not observation:
         return None
-    subject = {name: value for name, value in observation.items() if name not in ('names_that_exist',)}
+    subject = {
+        name: value for name, value in observation.items() if name not in ('names_that_exist', 'input_names')
+    }
     try:
         encoded = json.dumps(subject, ensure_ascii=False, sort_keys=True, default=str)
     except (TypeError, ValueError):

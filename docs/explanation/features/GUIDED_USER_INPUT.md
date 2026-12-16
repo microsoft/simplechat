@@ -120,6 +120,10 @@ retains completed steps, and requires the question's explicit continuation claim
 before resuming it. Human wait accounting remains bounded by the existing
 one-day interaction allowance.
 
+While an orchestration run waits on the person, V2 releases the turn's busy state, so
+the form can be answered. From 1.0.242 this holds whether the page streams the run or
+reads its saved record ([fix](../fixes/POLLED_RUN_PERSON_WAIT_FORM_FIX.md)).
+
 The composer's Stop action targets the saved standalone input request during
 continuation. A reopened continuing request also offers **Stop saved work**.
 Cancellation is checked while waiting for a provider, not only after its next

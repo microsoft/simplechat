@@ -301,6 +301,20 @@ def test_one_partial_result_makes_the_file_partial():
     assert [item["rows_truncated"] for item in resolved["results"]] == [False, True]
 
 
+@pytest.mark.parametrize("error", [
+    # The shapes plugins return without marking the call as failed (typed from 1.0.249).
+    {"error": "Query failed.", "error_type": "query_failed"},
+    {"error": "No rows found.", "error_type": "not_found", "reads_only": True},
+    {"success": False, "error_type": "validation", "operation": "read"},
+])
+def test_an_error_a_call_returned_is_no_row(error):
+    failed = {**_citation("read", [], {"page": 2}), "function_result": error}
+    refused = resolve([{"function_name": "read"}], [failed])
+    assert refused["finding"] == "result_has_no_rows" and refused["nameable_results"] == []
+    beside_rows = resolve([{"function_name": "read"}], [_citation("read", [{"id": 1}], {"page": 1}), failed])
+    assert beside_rows["rows"] == [{"id": 1}]
+
+
 # --- Conditions --------------------------------------------------------------------------------
 
 

@@ -39,6 +39,7 @@ One value is an equality; several are a set. Text is compared exactly, a number 
 - With several results, each row has a `source_result` column, and the columns are the union. A cell is empty where its result has no such column.
 - An added column never overwrites a column the result already has. It is renamed (`source_result_2`, `call_parameter`), and the result says so.
 - One result with no condition makes the same file as before.
+- An error that a call returned is never a row. Several plugins return their error as an ordinary result, with its type (from 1.0.249), so the call's record says that it succeeded.
 
 ### What the agent is told
 

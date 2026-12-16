@@ -13,6 +13,62 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The agent is told how many rows were kept, left out and dropped as repeats. A name that cannot be used returns what can be named, with row counts and columns.
     *   (Ref: `generated_file_plugin.py`, `functions_generated_file_exports.py`, `plugin_invocation_logger.py`, `test_generated_file_several_named_results.py`, `FILE_FROM_SEVERAL_NAMED_RESULTS_FIX.md`)
 
+### **(v1.0.249)**
+
+#### Bug Fixes
+
+*   **A Read Answered "Not Found" Is a Result, Not a Broken Action**
+    *   When a service answered an action's read with HTTP 404 or 410, chat orchestration counted the call as failed. The step failed, the answer was skipped, and the reply told the person to ask an admin. The step now completes, and the answer is told which call found nothing, so the reply can say so. A create, update or delete answered 404 or 410 was not done, so its step still fails and what depends on it does not run.
+    *   Any other error status still fails the step when no call succeeded. The step now records which call it was, its arguments and the status, so a revised plan can act on it.
+    *   An OpenAPI action whose specification holds only GET and HEAD operations is now read-only. A failed step of one is tried again without asking for confirmation. An action with any other operation, even one that is turned off, still asks.
+    *   The OpenAPI, Bitbucket, Cosmos DB query, SQL query, SQL schema, Log Analytics and RocksDB plugins now state the type of every error they return. A test reads the plugin code and fails on an untyped one.
+    *   (Ref: `functions_orchestration_actions.py`, `functions_action_manifest.py`, `functions_orchestration_adapters.py`, `openapi_plugin.py`, `test_orchestration_action_not_found_result.py`, `ACTION_NOT_FOUND_RESULT_AND_READ_ONLY_OPENAPI_FIX.md`)
+
+### **(v1.0.248)**
+
+#### Bug Fixes
+
+*   **An Answer Written From Agents That Read a Table Is No Longer Refused**
+    *   When an answer step read agent or action results that were made from a table, the plan had to declare the table, and the run then refused the step because it looked only at each input's own sources. The turn failed on every attempt with "The operation did not produce the complete named results declared by the plan", though every earlier step had completed. The run now follows what each result was made from, the way the plan rule does.
+    *   An answer step refused for what its inputs are now records which condition was not met, the documents it needed, the documents that reached it and what each input reads. The planner is given this when it revises the plan. Before, it was told only that the result was invalid.
+    *   A revised plan whose answer step would be refused for the same condition is returned to the planner before it runs, even when its instruction is reworded or its inputs are renamed.
+    *   (Ref: `functions_orchestration_result_runtime.py`, `functions_orchestration_schema.py`, `functions_orchestration_plan_successor.py`, `RUN25_TABLE_REACH_FIX.md`)
+
+### **(v1.0.247)**
+
+#### Bug Fixes
+
+*   **A Question an Action Can Answer Is No Longer Limited to the Conversation**
+    *   Some questions that an available action could answer were answered with "cannot be determined", often as the first message of a chat. The first step reads only the conversation. When it could not interpret the question, what it said about sources still limited the plan to the conversation.
+    *   When that step raises a question instead of resolving the request, the planner now decides with every document, agent and action it has. It can still ask the person the question.
+    *   Changes to an earlier answer, such as "put that in a table", still use only the conversation.
+    *   (Ref: `route_backend_orchestration.py`, `test_orchestration_unresolved_question_sources.py`, `ORCHESTRATION_UNRESOLVED_QUESTION_SOURCES_FIX.md`)
+
+*   **Test Connection Names the Setting to Correct**
+    *   When an action's settings were refused before connecting, **Test Connection** said only that the configuration was invalid. It now names each setting to correct, such as `endpoint` or `warehouse`, and the log record does too. A setting's value is never shown or logged.
+    *   This covers OpenAPI, Azure Maps, Blob Storage, Databricks, Log Analytics, MCP, Microsoft Decision, Snowflake and Tableau actions.
+    *   (Ref: `route_backend_plugins.py`, `plugin_health_checker.py`, `functions_action_manifest.py`, `ACTION_CONNECTION_TEST_NAMED_SETTINGS_FIX.md`)
+
+### **(v1.0.242)**
+
+#### Bug Fixes
+
+*   **An Agent's Form Inside an Orchestrated Run Shows Its Fields Without a Reload**
+    *   When an agent step asked a question, the V2 page could show "Submitting your answers…" with no fields, though nothing had been sent. The form appeared only after a reload.
+    *   This happened when the page follows a run by reading its saved progress. The page still counted itself busy with a run that was waiting for the person. It now stops as soon as it reads that the run is waiting, as it already did for a run it streams.
+    *   The composer, message Retry, and continuing a run with saved credentials are available during the wait too. The form is still held while another reply of the conversation is streaming.
+    *   (Ref: `orchestrationController.ts` `releaseWaitingSurface`, `test_v2_orchestration_polled_person_wait.mjs`, `test_v2_orchestration_agent_form_wait.py`, `POLLED_RUN_PERSON_WAIT_FORM_FIX.md`)
+
+### **(v1.0.240)**
+
+#### Bug Fixes
+
+*   **A Create, Update or Delete Through an OpenAPI Action Is No Longer Reported as a Failure**
+    *   The OpenAPI action accepted only HTTP 200. A request that created a record (201), was accepted for later (202) or returned nothing (204) was reported as failed, and chat offered a retry that could repeat it.
+    *   Every 2xx answer is now a success. A 202 says that the work is not finished, and an empty answer says that there was no content. The Smart HTTP action follows the same rule.
+    *   When the answer to a create, update or delete is lost, such as a timeout after the request was sent, the action says that the operation may have been done. A plan step that performs an operation then asks the person to check the service, and is not offered for retry.
+    *   (Ref: `openapi_plugin.py`, `smart_http_plugin.py`, `functions_orchestration_operations.py`, `test_openapi_success_status_outcomes.py`, `OPENAPI_SUCCESS_STATUS_FIX.md`)
+
 ### **(v1.0.238)**
 
 #### Bug Fixes

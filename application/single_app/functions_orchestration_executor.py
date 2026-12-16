@@ -101,7 +101,8 @@ from functions_workflow_collections import CollectionSizeError
 from functions_workflow_result_store import WorkflowResultIntegrityError, WorkflowResultStorageUnavailableError
 from functions_task_completeness import context_only_review_step_ids
 from functions_orchestration_failures import (
-    AUTHOR_STATEMENT_STANDS, ENGINE_FAULT, RECORDS_ENUMERATION_DIFFERS, REQUEST_NAMES_NOT_FOUND,
+    ACTION_CALL_OUTCOMES, ANSWER_PREPARATION_REFUSED, AUTHOR_STATEMENT_STANDS, ENGINE_FAULT, RECORDS_ENUMERATION_DIFFERS,
+    REQUEST_NAMES_NOT_FOUND,
 )
 from functions_orchestration_schema import (
     PLAN_STATUS_CANCELLED,
@@ -926,12 +927,15 @@ def _recorded_observation_codes():
     # An answer step's calculation inputs it could not use, or left out (from 1.0.86), what a
     # step asked of its source that the source does not hold (from 1.0.189), what an engine
     # that stopped said about it (from 1.0.221), a calculation author's statement that stood
-    # (from 1.0.222), and records whose rows differ from what their plan declares they
-    # enumerate (from 1.0.232).
+    # (from 1.0.222), records whose rows differ from what their plan declares they
+    # enumerate (from 1.0.232), an answer step refused for what its inputs are (1.0.248), and
+    # what an action step's calls came to: not found, or failed with its status (1.0.249).
     return (
+        ACTION_CALL_OUTCOMES,
         RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES,
         CALCULATION_INPUTS_NOT_SINGLE, CALCULATION_INPUTS_LEFT_OUT, REQUEST_NAMES_NOT_FOUND,
         ENGINE_FAULT, AUTHOR_STATEMENT_STANDS, RECORDS_ENUMERATION_DIFFERS,
+        ANSWER_PREPARATION_REFUSED,
     )
 
 
@@ -958,7 +962,7 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         'effects_uncertain': status == STEP_STATUS_RUNNING and step.get('capability_id') in _EFFECT_CAPABILITIES,
     }
     if step.get('step_id') in (getattr(context, 'read_only_action_steps', None) or ()):
-        # The step ran an action whose functions only read (``READ_ONLY_ACTION_TYPES``), so
+        # The step ran an action whose functions only read (``action_is_read_only``), so
         # nothing it did is uncertain and it may be run again without confirmation.
         record['action_read_only'] = True
         record['effects_uncertain'] = False

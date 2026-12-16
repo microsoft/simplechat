@@ -362,7 +362,10 @@ class SQLSchemaPlugin(BasePlugin):
                 "database_type": self.database_type,
                 "database": self.database
             })
-            error_result = {"error": error_msg}
+            error_result = {
+                "error": error_msg,
+                "error_type": "connection_failed" if isinstance(e, SqlConnectionError) else "schema_read_failed",
+            }
             if isinstance(e, SqlConnectionError):
                 error_result["error_code"] = e.diagnostic.code
             return ResultWithMetadata(
