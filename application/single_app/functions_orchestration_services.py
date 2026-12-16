@@ -34,7 +34,7 @@ from functions_orchestration_result_contracts import (
     narrative_result_ready,
 )
 from functions_orchestration_results import OrchestrationResultAccess, OrchestrationResults, ResultUnavailableError
-from functions_orchestration_shown_outputs import earlier_output_facts
+from functions_orchestration_shown_outputs import earlier_output_facts, result_alias, step_made_from
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, tabular_column_mapping_schema, tabular_mapping_from_profile,
 )
@@ -42,6 +42,8 @@ from functions_workflow_result_store import _orchestration_identity
 
 
 MAX_RESULT_ALIASES = 64
+# The most runs whose results one turn is offered.
+MAX_OFFERED_RUNS = 10
 
 
 def composition_profiles():
@@ -394,7 +396,8 @@ def _bounded_result_details(details):
                 **({"enumerates": detail["enumerates"]} if "enumerates" in detail else {}),
                 # Kept whole: a plan rule reads them, and each is bounded (from 1.0.230).
                 **{
-                    name: detail[name] for name in ("made_by", "shown_outputs", "made_from", "rendered_as")
+                    name: detail[name]
+                    for name in ("made_by", "shown_outputs", "made_from", "made_from_not_offered", "rendered_as")
                     if name in detail
                 },
             }
@@ -402,6 +405,88 @@ def _bounded_result_details(details):
             remaining -= size
         bounded[alias] = detail
     return {alias: bounded[alias] for alias in details}
+
+
+def _with_made_from_not_offered(details, made_from):
+    """Say on each detail how many of the results it was made from this turn does not hold.
+
+    ``made_from`` maps an alias to every result its step read. Worked out once the offer is
+    complete, so it counts each way a result is left out: the run limit, the alias limit, a
+    result that is incomplete or no longer accessible, a hidden turn (from 1.0.250).
+    """
+    for alias, detail in details.items():
+        missing = sum(item not in details for item in made_from.get(alias) or ())
+        if missing:
+            detail["made_from_not_offered"] = missing
+    return details
+
+
+def offered_result_lineage(selected, runs, *, visible=None):
+    """The runs whose results a turn is offered: those it selected, and every run holding a
+    result theirs were made from (from 1.0.250).
+
+    A follow-up named one turn and was offered that turn's results alone. When that turn's
+    answer was written from records an earlier turn calculated, the records were not offered,
+    and an export was written again from the answer's text (run 25: FEMA-02, FDA-10, USFS-08).
+
+    Followed by result, through the bindings of each run's saved plan, to its end: a selected
+    run offers all its results, an earlier run only the results that were reached. ``runs`` are
+    the runs this turn may read; nothing outside them is followed. ``visible(run)`` says
+    whether an earlier run's own turn may be offered; it is asked only about a run the lineage
+    reaches. Selected runs keep their places and the nearest earlier runs fill the rest of
+    ``MAX_OFFERED_RUNS``.
+
+    Returns ``runs`` (oldest first), ``offered`` ({run id: aliases} for the earlier runs) and
+    ``runs_not_offered``, how many reached runs the limit left out.
+    """
+    selected = list(selected)[-MAX_OFFERED_RUNS:]
+    chosen = {run.get("id") for run in selected}
+    position = {run.get("id"): index for index, run in enumerate(runs)}
+    # An alias is the result's own digest, so it names the same result in every run.
+    holders = {}
+    for run in [*(run for run in runs if run.get("id") not in chosen), *selected]:
+        for step_id, value in _run_tasks(run):
+            for reference in value.outputs:
+                holders[result_alias(reference)] = (run, step_id)
+    level = [alias for alias, (run, _step_id) in holders.items() if run.get("id") in chosen]
+    seen, offered, left_out, shown = set(level), {}, set(), {}
+    while level:
+        reached = list(dict.fromkeys(
+            source for alias in level for source in step_made_from(*holders[alias])
+            if source in holders and source not in seen
+        ))
+        seen.update(reached)
+        for alias in sorted(reached, key=lambda item: position.get(holders[item][0].get("id"), -1), reverse=True):
+            run = holders[alias][0]
+            run_id = run.get("id")
+            if run_id in chosen:
+                continue
+            if run_id not in shown:
+                shown[run_id] = visible is None or bool(visible(run))
+            if not shown[run_id]:
+                continue
+            if run_id not in offered:
+                if len(chosen) + len(offered) >= MAX_OFFERED_RUNS:
+                    left_out.add(run_id)
+                    continue
+                offered[run_id] = set()
+            offered[run_id].add(alias)
+        level = reached
+    return {
+        "runs": [run for run in runs if run.get("id") in chosen or run.get("id") in offered],
+        "offered": offered, "runs_not_offered": len(left_out),
+    }
+
+
+def _run_tasks(run):
+    """A run's saved step results that can be read, as ``(step id, TaskResult)``."""
+    tasks = run.get("task_results")
+    for step_id, value in (tasks.items() if type(tasks) is dict else ()):
+        try:
+            yield step_id, TaskResult.from_dict(value)
+        except Exception:
+            # Refused, with its code, where the run's results are admitted.
+            continue
 
 
 def result_documents_by_digest(runs):
@@ -418,13 +503,7 @@ def result_documents_by_digest(runs):
     for run in sorted(
         (item for item in runs or () if type(item) is dict), key=lambda item: str(item.get("created_at") or ""),
     ):
-        tasks = run.get("task_results")
-        for step_id, value in (tasks.items() if type(tasks) is dict else ()):
-            try:
-                task = TaskResult.from_dict(value)
-            except Exception:
-                # Refused, with its code, where the run's results are admitted.
-                continue
+        for step_id, task in _run_tasks(run):
             for reference in task.outputs:
                 found[canonical_digest(reference.to_dict())] = _result_source_documents(run, step_id, found)
     return found
@@ -445,7 +524,7 @@ def describe_result_aliases(aliases, runs):
     by_id = {run.get("id"): run for run in runs or () if type(run) is dict}
     digests = result_documents_by_digest(list(by_id.values()))
     shown_in = shown_answer_inputs(list(by_id.values()))
-    details, documents = {}, {}
+    details, documents, sources = {}, {}, {}
     for alias, reference in (aliases or {}).items():
         try:
             run = by_id.get(reference.producer.run_id)
@@ -454,23 +533,31 @@ def describe_result_aliases(aliases, runs):
             made_from = _result_source_documents(run, reference.producer.step_id, digests)
             details[alias] = _result_detail(run, reference, made_from, shown_in)
             documents[alias] = made_from
+            sources[alias] = step_made_from(run, reference.producer.step_id)
         except Exception:
             # One result that cannot be described is left as it was before: an alias alone.
             continue
-    return {"details": _bounded_result_details(details), "documents": documents}
+    return {
+        "details": _bounded_result_details(_with_made_from_not_offered(details, sources)),
+        "documents": documents,
+    }
 
 
-def discover_result_aliases(runs, results, *, documents_by_result=None):
+def discover_result_aliases(runs, results, *, documents_by_result=None, offered=None):
     """Return admitted refs, what each one is, the documents each was made from, and a
     count of inaccessible results.
 
     ``documents_by_result`` is ``result_documents_by_digest`` of the conversation's runs,
     when the caller has more of them than it offers here.
+
+    ``offered`` is ``offered_result_lineage``'s: a run it names offers only those aliases, and
+    is read after the others, so the alias limit never takes a place from a selected run.
     """
-    if type(runs) is not list or len(runs) > 10:
+    if type(runs) is not list or len(runs) > MAX_OFFERED_RUNS:
         raise ResultContractError("result_reference_untrusted")
+    offered = offered or {}
     aliases, unavailable_count = {}, 0
-    details, documents = {}, {}
+    details, documents, sources, position = {}, {}, {}, {}
     documents_by_result = {
         **result_documents_by_digest(runs),
         **(documents_by_result if type(documents_by_result) is dict else {}),
@@ -478,12 +565,18 @@ def discover_result_aliases(runs, results, *, documents_by_result=None):
     shown_in = shown_answer_inputs(runs)
 
     def found():
+        # Oldest run first, whatever order they were read in: the newest is described first.
+        order = sorted(aliases, key=position.get) if offered else list(aliases)
+        _with_made_from_not_offered(details, sources)
         return {
-            "aliases": aliases, "unavailable_count": unavailable_count,
-            "details": _bounded_result_details(details), "documents": documents,
+            "aliases": {alias: aliases[alias] for alias in order}, "unavailable_count": unavailable_count,
+            "details": _bounded_result_details({alias: details[alias] for alias in order}),
+            "documents": {alias: documents[alias] for alias in order},
         }
 
-    for run in runs:
+    for index, run in sorted(
+        enumerate(runs), key=lambda item: type(item[1]) is dict and item[1].get("id") in offered,
+    ):
         if (
             type(run) is not dict or run.get("user_id") != results.access.user_id
             or run.get("conversation_id") != results.access.conversation_id
@@ -522,6 +615,9 @@ def discover_result_aliases(runs, results, *, documents_by_result=None):
                 # workflow is followed through its run link; a later plan never reads any of them.
                 continue
             for reference in task.outputs:
+                alias = result_alias(reference)
+                if alias not in offered.get(run.get("id"), (alias,)):
+                    continue
                 made_from = _result_source_documents(run, task.producer.step_id, documents_by_result)
                 if reference.completeness.status != "complete" and not narrative_result_ready(reference):
                     continue
@@ -532,8 +628,9 @@ def discover_result_aliases(runs, results, *, documents_by_result=None):
                 except (PermissionError, DocumentHeldError):
                     unavailable_count += 1
                     continue
-                alias = f"saved_{canonical_digest(reference.to_dict())[:48]}"
                 aliases[alias] = reference
+                position[alias] = index
+                sources[alias] = step_made_from(run, task.producer.step_id)
                 details[alias] = _result_detail(run, reference, made_from, shown_in)
                 documents[alias] = made_from
                 if len(aliases) == MAX_RESULT_ALIASES:

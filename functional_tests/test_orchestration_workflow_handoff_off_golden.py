@@ -34,6 +34,10 @@ Recaptured in 1.0.252 (goldens pin no source line). Every difference is an ``err
 its line numbers: each frame is the file and the function that raised, recorded through
 ``test_support/golden_records.py``. Adding a line above a function no longer needs a recapture.
 
+Recaptured in 1.0.250 (offered results follow lineage, run 25). Every difference is the planner
+contract's description of made_from_not_offered and runs_not_offered, and the one-line shift
+it makes in the planner's error_site line numbers.
+
 Recaptured in 1.0.232 (records outputs state what they enumerate). Every difference is the
 planner contract's sentence on enumerates for a compose records-v1 output, and the line
 shifts it and the new plan rules make in the error_site line numbers.

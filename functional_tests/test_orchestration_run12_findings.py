@@ -433,10 +433,9 @@ def test_a_result_made_from_an_earlier_result_has_its_documents_in_any_order(mon
     # caller works the documents out before it narrows the runs.
     assert services.result_documents_by_digest([third]) == {digest(third_reference): []}
     route = _read("application", "single_app", "route_backend_orchestration.py")
-    listed = route.index("retained_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)")
-    narrowed = route.index("retained_runs = retained_runs[-10:]")
-    assert listed < route.index("documents_by_result = result_documents_by_digest(retained_runs)") < narrowed
-    assert "retained_runs, services.results, documents_by_result=documents_by_result," in route
+    # Every run read is given, not the runs selected from them (``_offered_results``, from 1.0.250).
+    assert "all_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)" in route
+    assert "documents_by_result=result_documents_by_digest(all_runs), offered=lineage['offered']," in route
 
 
 def _attempt(run_id, attempt_index, failure, retry_of=None):
