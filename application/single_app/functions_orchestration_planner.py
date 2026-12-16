@@ -81,13 +81,16 @@ from functions_orchestration_registry import (
 )
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
-    PLAN_BUDGET_EXCEEDED_CODE, RECORDS_AUTHORED_READS_RECORDS,
+    PLAN_BUDGET_EXCEEDED_CODE,
+    RECORDS_AUTHORED_READS_RECORDS,
     WORKFLOW_BLUEPRINT_INVALID_CODE,
     WORKFLOW_HANDOFF_INVALID_CODE,
     WORKFLOW_PROPOSAL_NOT_CONSUMABLE_CODE,
     WORKFLOW_RESULTS_INVALID_CODE,
     WORKFLOW_RUN_INVALID_CODE,
-    PlanValidationError, authored_records_observation, authored_records_over_records,
+    PlanValidationError,
+    authored_records_observation,
+    authored_records_over_records,
     available_information_plan,
     derive_plan_defaults,
     effective_plan_step_limit,
@@ -2512,7 +2515,9 @@ def plan_request(
     # asked about them: the person selected nothing this turn (from 1.0.200). The plan still
     # records which of them it does not read.
     coverage_told = scope_continued(seeds)
-    answers_bound_recorded, authored_told = [], False
+    # Whether the planner has been told which records inputs its authored records read.
+    authored_told = False
+    answers_bound_recorded = []
     source_default = _selected_source_default(
         source_candidates, (seeds or {}).get('document_ids'), authorized_document_ids,
     )
