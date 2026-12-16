@@ -89,7 +89,7 @@ with _test_dependencies():
         validate_mcp_tool_arguments,
     )
     from semantic_kernel_plugins.mcp_plugin import McpPlugin
-    from semantic_kernel_plugins.mcp_plugin_factory import McpPluginFactory
+    from functions_mcp_connector import McpConnector
     from test_support.versioning import assert_app_version_at_least
 
 
@@ -219,21 +219,21 @@ def test_factory_call_tool_normalizes_cached_tool_arguments():
         captured_call["arguments"] = arguments
         return {"success": True, "received_arguments": arguments}
 
-    original_run_with_retries = McpPluginFactory.__dict__["_run_with_retries"]
-    original_call_tool_once = McpPluginFactory.__dict__["_call_tool_once"]
-    McpPluginFactory._run_with_retries = classmethod(fake_run_with_retries)
-    McpPluginFactory._call_tool_once = classmethod(fake_call_tool_once)
+    original_run_with_retries = McpConnector.__dict__["_run_with_retries"]
+    original_call_tool_once = McpConnector.__dict__["_call_tool_once"]
+    McpConnector._run_with_retries = classmethod(fake_run_with_retries)
+    McpConnector._call_tool_once = classmethod(fake_call_tool_once)
     try:
         result = asyncio.run(
-            McpPluginFactory.call_tool_from_config(
+            McpConnector.call_tool_from_config(
                 _mcp_manifest(_splunk_type_tool()),
                 "get-splunk-objects",
                 {"kwargs": {"type": "savedsearch", "count": 25}},
             )
         )
     finally:
-        McpPluginFactory._run_with_retries = original_run_with_retries
-        McpPluginFactory._call_tool_once = original_call_tool_once
+        McpConnector._run_with_retries = original_run_with_retries
+        McpConnector._call_tool_once = original_call_tool_once
 
     assert result["success"] is True
     assert captured_call["tool_name"] == "get-splunk-objects"
@@ -256,21 +256,21 @@ def test_factory_preserves_wrapper_without_cached_tool_metadata():
         captured_call["arguments"] = arguments
         return {"success": True, "received_arguments": arguments}
 
-    original_run_with_retries = McpPluginFactory.__dict__["_run_with_retries"]
-    original_call_tool_once = McpPluginFactory.__dict__["_call_tool_once"]
-    McpPluginFactory._run_with_retries = classmethod(fake_run_with_retries)
-    McpPluginFactory._call_tool_once = classmethod(fake_call_tool_once)
+    original_run_with_retries = McpConnector.__dict__["_run_with_retries"]
+    original_call_tool_once = McpConnector.__dict__["_call_tool_once"]
+    McpConnector._run_with_retries = classmethod(fake_run_with_retries)
+    McpConnector._call_tool_once = classmethod(fake_call_tool_once)
     try:
         result = asyncio.run(
-            McpPluginFactory.call_tool_from_config(
+            McpConnector.call_tool_from_config(
                 manifest,
                 "unknown-tool",
                 wrapped_arguments,
             )
         )
     finally:
-        McpPluginFactory._run_with_retries = original_run_with_retries
-        McpPluginFactory._call_tool_once = original_call_tool_once
+        McpConnector._run_with_retries = original_run_with_retries
+        McpConnector._call_tool_once = original_call_tool_once
 
     assert result["success"] is True
     assert captured_call["tool_name"] == "unknown-tool"

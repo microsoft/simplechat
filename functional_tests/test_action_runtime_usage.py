@@ -52,7 +52,7 @@ async def _exercise():
     from semantic_kernel import Kernel
     from semantic_kernel.functions import KernelArguments, kernel_function
     from semantic_kernel_plugins.mcp_plugin import McpPlugin
-    from semantic_kernel_plugins.mcp_plugin_factory import McpPluginFactory
+    from functions_mcp_connector import McpConnector
     from semantic_kernel_plugins.openapi_plugin import OpenApiPlugin
     import semantic_kernel_plugins.plugin_invocation_logger as logger
 
@@ -251,8 +251,8 @@ async def _exercise():
             load_tools_flag=True, connect=AsyncMock(), close=AsyncMock(),
         )
         with action_usage.action_usage_identity("mcp-user"), \
-                patch.object(McpPluginFactory, "create_connector", return_value=connector), \
-                patch("semantic_kernel_plugins.mcp_plugin_factory.asyncio.sleep", new=AsyncMock()):
+                patch.object(McpConnector, "create_connector", return_value=connector), \
+                patch("functions_mcp_connector.asyncio.sleep", new=AsyncMock()):
             baseline = len(events)
             result = await kernel.invoke(
                 plugin_name=mcp_name, function_name="echo", arguments=KernelArguments(kwargs={"text": CANARY}),
@@ -267,7 +267,7 @@ async def _exercise():
 
         connector.session.call_tool = AsyncMock(return_value=raw)
         with action_usage.action_usage_identity("mcp-user"), \
-                patch.object(McpPluginFactory, "create_connector", return_value=connector):
+                patch.object(McpConnector, "create_connector", return_value=connector):
             baseline = len(events)
             await kernel.invoke(
                 plugin_name=mcp_name, function_name="call_tool",
@@ -279,7 +279,7 @@ async def _exercise():
         raw.isError = True
         connector.session.call_tool = AsyncMock(return_value=raw)
         with action_usage.action_usage_identity("mcp-user"), \
-                patch.object(McpPluginFactory, "create_connector", return_value=connector):
+                patch.object(McpConnector, "create_connector", return_value=connector):
             baseline = len(events)
             await kernel.invoke(
                 plugin_name=mcp_name, function_name="echo", arguments=KernelArguments(kwargs={}),

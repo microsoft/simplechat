@@ -38,7 +38,7 @@ from functions_snowflake_operations import (  # noqa: E402
 from functions_tableau_operations import TABLEAU_AUTH_METHOD_PAT, TABLEAU_PLUGIN_TYPE  # noqa: E402
 from semantic_kernel_plugins.databricks_plugin_factory import DatabricksPluginFactory  # noqa: E402
 from semantic_kernel_plugins.mcp_plugin import McpPlugin  # noqa: E402
-from semantic_kernel_plugins.mcp_plugin_factory import McpPluginFactory  # noqa: E402
+from functions_mcp_connector import McpConnector  # noqa: E402
 from semantic_kernel_plugins.snowflake_plugin_factory import SnowflakePluginFactory  # noqa: E402
 from semantic_kernel_plugins.sql_query_plugin import SQLQueryPlugin  # noqa: E402
 from semantic_kernel_plugins.tableau_plugin_factory import TableauPluginFactory  # noqa: E402
@@ -236,7 +236,7 @@ def _mcp_manifest(input_schema=None, **fields):
 
 
 def test_mcp_answers_its_argument_checks_as_refusals_before_any_connection():
-    with patch.object(McpPluginFactory, "create_connector") as create:
+    with patch.object(McpConnector, "create_connector") as create:
         refusal = _assert_refusal(asyncio.run(McpPlugin(_mcp_manifest()).call_tool("", {})), "tool_name_required", "tool_name")
         assert refusal["allowed_values"] == ["echo"]
         refusal = _assert_refusal(
@@ -257,7 +257,7 @@ def test_mcp_answers_its_argument_checks_as_refusals_before_any_connection():
 def test_an_mcp_tool_with_no_usable_schema_keeps_its_validation_error():
     """A schema the tool declares wrongly is the configuration's fault, not the arguments'."""
     broken = _mcp_manifest(input_schema={"type": "not-a-json-schema-type"})
-    with patch.object(McpPluginFactory, "create_connector") as create:
+    with patch.object(McpConnector, "create_connector") as create:
         result = asyncio.run(McpPlugin(broken).call_tool("echo", {"text": "hello"}))
     assert result["success"] is False and result["error_type"] == "validation"
     assert read_argument_refusal(result) is None and create.call_count == 0

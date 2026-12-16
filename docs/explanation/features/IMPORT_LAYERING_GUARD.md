@@ -131,6 +131,8 @@ that held the code and two above, and raised one module: the list went to 112 li
 them out of the chat route: the list went to 98 links, and none ends at a route.
 `test_route_layering.py` also refuses a route's module name held as a string below the routes
 band, because a `sys.modules` lookup is a dependency this guard does not see.
+1.0.267 moved four pieces below the agent runtimes, the kernel loader and the MCP plugin: the
+list went to 90 links.
 
 ## Usage Instructions
 
