@@ -126,3 +126,6 @@ Left out, each a follow-up:
   call stubbed; the Microsoft 365 and approval cases; the journal on a retry; and what each
   plugin states.
 - Updated: `test_orchestration_action_not_found_result.py`, `test_orchestration_run13_findings.py`.
+- `functional_tests/test_orchestration_run25_completed_results.py`: a turn that ends with no answer
+  because a change was not made names the step as not finished, gives it no result to open, says what
+  was not done, and still lists the steps that finished.
