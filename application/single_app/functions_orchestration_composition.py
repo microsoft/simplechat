@@ -185,6 +185,12 @@ CONVERSATION_POLICY = (
     'assistant message, the saved memory is current: use it, and do not repeat or point out the '
     'superseded value.'
 )
+# Given only where the two texts differ (from 1.0.262).
+REQUEST_READING_POLICY = (
+    'request is the person\'s own message. request_reading is the app\'s reading of it within the '
+    'conversation: use it for what the message refers to. Where the two differ in what is asked '
+    'for, follow request.'
+)
 MISSING_INPUT_POLICY = (
     'Some optional inputs are unavailable because the step that gathers them did not complete; '
     'they are listed as unavailable_inputs. Say briefly, once, which information could not be '
@@ -697,6 +703,20 @@ _OWN_RELATIONS = ('delivers', 'rendered_as', 'images')
 _OTHER_RELATIONS = ('delivers', 'rendered_as')
 
 
+def _request_texts(context, name='request'):
+    """The person's own words as the request and, where they differ, the app's reading of them.
+
+    A follow-up such as "Check both" is read within its conversation before it is planned. Before
+    1.0.262 the answer step and its check were given that reading alone, as if the person had
+    written it: in run 25 (ARMY-07 t3) it named two parts of one layout where the person meant
+    two layouts, and nothing after it could tell. A request nothing was resolved for is one text.
+    """
+    person = getattr(context, 'person_request', None) or context.user_request
+    if person == context.user_request:
+        return {name: context.user_request}
+    return {name: person, 'request_reading': context.user_request}
+
+
 def _claim_scope(step, context):
     """What the claim check lists an answer's requested items from (from 1.0.51).
 
@@ -740,7 +760,7 @@ def _claim_scope(step, context):
         if entry.get('relation') == 'unavailable' and isinstance(entry.get('description'), str)
     ))
     return {
-        'approved_request': context.user_request,
+        **_request_texts(context, 'approved_request'),
         'this_step_delivers': delivers,
         **({'other_steps_deliver': others[:40]} if others else {}),
         **({'not_available': unavailable[:40]} if unavailable else {}),
@@ -1209,7 +1229,7 @@ def _citation_markers(inputs):
 def _run_record(step, context, pieces=None):
     """The run's own record, which a statement about the run's own work is checked against.
 
-    Every step of the approved plan in order, with its capability, title, what it delivers and
+    Every step of the approved plan in order, with its capability, title and
     its state: completed, failed, this step (the one writing the answer), not run yet, or
     disabled; and the files the run has made so far. A statement such as "The separate internal
     working memo was left unchanged" is about the run, not its sources (from 1.0.56).
@@ -1228,6 +1248,11 @@ def _run_record(step, context, pieces=None):
     server confirms each such file once its step has run. In run 21 (FAA-10) "Word briefing
     made" was contradicted by ``not_run_yet`` and shown to the person as a difference, although
     the next step made the file.
+
+    From 1.0.262 a step does not say what it ``delivers``: that is what the plan intended, not what
+    the run did. In run 25 (FDA-05 t3) a chart the plan intended was quoted to the person as what
+    "this run's record shows", under an answer with no chart. The check is given the plan's
+    deliverables apart (``_claim_scope``).
     """
     pieces = pieces or {}
     steps = []
@@ -1244,10 +1269,6 @@ def _run_record(step, context, pieces=None):
             'step_id': entry['step_id'], 'capability_id': entry.get('capability_id'),
             **({'title': entry['title']} if isinstance(entry.get('title'), str) else {}),
             'state': state,
-            'delivers': [
-                item['description'] for item in entry.get('deliverable_context') or ()
-                if isinstance(item, dict) and isinstance(item.get('description'), str)
-            ],
             **({'reads': reads} if reads else {}),
             **({'makes_file': makes} if makes else {}),
         })
@@ -1509,7 +1530,6 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
 
         _, state = check_and_correct(
             candidate, instruction={
-                'approved_request': context.user_request,
                 'approved_plan_scope': context.completeness_plan_scope,
                 'scope_rule': 'Only enabled approved work is required. Do not restore disabled work.',
                 **_claim_scope(step, context),
@@ -1826,8 +1846,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             messages.append({'role': 'system', 'content': time_line})
         if workflow_results_policy:
             messages.append({'role': 'system', 'content': workflow_results_policy})
+        if 'request_reading' in _request_texts(context):
+            messages.append({'role': 'system', 'content': REQUEST_READING_POLICY})
         user_payload = {
-            'request': context.user_request,
+            **_request_texts(context),
             'instruction': step['arguments']['instruction'],
             'inputs': model_inputs, 'outputs': outputs,
             **({'native_audit_contract': audit_contract} if audit_contract else {}),
@@ -1886,9 +1908,11 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             # One gathering call: the request, the instruction and a group of inputs. Its reply
             # is given the binding's own length, not the answer's (section 6.5, item 5).
             gather_messages = [
-                {'role': 'system', 'content': GATHER_POLICY},
+                {'role': 'system', 'content': '\n'.join((
+                    GATHER_POLICY, *((REQUEST_READING_POLICY,) if 'request_reading' in _request_texts(context) else ()),
+                ))},
                 {'role': 'user', 'content': json.dumps({
-                    'request': context.user_request, 'instruction': step['arguments']['instruction'], **payload,
+                    **_request_texts(context), 'instruction': step['arguments']['instruction'], **payload,
                 }, ensure_ascii=False, allow_nan=False, separators=(',', ':'))},
             ]
             gather_audit = budget_of(gather_messages)
@@ -2436,7 +2460,6 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 instruction={
                     'instruction': step['arguments']['instruction'],
                     **({
-                        'approved_request': context.user_request,
                         'approved_plan_scope': getattr(context, 'completeness_plan_scope', []),
                         'scope_rule': 'Only enabled approved work is required. Do not restore disabled work.',
                     } if getattr(context, 'completeness_final_step', None) == step['step_id'] else {}),

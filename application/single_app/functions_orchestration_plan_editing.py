@@ -892,6 +892,12 @@ def build_plan_edit_outcome(
             'chat': [*chat, _chat_turn('assistant', document['message'], submission_id)],
         }
     context['resolved_message'] = document.pop('revised_request').strip()
+    if isinstance(context.get('request_resolution'), dict):
+        # The edit is the person's later instruction: what the first request acted on no longer
+        # holds the plan, or a revision of it after a failed attempt (from 1.0.262).
+        context['request_resolution'] = {
+            key: value for key, value in context['request_resolution'].items() if key != 'acts_on'
+        }
     count = sum(step.get('enabled', True) for step in document['steps'])
     summary = f"Updated the plan to {count} {'step' if count == 1 else 'steps'}. Review it before running."
     if document['validation']['repairs']:

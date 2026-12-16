@@ -192,6 +192,11 @@ reopens the referenced saved message with current access and content checks.
 An earlier AI answer can be rewritten as text, but it is not independently
 verified evidence for new factual claims.
 
+Since **1.0.262**, you can ask for a change to something an earlier answer showed, such as a map,
+an image or a file: "label the whole plan", "use darker colors". The plan makes that output again
+from the earlier one. If what made it is turned off, the answer's **Delivery notes** say that it
+was not changed and why.
+
 Since **0.261.370**, a formatting-only follow-up can reuse the selected answer's
 retained result and original passage references. For example, ask to turn an
 existing comparison into an old/new/change table without searching again.

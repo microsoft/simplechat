@@ -160,6 +160,7 @@ from functions_orchestration_events import (
     serialize_sse,
 )
 from functions_orchestration_executor import RunContext
+from functions_orchestration_acts_on import acts_on_run_ids, offered_acts_on
 from functions_orchestration_artifacts import configure_orchestration_artifact_service
 from functions_orchestration_output_store import (
     OutputConflictError, OutputError, OutputStorageError, OutputUnavailableError,
@@ -772,7 +773,8 @@ def _offered_results(all_runs, resolution, context_ids, results, *, conversation
     read), then every result theirs were made from (``offered_result_lineage``, from 1.0.250).
     ``context_ids`` are the messages a fresh content review admitted: a run outside them is
     neither selected nor followed. An earlier run the lineage reaches is offered only while its
-    own turn is still visible in the conversation.
+    own turn is still visible in the conversation. A run that holds what the request acts on is
+    offered with the turns it names (from 1.0.262); what is still not offered is counted.
     """
     readable = [
         record for record in all_runs
@@ -782,6 +784,12 @@ def _offered_results(all_runs, resolution, context_ids, results, *, conversation
     selected = readable
     if resolution['requires_retrieval'] is False and resolution['message_ids']:
         selected = [record for record in all_runs if record.get('assistant_message_id') in resolution['message_ids']]
+    acted_on = acts_on_run_ids(resolution)
+    if acted_on:
+        # Last, so the run limit keeps them.
+        held = [record for record in readable if record.get('id') in acted_on]
+        selected = [record for record in selected if record.get('id') not in acted_on] + held
+    if selected is not readable:
         admitted = {record.get('id') for record in (*readable, *selected)}
         readable = [record for record in all_runs if record.get('id') in admitted]
     visible_ids = None
@@ -801,6 +809,10 @@ def _offered_results(all_runs, resolution, context_ids, results, *, conversation
         # a result made from an earlier result has that result's documents.
         documents_by_result=result_documents_by_digest(all_runs), offered=lineage['offered'],
     )
+    if acted_on:
+        resolution['acts_on'], missing = offered_acts_on(resolution['acts_on'], retained['aliases'])
+        if missing:
+            resolution['acts_on_not_offered'] = missing
     return lineage['runs'], {**retained, 'runs_not_offered': lineage['runs_not_offered']}
 
 
@@ -4119,6 +4131,7 @@ def _validate_retry_context(record, user_id, settings, *, preparing=False):
             seeds=seeds,
             original_seeds=record.get('original_seeds') or {},
             resolved_message=record.get('resolved_message') or record.get('user_message'),
+            request_resolution=record.get('request_resolution'),
             conversation_context=snapshot, context_message_ids=(record.get('request_resolution') or {}).get('message_ids'),
             analysis_result_contexts=record.get('analysis_result_contexts'),
             allowed_user_urls=allowed_urls, memory_context=memory, doc_scope=seeds.get('doc_scope') or 'all',
@@ -5302,11 +5315,12 @@ def register_route_backend_orchestration(bp):
                     settings, cosmos_orchestration_runs_container, resolved_conversation_id, user_id, turn_id,
                 )
                 planning_holder['turn_ledger'] = turn_ledger
+                all_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)
                 resolution = resolve_conversation_request(
                     message, snapshot, settings=settings, answered_questions=answered_record,
                     planner_model=planner_model, seeds=seeds, memory_context=memory_context,
                     selected_sources=selected_sources,
-                    previous_source_requests=ledger.get('runs') or [],
+                    previous_source_requests=ledger.get('runs') or [], earlier_runs=all_runs,
                     conversation_id=resolved_conversation_id, turn_id=turn_id,
                     ledger=turn_ledger,
                     provider_wait_notice=planning_holder.get('provider_wait_notice'),
@@ -5552,7 +5566,6 @@ def register_route_backend_orchestration(bp):
                     )
                     turn_context['seeds'] = deepcopy(seeds)
                     context['document_transform_references'] = deepcopy(seeds['document_transform_references'])
-                all_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)
                 retained_runs, retained = _offered_results(
                     all_runs, resolution, context_ids, services.results,
                     conversation_id=resolved_conversation_id, user_id=user_id,

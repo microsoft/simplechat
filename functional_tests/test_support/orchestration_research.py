@@ -14,6 +14,7 @@ Approval modes and states seeded from the approval module in: 1.0.50
 Provider wait around the planner's call seeded (as a single call) in: 1.0.89
 Native evidence output constants seeded in: 1.0.180
 Failure vocabulary module seeded for the schema in: 1.0.181
+Earlier-output notes seeded for the planner in: 1.0.262
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -273,6 +274,12 @@ def _definitions(filename, seed=None, names=None):
                 name: value for name, value in _definitions("functions_gap_loop.py").items()
                 if name in ("CANNOT_BE_FILLED_REASONS", "GAP_REPLY_CANNOT_BE_FILLED")
             },
+            # What an earlier output the request acts on was made by (from 1.0.262). No evaluation
+            # request acts on one; the two functions are pure, so the real ones are loaded.
+            **_definitions(
+                "functions_orchestration_acts_on.py",
+                names={"RELATION_CHANGE", "earlier_output_notes", "maker_available"},
+            ),
             # The planner's calls and findings go through an exchange of the turn's ledger.
             # With no store it records in memory, so the real class is loaded, not doubled.
             "Exchange": _definitions(

@@ -111,6 +111,9 @@ from functions_orchestration_deliverables import COMPLETED_WORK_ANSWER_ID, Deliv
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
 from functions_orchestration_source_names import scope_continued, source_coverage, source_coverage_review
 from functions_orchestration_shown_outputs import CAPABILITY_SHOWN_OUTPUTS, LATER_CHANGE_BIND, step_maker
+from functions_orchestration_acts_on import (
+    RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, acts_on_findings,
+)
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, display_header_name,
@@ -2940,6 +2943,7 @@ def _accepted_choice_plan_facts(plan, seeds, result_documents):
 def validate_plan_requirements(
     plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
     result_documents=None, result_producers=None, workflow_planning=None, accepted_choices=None,
+    acts_on=None, maker_is_available=None,
 ):
     """Do not silently lose selected operations or sources during normalization.
 
@@ -2961,6 +2965,12 @@ def validate_plan_requirements(
     field and the condition that failed (from 1.0.231). Selected sources the person was offered
     and did not choose are not required reading. A plan the person edited is not held to them:
     the edit is their later instruction.
+
+    ``acts_on`` is what the request acts on, as the resolver stated it and this turn offers it, and
+    ``maker_is_available(maker)`` whether what made an output can run this turn. A plan is held to
+    them (``validate_acts_on``; from 1.0.262). A plan the person edited is not, for the same reason,
+    and neither is a revision that states a deliverable it does not deliver: what a failed
+    attempt could not make is not asked of the plan that answers without it.
     """
     seeds = seeds or {}
     if not allow_changes and accepted_choices:
@@ -3047,6 +3057,9 @@ def validate_plan_requirements(
         result_documents=result_documents,
     )
     validate_earlier_output_bindings(plan, result_producers)
+    validate_chart_records(plan, result_producers)
+    if not allow_changes and not plan.get('not_delivered') and not plan.get('undelivered_files'):
+        validate_acts_on(plan, acts_on, result_producers, maker_is_available)
     return plan
 
 
@@ -3153,6 +3166,135 @@ def validate_earlier_output_bindings(plan, result_producers):
         )
 
 
+def validate_acts_on(plan, acts_on, result_producers, maker_is_available=None):
+    """The plan reads, and where asked changes, what the request acts on (from 1.0.262).
+
+    The resolver stated which earlier outputs the request is about and whether it changes or
+    reads each (functions_orchestration_acts_on). Run 25, USFS-03 turn 4: a request to label a
+    plan and its map was planned as one sentence of text, with the map offered and unused.
+    Read from aliases, bindings and makers, never from the request or a step's task.
+    """
+    if not acts_on:
+        return
+    reads = {
+        binding['existing_result'] for step in plan.get('steps') or ()
+        if isinstance(step, dict) and step.get('enabled', True)
+        for binding in _step_bindings(step) if isinstance(binding.get('existing_result'), str)
+    }
+    findings = acts_on_findings(
+        plan, acts_on, reads, lambda aliases: _earlier_output_lineage(aliases, result_producers),
+        maker_is_available or (lambda maker: False),
+    )
+    if not findings:
+        return
+    rules = {rule for rule, _facts in findings}
+    listed = {
+        rule: [facts for found, facts in findings if found == rule][:PLAN_FEEDBACK_MAX_PROBLEMS] for rule in rules
+    }
+    raise PlanValidationError(
+        'The plan does not act on an earlier output the request is about.',
+        code='selected_requirements_missing',
+        rule=RULE_CHANGED_OUTPUT_NOT_REMADE if RULE_CHANGED_OUTPUT_NOT_REMADE in rules else RULE_ACTS_ON_NOT_READ,
+        feedback={
+            **({'outputs_to_change_no_step_makes_again': listed[RULE_CHANGED_OUTPUT_NOT_REMADE]}
+               if RULE_CHANGED_OUTPUT_NOT_REMADE in rules else {}),
+            **({'outputs_no_step_reads': listed[RULE_ACTS_ON_NOT_READ]} if RULE_ACTS_ON_NOT_READ in rules else {}),
+            'correction': (
+                'The request acts on each earlier output listed here. For one to change, add a step that '
+                'makes it again with what made_by names, reading the earlier output. For one no step '
+                'reads, bind one of its results, or one of made_from, as a named input of a step.'
+            ),
+        },
+    )
+
+
+def _step_bindings(step):
+    for declared in (step.get('inputs') or {}).values():
+        binding = declared.get('binding') if isinstance(declared, dict) else None
+        if isinstance(binding, dict):
+            yield binding
+
+
+def _records_behind_answers(step, steps_by_id, output_kinds, result_producers):
+    """The records the composed answers ``step`` reads were made from, as ``(step_id, name)`` or alias.
+
+    Followed through answers only: an answer written from another answer is as far from the
+    records as that one. Stops at the first records on each path.
+    """
+    found, seen, answers = {}, set(), [('reads', binding) for binding in _step_bindings(step)]
+    while answers:
+        origin, binding = answers.pop(0)
+        alias, producer = binding.get('existing_result'), steps_by_id.get(binding.get('step_id'))
+        key = alias if isinstance(alias, str) else (binding.get('step_id'), binding.get('output_name'))
+        if key in seen:
+            continue
+        seen.add(key)
+        if isinstance(alias, str):
+            facts = (result_producers or {}).get(alias)
+            if not isinstance(facts, dict):
+                continue
+            if facts.get('kind') == 'records-v1':
+                if origin == 'behind':
+                    found[key] = {'existing_result': alias, 'item_count': facts.get('item_count')}
+            elif facts.get('capability_id') == CAPABILITY_COMPOSE:
+                answers.extend(('behind', {'existing_result': item}) for item in facts.get('made_from') or ())
+        elif producer is not None:
+            if output_kinds.get(key) == 'records-v1':
+                if origin == 'behind':
+                    found[key] = {'step_id': key[0], 'output_name': key[1]}
+            elif producer.get('capability_id') == CAPABILITY_COMPOSE:
+                answers.extend(('behind', item) for item in _step_bindings(producer))
+    return found
+
+
+def validate_chart_records(plan, result_producers):
+    """A chart drawn from an answer also reads the records that answer was made from (from 1.0.262).
+
+    An answer step that draws a chart writes it from what it reads. Given only an earlier answer,
+    it has that answer's sentences and not the rows behind them. Run 25, FDA-05 turn 3: the
+    chart step read two answers, the 107 records behind the first were offered and unread, and
+    no chart was made. Silent when no records are offered: a chart of three figures in an answer
+    that came from no table is asked for nothing it could not be given.
+    """
+    steps_by_id = {
+        step['step_id']: step for step in plan.get('steps') or ()
+        if isinstance(step, dict) and isinstance(step.get('step_id'), str) and step.get('enabled', True)
+    }
+    output_kinds = {
+        (step_id, output.get('name')): output.get('kind')
+        for step_id, step in steps_by_id.items() for output in step.get('outputs') or () if isinstance(output, dict)
+    }
+    for step in steps_by_id.values():
+        if 'chart' not in ((step.get('arguments') or {}).get('visuals') or ()):
+            continue
+        read = {
+            binding['existing_result'] if isinstance(binding.get('existing_result'), str)
+            else (binding.get('step_id'), binding.get('output_name'))
+            for binding in _step_bindings(step)
+        }
+        missing = [
+            facts for key, facts in _records_behind_answers(step, steps_by_id, output_kinds, result_producers).items()
+            if key not in read
+        ]
+        if not missing:
+            continue
+        raise _step_contract_error(
+            'A chart is drawn from an answer without the records the answer was made from.',
+            step, code='plan_inputs_invalid', rule='chart_values_not_bound',
+            feedback={
+                'step': step['step_id'],
+                'records_behind_the_answers_this_step_reads': missing[:PLAN_FEEDBACK_MAX_PROBLEMS],
+                **({'records_not_listed': len(missing) - PLAN_FEEDBACK_MAX_PROBLEMS}
+                   if len(missing) > PLAN_FEEDBACK_MAX_PROBLEMS else {}),
+                'required': (
+                    'Bind each of these records results as a named input of this step, beside the answer it '
+                    'reads, so the values of the chart come from the records.'
+                ),
+            },
+            binding_problem='chart_values_not_bound',
+        )
+
+
 def _input_producer_steps(step, steps_by_id):
     result = []
     for value in (step.get('inputs') or {}).values():
@@ -3227,6 +3369,8 @@ def retained_result_producers(existing_results, result_details):
         completeness = getattr(reference, 'completeness', None)
         producers[alias] = {
             'capability_id': detail.get('produced_by'),
+            # What it holds and how many items (from 1.0.262): ``chart_values_not_bound`` reads them.
+            'kind': getattr(reference, 'kind', None), 'item_count': getattr(reference, 'item_count', None),
             'native_section': detail.get('native_section'),
             'native_operation': detail.get('native_operation'),
             # What made an output a later turn may change, and the results it was made from

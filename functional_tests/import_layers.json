@@ -492,6 +492,7 @@
     "functions_ooxml_package_guard": "base",
     "functions_operation_journal_context": "base",
     "functions_orchestration_actions": "services",
+    "functions_orchestration_acts_on": "base",
     "functions_orchestration_adapters": "services",
     "functions_orchestration_analysis_results": "services",
     "functions_orchestration_approval": "base",

@@ -52,6 +52,10 @@ from functions_action_manifest import is_document_search_action
 from functions_appinsights import exception_log_fields, is_debug_enabled, log_event, workflow_log_context
 from functions_document_analysis_results import narrative_analysis_options
 from functions_gap_loop import CANNOT_BE_FILLED_REASONS, GAP_REPLY_CANNOT_BE_FILLED
+from functions_orchestration_acts_on import (
+    ACTS_ON_INSTRUCTIONS, ActsOnError, earlier_output_notes, maker_available, normalize_acts_on, resolver_outputs,
+    shown_to_resolver,
+)
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_context import (
     conversation_reference_messages, referenced_source_scopes, resolve_elicitation_candidates,
@@ -967,6 +971,11 @@ request_resolution.open_question, when present, is a question the request resolv
 asked the person. The resolver reads the conversation only: it does not know the capabilities,
 agents and actions listed here. Whether the question still needs asking is yours to decide
 with that knowledge, by the same rules as any question you ask.
+request_resolution.acts_on, when present, lists the earlier outputs this request is about, each
+with its kind, name, results and, where a step made it, maker. For relation "read" a step binds
+one of its results, or a result that one was made from. For relation "change" a step also makes
+it again with the same maker, reading the earlier output: an answer that only describes or
+confirms the change does not change it. acts_on_not_offered counts those no longer accessible.
 Use relevant "memory" facts and preferences as context, with the latest user instruction
 taking precedence. A saved memory instruction is a requirement for the work it covers: carry
 it into the instructions of the steps that produce that work. Where current saved memory and
@@ -1504,12 +1513,17 @@ def resolve_conversation_request(
     user_message, snapshot, settings=None, answered_questions=None, planner_model=None,
     *, seeds=None, memory_context=None, selected_sources=None, previous_source_requests=None,
     conversation_id=None, turn_id=None, ledger=None, provider_wait_notice=None, provider_wait_cancelled=None,
+    earlier_runs=None,
 ):
     """Resolve context before retrieval, using the captured model binding when supplied.
 
     ``ledger`` is the turn's ledger. Every call and every refused reply is recorded in it.
     ``provider_wait_notice`` and ``provider_wait_cancelled`` are the page's waiting notice and
     the person's cancellation while the model service is waited on, as for ``plan_request``.
+
+    ``earlier_runs`` are the conversation's saved runs. What each listed turn gave the person is
+    shown with it, and a follow-up states which of those it acts on (from 1.0.262); the statement
+    is kept as ``acts_on``, absent when there is none.
     """
     message = str(user_message or '').strip()
     history = conversation_reference_messages(snapshot)
@@ -1527,6 +1541,12 @@ def resolve_conversation_request(
     if not history and not (snapshot or {}).get('truncated') and not remembered:
         return default
 
+    history_ids = {item['id'] for item in history}
+    earlier_turns = [
+        entry for entry in previous_source_requests or ()
+        if history_ids.intersection(entry.get('source_message_ids') or [])
+    ]
+    outputs = resolver_outputs(earlier_runs, earlier_turns)
     payload = {
         'original_message': message,
         'conversation': history,
@@ -1547,11 +1567,12 @@ def resolve_conversation_request(
             {
                 'run_id': entry.get('run_id'), 'status': entry.get('status'),
                 'message_ids': [identifier for identifier in entry.get('source_message_ids') or []
-                                if identifier in {item['id'] for item in history}],
+                                if identifier in history_ids],
                 'source_scope': deepcopy(entry.get('source_scope')),
+                **({'outputs': shown_to_resolver(outputs[entry['run_id']])}
+                   if entry.get('run_id') in outputs else {}),
             }
-            for entry in previous_source_requests or []
-            if set(entry.get('source_message_ids') or []).intersection(item['id'] for item in history)
+            for entry in earlier_turns
         ],
     }
     try:
@@ -1568,7 +1589,7 @@ def resolve_conversation_request(
         raise ConversationResolutionError(reason='planner_unavailable') from exc
 
     messages = [
-        {'role': 'system', 'content': RESOLUTION_SYSTEM_PROMPT + (
+        {'role': 'system', 'content': RESOLUTION_SYSTEM_PROMPT + (ACTS_ON_INSTRUCTIONS if outputs else '') + (
             SOURCE_PLANNING_INSTRUCTIONS if selected_sources or (seeds or {}).get('conversation_attachments') else ''
         )},
         {'role': 'user', 'content': json.dumps(
@@ -1626,6 +1647,9 @@ def resolve_conversation_request(
             resolution = _normalize_request_resolution(
                 parsed, valid_ids, has_answers=bool(answered_questions),
             )
+            acts_on = normalize_acts_on(parsed.get('acts_on'), outputs, resolution['relationship'])
+            if acts_on:
+                resolution['acts_on'] = acts_on
             if resolution['relationship'] == 'clarification':
                 validate_source_clarification(parsed.get('clarification_context'), selected_sources)
                 matched = referenced_source_scopes(
@@ -1639,7 +1663,7 @@ def resolve_conversation_request(
                     parsed.get('clarification_context'),
                 )
             break
-        except (ConversationResolutionError, SourceClarificationError) as exc:
+        except (ConversationResolutionError, SourceClarificationError, ActsOnError) as exc:
             log_event(
                 '[ORCHESTRATION_PLANNER] Rejected a conversation resolution response.',
                 level=logging.WARNING,
@@ -1691,6 +1715,9 @@ def resolve_conversation_request(
             'attempt': attempt,
             'history_message_count': len(history),
             'selected_message_count': len(resolution['message_ids']),
+            # How many earlier outputs the resolver was shown and named (from 1.0.262).
+            'earlier_output_count': sum(len(items) for items in outputs.values()),
+            'acts_on_count': len(resolution.get('acts_on') or ()),
             'memory_context_included': bool((memory_context or {}).get('context_messages')),
             'clarification_answer_count': len(answered_questions or []),
             'reason': (parsed.get('clarification_context') or {}).get('reason')
@@ -2344,6 +2371,8 @@ def plan_request(
     } if isinstance(result_documents, dict) else {}
     # What produced each offered result, for the plan rules that ask what an input is.
     result_producers = retained_result_producers(existing_results, result_details)
+    # What the request acts on, as the resolver stated it (from 1.0.262).
+    acts_on = (context.get('request_resolution') or {}).get('acts_on')
     context['composition_profiles'] = composition_profiles or {}
     # What this caller's plan can deliver, from the same resolution the planner is shown.
     deliverable_truth = build_deliverable_availability(
@@ -2391,6 +2420,12 @@ def plan_request(
         {**action, 'document_binding_supported': is_document_search_action(action)}
         for action in actions if isinstance(action, dict)
     ]
+
+    def maker_is_available(maker):
+        return maker_available(
+            maker, capability_ids=available_ids, agent_names=agent_names,
+            action_refs=[action.get('action_ref') for action in context['actions']],
+        )
 
     correlation = workflow_log_context(conversation_id=conversation_id, turn_id=turn_id)
     deployment, current_proposal = None, None
@@ -2919,6 +2954,8 @@ def plan_request(
         parsed.pop('workflow_run_waits', None)
         # Which selected sources a plan does not read is the server's to say.
         parsed.pop('source_coverage', None)
+        # So is which earlier output could not be changed (from 1.0.262).
+        parsed.pop('earlier_output_notes', None)
 
         kind = str(parsed.get('kind') or ('plan' if isinstance(parsed.get('steps'), list) else '')).strip().lower()
         # A planner deciding about a gap an answer states may reply that no gather can fill it
@@ -3475,6 +3512,7 @@ def plan_request(
                     result_documents=result_documents, result_producers=result_producers,
                     workflow_planning=workflow_planning,
                     accepted_choices=accepted_choices_from(context.get('clarifications')),
+                    acts_on=acts_on, maker_is_available=maker_is_available,
                 )
             except PlanValidationError as exc:
                 if by_name and exc.rule == 'selected_documents_missing' and not coverage_told:
@@ -3590,6 +3628,9 @@ def plan_request(
         return _failure('invalid_plan_work')
 
     plan['revision'] = revision
+    unchanged = earlier_output_notes(acts_on, maker_is_available) if edit_context is None else []
+    if unchanged:
+        plan['earlier_output_notes'] = unchanged
     if (seeds or {}).get('model_routing') == 'auto':
         assign_step_models(plan, model_candidates)
     plan['planner_model'] = deployment
