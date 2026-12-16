@@ -64,6 +64,8 @@ FINDING_ASKED_AGAIN = 'asked_again'
 FINDING_REPEATED = 'repeated'
 FINDING_CEILING = 'ceiling'
 FINDING_NOT_CORRECTABLE = 'not_correctable'
+# The completed results a failed attempt's reply lists: one observation for each state.
+COMPLETED_RESULTS_LISTED = 'completed_results_listed'
 
 _LOG_PREFIX = '[ORCHESTRATION_LEDGER]'
 _CODE = re.compile(r'[a-z][a-z0-9_]{0,79}')
@@ -414,6 +416,15 @@ class TurnLedger:
             'recovered_count': sum(
                 1 for entry in entries if entry['kind'] == 'recovery' and entry.get('outcome') == 'recovered'
             ),
+            # A turn that ended failed, and the completed results its last reply lists, by state
+            # (from 1.0.255).
+            **{
+                f'ended_failed_results_{state}_count': sum(
+                    entry.get('count', 0) for entry in entries
+                    if entry.get('code') == COMPLETED_RESULTS_LISTED and entry.get('outcome') == state
+                    and attempts and entry.get('run_id') == attempts[-1].get('run_id')
+                ) for state in ('shown', 'withheld', 'not_readable')
+            },
             'last_attempt_outcome': attempts[-1].get('outcome') if attempts else None,
             'last_attempt_code': attempts[-1].get('code') if attempts else None,
             'ledger_truncated': self.truncated, 'ledger_saved': self._saved_count == len(entries),
