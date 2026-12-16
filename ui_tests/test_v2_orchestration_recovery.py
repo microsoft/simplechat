@@ -32,7 +32,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
     editor_assets,
     editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -191,14 +191,7 @@ class RecoveryApi:
     def handle(self, route):
         request = route.request
         path = urlsplit(request.url).path
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and path in {"/api/v2/user-input/pending", "/api/action-credentials/pending"}:
-            route.fulfill(json={"requests": [], "csrf_token": "fixture-token"})
-            return
-        if path == "/api/action-credentials/pending" and request.method == "GET":
-            route.fulfill(json={"requests": []})
+        if answer_background_poll(route):
             return
         body = request.post_data_json if request.post_data else None
         self.requests.append({"path": path, "method": request.method, "body": body})

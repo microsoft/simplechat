@@ -1,7 +1,7 @@
 # test_v2_orchestration_workflow_handoff_plan.py
 """
 Real-component browser tests for plans that hand work off to a one-time workflow.
-Version: 0.261.253
+Version: 1.0.257
 Implemented in: 0.261.295
 Refs: microsoft/simplechat#1549, microsoft/simplechat#1543
 
@@ -49,6 +49,7 @@ APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
 
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 def server_literal(module, name):
@@ -316,6 +317,8 @@ class HandoffPlanApi:
             return
         if request.method == "GET" and path in self.assets:
             route.fulfill(path=str(self.assets[path]))
+            return
+        if answer_background_poll(route):
             return
         body = request.post_data_json if request.method == "POST" else None
         self.requests.append({"method": request.method, "path": path, "body": body})
