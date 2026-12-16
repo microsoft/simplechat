@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.255)**
+
+#### Bug Fixes
+
+*   **A Turn That Ends With No Answer Shows What Did Finish**
+    *   When every step before the answer had completed and the answer step failed, the reply said only why the request could not be finished. Agent replies and document analyses that were already saved stayed out of sight, and getting them meant asking again.
+    *   The reply now names the steps that finished and the steps that did not. In the V2 interface each finished result is a card under the reply, and opening a card reads that result.
+    *   Agent replies, action results, document analysis and comparison reports, spreadsheet analyses and prepared text are shown. A web search, web page or deep research step shows its sources as links. Files, images and workflows keep the cards they already have.
+    *   Access is confirmed and the content check applied each time a result is opened, and nothing is served once the reply is removed. A result that is withheld or can no longer be read is named with the reason.
+    *   Nothing is listed while the server goes on to another attempt, for a stopped run, or for a run that has an answer.
+    *   (Ref: `functions_orchestration_completed_results.py`, `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `CompletedResults.tsx`, `RUN25_COMPLETED_RESULTS_DELIVERED_FIX.md`)
+
 ### **(v1.0.254)**
 
 #### Bug Fixes

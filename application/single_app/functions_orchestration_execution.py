@@ -114,6 +114,9 @@ from functions_orchestration_adapters import resolve_context_source_manifest
 from functions_orchestration_checkpoints import (
     CheckpointError, fingerprint, orchestration_answer_message_id, publication_documents_match,
 )
+from functions_orchestration_completed_results import (
+    completed_result_counts, completed_results_note, list_completed_results, unfinished_step_titles,
+)
 from functions_orchestration_context import (
     HISTORY_MAX_MESSAGES,
     CatalogResolutionError,
@@ -167,7 +170,7 @@ from functions_model_catalog import ModelCatalogError
 from functions_orchestration_approval import approval_run_id
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_planning import settle_planning_attempt
-from functions_orchestration_turn_ledger import ledger_scope, open_turn_ledger
+from functions_orchestration_turn_ledger import COMPLETED_RESULTS_LISTED, ledger_scope, open_turn_ledger
 from functions_orchestration_source_names import source_coverage_note
 from functions_orchestration_model_routing import (
     STEP_TASKS, answer_selection, step_model_context, validate_auto_bindings,
@@ -197,6 +200,7 @@ from functions_orchestration_usage import (
 from functions_orchestration_progress import is_hold_delivery
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
+    TURN_SERVER_CONTINUES,
     build_failure,
     failure_explanation,
     is_legacy_plan,
@@ -1915,6 +1919,56 @@ class HarnessExecution:
                 )
         return turn_disposition(decision, recovery, closed_fields.get("failures")), recovery
 
+    def _completed_results(self, current):
+        """The finished steps a reply with no answer lists, each opened and checked (from 1.0.255)."""
+        from functions_chat_content_checks import DisplayTextDecision, check_display_text
+
+        def read(reference):
+            # One read boundary for each result: one that cannot be read never hides the others.
+            with self.services.results.read_operation():
+                return self._read_gathered_value(reference)
+
+        def check(text):
+            try:
+                return check_display_text(
+                    "step_result", {"text": text}, user_id=self.record["user_id"], settings=self.settings,
+                )
+            except ScreeningError as exc:
+                _log_failure("A completed result could not be checked.", self.record, exc, stage="completed_results")
+                return DisplayTextDecision("withheld", "not_checked")
+
+        def failed(exc):
+            self._raise_delivery_infrastructure_failure(exc)
+            _log_failure("A completed result could not be read.", self.record, exc, stage="completed_results")
+
+        return list_completed_results(
+            self.record["plan"], self.context.task_results, read=read, check=check, failed=failed,
+            saved=current.get("completed_results") or (),
+        )
+
+    def _record_completed_results(self, entries):
+        """What a failed attempt's reply listed: counts by state, in the log and the turn's ledger."""
+        counts = completed_result_counts(entries)
+        if not counts:
+            return
+        log_event(
+            "[ORCHESTRATION_EXECUTOR] Completed results were listed under a reply with no answer.",
+            extra={
+                **workflow_log_context(
+                    run_id=self.record.get("id"), conversation_id=self.record.get("conversation_id"),
+                    turn_id=self.record.get("turn_id"),
+                ),
+                "stage": "completed_results",
+                **{f"results_{state}_count": count for state, count in counts.items()},
+            },
+        )
+        if self._turn_ledger is not None:
+            for state, count in counts.items():
+                self._turn_ledger.append(
+                    "attempt", "server", "observation", run_id=self.record.get("id"),
+                    code=COMPLETED_RESULTS_LISTED, outcome=state, count=count,
+                )
+
     def _finalize(self, result, error, *, refreshes=0):
         # Recovery is an application-owned store dependency, not an import-time dependency.
         from functions_orchestration_recovery import public_execution_fields
@@ -2190,6 +2244,16 @@ class HarnessExecution:
             self._turn_disposition(current, closed_fields) if status == "failed" and not answer_qualified
             else (None, None)
         )
+        # What finished, when the turn ends here with no answer (from 1.0.255). An attempt the
+        # server follows lists nothing: the next one may still answer.
+        completed_results = (
+            self._completed_results(current)
+            if disposition and disposition != TURN_SERVER_CONTINUES and reader is None
+            and error is None and has_execution_state else []
+        )
+        completed_note = completed_results_note(
+            completed_results, unfinished_step_titles(self.record["plan"], current.get("execution_steps")),
+        )
         if status == "waiting":
             content.append(build_failure("result_not_ready")["message"])
         elif status in {"failed", "cancelled"} and not answer_qualified:
@@ -2199,6 +2263,8 @@ class HarnessExecution:
             )
             if prepared or status == "cancelled":
                 # A stopped run says so after what it had already done, as before.
+                if completed_note:
+                    content.append(completed_note)
                 content.append(explanation)
             else:
                 # A failed reply with no answer opens by saying so, then states what was not
@@ -2206,6 +2272,8 @@ class HarnessExecution:
                 # notes and state the outcome below them.
                 heading, _, causes = explanation.partition("\n\n")
                 content.insert(0, heading)
+                if completed_note:
+                    content.insert(1, completed_note)
                 if causes:
                     content.append(causes)
         elif not content:
@@ -2227,6 +2295,7 @@ class HarnessExecution:
         )
         if output_check.blocked:
             answer, citations, m365_records, external_citations = output_check.notice, [], [], []
+            completed_results = []
         # Every Microsoft 365 item the steps read, marked with whether the published answer cites it.
         m365_citations = finalize_m365_citations(m365_records, answer, data_user_id=self.record["user_id"])
         if self._delivery_only:
@@ -2257,6 +2326,11 @@ class HarnessExecution:
             "message_saved": False, "finalization_status": "pending",
             # Who acts next after a failed attempt; the reply's closing is written from it.
             **({"turn_disposition": disposition} if disposition else {}),
+            # A later close of the same run replaces what an earlier one listed.
+            **(
+                {"completed_results": completed_results}
+                if completed_results or current.get("completed_results") else {}
+            ),
         }
         if status == "waiting" and any(
             wait.get("kind") in {"action_credentials", "user_input"} for wait in updates["pending_results"].values()
@@ -2462,6 +2536,7 @@ class HarnessExecution:
         frames = [build_content_event(answer), serialize_sse(strip_private_chat_checks(payload))]
         # The attempt's end goes into the turn's ledger before its lease is released, so whoever
         # sees the run released also sees how it ended there (from 1.0.167).
+        self._record_completed_results([] if blocked else saved_record.get("completed_results") or [])
         self._record_attempt_ended(result, saved_record)
         finalized = self.lease.close(release=True)
         self._released = True

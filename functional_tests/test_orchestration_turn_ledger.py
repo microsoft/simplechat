@@ -309,6 +309,9 @@ def test_the_summary_is_counts_and_the_owner_reads_the_saved_record(logged):
         "output_count": 0, "attempt_count": 1,
         "step_count": 2, "failed_step_count": 1, "recovery_count": 1, "recovered_count": 1,
         "last_attempt_outcome": "failed",
+        # From 1.0.255: what the turn's last reply listed, when it had no answer to give.
+        "ended_failed_results_shown_count": 0, "ended_failed_results_withheld_count": 0,
+        "ended_failed_results_not_readable_count": 0,
         "last_attempt_code": "native_execution_failed", "ledger_truncated": False, "ledger_saved": True,
     }
     assert ledger.calls("planner") == 2 and ledger.calls() == 4
