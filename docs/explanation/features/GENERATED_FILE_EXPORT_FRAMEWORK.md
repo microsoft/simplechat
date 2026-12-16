@@ -2,7 +2,7 @@
 
 Implemented in version: **0.250.072**
 
-Updated through version: **1.0.251**
+Updated through version: **1.0.261**
 
 GitHub issue: [#1071](https://github.com/microsoft/simplechat/issues/1071)
 
@@ -104,7 +104,7 @@ The response request selects the format through natural language such as `create
 
 The rows of a response file are the rows the reply names: the table in the reply, or action results from the current turn that the agent named with `GeneratedFile.use_action_result`. The server never picks action rows itself. Named results replace the reply's table. With neither, no file is made and the reply says so.
 
-The tool is given to the agent a chat turn was sent to when its reply owes a file. From 1.0.251 it takes a list of one to ten results:
+The tool is given to the agent a chat turn was sent to when its reply owes a file. From 1.0.261 it takes a list of one to ten results:
 
 ```json
 {

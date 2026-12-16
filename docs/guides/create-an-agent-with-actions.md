@@ -88,7 +88,7 @@ See [Personal action credentials]({{ '/guides/personal-action-credentials/' | re
 Ask the agent for the file in chat, for example "Put the warning samples, alarms
 and events in a CSV". The agent names the action results whose rows the file
 holds, and SimpleChat writes the file from those rows and attaches it to the
-reply. Since **1.0.251** (`application/single_app/config.py`), one file can hold
+reply. Since **1.0.261** (`application/single_app/config.py`), one file can hold
 rows of several actions or functions:
 
 - A **source_result** column says which result each row came from.

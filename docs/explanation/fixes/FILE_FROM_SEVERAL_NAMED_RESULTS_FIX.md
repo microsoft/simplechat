@@ -17,7 +17,7 @@ The finding gave function names only, without row counts, columns or plugin name
 
 ## Version
 
-Fixed in **1.0.251**.
+Fixed in **1.0.261**.
 
 ## Technical Details
 

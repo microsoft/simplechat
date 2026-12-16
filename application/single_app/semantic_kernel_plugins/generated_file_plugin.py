@@ -15,7 +15,7 @@ call is, so the reply's ``agent_citations`` carry the selection as typed data: t
 reads it from there, on the streaming chat route and after a form alike. A name this turn's
 calls do not resolve goes back to the agent as a typed finding; nothing is selected.
 
-From 1.0.251 the agent names a list of results. In run 25 (NASA-02 turn 3) "the exceptions" were
+From 1.0.261 the agent names a list of results. In run 25 (NASA-02 turn 3) "the exceptions" were
 rows of three functions and the tool took one; the agent named a function it had called, with
 the plugin name of its own tool list, and was told the function was not called, because the
 call's record carried the plugin's class label only. Each named result now matches by either
