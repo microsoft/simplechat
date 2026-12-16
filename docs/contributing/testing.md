@@ -371,6 +371,11 @@ New tests follow the template in `CLAUDE.md`. In short:
   on every bump a fork makes, although the feature it guards is still there.
   Use `assert_app_version_at_least("0.241.042")` or
   `app_version_is_at_least(...)` from `test_support/versioning.py`.
+* Do not save a source line number in a fixture: it moves whenever the file is
+  edited. Record log entries for a golden with `golden_log_record` from
+  `test_support/golden_records.py`, which stores where an error was raised as a
+  file and function. `test_golden_fixtures_hold_no_source_line.py` fails and
+  names any JSON fixture that holds a line of an application source file.
 * Import application code through `test_support.app_stubs` or
   `test_support.offline_bootstrap`, not the real `config.py`. If a test truly
   needs live services, call `require_live_cosmos(__file__)` before the first
