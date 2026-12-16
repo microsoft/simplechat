@@ -17,18 +17,7 @@ page excerpts), and no form returns that.
 result at a time with ``listed_result``, under the person's own access at that moment.
 """
 
-from functions_orchestration_registry import (
-    CAPABILITY_ACTION_INVOKE, CAPABILITY_AGENT_INVOKE, CAPABILITY_COMPOSE, CAPABILITY_CONVERSATION_READ,
-    CAPABILITY_CONVERSATION_SEARCH, CAPABILITY_CONVERSATION_SEND, CAPABILITY_DEEP_RESEARCH,
-    CAPABILITY_DOCUMENT_ANALYZE, CAPABILITY_DOCUMENT_COMPARE, CAPABILITY_DOCUMENT_CREATE_FROM_REFERENCE,
-    CAPABILITY_DOCUMENT_INSPECT, CAPABILITY_DOCUMENT_MERGE, CAPABILITY_DOCUMENT_REFRESH,
-    CAPABILITY_DOCUMENT_SEARCH, CAPABILITY_GENERATE_IMAGE, CAPABILITY_RENDER_FILE, CAPABILITY_TABULAR_ANALYZE,
-    CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE, CAPABILITY_URL_FETCH, CAPABILITY_WEB_SEARCH,
-    CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS,
-    CAPABILITY_WORKFLOW_RUN,
-)
 from functions_orchestration_result_contracts import ResultRef
-from functions_orchestration_result_runtime import read_complete_input
 
 
 # How a retained value is read for a person.
@@ -39,37 +28,39 @@ FORM_SOURCES = "sources"
 RESULT_FORMS = (FORM_REPLY, FORM_TEXT, FORM_SUMMARY, FORM_SOURCES)
 _TEXT_KINDS = ("markdown-v1", "text-v1")
 
+# Keyed by capability id, not by the registry's names: the registry's imports lead back to the
+# modules that use this one. A test compares both tables with the registry.
 # capability: (output, form, what the result is called). A ``None`` output is the first text
 # output the step declares.
 SHOWN_RESULTS = {
-    CAPABILITY_AGENT_INVOKE: ("prepared", FORM_REPLY, "agent reply"),
-    CAPABILITY_ACTION_INVOKE: ("prepared", FORM_REPLY, "action result"),
-    CAPABILITY_WEB_SEARCH: ("prepared", FORM_SOURCES, "web sources found"),
-    CAPABILITY_URL_FETCH: ("prepared", FORM_SOURCES, "web pages read"),
-    CAPABILITY_DEEP_RESEARCH: ("prepared", FORM_SOURCES, "research sources found"),
-    CAPABILITY_DOCUMENT_ANALYZE: ("report", FORM_TEXT, "document analysis report"),
-    CAPABILITY_DOCUMENT_COMPARE: ("report", FORM_TEXT, "document comparison report"),
-    CAPABILITY_TABULAR_ANALYZE: ("analysis", FORM_SUMMARY, "spreadsheet analysis"),
-    CAPABILITY_COMPOSE: (None, FORM_TEXT, "prepared text"),
+    "agent_invoke": ("prepared", FORM_REPLY, "agent reply"),
+    "action_invoke": ("prepared", FORM_REPLY, "action result"),
+    "web_search": ("prepared", FORM_SOURCES, "web sources found"),
+    "url_fetch": ("prepared", FORM_SOURCES, "web pages read"),
+    "deep_research": ("prepared", FORM_SOURCES, "research sources found"),
+    "document_analyze": ("report", FORM_TEXT, "document analysis report"),
+    "document_compare": ("report", FORM_TEXT, "document comparison report"),
+    "tabular_analyze": ("analysis", FORM_SUMMARY, "spreadsheet analysis"),
+    "compose": (None, FORM_TEXT, "prepared text"),
 }
 
 NOT_SHOWN_RESULTS = {
-    CAPABILITY_DOCUMENT_SEARCH: "Passages of the person's own documents, not a result written from them.",
-    CAPABILITY_DOCUMENT_INSPECT: "A description of a file for the step that changes it.",
-    CAPABILITY_TABULAR_INSPECT: "A description of a table for the step that calculates from it.",
-    CAPABILITY_TABULAR_MERGE: "Record rows; the file made from them is the result.",
-    CAPABILITY_DOCUMENT_MERGE: "An assembly for a file; the file is the result.",
-    CAPABILITY_DOCUMENT_CREATE_FROM_REFERENCE: "Changes for a file; the file is the result.",
-    CAPABILITY_DOCUMENT_REFRESH: "Changes for a file; the file is the result.",
-    CAPABILITY_RENDER_FILE: "The file has its own card under the reply.",
-    CAPABILITY_GENERATE_IMAGE: "The image is shown in the reply itself.",
-    CAPABILITY_WORKFLOW_PROPOSE: "The proposal has its own card under the reply.",
-    CAPABILITY_WORKFLOW_RUN: "The workflow's run has its own card under the reply.",
-    CAPABILITY_WORKFLOW_RESULTS: "The reply has its own note, and the result is read from the workflow.",
-    CAPABILITY_WORKFLOW_HANDOFF: "The hand-off has its own card under the reply.",
-    CAPABILITY_CONVERSATION_SEARCH: "Passages of other conversations, not a result written from them.",
-    CAPABILITY_CONVERSATION_READ: "Messages of another conversation, not a result written from them.",
-    CAPABILITY_CONVERSATION_SEND: "A receipt; the message is in the conversation it was sent to.",
+    "document_search": "Passages of the person's own documents, not a result written from them.",
+    "document_inspect": "A description of a file for the step that changes it.",
+    "tabular_inspect": "A description of a table for the step that calculates from it.",
+    "tabular_merge": "Record rows; the file made from them is the result.",
+    "document_merge": "An assembly for a file; the file is the result.",
+    "document_create_from_reference": "Changes for a file; the file is the result.",
+    "document_refresh": "Changes for a file; the file is the result.",
+    "render_file": "The file has its own card under the reply.",
+    "generate_image": "The image is shown in the reply itself.",
+    "workflow_propose": "The proposal has its own card under the reply.",
+    "workflow_run": "The workflow's run has its own card under the reply.",
+    "workflow_results": "The reply has its own note, and the result is read from the workflow.",
+    "workflow_handoff": "The hand-off has its own card under the reply.",
+    "conversation_search": "Passages of other conversations, not a result written from them.",
+    "conversation_read": "Messages of another conversation, not a result written from them.",
+    "conversation_send": "A receipt; the message is in the conversation it was sent to.",
 }
 
 STATE_SHOWN = "shown"
@@ -252,15 +243,16 @@ def listed_result(record, step_id):
     return None
 
 
-def open_listed_result(entry, reference, results):
+def open_listed_result(entry, reference, results, *, read):
     """The text of one listed result, opened under the caller's access now, and whether it was cut.
 
+    ``read(reader)`` returns the whole value of an opened result.
     A source the result came from may have changed since (an agent's settings, for one), so its
     version is not compared; whether the person may still use that source is confirmed.
     """
     with results.read_operation():
         reader = results.open_result(reference, allow_partial=True)
-        value = read_complete_input(reader)
+        value = read(reader)
         reader.recheck()
     return bounded_text(result_text(entry["form"], value))
 

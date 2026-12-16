@@ -148,6 +148,7 @@ import functions_conversation_reference_runtime as _conversation_reference_runti
 from functions_conversation_references import ConversationReferenceError
 from functions_person_wait import build_person_wait
 from functions_orchestration_completed_results import STATE_SHOWN, listed_result, open_listed_result
+from functions_orchestration_result_runtime import read_complete_input
 from functions_orchestration_events import (
     build_cancelled_event,
     build_conversation_metadata_event,
@@ -6776,7 +6777,7 @@ def register_route_backend_orchestration(bp):
             entry, reference = listed
             settings = get_settings()
             services = _orchestration_services(user_id, record['conversation_id'], settings=settings)
-            text, truncated = open_listed_result(entry, reference, services.results)
+            text, truncated = open_listed_result(entry, reference, services.results, read=read_complete_input)
             decision = check_display_text(
                 'step_result', {'text': text}, user_id=user_id, settings=settings,
                 stamp=entry.get('display_check'),

@@ -251,8 +251,10 @@ def test_the_saved_turn_lists_its_four_results_when_it_ends(turn, monkeypatch):
         assert "For the answer step only." not in body["text"] and "Internal." not in body["text"]
         assert "reference" not in body
     # An attempt the server followed serves nothing, whatever its run holds.
-    assert turn.open("step-1", 1).status_code == 404
-    assert turn.open("step-5", 4).status_code == 404
+    response = turn.open("step-1", 1)
+    assert response.status_code == 404
+    response = turn.open("step-5", 4)
+    assert response.status_code == 404
     entries = ledger_module.read_turn_ledger(turn.harness.runs, "conversation-1", "owner", "turn-1")
     listed = [entry for entry in entries["entries"] if entry.get("code") == "completed_results_listed"]
     assert [(entry["run_id"], entry["outcome"], entry["count"]) for entry in listed] == [("run-4", "shown", 4)]
@@ -299,8 +301,10 @@ def test_each_result_is_checked_as_a_reply_in_both_output_modes(turn, scanner, m
     assert len(scanner.calls) == 5 and reply["role"] == "assistant"
     assert all("display_check" not in entry and "reference" not in entry
                for entry in reply["metadata"]["orchestration"]["completed_results"])
-    assert turn.open("step-3").status_code == 404
-    assert turn.open("step-1").get_json()["state"] == "shown"
+    response = turn.open("step-3")
+    assert response.status_code == 404
+    body = turn.open("step-1").get_json()
+    assert body["state"] == "shown"
     assert len(scanner.calls) == 5, "the same text under the same settings is not checked again"
     # Stricter content settings: checked again before anything is returned.
     turn.harness.settings["content_safety_threshold"] = 1
@@ -319,17 +323,21 @@ def test_a_reply_its_own_check_removed_lists_and_serves_nothing(turn, scanner):
     run, reply = turn.end()
     assert reply["role"] == "safety" and run.get("completed_results", []) == []
     assert "Analyze the table" not in json.dumps(reply)
-    assert turn.open("step-1").status_code == 404
+    response = turn.open("step-1")
+    assert response.status_code == 404
 
 
 def test_a_reply_removed_later_serves_nothing(turn):
     run, reply = turn.end()
-    assert turn.open("step-1").status_code == 200
+    response = turn.open("step-1")
+    assert response.status_code == 200
     metadata = {**reply["metadata"], "content_moderation": {"removed": True}}
     turn.harness.messages.upsert_item({**reply, "role": "safety", "content": "Removed.", "metadata": metadata})
-    assert turn.open("step-1").status_code == 404
+    response = turn.open("step-1")
+    assert response.status_code == 404
     turn.harness.messages.items.pop(("conversation-1", reply["id"]))
-    assert turn.open("step-1").status_code == 404
+    response = turn.open("step-1")
+    assert response.status_code == 404
 
 
 def test_only_the_owner_opens_a_result(turn):
@@ -357,7 +365,8 @@ def test_one_result_that_cannot_be_read_is_named_and_hides_no_other(turn, monkey
         raise results.ResultUnavailableError("result_external_source_unavailable")
 
     monkeypatch.setattr(results.OrchestrationResults, "open_result", gone)
-    assert turn.open("step-1").status_code == 403
+    response = turn.open("step-1")
+    assert response.status_code == 403
 
 
 def test_a_later_close_of_the_same_run_keeps_what_it_listed(modules):

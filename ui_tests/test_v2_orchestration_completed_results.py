@@ -14,16 +14,14 @@ from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import expect
 
-from test_v2_orchestration_recovery import (  # noqa: F401
-    CONVERSATION,
-    RecoveryApi,
-    connect_options,
-    editor_assets,
-    editor_browser,
-    mount_recovery,
-)
+import test_v2_orchestration_recovery as recovery_tests
 
 
+CONVERSATION = recovery_tests.CONVERSATION
+mount_recovery = recovery_tests.mount_recovery
+connect_options = recovery_tests.connect_options
+editor_assets = recovery_tests.editor_assets
+editor_browser = recovery_tests.editor_browser
 pytestmark = pytest.mark.ui
 LISTED = [
     {"step_id": "review-a", "title": "Review the sources", "label": "agent reply", "form": "reply",
@@ -37,7 +35,7 @@ LISTED = [
 ]
 
 
-class ResultsApi(RecoveryApi):
+class ResultsApi(recovery_tests.RecoveryApi):
     """The recovery double plus the route that opens one listed result."""
 
     def __init__(self, assets):
@@ -63,7 +61,7 @@ class ResultsApi(RecoveryApi):
 
 
 @pytest.fixture
-def results_ui(editor_browser, editor_assets):  # noqa: F811
+def results_ui(editor_browser, editor_assets):
     context = editor_browser.new_context(viewport={"width": 1440, "height": 900})
     page = context.new_page()
     api = ResultsApi(editor_assets)
