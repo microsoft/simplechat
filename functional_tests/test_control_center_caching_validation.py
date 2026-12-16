@@ -25,12 +25,14 @@ def validate_caching_implementation():
     print("\n📊 Test 1: Backend Caching Logic")
     print("-" * 40)
     
-    # Check route_backend_control_center.py for caching implementation
-    control_center_file = os.path.join(app_path, 'route_backend_control_center.py')
+    # The metrics functions hold the caching; the route holds the endpoints.
+    control_center_files = ['functions_control_center_metrics.py', 'route_backend_control_center.py']
     
     try:
-        with open(control_center_file, 'r', encoding='utf-8') as f:
-            content = f.read()
+        content = ''
+        for file_name in control_center_files:
+            with open(os.path.join(app_path, file_name), 'r', encoding='utf-8') as f:
+                content += f.read()
             
         # Check for force_refresh parameter
         if 'def enhance_user_with_activity(user, force_refresh=False):' in content:

@@ -19,6 +19,7 @@ import types
 from collections import Counter
 from pathlib import Path
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -27,7 +28,7 @@ APP_ROOT = REPO_ROOT / "application" / "single_app"
 EXPORT_MODULE = APP_ROOT / "functions_tabular_generated_exports.py"
 SETTINGS_MODULE = APP_ROOT / "functions_settings.py"
 WORKFLOW_RUNNER = APP_ROOT / "functions_workflow_runner.py"
-CHAT_ROUTES = APP_ROOT / "route_backend_chats.py"
+CHAT_ROUTES = CHAT_SOURCES
 IMPLEMENTED_VERSION = "0.250.164"
 sys.path.insert(0, str(APP_ROOT))
 

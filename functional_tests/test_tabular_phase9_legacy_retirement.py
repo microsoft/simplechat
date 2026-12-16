@@ -18,12 +18,13 @@ import traceback
 import types
 from pathlib import Path
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / "application" / "single_app"
-CHAT_ROUTE = APP_ROOT / "route_backend_chats.py"
+CHAT_ROUTE = CHAT_SOURCES
 IMPLEMENTED_VERSION = "0.250.165"
 sys.path.insert(0, str(APP_ROOT))
 
@@ -50,6 +51,7 @@ def install_lightweight_planner_dependency_stubs():
 
 install_lightweight_planner_dependency_stubs()
 
+from functions_tabular_parity_contract import build_tabular_parity_planner_result  # noqa: E402
 from functions_tabular_orchestration import (  # noqa: E402
     build_tabular_legacy_post_tool_fallback_decision,
     orchestrate_tabular_request,
@@ -197,6 +199,7 @@ def load_post_tool_namespace():
         ),
         "_shared_build_tabular_legacy_post_tool_fallback_decision": build_tabular_legacy_post_tool_fallback_decision,
         "classify_tabular_parity_request": lambda prompt: {"execution_contract": "structured_export"},
+        "build_tabular_parity_planner_result": build_tabular_parity_planner_result,
         "emit_tabular_parity_event": fake_emit_tabular_parity_event,
         "log_event": lambda *args, **kwargs: log_events.append({"args": args, "kwargs": kwargs}),
         "question_requests_tabular_generated_output": lambda prompt: True,

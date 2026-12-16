@@ -13,6 +13,8 @@ A running export still checks the source file it reads; a finished export and
 the request provenance stored with it are not rechecked.
 """
 
+from test_support.agent_delegation import application_source
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.screening_gate import activate_screening_for_module
 
 # Content Screening is withheld from 1.0; these tests describe the capability with it on.
@@ -43,7 +45,7 @@ from search_scope_utils import normalize_search_id_list, normalize_search_scope
 
 
 def load_functions(file_name, names, namespace, *, constants=False):
-    path = APP_ROOT / file_name
+    path = application_source(file_name)
     tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
     nodes = [
         node for node in tree.body
@@ -226,7 +228,7 @@ class SearchBoundaryTests(ScreeningAccessFixture):
         del stale["content_screening"]
         self.personal.query_items = lambda **_kwargs: [stale]
         namespace = load_functions(
-            "route_backend_chats.py",
+            CHAT_SOURCES,
             {"_normalize_requested_scope_ids", "_resolve_chat_selected_document_metadata"},
             {
                 "cosmos_user_documents_container": self.personal,

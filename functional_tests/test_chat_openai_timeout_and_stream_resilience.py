@@ -37,6 +37,7 @@ APP_ROOT = REPO_ROOT / "application" / "single_app"
 sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 sys.path.insert(0, str(APP_ROOT))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 import model_endpoint_clients as endpoint_clients
@@ -288,7 +289,7 @@ def test_document_action_cancellable_invocation_and_deadline():
 def test_stream_close_and_worker_isolation_wiring():
     """Verify route_backend_chats.py, app.py, and gunicorn.conf.py wiring."""
     print("Testing stream close cleanup and worker pool isolation wiring...")
-    route_chats_source = (APP_ROOT / "route_backend_chats.py").read_text(encoding="utf-8")
+    route_chats_source = CHAT_SOURCES.read_text(encoding="utf-8")
     app_source = (APP_ROOT / "app.py").read_text(encoding="utf-8")
     config_source = (APP_ROOT / "config.py").read_text(encoding="utf-8")
     gunicorn_source = (APP_ROOT / "gunicorn.conf.py").read_text(encoding="utf-8")

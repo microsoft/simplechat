@@ -72,9 +72,9 @@ def integrated_editor(request, editor_browser, editor_assets):
 
         backend.model.chat.completions.create = reject_unsupported_effort
         boundary = backend_tests.context_routes.fake_module(
-            'route_backend_chats', perform_web_search=web_search,
+            'functions_chat_web_search', perform_web_search=web_search,
         )
-        patcher = patch.dict(sys.modules, {'route_backend_chats': boundary})
+        patcher = patch.dict(sys.modules, {'functions_chat_web_search': boundary})
         patcher.start()
         backend.addCleanup(patcher.stop)
     context = editor_browser.new_context(viewport={'width': 1440, 'height': 900})

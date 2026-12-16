@@ -110,6 +110,9 @@ def stop_modules():
                     result.append(SimpleNamespace(
                         retry=importlib.import_module("functions_chat_retry"),
                         chats=importlib.import_module("route_backend_chats"),
+                        streams=importlib.import_module("functions_chat_stream_registry"),
+                        access=importlib.import_module("functions_personal_conversation_access"),
+                        related=importlib.import_module("functions_tabular_related_documents"),
                         history=importlib.import_module("route_backend_conversations"),
                         history_authorize=importlib.import_module(
                             "route_backend_conversations"
@@ -160,11 +163,15 @@ def stop_world(stop_modules, monkeypatch):
     for name in ("login_required", "user_required"):
         monkeypatch.setattr(chats, name, lambda view: view)
     monkeypatch.setattr(chats, "get_current_user_id", lambda: "owner")
-    monkeypatch.setattr(chats, "_authorize_personal_conversation_access", authorize)
-    monkeypatch.setattr(chats, "cosmos_conversation_handoffs_container", controls)
-    monkeypatch.setattr(chats, "cosmos_messages_container", messages)
-    monkeypatch.setattr(chats, "cosmos_conversations_container", conversations)
-    monkeypatch.setattr(chats, "log_event", lambda *args, **kwargs: None)
+    for module in (chats, stop_modules.streams):
+        monkeypatch.setattr(module, "_authorize_personal_conversation_access", authorize)
+        monkeypatch.setattr(module, "log_event", lambda *args, **kwargs: None)
+    for module in (chats, stop_modules.streams.config):
+        monkeypatch.setattr(module, "cosmos_conversation_handoffs_container", controls)
+        monkeypatch.setattr(module, "cosmos_messages_container", messages)
+    for module in (chats, stop_modules.access.config):
+        monkeypatch.setattr(module, "cosmos_conversations_container", conversations)
+    monkeypatch.setattr(stop_modules.streams, "get_settings", lambda *args, **kwargs: {})
     cache_module = chats.app_settings_cache
     replay_container = StreamPatchContainer()
     for name in (
@@ -189,7 +196,7 @@ def stop_world(stop_modules, monkeypatch):
         create_redis_client=unexpected_redis,
         log_event=lambda *args, **kwargs: None,
     ))
-    monkeypatch.setattr(chats, "CHAT_STREAM_REGISTRY", chats.ActiveConversationStreamRegistry())
+    monkeypatch.setattr(chats, "CHAT_STREAM_REGISTRY", stop_modules.streams.ActiveConversationStreamRegistry())
     app = Flask("durable-stop")
     app.config["TESTING"] = True
     app.secret_key = "test-only"

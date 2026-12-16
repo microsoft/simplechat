@@ -364,7 +364,7 @@ def real_option_endpoints():
             "get_user_settings": settings_module.get_user_settings,
             "filter_governed_model_endpoints": lambda _user_id, records, _feature: records,
         }
-        execute_functions("route_backend_agents.py", {"collect_agent_model_endpoints"}, namespace)
+        execute_functions("functions_agent_model_endpoints.py", {"collect_agent_model_endpoints"}, namespace)
         combined = namespace["collect_agent_model_endpoints"](endpoint_env.settings, "owner", group_id=GROUP_A)
         projected = settings_module.sanitize_settings_for_user({"model_endpoints": combined})["model_endpoints"]
         return json.loads(json.dumps(ai_connections.filter_model_endpoints_by_capability(projected, preserve_empty=True)))
@@ -376,7 +376,7 @@ def modelled(environment, agent_payload, real_option_endpoints, monkeypatch):  #
     environment.settings.update(MODELLED_SETTINGS)
     environment.routes["_prepare_group_agent_payload"] = closer_prepare(agent_payload)
     monkeypatch.setattr(
-        sys.modules["route_backend_agents"], "collect_agent_model_endpoints",
+        sys.modules["functions_agent_model_endpoints"], "collect_agent_model_endpoints",
         lambda settings, user_id, group_id=None: deepcopy(real_option_endpoints),
     )
     environment.agent_payload = agent_payload

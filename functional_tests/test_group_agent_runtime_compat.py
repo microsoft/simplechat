@@ -34,6 +34,7 @@ import pytest
 
 sys.path.append(str(Path(__file__).resolve().parent))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 # The API-contract suite owns the real create harness; reuse its fixture and
@@ -48,7 +49,7 @@ from test_group_agent_apis import (  # noqa: E402  (fixture reuse)
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / "application" / "single_app"
 GROUP_AGENTS_FILE = APP_ROOT / "functions_group_agents.py"
-CHATS_ROUTE_FILE = APP_ROOT / "route_backend_chats.py"
+CHATS_ROUTE_FILE = CHAT_SOURCES
 CHATS_FRONTEND_FILE = APP_ROOT / "route_frontend_chats.py"
 WORKFLOWS_FILE = APP_ROOT / "functions_group_workflows.py"
 
@@ -91,7 +92,7 @@ def _app_constant(file_name, name):
 
 def _load_named_function(source_file, function_name, namespace):
     """Compile one top-level function from ``source_file`` with its free names supplied."""
-    source = Path(source_file).read_text(encoding="utf-8")
+    source = source_file.read_text(encoding="utf-8")
     tree = ast.parse(source, filename=str(source_file))
     node = next(
         item for item in tree.body

@@ -140,7 +140,7 @@ def finish_chat_turn_wait(item, user_id, end_state, event=None):
         # continuations below. Inside the guard: a missing one is logged like any other failure.
         from config import cosmos_conversation_handoffs_container, cosmos_messages_container
         from functions_chat_retry import end_chat_turn_wait
-        from route_backend_chats import _authorize_personal_conversation_access
+        from functions_personal_conversation_access import _authorize_personal_conversation_access
 
         context = request_conversation(item)
         visible_id = context.get("credential_visible_conversation_id", item["conversation_id"])

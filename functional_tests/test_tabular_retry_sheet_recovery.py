@@ -19,13 +19,14 @@ import sys
 from types import SimpleNamespace
 
 import pandas as pd
+from test_support.chat_sources import CHAT_SOURCES
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(ROOT_DIR)
 sys.path.append(os.path.join(ROOT_DIR, 'application', 'single_app'))
 
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 PLUGIN_FILE = os.path.join(
     ROOT_DIR,
     'application',
@@ -46,7 +47,7 @@ TARGET_FUNCTIONS = {
 
 def load_tabular_route_helpers():
     """Load selected helpers from the chat route source."""
-    with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+    with ROUTE_FILE.open('r', encoding='utf-8') as file_handle:
         route_content = file_handle.read()
 
     parsed = ast.parse(route_content, filename=ROUTE_FILE)

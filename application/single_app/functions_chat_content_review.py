@@ -28,11 +28,12 @@ from functions_chat_checked_history import (
     get_chat_review_stores,
     refresh_checked_message,
     reply_is_retracted,
+    retracted_stream_payload,
 )
 from functions_chat_content_checks import (
     CHECK_METADATA, SCANNERS, ChatContentDecision,
     attach_chat_check, check_chat_content, enabled_chat_scanners, orchestration_input_text,
-    remember_checked_reply, retract_message_content, strip_private_chat_checks,
+    remember_checked_reply, retract_message_content,
 )
 from functions_chat_message_metadata import patch_message_metadata
 
@@ -116,25 +117,6 @@ def patch_chat_message_metadata(container, message, fields=("thread_info",)):
     return patch_message_metadata(
         container, message, fields, conflict_error=ChatContentReviewConflict,
     )
-
-
-def retracted_stream_payload(conversation_id, message_id, *, stores=None):
-    if not conversation_id or not message_id:
-        return None
-    stores = stores or get_chat_review_stores()
-    try:
-        message = stores.messages.read_item(item=message_id, partition_key=conversation_id)
-    except CosmosResourceNotFoundError:
-        return None
-    if message.get("conversation_id") != conversation_id or not reply_is_retracted(message):
-        return None
-    return {
-        "done": True, "role": "safety", "blocked": True, "replace_content": True,
-        "conversation_id": conversation_id, "message_id": message_id,
-        "content": message["content"], "full_content": message["content"],
-        "metadata": strip_private_chat_checks(message.get("metadata") or {}, metadata=True),
-        "hybrid_citations": [], "web_search_citations": [], "agent_citations": [],
-    }
 
 
 def list_unchecked_chat_content(
@@ -384,7 +366,7 @@ def propagate_chat_retraction(previous, replacement, *, source="chat", stores=No
             })
         if actor_id:
             delete_scoped_thoughts_for_message(conversation_id, message_id, actor_id)
-        from route_backend_chats import CHAT_STREAM_REGISTRY
+        from functions_chat_stream_registry import CHAT_STREAM_REGISTRY
 
         for stream_user_id in {actor_id, conversation.get("user_id")} - {None, ""}:
             stream = CHAT_STREAM_REGISTRY.get_session(stream_user_id, conversation_id, active_only=False)

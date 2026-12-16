@@ -308,8 +308,8 @@ def environment(monkeypatch):
         ))
 
         # --- lazily-imported group option/knowledge service seams ---------
-        scoped.setitem(sys.modules, "route_backend_agents", module_stub(
-            "route_backend_agents",
+        scoped.setitem(sys.modules, "functions_agent_model_endpoints", module_stub(
+            "functions_agent_model_endpoints",
             collect_agent_model_endpoints=lambda settings, user_id, group_id=None: [
                 {"id": "global-1", "scope": "global", "models": ["gpt"], "azure_openai_gpt_key": "sk"},
                 {"id": "group-1", "scope": "group", "models": ["gpt"], "azure_openai_gpt_key": "sk"},

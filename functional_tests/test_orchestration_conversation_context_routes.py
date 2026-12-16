@@ -348,8 +348,8 @@ class ConversationRouteTests(unittest.TestCase):
                 if step.get("capability_id") == "web_search" and step.get("enabled", True):
                     augmentation = []
                     try:
-                        import route_backend_chats
-                        route_backend_chats.perform_web_search(
+                        import functions_chat_web_search
+                        functions_chat_web_search.perform_web_search(
                             web_search_query_text=(step.get("arguments") or {}).get("query") or claimed.get("resolved_message"),
                             system_messages_for_augmentation=augmentation,
                         )
