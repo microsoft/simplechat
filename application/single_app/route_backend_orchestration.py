@@ -98,7 +98,6 @@ from functions_authentication import (
     user_required,
 )
 from functions_orchestration_context import (
-    conversation_reference_messages,
     ELICITATION_CONTEXT_BYTE_LIMIT,
     ElicitationContextError,
     HISTORY_MAX_MESSAGES,
@@ -1930,6 +1929,55 @@ def _validate_saved_conversation_context(snapshot, conversation_id, user_id, *, 
     if full_message_ids is not None:
         return resolve_conversation_source_messages(validated, messages, full_message_ids)
     return validated
+
+
+def _answers_as_they_stand(message_ids, conversation_id, user_id):
+    """These answers with their current text, wherever each is in the conversation (from 1.0.262).
+
+    The checks are the history's own: a message that is masked, removed, blocked, replaced or
+    that cannot be read is not returned, and masked parts are taken out of one that is. Nothing
+    here ends a turn: an answer that cannot be checked is one the plan is not told to read.
+    """
+    if not message_ids:
+        return []
+
+    def unreadable(exc):
+        log_event(
+            '[ORCHESTRATION] Could not check an answer the request acts on; no plan is held to it.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(conversation_id=conversation_id), 'stage': 'acts_on_answers',
+                'error_type': type(exc).__name__,
+            },
+        )
+
+    try:
+        _authorize_context_conversation(conversation_id, user_id)
+        saved = list(cosmos_messages_container.query_items(
+            query=(
+                'SELECT * FROM c WHERE c.conversation_id = @conversation_id '
+                'AND ARRAY_CONTAINS(@message_ids, c.id)'
+            ),
+            parameters=[
+                {'name': '@conversation_id', 'value': conversation_id},
+                {'name': '@message_ids', 'value': message_ids},
+            ],
+            partition_key=conversation_id,
+        ))
+    except Exception as exc:
+        unreadable(exc)
+        return []
+    current = []
+    for message in saved:
+        try:
+            checked = checked_history_messages([message], for_model=True)
+            for item in sanitize_saved_analysis_messages(checked, user_id):
+                shown = normalize_history_message(item)
+                if shown is not None:
+                    current.append(shown)
+        except Exception as exc:
+            # One answer that cannot be checked never hides another.
+            unreadable(exc)
+    return current
 
 
 def _conversation_context_for_run(record, user_id, settings):
@@ -5592,26 +5640,22 @@ def register_route_backend_orchestration(bp):
                 }
                 # Every assistant message the resolver names is associated with its kept answer,
                 # whether or not this turn also reads sources (from 1.0.200).
-                # An answer the request acts on is held to that rule too (from 1.0.262).
-                referenced = {item['id'] for item in conversation_reference_messages(snapshot)}
-                acted_on_answers = [
-                    message_id for message_id in acts_on_answer_ids(resolution.get('acts_on'), all_runs).values()
-                    if message_id in referenced
-                ]
-                if resolution['message_ids'] or acted_on_answers:
+                if resolution['message_ids']:
                     selected_messages = _validate_saved_conversation_context(
                         snapshot, resolved_conversation_id, user_id,
-                        full_message_ids=list(dict.fromkeys([*resolution['message_ids'], *acted_on_answers])),
+                        full_message_ids=resolution['message_ids'],
                     )
                     conversation_results = selected_conversation_results(
-                        retained_runs, existing_results, services.results,
-                        [item for item in selected_messages if item['id'] in resolution['message_ids']],
+                        retained_runs, existing_results, services.results, selected_messages,
                     )
                     if conversation_results:
                         resolution['conversation_results'] = conversation_results
                 if resolution.get('acts_on'):
+                    # An answer it acts on is held to the same rule (from 1.0.262).
+                    answer_ids = list(acts_on_answer_ids(resolution['acts_on'], all_runs).values())
                     resolution['acts_on'], changed = acts_on_as_shown(
-                        resolution['acts_on'], all_runs, selected_messages if acted_on_answers else (),
+                        resolution['acts_on'], all_runs,
+                        _answers_as_they_stand(answer_ids, resolved_conversation_id, user_id),
                     )
                     if changed:
                         resolution['acts_on_not_offered'] = resolution.get('acts_on_not_offered', 0) + changed

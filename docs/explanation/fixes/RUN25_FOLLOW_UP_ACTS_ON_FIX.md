@@ -45,7 +45,7 @@ Fixed in **1.0.262**.
 | `functions_orchestration_shown_outputs.py` | `run_named_outputs`: a run's answer, maps, charts, operations, images and files, with the results behind each and its maker |
 | `functions_orchestration_planner.py` | The resolver's listing and `acts_on`; the planner contract describes it; the rules are given the turn's available makers |
 | `functions_orchestration_schema.py` | Plan rules `changed_output_not_remade`, `acts_on_not_read` and `chart_values_not_bound` |
-| `route_backend_orchestration.py` | A run that holds what the request acts on is offered |
+| `route_backend_orchestration.py` | A run that holds what the request acts on is offered; an answer it acts on is checked from its own current message |
 | `functions_orchestration_plan_editing.py` | An edited request no longer carries `acts_on` |
 | `functions_orchestration_deliverables.py` | The delivery note for a change that cannot be made |
 | `functions_orchestration_executor.py`, `functions_orchestration_execution.py`, `functions_orchestration_composition.py` | The person's words beside the reading; the run's record without the plan's intent |
@@ -83,6 +83,10 @@ flowchart TD
 - An answer that was edited or masked since is left out and counted the same way. Its kept result
   still holds the original text, which must never be read in its place, so the planner is not told to
   read it. The conversation gives the answer as it stands now.
+- That is decided from the answer's own current message, wherever it is in the conversation
+  (`_answers_as_they_stand`), with the checks the history applies: ownership, masks, removed and
+  blocked messages, and access to a saved analysis. The history given to the models is not widened.
+  An answer that is deleted or cannot be checked is left out too, and the turn is still planned.
 - **Read.** Some step must bind the output or a result it was made from. A change to an image is
   not held to this: an image is made from its prompt, which the planner already has as a fact.
 - **Change.** Some step must make the output again: for an action or an agent, the same one; for an
@@ -165,8 +169,9 @@ costs one more planner call and never the turn.
 - `functional_tests/test_orchestration_run25_failed_reply_lines.py`: a reply with no answer that
   lists finished steps (from 1.0.255) and an output that was not changed states each once, in order.
 - `functional_tests/test_orchestration_followup_citation_provenance.py`, through the planning route: a
-  follow-up on a sourced answer, one on an answer edited since, and a resolver that never states
-  `acts_on`.
+  follow-up on a sourced answer, one on an answer edited since, a resolver that never states
+  `acts_on`, and a check that cannot read the answer. An answer that is unchanged, edited, partly or
+  wholly masked, blocked or deleted is checked both in the history and far above it.
 
 ## Validation
 
