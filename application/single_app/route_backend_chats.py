@@ -3993,6 +3993,11 @@ def _build_plugin_invocation_agent_citation(invocation):
         'success': getattr(invocation, 'success', None),
         'error_message': make_json_serializable(sanitized_error),
         'user_id': getattr(invocation, 'user_id', None),
+        # The name the agent called the tool under, where an agent's kernel made the call.
+        **(
+            {'called_plugin_name': invocation.called_plugin_name}
+            if getattr(invocation, 'called_plugin_name', None) else {}
+        ),
         **_m365_items_field(invocation),
     }
 

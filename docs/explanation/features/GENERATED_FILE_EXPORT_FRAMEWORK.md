@@ -2,7 +2,7 @@
 
 Implemented in version: **0.250.072**
 
-Updated through version: **0.261.358**
+Updated through version: **1.0.261**
 
 GitHub issue: [#1071](https://github.com/microsoft/simplechat/issues/1071)
 
@@ -102,16 +102,44 @@ The response request selects the format through natural language such as `create
 
 ### Function Result Source Contract
 
-Only function results from the current completed response are considered. The adapter:
+The rows of a response file are the rows the reply names: the table in the reply, or action results from the current turn that the agent named with `GeneratedFile.use_action_result`. The server never picks action rows itself. Named results replace the reply's table. With neither, no file is made and the reply says so.
 
-- accepts successful citation payloads in conventional `rows`, `data`, `items`, `results`, `records`, `value`, `values`, `result`, `body`, `output`, or `payload` envelopes
-- supports a row-like result object when no envelope is present
-- parses JSON-string payloads when they contain structured values
-- defensively excludes sensitive key names and secret-like fields even after plugin invocation sanitization
-- labels merged rows with their originating action when more than one action contributes rows
-- ignores `TabularProcessingPlugin` results so CSV/XLSX rows continue through the existing coverage-aware, revision-aware tabular export path
+The tool is given to the agent a chat turn was sent to when its reply owes a file. From 1.0.261 it takes a list of one to ten results:
 
-A valid assistant-rendered table takes precedence over function-result rows for CSV. For DOCX and PDF, the final assistant response is included alongside normalized function-result tables.
+```json
+{
+  "results": [
+    {
+      "function_name": "list_parameter_history",
+      "argument_columns": ["parameter"],
+      "rows_where": {"column": "monitoring_result", "values": ["WARNING"]}
+    },
+    {
+      "function_name": "list_alarms",
+      "rows_where": {"column": "severity", "values": ["WARNING"]}
+    }
+  ]
+}
+```
+
+The file then holds rows of both results:
+
+| source_result | parameter | generation_time | eng_value | monitoring_result | name | severity |
+|---|---|---|---|---|---|---|
+| list_parameter_history | /Demo/Unit-1/voltage | 2026-01-05T00:35:00+00:00 | 25.2 | WARNING | | |
+| list_alarms | | | | | /Demo/Unit-1/voltage | WARNING |
+
+- A named function contributes the rows of all its successful calls this turn. A row an earlier call already gave is dropped as a repeat.
+- `argument_columns` keeps arguments of the calls as columns, for calls whose rows do not say what they are about. Rows that differ in those arguments are not repeats.
+- `rows_where` keeps the rows whose cell equals one of the values. Without it, every row is kept.
+- With several results, `source_result` says where each row came from, and the columns are the union. A cell is empty where its result has no such column.
+- `plugin_name` is needed only when the same function was called in two actions.
+- Results from the chat's own tabular analysis of the turn can be named like any other.
+- Rows are read from `rows`, `data`, `items`, `results`, `records`, `value`, `values`, `result`, `body`, `output` or `payload` envelopes, from a row-like object, and from JSON text. Sensitive key names are left out, in rows and in arguments.
+
+The tool states the rows kept, left out and dropped, and the arguments the calls differ by. A result it cannot resolve selects nothing and returns a closed code with the results that can be named, their row counts and columns.
+
+For DOCX and PDF, the final assistant response is included alongside the rows.
 
 ### Explicit Complete-Source Contracts
 
@@ -524,10 +552,11 @@ Examples:
 
 - `Ask the billing action for invoices and save the action results as one CSV.`
 - `Create a Word document from the action results.`
+- `Put the warning samples, alarms and events in one CSV.`
 - `Export the agent's findings to PDF.`
 - `Create a PDF report from this response.`
 
-When an action returns structured data and the assistant summarizes it instead of reprinting a table, the requested generated file still receives the normalized rows. If a request is ambiguous only for CSV row granularity or columns, the assistant asks the existing single conversation clarification before finalization.
+When an action returns structured data and the agent summarizes it instead of reprinting a table, the requested file holds the action results the agent named for it. If a request is ambiguous only for CSV row granularity or columns, the assistant asks the existing single conversation clarification before finalization.
 
 For a version-3 durable workflow, explicitly choose **Saved workflow output**
 as the publication source and bind one required records output. **JSON - exact
@@ -571,7 +600,8 @@ serializes only; it is not a new workflow or orchestration activation path.
 - Run the explicit renderer suites with `python -m pytest .\functional_tests\test_generated_file_saved_record_exports.py .\functional_tests\test_generated_file_structured_renderers.py -q`. Run legacy boolean-return regression scripts using their standalone runners, not pytest alone.
 - M4C-2 regression targets are `functional_tests\test_generated_file_saved_record_exports.py` for exact encoding/counts/quotas, `functional_tests\test_workflow_saved_output_artifacts.py` for source binding and materialization recovery, and `functional_tests\test_workflow_collect_publication.py` for the shared renderer-to-publication path. See the [saved-output validation commands](WORKFLOW_SAVED_OUTPUT_PUBLICATION.md#testing-and-validation); these describe coverage, not a completed test-run result.
 - `ui_tests\test_v2_workflow_saved_output_publication.py` targets source choice, typed bindings, format restrictions and compatibility through the local V2 fixture.
-- `functional_tests/test_assistant_table_csv_artifact.py` covers CSV, DOCX, PDF, structured function-result normalization, sensitive-field exclusion, multi-action provenance, assistant-table precedence, and tabular-plugin exclusion.
+- `functional_tests/test_assistant_table_csv_artifact.py` covers CSV, DOCX, PDF, structured function-result normalization, sensitive-field exclusion and named results.
+- `functional_tests/test_generated_file_several_named_results.py` covers a file made from several named results: source and argument columns, row conditions, repeats, findings and each file format.
 - `functional_tests/test_generated_json_xml_exports.py` covers JSON/XML parsing, hardened XML handling, completed file-export metadata, and format-specific View actions.
 - `ui_tests/test_chat_generated_tabular_output_card.py` covers concise completed cards and bounded CSV, JSON, and XML preview modals.
 - `functional_tests/test_generated_json_xml_exports.py` also covers payload-only model guidance, private stream gates for agent and direct-model paths, truthful generation status, and safe failure fallback.

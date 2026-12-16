@@ -18,7 +18,7 @@ import uuid
 import asyncio
 from contextlib import contextmanager
 from contextvars import ContextVar
-from agent_execution_context import current_agent_execution
+from agent_execution_context import called_plugin_name, current_agent_execution
 from typing import Any, Dict, List, Optional, Callable
 from datetime import datetime
 from dataclasses import dataclass, asdict
@@ -288,6 +288,9 @@ class PluginInvocation:
     # Citation records a Microsoft 365 plugin attached to its own result, kept before any
     # serialization or truncation; None for every other tool.
     m365_items: Optional[List[Dict[str, Any]]] = None
+    # The plugin name the function was called under on the agent's kernel (the action's name),
+    # beside plugin_name, the plugin's class label. None for a call no agent kernel made.
+    called_plugin_name: Optional[str] = None
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for logging."""
@@ -848,6 +851,7 @@ def log_plugin_invocation(plugin_name: str, function_name: str,
         error_message=error_message,
         provenance=provenance or _execution_provenance(),
         m365_items=_capture_m365_items(result) if success else None,
+        called_plugin_name=called_plugin_name(function_name),
     )
     
     _plugin_logger.log_invocation(invocation)

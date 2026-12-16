@@ -2559,6 +2559,9 @@ def _agent_citations(plugin_logger, user_id, conversation_id, seen_before, root_
             'user_id': getattr(inv, 'user_id', None),
             'delegation': getattr(inv, 'provenance', None),
         })
+        called_plugin_name = getattr(inv, 'called_plugin_name', None)
+        if called_plugin_name:
+            citations[-1]['called_plugin_name'] = called_plugin_name
         captured = getattr(inv, 'm365_items', None)
         if isinstance(captured, list) and captured:
             # Read from the raw result before truncation, so the answer can still cite each item.
