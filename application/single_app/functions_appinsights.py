@@ -157,6 +157,10 @@ LOGGER_SAFE_TEXT_MAX_LENGTH = 1024
 LOGGER_APPLICATION_VERSION_MAX_LENGTH = 64
 EXCEPTION_TYPE_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
 EXCEPTION_SITE_MAX_FRAMES = 6
+# ``error_site``: frames as ``file.py:function:line``, innermost first. ``format_error_site``
+# writes it and ``error_site_frames`` reads it.
+ERROR_SITE_SEPARATOR = " < "
+ERROR_SITE_FRAME_RE = re.compile(r"([^:\s]+\.py):([^:\s]+):([0-9]+)")
 _APPLICATION_ROOT = os.path.dirname(os.path.abspath(__file__))
 # Diagnostic keys whose sanitized text may be retained; everything else stays a length.
 LOGGER_SAFE_TEXT_KEYS = frozenset({
@@ -475,6 +479,25 @@ def _diagnostic_hashes(extra):
     return fields
 
 
+def format_error_site(frames):
+    """Write ``(file, function, line)`` frames, innermost first, as one ``error_site`` text."""
+    return ERROR_SITE_SEPARATOR.join(f"{file}:{function}:{line}" for file, function, line in frames)
+
+
+def error_site_frames(error_site):
+    """Read an ``error_site`` back into its ``(file, function, line)`` frames, innermost first.
+
+    Raises ``ValueError`` for text ``format_error_site`` did not write.
+    """
+    frames = []
+    for text in str(error_site).split(ERROR_SITE_SEPARATOR):
+        match = ERROR_SITE_FRAME_RE.fullmatch(text)
+        if match is None:
+            raise ValueError(f"Not an error_site frame: {text!r}")
+        frames.append((match.group(1), match.group(2), int(match.group(3))))
+    return tuple(frames)
+
+
 def exception_log_fields(exc, *, frames=EXCEPTION_SITE_MAX_FRAMES):
     """Identify an unexpected failure by class and application code location only.
 
@@ -488,11 +511,11 @@ def exception_log_fields(exc, *, frames=EXCEPTION_SITE_MAX_FRAMES):
         code = traceback.tb_frame.f_code
         path = os.path.abspath(code.co_filename)
         if path.startswith(_APPLICATION_ROOT + os.sep):
-            site.append(f"{os.path.basename(path)}:{code.co_name}:{traceback.tb_lineno}")
+            site.append((os.path.basename(path), code.co_name, traceback.tb_lineno))
         traceback = traceback.tb_next
     fields = {"error_type": type(exc).__name__}
     if site:
-        fields["error_site"] = " < ".join(reversed(site[-max(1, int(frames)):]))
+        fields["error_site"] = format_error_site(reversed(site[-max(1, int(frames)):]))
     return fields
 
 

@@ -242,7 +242,10 @@ def _definitions(filename, seed=None, names=None):
             "exception_log_fields": _definitions(
                 "functions_appinsights.py",
                 seed={"os": os, "__file__": str(APP_ROOT / "functions_appinsights.py")},
-                names={"exception_log_fields", "EXCEPTION_SITE_MAX_FRAMES", "_APPLICATION_ROOT"},
+                names={
+                    "exception_log_fields", "format_error_site", "ERROR_SITE_SEPARATOR",
+                    "EXCEPTION_SITE_MAX_FRAMES", "_APPLICATION_ROOT",
+                },
             )["exception_log_fields"],
             "is_debug_enabled": lambda: False,
             # The record of an accepted plan is telemetry only, which this evaluation disables
