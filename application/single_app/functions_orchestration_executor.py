@@ -516,6 +516,7 @@ class RunContext:
         seeds=None,
         resolved_message=None,
         web_search_request=None,
+        request_resolution=None,
         conversation_context=None,
         context_message_ids=None,
         allowed_user_urls=None,
@@ -656,6 +657,15 @@ class RunContext:
         # which also holds context the workflow appended (from 1.0.93).
         self.web_search_request = web_search_request if isinstance(web_search_request, str) else None
         self.user_request = build_elicitation_user_request(self.resolved_message, self.answered_questions)
+        # The person's own words, beside the resolver's reading of them (from 1.0.262). They are
+        # two texts only while the request is still the one the resolver read: a request the
+        # person changed in the plan editor, or a workflow's, is the approved one as it stands.
+        reading = (request_resolution or {}).get('resolved_message')
+        self.person_request = (
+            build_elicitation_user_request(self.user_message, self.answered_questions)
+            if isinstance(reading, str) and reading == self.resolved_message
+            and isinstance(self.user_message, str) and self.user_message.strip() else self.user_request
+        )
         self.elicitation_references = list(elicitation_references or [])
         self.selected_document_ids = list(selected_document_ids or [])
         self.seeds = dict(seeds or {})

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_setting_off_golden.py
 """
 Functional test for the chat orchestration workflow proposal setting-off golden.
-Version: 1.0.250
+Version: 1.0.262
 Implemented in: 0.261.207
 
 This test ensures that, with ``enable_chat_orchestration_workflows`` off (the default),
@@ -18,6 +18,9 @@ proposal change). With the setting on but workflow proposals unavailable to this
 request (a shared conversation, or a missing WorkflowUser role), the planner's system
 prompt stays byte-identical and its context differs only in the documented keys that
 tell it the ``workflow`` deliverable is unavailable and why.
+
+Recaptured in 1.0.262 (what a follow-up acts on, run 25). Every difference is the planner
+contract's description of request_resolution.acts_on and acts_on_not_offered.
 
 Recaptured in 1.0.254 (an answer step's empty cells, and authored rows over records, run 25).
 Every difference is the planner contract's paragraph on a compose records-v1 output: what nullable

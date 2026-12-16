@@ -2,6 +2,25 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.262)**
+
+#### Bug Fixes
+
+*   **A Follow-Up Changes the Map, File or Image It Names, Instead of Writing About It**
+    *   "Label the whole plan", asked after a map was drawn, could be answered with a sentence saying the plan was labeled while the map stayed as it was. A request about two earlier options could be answered from only one of them.
+    *   The app now states, for each follow-up, which earlier answers, maps, charts, images and files it is about, and whether it changes or only reads each. A plan that does not read one of them, or does not make a changed one again, goes back to the planner. The turn is still answered if the planner keeps its plan, and the reply then says which earlier output was not changed.
+    *   When the action, agent or feature that made an earlier output is not available, the reply says under **Delivery notes** that it was not changed and why.
+    *   (Ref: `functions_orchestration_acts_on.py`, `functions_orchestration_shown_outputs.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
+
+*   **A Chart of an Earlier Answer Is Drawn From the Data Behind It**
+    *   A chart asked for in a later turn could be planned from an earlier answer's text alone, although the records that answer was written from were available. A step that draws a chart from an answer now also reads those records. A chart of figures that came from no records is drawn as before.
+    *   (Ref: `functions_orchestration_schema.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
+
+*   **An Answer Is Checked Against Your Own Words**
+    *   A short follow-up such as "check both" is first read within its conversation. The answer, and the check of it, were given only that reading. They are now given your message too, and what you asked for is listed from your message.
+    *   A note that an answer differs from "this run's record" now says what the record shows of a step, such as "the step "Save the register" makes the file "register.csv"". Before, it could quote what the plan had meant to make as if it had been made.
+    *   (Ref: `functions_orchestration_composition.py`, `functions_claim_check.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
+
 ### **(v1.0.261)**
 
 #### Bug Fixes

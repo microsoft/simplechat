@@ -1,6 +1,6 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.201
+Version: 1.0.262
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
@@ -15,7 +15,9 @@ a claim only when it states it of what the claim names, or a piece links the two
 server's own citation markers are found as the exact strings it built, each stated gap has a
 kind, and the turn's context is a piece of evidence); 1.0.147 (what a later step of the turn
 owns is judged when that step has run); 1.0.201 (the only check, for chat and saved workflow
-tasks; the check made on the whole answer, its word lists and its setting removed)
+tasks; the check made on the whole answer, its word lists and its setting removed); 1.0.262 (the
+person's words beside the app's reading of them, and a difference with the run's record written
+from its values)
 
 ## Overview
 
@@ -85,6 +87,11 @@ History:
   ([RUN25_GAP_ROUND_FACTS_FIX.md](../fixes/RUN25_GAP_ROUND_FACTS_FIX.md)). A requirement met by a
   stated gap lists every statement of what was not found (`gap_statements`) with the pieces whose
   verdicts show it. They were already in the check; only a text quoting three of them left it.
+- 1.0.262 acted on test run 25
+  ([RUN25_FOLLOW_UP_ACTS_ON_FIX.md](../fixes/RUN25_FOLLOW_UP_ACTS_ON_FIX.md)). The request given to
+  the check is the person's own message. Where a follow-up was read within its conversation, that
+  reading is given beside it as `request_reading`. A contradiction that rests on the run's record
+  names a step and a field, and the server writes what the record shows.
 - 1.0.201 made this the only check of an answer's content. Saved workflow tasks, which had
   always used the check made on the whole answer, are checked claim by claim, and a finding goes
   back to the task's own model, which writes the answer again from the task's inputs. The check
@@ -103,9 +110,9 @@ questions about them. Nothing is copied by a model.
 
 | Call | What it is sent | What it returns |
 | --- | --- | --- |
-| Items (`completeness_claim_items`, format `requested_items`) | The person's own request, its parts marked `⟦r1⟧`, `⟦r2⟧`; the deliverables the approved plan gives this answer (`this_step_delivers`); what other steps provide (`other_steps_deliver`); what cannot be provided here (`not_available`). Never the planner's instruction to the step | What the answer must provide. Each item names the parts of the request or the deliverables it comes from |
+| Items (`completeness_claim_items`, format `requested_items`) | The person's own request, its parts marked `⟦r1⟧`, `⟦r2⟧`; the app's reading of a follow-up where it differs (`request_reading`, from 1.0.262); the deliverables the approved plan gives this answer (`this_step_delivers`); what other steps provide (`other_steps_deliver`); what cannot be provided here (`not_available`). Never the planner's instruction to the step | What the answer must provide. Each item names the parts of the request or the deliverables it comes from |
 | Labels (`completeness_claim_labels`, format `answer_part_labels`) | The request, the items, the answer with each part marked `⟦u1⟧`, the parts to label (at most 80), and where some of them are | For each part, by its id: its role, the items it provides and, for a conclusion, the parts it rests on |
-| Evidence (`completeness_claim_evidence`, format `claim_verdicts`) | The marked answer, the claims to ask about (at most 120) and some pieces of evidence | For each claim: supports, contradicts or silent, the piece, and for a contradiction the piece's own words |
+| Evidence (`completeness_claim_evidence`, format `claim_verdicts`) | The marked answer, the claims to ask about (at most 120) and some pieces of evidence | For each claim: supports, contradicts or silent, the piece, and for a contradiction the piece's own words. In a call that holds the run's record, also the record's step and field a contradiction rests on (from 1.0.262) |
 | Conclusions (`completeness_claim_conclusions`, format `claim_conclusions`) | Each conclusion and the claims it rests on. No evidence | Whether it follows, and why not |
 
 **The parts.** The server divides the answer by the grammar of Markdown:
@@ -305,7 +312,9 @@ counted as unsupported and its item as missing).
   contradicted claim: what the answer says, in its place, and the words of the piece that states
   otherwise, as `The answer says "Open" (status, FE-S2); a source says "FE-S2 closed on 3
   March.".` A `work` statement names the run's record ("this run's record shows"), and a piece
-  that gave no words "says otherwise". `shown` holds only what could not be confirmed, so a
+  that gave no words "says otherwise". What the record shows is the server's own sentence about a
+  step's state, what it reads or the file it makes, or about the files delivered (from 1.0.262). A
+  contradiction that names none of these is not a difference. `shown` holds only what could not be confirmed, so a
   requirement with both kinds of finding carries both. The status stays `conflicting`.
 - With Gather Again on, an item is reported as met by stating a gap when a claim that addresses
   it says what was gathered does not hold something, and that claim holds. Other claims may give

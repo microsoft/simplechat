@@ -2,7 +2,7 @@
 # test_orchestration_contradictions_delivered.py
 """
 Functional test for answers delivered with the differences their final check found.
-Version: 1.0.147
+Version: 1.0.262
 Implemented in: 1.0.83
 
 This test ensures, with cases built from the answers of test run 18, that:
@@ -600,10 +600,10 @@ TRE_ANSWER = "All 20 records are matched. Reconciliation CSV: a 20-record reconc
 TRE_RECORD = {
     "record": "Every step of this run's approved plan, in order.",
     "steps": [
-        {"step_id": "reconcile", "capability_id": "tabular_analyze", "state": "completed", "delivers": []},
-        {"step_id": "answer", "capability_id": "compose", "state": "this_step", "delivers": [],
+        {"step_id": "reconcile", "capability_id": "tabular_analyze", "state": "completed"},
+        {"step_id": "answer", "capability_id": "compose", "state": "this_step",
          "reads": [{"piece": "register"}]},
-        {"step_id": "export", "capability_id": "render_file", "state": claims.STATE_BEFORE_DELIVERY, "delivers": [],
+        {"step_id": "export", "capability_id": "render_file", "state": claims.STATE_BEFORE_DELIVERY,
          "reads": [{"piece": "register"}], "makes_file": {"file_name": "register.csv", "output_format": "csv"}},
     ],
     "files": [],
@@ -634,17 +634,16 @@ def test_a_work_statement_is_asked_with_the_runs_record_and_the_results_the_step
     _requirements, record = _assess(checker, TRE_ANSWER, evidence=evidence, results=("register",))
     assert record["findings"] == []
     assert checker.stage("completeness_claim_evidence")[1]["evidence"] == {"register": REGISTER}
-    # Where the run's record says otherwise, the difference names the record.
+    # A contradiction that names no step and field of the record is one the record does not state
+    # (from 1.0.262): the statement is left unconfirmed, and no difference is shown.
     checker = Checker(roles, {
         "u1": {"register": ("supports", "")}, "u2": {claims.RUN_RECORD_PIECE: ("contradicts", "")},
     })
     requirements, _record = _assess(
         checker, TRE_ANSWER, evidence=evidence, run_record=TRE_RECORD, results=("register",),
     )
-    assert requirements["claims_hold"]["differences"] == [
-        'The answer says "Reconciliation CSV: a 20-record reconciliation register."; '
-        "this run's record shows otherwise.",
-    ]
+    assert "differences" not in requirements["claims_hold"]
+    assert requirements["claims_hold"]["shown"].startswith(claims.SHOWN_UNSUPPORTED_WORK)
     print("Test passed!")
 
 
