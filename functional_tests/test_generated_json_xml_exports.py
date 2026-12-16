@@ -15,6 +15,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -24,7 +25,7 @@ if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 CONFIG_FILE = APP_ROOT / "config.py"
 GENERATED_EXPORTS_FILE = APP_ROOT / "functions_generated_file_exports.py"
-CHAT_ROUTE_FILE = APP_ROOT / "route_backend_chats.py"
+CHAT_ROUTE_FILE = CHAT_SOURCES
 TABULAR_ORCHESTRATION_FILE = APP_ROOT / "functions_tabular_orchestration.py"
 WORKFLOW_RUNNER_FILE = APP_ROOT / "functions_workflow_runner.py"
 DOCUMENT_ANALYSIS_FILE = APP_ROOT / "functions_document_analysis.py"

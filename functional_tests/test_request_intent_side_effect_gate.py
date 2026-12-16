@@ -19,12 +19,13 @@ import types
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_ROOT = os.path.join(REPO_ROOT, "application", "single_app")
-CHAT_ROUTE = os.path.join(APP_ROOT, "route_backend_chats.py")
+CHAT_ROUTE = CHAT_SOURCES
 EXPORTS_MODULE = os.path.join(APP_ROOT, "functions_tabular_generated_exports.py")
 if APP_ROOT not in sys.path:
     sys.path.insert(0, APP_ROOT)
@@ -320,7 +321,7 @@ def test_entry_points_enforce_across_threads():
 
 def test_action_entry_points_are_wired():
     print("Testing the chat route and run queue call the enforcement...")
-    with open(CHAT_ROUTE, "r", encoding="utf-8") as route_file:
+    with CHAT_ROUTE.open("r", encoding="utf-8") as route_file:
         route_source = route_file.read()
     with open(EXPORTS_MODULE, "r", encoding="utf-8") as exports_file:
         exports_source = exports_file.read()

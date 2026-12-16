@@ -12,6 +12,7 @@ active conversation resumes progress updates after navigation.
 
 from pathlib import Path
 import traceback
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -37,7 +38,7 @@ def slice_between(content: str, start_marker: str, end_marker: str) -> str:
 def test_document_action_stream_reconnect_wiring() -> None:
     print("🔍 Testing document action stream reconnect wiring...")
 
-    route_content = read_text("application/single_app/route_backend_chats.py")
+    route_content = CHAT_SOURCES.read_text(encoding="utf-8")
 
     document_action_stream_block = slice_between(
         route_content,

@@ -18,12 +18,13 @@ import sys
 import traceback
 from datetime import datetime
 from pathlib import Path
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = ROOT / 'application' / 'single_app'
-ROUTE_FILE = APP_ROOT / 'route_backend_chats.py'
+ROUTE_FILE = CHAT_SOURCES
 CONFIG_FILE = APP_ROOT / 'config.py'
 CHART_OPERATIONS_FILE = APP_ROOT / 'functions_chart_operations.py'
 EXPECTED_VERSION = '0.241.166'

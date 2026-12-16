@@ -18,12 +18,13 @@ from typing import Optional
 
 import pandas
 import pytest
+from test_support.chat_sources import CHAT_SOURCES
 
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "application" / "single_app"
 PLUGIN = APP / "semantic_kernel_plugins" / "tabular_processing_plugin.py"
-ROUTE = APP / "route_backend_chats.py"
+ROUTE = CHAT_SOURCES
 
 
 def _plugin_harness():

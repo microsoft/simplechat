@@ -53,6 +53,7 @@ from functions_orchestration_checkpoints import (
     effective_plan, fingerprint, orchestration_answer_message_id, publication_documents_match,
     restore_context, step_input_fingerprint,
 )
+from functions_orchestration_completed_results import public_completed_results
 from functions_orchestration_plan_revisions import PlanRevisionError, read_revision_run
 from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_held
 from functions_orchestration_plan_successor import (
@@ -1127,6 +1128,10 @@ def public_execution_fields(record):
     deliverable_states = _public_deliverable_states(record.get('deliverable_states'))
     if deliverable_states:
         fields['deliverable_states'] = deliverable_states
+    # The finished steps a reply with no answer lists, each opened on demand (from 1.0.255).
+    completed_results = public_completed_results(record.get('completed_results'))
+    if completed_results:
+        fields['completed_results'] = completed_results
     if record.get('outcome') in ('completed', 'partial', 'failed', 'cancelled', 'waiting'):
         fields['outcome'] = record['outcome']
     if record.get('answer_qualified') is True:
@@ -2448,6 +2453,7 @@ def _create_attempt(
     for key in (
         'execution_deadline_at', 'pending_results', 'task_results', 'outputs', 'result_outputs',
         'message', 'summary', 'final_response', 'delivery_facts', 'render_output_ids', 'deliverable_states',
+        'completed_results',
     ):
         child.pop(key, None)
     child.update({

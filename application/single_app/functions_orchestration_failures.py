@@ -560,6 +560,9 @@ AUTHOR_STATEMENT_STANDS = 'author_statement_stands'
 # (from 1.0.232): rows all is one row per item of the input, rows selected at most one. Kept on the
 # step's record as its observation, stated in the reply's note, and read by a later plan.
 RECORDS_ENUMERATION_DIFFERS = 'records_enumeration_differs'
+# Records an answer step wrote with empty cells in columns its plan expects a value in every row
+# of (from 1.0.254). The cells are delivered empty; the observation counts the filled ones.
+RECORDS_COLUMNS_NOT_FILLED = 'records_columns_not_filled'
 # An answer step refused before it wrote anything, for what its inputs are (from 1.0.248). Kept
 # on the step's record as its observation: the contract's closed code, the facts it was checked
 # against and what each input reads. In run 25 (OAGT-04) the planner was told only

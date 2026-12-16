@@ -81,6 +81,10 @@ History:
   - the turn's context (the person's display name, and their local date, time and time zone) is
     a piece of evidence;
   - each stated gap has a kind, from which Gather Again decides what follows.
+- 1.0.253 acted on test run 25
+  ([RUN25_GAP_ROUND_FACTS_FIX.md](../fixes/RUN25_GAP_ROUND_FACTS_FIX.md)). A requirement met by a
+  stated gap lists every statement of what was not found (`gap_statements`) with the pieces whose
+  verdicts show it. They were already in the check; only a text quoting three of them left it.
 - 1.0.201 made this the only check of an answer's content. Saved workflow tasks, which had
   always used the check made on the whole answer, are checked claim by claim, and a finding goes
   back to the task's own model, which writes the answer again from the task's inputs. The check

@@ -14,6 +14,53 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When some reads fail and others return data, the step still completes, and the answer is now always told which read failed. Each action plugin states which of its functions only read; an MCP tool does so with its `readOnlyHint` annotation.
     *   (Ref: `functions_orchestration_actions.py`, `functions_orchestration_failures.py`, `functions_orchestration_operations.py`, `base_plugin.py`, `openapi_plugin.py`, `test_orchestration_action_failed_write.py`, `ACTION_STEP_FAILED_WRITE_FIX.md`)
 
+### **(v1.0.256)**
+
+#### Bug Fixes
+
+*   **Services No Longer Import Route Modules**
+    *   Orchestration, workflows, agents, the Control Center and the content review imported route modules to use functions defined there. Fourteen such imports closed import cycles, and one more was a lookup by module name.
+    *   Those functions moved, unchanged, into sixteen modules, such as `functions_tabular_sk_analysis` (the tabular analysis run), `functions_chat_web_search` (web search), `functions_chat_stream_registry` (replies being streamed) and `functions_personal_conversation_access` (who may use a personal conversation). `route_backend_chats.py` goes from 33,422 to 21,703 lines.
+    *   A new test fails when a module below the routes imports a route or holds a route's module name as a string. The broken access control check now also covers the moved conversation reads.
+    *   Chat, search, generated files, workflows and the Control Center behave as before. The import layering guard's allow-list goes from 112 to 98 links.
+    *   (Ref: `route_backend_chats.py`, `functions_tabular_sk_analysis.py`, `functions_chat_web_search.py`, `functions_chat_stream_registry.py`, `import_layers.json`, `test_route_layering.py`, `IMPORT_LAYERING_ROUTES_FIX.md`)
+
+### **(v1.0.255)**
+
+#### Bug Fixes
+
+*   **A Turn That Ends With No Answer Shows What Did Finish**
+    *   When every step before the answer had completed and the answer step failed, the reply said only why the request could not be finished. Agent replies and document analyses that were already saved stayed out of sight, and getting them meant asking again.
+    *   The reply now names the steps that finished and the steps that did not. In the V2 interface each finished result is a card under the reply, and opening a card reads that result.
+    *   Agent replies, action results, document analysis and comparison reports, spreadsheet analyses and prepared text are shown. A web search, web page or deep research step shows its sources as links. Files, images and workflows keep the cards they already have.
+    *   Access is confirmed and the content check applied each time a result is opened, and nothing is served once the reply is removed. A result that is withheld or can no longer be read is named with the reason.
+    *   Nothing is listed while the server goes on to another attempt, for a stopped run, or for a run that has an answer.
+    *   (Ref: `functions_orchestration_completed_results.py`, `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `CompletedResults.tsx`, `RUN25_COMPLETED_RESULTS_DELIVERED_FIX.md`)
+
+### **(v1.0.254)**
+
+#### Bug Fixes
+
+*   **A Cell With No Value Stays Empty Instead of Being Filled With Zero**
+    *   An answer step that wrote a table could not leave a cell empty in a column its plan declared as always filled. With no figure for one shelter, it wrote 0 in two columns, and the exported CSV showed 0 beds where the number was unknown.
+    *   Any cell of a table an answer step writes may now be empty, and the file leaves it blank. The plan's declaration is an expectation the server reports on: the step is told once which of those columns have empty cells, the reply's "Record notes" say how many rows have a value, and a later plan is given the same counts.
+    *   (Ref: `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `functions_orchestration_services.py`, `RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md`)
+
+*   **A Register Written From Other Tables Says So**
+    *   A step that read ten tables could declare that its register's rows came from none of them, and then nothing checked how many rows it wrote. The planner is now told once which tables such a step reads. It can name the ones the rows come from, so they are counted, or keep its plan.
+    *   A register can now name up to 32 inputs its rows come from, instead of 8. A later plan is told which tables a register's step read and how many items they held.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `functions_orchestration_services.py`, `RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md`)
+
+### **(v1.0.253)**
+
+#### Bug Fixes
+
+*   **The Planner Sees What Earlier Searches of a Turn Found Before It Searches Again**
+    *   When an answer says that something was not found, the planner decides whether another search could find it. It was shown a short summary of the missing items and nothing about the searches already made for them in the same turn, so it could choose one more search several times while most of the missing items were in files that had already been read in full.
+    *   The planner is now given every statement of what was not found, the inputs that show it, how each input was read (whole, partial, or the excerpts a search returned), and each earlier round: what it searched, how many sources were new, and whether the gap closed.
+    *   The planner still decides. The round limit and the rule that another round needs new sources have not changed.
+    *   (Ref: `functions_gap_loop.py`, `functions_claim_check.py`, `functions_orchestration_plan_successor.py`, `RUN25_GAP_ROUND_FACTS_FIX.md`)
+
 ### **(v1.0.252)**
 
 #### Bug Fixes

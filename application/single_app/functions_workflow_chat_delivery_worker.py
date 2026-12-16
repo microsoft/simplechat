@@ -231,8 +231,8 @@ def _default_stream_activity_probe(user_id, conversation_id, now):
     """Whether a reply may be streaming into this chat right now (D7 signals 1 and 2)."""
     import sys
 
-    chats = sys.modules.get('route_backend_chats')
-    registry = getattr(chats, 'CHAT_STREAM_REGISTRY', None) if chats is not None else None
+    streams = sys.modules.get('functions_chat_stream_registry')
+    registry = getattr(streams, 'CHAT_STREAM_REGISTRY', None) if streams is not None else None
     if registry is not None:
         try:
             if registry.get_session(user_id, conversation_id, active_only=True):

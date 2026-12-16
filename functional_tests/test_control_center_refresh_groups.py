@@ -83,7 +83,7 @@ def test_group_caching_structure():
         # Check the group enhancement function for caching
         backend_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            'application', 'single_app', 'route_backend_control_center.py'
+            'application', 'single_app', 'functions_control_center_metrics.py'
         )
         
         if os.path.exists(backend_path):

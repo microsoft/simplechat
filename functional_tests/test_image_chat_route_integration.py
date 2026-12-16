@@ -54,6 +54,7 @@ import functions_chat_image_references as chat_refs  # noqa: E402
 import functions_image_references as reference_helpers  # noqa: E402
 from functions_image_messages import build_image_message_documents  # noqa: E402
 from functions_prompt_metadata import build_prompt_selection_metadata  # noqa: E402
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -321,7 +322,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
         namespace["RequestedLengthRead"] = __import__(
             "functions_requested_length",
         ).RequestedLengthRead
-        load_route_functions("route_backend_chats.py", (
+        load_route_functions(CHAT_SOURCES, (
             "_metadata_item_count", "_safe_metadata_int", "_normalize_capability_action",
             "_normalize_conversation_task_document_ids", "_normalize_chat_document_context_contract",
             "_source_review_metadata_used", "_deep_research_query_count",
@@ -480,7 +481,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
         self.assertEqual(image["prompt"], "A mountain at sunrise")
 
     def test_chat_reference_route_wiring_contracts_are_present(self):
-        chat_source = (TEST_ROOT.parent / "application" / "single_app" / "route_backend_chats.py").read_text(encoding="utf-8-sig")
+        chat_source = CHAT_SOURCES.read_text(encoding="utf-8-sig")
         chat_api_start = chat_source.index("def chat_api():")
         resolve_index = chat_source.index("prepared_chat_image_references = prepare_chat_image_references", chat_api_start)
         first_user_upsert = chat_source.index("cosmos_messages_container.upsert_item(user_message_doc)", resolve_index)

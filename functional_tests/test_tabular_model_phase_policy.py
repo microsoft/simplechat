@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "si
 from content_screening.contracts import ScreeningError
 from functions_model_capabilities import ModelTokenBudgetError
 from functions_model_endpoint_validation import ModelEndpointValidationError
+from test_support.chat_sources import CHAT_SOURCES
 
 
 @pytest.mark.parametrize("error", [
@@ -31,7 +32,7 @@ from functions_model_endpoint_validation import ModelEndpointValidationError
     ModelEndpointValidationError("Use a supported inference API."),
 ])
 def test_invalid_model_configuration_does_not_repeat_three_analysis_attempts(error):
-    source = Path(__file__).resolve().parents[1] / "application" / "single_app" / "route_backend_chats.py"
+    source = CHAT_SOURCES
     tree = ast.parse(source.read_text(encoding="utf-8"))
     function = next(node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name == "run_tabular_sk_analysis")
     candidates = [

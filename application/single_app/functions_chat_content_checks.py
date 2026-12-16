@@ -350,8 +350,15 @@ class DisplayTextDecision:
         return REMOVED_REPLY_MESSAGE if self.reason == "findings" else UNCHECKED_REPLY_MESSAGE
 
 
-def display_check_required(settings):
-    """The two conditions under which a reply is checked before display, read as a reply reads them."""
+def display_check_required(settings, kind="agent_question"):
+    """The conditions under which one kind of display text is checked, read as a reply reads them.
+
+    A completed step's result stands where the answer would have been, so it is checked whenever
+    a saved reply is, in both output modes (from 1.0.255). A question is checked in the
+    check-before-display mode only.
+    """
+    if kind == "step_result":
+        return bool(enabled_chat_scanners(settings, "chat_output"))
     return (
         settings.get("chat_content_output_mode") == "check_before_display"
         and bool(enabled_chat_scanners(settings, "chat_output"))
@@ -408,16 +415,17 @@ def _saved_decision(stamp, kind, content_fingerprint, settings_fingerprint):
 def check_display_text(kind, document, *, user_id, settings=None, stamp=None):
     """Check model-written text shown outside a reply, as a reply is checked.
 
-    Outside check-before-display mode this returns ``not_required`` and nothing is kept. In the
-    mode, a saved ``stamp`` for the same text and the same content settings is the decision,
-    with no scanner call; otherwise the text is checked once by ``check_chat_content`` at the
-    reply's checkpoint, so its scanners, failure action and private record apply unchanged.
+    Where its kind is not checked (``display_check_required``) this returns ``not_required`` and
+    nothing is kept. Where it is, a saved ``stamp`` for the same text and the same content
+    settings is the decision, with no scanner call; otherwise the text is checked once by
+    ``check_chat_content`` at the reply's checkpoint, so its scanners, failure action and private
+    record apply unchanged.
     """
     if settings is None:
         from functions_settings import get_settings
 
         settings = get_settings()
-    if not display_check_required(settings):
+    if not display_check_required(settings, kind):
         return DisplayTextDecision("not_required")
     joined = "\n".join(display_text_units(kind, document))
     try:

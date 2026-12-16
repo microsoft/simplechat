@@ -3459,7 +3459,7 @@ def register_route_backend_collaboration(bp):
                 return jsonify({'error': 'No active AI stream is available for this collaboration'}), 404
             cancel_reason = str(data.get('reason') or 'user_requested').strip() or 'user_requested'
 
-            from route_backend_chats import CHAT_STREAM_REGISTRY
+            from functions_chat_stream_registry import CHAT_STREAM_REGISTRY
 
             if data.get('submission_id'):
                 def authorize_attempt():

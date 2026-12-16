@@ -134,11 +134,10 @@ def get_group_agent_options(user_id, group_id):
     can_manage = bool(
         group_agent_management_operations(user_id, group, role, settings, available=True)
     )
-    # Lazily bound to avoid importing the agent route blueprint at module load, so
-    # this module stays importable for standalone tests.
-    route_agents = import_module("route_backend_agents")
+    # Loaded on use, so this module stays importable for standalone tests.
+    agent_endpoints = import_module("functions_agent_model_endpoints")
     authoring = import_module("functions_workspace_authoring")
-    endpoints = route_agents.collect_agent_model_endpoints(
+    endpoints = agent_endpoints.collect_agent_model_endpoints(
         settings, user_id, group_id=group_id,
     ) if can_manage else []
     options = authoring.build_group_agent_editor_options(

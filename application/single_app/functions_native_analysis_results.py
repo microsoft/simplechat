@@ -325,8 +325,7 @@ def read_native_analysis_output(user_id, conversation_id, run_id, source):
 
 def collect_native_foreground_output(invocations):
     """Use the native full-query page contract, including a proven empty result."""
-    # These helpers live on the native chat adapter, which imports the workflow runner.
-    from route_backend_chats import (
+    from functions_tabular_invocations import (
         _build_tabular_generated_output_source_candidate,
         get_tabular_invocation_error_message,
         get_tabular_invocation_result_payload,

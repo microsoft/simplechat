@@ -2,7 +2,7 @@
 # test_orchestration_run24_records_enumeration.py
 """
 Functional test for records outputs that state what they enumerate.
-Version: 1.0.232
+Version: 1.0.254
 Implemented in: 1.0.232
 
 This test ensures that a records output a compose step writes declares what its rows are (every
@@ -313,8 +313,13 @@ def test_a_later_plan_is_given_the_declaration():
     alias_run["result_aliases"] = {}
     fact = _result_detail(alias_run, register.output("register"), [])["enumerates"]
     assert fact == {"rows": "all", "inputs": ["rows"]}
-    # Authored, and a step saved before with no declaration.
+    # Authored, with the records its step read all the same (from 1.0.254), and a step saved
+    # before with no declaration.
     step["outputs"][0]["enumerates"] = {"rows": "authored"}
+    assert _result_detail(run, register.output("register"), [])["enumerates"] == {
+        "rows": "authored", "records_inputs": ["rows"], "items_in": 4,
+    }
+    step["inputs"] = {}
     assert _result_detail(run, register.output("register"), [])["enumerates"] == {"rows": "authored"}
     step["outputs"][0].pop("enumerates")
     assert "enumerates" not in _result_detail(run, register.output("register"), [])

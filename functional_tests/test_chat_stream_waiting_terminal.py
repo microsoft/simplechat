@@ -25,6 +25,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from test_chat_content_streaming import Cache, frame, stream_classes  # noqa: E402 (adds the app to sys.path)
 from functions_chat_content_checks import should_withhold_chat_event  # noqa: E402
 from functions_person_wait import interaction_person_wait, waiting_frames  # noqa: E402
+from test_support.chat_sources import CHAT_SOURCES
 
 APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
 HELD = {
@@ -101,10 +102,10 @@ def test_a_waiting_session_is_terminal_for_readers():
 
 
 def _function_source(name):
-    tree = ast.parse((APP / "route_backend_chats.py").read_text(encoding="utf-8"))
+    tree = ast.parse(CHAT_SOURCES.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and node.name == name:
-            return ast.get_source_segment((APP / "route_backend_chats.py").read_text(encoding="utf-8"), node)
+            return ast.get_source_segment(CHAT_SOURCES.read_text(encoding="utf-8"), node)
     raise AssertionError(name)
 
 
@@ -119,7 +120,7 @@ def test_the_status_route_and_the_wrapper_read_the_same_wait():
     assert "waiting_on='user_input'" not in wrapper
     frames = _function_source("_person_wait_frames")
     assert "waiting_frames(event, waiting)" in frames and "is_personal_chat_conversation(conversation_item)" in frames
-    source = (APP / "route_backend_chats.py").read_text(encoding="utf-8")
+    source = CHAT_SOURCES.read_text(encoding="utf-8")
     # Every place the classic stream stopped for the person now ends on the typed frames.
     assert source.count("_person_wait_frames(") == 4
     assert 'yield f"data: {json.dumps(error.event)}\\n\\n"' not in source

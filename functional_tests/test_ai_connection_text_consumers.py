@@ -620,8 +620,11 @@ class AIConnectionTextConsumerTests(unittest.TestCase):
         settings = {"model_endpoints": [image, project], "enable_multi_model_endpoints": False}
         original = deepcopy(settings)
         helpers = load_boundaries("route_backend_agents.py", {
-            "collect_agent_model_endpoints", "build_combined_model_endpoints", "get_global_agent_settings",
+            "build_combined_model_endpoints", "get_global_agent_settings",
         }, {
+            "collect_agent_model_endpoints": load_boundaries("functions_agent_model_endpoints.py", {
+                "collect_agent_model_endpoints",
+            }, {"get_user_settings": Mock(), "get_group_model_endpoints": Mock()})["collect_agent_model_endpoints"],
             "get_settings": lambda: settings,
             "get_global_agents": lambda: [],
             # 88a167097 marks the response no-store, so jsonify returns a response.

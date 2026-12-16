@@ -11,7 +11,8 @@ without reaching settings or storage. The check itself is ``check_display_text``
 REMOVED_REPLY_MESSAGE = "This AI reply was removed because it did not meet the application's content rules."
 UNCHECKED_REPLY_MESSAGE = "This AI reply is unavailable because the required content checks could not finish."
 
-DISPLAY_TEXT_KINDS = ("agent_question",)
+# ``step_result`` (from 1.0.255): a completed step's result opened under a reply that has no answer.
+DISPLAY_TEXT_KINDS = ("agent_question", "step_result")
 DISPLAY_CHECK_SCHEMA_VERSION = 1
 DISPLAY_CHECK_STATES = ("shown", "withheld")
 DISPLAY_CHECK_REASONS = ("findings", "not_checked")

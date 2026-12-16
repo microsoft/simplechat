@@ -1,0 +1,549 @@
+{
+ "note": "One saved turn of test run 25 that ended with no answer. Ids, titles and tasks are replaced; no message, result or source text is kept. Each attempt rewrote the plan and renamed its answer step, which is step-5 here.",
+ "steps": [
+  {
+   "step_id": "step-1",
+   "capability_id": "document_analyze",
+   "role": "reason",
+   "title": "Analyze the first document",
+   "depends_on": [],
+   "outputs": [
+    {
+     "name": "findings",
+     "kind": "records-v1"
+    },
+    {
+     "name": "coverage",
+     "kind": "structured-v1"
+    },
+    {
+     "name": "report",
+     "kind": "markdown-v1"
+    }
+   ]
+  },
+  {
+   "step_id": "step-2",
+   "capability_id": "tabular_analyze",
+   "role": "reason",
+   "title": "Analyze the table",
+   "depends_on": [],
+   "outputs": [
+    {
+     "name": "analysis",
+     "kind": "structured-v1"
+    },
+    {
+     "name": "coverage",
+     "kind": "structured-v1"
+    }
+   ]
+  },
+  {
+   "step_id": "step-3",
+   "capability_id": "agent_invoke",
+   "role": "gather",
+   "title": "First reviewer",
+   "depends_on": [
+    "step-1",
+    "step-2"
+   ],
+   "outputs": [
+    {
+     "name": "prepared",
+     "kind": "structured-v1"
+    }
+   ]
+  },
+  {
+   "step_id": "step-4",
+   "capability_id": "agent_invoke",
+   "role": "gather",
+   "title": "Second reviewer",
+   "depends_on": [
+    "step-1",
+    "step-2"
+   ],
+   "outputs": [
+    {
+     "name": "prepared",
+     "kind": "structured-v1"
+    }
+   ]
+  },
+  {
+   "step_id": "step-5",
+   "capability_id": "compose",
+   "role": "reason",
+   "title": "Compare the two reviews",
+   "depends_on": [
+    "step-3",
+    "step-4"
+   ],
+   "outputs": [
+    {
+     "name": "answer",
+     "kind": "markdown-v1"
+    }
+   ]
+  }
+ ],
+ "final_response": {
+  "step_id": "step-5",
+  "output_name": "answer"
+ },
+ "attempts": [
+  {
+   "attempt_index": 1,
+   "status": "failed",
+   "outcome": "partial",
+   "turn_disposition": "server_continues",
+   "reply_characters": 156,
+   "execution_steps": [
+    {
+     "step_id": "step-1",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-2",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-3",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-4",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-5",
+     "status": "failed",
+     "failure_code": "result_invalid"
+    }
+   ],
+   "task_results": {
+    "step-1": {
+     "role": "reason",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "findings",
+       "kind": "records-v1",
+       "size_bytes": 24487,
+       "item_count": 9
+      },
+      {
+       "name": "report",
+       "kind": "markdown-v1",
+       "size_bytes": 5928,
+       "item_count": 1
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1",
+       "size_bytes": 7146,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-2": {
+     "role": "reason",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "analysis",
+       "kind": "structured-v1",
+       "size_bytes": 1690,
+       "item_count": 1
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1",
+       "size_bytes": 625,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-3": {
+     "role": "gather",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1",
+       "size_bytes": 7513,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-4": {
+     "role": "gather",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1",
+       "size_bytes": 5968,
+       "item_count": 1
+      }
+     ]
+    }
+   },
+   "failures": [
+    {
+     "code": "result_invalid",
+     "step_id": "step-5",
+     "capability_id": "compose"
+    }
+   ]
+  },
+  {
+   "attempt_index": 2,
+   "status": "failed",
+   "outcome": "partial",
+   "turn_disposition": "server_continues",
+   "reply_characters": 156,
+   "execution_steps": [
+    {
+     "step_id": "step-1",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-2",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-3",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-4",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-5",
+     "status": "failed",
+     "failure_code": "result_invalid"
+    }
+   ],
+   "task_results": {
+    "step-1": {
+     "role": "reason",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "findings",
+       "kind": "records-v1",
+       "size_bytes": 24487,
+       "item_count": 9
+      },
+      {
+       "name": "report",
+       "kind": "markdown-v1",
+       "size_bytes": 5928,
+       "item_count": 1
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1",
+       "size_bytes": 7146,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-2": {
+     "role": "reason",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "analysis",
+       "kind": "structured-v1",
+       "size_bytes": 1690,
+       "item_count": 1
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1",
+       "size_bytes": 625,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-3": {
+     "role": "gather",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1",
+       "size_bytes": 7513,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-4": {
+     "role": "gather",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1",
+       "size_bytes": 5968,
+       "item_count": 1
+      }
+     ]
+    }
+   },
+   "failures": [
+    {
+     "code": "result_invalid",
+     "step_id": "step-5",
+     "capability_id": "compose"
+    }
+   ]
+  },
+  {
+   "attempt_index": 3,
+   "status": "failed",
+   "outcome": "partial",
+   "turn_disposition": "server_continues",
+   "reply_characters": 156,
+   "execution_steps": [
+    {
+     "step_id": "step-1",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-2",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-3",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-4",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-5",
+     "status": "failed",
+     "failure_code": "result_invalid"
+    }
+   ],
+   "task_results": {
+    "step-1": {
+     "role": "reason",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "findings",
+       "kind": "records-v1",
+       "size_bytes": 24487,
+       "item_count": 9
+      },
+      {
+       "name": "report",
+       "kind": "markdown-v1",
+       "size_bytes": 5928,
+       "item_count": 1
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1",
+       "size_bytes": 7146,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-2": {
+     "role": "reason",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "analysis",
+       "kind": "structured-v1",
+       "size_bytes": 1690,
+       "item_count": 1
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1",
+       "size_bytes": 625,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-3": {
+     "role": "gather",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1",
+       "size_bytes": 7513,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-4": {
+     "role": "gather",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1",
+       "size_bytes": 5968,
+       "item_count": 1
+      }
+     ]
+    }
+   },
+   "failures": [
+    {
+     "code": "result_invalid",
+     "step_id": "step-5",
+     "capability_id": "compose"
+    }
+   ]
+  },
+  {
+   "attempt_index": 4,
+   "status": "failed",
+   "outcome": "partial",
+   "turn_disposition": "person_may_act",
+   "reply_characters": 118,
+   "execution_steps": [
+    {
+     "step_id": "step-1",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-2",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-3",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-4",
+     "status": "completed",
+     "failure_code": null
+    },
+    {
+     "step_id": "step-5",
+     "status": "failed",
+     "failure_code": "result_invalid"
+    }
+   ],
+   "task_results": {
+    "step-1": {
+     "role": "reason",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "findings",
+       "kind": "records-v1",
+       "size_bytes": 24487,
+       "item_count": 9
+      },
+      {
+       "name": "report",
+       "kind": "markdown-v1",
+       "size_bytes": 5928,
+       "item_count": 1
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1",
+       "size_bytes": 7146,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-2": {
+     "role": "reason",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "analysis",
+       "kind": "structured-v1",
+       "size_bytes": 1690,
+       "item_count": 1
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1",
+       "size_bytes": 625,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-3": {
+     "role": "gather",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1",
+       "size_bytes": 7513,
+       "item_count": 1
+      }
+     ]
+    },
+    "step-4": {
+     "role": "gather",
+     "status": "complete",
+     "produced_by_attempt": 1,
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1",
+       "size_bytes": 5968,
+       "item_count": 1
+      }
+     ]
+    }
+   },
+   "failures": [
+    {
+     "code": "result_invalid",
+     "step_id": "step-5",
+     "capability_id": "compose"
+    }
+   ]
+  }
+ ]
+}
