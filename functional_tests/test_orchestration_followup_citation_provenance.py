@@ -1,7 +1,7 @@
 # test_orchestration_followup_citation_provenance.py
 """Selected sourced answers retain provenance through formatting-only follow-ups.
 
-Version: 0.261.415
+Version: 1.0.262
 Implemented in: 0.261.370
 
 Real planning routes, retained results, composition and publication run with
@@ -86,11 +86,18 @@ def sourced_conversation(real_http_harness, harness, narrative_io, monkeypatch, 
     }
 
 
-def followup_plan(case, *, selected=None, reply=TABLE, turn_id='followup-turn'):
+# The resolver states which earlier outputs a follow-up is about (from 1.0.262). The sourced
+# answer is the first listed turn's answer.
+FIRST_ANSWER = [{'output': 'o1_1', 'relation': 'change'}]
+
+
+def followup_plan(case, *, selected=None, reply=TABLE, turn_id='followup-turn', acts_on=FIRST_ANSWER):
     harness = case['runtime'].harness
     selected = [case['message']['id']] if selected is None else selected
     harness.replies = [
-        _resolution(resolved_message=REQUEST, message_ids=selected, requires_retrieval=False),
+        _resolution(
+            resolved_message=REQUEST, message_ids=selected, requires_retrieval=False, acts_on=acts_on,
+        ),
         _compose_only_plan('Reformat the selected comparison, preserving its references.'),
         reply,
     ]
@@ -131,6 +138,26 @@ def test_formatting_binds_selected_final_result_and_publishes_citations(sourced_
     assert not any(kind == 'chunks' for kind, _ in case['reads'][before_reads:])
 
 
+def test_a_resolver_that_never_states_what_the_request_acts_on_still_gets_a_plan(sourced_conversation):
+    """It is asked once more; the turn then goes on from its complete reply (from 1.0.262)."""
+    case = sourced_conversation
+    harness = case['runtime'].harness
+    unstated = _resolution(
+        resolved_message=REQUEST, message_ids=[case['message']['id']], requires_retrieval=False,
+    )
+    harness.replies = [
+        unstated, unstated, _compose_only_plan('Reformat the selected comparison, preserving its references.'),
+    ]
+    before = len(harness.model_calls)
+    plan = _planned(case['runtime'], REQUEST, turn_id='followup-turn')
+    assert len(harness.model_calls) - before == 3
+    step = next(step for step in plan['steps'] if step['capability_id'] == 'compose')
+    stored = harness.runs.read_item(plan['run_id'], 'conversation-1')
+    assert 'acts_on' not in stored['request_resolution']
+    binding = next(iter(step['inputs'].values()))['binding']
+    assert stored['result_aliases'][binding['existing_result']] == case['record']['final_response']
+
+
 @pytest.fixture
 def followup_message(sourced_conversation):
     case = sourced_conversation
@@ -146,7 +173,9 @@ def test_chained_followup_keeps_original_lineage_without_another_search(sourced_
     case = sourced_conversation
     harness = case['runtime'].harness
     second = {**case, 'message': followup_message}
-    plan = followup_plan(second, turn_id='second-followup')
+    plan = followup_plan(
+        second, turn_id='second-followup', acts_on=[{'output': 'o2_1', 'relation': 'change'}],
+    )
     events = _run(case['runtime'], plan)
     assert not any(event.get('error') for event in events), events
     saved = harness.runs.read_item(plan['run_id'], 'conversation-1')
@@ -165,7 +194,8 @@ def test_user_text_does_not_admit_unselected_answer_sources(sourced_conversation
     }
     harness.messages.create_item(user)
     message_id = user['id'] if selection == 'pasted' else case['record']['user_message_id']
-    plan = followup_plan(case, selected=[message_id], reply='Reformatted user text.')
+    # The request is about the person's own text, so it acts on no earlier output.
+    plan = followup_plan(case, selected=[message_id], reply='Reformatted user text.', acts_on=[])
     saved = harness.runs.read_item(plan['run_id'], 'conversation-1')
     assert saved['result_aliases'] == {}
     assert plan['steps'][0]['inputs'] == {}
@@ -254,6 +284,10 @@ def test_changed_historical_answer_cannot_reintroduce_its_original_text(sourced_
     plan = followup_plan(case, reply='Reformatted edited summary.')
     step = next(step for step in plan['steps'] if step['capability_id'] == 'compose')
     assert step['inputs'] == {}
+    # The planner is not told to read the saved original in the edited answer's place.
+    stored = harness.runs.read_item(plan['run_id'], 'conversation-1')
+    assert stored['request_resolution']['acts_on'] == []
+    assert stored['request_resolution']['acts_on_not_offered'] == 1
     events = _run(case['runtime'], plan)
     assert not any(event.get('error') for event in events), events
     prompt = json.dumps(harness.model_calls[-1]['messages'])

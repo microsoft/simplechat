@@ -98,6 +98,7 @@ from functions_authentication import (
     user_required,
 )
 from functions_orchestration_context import (
+    conversation_reference_messages,
     ELICITATION_CONTEXT_BYTE_LIMIT,
     ElicitationContextError,
     HISTORY_MAX_MESSAGES,
@@ -162,7 +163,9 @@ from functions_orchestration_events import (
     serialize_sse,
 )
 from functions_orchestration_executor import RunContext
-from functions_orchestration_acts_on import acts_on_run_ids, offered_acts_on
+from functions_orchestration_acts_on import (
+    acts_on_answer_ids, acts_on_as_shown, acts_on_run_ids, offered_acts_on,
+)
 from functions_orchestration_artifacts import configure_orchestration_artifact_service
 from functions_orchestration_output_store import (
     OutputConflictError, OutputError, OutputStorageError, OutputUnavailableError,
@@ -5589,16 +5592,29 @@ def register_route_backend_orchestration(bp):
                 }
                 # Every assistant message the resolver names is associated with its kept answer,
                 # whether or not this turn also reads sources (from 1.0.200).
-                if resolution['message_ids']:
+                # An answer the request acts on is held to that rule too (from 1.0.262).
+                referenced = {item['id'] for item in conversation_reference_messages(snapshot)}
+                acted_on_answers = [
+                    message_id for message_id in acts_on_answer_ids(resolution.get('acts_on'), all_runs).values()
+                    if message_id in referenced
+                ]
+                if resolution['message_ids'] or acted_on_answers:
                     selected_messages = _validate_saved_conversation_context(
                         snapshot, resolved_conversation_id, user_id,
-                        full_message_ids=resolution['message_ids'],
+                        full_message_ids=list(dict.fromkeys([*resolution['message_ids'], *acted_on_answers])),
                     )
                     conversation_results = selected_conversation_results(
-                        retained_runs, existing_results, services.results, selected_messages,
+                        retained_runs, existing_results, services.results,
+                        [item for item in selected_messages if item['id'] in resolution['message_ids']],
                     )
                     if conversation_results:
                         resolution['conversation_results'] = conversation_results
+                if resolution.get('acts_on'):
+                    resolution['acts_on'], changed = acts_on_as_shown(
+                        resolution['acts_on'], all_runs, selected_messages if acted_on_answers else (),
+                    )
+                    if changed:
+                        resolution['acts_on_not_offered'] = resolution.get('acts_on_not_offered', 0) + changed
                 context['export_catalog'] = _admitted_export_catalog(
                     user_id, resolved_conversation_id, settings=settings, services=services,
                 )

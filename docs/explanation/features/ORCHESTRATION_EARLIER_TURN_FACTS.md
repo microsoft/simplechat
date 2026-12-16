@@ -192,7 +192,7 @@ flowchart LR
 - **Stated by the resolver:** `acts_on`, required for a follow-up when outputs were listed. An
   empty list says the request is about none of them.
 - **Told to the planner:** `request_resolution.acts_on`, with the results and the maker of each, and
-  `acts_on_not_offered` for those no longer accessible.
+  `acts_on_not_offered` for those no longer accessible, and for answers edited or masked since.
 - **The rules** `acts_on_not_read` and `changed_output_not_remade` read aliases, bindings and makers,
   never the request. They hold first plans and revisions after a failed attempt, not a plan the
   person edited. None of them, nor `chart_values_not_bound`, ends a turn: a plan that still does not

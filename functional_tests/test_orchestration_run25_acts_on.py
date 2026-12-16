@@ -307,6 +307,24 @@ def test_an_output_no_longer_accessible_is_left_out_and_counted(app, monkeypatch
     assert [entry["run_id"] for entry in resolution["acts_on"]] == [runs[1]["id"]]
 
 
+@pytest.mark.parametrize("content, kept", [
+    ("The drawn plan.\n", ["answer", "map"]),
+    ("The plan, edited.", ["map"]),
+    (None, ["map"]),
+])
+def test_an_answer_edited_or_masked_since_is_never_to_be_read_as_it_was_saved(content, kept):
+    """The kept result holds the original text. What else the turn showed is still acted on."""
+    runs, _references = _turns("USFS-03")
+    third = {**runs[2], "message": "The drawn plan."}
+    entries = acts_on.normalize_acts_on(
+        [{"output": "o3_1", "relation": "read"}, {"output": "o3_2", "relation": "change"}], _listed(runs[:3]), "follow_up",
+    )
+    messages = [] if content is None else [{"id": third["assistant_message_id"], "role": "assistant", "content": content}]
+    left, changed = acts_on.acts_on_as_shown(entries, [*runs[:2], third], messages)
+    assert [entry["kind"] for entry in left] == kept
+    assert changed == 2 - len(kept)
+
+
 def test_a_turn_outside_a_fresh_content_review_is_not_offered_for_being_named(app, monkeypatch):
     runs, references = _turns("ARMY-07")
     resolution = _second_turn_alone(runs[:2])

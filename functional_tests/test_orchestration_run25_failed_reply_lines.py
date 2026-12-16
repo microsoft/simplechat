@@ -22,8 +22,11 @@ FUNCTIONAL_TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(FUNCTIONAL_TESTS))
 sys.path.insert(0, str(FUNCTIONAL_TESTS.parent / "application" / "single_app"))
 
-from test_orchestration_harness_routes import login, modules, real_http_harness  # noqa: E402,F401 (fixtures)
+from test_orchestration_harness_routes import modules, real_http_harness  # noqa: E402 (fixtures)
 from test_orchestration_run25_completed_results import CAUSE, Turn  # noqa: E402
+
+# The fixtures pytest finds in this module.
+__all__ = ["modules", "real_http_harness"]
 
 NOTES = [
     {"kind": "map", "name": "Site plan", "capability_id": "action_invoke"},

@@ -80,6 +80,9 @@ flowchart TD
 - **What it names is offered.** The runs that hold those outputs join the turn's offer before the
   lineage of 1.0.250 is followed. An output that is no longer accessible is left out and counted
   for the planner (`acts_on_not_offered`).
+- An answer that was edited or masked since is left out and counted the same way. Its kept result
+  still holds the original text, which must never be read in its place, so the planner is not told to
+  read it. The conversation gives the answer as it stands now.
 - **Read.** Some step must bind the output or a result it was made from. A change to an image is
   not held to this: an image is made from its prompt, which the planner already has as a fact.
 - **Change.** Some step must make the output again: for an action or an agent, the same one; for an
@@ -161,6 +164,9 @@ costs one more planner call and never the turn.
   and the check, an edited request, accepted answers, and the record's line for each field.
 - `functional_tests/test_orchestration_run25_failed_reply_lines.py`: a reply with no answer that
   lists finished steps (from 1.0.255) and an output that was not changed states each once, in order.
+- `functional_tests/test_orchestration_followup_citation_provenance.py`, through the planning route: a
+  follow-up on a sourced answer, one on an answer edited since, and a resolver that never states
+  `acts_on`.
 
 ## Validation
 

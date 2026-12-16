@@ -34,7 +34,9 @@ from functions_orchestration_result_contracts import (
     narrative_result_ready,
 )
 from functions_orchestration_results import OrchestrationResultAccess, OrchestrationResults, ResultUnavailableError
-from functions_orchestration_shown_outputs import earlier_output_facts, result_alias, step_made_from
+from functions_orchestration_shown_outputs import (
+    answer_as_saved, earlier_output_facts, result_alias, step_made_from,
+)
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, tabular_column_mapping_schema, tabular_mapping_from_profile,
 )
@@ -677,8 +679,7 @@ def selected_conversation_results(runs, aliases, results, messages):
         message = selected.get(run.get("assistant_message_id"))
         if message is None or run.get("status") != "completed" or not run.get("final_response"):
             continue
-        saved_reply = run.get("message")
-        if not isinstance(saved_reply, str) or saved_reply.strip() != str(message.get("content") or "").strip():
+        if not answer_as_saved(run, message):
             continue
         reference = ResultRef.from_dict(run["final_response"])
         alias = references.get(reference)

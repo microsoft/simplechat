@@ -16,7 +16,8 @@ The exchange is typed at both ends:
   the person (``run_named_outputs``), each under a short id the server made for this call.
 - ``normalize_acts_on`` reads the resolver's ``acts_on``: which of those the request acts on and
   whether it changes or reads each. An id the server did not list is refused.
-- ``offered_acts_on`` keeps what can be bound this turn, once the offer is made.
+- ``offered_acts_on`` keeps what can be bound this turn, once the offer is made, and
+  ``acts_on_as_shown`` leaves out an answer whose text was edited or masked since.
 - ``acts_on_findings`` says which entries a plan does not meet. Nothing here reads the request.
 
 A change that cannot be made because what made the output is not available this turn is the
@@ -27,7 +28,8 @@ import json
 from copy import deepcopy
 
 from functions_orchestration_shown_outputs import (
-    CAPABILITY_SHOWN_OUTPUTS, LATER_CHANGE_BIND, OUTPUT_KIND_CHART, OUTPUT_KIND_IMAGE, run_named_outputs,
+    CAPABILITY_SHOWN_OUTPUTS, LATER_CHANGE_BIND, OUTPUT_KIND_ANSWER, OUTPUT_KIND_CHART, OUTPUT_KIND_IMAGE,
+    answer_as_saved, run_named_outputs,
 )
 
 
@@ -165,6 +167,33 @@ def offered_acts_on(entries, aliases):
         results = [alias for alias in entry.get('results') or () if alias in aliases]
         if results:
             kept.append({**entry, 'results': results})
+    return kept, len(entries or ()) - len(kept)
+
+
+def acts_on_answer_ids(entries, runs):
+    """The messages of the answers the request acts on, by run id."""
+    acted_on = {entry['run_id'] for entry in entries or () if entry.get('kind') == OUTPUT_KIND_ANSWER}
+    return {
+        run['id']: run['assistant_message_id'] for run in runs
+        if run.get('id') in acted_on and run.get('assistant_message_id')
+    }
+
+
+def acts_on_as_shown(entries, runs, messages):
+    """The entries a plan may be held to, and how many are left out.
+
+    An answer the person edited or masked no longer shows its saved text. The kept result still
+    holds the original, so a plan is never told to read it: the conversation gives the text as it
+    stands now.
+    """
+    shown = {message['id']: message for message in messages}
+    answers = {
+        run_id for run_id, message_id in acts_on_answer_ids(entries, runs).items()
+        if answer_as_saved(next(run for run in runs if run.get('id') == run_id), shown.get(message_id))
+    }
+    kept = [
+        entry for entry in entries or () if entry.get('kind') != OUTPUT_KIND_ANSWER or entry.get('run_id') in answers
+    ]
     return kept, len(entries or ()) - len(kept)
 
 

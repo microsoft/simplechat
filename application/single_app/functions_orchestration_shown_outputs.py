@@ -123,6 +123,18 @@ def result_alias(reference):
     return f'{RESULT_ALIAS_PREFIX}{canonical_digest(value)[:48]}'
 
 
+def answer_as_saved(run, message):
+    """Whether a reply still shows the text its run saved, its notes included.
+
+    An edited, masked or removed answer does not. The kept original must then never be read in
+    its place, so no plan is given it or told to read it.
+    """
+    saved = run.get('message')
+    return isinstance(saved, str) and message is not None and (
+        saved.strip() == str(message.get('content') or '').strip()
+    )
+
+
 def _digest(value):
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, default=str).encode('utf-8'),
