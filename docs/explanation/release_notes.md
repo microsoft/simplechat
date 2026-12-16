@@ -8,7 +8,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 *   **Agent Runtimes and Plugins No Longer Import the Modules Above Them**
     *   The agent delegation runtime, the Foundry agent runtime, action recovery, the agent action and the MCP action each imported a module that imports them back. Eight such links are gone.
-    *   The small pieces both sides need moved, unchanged, into `functions_foundry_authority`, `agent_usage_tracking`, `functions_action_recovery_decision` and `functions_mcp_connector`.
+    *   The small pieces both sides need moved into `functions_foundry_authority`, `agent_usage_tracking`, `functions_action_recovery_decision` and `functions_mcp_connector`.
     *   Agents, delegation, action recovery and MCP actions behave as before. The import layering guard's allow-list goes from 98 to 90 links.
     *   (Ref: `agent_delegation_runtime.py`, `foundry_agent_runtime.py`, `functions_action_recovery.py`, `functions_mcp_connector.py`, `import_layers.json`, `test_agent_plugin_layering.py`, `IMPORT_LAYERING_AGENTS_FIX.md`)
 

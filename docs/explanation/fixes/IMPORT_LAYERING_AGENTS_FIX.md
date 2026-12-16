@@ -32,6 +32,9 @@ This is stage 5 of the import layering plan. Every link is removed by moving tha
 | `functions_action_recovery_decision` | applying a chat request's one-shot recovery decision, with its fingerprints | services |
 | `functions_mcp_connector` | `McpConnector`: discovery, probes and tool calls of an MCP action | services |
 
+`agent_usage_attempt` writes its record through a new helper, `_record_agent_run`, called from the same
+`finally` block with the same values. CodeQL read a lambda inside that block as a `return`.
+
 `McpPluginFactory` is now a `McpConnector` that adds `create_from_config`, so its callers are
 unchanged. The plugin calls its tools through `McpConnector`.
 
@@ -69,4 +72,5 @@ Yamcs and agent plugins carry `SafeCredentialPause`, and that the MCP factory ad
 - `test_import_layering.py`: 90 allow-listed links, none added.
 - `test_agent_plugin_layering.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
-- The moved definitions were compared with the previous version by syntax tree and are the same.
+- The moved definitions were compared with the previous version by syntax tree and are the same,
+  except `agent_usage_attempt`: the body of its `finally` block is now the helper `_record_agent_run`.
