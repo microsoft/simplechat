@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.250
+Version: 1.0.252
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -29,6 +29,10 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 ``workflow_propose``; that one entry is checked, then left out of the comparison.
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
+
+Recaptured in 1.0.252 (goldens pin no source line). Every difference is an ``error_site`` without
+its line numbers: each frame is the file and the function that raised, recorded through
+``test_support/golden_records.py``. Adding a line above a function no longer needs a recapture.
 
 Recaptured in 1.0.250 (offered results follow lineage, run 25). Every difference is the planner
 contract's description of made_from_not_offered and runs_not_offered, and the one-line shift
@@ -314,6 +318,7 @@ from test_orchestration_workflow_setting_off_golden import (
     _Completions,
     _FrozenDatetime,
 )
+from test_support.golden_records import golden_log_record
 from test_support.orchestration_research import _definitions as _research_definitions
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_support.versioning import assert_app_version_at_least
@@ -477,7 +482,7 @@ def _install_recorders(patch, planner):
             key: value for key, value in (kwargs.get("extra") or {}).items()
             if not str(key).endswith("_ms")
         }
-        recorder.logs.append(_stable({"message": str(message), "level": kwargs.get("level"), "extra": extra}))
+        recorder.logs.append(_stable(golden_log_record(message, kwargs.get("level"), extra)))
 
     patch.setattr(planner, "normalize_plan", recording_normalize)
     patch.setattr(planner, "log_event", recording_log)

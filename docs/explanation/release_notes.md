@@ -2,6 +2,28 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.259)**
+
+#### Bug Fixes
+
+*   **An Action Step Whose Change Was Not Made No Longer Completes**
+    *   A chat orchestration action step completed when any of its calls returned data. A step that read a record and then failed to delete it was recorded as done, the steps after it ran, and the answer could describe work that was not done. A step now completes only if no call that can make a change is left failed, for Microsoft 365 actions too.
+    *   The reply says what was not done, the service's status, whether the step made any other change, and that steps which need it did not run. What a read returned in the same step is not shown in that turn.
+    *   A request the service refused as invalid, and that the action then made again corrected, does not fail the step. A message or event waiting for your approval is not a failed change.
+    *   A change that was made is never made again by a retry. A change the service refused with a 4xx status can now be tried again after you confirm. Before, the retry returned the saved refusal.
+    *   When some reads fail and others return data, the step still completes, and the answer is now always told which read failed. Each action plugin states which of its functions only read; an MCP tool does so with its `readOnlyHint` annotation.
+    *   (Ref: `functions_orchestration_actions.py`, `functions_orchestration_failures.py`, `functions_orchestration_operations.py`, `base_plugin.py`, `openapi_plugin.py`, `test_orchestration_action_failed_write.py`, `ACTION_STEP_FAILED_WRITE_FIX.md`)
+
+### **(v1.0.252)**
+
+#### Bug Fixes
+
+*   **Planner Golden Tests No Longer Fail When a Source Line Moves**
+    *   The saved fixture for chat orchestration with workflow hand-off unavailable held line numbers of four application modules. Adding a line above a function failed four test cases, although the planner did the same thing.
+    *   The fixture now holds the file and function where a refusal was raised, without the line. Every other difference still fails the comparison. Telemetry still logs the line number.
+    *   A new test reads every JSON fixture and names any that pins a line of an application source file.
+    *   (Ref: `functions_appinsights.py`, `test_support/golden_records.py`, `test_golden_fixtures_hold_no_source_line.py`, `test_orchestration_workflow_handoff_off_golden.py`, `GOLDEN_SOURCE_LINE_NUMBERS_FIX.md`)
+
 ### **(v1.0.250)**
 
 #### Bug Fixes
