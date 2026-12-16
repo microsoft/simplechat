@@ -22,6 +22,7 @@ from functions_conversation_references import (
     normalize_conversation_references,
 )
 from functions_mixed_source_orchestration import resolve_authorized_source_manifest
+from functions_orchestration_acts_on import STANDING_RULES
 from functions_orchestration_context import (
     ELICITATION_REFERENCE_LIMIT,
     ScopeReferenceError,
@@ -528,6 +529,8 @@ def validate_edited_plan(
             item['document_id']: item.get('file_name') for item in candidates
         } if sources_by_name_enabled(settings) else None,
         result_documents=result_documents, result_producers=result_producers,
+        # No planner is asked here: a saved plan that stood without these stands again.
+        standing_rules=STANDING_RULES,
     )
     if seeds.get('model_routing') == 'auto':
         # normalize_plan strips server-owned bindings. Re-bind an Auto plan to the current
@@ -892,6 +895,12 @@ def build_plan_edit_outcome(
             'chat': [*chat, _chat_turn('assistant', document['message'], submission_id)],
         }
     context['resolved_message'] = document.pop('revised_request').strip()
+    if isinstance(context.get('request_resolution'), dict):
+        # The edit is the person's later instruction: what the first request acted on no longer
+        # holds the plan, or a revision of it after a failed attempt (from 1.0.262).
+        context['request_resolution'] = {
+            key: value for key, value in context['request_resolution'].items() if key != 'acts_on'
+        }
     count = sum(step.get('enabled', True) for step in document['steps'])
     summary = f"Updated the plan to {count} {'step' if count == 1 else 'steps'}. Review it before running."
     if document['validation']['repairs']:

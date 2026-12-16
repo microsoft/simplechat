@@ -193,6 +193,19 @@ def operation_step_scope(step, context, user_id, named_inputs):
     return operation_journal_scope(journal, complete_inputs=bool(named_inputs))
 
 
+def _service_refused(value):
+    """Whether a generic tool's result says the service refused the call (HTTP 4xx), so nothing was done."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return False
+    return (
+        isinstance(value, dict) and value.get('error_type') == 'http_status'
+        and type(value.get('status_code')) is int and 400 <= value['status_code'] <= 499
+    )
+
+
 class OperationJournal:
     """Claim before calling; cache confirmed outcomes, refuse unknown or changed effects."""
 
@@ -407,7 +420,9 @@ class OperationJournal:
         value = invocation.result.value if invocation.result is not None else None
         if invocation.result is None:
             invocation.result = FunctionResult(function=invocation.function.metadata, value=None)
-        self.finish(key, value)
+        # A call the service refused was not done, so a retry the person confirms may make it
+        # again (from 1.0.259). Before, its error was saved as the call's result and replayed.
+        self.finish(key, value, refused=_service_refused(value))
 
     async def opaque_call(self, name, parameters, invoke):
         """A remote agent has no local tool interception; a failed invocation stays uncertain."""

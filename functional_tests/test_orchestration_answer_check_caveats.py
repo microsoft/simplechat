@@ -2,7 +2,7 @@
 # test_orchestration_answer_check_caveats.py
 """
 Functional test for the caveats the final answer check put on correct answers.
-Version: 1.0.201
+Version: 1.0.262
 Implemented in: 1.0.56
 
 This test ensures, with a case built from each answer of test run 17 that ended "A final check
@@ -427,7 +427,8 @@ def test_the_compose_step_builds_what_the_run_delivers_and_its_record(runtime):
         # A step that runs after the answer step runs before the answer is delivered (1.0.147).
         ("render", claims.STATE_BEFORE_DELIVERY),
     ]
-    assert record["steps"][0]["delivers"] == ["A flat-style illustration"]
+    # What the plan intended a step to deliver is not what the run did (from 1.0.262).
+    assert "A flat-style illustration" not in json.dumps(record)
     assert record["files"] == [{"file_name": "earlier.docx", "output_format": "docx"}]
     delivered = composition._delivered_outputs(
         Context, images=[{"asset_id": "a1", "title": "Team at a whiteboard"}],

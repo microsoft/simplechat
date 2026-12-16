@@ -1,7 +1,7 @@
 # Orchestration Earlier Turn Facts
 
-Version: 1.0.254
-Implemented in: 1.0.200 (earlier outputs, section 2a: 1.0.230)
+Version: 1.0.262
+Implemented in: 1.0.200 (earlier outputs, section 2a: 1.0.230; what a follow-up acts on, section 2c: 1.0.262)
 
 ## Overview
 
@@ -173,6 +173,34 @@ flowchart TD
   a hidden turn. `retained_results_lineage.runs_not_offered` counts the runs the limit left out.
 
 Fix: [RUN25_OFFERED_RESULT_LINEAGE_FIX.md](../fixes/RUN25_OFFERED_RESULT_LINEAGE_FIX.md).
+
+### 2c. What a follow-up acts on (from 1.0.262)
+
+```mermaid
+flowchart LR
+    T[Earlier turns, each with its outputs:<br/>answer, map, chart, image, file, operation] --> R[Resolver: acts_on<br/>output id, change or read]
+    R --> K[Server keeps the results<br/>and the maker of each]
+    K --> O[Their runs are offered]
+    O --> B[Read: a step binds the output<br/>or a result it was made from]
+    O --> M[Change: a step also makes it again<br/>with the same maker]
+    M --> U{Maker not available?}
+    U -- yes --> N[Delivery note: not changed, and why]
+```
+
+- **Listed for the resolver:** `run_named_outputs` (`functions_orchestration_shown_outputs.py`) gives
+  a turn's answer and every output its steps showed. The resolver sees an id, a kind and a name.
+- **Stated by the resolver:** `acts_on`, required for a follow-up when outputs were listed. An
+  empty list says the request is about none of them.
+- **Told to the planner:** `request_resolution.acts_on`, with the results and the maker of each, and
+  `acts_on_not_offered` for those no longer accessible, and for answers edited or masked since.
+- **The rules** `acts_on_not_read` and `changed_output_not_remade` read aliases, bindings and makers,
+  never the request. They hold first plans and revisions after a failed attempt, not a plan the
+  person edited. None of them, nor `chart_values_not_bound`, ends a turn: a plan that still does not
+  meet one after its planner was told stands, and the turn ledger records the rule as `stands`.
+- **`chart_values_not_bound`:** a step that draws a chart from an answer also reads the records that
+  answer was made from, when they are offered.
+
+Fix: [RUN25_FOLLOW_UP_ACTS_ON_FIX.md](../fixes/RUN25_FOLLOW_UP_ACTS_ON_FIX.md).
 
 ### 3. An inherited scope is not asked about
 

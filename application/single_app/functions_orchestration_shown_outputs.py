@@ -1,7 +1,7 @@
 # functions_orchestration_shown_outputs.py
 """What a step showed the person that a later turn can change, and what it was made from.
 
-Version: 1.0.250
+Version: 1.0.262
 Implemented in: 1.0.230
 
 A map an action drew, a chart, an operation in an outside service, a generated image and a
@@ -11,7 +11,7 @@ output or what it was made from, so a planner could plan the change with no inpu
 run 24, USFS-03 turn 4, an action asked in words to "update the existing plan" and given
 nothing to update drew a map with one marker.
 
-This module holds one table and four readers:
+This module holds one table and these readers:
 
 - ``CAPABILITY_SHOWN_OUTPUTS``: every capability of the registry, by how a completed step of it
   yields outputs, which typed argument names the thing that made them, and what a later turn
@@ -22,6 +22,8 @@ This module holds one table and four readers:
 - ``step_maker``: what made a step's outputs, as the plan's own typed values.
 - ``step_made_from``: the earlier results a step read, by the alias a later turn offers them as.
 - ``earlier_output_facts``: the planner's facts about an offered earlier result.
+- ``run_named_outputs``: everything one run gave the person that a later request can act on, its
+  answer included, with the results that hold each and its maker (from 1.0.262).
 
 Content is never copied: it stays in the step's retained result, the image store or the file
 store. Only kinds, digests, keys and aliases are recorded.
@@ -40,6 +42,9 @@ OUTPUT_KIND_CHART = 'chart'
 OUTPUT_KIND_OPERATION = 'operation'
 OUTPUT_KIND_IMAGE = 'image'
 OUTPUT_KIND_FILE = 'file'
+# The answer itself: not a shown output of a step (``compose`` has no row below), but something a
+# later request can act on (``run_named_outputs``; from 1.0.262).
+OUTPUT_KIND_ANSWER = 'answer'
 SHOWN_OUTPUT_KINDS = (
     OUTPUT_KIND_MAP, OUTPUT_KIND_SHARED_MAP, OUTPUT_KIND_CHART, OUTPUT_KIND_OPERATION,
     OUTPUT_KIND_IMAGE, OUTPUT_KIND_FILE,
@@ -106,6 +111,8 @@ CAPABILITY_SHOWN_OUTPUTS = {
 MAX_OUTPUTS_PER_STEP = 20
 MAX_MADE_FROM = 8
 MAX_RENDERED_AS = 4
+MAX_NAMED_OUTPUTS = 12
+OUTPUT_NAME_MAX = 120
 FILE_NAME_MAX = 120
 RESULT_ALIAS_PREFIX = 'saved_'
 
@@ -114,6 +121,18 @@ def result_alias(reference):
     """The alias a later turn offers a result as: one name for one result in every turn."""
     value = reference.to_dict() if isinstance(reference, ResultRef) else reference
     return f'{RESULT_ALIAS_PREFIX}{canonical_digest(value)[:48]}'
+
+
+def answer_as_saved(run, message):
+    """Whether a reply still shows the text its run saved, its notes included.
+
+    An edited, masked or removed answer does not. The kept original must then never be read in
+    its place, so no plan is given it or told to read it.
+    """
+    saved = run.get('message')
+    return isinstance(saved, str) and message is not None and (
+        saved.strip() == str(message.get('content') or '').strip()
+    )
 
 
 def _digest(value):
@@ -354,3 +373,48 @@ def run_shown_outputs(run, limit=8):
                 **({'made_from': made_from} if made_from else {}),
             })
     return found[:limit]
+
+def run_named_outputs(run):
+    """What one run gave the person that a later request can act on (from 1.0.262).
+
+    Its answer, then each output its steps showed, files included, as ``{kind, name, results,
+    maker}``. ``results`` are the aliases a later turn offers it by: the result that holds it or,
+    for a file, the results it was rendered from. ``maker`` is ``step_maker``'s, absent for an
+    answer. An output no kept result stands behind is left out: nothing could be bound for it.
+    """
+    steps = {
+        step.get('step_id'): step for step in (run.get('plan') or {}).get('steps') or ()
+        if isinstance(step, dict)
+    }
+    found = []
+    try:
+        answer = ResultRef.from_dict(run['final_response']) if run.get('final_response') else None
+    except Exception:
+        # A saved final response that cannot be read as a reference names no answer.
+        answer = None
+    if answer is not None:
+        step = steps.get(answer.producer.step_id) or {}
+        found.append({
+            'kind': OUTPUT_KIND_ANSWER, 'name': str(step.get('title') or '')[:OUTPUT_NAME_MAX],
+            'results': [result_alias(answer)],
+        })
+    for record in run.get('execution_steps') or ():
+        if not isinstance(record, dict) or not record.get('shown_outputs'):
+            continue
+        step = steps.get(record.get('step_id')) or {}
+        maker = step_maker(step)
+        name = str(step.get('title') or '')
+        if record.get('capability_id') == 'render_file':
+            results = step_made_from(run, record.get('step_id'))[:MAX_MADE_FROM]
+            arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+            name = str(arguments.get('file_name') or name)
+        else:
+            holder = _task_output_alias(run, record.get('step_id'), None)
+            results = [holder] if holder else []
+        if maker is None or not results:
+            continue
+        found.extend(
+            {'kind': kind, 'name': name[:OUTPUT_NAME_MAX], 'results': list(results), 'maker': dict(maker)}
+            for kind in recorded_output_kinds(run, record.get('step_id'))
+        )
+    return found[:MAX_NAMED_OUTPUTS]

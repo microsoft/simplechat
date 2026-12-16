@@ -12,6 +12,59 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Agents, delegation, action recovery and MCP actions behave as before. The import layering guard's allow-list goes from 98 to 90 links.
     *   (Ref: `agent_delegation_runtime.py`, `foundry_agent_runtime.py`, `functions_action_recovery.py`, `functions_mcp_connector.py`, `import_layers.json`, `test_agent_plugin_layering.py`, `IMPORT_LAYERING_AGENTS_FIX.md`)
 
+### **(v1.0.262)**
+
+#### Bug Fixes
+
+*   **A Follow-Up Changes the Map, File or Image It Names, Instead of Writing About It**
+    *   "Label the whole plan", asked after a map was drawn, could be answered with a sentence saying the plan was labeled while the map stayed as it was. A request about two earlier options could be answered from only one of them.
+    *   The app now states, for each follow-up, which earlier answers, maps, charts, images and files it is about, and whether it changes or only reads each. A plan that does not read one of them, or does not make a changed one again, goes back to the planner. The turn is still answered if the planner keeps its plan, and the reply then says which earlier output was not changed.
+    *   When the action, agent or feature that made an earlier output is not available, the reply says under **Delivery notes** that it was not changed and why.
+    *   (Ref: `functions_orchestration_acts_on.py`, `functions_orchestration_shown_outputs.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
+
+*   **A Chart of an Earlier Answer Is Drawn From the Data Behind It**
+    *   A chart asked for in a later turn could be planned from an earlier answer's text alone, although the records that answer was written from were available. A step that draws a chart from an answer now also reads those records. A chart of figures that came from no records is drawn as before.
+    *   (Ref: `functions_orchestration_schema.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
+
+*   **An Answer Is Checked Against Your Own Words**
+    *   A short follow-up such as "check both" is first read within its conversation. The answer, and the check of it, were given only that reading. They are now given your message too, and what you asked for is listed from your message.
+    *   A note that an answer differs from "this run's record" now says what the record shows of a step, such as "the step "Save the register" makes the file "register.csv"". Before, it could quote what the plan had meant to make as if it had been made.
+    *   (Ref: `functions_orchestration_composition.py`, `functions_claim_check.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
+
+### **(v1.0.261)**
+
+#### Bug Fixes
+
+*   **An Agent's File Can Hold the Rows of Several Action Results**
+    *   A file a reply owes could take the rows of one action function. When a request covered several, such as the warning samples, alarms and events of a telemetry review, no file was made. The agent now names a list of results. Each row says which result it came from, and the columns are the union.
+    *   The agent can keep only the rows the request is about, with a condition on one column of each result, and can keep an argument of its calls as a column, such as the parameter each history was read for.
+    *   An agent that named its action by the name on its own tool list was told that the function had not been called. Either name of the action now works, and two actions of the same type can be told apart.
+    *   The agent is told how many rows were kept, left out and dropped as repeats. A name that cannot be used returns what can be named, with row counts and columns.
+    *   (Ref: `generated_file_plugin.py`, `functions_generated_file_exports.py`, `plugin_invocation_logger.py`, `test_generated_file_several_named_results.py`, `FILE_FROM_SEVERAL_NAMED_RESULTS_FIX.md`)
+
+### **(v1.0.259)**
+
+#### Bug Fixes
+
+*   **An Action Step Whose Change Was Not Made No Longer Completes**
+    *   A chat orchestration action step completed when any of its calls returned data. A step that read a record and then failed to delete it was recorded as done, the steps after it ran, and the answer could describe work that was not done. A step now completes only if no call that can make a change is left failed, for Microsoft 365 actions too.
+    *   The reply says what was not done, the service's status, whether the step made any other change, and that steps which need it did not run. What a read returned in the same step is not shown in that turn.
+    *   A request the service refused as invalid, and that the action then made again corrected, does not fail the step. A message or event waiting for your approval is not a failed change.
+    *   A change that was made is never made again by a retry. A change the service refused with a 4xx status can now be tried again after you confirm. Before, the retry returned the saved refusal.
+    *   When some reads fail and others return data, the step still completes, and the answer is now always told which read failed. Each action plugin states which of its functions only read; an MCP tool does so with its `readOnlyHint` annotation.
+    *   (Ref: `functions_orchestration_actions.py`, `functions_orchestration_failures.py`, `functions_orchestration_operations.py`, `base_plugin.py`, `openapi_plugin.py`, `test_orchestration_action_failed_write.py`, `ACTION_STEP_FAILED_WRITE_FIX.md`)
+
+### **(v1.0.257)**
+
+#### Bug Fixes
+
+*   **V2 UI Tests Answer the Chat's Background Requests from One Stub**
+    *   `test_v2_orchestration_plan_editor_backend.py` and 19 other V2 UI test files failed because each answered the chat's background requests (saved Microsoft 365 actions, action credentials, guided questions and orchestration questions) with its own copy, and the copies had fallen behind the page. 29 test files now make one shared call, `answer_background_poll`, and the requests are listed once in `ui_tests/fixtures/v2_pending_action_stubs.py`.
+    *   A request that neither the shared list nor the test answers is still refused. Its failure message names the route and says where a new background request belongs. Nothing answers unknown routes.
+    *   The plan editor file also follows four earlier application changes: the run detail's single read of both file lists, one planner question per reason in a turn, the reasoning notice shown in the Review drawer, and a web search bound to the answer that reads it. It goes from 5 failed, 2 passed and 7 errors to 7 passed.
+    *   Of the 102 UI test files that share the stub or the plan editor harness, 53 now pass in full, up from 38, and setup and teardown errors fall from 253 to 37. Only test code changed; the application behaves as before.
+    *   (Ref: `ui_tests/fixtures/v2_pending_action_stubs.py`, `test_v2_orchestration_plan_editor_backend.py`, `test_orchestration_conversation_context_routes.py`, `docs/contributing/testing.md`, `UI_TEST_BACKGROUND_POLL_STUB_FIX.md`)
+
 ### **(v1.0.256)**
 
 #### Bug Fixes

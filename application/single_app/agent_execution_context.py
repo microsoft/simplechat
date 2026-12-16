@@ -35,6 +35,33 @@ class AgentDelegationTimeout(AgentDelegationError, TimeoutError):
     """A measured delegation deadline, distinct from explicit user cancellation."""
 
 
+# The function a kernel is running and the plugin name it was called under: (plugin, function).
+_called_function = ContextVar("agent_called_function", default=None)
+
+
+@contextmanager
+def called_function(plugin_name, function_name):
+    """The kernel call being run, for the record its plugin writes of it (from 1.0.261).
+
+    A call's record carries the plugin's class label. The agent knows the same tool by the name
+    it has on the kernel, the action's name, so the record keeps that name too.
+    """
+    token = _called_function.set((plugin_name, function_name))
+    try:
+        yield
+    finally:
+        _called_function.reset(token)
+
+
+def called_plugin_name(function_name):
+    """The plugin name ``function_name`` was called under, or ``None`` outside its kernel call.
+
+    A function that another one calls directly has no kernel name of its own.
+    """
+    plugin_name, running = _called_function.get() or (None, None)
+    return plugin_name or None if running == function_name else None
+
+
 @dataclass
 class DelegationBudget:
     """One lock-protected budget shared by descendants, siblings and retries."""

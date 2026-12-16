@@ -36,7 +36,7 @@ from semantic_kernel.filters import FilterTypes
 
 from action_credential_contracts import ActionCredentialError
 from agent_interaction_contracts import find_agent_interaction, agent_tool_call_id, UserInputError
-from agent_execution_context import current_agent_execution, current_workflow_identity
+from agent_execution_context import called_function, current_agent_execution, current_workflow_identity
 from functions_action_manifest import get_action_origin
 from functions_agent_refusal_round import ARGUMENT_REFUSAL_NOT_ACTED_ON_CODE, refusal_round
 from functions_agent_source_search import with_source_search
@@ -205,7 +205,9 @@ async def _function_boundary(context, next):
     try:
         if (_continuation.get() or {}).get("resume"):
             authorize_conversation(journal.user_id, journal.conversation_id)
-        await next(context)
+        # The call's record keeps the name the agent called it under (from 1.0.261).
+        with called_function(*_call_name(context.function)):
+            await next(context)
     except Exception as error:
         pending = find_agent_interaction(error)
         input_failure = find_agent_interaction(error, UserInputError)

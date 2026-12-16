@@ -35,6 +35,10 @@ class ResultWithMetadata:
 class CosmosQueryPlugin(BasePlugin):
     """Read-only Azure Cosmos DB for NoSQL query plugin."""
 
+    READ_ONLY_FUNCTIONS = frozenset({
+        "execute_query", "validate_query", "query_container",
+    })
+
     _client_cache: Dict[str, azure_cosmos.CosmosClient] = {}
 
     def __init__(self, manifest: Dict[str, Any]):

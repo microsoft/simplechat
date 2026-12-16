@@ -9,6 +9,10 @@ from functions_content import generate_embedding
 from semantic_kernel.functions import kernel_function
 
 class EmbeddingModelPlugin(BasePlugin):
+    READ_ONLY_FUNCTIONS = frozenset({
+        "embed",
+    })
+
     def __init__(self, manifest: Dict[str, Any] = None):
         # If manifest is provided, use it (dynamic); else, use settings (static)
         if manifest is not None:

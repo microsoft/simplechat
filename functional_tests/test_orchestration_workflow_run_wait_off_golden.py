@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 1.0.250
+Version: 1.0.262
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -26,6 +26,9 @@ Each way the wait can be off is compared: the key absent, ``False``, the string 
 and a real ``True`` without Use Workflow Results In Chat, which the wait requires.
 
 The fixture was captured on the unmodified base, ``e1657efd9`` (before any wait change).
+
+Recaptured in 1.0.262 (what a follow-up acts on, run 25). Every difference is the planner
+contract's description of request_resolution.acts_on and acts_on_not_offered.
 
 Recaptured in 1.0.254 (an answer step's empty cells, and authored rows over records, run 25).
 Every difference is the planner contract's paragraph on a compose records-v1 output: what nullable

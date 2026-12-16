@@ -1,7 +1,7 @@
 # test_v2_media_galleries.py
 """
 UI test for V2 media galleries, the media viewer and the drawer's Media section.
-Version: 0.261.262
+Version: 1.0.257
 Implemented in: 0.261.262
 
 This test ensures that a run of images and clips in a reply is laid out three to a row with each
@@ -35,7 +35,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
     editor_assets,
     editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 pytestmark = pytest.mark.ui
 
@@ -139,8 +139,7 @@ class MediaApi:
         if request.method == "GET" and parsed.path in self.assets:
             route.fulfill(path=str(self.assets[parsed.path]))
             return
-        if is_pending_actions_list(request.method, parsed.path):
-            route.fulfill(json=pending_actions_payload())
+        if answer_background_poll(route):
             return
         if parsed.path.startswith("/media/") and self.media(route, name):
             return

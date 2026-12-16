@@ -720,6 +720,11 @@ wineries just discussed near Grants Pass rather than become a generic opening-ho
 query. The original user message is preserved, and the resolved request is used for
 retrieval, planning, and delegated tasks.
 
+From **1.0.262**, the same completion also states which earlier outputs a follow-up is about (an
+answer, a map, a chart, an image or a file) and whether it changes or reads each, and the plan is
+held to that. The answer step and the answer check receive the original message beside the resolved
+one. See [Orchestration Earlier Turn Facts](ORCHESTRATION_EARLIER_TURN_FACTS.md).
+
 Explicit changes take precedence over earlier constraints. A new topic does not inherit
 the old topic's location or subject. Reformatting an available answer can use a
 one-step `compose` plan, while new factual questions still need evidence. An earlier

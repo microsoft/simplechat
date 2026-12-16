@@ -839,7 +839,9 @@ def check_and_correct(
         supplied = evidence.get("user_provided_content")
         if (
             type(instruction) is dict and type(supplied) is str and supplied
-            and supplied == instruction.get("approved_request")
+            # The request as the app read it, or the person's own words where nothing was read into
+            # them (from 1.0.262).
+            and supplied == (instruction.get("request_reading") or instruction.get("approved_request"))
             and evidence == {**legacy_evidence, "user_provided_content": supplied}
             and state.get("identity") == _digest({
                 "request": {**request, "evidence": legacy_evidence},
