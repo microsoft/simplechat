@@ -174,7 +174,7 @@ def test_selected_runs_keep_their_places_and_the_nearest_earlier_runs_fill_the_r
     assert [run["turn_index"] + 1 for run in offered_runs] == list(range(5, 15))
     assert offer["runs_not_offered"] == 4
     cut = {labels[alias]: detail.get("made_from_not_offered") for alias, detail in offer["details"].items()}
-    assert cut.pop("@5.write.answer") == 1 and set(cut.values()) == {None}
+    assert {label: count for label, count in cut.items() if count is not None} == {"@5.write.answer": 1}
 
     # Ten selected runs leave no room: none of them is given up for an earlier one.
     offered_runs, offer = _offer(route, monkeypatch, runs, _naming("chain", *range(1, 15), retrieval=True))
