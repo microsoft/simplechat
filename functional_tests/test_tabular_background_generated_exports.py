@@ -27,6 +27,7 @@ import pytest
 from azure.cosmos._cosmos_responses import CosmosDict
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape as escape_xml_text
+from test_support.chat_sources import CHAT_SOURCES
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -34,7 +35,7 @@ APP_ROOT = REPO_ROOT / 'application' / 'single_app'
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 EXPORT_MODULE = APP_ROOT / 'functions_tabular_generated_exports.py'
-CHAT_ROUTE = APP_ROOT / 'route_backend_chats.py'
+CHAT_ROUTE = CHAT_SOURCES
 CHAT_MESSAGES_JS = APP_ROOT / 'static' / 'js' / 'chat' / 'chat-messages.js'
 BACKGROUND_TASKS = APP_ROOT / 'background_tasks.py'
 CONFIG = APP_ROOT / 'config.py'

@@ -246,7 +246,7 @@ def test_stream_exposes_a_stable_server_attempt_before_work_not_in_public_status
             get_stream_session_meta=lambda key: deepcopy(cache.get(key)),
         ),
     }
-    load_functions("route_backend_chats.py", {"ActiveConversationStreamSession", "_build_stream_status_payload"}, namespace)
+    load_functions("functions_chat_stream_registry.py", {"ActiveConversationStreamSession", "_build_stream_status_payload"}, namespace)
     stream = namespace["ActiveConversationStreamSession"](
         "owner", "conversation-1", analysis_message_id="server-created-assistant",
     )

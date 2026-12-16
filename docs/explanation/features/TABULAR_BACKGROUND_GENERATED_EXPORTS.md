@@ -371,6 +371,7 @@ Phase 8 applies the configured acceleration settings only to new runs whose dete
 - `application/single_app/functions_tabular_analysis.py`
 - `application/single_app/functions_tabular_orchestration.py`
 - `application/single_app/route_backend_chats.py`
+- `application/single_app/functions_tabular_generated_outputs.py` (from 1.0.256, the generated-output functions the chat route held)
 - `application/single_app/background_tasks.py`
 - `application/single_app/functions_simplechat_operations.py`
 - `application/single_app/static/js/chat/chat-messages.js`

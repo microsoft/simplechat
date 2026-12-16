@@ -29,7 +29,7 @@ for any user today, and the classic templates are unchanged.
 - `functions_ui_mode.get_ui_mode` and `is_modern_ui`, the one seam that decides which
   interface a request is served (see [The interface seam](#the-interface-seam)).
 - `functions_ui_pages.is_modern_ui_available`, which the home page and the classic to V2 redirect
-  share: the modern interface is selected and `route_frontend_v2.is_v2_bundle_available` says the
+  share: the modern interface is selected and `functions_v2_bundle.is_v2_bundle_available` says the
   compiled bundle exists, so neither sends a signed-in user to `/v2` when the bundle is missing.
 - The `markdown` and `nl2br` Jinja filters registered in `app.py`, and
   `markdown_filter`'s bleach sanitising.
@@ -59,8 +59,8 @@ modern template asks there instead of deciding for itself.
 | `is_v2_bundle_ready(bundle_available=None)` | The bundle half of that test, with the same throttled warning. |
 | `V2_HOME_PATH` | `/v2`, where a signed-in application user lands in the modern interface. |
 
-The module imports only the standard library, Flask and `functions_ui_mode` at load time; the V2
-route module and the logger are imported when they are needed. The pages
+The module imports only the standard library, Flask, `functions_ui_mode` and `functions_v2_bundle`
+at load time; the logger is imported when it is needed. The pages
 that use it are public or error pages and the rate limited page in particular has to render
 while the rest of the application is struggling, so it must not pull in the settings or Cosmos
 stack.

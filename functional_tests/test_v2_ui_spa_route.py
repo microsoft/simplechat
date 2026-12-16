@@ -164,9 +164,9 @@ def test_bundle_output_path_is_inside_static():
     print("Testing bundle output location...")
 
     _install_dependency_stubs()
-    import route_frontend_v2
+    import functions_v2_bundle
 
-    build_root = Path(route_frontend_v2.get_v2_build_root())
+    build_root = Path(functions_v2_bundle.get_v2_build_root())
     assert build_root.parent.name == "static", (
         f"Bundle root should sit directly under static/, got {build_root}"
     )

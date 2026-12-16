@@ -44,6 +44,7 @@ from copy import deepcopy
 
 from elicitation_typed_choices import LAYOUT_ONE_SHEET, LAYOUT_SHEET_PER_FILE, MERGE_LAYOUT_LABELS
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE
+from functions_orchestration_failures import RECORDS_COLUMNS_NOT_FILLED, RECORDS_ENUMERATION_DIFFERS
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE,
     CAPABILITY_AGENT_INVOKE,
@@ -1789,14 +1790,21 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
     return 'Delivery notes:\n' + '\n'.join(lines) if lines else ''
 
 
-def records_enumeration_note(execution_steps):
-    """A deterministic note for records whose rows differ from what their plan declares (from 1.0.232).
+def _record_name(value):
+    """An output, input or column name for the record notes, as the plan and the file write it.
 
-    Read from each step record's observation. The records are delivered as written; the note
-    says what was declared and what was written, as information and not as a failure.
+    Underscores inside a name stay (from 1.0.254): "gross beds" is not a column of the file.
     """
-    from functions_orchestration_failures import RECORDS_ENUMERATION_DIFFERS
+    return '_'.join(_safe_markdown_text(part) for part in str(value or '').strip('_').split('_'))
 
+
+def records_enumeration_note(execution_steps):
+    """A deterministic note for records that differ from what their plan declares (from 1.0.232).
+
+    Their rows, and (from 1.0.254) the columns the plan expects a value in every row of that
+    have empty cells. Read from each step record's observation. The records are delivered as
+    written; the note says what was written, as information and not as a failure.
+    """
     lines = []
     for step in execution_steps or ():
         observation = step.get('observation') if isinstance(step, dict) else None
@@ -1809,8 +1817,8 @@ def records_enumeration_note(execution_steps):
         for item in differences or ():
             if not isinstance(item, dict):
                 continue
-            output = _safe_markdown_text(item.get('output'))
-            sources = ', '.join(f'"{_safe_markdown_text(name)}"' for name in item.get('inputs') or ())
+            output = _record_name(item.get('output'))
+            sources = ', '.join(f'"{_record_name(name)}"' for name in item.get('inputs') or ())
             rows, items = item.get('rows_out'), item.get('items_in')
             if item.get('rows') == 'all':
                 lines.append(
@@ -1822,6 +1830,20 @@ def records_enumeration_note(execution_steps):
                     f'- "{output}" has {rows} rows. Its plan declares rows selected from the {items} items of '
                     f'{sources}.'
                 )
+        unfilled = (
+            observation.get('outputs') if observation.get('code') == RECORDS_COLUMNS_NOT_FILLED
+            else observation.get(RECORDS_COLUMNS_NOT_FILLED)
+        )
+        for item in unfilled or ():
+            if not isinstance(item, dict):
+                continue
+            output = _record_name(item.get('output'))
+            for column in item.get('columns') or ():
+                if isinstance(column, dict):
+                    lines.append(
+                        f'- "{output}": {column.get("rows_with_a_value")} of {item.get("rows")} rows have a '
+                        f'value in "{_record_name(column.get("column"))}".'
+                    )
     return 'Record notes:\n' + '\n'.join(lines) if lines else ''
 
 

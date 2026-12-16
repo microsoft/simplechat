@@ -1,8 +1,9 @@
 # test_display_text_check.py
 """
 Functional test for the shared check on model-written text shown outside a reply.
-Version: 1.0.195
+Version: 1.0.255
 Implemented in: 1.0.195
+A finished step's result checked in both output modes in: 1.0.255
 
 ``check_display_text`` reads every string the model wrote in an item by the item's typed shape,
 checks it once with the reply's own check in check-before-display mode, keeps the decision as a
@@ -130,3 +131,29 @@ def test_the_settings_fingerprint_is_the_one_the_input_check_used():
         if key.startswith(("enable_content_", "chat_content_", "content_safety_"))
     })
     assert checks.content_settings_fingerprint(settings) == expected
+
+
+@pytest.mark.parametrize("mode", ["stream_then_check", "check_before_display"])
+def test_a_finished_steps_result_is_checked_in_both_output_modes(scanner, mode):
+    settings = {**MODE, "chat_content_output_mode": mode}
+    stub = scanner("passed")
+    shown = checks.check_display_text("step_result", {"text": "Findings"}, user_id="u", settings=settings)
+    assert (shown.state, shown.checked) == ("shown", True) and shown.stamp and len(stub.calls) == 1
+    again = checks.check_display_text(
+        "step_result", {"text": "Findings"}, user_id="u", settings=settings, stamp=shown.stamp,
+    )
+    assert (again.state, again.checked) == ("shown", False) and len(stub.calls) == 1
+    blocked = scanner("findings")
+    changed = checks.check_display_text(
+        "step_result", {"text": "Other findings"}, user_id="u", settings=settings, stamp=shown.stamp,
+    )
+    assert changed.state == "withheld" and len(blocked.calls) == 1
+
+
+def test_a_finished_steps_result_is_not_checked_without_an_output_scanner(scanner):
+    stub = scanner("findings")
+    decision = checks.check_display_text(
+        "step_result", {"text": "Findings"}, user_id="u",
+        settings={**MODE, "enable_content_safety_chat_output": False},
+    )
+    assert (decision.state, decision.stamp) == ("not_required", None) and stub.calls == []

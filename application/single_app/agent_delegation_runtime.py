@@ -432,7 +432,7 @@ async def _target_messages(target, task, context, frame, settings):
     if filters and filters.get("has_workspace_knowledge"):
         # Reuse chat's assigned-knowledge retrieval/citation seam, not a second
         # search implementation. This import is not used for authorization.
-        from route_backend_chats import _build_assigned_knowledge_reference_context
+        from functions_assigned_knowledge_context import _build_assigned_knowledge_reference_context
 
         knowledge = _build_assigned_knowledge_reference_context(filters, query=task, user_id=frame.identity.user_id)
         if knowledge.get("context_block"):

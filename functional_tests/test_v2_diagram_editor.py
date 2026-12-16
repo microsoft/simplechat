@@ -30,6 +30,7 @@ APP_DIR = REPO_ROOT / "application" / "single_app"
 sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 sys.path.insert(0, str(APP_DIR))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 IMPLEMENTED_IN = "0.261.049"
@@ -46,7 +47,7 @@ CLASSIC_MESSAGES_JS = APP_DIR / "static" / "js" / "chat" / "chat-messages.js"
 # The fingerprint and the resolution rules are shared between the classic client's diagram and
 # chart renderers, so they live in one module rather than being copied into each.
 CLASSIC_REVISIONS_JS = APP_DIR / "static" / "js" / "chat" / "chat-block-revisions.js"
-ROUTES_PY = APP_DIR / "route_backend_chats.py"
+ROUTES_PY = CHAT_SOURCES
 COLLABORATION_PY = APP_DIR / "route_backend_collaboration.py"
 STORAGE_PY = APP_DIR / "functions_message_block_revisions.py"
 EXPORT_PY = APP_DIR / "route_backend_conversation_export.py"

@@ -34,6 +34,7 @@ for path in (APP_DIR, Path(__file__).resolve().parent):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 from agent_interaction_contracts import REPLY_NO_FILE_NOTE  # noqa: E402
@@ -43,7 +44,7 @@ from functions_assistant_table_exports import has_generated_tabular_csv_output  
 from functions_tabular_orchestration import nominate_side_effect_actions  # noqa: E402
 
 IMPLEMENTED_VERSION = "1.0.130"
-CHAT_ROUTE_FILE = APP_DIR / "route_backend_chats.py"
+CHAT_ROUTE_FILE = CHAT_SOURCES
 
 REQUEST = "Put the exceptions in a CSV so the engineer can review them."
 CONVERSATION_ID = "conversation-nasa-02"

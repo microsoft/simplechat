@@ -37,6 +37,7 @@ from test_analysis_artifact_publication import (
 from test_workflow_for_each_execution import execute_loop, loop_definition, loop_runtime
 from test_workflow_result_store import FakeBlobService
 from functions_analysis_access import AnalysisResultUnavailable
+import functions_generated_artifact_history as artifact_history
 from functions_orchestration_artifacts import orchestration_artifact_file_extensions
 from content_screening.contracts import DocumentHeldError
 from functions_temp_files import scratch_file_dir
@@ -200,6 +201,9 @@ def artifact_services(publication, monkeypatch):
         "mimetypes": mimetypes, "quote": quote, "secure_filename": secure_filename,
         "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
         "cosmos_conversations_container": services.conversations, "cosmos_messages_container": services.messages,
+        "config": SimpleNamespace(
+            cosmos_conversations_container=services.conversations, cosmos_messages_container=services.messages,
+        ),
         "build_conversation_participation_context": conversation_access,
         "assert_generated_file_approval_allows_download": services.module.assert_generated_file_approval_allows_download,
         "assert_generated_chat_artifact_is_published_for_user": operations["assert_generated_chat_artifact_is_published_for_user"],
@@ -208,13 +212,15 @@ def artifact_services(publication, monkeypatch):
         "is_orchestration_artifact_source": artifact_sources.is_orchestration_artifact_source,
         "download_blob_content": lambda *args: pytest.fail("Generic files must not use a whole-byte download."),
     }
+    load_functions("functions_chat_artifact_access.py", {"_get_authorized_chat_artifact_message"}, route_namespace)
     routes = load_functions("route_enhanced_citations.py", {
-        "_get_authorized_chat_artifact_message", "_serve_chat_artifact_download",
+        "_serve_chat_artifact_download",
         "_normalize_response_file_name", "_build_content_disposition", "_resolve_generated_artifact_file_name",
     }, route_namespace)
-    monkeypatch.setitem(sys.modules, "route_enhanced_citations", SimpleNamespace(
-        _get_authorized_chat_artifact_message=routes["_get_authorized_chat_artifact_message"],
-    ))
+    monkeypatch.setitem(sys.modules, "functions_generated_artifact_history", artifact_history)
+    monkeypatch.setattr(
+        artifact_history, "_get_authorized_chat_artifact_message", routes["_get_authorized_chat_artifact_message"],
+    )
     monkeypatch.setitem(sys.modules, "functions_artifact_publication", services.module)
 
     def bind(workflow, store):
@@ -708,11 +714,11 @@ def test_withheld_card_restores_request_screening_context(saved_output_artifact,
         g.content_screening_sources["withheld"] = {"unavailable": True}
         raise g.content_screening_error
 
-    monkeypatch.setattr(sys.modules["route_enhanced_citations"], "_get_authorized_chat_artifact_message", held)
+    monkeypatch.setattr(artifact_history, "_get_authorized_chat_artifact_message", held)
     with Flask(__name__).test_request_context():
         g.content_screening_error = None
         g.content_screening_sources = {"existing": {"available": True}}
-        safe = artifact_sources.sanitize_generated_artifact_history(message, "owner")
+        safe = artifact_history.sanitize_generated_artifact_history(message, "owner")
         assert safe["metadata"]["generated_tabular_outputs"][0]["status"] == "unavailable"
         assert g.content_screening_error is None
         assert g.content_screening_sources == {"existing": {"available": True}}

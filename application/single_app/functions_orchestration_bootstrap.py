@@ -437,7 +437,7 @@ def build_document_transform_sources(user_id, conversation_id):
     # The citation boundary imports this composition root indirectly; load it only for
     # actual reference consumption, after application bootstrap has finished.
     def authorize_artifact(actor, cid, mid):
-        from route_enhanced_citations import _get_authorized_chat_artifact_message
+        from functions_chat_artifact_access import _get_authorized_chat_artifact_message
 
         return _get_authorized_chat_artifact_message(actor, cid, mid)
 

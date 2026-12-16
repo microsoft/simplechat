@@ -40,9 +40,7 @@ The URL and agent adapters below exist precisely because the classic chat path f
 work leans on ``g``; they re-express it against the context instead.
 
 The heavy wrapped functions are imported lazily inside each adapter body. Several would
-otherwise make this module unimportable without Azure and config -- and ``perform_web_search``
-lives in ``route_backend_chats``, importing which at module load would be a circular import --
-so the same lazy pattern is used uniformly rather than only where it is strictly forced.
+otherwise make this module unimportable without Azure and config, so the same lazy pattern is used uniformly rather than only where it is strictly forced.
 
 Every gathering adapter's notes, evidence and citations are retained by the executor as a
 typed result (``retain_gather_result``); later steps read them only through named inputs.
@@ -1702,7 +1700,7 @@ def run_tabular_analyze(step, context, *, settings, user_id, emit, cancel_reques
 
 
 # --------------------------------------------------------------------------------------
-# web_search -> route_backend_chats.perform_web_search (lazy: circular import otherwise)
+# web_search -> functions_chat_web_search.perform_web_search
 # --------------------------------------------------------------------------------------
 
 def _web_search_failure(run):
@@ -1848,7 +1846,7 @@ def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
             invocation_kwargs['_execution_control'] = execution_control
         settings = deepcopy(settings)
         invocation_kwargs['invocation_capture']('web', settings=settings)
-        from route_backend_chats import perform_web_search
+        from functions_chat_web_search import perform_web_search
 
         ok = perform_web_search(
             settings=settings,
@@ -2244,8 +2242,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
     query_results = []
     failed_searches = []
     if settings.get('enable_web_search'):
-        # Lazy for the same circular-import boundary as run_web_search.
-        from route_backend_chats import build_web_search_query_text, perform_research_web_searches
+        from functions_chat_web_search import build_web_search_query_text, perform_research_web_searches
 
         def query_progress(query_index, total_queries):
             _emit(emit, _progress(

@@ -84,7 +84,7 @@ docs/explanation/features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md.
 import json
 from copy import deepcopy
 
-from functions_gap_loop import CANNOT_BE_FILLED_REASONS, step_definition
+from functions_gap_loop import CANNOT_BE_FILLED_REASONS, gap_statements, input_reading, step_definition
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE, ROLE_GATHER, approval_floor_capability_ids, external_effect_capability_ids,
 )
@@ -104,6 +104,9 @@ WRITTEN_BY_PLANNER = 'planner'
 ATTEMPT_OUTCOME_OBSERVATION = 'attempt_outcome'
 # One failed step's finding is shown whole or not at all, so it is never cut mid-value.
 FINDING_DETAIL_MAX_CHARS = 6000
+# The most statements of what was not found one gap lists for the planner (from 1.0.253). Their
+# count is always exact.
+GAP_STATEMENTS_SHOWN = 60
 _RETAINED = ('completed', 'partial')
 _PLANNER_PLAN_FIELDS = (
     'planner_contract_version', 'intent', 'assumptions', 'deliverables', 'steps', 'final_response',
@@ -727,21 +730,97 @@ class PlanRevision:
 
         The answer step that waits, each requirement its check says it met only by stating
         what was not found, with what the check found and what would fill it, the round, and
-        the reasons a ``cannot_be_filled`` reply may give.
+        the reasons a ``cannot_be_filled`` reply may give. From 1.0.253 also every statement of
+        what was not found with the inputs that show it (``_gap_statements``), how each input of
+        the answer was read (``_answer_inputs``), and the turn's earlier rounds.
         """
+        inputs = self._answer_inputs()
+        capabilities = {step.get('step_id'): step.get('capability_id') for step in _steps(self.approved)}
+        rounds = [
+            {
+                **item,
+                'gather_steps': [
+                    {
+                        'step_id': entry.get('step_id'), 'capability_id': capabilities.get(entry.get('step_id')),
+                        'sources_returned': entry.get('sources'), 'new_to_the_turn': entry.get('new_sources'),
+                    }
+                    for entry in item.get('gather_steps') or () if isinstance(entry, dict)
+                ],
+            }
+            for item in self.gap.get('rounds') or () if isinstance(item, dict)
+        ]
         return {
             'answer_step_id': self.gap['step_id'],
             'the_answer_met_these_only_by_stating_what_was_not_found': [
                 {
                     'id': item.get('id'), 'requirement': item.get('requirement'),
                     'what_the_check_found': item.get('reason'),
-                    'gap_kinds': list(item.get('gap_kinds') or ()),
+                    'gap_kinds': list(item.get('gap_kinds') or ()), **self._gap_statements(item, inputs),
                 }
                 for item in self.gap.get('gaps') or () if isinstance(item, dict)
             ],
+            **({'answer_inputs': list(inputs.values())} if inputs else {}),
+            **({'earlier_rounds': rounds} if rounds else {}),
             **({'round': self.round_number, 'last_round': self.round_limit}
                if type(self.round_number) is int and type(self.round_limit) is int else {}),
             'cannot_be_filled_reasons': list(CANNOT_BE_FILLED_REASONS),
+        }
+
+    def _answer_inputs(self):
+        """What the answer step that waits reads, by input name, and how each was read (1.0.253).
+
+        Read from the step's bindings and each bound step's saved output: its step, output, how
+        its source was read (``input_reading``) and its coverage counts. An input made by an
+        earlier turn has no saved row here, so it says only that. One whose producer does not
+        record how a source was read has no ``reading``.
+        """
+        steps = {step.get('step_id'): step for step in _steps(self.approved)}
+        answer = steps.get(self.gap['step_id']) or {}
+        stated = gap_statements(self.gap.get('gaps'))
+        shown = {}
+        for name, spec in (answer.get('inputs') or {}).items() if isinstance(answer.get('inputs'), dict) else ():
+            binding = spec.get('binding') if isinstance(spec, dict) and isinstance(spec.get('binding'), dict) else {}
+            step_id = binding.get('step_id')
+            entry = {'input': name}
+            if step_id in steps:
+                task = (self.rows.get(step_id) or {}).get('task_result')
+                output = next((
+                    item for item in (task.get('outputs') if isinstance(task, dict) else None) or ()
+                    if isinstance(item, dict) and item.get('output_name') == binding.get('output_name')
+                ), {})
+                completeness = output.get('completeness') if isinstance(output.get('completeness'), dict) else {}
+                reading, coverage = input_reading(completeness), completeness.get('coverage')
+                entry.update({
+                    'step_id': step_id, 'capability_id': steps[step_id].get('capability_id'),
+                    'output': binding.get('output_name'), **({'reading': reading} if reading else {}),
+                    **({'coverage': {key: coverage.get(key) for key in ('completed', 'expected', 'unit')}}
+                       if isinstance(coverage, dict) else {}),
+                })
+            elif binding.get('existing_result') is not None:
+                entry['made_by_an_earlier_turn'] = True
+            entry['statements_about_it'] = sum(1 for item in stated if name in (item.get('pieces') or ()))
+            shown[name] = entry
+        return shown
+
+    @staticmethod
+    def _gap_statements(gap, inputs):
+        """A gap's statements of what was not found, as the planner reads them (from 1.0.253).
+
+        Each with the answer's inputs the check named as showing it. Listed up to
+        ``GAP_STATEMENTS_SHOWN``; the counts are exact. Empty for a check that gave none.
+        """
+        statements = gap_statements([gap])
+        if not statements:
+            return {}
+        about = [[name for name in item.get('pieces') or () if name in inputs] for item in statements]
+        return {
+            'statement_count': len(statements),
+            'statements_not_attributed': sum(1 for names in about if not names),
+            'statements': [
+                {'said': item.get('said'), 'about_inputs': names}
+                for item, names in list(zip(statements, about))[:GAP_STATEMENTS_SHOWN]
+            ],
+            **({'statements_not_all_listed': True} if len(statements) > GAP_STATEMENTS_SHOWN else {}),
         }
 
     def new_gather_steps(self, plan):

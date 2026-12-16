@@ -157,6 +157,8 @@ RESULT_DETAIL_COLUMNS_MAX = 40
 RESULT_DETAIL_DOCUMENTS_MAX = 50
 # The most of a declared selecting condition an earlier result's detail carries (from 1.0.232).
 RESULT_DETAIL_CONDITION_MAX = 300
+# As many inputs as a records output's declaration may name (from 1.0.254).
+RESULT_DETAIL_ENUMERATED_INPUTS_MAX = 32
 # What the planner is shown about earlier results, in all. The newest results are described
 # in full first; one that does not fit keeps what produced it and says the rest is not listed.
 RESULT_DETAILS_MAX_BYTES = 24 * 1024
@@ -305,10 +307,20 @@ def _result_detail(run, reference, documents, shown_in=None):
         # since its counts were kept. A planner offered "records, 152 items" could not tell that
         # four of its columns held nothing (run 24, TRE-14 t2).
         counts = reference.column_value_counts or ()
+        # A column its plan expected a value in every row of, where some cells are empty (from
+        # 1.0.254): the count says how many, this says the plan asked for all of them.
+        expected = {
+            column.get("name") for item in step.get("outputs") or ()
+            if type(item) is dict and item.get("name") == reference.output_name
+            for column in item.get("columns") or () if type(column) is dict and not column.get("nullable")
+        } if step.get("capability_id") == "compose" else set()
         detail["columns"] = [
             {
                 "name": column.name, "type": column.value_type,
                 **({"rows_with_a_value": counts[index]} if index < len(counts) else {}),
+                **({"expected_in_every_row": True} if (
+                    column.name in expected and index < len(counts) and counts[index] < reference.item_count
+                ) else {}),
             }
             for index, column in enumerate(reference.columns[:RESULT_DETAIL_COLUMNS_MAX])
         ]
@@ -338,7 +350,8 @@ def _enumerates_fact(run, step, output_name):
     ``rows`` as declared; for ``all`` and ``selected`` the inputs it named, the aliases of the
     results they read and their item count together, and for ``selected`` the condition. A
     later plan can tell a register of 13 rows selected from 27 by a stated condition from one
-    its step wrote with no input to count (run 24, OIG-10 t3 against run 23).
+    its step wrote with no input to count (run 24, OIG-10 t3 against run 23). For ``authored``,
+    the records inputs its step read all the same, and their item count together (from 1.0.254).
     """
     output = next((
         item for item in step.get("outputs") or ()
@@ -349,8 +362,19 @@ def _enumerates_fact(run, step, output_name):
         return None
     fact = {"rows": declared["rows"]}
     if declared["rows"] == "authored":
+        bound = step.get("inputs") if type(step.get("inputs")) is dict else {}
+        rows_read = {
+            str(name)[:64]: reference.item_count for name, reference in (
+                (name, _input_reference(run, step, name)) for name in bound
+            ) if reference is not None and reference.kind == "records-v1"
+        }
+        if rows_read:
+            fact["records_inputs"] = list(rows_read)[:RESULT_DETAIL_ENUMERATED_INPUTS_MAX]
+            fact["items_in"] = sum(rows_read.values())
         return fact
-    named = [str(name)[:64] for name in declared.get("inputs") or () if type(name) is str][:8]
+    named = [
+        str(name)[:64] for name in declared.get("inputs") or () if type(name) is str
+    ][:RESULT_DETAIL_ENUMERATED_INPUTS_MAX]
     fact["inputs"] = named
     if declared["rows"] == "selected" and type(declared.get("condition")) is str:
         fact["condition"] = declared["condition"][:RESULT_DETAIL_CONDITION_MAX]
