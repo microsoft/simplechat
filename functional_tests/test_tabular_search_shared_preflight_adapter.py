@@ -82,7 +82,7 @@ def load_search_adapter_namespace(flag_enabled=True, orchestration_result=None, 
         "_settings_flag_enabled": fake_settings_flag_enabled,
         "maybe_queue_direct_tabular_generated_output": fake_direct_preflight,
         "_shared_orchestrate_tabular_request": fake_orchestrate_tabular_request,
-        "_shared_queue_direct_tabular_generated_output_from_plan": object(),
+        "queue_direct_tabular_generated_output_from_plan": object(),
         "log_event": fake_log_event,
     })
     compiled = compile(ast.Module(body=selected_nodes, type_ignores=[]), str(CHAT_ROUTE), "exec")
