@@ -4201,6 +4201,7 @@ def failure_from_exception(exc, *, answering=False, _depth=0):
         return build_failure(
             code, m365_sources=getattr(exc, 'm365_sources', None),
             approval_id=getattr(exc, 'approval_id', None),
+            action_calls=getattr(exc, 'orchestration_action_calls', None),
         )
     if isinstance(exc, ModelCatalogError):
         return build_failure('model_routing_changed')

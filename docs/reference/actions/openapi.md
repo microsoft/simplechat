@@ -71,8 +71,9 @@ From **1.0.249**, chat orchestration reads the HTTP status of an operation that 
 | Status | What the plan does |
 |---|---|
 | 404 or 410 to a GET or HEAD | Treats it as the service's answer: what was asked for was not found. The step completes and the reply can say so. |
-| 404 or 410 to any other method | The change was not made, so the call failed. Steps that depend on it do not run. |
-| Any other error | The call failed. When every call of the step failed, the step fails, and a revised plan is told the status. |
+| 404 or 410 to any other method | The change was not made, so the call failed and the step fails. Steps that depend on it do not run. |
+| Any other error to a GET or HEAD | The call failed. When every call of the step failed, the step fails, and a revised plan is told the status. Otherwise the step completes and the answer is told which call failed. |
+| Any other error to any other method | The change was not made, so the step fails, whatever its other calls returned (from **1.0.259**). After a 400 or 422, the step completes if the same operation then succeeds with a corrected request. |
 
 An action is read-only when every operation in its specification is GET or HEAD. A failed
 step of a read-only action is tried again without asking you to confirm. If the specification

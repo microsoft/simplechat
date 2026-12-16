@@ -36,6 +36,11 @@ class TableauPlugin(BasePlugin):
     argument, the check's code and what is valid (from 1.0.102).
     """
 
+    READ_ONLY_FUNCTIONS = frozenset({
+        "search_tableau_content", "list_projects", "list_workbooks", "list_views", "list_datasources",
+        "get_workbook_details",
+    })
+
     _SUPPORTED_COLLECTIONS = {
         "projects": "project",
         "workbooks": "workbook",

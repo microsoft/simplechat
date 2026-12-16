@@ -2,12 +2,13 @@
 # test_orchestration_action_not_found_result.py
 """
 Functional test for an action call a service answers with an HTTP status.
-Version: 1.0.249
+Version: 1.0.259
 Implemented in: 1.0.249
 
 This test ensures that a read answered "not found" (HTTP 404 or 410) is the result of an
 action step and not a broken action, that a write answered so fails its step and what depends
-on it does not run, that any other status fails the step with the status in its
+on it does not run (the whole rule for a write that was not done is tested in
+test_orchestration_action_failed_write.py, from 1.0.259), that any other status fails the step with the status in its
 observation, and that a step of an OpenAPI action that can only read is tried again without
 confirmation. The plan and step rows are a saved run 25 turn (OAGT-05), scrubbed: its one GET
 was answered HTTP 404, the step failed, the answer step was skipped and nothing followed.
@@ -77,6 +78,7 @@ def turn(modules, monkeypatch):  # noqa: F811
 
     state = SimpleNamespace(
         case=case, replies=[], requests=[], compose_calls=[], manifest=None, calls=1, operations=["countReports"],
+        arguments=None,
         specification=deepcopy(case["specification"]),
     )
 
@@ -120,7 +122,9 @@ def turn(modules, monkeypatch):  # noqa: F811
         if made < state.calls:
             return [ChatMessageContent(role=AuthorRole.ASSISTANT, items=[FunctionCallContent(
                 id=f"call-{made}", name=f"reports-{state.operations[made % len(state.operations)]}",
-                arguments=json.dumps({"kwargs": {"search": SEARCH, "count": "year"}}),
+                arguments=json.dumps({"kwargs": (
+                    state.arguments[made] if state.arguments else {"search": SEARCH, "count": "year"}
+                )}),
             )])]
         return [ChatMessageContent(role=AuthorRole.ASSISTANT, content="The lookup is finished.")]
 
@@ -259,7 +263,7 @@ def test_a_write_whose_target_was_not_found_fails_and_what_depends_on_it_does_no
     turn.replies = [Reply(status)]
     run = turn.run()
     write, answer = run.rows
-    assert write["status"] == "failed" and write["failure"]["code"] == "action_results_missing"
+    assert write["status"] == "failed" and write["failure"]["code"] == "action_write_not_done"
     call = write["observation"]["calls"][0]
     assert (call["outcome"], call["error_type"], call["status_code"], call["method"]) == (
         "failed", "http_status", status, method.upper(),
@@ -300,12 +304,17 @@ def test_a_failed_call_beside_one_that_found_nothing_is_stated_with_it(turn):
     assert "the call failed (HTTP 500)" in turn.compose_calls[0][-1]["content"]
 
 
-def test_a_failed_call_beside_returned_data_leaves_the_step_as_it_was(turn):
-    turn.calls = 2
+def test_a_failed_read_beside_returned_data_completes_the_step_and_is_stated(turn):
+    turn.calls, turn.arguments = 2, [{"search": SEARCH, "count": "month"}, {"search": SEARCH, "count": "year"}]
     turn.case["plan"]["steps"][0]["arguments"]["visuals"] = []
     turn.replies = [Reply(500), Reply(200, '{"results": [{"year": 2025, "count": 3}]}')]
     run = turn.run()
-    assert run.rows[0]["status"] == "completed" and "observation" not in run.rows[0]
+    assert run.rows[0]["status"] == "completed"
+    # From 1.0.259 the answer is told; before, only a call that found nothing was stated.
+    assert [(call["position"], call["outcome"]) for call in run.rows[0]["observation"]["calls"]] == [
+        (1, "failed"), (2, "returned"),
+    ]
+    assert "the call failed (HTTP 500)" in turn.compose_calls[0][-1]["content"]
 
 
 if __name__ == "__main__":
