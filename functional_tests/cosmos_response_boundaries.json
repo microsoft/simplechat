@@ -281,7 +281,7 @@
           "replace_item"
         ],
         "kind": "seam",
-        "imports_sha256": "08067a840895581256bff0d0f7cc83a9ac2fcf67a2c801125974bc3667b56fe6"
+        "imports_sha256": "feb47aa7a86479e1c7a58e26ce382e5b44463836b35cf7a2ab81a820d14b039c"
       },
       "classification": "fault-injection",
       "contract": "Scoped replace_item fault injection raises an explicit Cosmos 412 only for a continuation claim; all other operations delegate to the installed-SDK CosmosDict container. The regression proves the injected branch ran once and the real state owner kept the incident pending.",
