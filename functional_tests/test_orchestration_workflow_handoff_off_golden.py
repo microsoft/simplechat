@@ -30,6 +30,10 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
+Recaptured in 1.0.254 (an answer step's empty cells, and authored rows over records, run 25).
+Every difference is the planner contract's paragraph on a compose records-v1 output: what nullable
+false says, and that the planner is told once which records inputs an authored output's step reads.
+
 Recaptured in 1.0.252 (goldens pin no source line). Every difference is an ``error_site`` without
 its line numbers: each frame is the file and the function that raised, recorded through
 ``test_support/golden_records.py``. Adding a line above a function no longer needs a recapture.

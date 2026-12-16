@@ -27,6 +27,10 @@ and a real ``True`` without Use Workflow Results In Chat, which the wait require
 
 The fixture was captured on the unmodified base, ``e1657efd9`` (before any wait change).
 
+Recaptured in 1.0.254 (an answer step's empty cells, and authored rows over records, run 25).
+Every difference is the planner contract's paragraph on a compose records-v1 output: what nullable
+false says, and that the planner is told once which records inputs an authored output's step reads.
+
 Recaptured in 1.0.250 (offered results follow lineage, run 25). Every difference is the planner
 contract's description of made_from_not_offered and runs_not_offered.
 

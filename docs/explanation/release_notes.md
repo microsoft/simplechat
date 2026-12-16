@@ -14,6 +14,20 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Nothing is listed while the server goes on to another attempt, for a stopped run, or for a run that has an answer.
     *   (Ref: `functions_orchestration_completed_results.py`, `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `CompletedResults.tsx`, `RUN25_COMPLETED_RESULTS_DELIVERED_FIX.md`)
 
+### **(v1.0.254)**
+
+#### Bug Fixes
+
+*   **A Cell With No Value Stays Empty Instead of Being Filled With Zero**
+    *   An answer step that wrote a table could not leave a cell empty in a column its plan declared as always filled. With no figure for one shelter, it wrote 0 in two columns, and the exported CSV showed 0 beds where the number was unknown.
+    *   Any cell of a table an answer step writes may now be empty, and the file leaves it blank. The plan's declaration is an expectation the server reports on: the step is told once which of those columns have empty cells, the reply's "Record notes" say how many rows have a value, and a later plan is given the same counts.
+    *   (Ref: `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `functions_orchestration_services.py`, `RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md`)
+
+*   **A Register Written From Other Tables Says So**
+    *   A step that read ten tables could declare that its register's rows came from none of them, and then nothing checked how many rows it wrote. The planner is now told once which tables such a step reads. It can name the ones the rows come from, so they are counted, or keep its plan.
+    *   A register can now name up to 32 inputs its rows come from, instead of 8. A later plan is told which tables a register's step read and how many items they held.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `functions_orchestration_services.py`, `RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md`)
+
 ### **(v1.0.253)**
 
 #### Bug Fixes
