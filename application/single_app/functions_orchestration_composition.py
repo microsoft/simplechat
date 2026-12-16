@@ -36,6 +36,7 @@ import logging
 import re
 import time
 from copy import deepcopy
+from dataclasses import replace
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -64,7 +65,9 @@ from functions_orchestration_deliverables import (
     charts_without_values, compose_deliverable_guidance, missing_compose_visuals, place_deck_images,
     place_image_tokens, proposed_workflow_reports, strip_charts_without_values,
 )
-from functions_orchestration_failures import RECORDS_ENUMERATION_DIFFERS, observation_subject
+from functions_orchestration_failures import (
+    RECORDS_COLUMNS_NOT_FILLED, RECORDS_ENUMERATION_DIFFERS, observation_subject,
+)
 from functions_orchestration_memory import OrchestrationMemoryError
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE, CAPABILITY_GENERATE_IMAGE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN, COMPOSE_WORKFLOWS_ARGUMENT,
@@ -75,7 +78,7 @@ from functions_generated_export_registry import PREPARED_SLIDE_DECK_VERSION
 from functions_orchestration_result_contracts import (
     AVAILABLE_INFORMATION_POLICY, NARRATIVE_READY_CHECK,
     IMAGE_ASSET_KIND, Completeness, Coverage, RecordColumn, ResultContractError, TaskResult, canonical_bytes,
-    narrative_result_ready, uses_available_information, validate_record,
+    holds_value, narrative_result_ready, uses_available_information, validate_record,
 )
 from functions_orchestration_result_runtime import (
     CALCULATION_INPUTS_LEFT_OUT, CALCULATION_INPUTS_NOT_SINGLE, answer_preparation_refusal,
@@ -274,13 +277,19 @@ def _quoted(value):
 
 
 def _output_shape(specification):
-    """One sentence stating the exact JSON value a declared output must be."""
+    """What the exact JSON value of a declared output must be.
+
+    Every cell of a records output may be null, whatever its column declares (from 1.0.254): a
+    column declared not nullable is one the plan expects filled, which the server counts. In run
+    25 (FEMA-02 t3) two integer columns that refused null made an answer step write 0 for
+    figures it said its input did not hold.
+    """
     name, kind = _quoted(specification['name']), specification['kind']
     if kind == 'records-v1':
         columns = specification.get('columns') or []
         keys = ', '.join(
             f"{_quoted(column['name'])} ({_COLUMN_LABELS.get(column['value_type'], column['value_type'])}"
-            f"{' or null' if column.get('nullable') else ''})"
+            ' or null)'
             for column in columns
         )
         example = json.dumps(
@@ -291,7 +300,8 @@ def _output_shape(specification):
         )
         return (
             f'Output {name} is a JSON array with one object per row, not CSV or table text. Each '
-            f'object has exactly the keys {keys}. Shape: {example}{_enumeration_sentence(specification)}'
+            f'object has exactly the keys {keys}. A cell is null where the supplied inputs hold no value '
+            f'for it. Shape: {example}{_enumeration_sentence(specification)}'
         )
     if kind == 'markdown-v1':
         return f'Output {name} is one non-empty JSON string of Markdown.'
@@ -347,6 +357,65 @@ def _records_enumeration_finding(differences):
         'rows all is one row for each item of its inputs; rows selected is at most one row for each item '
         'of its inputs. Return each output with the rows it declares.',
     ))
+
+
+def records_columns_not_filled(outputs, values):
+    """Each records output with empty cells in columns its plan declared not nullable (from 1.0.254).
+
+    The declaration is the plan's expectation of a value in every row. The server never refuses
+    an empty cell for it; it counts the rows that hold a value, by the rule the retained
+    table's own per-column counts use.
+    """
+    found = []
+    for specification in outputs:
+        value = values.get(specification['name'])
+        if specification.get('kind') != 'records-v1' or type(value) is not list:
+            continue
+        columns = []
+        for column in specification.get('columns') or ():
+            if column.get('nullable'):
+                continue
+            filled = sum(1 for record in value if holds_value(record[column['name']]))
+            if filled < len(value):
+                columns.append({'column': column['name'], 'rows_with_a_value': filled})
+        if columns:
+            found.append({'output': specification['name'], 'rows': len(value), 'columns': columns})
+    return found
+
+
+def _records_columns_finding(unfilled):
+    """What the author of records with empty cells the plan expects filled is told, once."""
+    return ' '.join((
+        'The plan expects a value in every row of these columns, and some of their cells are empty: '
+        + json.dumps({'columns_with_empty_cells': unfilled}, ensure_ascii=False, sort_keys=True) + '.',
+        'Write a value where a supplied input holds it. Where none does, the cell stays null and the row '
+        'stays: it is delivered empty and reported. No value stands in for a missing one.',
+    ))
+
+
+def _records_finding(outputs, values, readers):
+    """What the author of records is told about their rows and empty cells together, or ''."""
+    differences = records_enumeration_differences(outputs, values, readers)
+    unfilled = records_columns_not_filled(outputs, values)
+    return ' '.join((
+        *((_records_enumeration_finding(differences),) if differences else ()),
+        *((_records_columns_finding(unfilled),) if unfilled else ()),
+    ))
+
+
+def _retained_columns(specification, value):
+    """The columns a declared output is saved with: nullable where declared so or a cell is null.
+
+    The saved contract is true of the saved rows, so every later reader keeps its rule that a
+    column not nullable holds no null (from 1.0.254).
+    """
+    return tuple(
+        RecordColumn(
+            column['name'], column['value_type'],
+            bool(column.get('nullable')) or any(record[column['name']] is None for record in value),
+        )
+        for column in specification.get('columns') or ()
+    )
 
 
 def _compose_correction(error, outputs, *, plain_text=False):
@@ -412,7 +481,11 @@ def _chart_values_finding(values):
 
 
 def validate_prepared_output(specification, value, *, profile_validator=None):
-    """Validate public prepared data; profile validators are injected server code."""
+    """Validate public prepared data; profile validators are injected server code.
+
+    A records cell may be null whatever its column declares (from 1.0.254); a value it holds
+    must still be of the column's type.
+    """
     kind = specification['kind']
     canonical_bytes(value)
     if kind in ('text-v1', 'markdown-v1'):
@@ -421,7 +494,9 @@ def validate_prepared_output(specification, value, *, profile_validator=None):
     elif kind == 'records-v1':
         if type(value) is not list:
             raise ResultContractError('result_records_invalid')
-        columns = tuple(RecordColumn.from_dict(item) for item in specification['columns'])
+        columns = tuple(
+            replace(RecordColumn.from_dict(item), nullable=True) for item in specification['columns']
+        )
         for record in value:
             validate_record(record, columns)
     elif kind != 'structured-v1':
@@ -2170,7 +2245,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             candidate_validation = {}
             # Whether this step's author has been told that a chart it wrote holds no values.
             chart_values_told = {'told': False}
-            enumeration_told = {'told': False}
+            records_told = {'told': False}
             # The check's correction allowance as last saved: a file's refusal is returned
             # only while a correction remains to make it (from 1.0.9).
             allowance = {'used': 0, 'limit': 0}
@@ -2204,13 +2279,14 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 visual_rules = '' if chart_values_told['told'] else _compose_visual_rules(step, prepared)
                 if visual_rules:
                     return [visual_rules]
-                # Records whose rows differ from what their plan declares they enumerate go back to
-                # their author once (from 1.0.232). A reply that still differs stands, and the step
-                # states the difference.
-                differences = records_enumeration_differences(outputs, prepared, readers)
-                if differences and not enumeration_told['told']:
-                    enumeration_told['told'] = True
-                    return [_records_enumeration_finding(differences)]
+                # Records whose rows differ from what their plan declares they enumerate (from
+                # 1.0.232), or with empty cells in columns it expects filled (from 1.0.254), go
+                # back to their author once, in one message. A reply that still differs stands,
+                # and the step states the difference.
+                records_finding = '' if records_told['told'] else _records_finding(outputs, prepared, readers)
+                if records_finding:
+                    records_told['told'] = True
+                    return [records_finding]
                 # Content that meets every other rule is held to its files' rules, while a
                 # correction remains. Content refused after that is kept for its file step,
                 # which refuses it under the same rule, and the plan's revision is given it.
@@ -2575,15 +2651,16 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                         JSON_OUTPUT_POLICY, *(_output_shape(output) for output in outputs),
                     )),
                 ))
-            differences = (
-                records_enumeration_differences(outputs, values, readers)
-                if correction is None and not check_policy['enabled'] else []
+            records_finding = (
+                _records_finding(outputs, values, readers)
+                if correction is None and not check_policy['enabled'] else ''
             )
-            if differences:
-                # Records whose rows differ from what their plan declares (from 1.0.232). The
-                # answer check, when on, made this check for each candidate.
+            if records_finding:
+                # Records whose rows differ from what their plan declares (from 1.0.232), or with
+                # empty cells it expects filled (from 1.0.254). The answer check, when on, made
+                # this check for each candidate.
                 correction = ' '.join((
-                    _records_enumeration_finding(differences), JSON_OUTPUT_POLICY,
+                    records_finding, JSON_OUTPUT_POLICY,
                     *(_output_shape(output) for output in outputs),
                 ))
             if correction is None and not check_policy['enabled']:
@@ -2708,7 +2785,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     'partial' if partial else 'valid', checks,
                     limitations,
                 ),
-                tuple(RecordColumn.from_dict(item) for item in specification.get('columns', [])),
+                _retained_columns(specification, value),
             ))
         if keeps_evidence:
             # Every fact and coverage record of the native inspection, kept beside the answer
@@ -2797,6 +2874,34 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             ledger_of(context).append(
                 'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
                 capability_id=step['capability_id'], code=RECORDS_ENUMERATION_DIFFERS, count=len(standing),
+            )
+        unfilled = records_columns_not_filled(outputs, values)
+        if unfilled:
+            # Empty cells in columns the plan expects filled (from 1.0.254): delivered empty, and
+            # stated in the same three places.
+            if isinstance(result.get('observation'), dict):
+                result['observation'][RECORDS_COLUMNS_NOT_FILLED] = unfilled
+            else:
+                result['observation'] = {'code': RECORDS_COLUMNS_NOT_FILLED, 'outputs': unfilled}
+            log_event(
+                '[ORCHESTRATION_EXECUTOR] Records have empty cells in columns their plan expects filled.',
+                level=logging.INFO,
+                extra={
+                    **workflow_log_context(
+                        run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
+                        step_id=step['step_id'],
+                    ),
+                    'capability_id': step['capability_id'], 'output_count': len(unfilled),
+                    'rows': [item['rows'] for item in unfilled],
+                    'column_count': [len(item['columns']) for item in unfilled],
+                    'rows_with_a_value': [
+                        [column['rows_with_a_value'] for column in item['columns']] for item in unfilled
+                    ],
+                },
+            )
+            ledger_of(context).append(
+                'step', 'server', 'observation', run_id=context.run_id, step_id=step['step_id'],
+                capability_id=step['capability_id'], code=RECORDS_COLUMNS_NOT_FILLED, count=len(unfilled),
             )
         if charts_left_out:
             # Saved on the step's record, which is where the run reads why a chart is missing.

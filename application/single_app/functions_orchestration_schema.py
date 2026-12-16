@@ -1093,7 +1093,7 @@ RECORDS_ENUMERATION_ROWS = (
     RECORDS_ENUMERATION_ALL, RECORDS_ENUMERATION_SELECTED, RECORDS_ENUMERATION_AUTHORED,
 )
 RECORDS_ENUMERATION_CONDITION_MAX = 300
-RECORDS_ENUMERATION_INPUTS_MAX = 8
+RECORDS_ENUMERATION_INPUTS_MAX = 32  # as many as a step's contract admits (from 1.0.254)
 RECORDS_ENUMERATION_FORMS = {
     RECORDS_ENUMERATION_ALL: {'inputs': ['<an input of this step>'], 'rows': RECORDS_ENUMERATION_ALL},
     RECORDS_ENUMERATION_SELECTED: {
@@ -1137,7 +1137,7 @@ def _records_enumeration_feedback(step, output_name, **facts):
     inputs = step.get('inputs') if type(step.get('inputs')) is dict else {}
     return {
         'step_id': step.get('step_id'), 'output': output_name,
-        'inputs_this_step_has': sorted(name for name in inputs if type(name) is str)[:PLAN_FEEDBACK_MAX_PROBLEMS],
+        'inputs_this_step_has': sorted(name for name in inputs if type(name) is str)[:RECORDS_ENUMERATION_INPUTS_MAX],
         'enumerates_forms': deepcopy(RECORDS_ENUMERATION_FORMS),
         **facts,
         'correction': (
@@ -5024,3 +5024,66 @@ def step_value_feedback(raw):
         **({'step_value_truncated': True, 'step_value_length': len(text)} if truncated else {}),
         'step_object_shape': deepcopy(STEP_OBJECT_SHAPE),
     }
+
+
+RECORDS_AUTHORED_READS_RECORDS = 'records_authored_reads_records'
+
+
+def authored_records_over_records(steps, existing_results=None):
+    """The records outputs declared ``authored`` by a step that reads records, with those inputs.
+
+    ``authored`` says no input of the step holds the rows' items, and nothing counts such rows.
+    In run 25 (OIG-10 t3) an answer step read ten record results, 82 items, and declared its
+    register authored. Only the step's own inputs are read: a composed answer made from records
+    holds no rows. A fact for the plan's author, not a refusal (from 1.0.254): the planner is told
+    once, and a plan returned unchanged stands.
+    """
+    produced = {
+        (step['step_id'], output['name']): output for step in steps or () for output in step.get('outputs') or ()
+        if isinstance(output, dict)
+    }
+    found = []
+    for step in steps or ():
+        if not step.get('enabled', True):
+            continue
+        for output in _records_outputs_written(step):
+            if (output.get(RECORDS_ENUMERATION_KEY) or {}).get('rows') != RECORDS_ENUMERATION_AUTHORED:
+                continue
+            read = []
+            for name in step.get('inputs') or {}:
+                binding, kind, _ = _enumerated_input(step, name, produced, existing_results) or (None, None, None)
+                if kind != 'records-v1':
+                    continue
+                reference = (existing_results or {}).get(binding.existing_result)
+                read.append({
+                    'input': name,
+                    **({'existing_result': binding.existing_result} if binding.existing_result is not None else {
+                        'step_id': binding.step_id, 'output_name': binding.output_name,
+                    }),
+                    **({'item_count': reference.item_count} if reference is not None else {}),
+                })
+            if read:
+                found.append({
+                    'step_id': step['step_id'], 'output': output.get('name'),
+                    'records_inputs_this_step_reads': read[:RECORDS_ENUMERATION_INPUTS_MAX],
+                })
+    return found
+
+
+def authored_records_observation(found):
+    """What the planner is told, once, about records it declared ``authored`` over records inputs."""
+    return (
+        'An observation about that plan. It is not a refusal. '
+        + json.dumps({'observation': {
+            'code': RECORDS_AUTHORED_READS_RECORDS,
+            'records_outputs': found[:PLAN_FEEDBACK_MAX_PROBLEMS],
+            **({'records_outputs_not_listed': len(found) - PLAN_FEEDBACK_MAX_PROBLEMS}
+               if len(found) > PLAN_FEEDBACK_MAX_PROBLEMS else {}),
+            'enumerates_forms': RECORDS_ENUMERATION_FORMS,
+            'plan_accepted_if_returned_unchanged': True,
+        }}, sort_keys=True)
+        + ' Each output listed declares rows authored, which says no input of its step holds its items, '
+        'and its step reads the records inputs listed with it. Where its rows are items of those inputs, '
+        'return the complete plan with rows all, or rows selected and its condition, naming the inputs '
+        'they come from. Where they are not, return the same plan. Return one JSON object.'
+    )

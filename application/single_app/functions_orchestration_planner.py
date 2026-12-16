@@ -81,13 +81,13 @@ from functions_orchestration_registry import (
 )
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
-    PLAN_BUDGET_EXCEEDED_CODE,
+    PLAN_BUDGET_EXCEEDED_CODE, RECORDS_AUTHORED_READS_RECORDS,
     WORKFLOW_BLUEPRINT_INVALID_CODE,
     WORKFLOW_HANDOFF_INVALID_CODE,
     WORKFLOW_PROPOSAL_NOT_CONSUMABLE_CODE,
     WORKFLOW_RESULTS_INVALID_CODE,
     WORKFLOW_RUN_INVALID_CODE,
-    PlanValidationError,
+    PlanValidationError, authored_records_observation, authored_records_over_records,
     available_information_plan,
     derive_plan_defaults,
     effective_plan_step_limit,
@@ -763,14 +763,14 @@ outputs for the actual argument variant, not a different mode's outputs. In Anal
 omitted options mean source_observations: findings are available, but the optional records
 projection is not. If the task requires that records projection, explicitly declare
 analysis-options-v2 with reconciled_records and preserve its required fields/calculations.
-compose must explicitly declare one
-or more supported named outputs. records-v1 requires columns:[{"name":"field",
-"value_type":"string","nullable":false}] in exact order, and enumerates, what its rows are:
-{"inputs":["<input name>"],"rows":"all"} for one row per item of those records inputs,
-{"inputs":["<input name>"],"rows":"selected","condition":"<what selects them>"} for some
-of them, or {"rows":"authored"} when no input of the step holds its items. The server
-counts the rows against the inputs. A csv or xlsx file of every row of one table, in
-columns that table holds, binds that table itself. structured-v1 can specify a
+compose must explicitly declare one or more supported named outputs. records-v1 requires
+columns:[{"name":"field","value_type":"string","nullable":false}] in exact order (nullable false
+expects a value in every row; a cell with none is left empty and reported), and enumerates, what
+its rows are: {"inputs":["<input name>"],"rows":"all"} for one row per item of those records inputs,
+{"inputs":["<input name>"],"rows":"selected","condition":"<what selects them>"} for some of them,
+or {"rows":"authored"} when no input of the step holds its items; you are told once which records
+inputs such a step reads. The server counts the rows against the inputs. A csv or xlsx file of every
+row of one table, in columns that table holds, binds that table itself. structured-v1 can specify a
 self-contained inline JSON schema or one offered profile. Only explicitly accepted partial
 inputs may be consumed; a partial result cannot become complete by composition.
 For ordinary answers and narrative documents, declare response_policy:
@@ -2512,7 +2512,7 @@ def plan_request(
     # asked about them: the person selected nothing this turn (from 1.0.200). The plan still
     # records which of them it does not read.
     coverage_told = scope_continued(seeds)
-    answers_bound_recorded = []
+    answers_bound_recorded, authored_told = [], False
     source_default = _selected_source_default(
         source_candidates, (seeds or {}).get('document_ids'), authorized_document_ids,
     )
@@ -3511,6 +3511,39 @@ def plan_request(
                         else None
                     ),
                     attempt=attempt,
+                )
+            authored = authored_records_over_records(plan['steps'], existing_results)
+            if authored:
+                # Records declared authored by a step that reads records (from 1.0.254). Told once,
+                # as source coverage is: the planner names what the rows come from, or returns the
+                # same plan, which then stands and is recorded as one that does.
+                counts = {
+                    'output_count': len(authored),
+                    'records_input_count': sum(len(item['records_inputs_this_step_reads']) for item in authored),
+                }
+                observation = authored_records_observation(authored)
+                if not authored_told and exchange.told(
+                    observation, kind='observation', code=RECORDS_AUTHORED_READS_RECORDS,
+                ):
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] Told the planner which records inputs its authored records read.',
+                        extra={**correlation, 'stage': 'records_enumeration', 'attempt': attempt,
+                               'revision': revision, **counts},
+                    )
+                    messages = [
+                        *messages, {'role': 'assistant', 'content': reply},
+                        {'role': 'user', 'content': observation},
+                    ]
+                    authored_told = asked_again = True
+                    break
+                log_event(
+                    '[ORCHESTRATION_PLANNER] Records declared authored over records inputs stand.',
+                    extra={**correlation, 'stage': 'records_enumeration', 'attempt': attempt,
+                           'revision': revision, 'planner_told': authored_told, **counts},
+                )
+                exchange.ledger.append(
+                    'plan', 'server', 'observation', code=RECORDS_AUTHORED_READS_RECORDS,
+                    count=len(authored), outcome='stands', **exchange.where,
                 )
             break
         if asked_again:

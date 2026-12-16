@@ -21,6 +21,10 @@ The fixture was captured on the unmodified base (0.261.209, before any workflow 
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
 
+Recaptured in 1.0.254 (an answer step's empty cells, and authored rows over records, run 25).
+Every difference is the planner contract's paragraph on a compose records-v1 output: what nullable
+false says, and that the planner is told once which records inputs an authored output's step reads.
+
 Recaptured in 1.0.250 (offered results follow lineage, run 25). Every difference is the planner
 contract's description of made_from_not_offered and runs_not_offered, and the one-line shift
 it makes in the planner's error_site line numbers.

@@ -75,6 +75,10 @@ itself. The app counts the rows against that statement. If they differ, the file
 delivered, and the reply's **Record notes** say what was declared and what was written. A file
 of every row of a table, in columns that table holds, is made from the table itself.
 
+When the step has no value for a cell, the cell is left blank in the file. If the plan expected
+a value in every row of that column, the **Record notes** say how many rows have one, such as
+`3 of 4 rows have a value in "gross_beds"`. A blank cell means the value was not found, not zero.
+
 The planner may still ask which worksheet, source or reporting rule you intend.
 It should not ask you to paste an available selected file merely because its
 contents are not embedded in the planning prompt. Large files, unusual headers
