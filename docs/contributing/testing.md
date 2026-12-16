@@ -283,6 +283,36 @@ UI tests come in two kinds:
   state in `SIMPLECHAT_UI_STORAGE_STATE` (and `SIMPLECHAT_UI_ADMIN_STORAGE_STATE`
   for admin pages).
 
+### Fixtures that answer the page's requests themselves
+
+Many offline V2 tests serve the built page and answer every request it makes from
+a route handler in the test (a closed API): a request the handler does not know
+is refused and fails the test with the route's name.
+
+While a conversation is open the V2 chat also makes a few requests in the
+background (saved Microsoft 365 actions, action credentials waiting for
+re-entry, guided questions, orchestration questions). They are listed once, in
+`ui_tests/fixtures/v2_pending_action_stubs.py`, and a handler answers them with
+one call before it records or routes anything of its own:
+
+```python
+from v2_pending_action_stubs import answer_background_poll
+
+def handle(route):
+    if answer_background_poll(route):
+        return
+    ...
+```
+
+* When the chat gains another background request, add its path to
+  `BACKGROUND_POLL_PAYLOADS` in that file. Do not answer it in each test file.
+* A test about one of these requests answers that path itself before the call.
+* A fixture that forwards part of the API to the real Flask routes forwards
+  first and calls `answer_background_poll` for the rest.
+* Do not add a handler that answers every unknown route. Report the refused
+  requests with `unanswered_requests_message(requests)`, which names each route
+  and says where it belongs.
+
 ## Known failures
 
 Some functional tests fell behind the application and have not been fixed yet.
