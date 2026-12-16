@@ -53,7 +53,8 @@ from functions_appinsights import exception_log_fields, is_debug_enabled, log_ev
 from functions_document_analysis_results import narrative_analysis_options
 from functions_gap_loop import CANNOT_BE_FILLED_REASONS, GAP_REPLY_CANNOT_BE_FILLED
 from functions_orchestration_acts_on import (
-    ACTS_ON_INSTRUCTIONS, ActsOnError, earlier_output_notes, maker_available, normalize_acts_on, resolver_outputs,
+    ACTS_ON_INSTRUCTIONS, RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, STANDING_RULES, ActsOnError,
+    acts_on_observation, earlier_output_notes, maker_available, normalize_acts_on, resolver_outputs,
     shown_to_resolver,
 )
 from functions_orchestration_correction import larger_reply_budget
@@ -1609,6 +1610,9 @@ def resolve_conversation_request(
         },
     )
     exchange = Exchange(ledger, 'resolve', 'resolver', RESOLUTION_MAX_ATTEMPTS)
+    # A reply that was complete but for what the request acts on. Asking for that never costs the
+    # turn its resolution: whatever the next call comes to, this one is used with nothing stated.
+    unstated = None
     for attempt in range(1, RESOLUTION_MAX_ATTEMPTS + 1):
         exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
         try:
@@ -1633,6 +1637,9 @@ def resolve_conversation_request(
                     'attempt': attempt, 'error_type': type(exc).__name__,
                 },
             )
+            if unstated is not None:
+                resolution, parsed = unstated
+                break
             exchange.ledger.append(
                 'resolve', 'resolver', 'ended', outcome='failed', code=reason, attempt=attempt,
             )
@@ -1662,8 +1669,11 @@ def resolve_conversation_request(
                 resolution['clarification_context'] = deepcopy(
                     parsed.get('clarification_context'),
                 )
+            unstated = None
             break
         except (ConversationResolutionError, SourceClarificationError, ActsOnError) as exc:
+            if isinstance(exc, ActsOnError):
+                unstated = (resolution, parsed)
             log_event(
                 '[ORCHESTRATION_PLANNER] Rejected a conversation resolution response.',
                 level=logging.WARNING,
@@ -1682,12 +1692,19 @@ def resolve_conversation_request(
             # The same rule as every correction: asked again for something it has not been
             # told, and never past RESOLUTION_MAX_ATTEMPTS calls.
             if not exchange.told(guidance, code=exc.reason):
+                if unstated is not None:
+                    resolution, parsed = unstated
+                    break
                 exchange.ledger.append(
                     'resolve', 'resolver', 'ended', outcome='failed', code=exc.reason, attempt=attempt,
                 )
                 raise ConversationResolutionError(reason=exc.reason, attempts=attempt) from exc
             messages = [*messages, {'role': 'user', 'content': guidance}]
 
+    if unstated is not None:
+        exchange.ledger.append(
+            'resolve', 'server', 'observation', code='acts_on_not_stated', outcome='stands', attempt=attempt,
+        )
     if resolution['relationship'] == 'new_topic' and not answered_questions:
         resolution['resolved_message'] = message
     if resolution['relationship'] == 'follow_up' and resolution['requires_retrieval'] is False:
@@ -2560,6 +2577,8 @@ def plan_request(
     coverage_told = scope_continued(seeds)
     # Whether the planner has been told which records inputs its authored records read.
     authored_told = False
+    # Whether it has been told which earlier outputs its plan does not read (from 1.0.262).
+    unread_told = False
     answers_bound_recorded = []
     source_default = _selected_source_default(
         source_candidates, (seeds or {}).get('document_ids'), authorized_document_ids,
@@ -3503,6 +3522,8 @@ def plan_request(
         _diagnose('plan_normalized', plan, attempt=attempt)
         current_proposal = plan
         asked_again = False
+        # The rules this plan stands without meeting, and the changes it does not make.
+        standing, not_remade = set(), []
         while True:
             try:
                 validate_plan_requirements(
@@ -3513,6 +3534,7 @@ def plan_request(
                     workflow_planning=workflow_planning,
                     accepted_choices=accepted_choices_from(context.get('clarifications')),
                     acts_on=acts_on, maker_is_available=maker_is_available,
+                    standing_rules=frozenset(standing),
                 )
             except PlanValidationError as exc:
                 if by_name and exc.rule == 'selected_documents_missing' and not coverage_told:
@@ -3546,6 +3568,39 @@ def plan_request(
                         asked_again = True
                         break
                     # No call is left to ask with: the plan stands, and is checked as one that does.
+                    continue
+                if exc.rule in STANDING_RULES:
+                    # Never what ends a turn (from 1.0.262). An output no step reads is asked about
+                    # once. A change no step makes, and a chart without its records, are refused
+                    # until the planner repeats itself or has no call left. The plan then stands.
+                    feedback = exc.feedback or {}
+                    asks = not (exc.rule == RULE_ACTS_ON_NOT_READ and unread_told)
+                    unread_told = unread_told or 'outputs_no_step_reads' in feedback
+                    if asks and exc.rule == RULE_ACTS_ON_NOT_READ:
+                        observation = acts_on_observation(feedback)
+                        if exchange.told(observation, kind='observation', code=exc.rule):
+                            messages = [
+                                *messages, {'role': 'assistant', 'content': reply},
+                                {'role': 'user', 'content': observation},
+                            ]
+                            asked_again = True
+                            break
+                    elif asks and _correctable(_repair_message(exc), exc.code, exc.rule):
+                        messages = _correction_messages(exc, 'selected_requirements', attempt, reply)
+                        asked_again = True
+                        break
+                    standing.add(exc.rule)
+                    if exc.rule == RULE_CHANGED_OUTPUT_NOT_REMADE:
+                        not_remade = feedback.get('outputs_to_change_no_step_makes_again') or []
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] A plan stands without meeting a rule its planner was told.',
+                        level=logging.WARNING,
+                        extra={**correlation, 'stage': 'selected_requirements', 'attempt': attempt,
+                               'revision': revision, 'validation_rule': exc.rule, 'outcome': 'stands'},
+                    )
+                    exchange.ledger.append(
+                        'plan', 'server', 'observation', code=exc.rule, outcome='stands', **exchange.where,
+                    )
                     continue
                 # Any refusal of the plan at this stage goes back, not only a selection the plan
                 # left out (from 1.0.158): the calculation rules checked here are the planner's
@@ -3628,7 +3683,7 @@ def plan_request(
         return _failure('invalid_plan_work')
 
     plan['revision'] = revision
-    unchanged = earlier_output_notes(acts_on, maker_is_available) if edit_context is None else []
+    unchanged = earlier_output_notes(acts_on, maker_is_available, not_remade) if edit_context is None else []
     if unchanged:
         plan['earlier_output_notes'] = unchanged
     if (seeds or {}).get('model_routing') == 'auto':

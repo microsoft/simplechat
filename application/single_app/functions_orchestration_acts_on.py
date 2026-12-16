@@ -23,6 +23,7 @@ A change that cannot be made because what made the output is not available this 
 server's to say: ``earlier_output_notes`` records it on the plan and the reply states it.
 """
 
+import json
 from copy import deepcopy
 
 from functions_orchestration_shown_outputs import (
@@ -43,6 +44,13 @@ ACTS_ON_UNEXPECTED = 'unexpected_acts_on'
 
 RULE_CHANGED_OUTPUT_NOT_REMADE = 'changed_output_not_remade'
 RULE_ACTS_ON_NOT_READ = 'acts_on_not_read'
+RULE_CHART_VALUES_NOT_BOUND = 'chart_values_not_bound'
+# The plan rules whose refusal never ends a turn: the planner is told, and a plan that still does
+# not meet one when it is not asked again stands, recorded as one that does. It is still held to
+# every other rule.
+STANDING_RULES = frozenset({
+    RULE_CHANGED_OUTPUT_NOT_REMADE, RULE_ACTS_ON_NOT_READ, RULE_CHART_VALUES_NOT_BOUND,
+})
 
 # Why an earlier output could not be changed this turn, by what made it. Server-decided.
 MAKER_UNAVAILABLE_REASONS = {
@@ -51,6 +59,9 @@ MAKER_UNAVAILABLE_REASONS = {
     'generate_image': 'Images cannot be generated for this request.',
     'render_file': 'Files cannot be created for this request.',
 }
+
+# The same line for a plan that stood without making the output again.
+NOT_REMADE_REASON = 'The plan for this reply did not make it again.'
 
 # Added to the resolver's contract for a call that lists earlier outputs.
 ACTS_ON_INSTRUCTIONS = """
@@ -198,6 +209,18 @@ def maker_available(maker, *, capability_ids, action_refs, agent_names):
     return True
 
 
+def acts_on_observation(feedback):
+    """What the planner is told, once, about earlier outputs its plan does not read."""
+    return (
+        'An observation about that plan. It is not a refusal. '
+        + json.dumps({'observation': {
+            'code': RULE_ACTS_ON_NOT_READ, **feedback, 'plan_accepted_if_returned_unchanged': True,
+        }}, sort_keys=True)
+        + ' Return the same plan if it needs none of these, or a complete plan that reads them. '
+        'Return one JSON object.'
+    )
+
+
 def acts_on_findings(plan, entries, reads, lineage, available):
     """Which entries a plan does not meet, as ``(rule, entry facts)`` pairs.
 
@@ -234,9 +257,12 @@ def acts_on_findings(plan, entries, reads, lineage, available):
     return found
 
 
-def earlier_output_notes(entries, available):
-    """The changes this turn cannot make because what made the output is not available."""
+def earlier_output_notes(entries, available, not_remade=()):
+    """The changes this turn does not make: what made the output is not available, or the plan stood
+    without making it again (``not_remade``, as ``changed_output_not_remade`` listed them)."""
     return [
+        {'kind': entry.get('kind'), 'name': entry.get('name'), 'not_remade': True} for entry in not_remade
+    ] + [
         {'kind': entry.get('kind'), 'name': entry.get('name'), 'capability_id': entry['maker']['capability_id']}
         for entry in entries or ()
         if entry.get('relation') == RELATION_CHANGE and entry.get('maker') and not available(entry['maker'])

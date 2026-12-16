@@ -195,7 +195,8 @@ flowchart LR
   `acts_on_not_offered` for those no longer accessible.
 - **The rules** `acts_on_not_read` and `changed_output_not_remade` read aliases, bindings and makers,
   never the request. They hold first plans and revisions after a failed attempt, not a plan the
-  person edited.
+  person edited. None of them, nor `chart_values_not_bound`, ends a turn: a plan that still does not
+  meet one after its planner was told stands, and the turn ledger records the rule as `stands`.
 - **`chart_values_not_bound`:** a step that draws a chart from an answer also reads the records that
   answer was made from, when they are offered.
 

@@ -33,6 +33,7 @@ import functions_orchestration_deliverables as deliverables  # noqa: E402
 import functions_orchestration_schema as schema  # noqa: E402
 import functions_orchestration_services as services  # noqa: E402
 import functions_orchestration_shown_outputs as shown  # noqa: E402
+from functions_orchestration_turn_ledger import TurnLedger  # noqa: E402
 
 with open(os.path.join(TESTS_DIR, "run25_acts_on.json"), encoding="utf-8") as handle:
     CASES = json.load(handle)["cases"]
@@ -177,7 +178,7 @@ def test_nothing_is_stated_by_a_question_a_new_topic_or_a_conversation_with_no_o
     assert question == topic == no_outputs == none_of_them == []
 
 
-def _resolve(planner, monkeypatch, runs, replies, *, earlier_runs):
+def _resolve(planner, monkeypatch, runs, replies, *, earlier_runs, ledger=None):
     """One resolver exchange over a saved conversation, with the model's replies given."""
     history = [
         {"id": run[key], "role": role, "content": "Text."}
@@ -187,7 +188,10 @@ def _resolve(planner, monkeypatch, runs, replies, *, earlier_runs):
 
     def call(_client, _deployment, messages, **_options):
         sent.append(json.loads(json.dumps(messages)))
-        return json.dumps(replies[len(sent) - 1]), None
+        reply = replies[len(sent) - 1]
+        if isinstance(reply, Exception):
+            raise reply
+        return json.dumps(reply), None
 
     monkeypatch.setattr(planner, "resolve_planner_client", lambda settings: (object(), "planner"))
     monkeypatch.setattr(planner, "_call_planner", call)
@@ -197,7 +201,7 @@ def _resolve(planner, monkeypatch, runs, replies, *, earlier_runs):
             {"run_id": run["id"], "source_message_ids": [run["user_message_id"], run["assistant_message_id"]]}
             for run in runs
         ],
-        earlier_runs=earlier_runs,
+        earlier_runs=earlier_runs, ledger=ledger,
     )
     return resolution, sent
 
@@ -229,6 +233,28 @@ def test_a_conversation_with_no_outputs_is_resolved_as_before(app, monkeypatch):
     assert "acts_on" not in resolution
     assert sent[0][0]["content"] == app.planner.RESOLUTION_SYSTEM_PROMPT
     assert "outputs" not in json.loads(sent[0][1]["content"])["previous_source_requests"][0]
+
+
+@pytest.mark.parametrize("second", [
+    None,  # The same omission again.
+    {"acts_on": [{"output": "o9_9", "relation": "read"}]},
+    {"relationship": "unknown"},  # A reply the first one was better than.
+    RuntimeError,
+])
+def test_a_resolver_that_never_states_it_usably_leaves_nothing_stated(app, monkeypatch, second):
+    """It is asked once, and the turn goes on from its complete reply: no failure and no question."""
+    runs = _turns("ARMY-07")[0][:2]
+    again = app.planner.PlannerError("The model failed.") if second is RuntimeError else _reply(runs, **(second or {}))
+    ledger = TurnLedger()
+    resolution, sent = _resolve(
+        app.planner, monkeypatch, runs, [_reply(runs), again], earlier_runs=runs, ledger=ledger,
+    )
+    assert len(sent) == 2
+    assert resolution["relationship"] == "follow_up" and resolution["clarification"] == ""
+    assert resolution["message_ids"] == [runs[-1]["assistant_message_id"]]
+    assert "acts_on" not in resolution
+    recorded = [(entry["code"], entry["outcome"]) for entry in ledger.entries(kind="observation")]
+    assert recorded == [("acts_on_not_stated", "stands")]
 
 
 # --- what the turn is offered -------------------------------------------------------------------

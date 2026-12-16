@@ -61,10 +61,10 @@ flowchart TD
     V -- no --> A[Asked again with the closed reason]
     V -- yes --> O[The runs that hold those outputs are offered]
     O --> P{The plan reads each one,<br/>or a result it was made from?}
-    P -- no --> F[Returned to the planner: acts_on_not_read]
+    P -- no --> F[The planner is asked once: acts_on_not_read.<br/>A plan that still does not read it stands]
     P -- yes --> C{For a change: does a step<br/>make the output again?}
     C -- yes, or nothing to change --> G[Plan accepted]
-    C -- no, what made it can run --> F2[Returned to the planner: changed_output_not_remade]
+    C -- no, what made it can run --> F2[Refused: changed_output_not_remade.<br/>A plan repeated after that stands, and<br/>the reply says the output was not changed]
     C -- no, what made it is not available --> N[Plan accepted.<br/>The reply says the output was not changed and why]
 ```
 
@@ -73,6 +73,9 @@ flowchart TD
   none of them. A missing field, an id that was not listed, a repeated id and any other relation
   are refused with a closed reason through the existing correction exchange. The server never
   reads the request for this.
+- **A resolver that does not state it usably costs nothing.** It is asked once more. If its next
+  reply is no better, or cannot be used at all, the turn goes on from the complete reply it already
+  gave, with nothing stated and no rule applied. The turn's ledger records `acts_on_not_stated`.
 - **A question states nothing.** When the resolver leaves a question open, nothing is kept.
 - **What it names is offered.** The runs that hold those outputs join the turn's offer before the
   lineage of 1.0.250 is followed. An output that is no longer accessible is left out and counted
@@ -95,6 +98,23 @@ answer was made from, when those records are offered (`chart_values_not_bound`).
 followed to the first records behind them. The finding names the records and their row counts.
 A chart asked for from an answer with no records behind it is accepted as before.
 
+### No refusal by these rules ends a turn
+
+| Rule | What the planner is told | When the plan still does not meet it |
+| --- | --- | --- |
+| `acts_on_not_read` | Asked once, as an observation: the same plan is accepted if returned | The plan stands |
+| `changed_output_not_remade` | Refused, until the planner repeats itself or has no call left (6 calls in one planning) | The plan stands, and the delivery notes say the earlier output was not changed |
+| `chart_values_not_bound` | Refused in the same way | The plan stands. A chart the answer does not show is already reported as not delivered |
+
+A plan that stands is checked against every other rule, and another refusal goes back to the
+planner as before. Each one is recorded in the turn's ledger as an observation with the rule's code
+and the outcome `stands`, and in a log record with the same rule, so a run review can count them. A
+plan opened again in the plan editor is not held to the three rules.
+
+One limit: a plan that would have stood is not kept aside. When the planner is asked and every later
+reply then fails for another reason, the turn ends on that other reason, as it does after any
+correction.
+
 ### The person's words
 
 The answer step and the answer check are given the person's message as the request and, only where
@@ -113,7 +133,7 @@ then reported as not confirmed, as any other unconfirmed statement is.
 
 ## Behavior change: plans accepted before that are now returned to the planner
 
-Both rules were run over the 32 saved plans of 12 run 25 cases.
+The rules were run over the 32 saved plans of 12 run 25 cases.
 
 | Rule | Saved plans it refuses |
 | --- | --- |
@@ -123,15 +143,20 @@ Both rules were run over the 32 saved plans of 12 run 25 cases.
 | `acts_on_not_read`, with both layouts stated | ARMY-07 turn 3 |
 
 In ARMY-07 turn 2 the plan revised "the second option" without reading the answer that held it. A
-reviewer of the next run should expect the planner to be asked once more on turns like these. A
-returned plan costs one more planner call.
+reviewer of the next run should expect the planner to be asked once more on turns like these. That
+costs one more planner call and never the turn.
 
 ## Testing
+
+- `functional_tests/test_orchestration_run25_standing_rules.py`, through the real planner loop: each
+  rule's ending, the delivery note, the ledger's record, and that a plan that stands is held to every
+  other rule.
 
 - `functional_tests/test_orchestration_run25_acts_on.py`, on the scrubbed saved turns of the three
   cases (`run25_acts_on.json`): what is listed, each refused statement, the correction, the offer,
   an inaccessible output, a fresh content review, each rule both ways, every capability that shows
-  outputs, an unavailable maker and the chart rule over every saved plan.
+  outputs, an unavailable maker, the chart rule over every saved plan, and a resolver that
+  never states `acts_on` usably.
 - `functional_tests/test_orchestration_run25_person_request.py`: full turns through the answer step
   and the check, an edited request, accepted answers, and the record's line for each field.
 

@@ -581,7 +581,7 @@ This page includes the latest release notes inline. Older release sections are s
 
 *   **A Follow-Up Changes the Map, File or Image It Names, Instead of Writing About It**
     *   "Label the whole plan", asked after a map was drawn, could be answered with a sentence saying the plan was labeled while the map stayed as it was. A request about two earlier options could be answered from only one of them.
-    *   The app now states, for each follow-up, which earlier answers, maps, charts, images and files it is about, and whether it changes or only reads each. A plan that does not read one of them, or does not make a changed one again, goes back to the planner.
+    *   The app now states, for each follow-up, which earlier answers, maps, charts, images and files it is about, and whether it changes or only reads each. A plan that does not read one of them, or does not make a changed one again, goes back to the planner. The turn is still answered if the planner keeps its plan, and the reply then says which earlier output was not changed.
     *   When the action, agent or feature that made an earlier output is not available, the reply says under **Delivery notes** that it was not changed and why.
     *   (Ref: `functions_orchestration_acts_on.py`, `functions_orchestration_shown_outputs.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
 

@@ -22,6 +22,7 @@ from functions_conversation_references import (
     normalize_conversation_references,
 )
 from functions_mixed_source_orchestration import resolve_authorized_source_manifest
+from functions_orchestration_acts_on import STANDING_RULES
 from functions_orchestration_context import (
     ELICITATION_REFERENCE_LIMIT,
     ScopeReferenceError,
@@ -528,6 +529,8 @@ def validate_edited_plan(
             item['document_id']: item.get('file_name') for item in candidates
         } if sources_by_name_enabled(settings) else None,
         result_documents=result_documents, result_producers=result_producers,
+        # No planner is asked here: a saved plan that stood without these stands again.
+        standing_rules=STANDING_RULES,
     )
     if seeds.get('model_routing') == 'auto':
         # normalize_plan strips server-owned bindings. Re-bind an Auto plan to the current

@@ -275,11 +275,8 @@ def _definitions(filename, seed=None, names=None):
                 if name in ("CANNOT_BE_FILLED_REASONS", "GAP_REPLY_CANNOT_BE_FILLED")
             },
             # What an earlier output the request acts on was made by (from 1.0.262). No evaluation
-            # request acts on one; the two functions are pure, so the real ones are loaded.
-            **_definitions(
-                "functions_orchestration_acts_on.py",
-                names={"RELATION_CHANGE", "earlier_output_notes", "maker_available"},
-            ),
+            # request acts on one; the module is pure, so the real one is loaded.
+            **_definitions("functions_orchestration_acts_on.py"),
             # The planner's calls and findings go through an exchange of the turn's ledger.
             # With no store it records in memory, so the real class is loaded, not doubled.
             "Exchange": _definitions(

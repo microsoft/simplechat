@@ -112,7 +112,7 @@ from functions_orchestration_workflow_run_wait import compute_workflow_run_waits
 from functions_orchestration_source_names import scope_continued, source_coverage, source_coverage_review
 from functions_orchestration_shown_outputs import CAPABILITY_SHOWN_OUTPUTS, LATER_CHANGE_BIND, step_maker
 from functions_orchestration_acts_on import (
-    RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, acts_on_findings,
+    RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, RULE_CHART_VALUES_NOT_BOUND, acts_on_findings,
 )
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
@@ -2943,7 +2943,7 @@ def _accepted_choice_plan_facts(plan, seeds, result_documents):
 def validate_plan_requirements(
     plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
     result_documents=None, result_producers=None, workflow_planning=None, accepted_choices=None,
-    acts_on=None, maker_is_available=None,
+    acts_on=None, maker_is_available=None, standing_rules=frozenset(),
 ):
     """Do not silently lose selected operations or sources during normalization.
 
@@ -2971,6 +2971,9 @@ def validate_plan_requirements(
     them (``validate_acts_on``; from 1.0.262). A plan the person edited is not, for the same reason,
     and neither is a revision that states a deliverable it does not deliver: what a failed
     attempt could not make is not asked of the plan that answers without it.
+
+    ``standing_rules`` are the rules of ``STANDING_RULES`` this plan stands without meeting, after its
+    planner was told. Every other rule is still checked.
     """
     seeds = seeds or {}
     if not allow_changes and accepted_choices:
@@ -3057,9 +3060,9 @@ def validate_plan_requirements(
         result_documents=result_documents,
     )
     validate_earlier_output_bindings(plan, result_producers)
-    validate_chart_records(plan, result_producers)
+    validate_chart_records(plan, result_producers, standing_rules)
     if not allow_changes and not plan.get('not_delivered') and not plan.get('undelivered_files'):
-        validate_acts_on(plan, acts_on, result_producers, maker_is_available)
+        validate_acts_on(plan, acts_on, result_producers, maker_is_available, standing_rules)
     return plan
 
 
@@ -3166,7 +3169,7 @@ def validate_earlier_output_bindings(plan, result_producers):
         )
 
 
-def validate_acts_on(plan, acts_on, result_producers, maker_is_available=None):
+def validate_acts_on(plan, acts_on, result_producers, maker_is_available=None, standing_rules=frozenset()):
     """The plan reads, and where asked changes, what the request acts on (from 1.0.262).
 
     The resolver stated which earlier outputs the request is about and whether it changes or
@@ -3185,6 +3188,7 @@ def validate_acts_on(plan, acts_on, result_producers, maker_is_available=None):
         plan, acts_on, reads, lambda aliases: _earlier_output_lineage(aliases, result_producers),
         maker_is_available or (lambda maker: False),
     )
+    findings = [found for found in findings if found[0] not in standing_rules]
     if not findings:
         return
     rules = {rule for rule, _facts in findings}
@@ -3247,7 +3251,7 @@ def _records_behind_answers(step, steps_by_id, output_kinds, result_producers):
     return found
 
 
-def validate_chart_records(plan, result_producers):
+def validate_chart_records(plan, result_producers, standing_rules=frozenset()):
     """A chart drawn from an answer also reads the records that answer was made from (from 1.0.262).
 
     An answer step that draws a chart writes it from what it reads. Given only an earlier answer,
@@ -3276,11 +3280,11 @@ def validate_chart_records(plan, result_producers):
             facts for key, facts in _records_behind_answers(step, steps_by_id, output_kinds, result_producers).items()
             if key not in read
         ]
-        if not missing:
+        if not missing or RULE_CHART_VALUES_NOT_BOUND in standing_rules:
             continue
         raise _step_contract_error(
             'A chart is drawn from an answer without the records the answer was made from.',
-            step, code='plan_inputs_invalid', rule='chart_values_not_bound',
+            step, code='plan_inputs_invalid', rule=RULE_CHART_VALUES_NOT_BOUND,
             feedback={
                 'step': step['step_id'],
                 'records_behind_the_answers_this_step_reads': missing[:PLAN_FEEDBACK_MAX_PROBLEMS],

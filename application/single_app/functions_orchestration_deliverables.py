@@ -44,7 +44,7 @@ from copy import deepcopy
 
 from elicitation_typed_choices import LAYOUT_ONE_SHEET, LAYOUT_SHEET_PER_FILE, MERGE_LAYOUT_LABELS
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE
-from functions_orchestration_acts_on import MAKER_UNAVAILABLE_REASONS
+from functions_orchestration_acts_on import MAKER_UNAVAILABLE_REASONS, NOT_REMADE_REASON
 from functions_orchestration_failures import RECORDS_COLUMNS_NOT_FILLED, RECORDS_ENUMERATION_DIFFERS
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE,
@@ -1788,9 +1788,11 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
             f'- Not delivered: {description or "A requested item"}. The work it depends on did not complete.'
         )
     for item in plan.get('earlier_output_notes') or ():
-        # A change to an earlier output that what made it cannot make this turn (from 1.0.262).
+        # A change to an earlier output this turn does not make, and why (from 1.0.262).
         name = _safe_markdown_text((item or {}).get('name')).rstrip('.').rstrip()
-        reason = MAKER_UNAVAILABLE_REASONS.get((item or {}).get('capability_id'), '')
+        reason = NOT_REMADE_REASON if (item or {}).get('not_remade') is True else (
+            MAKER_UNAVAILABLE_REASONS.get((item or {}).get('capability_id'), '')
+        )
         lines.append(f"- Not changed: {name or 'An earlier output'}. {reason}".rstrip())
     lines.extend(transformation_delivery_notes(file_outputs))
     return 'Delivery notes:\n' + '\n'.join(lines) if lines else ''
