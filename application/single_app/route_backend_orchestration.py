@@ -1958,15 +1958,16 @@ def _answers_as_they_stand(message_ids, conversation_id, user_id, *, typed_only=
         return []
 
     def unreadable(exc):
+        facts = {**workflow_log_context(conversation_id=conversation_id), 'error_type': type(exc).__name__}
+        if typed_only:
+            log_event(
+                '[ORCHESTRATION] Could not check an earlier message; nothing in the plan is taken from it.',
+                level=logging.WARNING, extra={**facts, 'stage': 'person_messages'},
+            )
+            return
         log_event(
-            '[ORCHESTRATION] Could not check an earlier message; nothing in the plan is taken from it.'
-            if typed_only else
             '[ORCHESTRATION] Could not check an answer the request acts on; no plan is held to it.',
-            level=logging.WARNING, extra={
-                **workflow_log_context(conversation_id=conversation_id),
-                'stage': 'person_messages' if typed_only else 'acts_on_answers',
-                'error_type': type(exc).__name__,
-            },
+            level=logging.WARNING, extra={**facts, 'stage': 'acts_on_answers'},
         )
 
     try:

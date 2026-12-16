@@ -156,11 +156,11 @@ class FieldRequests:
     def _scope(self):
         return self._bridge({}) if callable(self._bridge) else nullcontext()
 
-    def _log(self, message, *, level=logging.INFO, **facts):
-        log_event(f'[ORCHESTRATION_RUNS] {message}', level=level, extra={
+    def _log_facts(self, **facts):
+        return {
             **workflow_log_context(run_id=self.run_id, conversation_id=self.conversation_id),
             'stage': 'field_request', **facts,
-        })
+        }
 
     def entries(self):
         return field_request_entries(self.read())
@@ -191,10 +191,9 @@ class FieldRequests:
             outcome, values = settled
             self._save({**entry, 'outcome': outcome, 'values': values, 'settled_at': self.clock()})
             self._record(context, LEDGER_SETTLED, outcome, len(values))
-            self._log(
-                'A form raised before a step was settled.', outcome=outcome,
-                point_count=len(entry['points']), answered_count=len(values),
-            )
+            log_event('[ORCHESTRATION_RUNS] A form raised before a step was settled.', extra=self._log_facts(
+                outcome=outcome, point_count=len(entry['points']), answered_count=len(values),
+            ))
 
     def _outcome(self, entry, request):
         """``(outcome, values)``, or None while the form can still be answered."""
@@ -261,7 +260,9 @@ class FieldRequests:
         for point in points:
             self._unavailable[point['key']] = reason
         self._record(context, LEDGER_NOT_ASKED, reason, len(points))
-        self._log('A form was not raised before a step.', reason=reason, point_count=len(points))
+        log_event('[ORCHESTRATION_RUNS] A form was not raised before a step.', extra=self._log_facts(
+            reason=reason, point_count=len(points),
+        ))
 
     def _raised_before(self, context):
         """The forms this turn has raised, from the run and from the turn's ledger."""
@@ -354,9 +355,9 @@ class FieldRequests:
                 self._save({**entry, 'raised': True})
                 projected = safe_request(request)
         except _STORE_ERRORS as error:
-            self._log(
-                'A form could not be raised before a step.', level=logging.WARNING, error_type=type(error).__name__,
-                validation_rule=getattr(error, 'rule', None),
+            log_event(
+                '[ORCHESTRATION_RUNS] A form could not be raised before a step.', level=logging.WARNING,
+                extra=self._log_facts(error_type=type(error).__name__, validation_rule=getattr(error, 'rule', None)),
             )
             if entry.get('request_id') is not None:
                 self.update({'step_field_requests': [
@@ -366,9 +367,9 @@ class FieldRequests:
             return None
         if created:
             self._record(context, LEDGER_ASKED, 'raised', len(entry['points']))
-        self._log(
-            'A form was raised before a step.', point_count=len(entry['points']), draft_count=len(entry['about']),
-        )
+        log_event('[ORCHESTRATION_RUNS] A form was raised before a step.', extra=self._log_facts(
+            point_count=len(entry['points']), draft_count=len(entry['about']),
+        ))
         return projected
 
     def _admit(self, entry, request_id, expires_at, replaced):
