@@ -13,6 +13,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Chat, search, generated files, workflows and the Control Center behave as before. The import layering guard's allow-list goes from 112 to 98 links.
     *   (Ref: `route_backend_chats.py`, `functions_tabular_sk_analysis.py`, `functions_chat_web_search.py`, `functions_chat_stream_registry.py`, `import_layers.json`, `test_route_layering.py`, `IMPORT_LAYERING_ROUTES_FIX.md`)
 
+### **(v1.0.250)**
+
+#### Bug Fixes
+
+*   **A Follow-Up Is Offered the Records Its Earlier Answer Was Written From**
+    *   "Export that as a CSV" after two or more turns could be written again from the last answer's text. The planner was offered only the results of the turn the request named, so the records an earlier turn had calculated were missing, and row counts and values changed between runs.
+    *   A turn is now offered the results of the turns it names and every result those were made from, followed through the saved plans to the first one. The limit of 10 runs stays: the named turns keep their places and the nearest earlier turns fill the rest.
+    *   Each offered result, answers included, now says which results it was made from (`made_from`) and how many of those are not offered (`made_from_not_offered`).
+    *   A turn that is hidden, masked, removed or outside a fresh content review is never offered this way.
+    *   (Ref: `route_backend_orchestration.py`, `functions_orchestration_services.py`, `functions_orchestration_shown_outputs.py`, `functions_orchestration_planner.py`, `RUN25_OFFERED_RESULT_LINEAGE_FIX.md`)
+
 ### **(v1.0.249)**
 
 #### Bug Fixes
