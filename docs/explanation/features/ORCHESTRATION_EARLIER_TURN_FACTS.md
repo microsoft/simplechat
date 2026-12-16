@@ -1,6 +1,6 @@
 # Orchestration Earlier Turn Facts
 
-Version: 1.0.230
+Version: 1.0.254
 Implemented in: 1.0.200 (earlier outputs, section 2a: 1.0.230)
 
 ## Overview
@@ -200,6 +200,9 @@ before. In run 24, TRE-14 turn 2's planner was offered a 152-item result whose f
 columns held nothing, and asked the person to name the items. See
 [RUN24_EMPTY_RESULT_COLUMNS_FIX.md](../fixes/RUN24_EMPTY_RESULT_COLUMNS_FIX.md).
 
+From 1.0.254, a column of records an answer step wrote also carries `expected_in_every_row: true`
+when its plan declared it not nullable and some of its cells are empty.
+
 ### 5. What an earlier register listed
 
 From 1.0.232, an earlier records output an answer step wrote carries `enumerates` in
@@ -208,6 +211,10 @@ condition, and where those inputs' results can be read back from the run, their 
 (`results`) and their items together (`items_in`). A register of 13 rows then reads as 13
 selected from a stated number of items, or as written by the step with no input to count. See
 [RUN24_RECORDS_ENUMERATION_FIX.md](../fixes/RUN24_RECORDS_ENUMERATION_FIX.md).
+
+From 1.0.254, a register declared `authored` by a step that read records carries the names of
+those inputs (`records_inputs`) and their items together (`items_in`). See
+[RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md](../fixes/RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md).
 
 ### Log records and the turn ledger
 

@@ -468,7 +468,9 @@ possible finding was identified.
 
 Records must contain exactly the declared columns. Supported column types are
 `string`, `integer`, `number`, `boolean`, `object`, `array`, and `json`, with null
-accepted only when `nullable=True`. Boolean values are not integers. Readers
+accepted only when `nullable=True`. Records an answer step writes are saved with a column
+nullable when one of its cells is null, whatever the plan declared (from 1.0.254).
+Boolean values are not integers. Readers
 restore declared column order and preserve leading zeros, formula-like strings,
 Unicode, nested values, nulls, and booleans without flattening or coercion.
 

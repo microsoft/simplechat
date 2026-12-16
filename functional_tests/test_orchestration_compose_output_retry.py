@@ -170,7 +170,11 @@ def test_output_shapes_come_from_the_declared_columns(initialized_application):
     ]})
 
     assert records.startswith('Output "rows" is a JSON array with one object per row, not CSV or table text.')
-    assert 'exactly the keys "State" (string), "Population" (integer or null), "Coastal" (true or false).' in records
+    # Any cell may be null, whatever its column declares (from 1.0.254).
+    assert (
+        'exactly the keys "State" (string or null), "Population" (integer or null), '
+        '"Coastal" (true or false or null). A cell is null where the supplied inputs hold no value for it.'
+    ) in records
     shape = json.loads(records.partition("Shape: ")[2])
     assert list(shape) == ["rows"] and list(shape["rows"][0]) == ["State", "Population", "Coastal"]
     assert composition._output_shape({"name": "summary", "kind": "markdown-v1"}) == (
