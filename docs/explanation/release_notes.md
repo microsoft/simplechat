@@ -13,6 +13,40 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Chat, search, generated files, workflows and the Control Center behave as before. The import layering guard's allow-list goes from 112 to 98 links.
     *   (Ref: `route_backend_chats.py`, `functions_tabular_sk_analysis.py`, `functions_chat_web_search.py`, `functions_chat_stream_registry.py`, `import_layers.json`, `test_route_layering.py`, `IMPORT_LAYERING_ROUTES_FIX.md`)
 
+### **(v1.0.254)**
+
+#### Bug Fixes
+
+*   **A Cell With No Value Stays Empty Instead of Being Filled With Zero**
+    *   An answer step that wrote a table could not leave a cell empty in a column its plan declared as always filled. With no figure for one shelter, it wrote 0 in two columns, and the exported CSV showed 0 beds where the number was unknown.
+    *   Any cell of a table an answer step writes may now be empty, and the file leaves it blank. The plan's declaration is an expectation the server reports on: the step is told once which of those columns have empty cells, the reply's "Record notes" say how many rows have a value, and a later plan is given the same counts.
+    *   (Ref: `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `functions_orchestration_services.py`, `RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md`)
+
+*   **A Register Written From Other Tables Says So**
+    *   A step that read ten tables could declare that its register's rows came from none of them, and then nothing checked how many rows it wrote. The planner is now told once which tables such a step reads. It can name the ones the rows come from, so they are counted, or keep its plan.
+    *   A register can now name up to 32 inputs its rows come from, instead of 8. A later plan is told which tables a register's step read and how many items they held.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `functions_orchestration_services.py`, `RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md`)
+
+### **(v1.0.253)**
+
+#### Bug Fixes
+
+*   **The Planner Sees What Earlier Searches of a Turn Found Before It Searches Again**
+    *   When an answer says that something was not found, the planner decides whether another search could find it. It was shown a short summary of the missing items and nothing about the searches already made for them in the same turn, so it could choose one more search several times while most of the missing items were in files that had already been read in full.
+    *   The planner is now given every statement of what was not found, the inputs that show it, how each input was read (whole, partial, or the excerpts a search returned), and each earlier round: what it searched, how many sources were new, and whether the gap closed.
+    *   The planner still decides. The round limit and the rule that another round needs new sources have not changed.
+    *   (Ref: `functions_gap_loop.py`, `functions_claim_check.py`, `functions_orchestration_plan_successor.py`, `RUN25_GAP_ROUND_FACTS_FIX.md`)
+
+### **(v1.0.252)**
+
+#### Bug Fixes
+
+*   **Planner Golden Tests No Longer Fail When a Source Line Moves**
+    *   The saved fixture for chat orchestration with workflow hand-off unavailable held line numbers of four application modules. Adding a line above a function failed four test cases, although the planner did the same thing.
+    *   The fixture now holds the file and function where a refusal was raised, without the line. Every other difference still fails the comparison. Telemetry still logs the line number.
+    *   A new test reads every JSON fixture and names any that pins a line of an application source file.
+    *   (Ref: `functions_appinsights.py`, `test_support/golden_records.py`, `test_golden_fixtures_hold_no_source_line.py`, `test_orchestration_workflow_handoff_off_golden.py`, `GOLDEN_SOURCE_LINE_NUMBERS_FIX.md`)
+
 ### **(v1.0.250)**
 
 #### Bug Fixes

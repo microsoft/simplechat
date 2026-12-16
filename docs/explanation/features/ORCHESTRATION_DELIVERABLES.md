@@ -221,7 +221,13 @@ everything you asked to receive."
   notes** line after the delivery notes, such as `"register" has 2 rows. Its plan declares one
   row for each of the 3 items of "states".` A csv or xlsx file of every row of one table, in
   columns that table holds, renders that table rather than a copy of it. See
-  [RUN24_RECORDS_ENUMERATION_FIX.md](../fixes/RUN24_RECORDS_ENUMERATION_FIX.md).
+  [RUN24_RECORDS_ENUMERATION_FIX.md](../fixes/RUN24_RECORDS_ENUMERATION_FIX.md). From
+  **1.0.254** any cell of such records may be empty, whatever the plan declares: `nullable:
+  false` says the plan expects a value in every row, and the server counts instead of refusing.
+  A column with empty cells goes back to the step once, and what stands gets a **Record notes**
+  line, such as `"planning_records": 3 of 4 rows have a value in "gross_beds".` The planner is
+  told once when a step that reads records declares its rows `authored`. See
+  [RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md](../fixes/RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md).
 - **Charts and diagrams.** Since **0.261.293**, `visual_delivery` checks each explicit,
   planned chart and diagram meant for the answer. One the answer doesn't show gets a
   delivery note: "The chart could not be created from the retrieved data.", "The answer did
