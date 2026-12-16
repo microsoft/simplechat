@@ -612,8 +612,11 @@ limits:
   for all of them in one form before the step runs. Nothing is made if they choose **Continue
   without** or don't answer within 24 hours, or if the plan runs in a workflow, where there is nobody
   to ask. With manual delivery the item waits for approval on its card. With automatic or delayed
-  delivery, only an address from the request or the form is used, and the form says that submitting
-  it lets the item go out without a card. There is no setting to turn on.
+  delivery, only an address the user wrote is used: in the request, an earlier message, an answer, the
+  plan editor, or a workflow task's saved instructions. Anyone else the plan would copy or invite is
+  left out, and the reply says so. The form says that submitting it lets the item go out without a
+  card. Dates, times and the choice to invite a group's members are not checked this way, so use
+  manual delivery where the user should see them first. There is no setting to turn on.
 - **In a shared conversation, asking is consent.** Since **0.261.270**, a step in a shared
   conversation reads for that conversation's participants. The user's own request counts
   as consent to share what the step reads with them, so no source-sharing approval waits.

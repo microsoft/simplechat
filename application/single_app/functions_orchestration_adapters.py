@@ -77,7 +77,7 @@ from functions_orchestration_invocation_capture import (
 )
 from functions_orchestration_operations import IntegrationInputError, integration_inputs
 from functions_orchestration_person_fields import (
-    PersonFieldGate, asked_points, gate_items, not_made_text, prepared_content, step_functions,
+    PersonFieldGate, asked_points, gate_items, left_out_texts, not_made_text, prepared_content, step_functions,
 )
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, digest as validate_result_digest,
@@ -2654,6 +2654,12 @@ def _not_made_notes(gate, named_inputs):
     )]
 
 
+def _left_out_notes(step, gate):
+    """Who the step's emails and invites went without, for the step that answers."""
+    lines = left_out_texts(step, gate.not_made())
+    return ['Recorded by the server: ' + ' '.join(lines) + ' Do not say that they received it.'] if lines else []
+
+
 def _not_made_result(step, context, gate, named_inputs):
     """The finished result of a step that had nothing to make: no model ran and nothing was called."""
     notes = _not_made_notes(gate, named_inputs)
@@ -2881,6 +2887,7 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
             f'Action "{display_name}" findings:\n{result["findings"]}',
             *_action_call_notes(display_name, observation), *_m365_sources_notes(citations),
             *(_not_made_notes(person_gate, named_inputs) if person_gate is not None else ()),
+            *(_left_out_notes(step, person_gate) if person_gate is not None else ()),
         ],
         citations=citations,
         artifacts=result['artifacts'],

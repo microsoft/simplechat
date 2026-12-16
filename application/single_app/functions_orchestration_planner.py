@@ -59,7 +59,8 @@ from functions_orchestration_acts_on import (
 )
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_person_fields import (
-    PERSON_FIELD_INSTRUCTIONS, PERSON_FIELD_RULES, PERSON_FIELDS_VERSION_KEY, clarification_values, settle_person_fields,
+    PERSON_FIELD_INSTRUCTIONS, PERSON_FIELD_RULES, PERSON_FIELDS_VERSION_KEY, RULE_NOT_WRITTEN, PersonWords,
+    answer_texts, clarification_values, person_field_findings, settle_person_fields,
 )
 from functions_orchestration_context import (
     conversation_reference_messages, referenced_source_scopes, resolve_elicitation_candidates,
@@ -2402,6 +2403,21 @@ def plan_request(
         'asked': [*(given.get('answers') or ()), *(given.get('not_given') or ())],
         'actions': context.get('actions') or (), 'kept': frozenset(getattr(successor, 'kept', None) or ()),
     }
+    # The person's own words, which an address in an item nobody sees first is compared with. Never
+    # the resolver's rewriting: a caller that gives no unrewritten message gives none. Server-side only.
+    written = context.pop('person_words', None) or {}
+    read_messages = written.get('read_messages')
+    earlier_ids = [
+        turn['id'] for turn in (context.get('conversation') or {}).get('recent_turns') or ()
+        if isinstance(turn, dict) and turn.get('role') == 'user' and turn.get('id')
+    ]
+    person_fields['words'] = PersonWords(
+        [written.get('request', context.get('original_message')), *(written.get('texts') or ()),
+         *answer_texts(person_fields['answers'])],
+        addresses=written.get('addresses') or (),
+        read_earlier=(lambda: read_messages(earlier_ids)) if callable(read_messages) and earlier_ids else None,
+    )
+    people_told = list(written.get('left_out') or ())
     context['composition_profiles'] = composition_profiles or {}
     # What this caller's plan can deliver, from the same resolution the planner is shown.
     deliverable_truth = build_deliverable_availability(
@@ -3583,6 +3599,12 @@ def plan_request(
                         break
                     # No call is left to ask with: the plan stands, and is checked as one that does.
                     continue
+                if exc.rule in PERSON_FIELD_RULES:
+                    # Whoever this plan named and nobody gave is in the reply's note even when the
+                    # next plan no longer names them.
+                    people_told.extend(person_field_findings(
+                        plan, person_fields['actions'], person_fields['answers'], words=person_fields['words'],
+                    ).get(RULE_NOT_WRITTEN) or ())
                 if exc.rule in STANDING_RULES | PERSON_FIELD_RULES:
                     # Never what ends a turn (from 1.0.262). An output no step reads is asked about
                     # once. A change no step makes, and a chart without its records, are refused
@@ -3697,7 +3719,10 @@ def plan_request(
         return _failure('invalid_plan_work')
 
     plan['revision'] = revision
-    settle_person_fields(plan, person_fields['actions'], person_fields['answers'], kept=person_fields['kept'])
+    settle_person_fields(
+        plan, person_fields['actions'], person_fields['answers'], kept=person_fields['kept'],
+        words=person_fields['words'], told=people_told,
+    )
     unchanged = earlier_output_notes(acts_on, maker_is_available, not_remade) if edit_context is None else []
     if unchanged:
         plan['earlier_output_notes'] = unchanged

@@ -115,8 +115,8 @@ from functions_orchestration_acts_on import (
     RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, RULE_CHART_VALUES_NOT_BOUND, acts_on_findings,
 )
 from functions_orchestration_person_fields import (
-    RULE_ALREADY_ASKED, RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_SOURCE_NOT_ALLOWED, normalize_person_fields,
-    person_field_findings,
+    RULE_ALREADY_ASKED, RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_NOT_WRITTEN, RULE_SOURCE_NOT_ALLOWED,
+    normalize_person_fields, person_field_findings,
 )
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
@@ -5274,6 +5274,11 @@ _PERSON_FIELD_CORRECTIONS = {
         'This field cannot be taken from that source here. "found" needs delivery_mode draft_manual, and '
         'the directory or a named input this step reads. State "request" if the message gives the value, or "ask".'
     ),
+    RULE_NOT_WRITTEN: (
+        'The addresses in people are not in anything the user wrote, and this item goes out without the '
+        'user seeing it. State "ask" for a needed field, and leave the others out. The reply tells the user '
+        'who was left out.'
+    ),
     RULE_ALREADY_ASKED: (
         'The person was already asked in this turn and is not asked again. Use a value in '
         'person_field_answers as "answer", or prepare the content without sending or creating it.'
@@ -5281,7 +5286,9 @@ _PERSON_FIELD_CORRECTIONS = {
 }
 
 
-def validate_person_fields(plan, *, actions, answers=(), asked=(), kept=frozenset(), standing_rules=frozenset()):
+def validate_person_fields(
+    plan, *, actions, answers=(), asked=(), words=None, kept=frozenset(), standing_rules=frozenset(),
+):
     """Return a plan that does not say where its person fields come from to its planner.
 
     Every finding of the plan goes back at once, under the first rule it does not meet. ``kept``
@@ -5289,7 +5296,7 @@ def validate_person_fields(plan, *, actions, answers=(), asked=(), kept=frozense
     these rules is a standing rule: it is never what ends a turn.
     """
     findings = person_field_findings(
-        {'steps': [step for step in plan['steps'] if step['step_id'] not in kept]}, actions, answers, asked,
+        {'steps': [step for step in plan['steps'] if step['step_id'] not in kept]}, actions, answers, asked, words,
     )
     unmet = [rule for rule in _PERSON_FIELD_CORRECTIONS if findings.get(rule) and rule not in standing_rules]
     if unmet:

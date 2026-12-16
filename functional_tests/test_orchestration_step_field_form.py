@@ -10,7 +10,8 @@ continuation claims, that one form asks for everything the plan states as missin
 email or invite step runs; that the answer reaches the write gate; that going on without
 answering, letting the form expire and having nobody to ask each complete the run with the
 prepared content in the reply and the reason stated; that nothing is made in those cases; that
-only one caller completes an expired form; and that a plan saved before 1.0.268 runs as it did.
+only one caller completes an expired form; that a plan saved before 1.0.268 runs as it did; and that
+the reply names whoever an email went without, because the person never wrote their address.
 
 Only the model, the action's own call and storage I/O are doubled.
 """
@@ -133,7 +134,9 @@ class World:
         })], "final_response": input_binding("answer")}
         plan = _normalize(self.harness, raw)
         if stated:
-            self.person_fields.settle_person_fields(plan, self.catalog)
+            self.person_fields.settle_person_fields(
+                plan, self.catalog, words=self.person_fields.PersonWords([f"Email it to {PERSON}."]),
+            )
         _store(self.harness, plan, replies=replies)
 
     def identity(self, supports=True):
@@ -272,6 +275,36 @@ def test_continuing_without_answering_completes_the_run_with_the_content_and_the
     assert "The email was not made: you chose to continue without giving the recipient." in world.reply()
     # The step that writes the reply is given the prepared content the email was to carry.
     assert "The prepared update." in json.dumps(world.harness.model_calls[-1]["messages"])
+
+
+def given(field, *addresses):
+    return {"function": "send_mail", "field": field, "origin": "request", "item": 1, "value": list(addresses)}
+
+
+@pytest.mark.parametrize("mode", ["auto_send", "draft_delayed"])
+def test_the_reply_names_whoever_an_email_went_without(harness, monkeypatch, mode):  # noqa: F811
+    """The email goes out to the person the request gave, and never to the one it did not."""
+    world = World(harness, monkeypatch, mode=mode)
+    world.save(
+        [operate("mail", [given("to_recipients", PERSON), given("cc_recipients", "bob@example.test")])],
+        replies=["The prepared update.", "The reply."],
+    )
+    world.start()
+    assert world.harness.read()["status"] == "completed"
+    assert [(name, values) for name, values in world.made] == [("send_mail", {"to_recipients": [PERSON]})]
+    assert world.reply().count("bob@example.test is not copied on the email") == 1
+    # The step that writes the reply is told too, so it does not say the person received it.
+    assert "bob@example.test is not copied" in json.dumps(world.harness.model_calls[-1]["messages"])
+
+
+def test_an_email_planned_for_a_card_is_not_sent_once_the_action_shows_none(world):
+    """The address was never compared with the person's words, because they were to see it."""
+    world.save([operate("mail", [given("to_recipients", "bob@example.test")])], replies=["The update.", "The reply."])
+    for entry in world.catalog[0]["operation_capabilities"]:
+        entry["delivery_mode"] = "auto_send"
+    world.start()
+    assert world.harness.read()["status"] == "completed" and world.made == []
+    assert "The email was not made: it would go out without your review" in world.reply()
 
 
 def test_a_value_the_field_cannot_hold_is_refused_and_the_form_stays_open(world):

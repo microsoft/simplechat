@@ -58,10 +58,12 @@ flowchart TD
    | `answer` | An earlier answer in this turn gives it. |
    | `found` | This step takes it from the directory, or from the records of an input it names. |
    | `ask` | Nobody has given it. |
+   | `left_out` | Written by the server: a person the plan named whose address nobody gave. |
 
    `found` is accepted only when the action holds the item on an approval card (`draft_manual`),
    because only there does the person see the address before anything goes out. With `auto_send` or
-   `draft_delayed`, the address must come from the request or from a form.
+   `draft_delayed`, the address must come from the request or from a form, and the server checks
+   that it does (see [Items nobody reviews](#items-nobody-reviews)).
 
 3. **A plan that leaves a field out is told once.** The planner gets every missing field in one
    finding. If its next plan still leaves one out, the plan stands, and the field is asked for.
@@ -76,8 +78,50 @@ flowchart TD
 5. **The write is held to what was stated.** Before each call that sends or creates, the typed
    arguments are compared with the stated values. An address from the directory or a named input is
    accepted only if that source returned it in this run as a typed value. No text is searched for
-   something that looks like an address. A refused call is returned to the step's model with the
+   something that may be an address. A refused call is returned to the step's model with the
    field and the reason.
+
+## Items nobody reviews
+
+With `auto_send` and `draft_delayed` the item goes out without a card, so nobody sees a wrong
+address in time. There, an address the plan states as `request` stands only if it appears in
+something the person wrote:
+
+| Counts as the person's words | Does not count |
+| --- | --- |
+| This turn's message, as it was typed | The request as the resolver rewrote it |
+| Their earlier messages that the planner was given | An assistant's reply, or a message a workflow, an action or a conversation handoff saved |
+| Their answers in this turn | Documents, memory, web pages and tool results |
+| What they typed in the plan editor | The planner's replies there |
+| For a workflow's run, the task's saved instructions | An earlier task's output, or any line the server added |
+
+```mermaid
+flowchart TD
+    A[The plan states an address as given by the request] --> B{Does the action show a card?}
+    B -- "Yes, draft_manual" --> C[It stands. The person sees it on the card]
+    B -- "No, auto_send or draft_delayed" --> D{Did the person write that address?}
+    D -- Yes --> E[It stands]
+    D -- No --> F[The planner is told once]
+    F --> G{Which field?}
+    G -- The recipient --> H[It is asked for in the form]
+    G -- "Copied, blind-copied or invited" --> I[That person is left out, and the reply says so]
+```
+
+The whole address is compared, without regard to case. `ann@x.com` is not found in `joann@x.com` or
+in `ann@x.com.au`. Where it cannot be told, the address does not stand. `self`, the signed-in
+person, always stands.
+
+The note about a person who was left out is written by the server from the plan that ran. It is in
+the reply whether the planner kept naming the person or dropped them after it was told, and also
+when the step failed after its call. A changed plan keeps the note of the plan it was made from.
+
+**Changing a plan.** What the person types in the editor is their own text and counts. The planner's
+changes are held to the same rule. Turning a step on or off cannot add an address. An address the
+plan being changed already held as given was compared when that plan was made.
+
+**A changed delivery setting.** An address that was accepted only because a card would show it is
+marked. If the action no longer shows a card when the plan runs, the item is not made, and the reply
+says why.
 
 ## Outcomes
 
@@ -132,8 +176,16 @@ question has none of them and behaves as before. The routes are the existing one
 
 ## What it does not cover
 
-- **A value the plan says the request gave is not checked against the message.** The plan shows
-  it, and an approval card shows it again.
+- **With an approval card, an address the plan says the request gave is not checked against the
+  person's words.** The card shows it before anything is sent.
+- **Without a card, only addresses are checked.** Dates, times, the time zone, the choice to invite
+  a group's members and the group itself are used as the plan states them, because a person rarely
+  writes them in the form they are sent in. **Inviting a group's members matters most: one setting
+  can reach many people**, and nobody sees the list first. An invite's group is the one the plan
+  states, else the action's own, the workflow's or the active group. The person must be a member of it.
+- **Pasted text counts as written.** An address inside an email or a page the person pasted into
+  their message is in their message. So is one in a workflow's saved instructions, whoever wrote them.
+- **A saved prompt does not count**, unless its text is in the message. Its addresses are asked for.
 - **Only the two functions above.** Another action's made-up value cannot be told from one it worked
   out, so general actions are not held.
 - **An agent that works as a step and writes its own email or invite is not held.**
@@ -152,6 +204,7 @@ question has none of them and behaves as before. The routes are the existing one
 | Test | What it covers |
 | --- | --- |
 | `functional_tests/test_orchestration_person_fields.py` | The plan rules through the production planning loop, on the shape of two saved turns |
+| `functional_tests/test_orchestration_person_words.py` | Addresses in items nobody reviews: each source that counts or does not, whole addresses, people left out, the same cases with a card |
 | `functional_tests/test_orchestration_step_field_form.py` | Raising, answering, continuing without, expiry, the claim race, Stop, a new message, a workflow's run, plans saved earlier, a retry |
 | `functional_tests/test_orchestration_operation_runtime.py` | The check before a write in the three delivery modes |
 | `functional_tests/test_guided_user_input_routes.py` | A refused value explained in the server's words |

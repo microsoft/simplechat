@@ -18,12 +18,15 @@ application, so the action catalog, the plan rules, the form and the write gate 
   still does not hold into ``ask``, so a plan always runs. None of it ever ends a turn.
 - ``PersonFieldGate`` holds each call to what was stated, before anything is sent.
 
-Values are compared as typed values: a set of addresses, an exact time. Nothing here reads the
-request or looks for a value inside text.
+Values are compared as typed values: a set of addresses, an exact time. Nothing here looks for
+something that may be a value. One stated value is compared with text: where an item goes out
+without the person seeing it, an address stated as given by the request must stand, whole, in
+something the person wrote (``PersonWords``).
 """
 
 import hashlib
 import json
+import unicodedata
 from copy import deepcopy
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -71,7 +74,13 @@ ORIGIN_REQUEST = 'request'
 ORIGIN_ANSWER = 'answer'
 ORIGIN_FOUND = 'found'
 ORIGIN_ASK = 'ask'
-ORIGINS = (ORIGIN_REQUEST, ORIGIN_ANSWER, ORIGIN_FOUND, ORIGIN_ASK)
+# Written by the server: people a plan named, whom nobody gave, in an item nobody sees first.
+ORIGIN_LEFT_OUT = 'left_out'
+ORIGINS = (ORIGIN_REQUEST, ORIGIN_ANSWER, ORIGIN_FOUND, ORIGIN_ASK, ORIGIN_LEFT_OUT)
+
+# On an entry whose addresses are not in the person's words. The person sees them on the card, so
+# the entry stands only while its action shows one.
+REVIEWED_ONLY = 'reviewed_only'
 
 # The delivery mode in which the person sees the item on a card before it goes out.
 REVIEWED_MODE = 'draft_manual'
@@ -80,8 +89,9 @@ RULE_NOT_ACCOUNTED = 'needed_field_not_accounted'
 RULE_NOT_ANSWERED = 'person_field_not_answered'
 RULE_ALREADY_ASKED = 'person_field_already_asked'
 RULE_SOURCE_NOT_ALLOWED = 'person_field_source_not_allowed'
+RULE_NOT_WRITTEN = 'person_field_not_in_request'
 PERSON_FIELD_RULES = frozenset({
-    RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_ALREADY_ASKED, RULE_SOURCE_NOT_ALLOWED,
+    RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_ALREADY_ASKED, RULE_SOURCE_NOT_ALLOWED, RULE_NOT_WRITTEN,
 })
 
 # Why an item was not made. Closed, and each is said to the person in these words.
@@ -93,6 +103,7 @@ NOT_STATED = 'needed_fields_not_stated'
 NOT_FOUND = 'needed_fields_not_found'
 VALUES_NOT_USED = 'stated_values_not_used'
 FORM_UNAVAILABLE = 'field_request_unavailable'
+NOT_WRITTEN = 'address_not_given_by_person'
 NOT_MADE_REASONS = {
     NOT_GIVEN: 'you chose to continue without giving {fields}',
     NO_ONE_TO_ASK: 'it needs {fields}, and there was nobody to ask in this run',
@@ -102,6 +113,16 @@ NOT_MADE_REASONS = {
     NOT_FOUND: 'no address was found for {fields}',
     VALUES_NOT_USED: 'it was not prepared with the values given for {fields}',
     FORM_UNAVAILABLE: 'it needs {fields}, and the form asking for them could not be shown',
+    NOT_WRITTEN: (
+        'it would go out without your review, and an address for {fields} was not found in what you wrote '
+        'for this request'
+    ),
+}
+# What an item is without a person who was left out of it, in the server's own words.
+_LEFT_OUT_WORDS = {
+    'to_recipients': 'is not a recipient of the email', 'cc_recipients': 'is not copied on the email',
+    'bcc_recipients': 'is not blind-copied on the email',
+    'attendee_emails': 'is not invited by the calendar invite',
 }
 _FIELD_WORDS = {
     'to_recipients': 'the recipient', 'cc_recipients': 'the copied people',
@@ -121,7 +142,9 @@ A step that uses that action with execution_intent operate states person_fields,
 arguments: a list of objects, or [] when the step calls none of those functions. Each object is
 {"function", "field", "origin"} with what the origin needs, and covers every field in needed for
 each function the step calls:
-- "request" with "value": the user's message gives it.
+- "request" with "value": the user's message gives it. Where delivery_mode is not draft_manual the
+  item goes out without the user seeing it, so each address must stand in something the user wrote.
+  An address from a document, a result or an earlier answer of yours does not.
 - "answer" with "value": an answer in clarifications or person_field_answers gives it.
 - "found" with "source": "directory" when this step looks the person up, with the name in "value",
   or the name of one of this step's inputs whose records hold it. Only where delivery_mode is
@@ -254,6 +277,116 @@ def typed_value(definition, value):
 
 
 # ----------------------------------------------------------------------------------------------
+# What the person wrote
+# ----------------------------------------------------------------------------------------------
+
+# Characters an address may hold beside letters and digits. Next to one, an address is part of a
+# longer one. A backslash and an ellipsis mark text that is escaped or cut there.
+_BEFORE_ADDRESS = frozenset('.!#$%&+-/=?^_{|}~@\\\u2026')
+_AFTER_ADDRESS = frozenset('-_%@\\\u2026')
+# These may also stand around an address, as quotes or emphasis do.
+_AROUND_ADDRESS = frozenset("'`*")
+
+
+def _joins(character):
+    """Whether a character continues a word: a letter, a digit, a mark, or one that is not shown."""
+    return unicodedata.category(character)[0] in 'LNM' or unicodedata.category(character) == 'Cf'
+
+
+def _starts_there(text, start):
+    position = start - 1
+    while position >= 0 and text[position] in _AROUND_ADDRESS:
+        position -= 1
+    return position < 0 or not (_joins(text[position]) or text[position] in _BEFORE_ADDRESS)
+
+
+def _ends_there(text, end):
+    if end >= len(text):
+        return True
+    if text[end] == '.':
+        # The end of a sentence, unless the domain goes on after it.
+        return end + 1 >= len(text) or not (_joins(text[end + 1]) or text[end + 1] in _AFTER_ADDRESS)
+    return not (_joins(text[end]) or text[end] in _AFTER_ADDRESS)
+
+
+def stands_in(address, text):
+    """Whether one known address stands in ``text`` as a whole address, whatever its case.
+
+    ``ann@x.com`` does not stand in ``joann@x.com`` or in ``ann@x.com.au``. Where it cannot be told,
+    the answer is no, and the person is asked.
+    """
+    if not is_address(address) or not isinstance(text, str):
+        return False
+    wanted, text = address.lower(), text.lower()
+    start = text.find(wanted)
+    while start >= 0:
+        if _starts_there(text, start) and _ends_there(text, start + len(wanted)):
+            return True
+        start = text.find(wanted, start + 1)
+    return False
+
+
+class PersonWords:
+    """What the person wrote that a plan was made from: the only text an address is compared with.
+
+    ``texts`` are this turn's message, answers and changes to the plan, as they were typed.
+    ``addresses`` are those an earlier plan of the turn was already held to. ``read_earlier`` returns
+    the person's earlier messages. It is called once, and only for an address nothing else gives.
+    Never an assistant's text, a document, a memory, a tool's result or a rewritten request.
+    """
+
+    def __init__(self, texts=(), *, addresses=(), read_earlier=None):
+        self.texts = [text for text in texts if isinstance(text, str) and text]
+        self.addresses = set(people(list(addresses)))
+        self.read_earlier = read_earlier
+
+    def give(self, address):
+        if address in self.addresses or any(stands_in(address, text) for text in self.texts):
+            return True
+        if self.read_earlier is None:
+            return False
+        read, self.read_earlier = self.read_earlier, None
+        earlier = [text for text in read() or () if isinstance(text, str) and text]
+        self.texts.extend(earlier)
+        return any(stands_in(address, text) for text in earlier)
+
+
+def answer_texts(answers):
+    """Each text the person gave as an answer, whole, for ``PersonWords``."""
+    texts = []
+    for answer in answers or ():
+        value = answer.get('value') if isinstance(answer, dict) else None
+        texts.extend(
+            item for item in (value if isinstance(value, (list, tuple)) else [value]) if isinstance(item, str)
+        )
+    return texts
+
+
+def given_addresses(plan):
+    """The addresses a settled plan holds as given by the person, for a plan made from it."""
+    if not states_person_fields(plan):
+        return []
+    return [
+        person for step in plan.get('steps') or () for entry in step.get('person_fields') or ()
+        if entry.get('origin') == ORIGIN_REQUEST and entry.get(REVIEWED_ONLY) is not True
+        and field_definition(entry['function'], entry['field'])['type'] == FIELD_PEOPLE
+        for person in people(entry.get('value')) if person != SELF
+    ]
+
+
+def left_out_findings(plan):
+    """Who a settled plan left out, as the findings a plan made from it is settled with."""
+    return [
+        {
+            'step': step['step_id'], 'function': entry['function'], 'item': entry.get('item', 1),
+            'field': entry['field'], 'people': people(entry.get('value')),
+        }
+        for step in (plan or {}).get('steps') or () for entry in step.get('person_fields') or ()
+        if entry.get('origin') == ORIGIN_LEFT_OUT
+    ]
+
+
+# ----------------------------------------------------------------------------------------------
 # What a plan states
 # ----------------------------------------------------------------------------------------------
 
@@ -290,6 +423,13 @@ def normalize_person_fields(value):
             clean['value'] = stated
         if isinstance(entry.get('source'), str) and entry['source'].strip():
             clean['source'] = entry['source'].strip()[:_MAX_TEXT]
+        if entry.get(REVIEWED_ONLY) is True:
+            # Set again by every settlement, so a planner's own word for it never stands.
+            clean[REVIEWED_ONLY] = True
+        if clean['origin'] == ORIGIN_LEFT_OUT and (
+            definition['type'] != FIELD_PEOPLE or typed_value(definition, clean.get('value')) is None
+        ):
+            continue
         entries.append(clean)
     return entries
 
@@ -366,14 +506,31 @@ def clarification_values(clarifications):
     return values
 
 
-def _entry_problem(entry, step, offered, answers):
+def _unwritten(entry, words):
+    """The addresses an entry states as given by the request that the person did not write."""
+    definition = field_definition(entry['function'], entry['field'])
+    if definition['type'] != FIELD_PEOPLE:
+        return []
+    return [
+        person for person in typed_value(definition, entry.get('value')) or ()
+        if person != SELF and not (words is not None and words.give(person))
+    ]
+
+
+def _entry_problem(entry, step, offered, answers, words=None):
     """Why one entry cannot stand as it is stated: ``(rule, code)``, or None."""
     definition = field_definition(entry['function'], entry['field'])
     origin, value = entry['origin'], entry.get('value')
     if origin == ORIGIN_ASK:
         return None if definition['needed'] else (RULE_NOT_ACCOUNTED, 'field_is_never_asked')
+    if origin == ORIGIN_LEFT_OUT:
+        return None
     if origin == ORIGIN_REQUEST:
-        return None if typed_value(definition, value) is not None else (RULE_NOT_ACCOUNTED, 'value_is_not_of_its_type')
+        if typed_value(definition, value) is None:
+            return RULE_NOT_ACCOUNTED, 'value_is_not_of_its_type'
+        if offered.get(entry['function']) != REVIEWED_MODE and _unwritten(entry, words):
+            return RULE_NOT_WRITTEN, 'address_is_not_in_what_the_user_wrote'
+        return None
     if origin == ORIGIN_ANSWER:
         return None if recorded_answer(answers, entry, value) is not None else (RULE_NOT_ANSWERED, 'no_such_answer')
     source = entry.get('source')
@@ -388,10 +545,11 @@ def _entry_problem(entry, step, offered, answers):
     return RULE_SOURCE_NOT_ALLOWED, 'source_is_not_read_by_this_step'
 
 
-def person_field_findings(plan, actions, answers=(), asked=()):
+def person_field_findings(plan, actions, answers=(), asked=(), words=None):
     """What the plan does not say about its person fields, by rule: ``{rule: [finding]}``.
 
-    ``asked`` are the points a form already asked for in this turn. Every step that may send or
+    ``asked`` are the points a form already asked for in this turn. ``words`` are the person's own
+    (``PersonWords``); with none, no address is one the person wrote. Every step that may send or
     create something is held to this, and a step that says nothing is a finding, never exempt.
     """
     findings = {}
@@ -413,27 +571,32 @@ def person_field_findings(plan, actions, answers=(), asked=()):
             if function not in offered:
                 add(RULE_NOT_ACCOUNTED, **where, problem='function_not_offered')
                 continue
-            covered = {entry['field'] for entry in stated}
+            covered = {entry['field'] for entry in stated if entry['origin'] != ORIGIN_LEFT_OUT}
             missing = [
                 item['field'] for item in field_definitions(function) if item['needed'] and item['field'] not in covered
             ]
             if missing:
                 add(RULE_NOT_ACCOUNTED, **where, problem='needed_fields_missing', fields=missing)
             for entry in stated:
-                problem = _entry_problem(entry, step, offered, answers)
+                problem = _entry_problem(entry, step, offered, answers, words)
                 if problem is not None:
-                    add(problem[0], **where, field=entry['field'], problem=problem[1])
+                    add(problem[0], **where, field=entry['field'], problem=problem[1], **(
+                        {'people': _unwritten(entry, words)} if problem[0] == RULE_NOT_WRITTEN else {}
+                    ))
                 elif entry['origin'] == ORIGIN_ASK and asked:
                     add(RULE_ALREADY_ASKED, **where, field=entry['field'], problem='this_turn_already_asked')
     return findings
 
 
-def settle_person_fields(plan, actions, answers=(), *, kept=frozenset()):
+def settle_person_fields(plan, actions, answers=(), *, kept=frozenset(), words=None, told=()):
     """The person fields an accepted plan runs with, and the stamp that says it states them.
 
     What the planner was told and still did not meet becomes a typed outcome instead of ending the
     turn: a needed field nobody gave is asked for, and a field that is never asked for is left out.
-    ``kept`` are finished steps of an earlier attempt, which stay exactly as they ran.
+
+    People left out because the person did not write their address are kept as ``left_out``, and
+    the reply says so. ``told`` are the ``RULE_NOT_WRITTEN`` findings earlier plans were returned
+    with: somebody this plan no longer names was left out all the same. ``kept`` are finished steps of an earlier attempt, which stay exactly as they ran.
     """
     plan[PERSON_FIELDS_VERSION_KEY] = PERSON_FIELDS_VERSION
     for step in plan.get('steps') or ():
@@ -448,14 +611,30 @@ def settle_person_fields(plan, actions, answers=(), *, kept=frozenset()):
             if function not in offered:
                 continue
             for definition in field_definitions(function):
-                given, ask = [], False
+                given, ask, left_out = [], False, []
                 for entry in (item for item in stated if item['field'] == definition['field']):
-                    if entry['origin'] == ORIGIN_ASK or _entry_problem(entry, step, offered, answers):
+                    entry = dict(entry)
+                    entry.pop(REVIEWED_ONLY, None)
+                    was_left_out = entry['origin'] == ORIGIN_LEFT_OUT
+                    if was_left_out:
+                        # Looked at again: the person may have given the address since.
+                        entry['origin'] = ORIGIN_REQUEST
+                    problem = _entry_problem(entry, step, offered, answers, words)
+                    if problem and problem[0] == RULE_NOT_WRITTEN and (was_left_out or not definition['needed']):
+                        unwritten = _unwritten(entry, words)
+                        left_out.extend(unwritten)
+                        entry['value'] = [
+                            person for person in typed_value(definition, entry['value']) if person not in unwritten
+                        ]
+                        if not entry['value']:
+                            continue
+                    elif entry['origin'] == ORIGIN_ASK or problem:
                         ask = True
                         continue
-                    entry = dict(entry)
                     if entry['origin'] == ORIGIN_REQUEST:
                         entry['value'] = typed_value(definition, entry['value'])
+                        if _unwritten(entry, words):
+                            entry[REVIEWED_ONLY] = True
                     elif entry['origin'] == ORIGIN_ANSWER:
                         entry['value'] = recorded_answer(answers, entry, entry.get('value'))
                     if definition['type'] != FIELD_PEOPLE and given:
@@ -466,8 +645,59 @@ def settle_person_fields(plan, actions, answers=(), *, kept=frozenset()):
                     settled.append({
                         'function': function, 'field': definition['field'], 'origin': ORIGIN_ASK, 'item': number,
                     })
+                if left_out:
+                    settled.append({
+                        'function': function, 'field': definition['field'], 'origin': ORIGIN_LEFT_OUT,
+                        'item': number, 'value': list(dict.fromkeys(left_out)),
+                    })
         step['person_fields'] = settled
+    _keep_told_left_out(plan, kept, told)
     return plan
+
+
+def _keep_told_left_out(plan, kept, told):
+    """Record the people a plan stopped naming once its planner was told nobody gave them."""
+    places = [
+        (step, function, number) for step in plan.get('steps') or () if step['step_id'] not in kept
+        for function, number in stated_items(step.get('person_fields'))
+    ]
+    for finding in told or ():
+        items = [place for place in places if place[1] == finding['function']]
+        place = next(
+            (item for item in items if (item[0]['step_id'], item[2]) == (finding['step'], finding['item'])),
+            items[0] if items else None,
+        )
+        if place is None:
+            continue
+        stated = [
+            entry for step, function, number in items
+            for entry in stated_items(step['person_fields'])[(function, number)] if entry['field'] == finding['field']
+        ]
+        if any(entry['origin'] == ORIGIN_ASK for entry in stated):
+            # The form asks for this field, so whoever the person names there is complete.
+            continue
+        named = {person for entry in stated for person in people(entry.get('value'))}
+        missing = [person for person in finding['people'] if person not in named]
+        if missing:
+            place[0]['person_fields'].append({
+                'function': finding['function'], 'field': finding['field'], 'origin': ORIGIN_LEFT_OUT,
+                'item': place[2], 'value': missing,
+            })
+
+
+def left_out_texts(step, not_made=()):
+    """Who a step's emails and invites went without, and why, one sentence for each person.
+
+    An item in ``not_made`` was not made at all, which is said instead.
+    """
+    missing = {(entry.get('function'), entry.get('item', 1)) for entry in not_made or ()}
+    return list(dict.fromkeys(
+        f"{person} {_LEFT_OUT_WORDS[entry['field']]}: the address was not found in what you wrote for "
+        f"this request, and this {ITEM_NAMES[entry['function']]} is not shown to you before it goes out."
+        for entry in (step or {}).get('person_fields') or () if entry.get('origin') == ORIGIN_LEFT_OUT
+        and (entry['function'], entry.get('item', 1)) not in missing
+        for person in people(entry.get('value'))
+    ))
 
 
 def states_person_fields(plan):
@@ -618,6 +848,10 @@ def gate_items(step, resolved):
         item = {'function': function, 'item': number, 'fields': {}, 'found': [], 'reason': None, 'missing': []}
         for entry in entries:
             field = entry['field']
+            if entry['origin'] == ORIGIN_LEFT_OUT:
+                continue
+            if entry.get(REVIEWED_ONLY) is True:
+                item.setdefault(REVIEWED_ONLY, []).append(field)
             if entry['origin'] == ORIGIN_FOUND:
                 item['found'].append({
                     'field': field, 'source': entry['source'],
@@ -646,6 +880,23 @@ def not_made_note(execution_steps):
         for entry in step.get('person_fields_not_made') or ()
     ]
     return 'Not sent or created:\n' + '\n'.join(dict.fromkeys(lines)) if lines else ''
+
+
+def left_out_note(plan, execution_steps):
+    """The reply's note of everyone an email or invite went without, from the plan that ran.
+
+    Read from the plan, not from what a step returned, so it is said for a step that failed after
+    its call too.
+    """
+    ran = {
+        step['step_id']: step.get('person_fields_not_made') for step in execution_steps or ()
+        if isinstance(step, dict) and step.get('status') not in (None, 'pending', 'skipped')
+    }
+    lines = [
+        f'- {text}' for step in (plan or {}).get('steps') or () if step.get('step_id') in ran
+        for text in left_out_texts(step, ran[step['step_id']])
+    ]
+    return 'Left out of an email or invite:\n' + '\n'.join(dict.fromkeys(lines)) if lines else ''
 
 
 # ----------------------------------------------------------------------------------------------
@@ -701,6 +952,11 @@ class PersonFieldGate:
         # Gives a Microsoft (Windows) zone name's IANA name; supplied by its owner.
         self.zone_name = zone_name or (lambda name: name)
         self.modes = modes or {}
+        for item in self.items:
+            unseen = item.get(REVIEWED_ONLY)
+            if unseen and not item['reason'] and self.modes.get(item['function']) != REVIEWED_MODE:
+                # Planned for a card, and the action no longer shows one: nobody would see the address.
+                item.update(reason=NOT_WRITTEN, missing=list(dict.fromkeys(unseen)))
         self.directory = set()
         self.unstated = {}
 

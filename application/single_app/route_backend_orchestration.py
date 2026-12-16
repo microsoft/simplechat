@@ -132,6 +132,7 @@ from functions_orchestration_context import (
     conversation_user_urls,
     history_message_limit,
     normalize_history_message,
+    typed_by_person,
     resolve_conversation_source_messages,
     resolve_action_catalog,
     resolve_agent_catalog,
@@ -1933,8 +1934,21 @@ def _validate_saved_conversation_context(snapshot, conversation_id, user_id, *, 
     return validated
 
 
-def _answers_as_they_stand(message_ids, conversation_id, user_id):
+def _messages_the_person_typed(conversation_id, user_id):
+    """The reader the planner's rule on addresses uses for the person's earlier messages (1.0.268)."""
+    def read(message_ids):
+        return [
+            message['content']
+            for message in _answers_as_they_stand(message_ids, conversation_id, user_id, typed_only=True)
+        ]
+
+    return read
+
+
+def _answers_as_they_stand(message_ids, conversation_id, user_id, *, typed_only=False):
     """These answers with their current text, wherever each is in the conversation (from 1.0.262).
+
+    With ``typed_only`` they are user messages instead, and only those this person typed (1.0.268).
 
     The checks are the history's own: a message that is masked, removed, blocked, replaced or
     that cannot be read is not returned, and masked parts are taken out of one that is. Nothing
@@ -1945,9 +1959,12 @@ def _answers_as_they_stand(message_ids, conversation_id, user_id):
 
     def unreadable(exc):
         log_event(
+            '[ORCHESTRATION] Could not check an earlier message; nothing in the plan is taken from it.'
+            if typed_only else
             '[ORCHESTRATION] Could not check an answer the request acts on; no plan is held to it.',
             level=logging.WARNING, extra={
-                **workflow_log_context(conversation_id=conversation_id), 'stage': 'acts_on_answers',
+                **workflow_log_context(conversation_id=conversation_id),
+                'stage': 'person_messages' if typed_only else 'acts_on_answers',
                 'error_type': type(exc).__name__,
             },
         )
@@ -1970,6 +1987,8 @@ def _answers_as_they_stand(message_ids, conversation_id, user_id):
         return []
     current = []
     for message in saved:
+        if typed_only and not typed_by_person(message, user_id):
+            continue
         try:
             checked = checked_history_messages([message], for_model=True)
             for item in sanitize_saved_analysis_messages(checked, user_id):
@@ -3175,6 +3194,7 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
             successor=successor, turn_ledger=turn_ledger,
             result_alias_facts=_result_alias_facts(conversation_id, user_id),
+            person_messages=_messages_the_person_typed(conversation_id, user_id),
             **_plan_result_options(record, user_id, settings),
         )
         plan = successor.check(outcome['document'])
@@ -3367,6 +3387,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                 conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
                 successor=successor, turn_ledger=turn_ledger,
                 result_alias_facts=_result_alias_facts(conversation_id, user_id),
+                person_messages=_messages_the_person_typed(conversation_id, user_id),
                 **_plan_result_options(record, user_id, settings),
             )
             if outcome.get('kind') == GAP_CANNOT_BE_FILLED:
@@ -5610,6 +5631,9 @@ def register_route_backend_orchestration(bp):
                 )
                 if answered_record:
                     context['answered_now'] = answered_record
+                context['person_words'] = {
+                    'read_messages': _messages_the_person_typed(resolved_conversation_id, user_id),
+                }
 
                 # Every plan uses the one contract; a legacy turn was refused before this point.
                 contract_version = DEPENDENCY_PLAN_CONTRACT_VERSION
@@ -5929,6 +5953,7 @@ def register_route_backend_orchestration(bp):
                         references=references,
                         conversation_references=conversation_references,
                         result_alias_facts=_result_alias_facts(conversation_id, user_id),
+                        person_messages=_messages_the_person_typed(conversation_id, user_id),
                         **result_options,
                     )
                     _conversation_context_for_run(record, user_id, settings)

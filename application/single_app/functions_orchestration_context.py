@@ -2589,6 +2589,24 @@ def normalize_history_message(message):
     return projected
 
 
+def typed_by_person(message, user_id):
+    """Whether a saved user message is this person's own text (from 1.0.268).
+
+    A workflow saves its task, an agent's action its post and a conversation handoff its instruction
+    with the role ``user``; each marks its message. So does a message another person wrote.
+    """
+    metadata = (message or {}).get('metadata') or {}
+    if (message or {}).get('role') != 'user' or not isinstance(metadata, dict):
+        return False
+    author = (metadata.get('user_info') or {}).get('user_id') if isinstance(metadata.get('user_info'), dict) else None
+    return (
+        author in (None, '', user_id) and metadata.get('source') != 'workflow'
+        and not any(metadata.get(key) for key in (
+            'workflow', 'workflow_id', 'workflow_run_id', 'conversation_handoff', 'posted_via',
+        ))
+    )
+
+
 def _history_order(message):
     timestamp = _text(message.get('timestamp'))
     try:

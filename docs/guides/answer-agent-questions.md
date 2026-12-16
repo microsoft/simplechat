@@ -111,7 +111,9 @@ agent questions only hides the interview; **Show questions** opens it again.
 Answering a question is not approval to send an email, modify a service, or run a
 proposed plan. Those actions still follow the deployment's own review and
 authorization rules. If your administrator has set an action to send without
-review, the form for an email or invite says so before you submit it.
+review, the form for an email or invite says so before you submit it. Such an
+item goes only to addresses you wrote yourself. If someone was left out because
+you didn't give their address, the reply names them.
 
 ## Return to a paused task
 

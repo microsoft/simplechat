@@ -173,7 +173,7 @@ from functions_orchestration_planning import settle_planning_attempt
 from functions_orchestration_field_requests import (
     FieldRequests, close_run_forms, scheduler_not_before, session_needed_after_forms,
 )
-from functions_orchestration_person_fields import not_made_note, states_person_fields
+from functions_orchestration_person_fields import left_out_note, not_made_note, states_person_fields
 from functions_orchestration_turn_ledger import COMPLETED_RESULTS_LISTED, ledger_scope, open_turn_ledger
 from functions_orchestration_source_names import source_coverage_note
 from functions_orchestration_model_routing import (
@@ -2157,6 +2157,10 @@ class HarnessExecution:
             not_made = not_made_note(current.get("execution_steps"))
             if not_made:
                 content.append(not_made)
+            # And each person one went without, because nobody gave the address.
+            left_out = left_out_note(self.record["plan"], current.get("execution_steps"))
+            if left_out:
+                content.append(left_out)
             # Deterministic, model-free: the selected sources no step of the plan read. Said
             # only with an answer, which is what did not use them.
             unused_sources = source_coverage_note(self.record["plan"]) if prepared else ""
