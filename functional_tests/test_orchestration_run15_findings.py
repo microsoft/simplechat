@@ -26,6 +26,7 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -334,7 +335,7 @@ def test_a_web_search_failure_is_classed_by_the_providers_own_code():
 
     # A research step is told what the provider said about the search that failed, whether
     # the search ended by returning or by raising, and classes its failure as a search step does.
-    chats = _source("route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text(encoding="utf-8")
     research = chats[chats.index("def perform_research_web_searches("):chats.index("def perform_web_search(")]
     # A search that raised still carries what the provider said. One that returned failed no
     # longer ends the step (from 1.0.19): its codes go with its result, and only a failure the

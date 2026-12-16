@@ -193,7 +193,7 @@ def test_checkpoint_storage_failure_withholds_all_current_file_projections(
                 raise AssertionError("An unverified checkpoint exposed a download stream.")
         else:
             with world.app.test_request_context():
-                world.modules.sources.sanitize_generated_artifact_history(history, "owner")
+                world.modules.history.sanitize_generated_artifact_history(history, "owner")
     after = persistence_snapshot(world)
     assert raised.value.code == "output_storage_unavailable" and raised.value.retryable is True
     assert before == after and failure.originals

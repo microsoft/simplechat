@@ -1,7 +1,7 @@
 # functions_web_search_results.py
 """Import-light helpers for turning a Foundry web search reply into usable context.
 
-``perform_web_search`` in ``route_backend_chats`` owns the Foundry call. These helpers only
+``perform_web_search`` in ``functions_chat_web_search`` owns the Foundry call. These helpers only
 read what it returned: they replace Foundry's citation placeholders with links to the
 sources they annotate, and they describe a provider failure by its type and HTTP status
 without keeping any provider text. Both ordinary chat and orchestration use them.

@@ -41,12 +41,14 @@ from azure.core import MatchConditions
 from azure.cosmos._cosmos_responses import CosmosDict
 from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceNotFoundError
 
+from test_support.chat_sources import CHAT_SOURCES
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / 'application' / 'single_app'
 EXPORT_MODULE = REPO_ROOT / 'application' / 'single_app' / 'functions_tabular_generated_exports.py'
 SETTINGS_MODULE = REPO_ROOT / 'application' / 'single_app' / 'functions_settings.py'
-CHAT_ROUTE = REPO_ROOT / 'application' / 'single_app' / 'route_backend_chats.py'
+CHAT_ROUTE = CHAT_SOURCES
 SIMPLECHAT_OPERATIONS = REPO_ROOT / 'application' / 'single_app' / 'functions_simplechat_operations.py'
 CSV_QUERY_MODULE = REPO_ROOT / 'application' / 'single_app' / 'functions_tabular_csv_query.py'
 TABULAR_PLUGIN_MODULE = APP_ROOT / 'semantic_kernel_plugins' / 'tabular_processing_plugin.py'
@@ -575,6 +577,16 @@ def _set_request_intent_defaults(namespace):
         namespace.setdefault(name, getattr(request_intent, name))
 
 
+def _set_parity_defaults(namespace):
+    """The parity contract the generated-output functions classify with and report through."""
+    parity_contract = importlib.import_module('functions_tabular_parity_contract')
+    for name in (
+        'TABULAR_PARITY_STATE_QUEUED', 'build_tabular_parity_planner_result', 'classify_tabular_parity_request',
+    ):
+        namespace.setdefault(name, getattr(parity_contract, name))
+    namespace.setdefault('emit_tabular_parity_event', lambda *args, **kwargs: None)
+
+
 def _load_generated_output_router(route_dependencies):
     """Load maybe_create_tabular_generated_output with focused dependency stubs."""
     module_tree = ast.parse(CHAT_ROUTE.read_text(encoding='utf-8'), filename=str(CHAT_ROUTE))
@@ -595,6 +607,7 @@ def _load_generated_output_router(route_dependencies):
     )
     namespace = dict(route_dependencies)
     _set_request_intent_defaults(namespace)
+    _set_parity_defaults(namespace)
     namespace.setdefault('TABULAR_RUN_TASK_HIERARCHICAL_ANALYSIS', 'hierarchical_analysis')
     namespace.setdefault('TABULAR_RUN_TASK_COMBINED', 'combined')
     namespace.setdefault(
@@ -629,6 +642,7 @@ def _load_direct_source_queue_helpers(route_dependencies):
 
     namespace = dict(route_dependencies)
     _set_request_intent_defaults(namespace)
+    _set_parity_defaults(namespace)
     namespace.setdefault('TABULAR_RUN_TASK_HIERARCHICAL_ANALYSIS', 'hierarchical_analysis')
     namespace.setdefault('TABULAR_RUN_TASK_COMBINED', 'combined')
     namespace.setdefault('TABULAR_EXTENSIONS', {'csv', 'xlsx', 'xls', 'xlsm'})

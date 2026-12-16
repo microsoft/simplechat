@@ -43,11 +43,11 @@ def authorized_routing_candidates(settings, user_id):
     # module. Loading here avoids importing settings during planner module bootstrap.
     from functions_group import get_user_groups
     from functions_settings import get_user_settings
-    from route_frontend_chats import _build_chat_model_catalog
+    from functions_chat_model_catalog import build_chat_model_catalog
 
     groups = get_user_groups(user_id) if settings.get("enable_group_workspaces") else []
     user_settings = (get_user_settings(user_id) or {}).get("settings", {})
-    rows = _build_chat_model_catalog(
+    rows = build_chat_model_catalog(
         user_id=user_id, settings=settings, user_settings_dict=user_settings, user_groups_raw=groups,
     )
     candidates = []

@@ -31,10 +31,11 @@ TESTS = ROOT / "functional_tests"
 sys.path.insert(0, str(APP))
 sys.path.insert(0, str(TESTS))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
-TREE = ast.parse((APP / "route_backend_chats.py").read_text(encoding="utf-8"))
+TREE = ast.parse(CHAT_SOURCES.read_text(encoding="utf-8"))
 # Names other tests' exec'd route slices don't define; only a workflow-result request may reach them.
 NEW_NAMES = {
     "FollowUpServices", "run_workflow_result_follow_up", "workflow_result_request_precheck",

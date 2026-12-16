@@ -12,6 +12,7 @@ not answer from training data as if it had searched, and that the reply states t
 
 import sys
 import os
+from test_support.chat_sources import CHAT_SOURCES
 
 # Add parent directory to path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app'))
@@ -24,7 +25,7 @@ def test_perform_web_search_returns_boolean():
     print("🔍 Testing perform_web_search return value type...")
     
     try:
-        from route_backend_chats import perform_web_search
+        from functions_chat_web_search import perform_web_search
         import inspect
         
         # Get the function signature and source
@@ -61,21 +62,17 @@ def test_failure_message_injection_patterns():
     print("\n🔍 Testing failure message injection patterns...")
     
     try:
-        # Read the route_backend_chats.py file
-        file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 'route_backend_chats.py'
-        )
-        
-        with open(file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
+        content = CHAT_SOURCES.read_text(encoding='utf-8')
         
         # Check for key patterns that indicate proper failure handling
         # From 1.0.162 the reply model is given a typed fact with this application's sentence
         # for the cause (web_search_unavailable_message), and the server appends that cause
         # to the reply (note_web_search_unavailable); the provider's text is no longer passed
         # on with a request to say the search "encountered an error".
-        results_path = os.path.join(os.path.dirname(file_path), 'functions_web_search_results.py')
+        results_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            '..', 'application', 'single_app', 'functions_web_search_results.py'
+        )
         with open(results_path, 'r', encoding='utf-8') as f:
             results_content = f.read()
         patterns = {
@@ -119,7 +116,7 @@ def test_error_scenarios_have_return_false():
     try:
         file_path = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 'route_backend_chats.py'
+            '..', 'application', 'single_app', 'functions_chat_web_search.py'
         )
         
         with open(file_path, 'r', encoding='utf-8') as f:
@@ -185,7 +182,7 @@ def test_web_search_results_container_usage():
     try:
         file_path = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 'route_backend_chats.py'
+            '..', 'application', 'single_app', 'functions_chat_web_search.py'
         )
         
         with open(file_path, 'r', encoding='utf-8') as f:

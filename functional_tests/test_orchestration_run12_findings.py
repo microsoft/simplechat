@@ -28,6 +28,7 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -568,7 +569,7 @@ def test_a_run_detail_reads_each_file_once_inside_one_bounded_read(monkeypatch):
 
 
 def test_an_agent_that_writes_nothing_is_not_saved_as_an_empty_answer():
-    chats = _read("application", "single_app", "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text(encoding="utf-8")
     contracts = _read("application", "single_app", "agent_interaction_contracts.py")
     assert "AGENT_EMPTY_REPLY_NOTE = 'The agent finished without writing a reply." in contracts
     assert "from agent_interaction_contracts import AGENT_EMPTY_REPLY_NOTE" in chats
@@ -619,7 +620,7 @@ def test_a_finding_with_nothing_to_act_on_is_counted_and_logged(monkeypatch):
 
 
 def test_a_directly_made_web_search_that_fails_is_made_again():
-    chats = _read("application", "single_app", "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text(encoding="utf-8")
     # From 1.0.162 the wait is the one provider-condition policy's, not a fixed 3 and 10
     # seconds (run 21: four searches spent those 13 seconds inside a three-minute limit).
     assert "WEB_SEARCH_RETRY_WAIT_SECONDS" not in chats

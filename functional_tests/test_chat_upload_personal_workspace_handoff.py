@@ -27,6 +27,7 @@ actions cannot use unauthorized group or public workspace scope ids.
 
 import sys
 from pathlib import Path
+from test_support.chat_sources import CHAT_SOURCES
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -109,7 +110,7 @@ def test_backend_handoff_contract():
 
 def test_chat_search_includes_ready_linked_workspace_documents_contract():
     """Validate ready linked workspace documents are merged into chat search context."""
-    route_backend_chats = read_repo_file("application/single_app/route_backend_chats.py")
+    route_backend_chats = CHAT_SOURCES.read_text(encoding="utf-8")
 
     assert_contains(route_backend_chats, "def _merge_chat_upload_workspace_context(", "chat-upload workspace context helper")
     assert_contains(route_backend_chats, "def _is_search_ready_chat_upload_workspace_document", "search-ready linked document guard")
@@ -143,7 +144,7 @@ def test_chat_search_includes_ready_linked_workspace_documents_contract():
 
 def test_analyze_uses_conversation_task_documents_contract():
     """Validate Analyze can target ready linked uploads without unlocked broad scopes."""
-    route_backend_chats = read_repo_file("application/single_app/route_backend_chats.py")
+    route_backend_chats = CHAT_SOURCES.read_text(encoding="utf-8")
     chat_messages = read_repo_file("application/single_app/static/js/chat/chat-messages.js")
     chat_documents = read_repo_file("application/single_app/static/js/chat/chat-documents.js")
 
@@ -173,7 +174,7 @@ def test_analyze_uses_conversation_task_documents_contract():
 
 def test_assigned_knowledge_context_is_separate_from_task_documents_contract():
     """Validate assigned knowledge is searched as reference context, not task docs."""
-    route_backend_chats = read_repo_file("application/single_app/route_backend_chats.py")
+    route_backend_chats = CHAT_SOURCES.read_text(encoding="utf-8")
 
     # c4653ab66 raised the assigned-knowledge context cap from 12 to 50.
     assert_contains(route_backend_chats, "ASSIGNED_KNOWLEDGE_CONTEXT_TOP_N = 50", "assigned knowledge top-50 context constant")
@@ -197,7 +198,7 @@ def test_assigned_knowledge_context_is_separate_from_task_documents_contract():
 
 def test_document_action_scope_authorization_contract():
     """Validate document actions and related tabular evidence use authorized scopes."""
-    route_backend_chats = read_repo_file("application/single_app/route_backend_chats.py")
+    route_backend_chats = CHAT_SOURCES.read_text(encoding="utf-8")
     functions_search_service = read_repo_file("application/single_app/functions_search_service.py")
 
     assert_contains(route_backend_chats, "requested_action_group_ids = _normalize_requested_scope_ids", "document action normalizes requested group ids")

@@ -13,10 +13,11 @@ boundary, and does not send the previous Foundry identifier metadata blob.
 import ast
 import os
 import sys
+from test_support.chat_sources import CHAT_SOURCES
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 
 
 def read_file_text(file_path):
@@ -33,7 +34,7 @@ def extract_function_source(source_text, function_name):
 
 
 def load_helper(function_name):
-    source = read_file_text(ROUTE_FILE)
+    source = ROUTE_FILE.read_text(encoding="utf-8")
     parsed = ast.parse(source, filename=ROUTE_FILE)
     selected_nodes = [
         node for node in parsed.body
@@ -63,7 +64,7 @@ def test_perform_web_search_uses_explicit_outbound_query_and_empty_metadata():
     """Verify the web-search boundary uses the explicit outbound query and no metadata blob."""
     print('🔍 Testing perform_web_search outbound boundary...')
 
-    source = read_file_text(ROUTE_FILE)
+    source = ROUTE_FILE.read_text(encoding="utf-8")
     perform_source = extract_function_source(source, 'perform_web_search')
 
     assert 'web_search_query_text,' in perform_source
@@ -94,7 +95,7 @@ def test_chat_routes_pass_explicit_outbound_web_query():
     """Verify both chat handlers pass the dedicated outbound web-search query."""
     print('🔍 Testing chat route web-search call-site separation...')
 
-    source = read_file_text(ROUTE_FILE)
+    source = ROUTE_FILE.read_text(encoding="utf-8")
 
     assert source.count('web_search_query_text = build_web_search_query_text(user_message)') >= 2
     assert source.count('web_search_query_text=web_search_query_text') >= 2
@@ -112,7 +113,7 @@ def test_search_summary_filters_out_system_messages():
     """Verify the optional search-summary branch excludes persisted system augmentation content."""
     print('🔍 Testing search-summary role filtering...')
 
-    source = read_file_text(ROUTE_FILE)
+    source = ROUTE_FILE.read_text(encoding="utf-8")
     assert "if role not in ('user', 'assistant'):" in source
     assert "content = build_assistant_history_content_with_citations(msg, content)" in source
 
@@ -123,7 +124,7 @@ def test_web_search_adds_foundry_citations_to_source_review_seeds():
     """Verify raw Foundry citations can seed Source Review, not only answer-text links."""
     print('🔍 Testing Foundry citation seeding for Source Review...')
 
-    source = read_file_text(ROUTE_FILE)
+    source = ROUTE_FILE.read_text(encoding="utf-8")
     perform_source = extract_function_source(source, 'perform_web_search')
     helper_source = extract_function_source(source, '_append_source_review_web_citation')
 

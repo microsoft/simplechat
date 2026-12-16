@@ -222,6 +222,7 @@ def test_every_guarded_writer_names_its_cache_reason():
             "None" if isinstance(value, ast.Constant) and value.value is None else ast.unparse(value)
         )
     assert reasons == {
+        "functions_control_center_metrics.py": {"None"},
         "functions_documents.py": {"None"},
         "functions_group.py": {"'group_model_endpoints_updated'"},
         "functions_group_endpoint_access.py": {"GROUP_ENDPOINT_CACHE_REASON"},
@@ -231,7 +232,7 @@ def test_every_guarded_writer_names_its_cache_reason():
         "functions_group_settings.py": {"cache_reason"},
         "functions_simplechat_operations.py": {"'group_member_added'", "'group_marked_inactive'"},
         "route_backend_control_center.py": {
-            "None", "'group_status_updated'", "'group_member_added'", "'group_ownership_transferred'",
+            "'group_status_updated'", "'group_member_added'", "'group_ownership_transferred'",
         },
         "route_backend_group_documents.py": {"None"},
         "route_backend_groups.py": {"cache_reason", "'group_updated'", "None"},
@@ -337,8 +338,6 @@ def _cache_reasons_by_function(file_name, callee):
         "force_push_retention_defaults": {"None"},
     }),
     ("route_backend_control_center.py", "update_group_document_with_etag_guard", {
-        # The metrics cache is read by no chat bootstrap payload, as before.
-        "enhance_group_with_activity": {"None"},
         "api_update_group_status": {"'group_status_updated'"},
         "api_admin_add_group_member": {"'group_member_added'"},
         "_execute_take_ownership": {"'group_ownership_transferred'"},
@@ -358,6 +357,10 @@ def _cache_reasons_by_function(file_name, callee):
     ("functions_simplechat_operations.py", "update_group_document_with_etag_guard", {
         "add_group_member_for_current_user": {"'group_member_added'"},
         "make_group_inactive_for_current_user": {"'group_marked_inactive'"},
+    }),
+    # The metrics cache is read by no chat bootstrap payload, as before.
+    ("functions_control_center_metrics.py", "update_group_document_with_etag_guard", {
+        "enhance_group_with_activity": {"None"},
     }),
 ])
 def test_each_group_settings_writer_names_the_classic_cache_reason(file_name, callee, expected):

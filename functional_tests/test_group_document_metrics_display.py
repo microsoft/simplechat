@@ -180,15 +180,21 @@ def test_backend_group_metrics_logic():
     print("🧪 Testing Backend Group Metrics Logic...")
     
     try:
-        # Check the backend route file
-        backend_path = os.path.join(
+        # Check the backend route and the metrics module it uses
+        application_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            'application', 'single_app', 'route_backend_control_center.py'
+            'application', 'single_app'
         )
+        backend_paths = [
+            os.path.join(application_path, file_name)
+            for file_name in ('route_backend_control_center.py', 'functions_control_center_metrics.py')
+        ]
         
-        if os.path.exists(backend_path):
-            with open(backend_path, 'r', encoding='utf-8') as f:
-                content = f.read()
+        if all(os.path.exists(path) for path in backend_paths):
+            content = ''
+            for path in backend_paths:
+                with open(path, 'r', encoding='utf-8') as f:
+                    content += f.read()
             
             # Check for group document metrics logic
             expected_logic = [
@@ -211,7 +217,7 @@ def test_backend_group_metrics_logic():
                 print("   ✅ All expected backend logic found")
                 return True
         else:
-            print(f"   ❌ Backend route file not found: {backend_path}")
+            print(f"   ❌ Backend files not found: {backend_paths}")
             return False
             
     except Exception as e:

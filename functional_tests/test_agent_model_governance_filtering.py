@@ -32,14 +32,16 @@ import functions_workspace_authoring as authoring  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AGENTS_ROUTE = REPO_ROOT / "application" / "single_app" / "route_backend_agents.py"
+AGENT_ENDPOINTS = REPO_ROOT / "application" / "single_app" / "functions_agent_model_endpoints.py"
 AUTHORING_MODULE = REPO_ROOT / "application" / "single_app" / "functions_workspace_authoring.py"
 
 
 def _load_agent_settings_helpers():
-    source = AGENTS_ROUTE.read_text(encoding="utf-8")
-    tree = ast.parse(source)
+    definitions = [
+        node for path in (AGENT_ENDPOINTS, AGENTS_ROUTE) for node in ast.parse(path.read_text(encoding="utf-8")).body
+    ]
     names = {"collect_agent_model_endpoints", "build_combined_model_endpoints", "get_global_agent_settings"}
-    functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    functions = [node for node in definitions if isinstance(node, ast.FunctionDef) and node.name in names]
     assert {node.name for node in functions} == names
     module = ast.Module(body=functions, type_ignores=[])
     namespace = {"jsonify": jsonify}

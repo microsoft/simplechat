@@ -33,6 +33,7 @@ V2_SRC = REPO_ROOT / "application" / "v2_ui" / "src"
 
 sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 
+from test_support.chat_sources import CHAT_SOURCES  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -44,7 +45,7 @@ def test_reattach_route_still_exists_and_replays_from_the_start():
     """The client's assumptions about the reattach route are read from the route itself."""
     print("Testing reattach route contract...")
 
-    chats = _read(APP_DIR / "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text()
 
     assert "'/api/chat/stream/reattach/<conversation_id>', methods=['GET']" in chats, (
         "The reattach route moved or changed method; the V2 client targets GET on this path"
@@ -307,7 +308,7 @@ def test_attaching_to_a_stream_does_not_take_ownership_of_it():
     """
     print("Testing stream ownership on attach...")
 
-    chats = _read(APP_DIR / "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text()
     # Establish that cancel really is destructive rather than a client-side detach.
     assert "def chat_stream_cancel_api" in chats or "stream/cancel" in chats, (
         "The cancel route moved; the premise of this test needs rechecking"

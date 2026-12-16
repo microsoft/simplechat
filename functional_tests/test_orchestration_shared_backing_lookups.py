@@ -163,8 +163,8 @@ def test_metadata_exports_and_tools_use_the_shared_conversation(backed, monkeypa
 
 
 def test_chat_never_writes_into_the_backing_directly(backed, monkeypatch):
-    chats = importlib.import_module("route_backend_chats")
-    monkeypatch.setattr(chats, "cosmos_conversations_container", backed.harness.conversations)
+    chats = importlib.import_module("functions_personal_conversation_access")
+    monkeypatch.setattr(chats.config, "cosmos_conversations_container", backed.harness.conversations)
     for user_id in ("owner", "guest"):
         with pytest.raises(LookupError):
             chats._resolve_authorized_conversation_context(user_id, SHARED_ID)

@@ -7,7 +7,7 @@ Implemented in: 1.0.215
 
 This test ensures that:
 
-- route_backend_chats imports require_active_group, so a group agent requested
+- functions_chat_agent_selection imports require_active_group, so a group agent requested
   without a group id resolves against the user's active group, and only the
   failures require_active_group documents (no active group, group gone, not a
   member) leave the group out;
@@ -33,7 +33,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 APP_DIR = os.path.join(REPO_ROOT, 'application', 'single_app')
-CHATS = os.path.join(APP_DIR, 'route_backend_chats.py')
+CHATS = os.path.join(APP_DIR, 'functions_chat_agent_selection.py')
 APP = os.path.join(APP_DIR, 'app.py')
 SETTINGS = os.path.join(APP_DIR, 'functions_settings.py')
 METRICS_SCRIPT = os.path.join(REPO_ROOT, 'functional_tests', 'force_refresh_public_workspace_metrics.py')
@@ -76,9 +76,9 @@ def _agent_builder(require_active_group):
 
 def test_chat_agent_resolution_uses_the_active_group():
     """A group agent requested without a group id resolves against the active group."""
-    print('🔍 Checking that route_backend_chats imports and uses require_active_group...')
+    print('🔍 Checking that functions_chat_agent_selection imports and uses require_active_group...')
     assert 'require_active_group' in _module_imports(CHATS, 'functions_group'), (
-        'route_backend_chats must import require_active_group from functions_group at module level')
+        'functions_chat_agent_selection must import require_active_group from functions_group at module level')
     settings = {'per_user_semantic_kernel': True, 'merge_global_semantic_kernel_with_workspace': False}
     requested = {'id': 'agent-g', 'is_group': True}
 

@@ -39,8 +39,7 @@ def execute_control_center_refresh(manual_execution=False):
     try:
         debug_print(f"🔄 [AUTO-REFRESH] Starting Control Center {'manual' if manual_execution else 'scheduled'} refresh...")
         
-        # Import enhance functions from route module
-        from route_backend_control_center import enhance_user_with_activity, enhance_group_with_activity
+        from functions_control_center_metrics import enhance_user_with_activity, enhance_group_with_activity
         
         # Get all users to refresh their metrics
         debug_print("🔄 [AUTO-REFRESH] Querying all users...")

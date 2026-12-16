@@ -183,7 +183,7 @@ def recovery_payload(error, body, *, check_only=False):
 def check_chat_actions(body, *, check_only=False, admit=False):
     """Construction is a local availability check, not a remote credential test."""
     from semantic_kernel import Kernel
-    from route_backend_chats import _resolve_canonical_chat_agent
+    from functions_chat_agent_selection import _resolve_canonical_chat_agent
     from semantic_kernel_loader import load_agent_core_plugins, load_agent_specific_plugins
     from functions_action_credentials import authorize_conversation
     from functions_settings import get_settings
@@ -227,7 +227,7 @@ def check_chat_actions(body, *, check_only=False, admit=False):
         if shared_admission:
             raise
         if admit and getattr(g, "m365_new_conversation", False):
-            from route_backend_chats import _create_personal_conversation
+            from functions_personal_conversation_access import _create_personal_conversation
 
             g.m365_initial_conversation = _create_personal_conversation(user_id, body["conversation_id"])
             g.m365_new_conversation = False
