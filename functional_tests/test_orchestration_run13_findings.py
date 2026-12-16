@@ -2,7 +2,7 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.224
+Version: 1.0.259
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
 instance refusal retired in 1.0.48
 
@@ -563,7 +563,7 @@ def test_a_step_whose_every_call_returned_an_error_fails(runtime):
     assert not failed({"success": True, "rows": []}) and not failed({"rows": []})
     assert not failed("plain text") and not failed(None) and not failed(["x"])
     source = _read("application", "single_app", "functions_orchestration_actions.py")
-    assert "if not m365_step and CALL_RETURNED not in outcomes and (" in source
+    assert "if not m365_step and CALL_RETURNED not in outcomes and CALL_NOT_FOUND not in outcomes:" in source
     assert "rule='function_results_all_errors'," in source
 
 

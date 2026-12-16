@@ -147,6 +147,11 @@ def _limit(value: Any, default: int = CONTROL_CENTER_DASHBOARD_RANKING_LIMIT) ->
 class ControlCenterPlugin(BasePlugin):
     """Answer questions about SimpleChat usage from the Control Center dashboard's data."""
 
+    READ_ONLY_FUNCTIONS = frozenset({
+        "get_dashboard_summary", "get_daily_activity", "get_token_usage", "get_top_activity",
+        "get_sign_in_pattern", "find_entities",
+    })
+
     def __init__(
         self,
         manifest: Optional[Dict[str, Any]] = None,

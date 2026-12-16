@@ -4,6 +4,19 @@ import re
 import inspect
 
 class BasePlugin(ABC):
+    # The functions of this plugin that change nothing outside the conversation (from 1.0.259).
+    # An orchestration action step fails when a call that can write was not done, so a plugin
+    # names its reads here. A function is listed only after it has been read and found to send,
+    # create, change or delete nothing; one that is not listed is treated as able to write.
+    READ_ONLY_FUNCTIONS = frozenset()
+
+    def call_only_reads(self, function_name: str, arguments: Optional[Dict[str, Any]] = None) -> bool:
+        """Whether a call of this function with these arguments can only read.
+
+        Overridden where the answer depends on the action's configuration or on the arguments.
+        """
+        return function_name in self.READ_ONLY_FUNCTIONS
+
     @property
     @abstractmethod
     def metadata(self) -> Dict[str, Any]:

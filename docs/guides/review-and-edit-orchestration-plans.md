@@ -627,6 +627,12 @@ A step of an action that only reads is retried without this warning. That covers
 Document Search and Yamcs and, from **1.0.249**, an OpenAPI action whose
 operations are all GET or HEAD.
 
+From **1.0.259**, an action step that was to make a change and did not is a failed step, even
+when its other calls returned data. The reply says what was not done, whether the step made any
+other change, and that steps which need it did not run. If you confirm a retry, changes that
+were made are not made again. A change the service refused is tried again; one whose answer was
+lost is not, so check the service first.
+
 A step that starts a saved workflow asks for the same confirmation, because its
 workflow may already have started. Its retry never starts the workflow twice: if
 the plan already started it, the retry links that run instead of starting another.

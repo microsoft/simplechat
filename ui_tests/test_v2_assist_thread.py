@@ -1,7 +1,7 @@
 # test_v2_assist_thread.py
 """
 Browser tests for the shared AI-assist thread in the diagram and chart editors.
-Version: 0.261.200
+Version: 1.0.257
 Implemented in: 0.261.200
 
 This test ensures that a request sent from a diagram or chart editor's Ask AI tab joins the
@@ -41,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestra
 
 import harness_build as hb  # noqa: E402
 from playwright_connection import connect_options  # noqa: E402,F401
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -172,8 +172,7 @@ class AssistApi:
             if path == "/api/v2/orchestration/runs":
                 route.fulfill(json={"runs": []})
                 return
-            if is_pending_actions_list(request.method, path):
-                route.fulfill(json=pending_actions_payload())
+            if answer_background_poll(route):
                 return
             if path == "/favicon.ico":
                 route.fulfill(status=204)

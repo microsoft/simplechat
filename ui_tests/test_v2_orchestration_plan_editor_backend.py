@@ -1,11 +1,14 @@
 # test_v2_orchestration_plan_editor_backend.py
 """
 Browser-to-Flask regression for editing and running an orchestration plan.
-Version: 0.261.411
+Version: 1.0.257
 Implemented in: 0.261.102
 Focus flow reviewed submission updated in: 0.261.411
 Selected model continuity through editing and execution: 0.261.103
 Retrying a failed ask resends the same request under its submission id: 0.261.200
+Brought back in step with the application in: 1.0.257 (background polls answered by the
+shared stub, the run detail read, one question per reason in a turn, the reasoning
+notice read in the Review drawer, and the web search bound to the answer that reads it)
 
 The browser's real HTTP requests are forwarded to the actual Flask route test client.
 Unlike the frontend-only suite, no orchestration response is fabricated by the browser
@@ -36,6 +39,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: E402, F401
     editor_assets,
     editor_browser,
 )
+from v2_pending_action_stubs import answer_background_poll, unanswered_requests_message  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -77,6 +81,7 @@ def integrated_editor(request, editor_browser, editor_assets):
     page = context.new_page()
     errors = []
     requests = []
+    unanswered = []
 
     def forward(route):
         request = route.request
@@ -91,12 +96,12 @@ def integrated_editor(request, editor_browser, editor_assets):
         if url.path == '/favicon.ico':
             route.fulfill(status=204)
             return
-        if request.method == 'GET' and url.path in {'/api/v2/user-input/pending', '/api/action-credentials/pending'}:
-            route.fulfill(json={'requests': [], 'csrf_token': 'fixture-token'})
-            return
         if not url.path.startswith('/api/v2/orchestration/'):
-            errors.append(f'Unexpected browser request: {request.method} {url.path}')
-            route.abort()
+            # Orchestration requests go to the real routes below. Of the rest, only the chat's
+            # background polls are answered, by the one stub every closed-API suite shares.
+            if not answer_background_poll(route):
+                unanswered.append(f'{request.method} {url.path}')
+                route.abort()
             return
         response = backend.client.open(
             url.path + (f'?{url.query}' if url.query else ''),
@@ -144,6 +149,7 @@ def integrated_editor(request, editor_browser, editor_assets):
     finally:
         context.close()
         backend.doCleanups()
+        assert not unanswered, unanswered_requests_message(unanswered)
         assert not errors, errors
 
 
@@ -242,8 +248,11 @@ def test_stale_cancel_does_not_discard_another_tabs_new_question(integrated_edit
         elicitation_revision=old_question['revision'],
         elicitation_response={'action': 'accept', 'content': {'day': 'Friday'}},
     )
+    # A question of a reason the person already answered in this turn is not asked again
+    # (from 1.0.224), so the newer request asks about something else.
     question = backend_tests.question()
     question['message'] = 'Which weekday should the newer request cover?'
+    question['clarification_context']['reason'] = 'user_intent'
     newest, _body = backend.revise(updated, question, instruction='Plan another comparison.')
 
     dialog.get_by_role('button', name='Cancel change', exact=True).click()
@@ -304,7 +313,9 @@ def test_retrying_a_failed_ask_resends_the_same_request_under_its_id(integrated_
 def test_stale_minimal_is_visibly_adjusted_before_editing_and_running_web_search(integrated_editor):
     page, backend, requests, original = integrated_editor
     notice = re.compile(r'Minimal.*Low', re.IGNORECASE | re.DOTALL)
-    expect(page.get_by_text(notice).first).to_be_visible()
+    # The plan card in the thread is kept small; the Review drawer carries the adjustment.
+    page.get_by_role('button', name='Review the plan in the drawer').click()
+    expect(page.get_by_role('complementary', name='Review drawer').get_by_text(notice).first).to_be_visible()
     assert original['reasoning_adjustments'][0]['effective_effort'] == 'low'
     assert backend.runs.read_item(original['run_id'], 'conv1')['seeds']['reasoning_effort'] == 'minimal'
 
@@ -315,7 +326,16 @@ def test_stale_minimal_is_visibly_adjusted_before_editing_and_running_web_search
         'step_id': 'web', 'capability_id': 'web_search', 'title': 'Search current opening hours',
         'arguments': {'query': task},
     })
-    revised['steps'][-1]['depends_on'] = ['web']
+    # A gather step's results are bound to the step that reads them (a plan whose gathered
+    # results nothing reads is refused), and the answer is then written from those sources.
+    revised['steps'][-1]['inputs'] = {'findings': {
+        'binding': {
+            'version': 'orchestration-input-binding-v1',
+            'step_id': 'web', 'output_name': 'prepared', 'existing_result': None,
+        },
+        'allow_partial': False,
+    }}
+    revised['steps'][-1]['arguments']['knowledge_basis'] = 'sources'
     backend.edit_responses.append(revised)
     editor_tests.ask(page, task)
     editor_tests.wait_revision(page, 1, 'conv1', 'turn1')
