@@ -23,7 +23,6 @@ import importlib
 import json
 import os
 import sys
-from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -32,6 +31,7 @@ import pytest
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_support.app_stubs import APP_ROOT  # noqa: E402
+from test_support.m365 import CosmosContainer  # noqa: E402
 from test_orchestration_action_not_found_result import (  # noqa: E402,F401 (fixtures)
     Reply, modules, recovery_of, turn,
 )
@@ -254,26 +254,6 @@ def test_the_failure_text_is_written_from_bounded_counts_only(turn):  # noqa: F8
 # What a retry may make again -------------------------------------------------------------
 
 
-class Receipts:
-    """The operation journal's saved record, in memory."""
-
-    def __init__(self):
-        self.saved = None
-
-    def read_item(self, item, partition_key):
-        from azure.cosmos.exceptions import CosmosResourceNotFoundError
-
-        if self.saved is None:
-            raise CosmosResourceNotFoundError()
-        return deepcopy(self.saved)
-
-    def create_item(self, body):
-        self.saved = {**deepcopy(body), "_etag": "1"}
-
-    def replace_item(self, item, body, etag=None, match_condition=None):
-        self.saved = {**deepcopy(body), "_etag": str(int(etag) + 1)}
-
-
 @pytest.mark.parametrize("refusal, made_again", [
     ({"error": "HTTP 409", "error_type": "http_status", "status_code": 409, "method": "POST"}, True),
     ('{"error": "HTTP 404", "error_type": "http_status", "status_code": 404, "method": "DELETE"}', True),
@@ -285,7 +265,7 @@ def test_a_retry_makes_again_only_a_write_the_service_refused(modules, refusal, 
     from semantic_kernel.functions.kernel_function_from_method import KernelFunctionFromMethod
 
     operations = importlib.import_module("functions_orchestration_operations")
-    receipts, sent = Receipts(), []
+    receipts, sent = CosmosContainer("run_id"), []
 
     def journal():
         return operations.OperationJournal(
