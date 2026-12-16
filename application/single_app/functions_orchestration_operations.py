@@ -394,15 +394,9 @@ class OperationJournal:
         try:
             await next(invocation)
         except Exception as error:
-            from action_credential_contracts import find_credential_stop
-            safe_pause = False
-            if find_credential_stop(error) is not None:
-                # Connector classes are loaded only at invocation, not during bootstrap.
-                from semantic_kernel_plugins.yamcs_plugin import YamcsPlugin
-                from semantic_kernel_plugins.agent_plugin import AgentPlugin
+            from action_credential_contracts import SafeCredentialPause, find_credential_stop
 
-                safe_pause = isinstance(plugin, (YamcsPlugin, AgentPlugin))
-            if safe_pause:
+            if find_credential_stop(error) is not None and isinstance(plugin, SafeCredentialPause):
                 # The YAMCS adapter only reads; a suspended local-agent call
                 # retains its completed child tools in the credential journal.
                 self.finish(key, {"status": "credential_wait"}, refused=True)

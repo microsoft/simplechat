@@ -95,9 +95,7 @@
     ["functions_workflow_runtime", "functions_m365_runtime"],
     ["functions_workflow_runtime", "functions_personal_workflows"],
     ["functions_workflow_runtime", "functions_workflow_runner"],
-    ["runtime_usage", "functions_activity_logging"],
-    ["semantic_kernel_plugins.agent_plugin", "agent_delegation_runtime"],
-    ["semantic_kernel_plugins.mcp_plugin", "semantic_kernel_plugins.mcp_plugin_factory"]
+    ["runtime_usage", "functions_activity_logging"]
   ],
   "star_targets_without_all": [
   ],
@@ -433,6 +431,7 @@
     "functions_m365_workflow_checkpoints": "services",
     "functions_markdown_task_lists": "base",
     "functions_mcp_catalog_implementations": "base",
+    "functions_mcp_connector": "services",
     "functions_mcp_destinations": "services",
     "functions_mcp_fingerprint_metadata": "base",
     "functions_mcp_operations": "base",
