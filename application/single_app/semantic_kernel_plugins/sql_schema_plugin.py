@@ -35,6 +35,10 @@ class ResultWithMetadata:
         return f"ResultWithMetadata(data={self.data!r}, metadata={self.metadata!r})"
 
 class SQLSchemaPlugin(BasePlugin):
+    READ_ONLY_FUNCTIONS = frozenset({
+        "get_database_schema", "get_table_schema", "get_table_list", "get_relationships",
+    })
+
     def __init__(self, manifest: Dict[str, Any]):
         super().__init__(manifest)
         self.manifest = manifest

@@ -1,7 +1,7 @@
 # test_v2_sidebar_conversation_scroll.py
 """
 Browser regressions for the V2 chat rail scrolling as one panel.
-Version: 0.261.419
+Version: 1.0.257
 Implemented in: 0.261.236
 Conversation menu cleanup implemented in: 0.261.406
 
@@ -39,7 +39,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
     editor_assets,
     editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -186,6 +186,8 @@ class RailApi:
 
     def answer_open(self, route, method, path):
         """The reads a conversation makes as it opens, answered for an empty personal thread."""
+        if answer_background_poll(route):
+            return True
         if method == "GET" and path == "/api/get_messages":
             route.fulfill(json={"messages": []})
         elif method == "GET" and (match := re.fullmatch(r"/api/conversations/([^/]+)/metadata", path)):
@@ -200,16 +202,10 @@ class RailApi:
             route.fulfill(json={"active": False, "pending": False, "reattachable": False})
         elif method == "GET" and path == "/api/v2/orchestration/runs":
             route.fulfill(json={"runs": []})
-        elif method == "GET" and path == "/api/v2/orchestration/questions":
-            route.fulfill(json={"questions": [], "csrf_token": "fixture-token"})
         elif method == "GET" and path == "/api/collaboration/file-approvals":
             route.fulfill(json={"approvals": []})
         elif method == "GET" and path == "/api/user/collaboration-suggestions":
             route.fulfill(json={"results": []})
-        elif method == "GET" and path == "/api/action-credentials/pending":
-            route.fulfill(json={"success": True, "requests": []})
-        elif is_pending_actions_list(method, path):
-            route.fulfill(json=pending_actions_payload())
         else:
             return False
         return True

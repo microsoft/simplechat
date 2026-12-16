@@ -1,7 +1,7 @@
 # test_v2_orchestration_workflow_run_links.py
 """
 Real-component browser tests for the run links under an answer whose plan started saved workflows.
-Version: 0.261.212
+Version: 1.0.257
 Implemented in: 0.261.212
 Refs: microsoft/simplechat#1551
 
@@ -44,7 +44,7 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from ui_tests.fixtures.workflow_editor import WORKFLOW_ID, WorkflowEditorFixture  # noqa: E402
 from ui_tests.fixtures.workspace_authoring import ORIGIN as SPA_ORIGIN  # noqa: E402
-from ui_tests.fixtures.v2_pending_action_stubs import background_poll_payload, is_pending_actions_list, pending_actions_payload  # noqa: E402
+from ui_tests.fixtures.v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -109,8 +109,7 @@ class LinksApi:
         if request.method == "GET" and path in self.assets:
             route.fulfill(path=str(self.assets[path]))
             return
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
+        if answer_background_poll(route):
             return
         if path == LINKS_PATH and request.method == "GET":
             self.reads.append(parsed.query)
@@ -136,10 +135,6 @@ class LinksApi:
             return
         if path == "/favicon.ico":
             route.fulfill(status=204)
-            return
-        poll = background_poll_payload(request.method, path)
-        if poll is not None:
-            route.fulfill(json=poll)
             return
         self.unexpected.append(f"{request.method} {path}")
         route.fulfill(status=404, json={"error": "Unmocked request"})

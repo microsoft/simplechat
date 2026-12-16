@@ -1,7 +1,7 @@
 # test_v2_chat_image_uploads.py
 """
 UI coverage for v2 inline chat upload image previews.
-Version: 0.261.354
+Version: 1.0.257
 Implemented in: 0.261.192; 0.261.210
 
 This test ensures workspace-backed uploaded image messages render as inline image cards,
@@ -32,7 +32,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
     editor_assets,
     editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -140,11 +140,7 @@ class ChatImageApi:
         if request.method == "GET" and path in self.assets:
             route.fulfill(path=str(self.assets[path]))
             return
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and path == "/api/action-credentials/pending":
-            route.fulfill(json={"requests": []})
+        if answer_background_poll(route):
             return
         self.requests.append({"path": path, "query": parsed.query, "method": request.method})
         if request.method == "POST" and path == "/api/get_file_content":

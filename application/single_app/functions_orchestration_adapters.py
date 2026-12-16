@@ -2753,6 +2753,7 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
             'document_action_read_failed': 'document_action_read',
             'document_action_read_unsupported': 'document_action_admission',
             'action_results_missing': 'action_results',
+            'action_write_not_done': 'action_results',
         }.get(failure_code, 'action_invocation')
         log_event(
             f'{_LOG_PREFIX} Direct action execution failed.',
@@ -2823,19 +2824,21 @@ def _action_call_notes(display_name, observation):
     Written from the typed outcomes, beside the action's own findings, so the answer step has
     it as a fact whatever the action's model wrote (from 1.0.249).
     """
-    from functions_orchestration_failures import CALL_NOT_FOUND
+    from functions_orchestration_failures import CALL_NOT_FOUND, CALL_OUTCOME_UNKNOWN, CALL_RETURNED
 
     if not isinstance(observation, dict):
         return []
     lines = []
     for call in observation.get('calls') or ():
+        if call['outcome'] == CALL_RETURNED or call.get('corrected'):
+            continue
         stated = f'HTTP {call["status_code"]}' if 'status_code' in call else call.get('error_type') or 'no type'
         outcome = (
             'the service answered that what was asked for was not found'
             if call['outcome'] == CALL_NOT_FOUND
             # A write whose answer was lost: the plugin cannot say that it was not done.
             else 'the request was sent but its answer was lost, so it may or may not have been carried out'
-            if call.get('error_type') == 'outcome_unknown' else 'the call failed'
+            if call.get('error_type') == CALL_OUTCOME_UNKNOWN else 'the call failed'
         )
         function = ' '.join(filter(None, (call.get('method'), call.get('function') or 'function')))
         lines.append(

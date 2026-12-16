@@ -35,6 +35,16 @@ class SnowflakePlugin(BasePlugin):
     valid: the statements a query may start with, or the identifier form (from 1.0.102).
     """
 
+    READ_ONLY_FUNCTIONS = frozenset({
+        "get_databases", "get_schemas", "get_tables", "describe_table",
+    })
+
+    def call_only_reads(self, function_name, arguments=None):
+        """A statement only reads while the action refuses every other kind (``read_only``)."""
+        if function_name == "execute_sql_query":
+            return bool(self.read_only)
+        return super().call_only_reads(function_name, arguments)
+
     MAX_IDENTIFIER_PARTS = 3
     _SQL_COMMENT_PATTERN = re.compile(r"(--[^\r\n]*|/\*.*?\*/)", re.DOTALL)
     _FIRST_WORD_PATTERN = re.compile(r"^\s*([A-Za-z]+)", re.IGNORECASE)

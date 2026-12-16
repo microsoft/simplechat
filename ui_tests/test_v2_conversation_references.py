@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import harness_build as hb  # noqa: E402
 from playwright_connection import connect_options  # noqa: E402,F401
-from v2_pending_action_stubs import background_poll_payload, is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -233,11 +233,7 @@ class ConversationReferenceApi:
         if request.method == "GET" and path.startswith("/api/chat/stream/status/"):
             route.fulfill(json={"active": False, "pending": False, "reattachable": False})
             return
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and path == "/api/action-credentials/pending":
-            route.fulfill(json={"success": True, "requests": []})
+        if answer_background_poll(route):
             return
         if request.method == "GET" and path == "/api/user/settings":
             route.fulfill(json={"settings": {}})
@@ -246,10 +242,6 @@ class ConversationReferenceApi:
             route.fulfill(json={"unread_count": 0})
             return
 
-        poll = background_poll_payload(request.method, path)
-        if poll is not None:
-            route.fulfill(json=poll)
-            return
         self.unexpected.append(f"{request.method} {path}")
         route.fulfill(status=404, json={"error": "Unexpected test endpoint."})
 
