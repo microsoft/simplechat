@@ -47,6 +47,12 @@ DIRECT_FUNCTION_NAMES = ("create_map_visualization",)
 
 
 class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, BasePlugin):
+    # A map is drawn in the reply from the places given. The other functions change the
+    # conversation's shared map, which is saved.
+    READ_ONLY_FUNCTIONS = frozenset({
+        "create_map_visualization", "get_map_summary", "show_map",
+    })
+
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)
         self.manifest = manifest or {}

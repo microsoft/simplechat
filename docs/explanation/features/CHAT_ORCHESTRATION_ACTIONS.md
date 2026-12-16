@@ -68,6 +68,11 @@ From **1.0.240**, an OpenAPI action reports a create, update or delete whose ans
 such as a timeout after the request was sent. An `operate` step then stops for review, and the
 call is not repeated. A `gather` step keeps no receipts.
 
+From **1.0.259**, a step completes only if no call that can write is left failed. Its record
+lists each call that failed, each write that was made and each read that returned. A call the
+service refused with HTTP 4xx is saved as refused, so a retry the person confirms may make it
+again. See the [failed write fix](../fixes/ACTION_STEP_FAILED_WRITE_FIX.md).
+
 ## Dependencies
 
 - The V2 chat interface and Chat Orchestration must be enabled.

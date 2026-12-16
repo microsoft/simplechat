@@ -84,6 +84,11 @@ class RocksDbResult:
 class RocksDbPlugin(BasePlugin):
     """RocksDB key-value plugin backed by a RocksDB HTTP/JSON service."""
 
+    READ_ONLY_FUNCTIONS = frozenset({
+        "get_value", "get_values", "key_exists", "scan_prefix", "scan_range", "list_column_families",
+        "get_database_stats",
+    })
+
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)
         self.manifest = manifest or {}

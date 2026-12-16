@@ -45,6 +45,16 @@ class SQLQueryPlugin(BasePlugin):
     (from 1.0.102). Before, it was raised and returned as a query error.
     """
 
+    READ_ONLY_FUNCTIONS = frozenset({
+        "validate_query",
+    })
+
+    def call_only_reads(self, function_name, arguments=None):
+        """A statement only reads while the action refuses every other kind (``read_only``)."""
+        if function_name in ("execute_query", "execute_scalar", "query_database"):
+            return bool(self.read_only)
+        return super().call_only_reads(function_name, arguments)
+
     def __init__(self, manifest: Dict[str, Any]):
         super().__init__(manifest)
         self.manifest = manifest

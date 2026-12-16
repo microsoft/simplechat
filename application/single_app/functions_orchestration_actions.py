@@ -48,7 +48,7 @@ from functions_chart_operations import (
 from functions_m365_approvals import M365PolicyError
 from functions_native_audit import native_page_chain_state
 from functions_orchestration_failures import (
-    CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, action_calls_observation,
+    CALL_FAILED, CALL_NOT_FOUND, CALL_OUTCOME_UNKNOWN, CALL_RETURNED, action_calls_observation,
 )
 from functions_orchestration_invocation_capture import require_invocation_capture
 from functions_orchestration_turn_ledger import (
@@ -101,24 +101,41 @@ def _result_object(value):
     return value if isinstance(value, dict) else {}
 
 
-def _call_only_reads(value, function_name=None, manifest=None):
-    """Whether a call that returned an error is known to have only read.
+# The HTTP statuses that refuse a request for what it says: nothing was done, and the same
+# function may be called with a corrected request.
+REFUSED_REQUEST_HTTP_STATUSES = frozenset({400, 422})
+# The error types that say the same for a function that is not one HTTP request: the shared
+# argument refusal, and ``validation``, which plugins gave before that shape existed.
+REFUSED_REQUEST_ERROR_TYPES = frozenset({FUNCTION_REFUSED_ARGUMENTS, 'validation'})
 
-    Stated by the HTTP method in its result, by ``reads_only`` from a plugin whose function is
-    not one HTTP request, or, for Microsoft 365, by the functions that application names as
-    writes. A call that states none of these is taken as able to write.
+
+def _call_only_reads(value, function_name=None, manifest=None, plugins=(), arguments=None):
+    """Whether a call is known to have only read.
+
+    Stated by the action's own definition, by its plugin for the function and arguments
+    (``BasePlugin.call_only_reads``; from 1.0.259, so a call that returned is known too), or,
+    for Microsoft 365, by the functions that application names as writes. An error states it as
+    well: by its HTTP method, or by ``reads_only`` where the function is not one HTTP request.
+    ``value`` is the call's result only when it is an error: a service's own data is never read
+    for this. A call that states none of these is taken as able to write.
     """
     if is_m365_action_manifest(manifest):
         from functions_m365_operations import M365_WRITE_FUNCTIONS
 
         return isinstance(function_name, str) and function_name not in M365_WRITE_FUNCTIONS
+    if manifest is not None and action_is_read_only(manifest):
+        return True
+    for plugin in plugins or ():
+        states = getattr(plugin, 'call_only_reads', None)
+        if callable(states) and states(function_name, arguments or {}) is True:
+            return True
     method = value.get('method')
     if isinstance(method, str):
         return method.lower() in READ_ONLY_HTTP_METHODS
     return value.get('reads_only') is True
 
 
-def _function_result_outcome(value, function_name=None, manifest=None):
+def _function_result_outcome(value, function_name=None, manifest=None, plugins=(), arguments=None):
     """What one function call came to: ``returned``, ``not_found`` or ``failed`` (from 1.0.249).
 
     A service that says the thing a read asked for is not there has answered it. That is read
@@ -136,34 +153,99 @@ def _function_result_outcome(value, function_name=None, manifest=None):
     if (
         (error_type == 'http_status' and value.get('status_code') in NOT_FOUND_HTTP_STATUSES)
         or error_type == 'not_found' or code == 'not_found'
-    ) and _call_only_reads(value, function_name, manifest):
+    ) and _call_only_reads(value, function_name, manifest, plugins, arguments):
         return CALL_NOT_FOUND
     return CALL_FAILED
 
 
-def _call_record(invocation, outcome, manifest):
-    """One call's outcome with its typed parts and its redacted arguments, for the observation."""
-    record = {'function': getattr(invocation.function, 'name', None), 'outcome': outcome}
-    if outcome != CALL_RETURNED:
-        from semantic_kernel_plugins.plugin_invocation_logger import sanitize_plugin_invocation_value
+def _call_arguments(invocation):
+    """A call's arguments by name. An OpenAPI operation is a function of ``**kwargs``: they are inside."""
+    arguments = dict(getattr(invocation, 'arguments', None) or {})
+    if set(arguments) == {'kwargs'} and isinstance(arguments['kwargs'], dict):
+        arguments = arguments['kwargs']
+    return arguments
 
+
+def _call_record(invocation, outcome, manifest, plugins=()):
+    """One call's outcome with its typed parts and its arguments, as they were given.
+
+    ``can_write`` is true for every call not known to have only read, whatever it came to (from
+    1.0.259). ``refused`` is true for a call refused for what it asked, which did nothing.
+    """
+    arguments = _call_arguments(invocation)
+    record = {
+        'function': getattr(invocation.function, 'name', None), 'outcome': outcome, 'arguments': arguments,
+    }
+    value = {}
+    if outcome != CALL_RETURNED:
         value = _result_object(invocation.result.value if invocation.result is not None else None)
         record.update({name: value.get(name) for name in ('error_type', 'status_code', 'method')})
-        # A call refused for its arguments did nothing. Any other failed call that is not known
-        # to have only read may be a write that was not done.
-        record['write_failed'] = (
-            outcome == CALL_FAILED and value.get('error_type') != FUNCTION_REFUSED_ARGUMENTS
-            and not _call_only_reads(value, record['function'], manifest)
+        error = value.get('error')
+        record['refused'] = (
+            value.get('error_type') in REFUSED_REQUEST_ERROR_TYPES
+            or (
+                value.get('error_type') == 'http_status'
+                and value.get('status_code') in REFUSED_REQUEST_HTTP_STATUSES
+            )
+            # Microsoft 365's own closed code for the same.
+            or (is_m365_action_manifest(manifest) and (
+                error.get('code') if isinstance(error, dict) else error
+            ) == 'invalid_parameters')
         )
-        arguments = dict(invocation.arguments or {})
-        if set(arguments) == {'kwargs'} and isinstance(arguments['kwargs'], dict):
-            # An OpenAPI operation is a function of ``**kwargs``: its arguments are inside.
-            arguments = arguments['kwargs']
-        record['arguments'] = sanitize_plugin_invocation_value(arguments)
+    record['can_write'] = not _call_only_reads(value, record['function'], manifest, plugins, arguments)
     return record
 
 
-def _note_function_result(context, invocation, call_index, manifest):
+def _mark_corrected_calls(records):
+    """Mark each failed call that a later call made good, and return the writes left not done.
+
+    A call is made good by a later call that returned and was the same function with the same
+    arguments or, when the failed call was refused for what it asked and so did nothing, the
+    same function at all: that is the corrected request (from 1.0.259). A call whose answer was
+    lost is never made good, because it may have been carried out.
+    """
+    left = []
+    for position, record in enumerate(records):
+        if record['outcome'] != CALL_FAILED:
+            continue
+        if record.get('error_type') != CALL_OUTCOME_UNKNOWN and any(
+            later['outcome'] == CALL_RETURNED and later['function'] == record['function']
+            and (record.get('refused') or later['arguments'] == record['arguments'])
+            for later in records[position + 1:]
+        ):
+            record['corrected'] = True
+        elif record['can_write']:
+            left.append(record)
+    return left
+
+
+def _calls_observation(records):
+    """The step's observation of its calls, with their arguments redacted, or None."""
+    if all(record['outcome'] == CALL_RETURNED for record in records):
+        return None
+    from semantic_kernel_plugins.plugin_invocation_logger import sanitize_plugin_invocation_value
+
+    return action_calls_observation([
+        {**record, 'arguments': sanitize_plugin_invocation_value(record['arguments'])} for record in records
+    ])
+
+
+def _action_call_counts(records, not_done):
+    """What the calls of a step with a write that was not done came to, for its failure."""
+    statuses = {record.get('status_code') for record in not_done}
+    return {
+        'writes_not_done': len(not_done),
+        'writes_returned': sum(
+            record['outcome'] == CALL_RETURNED and record['can_write'] for record in records
+        ),
+        'reads_returned': sum(
+            record['outcome'] == CALL_RETURNED and not record['can_write'] for record in records
+        ),
+        'status_code': statuses.pop() if len(statuses) == 1 else None,
+    }
+
+
+def _note_function_result(context, invocation, call_index, manifest, plugins=()):
     """Record which function an action step called and whether it returned an error.
 
     A function that reports an error returns it as its result, and the step then completes
@@ -178,7 +260,7 @@ def _note_function_result(context, invocation, call_index, manifest):
     """
     value = invocation.result.value if invocation.result is not None else None
     name = getattr(invocation.function, 'name', None)
-    outcome = _function_result_outcome(value, name, manifest)
+    outcome = _function_result_outcome(value, name, manifest, plugins, _call_arguments(invocation))
     failed = outcome == CALL_FAILED
     value = _result_object(value)
     error_type = value.get('error_type') if outcome != CALL_RETURNED else None
@@ -259,7 +341,9 @@ CHART_STEP_INSTRUCTIONS = (
 class ActionExecutionError(RuntimeError):
     """A user-safe failure of the selected action."""
 
-    def __init__(self, message="", *, failure_code=None, diagnostics=None, rule=None, observation=None):
+    def __init__(
+        self, message="", *, failure_code=None, diagnostics=None, rule=None, observation=None, action_calls=None,
+    ):
         super().__init__(message)
         self.orchestration_failure_code = failure_code
         # Which check stopped the action, as a closed token for the log. Never shown or sent.
@@ -273,6 +357,8 @@ class ActionExecutionError(RuntimeError):
         }
         # What the step's calls came to, kept on its record for the plan revision. Never logged.
         self.orchestration_observation = observation
+        # Counts of what the calls did, which the failure's message is written from.
+        self.orchestration_action_calls = action_calls
 
 
 def _document_read_profile(source, *, document_read_mode):
@@ -1241,6 +1327,15 @@ async def invoke_action(
                         },
                     )
                     journal = current_operation_journal()
+                    # The call is stated with the step's others: it ended the step (from 1.0.259).
+                    # It gave no answer, so one that can write may have been carried out.
+                    raised = _call_record(
+                        invocation, CALL_FAILED, manifest, getattr(loader, 'plugin_instances', ()),
+                    )
+                    raised['error_type'] = raised['error_type'] or (
+                        CALL_OUTCOME_UNKNOWN if raised['can_write'] else 'function_raised'
+                    )
+                    call_records.append(raised)
                     failure = (
                         journal.failure if journal is not None and journal.failure is not None
                         else ActionExecutionError(
@@ -1286,8 +1381,10 @@ async def invoke_action(
                         failure_code='document_action_read_failed',
                     )
                     raise failure
+                plugins = getattr(loader, 'plugin_instances', ())
                 call_records.append(_call_record(
-                    invocation, _note_function_result(context, invocation, call_index, manifest), manifest,
+                    invocation, _note_function_result(context, invocation, call_index, manifest, plugins),
+                    manifest, plugins,
                 ))
                 if bound_ids and invocation.result is not None:
                     _track_native_inventory_page(native_chains, invocation)
@@ -1615,17 +1712,33 @@ async def invoke_action(
                         'bound_document_count': len(bound_ids), 'function_call_limit': limit,
                     },
                 )
-            observation = action_calls_observation(call_records)
+            not_done = _mark_corrected_calls(call_records)
+            observation = _calls_observation(call_records)
             outcomes = {record['outcome'] for record in call_records}
-            if not m365_step and CALL_RETURNED not in outcomes and (
-                CALL_NOT_FOUND not in outcomes or any(record['write_failed'] for record in call_records)
-            ):
+            if not_done:
+                # A change the step was to make was not made, so the step did not do its work,
+                # whatever its other calls returned (from 1.0.259). It used to complete when any
+                # call returned data: the steps after it ran as if the change had been made. A
+                # change held for the person's approval is not here: it is either a result
+                # without an error or stopped the step by its own rule above.
+                unknown = any(record.get('error_type') == CALL_OUTCOME_UNKNOWN for record in not_done)
+                raise ActionExecutionError(
+                    'A change the action was to make was not made.',
+                    failure_code='operation_recovery_required' if unknown else 'action_write_not_done',
+                    rule='function_write_outcome_unknown' if unknown else 'function_write_not_done',
+                    diagnostics={
+                        'function_calls_started': calls, 'function_results_captured': len(outputs),
+                        'request_correction_count': request_corrections, 'function_call_limit': limit,
+                        'function_writes_not_done': len(not_done),
+                    },
+                    observation=observation, action_calls=_action_call_counts(call_records, not_done),
+                )
+            if not m365_step and CALL_RETURNED not in outcomes and CALL_NOT_FOUND not in outcomes:
                 # Every call returned an error, so the step gathered nothing (from 0.261.553).
                 # It used to complete, and the answer was written from the errors: one reply
                 # said a deck could not be prepared beside a deck built from a blocked lookup.
                 # A read the service answered with "not found" did not fail (from 1.0.249): the
-                # step completes, and the answer is given which call found nothing. It does not
-                # make up for a write that was not done.
+                # step completes, and the answer is given which call found nothing.
                 # A Microsoft 365 step is left as it was: its refusals stop the step by their
                 # own rule above, and what remains (an item that is not there) is a finding.
                 raise ActionExecutionError(
@@ -1710,10 +1823,21 @@ async def invoke_action(
                 'calls': calls,
                 'charts': len(chart_titles),
                 'operation_receipts': deepcopy(journal.receipts) if journal is not None else [],
-                # A step that has data and a failed call beside it is as before; one that found
-                # nothing for a call says so, with every call that returned no data.
-                'observation': observation if CALL_NOT_FOUND in outcomes else None,
+                # Every read that failed or found nothing beside the data, for the answer (from
+                # 1.0.259; before, a failed read was stated only beside one that found nothing).
+                'observation': observation if any(
+                    record['outcome'] != CALL_RETURNED and not record.get('corrected') for record in call_records
+                ) else None,
             }
+        except Exception as error:
+            if getattr(error, 'orchestration_observation', None) is None and any(
+                record['can_write'] for record in call_records
+            ):
+                # The step stopped for another cause after calls that can make changes: its
+                # record says which were made and which were not.
+                _mark_corrected_calls(call_records)
+                error.orchestration_observation = _calls_observation(call_records)
+            raise
         finally:
             usage = getattr(context, 'token_usage', None)
             if isinstance(usage, dict):

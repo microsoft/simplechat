@@ -2,13 +2,14 @@
 # test_orchestration_run25_completed_results.py
 """
 Functional test for the completed results a turn with no answer delivers.
-Version: 1.0.255
+Version: 1.0.259
 Implemented in: 1.0.255
 
 This test ensures that a turn that ends with no answer names the steps that finished and the
 ones that did not, and that each finished result can be opened under the reply by its owner,
 after the content check a reply passes. An attempt the server follows, a stopped or waiting run
-and an attempt with an answer list nothing.
+and an attempt with an answer list nothing. From 1.0.259 it also covers a turn that ended because an
+action step did not make a change: the step is named as not finished, and has no result to open.
 
 Run 25's OAGT-04 ended after four attempts with two agent reviews and two analyses saved, and
 the person saw one sentence. Its saved turn is replayed here through the real ending: the steps,
@@ -270,6 +271,81 @@ def test_a_turn_with_nothing_the_person_can_do_lists_them_too(turn):
     run, reply = turn.end()
     assert run["turn_disposition"] == "nothing_to_do"
     assert len(run["completed_results"]) == 4 and "These steps finished." in reply["content"]
+
+
+def _write_not_done_failure(records):
+    """The failure the action runtime gives a step whose calls came to ``records``."""
+    actions = importlib.import_module("functions_orchestration_actions")
+    schema = importlib.import_module("functions_orchestration_schema")
+    not_done = actions._mark_corrected_calls(records)
+    return schema.failure_from_exception(actions.ActionExecutionError(
+        failure_code="action_write_not_done", action_calls=actions._action_call_counts(records, not_done),
+    ))
+
+
+def test_a_change_not_made_is_named_as_not_finished_beside_what_finished(real_http_harness, monkeypatch):
+    """A step that read one record and failed to delete another ends the turn with no answer."""
+    def prepared(step_id, title, capability_id="action_invoke"):
+        return {
+            "step_id": step_id, "title": title, "capability_id": capability_id, "role": "gather",
+            "outputs": [{"name": "prepared", "kind": "structured-v1"}],
+        }
+
+    def saved(role, name, kind):
+        return {"status": "complete", "role": role, "outputs": [
+            {"name": name, "kind": kind, "size_bytes": 500, "item_count": 1},
+        ]}
+
+    steps = [
+        {**SAVED_TURN["steps"][0], "outputs": [{"name": "report", "kind": "markdown-v1"}]},
+        prepared("step-2", "List the reports"), prepared("step-3", "Delete the old report"),
+        {**SAVED_TURN["steps"][4], "step_id": "step-4", "title": "Say what was done"},
+    ]
+    turn = Turn(real_http_harness, monkeypatch, steps=steps, attempt={
+        "status": "failed", "outcome": "partial",
+        "execution_steps": [
+            {"step_id": "step-1", "status": "completed", "failure_code": None},
+            {"step_id": "step-2", "status": "completed", "failure_code": None},
+            {"step_id": "step-3", "status": "failed", "failure_code": "action_write_not_done"},
+            {"step_id": "step-4", "status": "skipped", "failure_code": "dependency_unavailable"},
+        ],
+        "failures": [
+            {"step_id": "step-3", "code": "action_write_not_done"},
+            {"step_id": "step-4", "code": "dependency_unavailable"},
+        ],
+        # A failed step saves no result, so what its read returned is not here.
+        "task_results": {
+            "step-1": saved("reason", "report", "markdown-v1"), "step-2": saved("gather", "prepared", "structured-v1"),
+        },
+    })
+    failure = _write_not_done_failure([
+        {"function": "countReports", "outcome": "returned", "can_write": False, "arguments": {}},
+        {"function": "deleteReport", "outcome": "failed", "can_write": True, "arguments": {"id": "7"},
+         "error_type": "http_status", "status_code": 404},
+    ])
+    run, reply = turn.end(result=lambda t: {"failures": [
+        {**failure, "step_id": "step-3"},
+        {**t.harness.schema.build_failure("dependency_unavailable"), "step_id": "step-4"},
+    ]})
+    assert (run["status"], run["failure"]["code"]) == ("failed", "action_write_not_done")
+    assert reply["content"].startswith(
+        "I couldn't finish all of this request.\n\n"
+        "These steps finished. Open each one below to read its result:\n"
+        "- Analyze the first document (document analysis report)\n"
+        "- List the reports (action result)\n\n"
+        "This step did not finish:\n"
+        "- Delete the old report\n\n"
+        "This step did not complete a change it was asked to make (the service answered HTTP 404), so steps that "
+        "need it did not run. Nothing else was changed. What 1 call read is not shown here."
+    ), reply["content"]
+    # The step that was not run because of it is neither finished nor blamed.
+    assert "Say what was done" not in reply["content"]
+    public = reply["metadata"]["orchestration"]["completed_results"]
+    assert [(entry["step_id"], entry["state"]) for entry in public] == [("step-1", "shown"), ("step-2", "shown")]
+    response = turn.open("step-2")
+    assert response.status_code == 200 and "List the reports placeholder." in response.get_json()["text"]
+    response = turn.open("step-3")
+    assert response.status_code == 404
 
 
 def test_a_stopped_run_and_an_answered_run_list_nothing(turn):

@@ -15,6 +15,10 @@ from semantic_kernel_plugins.base_plugin import BasePlugin
 
 
 class BitbucketPlugin(BasePlugin):
+    READ_ONLY_FUNCTIONS = frozenset({
+        "list_repositories", "list_branches", "list_tree", "read_file", "compare_branches",
+    })
+
     def __init__(self, manifest=None):
         super().__init__(manifest)
         self.manifest = manifest

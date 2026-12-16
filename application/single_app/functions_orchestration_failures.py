@@ -110,6 +110,11 @@ FAILURE_MESSAGES = {
         'The action returned no usable function results. No findings from this step were used. '
         'Ask an admin to check the action and model tool support if it keeps failing.'
     ),
+    # A call of an action step that can make a change came back with the change not made (from
+    # 1.0.259). ``build_failure`` adds what the step's other calls did, from typed counts.
+    'action_write_not_done': (
+        'This step did not complete a change it was asked to make, so steps that need it did not run.'
+    ),
     'operation_recovery_required': (
         'An operation may already have run, or its material changed. Check its saved outgoing '
         'action and the external service before creating a new plan. It was not repeated.'
@@ -361,6 +366,7 @@ EXCEPTION_FAILURE_CODES = M365_STEP_FAILURE_CODES | {
     'external_session_required', 'operation_recovery_required', 'integration_input_unavailable',
     'action_initialization_failed', 'document_reader_identity_mismatch',
     'document_action_read_failed', 'document_action_read_unsupported', 'action_results_missing',
+    'action_write_not_done',
     'display_text_withheld', STORAGE_FAILURE_CODE,
 }
 # Steps that hand work to an integration; input-reading failures have their own code.
@@ -395,6 +401,7 @@ def build_failure(
     code='step_failed', *, step_id=None, capability_id=None, provider_status=None, m365_sources=None,
     approval_id=None, calculation_cause=None, calculation_revisable=None, repeats_on_retry=None,
     render_refusal=None, retry_after_seconds=None, execution_code=None, subject_sha256=None,
+    action_calls=None,
 ):
     """Only application-owned text may cross a failure boundary.
 
@@ -405,6 +412,10 @@ def build_failure(
     ``subject_sha256`` a digest of what the refusal was about (``observation_subject``). With the
     capability and the code they say what failed, so a revised plan whose steps have other names
     is recognized when it fails the same way (``failure_signature``; from 1.0.189).
+
+    ``action_calls`` counts what the calls of an action step came to when a change was not made
+    (``action_call_counts``; from 1.0.259). The message is written from the counts, so the reply,
+    which is all a later turn is given of this step, says what was done and what was not.
     """
     code = code if code in FAILURE_MESSAGES else 'step_failed'
     result = {'code': code, 'message': FAILURE_MESSAGES[code]}
@@ -439,6 +450,10 @@ def build_failure(
         result['execution_code'] = execution_code
     if type(subject_sha256) is str and _SHA256_HEX.fullmatch(subject_sha256):
         result['subject_sha256'] = subject_sha256
+    counts = _action_call_counts(action_calls) if code == 'action_write_not_done' else None
+    if counts:
+        result['action_calls'] = counts
+        result['message'] = _write_not_done_message(counts)
     refusal = _render_refusal(render_refusal)
     if refusal:
         # The rule a renderer refused a file's content for: names and counts only.
@@ -449,6 +464,40 @@ def build_failure(
     ):
         result['retry_after_seconds'] = retry_after_seconds
     return result
+
+
+_ACTION_CALL_COUNTS = ('writes_not_done', 'writes_returned', 'reads_returned')
+
+
+def _action_call_counts(value):
+    """The counts a failure may carry of an action step's calls, or None. Bounded here once more."""
+    if not isinstance(value, dict):
+        return None
+    counts = {name: value.get(name) for name in _ACTION_CALL_COUNTS}
+    if any(type(count) is not int or not 0 <= count <= 10000 for count in counts.values()) or not counts[
+        'writes_not_done'
+    ]:
+        return None
+    status = value.get('status_code')
+    return {**counts, **({'status_code': status} if type(status) is int and 100 <= status <= 599 else {})}
+
+
+def _write_not_done_message(counts):
+    """What an action step did and did not do, in fixed words and typed counts."""
+    not_done, done, read = (counts[name] for name in _ACTION_CALL_COUNTS)
+    status = f' (the service answered HTTP {counts["status_code"]})' if 'status_code' in counts else ''
+    changes = 'a change' if not_done == 1 else f'{not_done} changes'
+    sentences = [
+        f'This step did not complete {changes} it was asked to make{status}, so steps that need it did not run.',
+        'Nothing else was changed.' if not done
+        else '1 other call that can make changes completed and was not undone.' if done == 1
+        else f'{done} other calls that can make changes completed and were not undone.',
+    ]
+    if read:
+        sentences.append(
+            'What 1 call read is not shown here.' if read == 1 else f'What {read} calls read is not shown here.'
+        )
+    return ' '.join(sentences)
 
 
 def _render_refusal(value):
@@ -486,6 +535,7 @@ def safe_failure(value, *, step_id=None, capability_id=None):
         retry_after_seconds=value.get('retry_after_seconds'),
         execution_code=value.get('execution_code'),
         subject_sha256=value.get('subject_sha256'),
+        action_calls=value.get('action_calls'),
     )
 
 
@@ -563,24 +613,42 @@ ACTION_CALL_OUTCOMES = 'action_call_outcomes'
 # The call came back with data; the thing it asked for is not there, which is the service's
 # answer to it; or the call itself failed.
 CALL_RETURNED, CALL_NOT_FOUND, CALL_FAILED = 'returned', 'not_found', 'failed'
+# The error type of a write that was sent and whose answer was lost.
+CALL_OUTCOME_UNKNOWN = 'outcome_unknown'
 ACTION_CALLS_MAX = 10
 ACTION_CALL_ARGUMENTS_MAX = 12
 ACTION_CALL_ARGUMENT_CHARS = 200
 
 
 def action_calls_observation(calls):
-    """The typed observation of an action step's calls that returned no data, or None.
+    """The typed observation of an action step's calls, or None when every one returned data.
 
     ``calls`` holds every call in order: ``function``, ``outcome``, ``arguments`` (already
     redacted) and, where the result was typed, ``error_type``, ``status_code`` and ``method``.
     Nothing of a service's reply text is kept. The list is bounded and says when it is cut.
+
+    From 1.0.259 the calls that returned are listed too, and ``can_write`` marks each call not
+    known to have only read: one that returned is not to be made again, and one that failed is
+    a change that was not made (``corrected`` when a later call made it) or, with the error type
+    ``outcome_unknown``, one that may have been. When the list is cut, reads that returned are
+    left out first.
     """
     calls = list(calls or ())
+    if not any(call.get('outcome') in (CALL_NOT_FOUND, CALL_FAILED) for call in calls):
+        return None
+    listed = [
+        (position, call) for position, call in enumerate(calls, start=1)
+        if call.get('outcome') in (CALL_RETURNED, CALL_NOT_FOUND, CALL_FAILED)
+    ]
+    kept = sorted(
+        listed, key=lambda item: item[1]['outcome'] == CALL_RETURNED and not item[1].get('can_write'),
+    )[:ACTION_CALLS_MAX]
     stated = []
-    for position, call in enumerate(calls, start=1):
-        if call.get('outcome') not in (CALL_NOT_FOUND, CALL_FAILED):
-            continue
+    for position, call in sorted(kept, key=lambda item: item[0]):
         entry = {'position': position, 'outcome': call['outcome']}
+        for name in ('can_write', 'corrected'):
+            if call.get(name) is True:
+                entry[name] = True
         if isinstance(call.get('function'), str) and call['function']:
             entry['function'] = call['function'][:OBSERVED_NAME_CHARS]
         if type(call.get('error_type')) is str and _CLOSED_CODE.fullmatch(call['error_type']):
@@ -589,6 +657,9 @@ def action_calls_observation(calls):
             entry['status_code'] = call['status_code']
         if type(call.get('method')) is str and re.fullmatch(r'[A-Z]{3,10}', call['method']):
             entry['method'] = call['method']
+        if call['outcome'] == CALL_RETURNED and not call.get('can_write'):
+            stated.append(entry)
+            continue
         arguments = call.get('arguments') if isinstance(call.get('arguments'), dict) else {}
         entry['arguments'] = {
             str(name)[:OBSERVED_NAME_CHARS]: (
@@ -599,12 +670,8 @@ def action_calls_observation(calls):
             for name, value in list(arguments.items())[:ACTION_CALL_ARGUMENTS_MAX]
         }
         stated.append(entry)
-    if not stated:
-        return None
-    observation = {
-        'code': ACTION_CALL_OUTCOMES, 'call_count': len(calls), 'calls': stated[:ACTION_CALLS_MAX],
-    }
-    if len(stated) > ACTION_CALLS_MAX:
+    observation = {'code': ACTION_CALL_OUTCOMES, 'call_count': len(calls), 'calls': stated}
+    if len(listed) > ACTION_CALLS_MAX:
         observation['calls_not_all_listed'] = True
     return observation
 

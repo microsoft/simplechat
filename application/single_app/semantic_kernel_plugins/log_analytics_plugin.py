@@ -27,6 +27,11 @@ except ImportError:
     DefaultAzureCredential = None
 
 class LogAnalyticsPlugin(BasePlugin):
+    READ_ONLY_FUNCTIONS = frozenset({
+        "get_all_table_schemas", "list_tables", "get_table_schema", "run_query", "summarize_results",
+        "get_query_history", "validate_query",
+    })
+
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         self.manifest = manifest or {}
         # Ensure required manifest/additionalFields paths are present

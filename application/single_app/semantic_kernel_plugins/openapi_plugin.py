@@ -65,6 +65,7 @@ from semantic_kernel_plugins.plugin_invocation_logger import (
     plugin_function_logger,
     report_plugin_invocation_failure,
 )
+from functions_action_manifest import READ_ONLY_HTTP_METHODS
 from functions_debug import debug_print
 from functions_appinsights import log_event
 from functions_operation_journal_context import current_operation_journal
@@ -362,6 +363,62 @@ class OpenApiPlugin(BasePlugin):
         if operation_id:
             return operation_id
         return f"{method}_{path.replace('/', '_').replace('{', '').replace('}', '')}"
+
+    READ_ONLY_FUNCTIONS = frozenset({"get_available_operations", "list_available_apis"})
+
+    def call_only_reads(self, function_name, arguments=None):
+        """A call only reads when the operation it runs is a GET or a HEAD.
+
+        ``call_operation`` runs the operation its ``operation_id`` finds, by the same lookup.
+        """
+        if function_name in self.READ_ONLY_FUNCTIONS:
+            return True
+        if function_name == "call_operation":
+            operation_id = (arguments or {}).get("operation_id")
+            try:
+                found = self._find_operation(operation_id) if isinstance(operation_id, str) else None
+            except PermissionError:
+                found = None
+            return found is not None and found[2].lower() in READ_ONLY_HTTP_METHODS
+        methods = [
+            method for path, operations in self.openapi.get("paths", {}).items()
+            for method, operation in operations.items()
+            if isinstance(operation, dict) and self._operation_function_name(method, path, operation) == function_name
+        ]
+        return bool(methods) and all(method.lower() in READ_ONLY_HTTP_METHODS for method in methods)
+
+    def _find_operation(self, operation_id: str):
+        """The operation ``call_operation`` runs for this id, as (id, path, method, definition), or None."""
+        operations = [
+            (self._operation_function_name(method, path, operation), path, method, operation)
+            for path, path_operations in self.openapi.get("paths", {}).items()
+            for method, operation in path_operations.items() if isinstance(operation, dict)
+        ]
+        # Try exact match first
+        for found in operations:
+            if found[0] == operation_id:
+                self._reject_disallowed_operation(operation_id)
+                return found
+        available_ops = [found[0] for found in operations if self._is_operation_allowed(found[0])]
+        # Try common operation name variations: removed prefixes and suffixes, and case
+        variations = [
+            operation_id.replace("getApp", "get"),  # getAppMetrics -> getMetrics
+            operation_id.replace("App", ""),        # getAppMetrics -> getMetrics
+            operation_id.replace("get", ""),        # getMetrics -> Metrics
+            operation_id.lower(),                   # Case insensitive
+            operation_id.capitalize(),              # First letter caps
+        ]
+        for variation in variations:
+            for available_op in available_ops:
+                if available_op and (
+                    variation.lower() == available_op.lower()
+                    or available_op.endswith(variation) or variation in available_op.lower()
+                ):
+                    log_event(
+                        "[OPEN_API_PLUGIN] Found fuzzy operation match", extra={"operation_name": available_op},
+                    )
+                    return next(found for found in operations if found[0] == available_op)
+        return None
 
     def _is_operation_allowed(self, operation_id: str) -> bool:
         """Return whether an operation is enabled for this plugin."""
@@ -1418,75 +1475,8 @@ class OpenApiPlugin(BasePlugin):
         
         log_event("[OPEN_API_PLUGIN] call_operation called", extra={"operation_name": operation_id, "argument_count": len(kwargs)})
         
-        # Find the operation in the spec
-        operation_found = False
-        operation_data = None
-        operation_path = None
-        operation_method = None
-        
-        # Try exact match first
-        for path, ops in self.openapi.get("paths", {}).items():
-            for method, op in ops.items():
-                if not isinstance(op, dict):
-                    continue
-                candidate_operation_id = self._operation_function_name(method, path, op)
-                if candidate_operation_id == operation_id:
-                    self._reject_disallowed_operation(candidate_operation_id)
-                    operation_found = True
-                    operation_data = op
-                    operation_path = path
-                    operation_method = method
-                    operation_id = candidate_operation_id
-                    break
-            if operation_found:
-                break
-        
-        # If not found, try common operation name variations
-        if not operation_found:
-            available_ops = [
-                self._operation_function_name(method, path, op)
-                for path, path_ops in self.openapi.get("paths", {}).items()
-                for method, op in path_ops.items()
-                if isinstance(op, dict) and self._is_operation_allowed(self._operation_function_name(method, path, op))
-            ]
-            
-            # Try removing common prefixes/suffixes
-            variations = [
-                operation_id.replace("getApp", "get"),  # getAppMetrics -> getMetrics
-                operation_id.replace("App", ""),        # getAppMetrics -> getMetrics
-                operation_id.replace("get", ""),        # getMetrics -> Metrics
-                operation_id.lower(),                   # Case insensitive
-                operation_id.capitalize(),              # First letter caps
-            ]
-            
-            # Try fuzzy matching
-            for variation in variations:
-                for available_op in available_ops:
-                    if available_op and (variation == available_op or 
-                                       variation.lower() == available_op.lower() or
-                                       available_op.endswith(variation) or
-                                       variation in available_op.lower()):
-                        log_event("[OPEN_API_PLUGIN] Found fuzzy operation match", extra={"operation_name": available_op})
-                        operation_id = available_op  # Update to use the correct operation ID
-                        
-                        # Find the matched operation
-                        for path, ops in self.openapi.get("paths", {}).items():
-                            for method, op in ops.items():
-                                if not isinstance(op, dict):
-                                    continue
-                                if self._operation_function_name(method, path, op) == available_op:
-                                    operation_found = True
-                                    operation_data = op
-                                    operation_path = path
-                                    operation_method = method
-                                    break
-                            if operation_found:
-                                break
-                        break
-                if operation_found:
-                    break
-        
-        if not operation_found:
+        found = self._find_operation(operation_id)
+        if found is None:
             error_msg = f"Operation '{operation_id}' not found in OpenAPI specification"
             logging.error(f"[OPEN_API_PLUGIN] {error_msg}")
             available_ops = [
@@ -1498,6 +1488,7 @@ class OpenApiPlugin(BasePlugin):
             logging.error(f"[OPEN_API_PLUGIN] Available operations: {available_ops}")
             raise ValueError(error_msg)
         
+        operation_id, operation_path, operation_method, operation_data = found
         log_event("[OPEN_API_PLUGIN] Found operation", extra={"operation_name": operation_id, "http_method": operation_method.upper()})
         
         # Call the actual API operation

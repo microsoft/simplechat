@@ -67,6 +67,24 @@ class McpPlugin(BasePlugin):
             normalize_mcp_tool_metadata(self._additional_fields.get("mcp_tools", []))
         ))
 
+    READ_ONLY_FUNCTIONS = frozenset({"list_configured_tools"})
+
+    def call_only_reads(self, function_name, arguments=None):
+        """A tool only reads when its own definition says so (the MCP ``readOnlyHint`` annotation).
+
+        The definition is the one the action was configured with, matched to its approved
+        fingerprint. A tool that says nothing is treated as able to write, as MCP defines.
+        """
+        if function_name in self.READ_ONLY_FUNCTIONS:
+            return True
+        name, field = function_name, "function_name"
+        if function_name == "call_tool":
+            name, field = str((arguments or {}).get("tool_name") or "").strip(), "original_name"
+        tools = [tool for tool in self._tools if name and tool.get(field) == name]
+        return bool(tools) and all(
+            (tool.get("annotations") or {}).get("readOnlyHint") is True for tool in tools
+        )
+
     def _validate_manifest(self):
         if not isinstance(self.manifest, dict) or resolve_action_type(self.manifest) != MCP_PLUGIN_TYPE:
             raise McpConfigurationError("Only an MCP action can use an MCP connector.")
