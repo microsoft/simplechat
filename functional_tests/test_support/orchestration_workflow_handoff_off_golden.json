@@ -126,6 +126,26 @@
    "Gather placement describes planning purpose, not a read-only promise; charting retrieved",
    "rows remains part of that knowledge step.",
    "",
+   "Fields only a person gives. Where a function in an action's",
+   "operation_capabilities lists person_fields, it sends something to people or puts it on a calendar.",
+   "A step that uses that action with execution_intent operate states person_fields, a step key beside",
+   "arguments: a list of objects, or [] when the step calls none of those functions. Each object is",
+   "{\"function\", \"field\", \"origin\"} with what the origin needs, and covers every field in needed for",
+   "each function the step calls:",
+   "- \"request\" with \"value\": the user's message gives it.",
+   "- \"answer\" with \"value\": an answer in clarifications or person_field_answers gives it.",
+   "- \"found\" with \"source\": \"directory\" when this step looks the person up, with the name in \"value\",",
+   "  or the name of one of this step's inputs whose records hold it. Only where delivery_mode is",
+   "  draft_manual. A date or time is never in the directory.",
+   "- \"ask\": nobody has given it.",
+   "Never write a value nobody gave; state ask. Before the step runs the server asks the user for",
+   "every field stated ask, in one form beside the prepared content, so do not ask for them with a",
+   "question of your own and do not leave the step out because one is missing. State a field in",
+   "only_if_requested only when the request gives it, and never as ask. A value for people is a list of",
+   "email addresses, where \"self\" is the signed-in user. A date and time is YYYY-MM-DDTHH:MM in the",
+   "user's time zone, or in the zone stated for the timezone field. A step that makes several emails or",
+   "invites gives each its own number in \"item\", starting at 1.",
+   "",
    "An action whose catalog says document_binding_supported can read selected workspace",
    "documents directly, including their available native metadata. Bind its exact source IDs",
    "in arguments.document_ids and bind its prepared output to compose. Copy action_ref exactly",
@@ -1167,6 +1187,26 @@
    "Gather placement describes planning purpose, not a read-only promise; charting retrieved",
    "rows remains part of that knowledge step.",
    "",
+   "Fields only a person gives. Where a function in an action's",
+   "operation_capabilities lists person_fields, it sends something to people or puts it on a calendar.",
+   "A step that uses that action with execution_intent operate states person_fields, a step key beside",
+   "arguments: a list of objects, or [] when the step calls none of those functions. Each object is",
+   "{\"function\", \"field\", \"origin\"} with what the origin needs, and covers every field in needed for",
+   "each function the step calls:",
+   "- \"request\" with \"value\": the user's message gives it.",
+   "- \"answer\" with \"value\": an answer in clarifications or person_field_answers gives it.",
+   "- \"found\" with \"source\": \"directory\" when this step looks the person up, with the name in \"value\",",
+   "  or the name of one of this step's inputs whose records hold it. Only where delivery_mode is",
+   "  draft_manual. A date or time is never in the directory.",
+   "- \"ask\": nobody has given it.",
+   "Never write a value nobody gave; state ask. Before the step runs the server asks the user for",
+   "every field stated ask, in one form beside the prepared content, so do not ask for them with a",
+   "question of your own and do not leave the step out because one is missing. State a field in",
+   "only_if_requested only when the request gives it, and never as ask. A value for people is a list of",
+   "email addresses, where \"self\" is the signed-in user. A date and time is YYYY-MM-DDTHH:MM in the",
+   "user's time zone, or in the zone stated for the timezone field. A step that makes several emails or",
+   "invites gives each its own number in \"item\", starting at 1.",
+   "",
    "An action whose catalog says document_binding_supported can read selected workspace",
    "documents directly, including their available native metadata. Bind its exact source IDs",
    "in arguments.document_ids and bind its prepared output to compose. Copy action_ref exactly",
@@ -1601,6 +1641,26 @@
    "assumption that a draft, pending approval or scheduled operation has already been sent.",
    "Gather placement describes planning purpose, not a read-only promise; charting retrieved",
    "rows remains part of that knowledge step.",
+   "",
+   "Fields only a person gives. Where a function in an action's",
+   "operation_capabilities lists person_fields, it sends something to people or puts it on a calendar.",
+   "A step that uses that action with execution_intent operate states person_fields, a step key beside",
+   "arguments: a list of objects, or [] when the step calls none of those functions. Each object is",
+   "{\"function\", \"field\", \"origin\"} with what the origin needs, and covers every field in needed for",
+   "each function the step calls:",
+   "- \"request\" with \"value\": the user's message gives it.",
+   "- \"answer\" with \"value\": an answer in clarifications or person_field_answers gives it.",
+   "- \"found\" with \"source\": \"directory\" when this step looks the person up, with the name in \"value\",",
+   "  or the name of one of this step's inputs whose records hold it. Only where delivery_mode is",
+   "  draft_manual. A date or time is never in the directory.",
+   "- \"ask\": nobody has given it.",
+   "Never write a value nobody gave; state ask. Before the step runs the server asks the user for",
+   "every field stated ask, in one form beside the prepared content, so do not ask for them with a",
+   "question of your own and do not leave the step out because one is missing. State a field in",
+   "only_if_requested only when the request gives it, and never as ask. A value for people is a list of",
+   "email addresses, where \"self\" is the signed-in user. A date and time is YYYY-MM-DDTHH:MM in the",
+   "user's time zone, or in the zone stated for the timezone field. A step that makes several emails or",
+   "invites gives each its own number in \"item\", starting at 1.",
    "",
    "An action whose catalog says document_binding_supported can read selected workspace",
    "documents directly, including their available native metadata. Bind its exact source IDs",
@@ -2079,6 +2139,26 @@
    "assumption that a draft, pending approval or scheduled operation has already been sent.",
    "Gather placement describes planning purpose, not a read-only promise; charting retrieved",
    "rows remains part of that knowledge step.",
+   "",
+   "Fields only a person gives. Where a function in an action's",
+   "operation_capabilities lists person_fields, it sends something to people or puts it on a calendar.",
+   "A step that uses that action with execution_intent operate states person_fields, a step key beside",
+   "arguments: a list of objects, or [] when the step calls none of those functions. Each object is",
+   "{\"function\", \"field\", \"origin\"} with what the origin needs, and covers every field in needed for",
+   "each function the step calls:",
+   "- \"request\" with \"value\": the user's message gives it.",
+   "- \"answer\" with \"value\": an answer in clarifications or person_field_answers gives it.",
+   "- \"found\" with \"source\": \"directory\" when this step looks the person up, with the name in \"value\",",
+   "  or the name of one of this step's inputs whose records hold it. Only where delivery_mode is",
+   "  draft_manual. A date or time is never in the directory.",
+   "- \"ask\": nobody has given it.",
+   "Never write a value nobody gave; state ask. Before the step runs the server asks the user for",
+   "every field stated ask, in one form beside the prepared content, so do not ask for them with a",
+   "question of your own and do not leave the step out because one is missing. State a field in",
+   "only_if_requested only when the request gives it, and never as ask. A value for people is a list of",
+   "email addresses, where \"self\" is the signed-in user. A date and time is YYYY-MM-DDTHH:MM in the",
+   "user's time zone, or in the zone stated for the timezone field. A step that makes several emails or",
+   "invites gives each its own number in \"item\", starting at 1.",
    "",
    "An action whose catalog says document_binding_supported can read selected workspace",
    "documents directly, including their available native metadata. Bind its exact source IDs",
@@ -2673,6 +2753,26 @@
    "assumption that a draft, pending approval or scheduled operation has already been sent.",
    "Gather placement describes planning purpose, not a read-only promise; charting retrieved",
    "rows remains part of that knowledge step.",
+   "",
+   "Fields only a person gives. Where a function in an action's",
+   "operation_capabilities lists person_fields, it sends something to people or puts it on a calendar.",
+   "A step that uses that action with execution_intent operate states person_fields, a step key beside",
+   "arguments: a list of objects, or [] when the step calls none of those functions. Each object is",
+   "{\"function\", \"field\", \"origin\"} with what the origin needs, and covers every field in needed for",
+   "each function the step calls:",
+   "- \"request\" with \"value\": the user's message gives it.",
+   "- \"answer\" with \"value\": an answer in clarifications or person_field_answers gives it.",
+   "- \"found\" with \"source\": \"directory\" when this step looks the person up, with the name in \"value\",",
+   "  or the name of one of this step's inputs whose records hold it. Only where delivery_mode is",
+   "  draft_manual. A date or time is never in the directory.",
+   "- \"ask\": nobody has given it.",
+   "Never write a value nobody gave; state ask. Before the step runs the server asks the user for",
+   "every field stated ask, in one form beside the prepared content, so do not ask for them with a",
+   "question of your own and do not leave the step out because one is missing. State a field in",
+   "only_if_requested only when the request gives it, and never as ask. A value for people is a list of",
+   "email addresses, where \"self\" is the signed-in user. A date and time is YYYY-MM-DDTHH:MM in the",
+   "user's time zone, or in the zone stated for the timezone field. A step that makes several emails or",
+   "invites gives each its own number in \"item\", starting at 1.",
    "",
    "An action whose catalog says document_binding_supported can read selected workspace",
    "documents directly, including their available native metadata. Bind its exact source IDs",
@@ -58890,6 +58990,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -59073,6 +59174,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -59277,6 +59379,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -59516,6 +59619,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -59746,6 +59850,7 @@
          "name": "Contract watcher"
         }
        ],
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -60149,6 +60254,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -60332,6 +60438,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -60536,6 +60643,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -60898,6 +61006,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -61081,6 +61190,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -61285,6 +61395,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -61912,6 +62023,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -62093,6 +62205,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -62295,6 +62408,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -63200,6 +63314,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -63381,6 +63496,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -63583,6 +63699,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -64488,6 +64605,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -64669,6 +64787,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -64871,6 +64990,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -65251,6 +65371,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -65434,6 +65555,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -65638,6 +65760,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -66028,6 +66151,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -66211,6 +66335,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -66415,6 +66540,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -67333,6 +67459,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -67516,6 +67643,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -67720,6 +67848,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -68254,6 +68383,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -68437,6 +68567,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -68641,6 +68772,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -69291,6 +69423,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -69474,6 +69607,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -69678,6 +69812,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -70082,6 +70217,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -70265,6 +70401,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",
@@ -70469,6 +70606,7 @@
         }
        ],
        "status": "awaiting_approval",
+       "person_fields_version": 1,
        "planner_model": "golden-deployment",
        "planner": {
         "label": "golden-deployment",

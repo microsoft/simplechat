@@ -58,7 +58,9 @@ import logging
 import re
 from copy import deepcopy
 
+from agent_interaction_contracts import UserInputRequired
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
+from functions_m365_pending_review import iana_time_zone
 from functions_orchestration_context import (
     build_current_message_search_text,
     build_elicitation_user_request,
@@ -73,10 +75,16 @@ from functions_orchestration_invocation_capture import (
     OrchestrationInvocationHeldError,
     OrchestrationInvocationServiceError,
 )
+from functions_orchestration_operations import IntegrationInputError, integration_inputs
+from functions_orchestration_person_fields import (
+    PersonFieldGate, asked_points, gate_items, not_made_text, prepared_content, step_functions,
+)
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, digest as validate_result_digest,
 )
-from functions_orchestration_result_runtime import retain_document_search_result, source_selection_provenance
+from functions_orchestration_result_runtime import (
+    retain_document_search_result, retain_step_statement, source_selection_provenance,
+)
 from functions_orchestration_timing import OrchestrationExecutionStopped
 from functions_orchestration_turn_ledger import ledger_of
 from functions_mixed_source_orchestration import (
@@ -2579,14 +2587,16 @@ def _credential_step_continuation(step, context):
         "user_input_enabled": bool(getattr(_ctx(context, "agent_execution_identity"), "supports_user_input", False)),
     }
     wait = (_ctx(context, "pending_results", {}) or {}).get(step["step_id"])
-    if isinstance(wait, dict) and wait.get("kind") in {"action_credentials", "user_input"}:
+    requests = _ctx(context, "field_requests")
+    if isinstance(wait, dict) and wait.get("kind") in {"action_credentials", "user_input"} and not (
+        # The server's own form comes before the step's work, so there is no paused call to resume.
+        requests is not None and requests.owns(wait.get("request_id"), step["step_id"])
+    ):
         descriptor["resume"] = True
     return descriptor
 
 
 def _credential_wait_result(error, emit):
-    from agent_interaction_contracts import UserInputRequired
-
     _emit(emit, error.event)
     if isinstance(error, UserInputRequired):
         return build_step_result(
@@ -2599,9 +2609,69 @@ def _credential_wait_result(error, emit):
     )
 
 
+def _person_field_gate(step, context, emit):
+    """``(gate, result)``: what this step may send or create, or the result to end it with now.
+
+    For a step whose plan states its person fields (from 1.0.268). The result is the wait on the
+    form, or the step's finished result when none of its emails or invites is to be made.
+    """
+    if _ctx(context, 'person_fields_stated') is not True or not isinstance(step.get('person_fields'), list):
+        return None, None
+    modes = step_functions(step, _ctx(context, 'action_catalog', []) or [])
+    if not modes:
+        return None, None
+    requests = _ctx(context, 'field_requests')
+    resolved = requests.resolve(step) if requests is not None else {}
+    if requests is not None and any(point['key'] not in resolved for point in asked_points(step)):
+        question = requests.ask(
+            step, context, descriptor=_credential_step_continuation(step, context), modes=modes,
+        )
+        if question is not None:
+            return None, _credential_wait_result(UserInputRequired(question), emit)
+        resolved = requests.resolve(step)
+    try:
+        named_inputs = integration_inputs(step, context)
+    except IntegrationInputError as error:
+        return None, _failed_result('The action could not complete.', error)
+    gate = PersonFieldGate(
+        gate_items(step, resolved), named_inputs=named_inputs, self_address=_ctx(context, 'user_email'),
+        time_zone=_ctx(context, 'time_zone'), zone_name=iana_time_zone, modes=modes,
+    )
+    if gate.items and all(item['reason'] for item in gate.items):
+        return gate, _not_made_result(step, context, gate, named_inputs)
+    return gate, None
+
+
+def _not_made_notes(gate, named_inputs):
+    """What the step did not make and why, with the content it held, for the step that answers."""
+    lines = [not_made_text(entry) for entry in gate.not_made()]
+    if not lines:
+        return []
+    content = prepared_content(named_inputs)
+    return ['Recorded by the server: ' + ' '.join(lines) + (
+        ' Give the user the prepared content in the reply, and say why it was not sent or created.\n'
+        f'Prepared content:\n{content}' if content else ' Say why in the reply.'
+    )]
+
+
+def _not_made_result(step, context, gate, named_inputs):
+    """The finished result of a step that had nothing to make: no model ran and nothing was called."""
+    notes = _not_made_notes(gate, named_inputs)
+    result = build_step_result(
+        status=STEP_STATUS_COMPLETED, notes=notes,
+        summary=' '.join(not_made_text(entry) for entry in gate.not_made()),
+        task_result=retain_step_statement(step, context, notes),
+    )
+    result['person_fields_not_made'] = gate.not_made()
+    return result
+
+
 def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requested):
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Action execution was cancelled.')
+    person_gate, person_result = _person_field_gate(step, context, emit)
+    if person_result is not None:
+        return person_result
     # Action dependencies initialize SK/Azure; keep them out of the adapter import path.
     import asyncio
     from agent_execution_context import AgentExecutionCancelled
@@ -2635,10 +2705,12 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
     _emit(emit, _progress(step, CAPABILITY_ACTION_INVOKE, f'Using action {display_name}'))
     visual_request = _step_visuals(context, settings, task, step=step)
     task = _with_conversation_reference(task, context)
+    if person_gate is not None:
+        task = f'{task}\n\n{json.dumps({"person_fields": person_gate.task()}, ensure_ascii=False)}'
     try:
         from functions_orchestration_operations import integration_inputs, operation_step_scope
 
-        named_inputs = integration_inputs(step, context)
+        named_inputs = person_gate.named_inputs if person_gate is not None else integration_inputs(step, context)
         # The step trusts the signed-in session, like classic chat: current access to the
         # conversation, the run's step and this exact action is rechecked here, and the action
         # then runs without configuration attestation.
@@ -2726,7 +2798,7 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
             credential_continuation(_credential_step_continuation(step, context)),
             orchestration_action_card_events(_m365_card_callback(step, context, emit)),
             m365_display_time_zone(_ctx(context, 'time_zone')),
-            operation_step_scope(step, context, user_id, named_inputs),
+            operation_step_scope(step, context, user_id, named_inputs, person_gate),
         ):
             result = asyncio.run(invoke_action(
                 action_ref, task, context, settings=settings, user_id=user_id,
@@ -2808,6 +2880,7 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
         notes=[
             f'Action "{display_name}" findings:\n{result["findings"]}',
             *_action_call_notes(display_name, observation), *_m365_sources_notes(citations),
+            *(_not_made_notes(person_gate, named_inputs) if person_gate is not None else ()),
         ],
         citations=citations,
         artifacts=result['artifacts'],
@@ -2815,6 +2888,8 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
     )
     if observation:
         completed['observation'] = observation
+    if person_gate is not None and person_gate.not_made():
+        completed['person_fields_not_made'] = person_gate.not_made()
     return completed
 
 

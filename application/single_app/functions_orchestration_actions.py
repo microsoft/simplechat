@@ -67,6 +67,7 @@ from functions_orchestration_model_capture import azure_chat_construction_metada
 from functions_orchestration_operations import (
     INTEGRATION_INPUT_POLICY, current_operation_journal, require_integration_model_budget,
 )
+from functions_orchestration_person_fields import REFUSAL_CODE as PERSON_FIELD_CHANGED
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE,
     resolve_available_capability_ids,
@@ -180,6 +181,10 @@ def _call_record(invocation, outcome, manifest, plugins=()):
     if outcome != CALL_RETURNED:
         value = _result_object(invocation.result.value if invocation.result is not None else None)
         record.update({name: value.get(name) for name in ('error_type', 'status_code', 'method')})
+        if value.get('error') == PERSON_FIELD_CHANGED:
+            # Held before it left, for a recipient or a time nobody gave. The step says so itself:
+            # it did its work, and its record names what was not made (from 1.0.268).
+            record['held'] = True
         error = value.get('error')
         record['refused'] = (
             value.get('error_type') in REFUSED_REQUEST_ERROR_TYPES
@@ -214,7 +219,7 @@ def _mark_corrected_calls(records):
             for later in records[position + 1:]
         ):
             record['corrected'] = True
-        elif record['can_write']:
+        elif record['can_write'] and not record.get('held'):
             left.append(record)
     return left
 

@@ -46,6 +46,7 @@ from functions_orchestration_context import (
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_model_routing import assign_step_models, authorized_routing_candidates
 from functions_orchestration_models import OrchestrationModelError, resolve_orchestration_model
+from functions_orchestration_field_requests import person_field_answers
 from functions_orchestration_memory import load_orchestration_memory, validate_memory_audience
 from functions_orchestration_events import merge_reasoning_adjustments
 from functions_orchestration_plan_revisions import (
@@ -54,6 +55,9 @@ from functions_orchestration_plan_revisions import (
     read_revision_run,
     resolve_revision_export_catalog,
     resolve_revision_result_aliases,
+)
+from functions_orchestration_person_fields import (
+    PERSON_FIELDS_VERSION, PERSON_FIELDS_VERSION_KEY, states_person_fields,
 )
 from functions_orchestration_planner import conversation_retrieval_allowed, plan_request
 from functions_orchestration_registry import required_capability_ids, resolve_available_capabilities
@@ -532,6 +536,9 @@ def validate_edited_plan(
         # No planner is asked here: a saved plan that stood without these stands again.
         standing_rules=STANDING_RULES,
     )
+    if states_person_fields(plan):
+        # normalize_plan makes a plan anew; one that states its person fields is still held to them.
+        checked[PERSON_FIELDS_VERSION_KEY] = PERSON_FIELDS_VERSION
     if seeds.get('model_routing') == 'auto':
         # normalize_plan strips server-owned bindings. Re-bind an Auto plan to the current
         # authorized inventory instead of letting an edit silently turn Auto routing off.
@@ -798,6 +805,8 @@ def build_plan_edit_outcome(
         memory_context=memory_context,
         # The turn's own zone, so a revised plan reads the same calendar as the plan it revises.
         time_zone=context.get('time_zone'),
+        # What this turn's forms asked before a step, and what they were given (from 1.0.268).
+        person_field_answers=person_field_answers(record),
     )
     if callable(result_alias_facts) and existing_results:
         # What each earlier result is and the documents behind it, for the plan's rules and

@@ -5,6 +5,8 @@
 // is first opened, because the server confirms the person's access and the content check on every
 // read, and a closed card should cost neither. A result that was withheld or can no longer be read
 // is already said in the reply, so it has no card to open.
+//
+// From 1.0.268 the form the server writes before a step shows the drafts it is about the same way.
 
 import { useEffect, useState } from 'react';
 import {
@@ -80,15 +82,16 @@ function ResultCard({ conversationId, runId, result }: {
     );
 }
 
-export function CompletedResults({ conversationId, runId, results }: {
+export function CompletedResults({ conversationId, runId, results, label = 'Results of the steps that finished' }: {
     conversationId: string;
     runId: string;
     results?: readonly OrchestrationCompletedResult[];
+    label?: string;
 }) {
     const readable = (results ?? []).filter((result) => result.state === 'shown');
     if (!readable.length) return null;
     return (
-        <section aria-label="Results of the steps that finished" className="mt-3 min-w-0 space-y-2">
+        <section aria-label={label} className="mt-3 min-w-0 space-y-2">
             {readable.map((result) => (
                 <ResultCard key={`${runId}:${result.step_id}`} conversationId={conversationId} runId={runId} result={result} />
             ))}

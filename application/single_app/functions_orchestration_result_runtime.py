@@ -1286,6 +1286,34 @@ def source_selection_provenance(context):
     return (reader.reference,), reader.completeness.limitations
 
 
+def retain_step_statement(step, context, notes):
+    """Retain what the server itself says of a gather step that called nothing (from 1.0.268).
+
+    It names no document and no external source. The results the step read stay its lineage.
+    """
+    service = require_result_service(context)
+    readers = getattr(context, 'integration_input_readers', None) or {}
+    for reader in readers.values():
+        reader.recheck()
+    limitations = ['The server wrote this. The step called no function.']
+    prepared = {
+        'version': 'orchestration-gathered-content-v1', 'capability_id': step['capability_id'],
+        'content_scope': 'reported_external_content', 'evidence': [], 'notes': list(notes), 'citations': [],
+        'limitations': limitations,
+    }
+    upstream = tuple(dict.fromkeys(reader.reference for reader in readers.values()))
+    return service.persist_task_result(
+        producer=context.result_producer(step), role='gather', status='complete',
+        outputs=[NamedOutput('prepared', 'structured-v1', prepared, _complete(1, limitations))],
+        sources=[], origin='grounded' if upstream else 'generated',
+        # The step may read an input that is only partly complete, as its plan allowed.
+        allow_partial_inputs=bool(upstream),
+        guard_token=context.result_guard_token_for_step(step['step_id']),
+        input_fingerprint=context.result_input_fingerprint_for_step(step['step_id']),
+        upstream=upstream,
+    )
+
+
 def retain_gather_result(step, context, result, *, source_manifest):
     """Retain exact returned excerpts/notes, never relabel them whole-document data."""
     if type(result) is not dict or result.get('status') not in ('completed', 'partial'):

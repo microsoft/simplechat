@@ -135,6 +135,12 @@ The public request carries the current actor's ID as a client display-scope stam
 not an authorization input. Late events and answer responses from an earlier
 sign-in cannot populate another actor's question store or continue their work.
 
+From **1.0.268** the server can also write a question itself, before an orchestration step that
+prepares an email or invite
+([a form before a step](ORCHESTRATION_STEP_FIELD_FORM.md)). It uses the same record and routes, and
+adds `form: step_fields`, the drafts it is `about`, the choice `continue_without`, and a date and
+time field (`format: date-time`, answered as `YYYY-MM-DDTHH:MM`).
+
 ## User experience
 
 Choose an answer, use **Write my own** where offered, and move through the

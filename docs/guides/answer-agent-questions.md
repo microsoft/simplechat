@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "1.0.242"
+version: "1.0.268"
 ---
 
 ## Give the facts that change the answer
@@ -83,6 +83,24 @@ If it can't, you get the notice a removed reply shows. If a waiting question no
 longer passes because the content settings changed, you see that notice in its
 place and can only cancel it.
 
+## Before an email or invite is prepared
+
+Implemented in version: **1.0.268** (`application/single_app/config.py`).
+
+When a request prepares an email or a calendar invite and nobody has said who it goes to or when it
+is, one form asks for everything missing. The prepared content is listed above the questions. Open
+it to read what the email or invite will carry.
+
+Enter one email address on each line. Dates and times use your time zone, which the form names.
+
+- **Use these answers** prepares the email or invite with those values.
+- **Continue without** finishes the reply with the prepared content. No email or invite is made, and
+  the reply says why.
+- **Cancel** stops the request.
+
+You have 24 hours to answer, and you can send other messages meanwhile. If nobody answers, the reply
+finishes as it does with **Continue without**.
+
 ## Decide not to answer
 
 **Continue without answers** declines the set and does not send its draft text.
@@ -92,7 +110,8 @@ agent questions only hides the interview; **Show questions** opens it again.
 
 Answering a question is not approval to send an email, modify a service, or run a
 proposed plan. Those actions still follow the deployment's own review and
-authorization rules.
+authorization rules. If your administrator has set an action to send without
+review, the form for an email or invite says so before you submit it.
 
 ## Return to a paused task
 

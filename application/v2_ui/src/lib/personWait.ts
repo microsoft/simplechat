@@ -12,7 +12,8 @@
 
 /** Every kind of wait, and what the person can do about each; mirrors PERSON_WAIT_CHOICES. */
 export const PERSON_WAIT_CHOICES = {
-    user_input: ['answer', 'stop'],
+    /** A form the server wrote before a step also lets the person go on without it (from 1.0.268). */
+    user_input: ['answer', 'continue_without', 'stop'],
     action_credentials: ['provide', 'stop'],
     action_recovery: ['continue', 'stop'],
     approval: ['approve', 'reject'],

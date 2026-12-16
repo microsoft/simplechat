@@ -26,6 +26,7 @@ export type ElicitationFieldKind =
     | 'boolean'
     | 'number'
     | 'time'
+    | 'dateTime'
     | 'arrayText'
     | 'text';
 
@@ -69,6 +70,9 @@ export function elicitationFieldKind(
     if (field.type === 'string' && field.format === 'time') {
         return 'time';
     }
+    if (field.type === 'string' && field.format === 'date-time') {
+        return 'dateTime';
+    }
     return field.type === 'number' || field.type === 'integer' ? 'number' : 'text';
 }
 
@@ -87,7 +91,7 @@ export function createElicitationDraft(elicitation: Elicitation): ElicitationDra
                 editor.text = Array.isArray(field.default)
                     ? field.default.join('\n')
                     : String(field.default);
-            } else if (kind === 'number' || kind === 'time' || kind === 'arrayText') {
+            } else if (kind === 'number' || kind === 'time' || kind === 'dateTime' || kind === 'arrayText') {
                 values[name] = Array.isArray(field.default)
                     ? field.default.join('\n')
                     : String(field.default);
@@ -361,6 +365,14 @@ export function buildElicitationAnswer(
             if (typeof raw === 'string' && raw.trim()) {
                 if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(raw.trim())) {
                     errors[name] = 'Enter a time of day.';
+                } else {
+                    content[name] = raw.trim();
+                }
+            }
+        } else if (kind === 'dateTime') {
+            if (typeof raw === 'string' && raw.trim()) {
+                if (!/^\d{4}-\d{2}-\d{2}T([01][0-9]|2[0-3]):[0-5][0-9]$/.test(raw.trim())) {
+                    errors[name] = 'Enter a date and a time.';
                 } else {
                     content[name] = raw.trim();
                 }

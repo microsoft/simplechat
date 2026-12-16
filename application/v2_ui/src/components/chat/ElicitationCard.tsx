@@ -74,6 +74,7 @@ export function ElicitationForm({
     onCancel,
     onReconcile,
     cancelLabel = 'Cancel and abandon this request',
+    declineLabel = 'Continue without answers',
     ariaLabel = 'Follow-up questions',
 }: {
     conversationId: string;
@@ -84,6 +85,8 @@ export function ElicitationForm({
     onCancel?: () => void;
     onReconcile?: () => void;
     cancelLabel?: string;
+    /** What going on without answering is called, and its accessible name when it is not the usual one. */
+    declineLabel?: string;
     ariaLabel?: string;
 }) {
     const bootstrap = useBootstrapStore((state) => state.data);
@@ -334,9 +337,9 @@ export function ElicitationForm({
                         variant="ghost"
                         onClick={() => send('decline')}
                         disabled={draft.submitting}
-                        aria-label="Decline to answer"
+                        aria-label={declineLabel === 'Continue without answers' ? 'Decline to answer' : undefined}
                     >
-                        Continue without answers
+                        {declineLabel}
                     </GlassButton>
                     <div className="ml-auto flex items-center gap-2">
                         {pageIndex > 0 ? (
@@ -506,8 +509,8 @@ function QuestionField({
                     min={field.minimum} max={field.maximum}
                     value={typeof value === 'string' || typeof value === 'number' ? value : ''}
                     disabled={draft.submitting} onChange={(event) => onValue(event.target.value)} />
-            ) : kind === 'time' ? (
-                <input id={`${id}-value`} type="time" aria-label={label}
+            ) : kind === 'time' || kind === 'dateTime' ? (
+                <input id={`${id}-value`} type={kind === 'time' ? 'time' : 'datetime-local'} aria-label={label}
                     aria-required={required} aria-describedby={describedBy} className={inputClass}
                     value={typeof value === 'string' ? value : ''}
                     disabled={draft.submitting} onChange={(event) => onValue(event.target.value)} />

@@ -42,6 +42,7 @@ import queue
 import threading
 import time
 import uuid
+from action_credential_deadline import execution_deadline, form_waits_over
 from copy import deepcopy
 from contextlib import ExitStack
 from agent_execution_context import capture_execution_identity
@@ -187,6 +188,7 @@ from functions_orchestration_recovery import (
     reconcile_for_reading,
 )
 from functions_orchestration_failures import AUTHOR_STATEMENT_STANDS
+from functions_orchestration_field_requests import form_choices, form_draft
 from functions_orchestration_plan_successor import (
     ATTEMPT_OUTCOME_OBSERVATION, PlanRevision, RENDER_CONTENT_REFUSED, refused_content_producers,
 )
@@ -2646,7 +2648,7 @@ def _run_person_wait(record):
         if isinstance(wait, dict) and wait.get('kind') in _PERSON_WAIT_KINDS:
             return build_person_wait(
                 wait['kind'], subject_type='orchestration_run', subject_id=record.get('id'),
-                request_id=wait.get('request_id'),
+                request_id=wait.get('request_id'), choices=form_choices(record, wait.get('request_id')),
             )
     return None
 
@@ -3609,11 +3611,12 @@ def _session_continuation_due(record):
     if any(
         row.get('status') == 'waiting' and (row.get('wait') or {}).get('kind') in ('action_credentials', 'user_input')
         for row in record.get('execution_steps') or [] if isinstance(row, dict)
-    ):
-        # The user's answer continues that wait, through its own signed-in request.
+    ) and not form_waits_over(record):
+        # The user's answer continues that wait, through its own signed-in request. The server's
+        # own form that is over has none to come, so the page completes the run (from 1.0.268).
         return False
     try:
-        deadline = datetime.fromisoformat(record.get('execution_deadline_at'))
+        deadline = execution_deadline(record)
     except (TypeError, ValueError):
         return False
     # Past its deadline the scheduler closes it as timed out; nothing is continued here.
@@ -6854,7 +6857,10 @@ def register_route_backend_orchestration(bp):
             _authorize_context_conversation(record['conversation_id'], user_id)
             if is_legacy_plan(record.get('plan')):
                 return _legacy_plan_response()
-            listed = listed_result(record, step_id)
+            # Beside a form the server wrote, a draft it concerns opens the same way (from 1.0.268).
+            listed = listed_result(record, step_id) or listed_result(
+                {'completed_results': [form_draft(record, step_id) or {}]}, step_id,
+            )
             # The reply is always read: one an administrator removed, or that was deleted, serves nothing.
             if listed is None or _run_response_removed({**record, 'chat_content_checked_output': True}):
                 return jsonify({'error': 'Result not found.'}), 404

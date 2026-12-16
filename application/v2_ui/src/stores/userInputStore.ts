@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 import { createElicitationDraft, type ElicitationDraft } from '../lib/elicitationAnswers';
-import type { Elicitation, ElicitationResponse } from '../lib/orchestration';
+import type { Elicitation, ElicitationResponse, OrchestrationCompletedResult } from '../lib/orchestration';
 import type { ConversationKind } from '../lib/endpoints';
 
 export interface UserInputDisplay {
@@ -38,6 +38,11 @@ export interface UserInputRequest {
     display?: UserInputDisplay;
     status: 'pending' | 'answered' | 'continuing' | 'completed' | 'cancelled' | 'superseded' | 'failed';
     agent_name: string;
+    /** A form the server wrote before a step (from 1.0.268); absent on an agent's own question. */
+    form?: 'step_fields';
+    /** The finished drafts that form is about, each opened on demand. */
+    about?: OrchestrationCompletedResult[];
+    choices?: string[];
     run_id?: string;
     turn_id?: string;
     step_id?: string;

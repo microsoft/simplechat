@@ -3020,6 +3020,7 @@ def build_planner_context(
     document_transform_candidates=None,
     selected_sources=None,
     time_zone=None,
+    person_field_answers=None,
 ):
     """Assemble everything the planner is shown, in one place.
 
@@ -3047,6 +3048,9 @@ def build_planner_context(
         # Present only when there are any, so a turn without them sees the context it always did.
         **({'accepted_choices': accepted_choices_from(answered_questions)}
            if accepted_choices_from(answered_questions) else {}),
+        # What an earlier attempt of this turn asked the person before a step, and what they gave
+        # (from 1.0.268). Present only when it asked.
+        **({'person_field_answers': deepcopy(person_field_answers)} if person_field_answers else {}),
         'original_message': _text(original_message) if original_message is not None else _text(user_message),
         'request_resolution': request_resolution or {},
         'request_calendar': request_calendar(time_zone, datetime.now(timezone.utc)),

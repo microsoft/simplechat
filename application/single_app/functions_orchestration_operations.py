@@ -158,7 +158,8 @@ def operation_journal_scope(journal, *, complete_inputs=False):
         _complete_inputs.reset(input_token)
 
 
-def operation_step_scope(step, context, user_id, named_inputs):
+def operation_step_scope(step, context, user_id, named_inputs, person_gate=None):
+    """``person_gate`` holds the step's emails and invites to the plan's person fields (from 1.0.268)."""
     if step.get('arguments', {}).get('execution_intent', 'gather') != 'operate':
         return operation_journal_scope(None, complete_inputs=bool(named_inputs))
     # Only an executing, owned run can journal operations. Never accept tool-supplied identity.
@@ -187,9 +188,11 @@ def operation_step_scope(step, context, user_id, named_inputs):
         fingerprint=sha256(canonical_bytes({
             'capability_id': step['capability_id'], 'arguments': step['arguments'],
             'named_inputs': named_inputs,
+            **({'person_fields': person_gate.fingerprint_value()} if person_gate is not None else {}),
         })).hexdigest(),
         authorize=authorize,
     )
+    journal.person_gate = person_gate
     return operation_journal_scope(journal, complete_inputs=bool(named_inputs))
 
 
@@ -233,6 +236,7 @@ class OperationJournal:
         self.receipts = []
         self.recovered = False
         self.failure = None
+        self.person_gate = None
 
     def require_valid(self):
         if self.failure is not None:
@@ -345,6 +349,11 @@ class OperationJournal:
         from functions_m365_pending_delivery import capture_workflow_delivery
 
         transport = plugin._transport_for_operation(name)
+        gate = self.person_gate
+        refusal = gate.check(name, parameters) if gate is not None else None
+        if refusal is not None:
+            # Checked before the call is claimed or anything leaves: nothing was done.
+            return refusal
         if name in {'send_mail', 'create_calendar_invite'}:
             context = require_m365_execution_context()
             capture_workflow_delivery(
@@ -355,6 +364,8 @@ class OperationJournal:
         })
         if cached is not _NO_RECEIPT:
             self.receipts.append({'function_name': f'{transport.action_id}:{name}', 'result': deepcopy(cached)})
+            if gate is not None and not (isinstance(cached, dict) and cached.get('error')):
+                gate.made(name, parameters)
             return cached
         remote_started = False
         previous_callback = transport.before_request
@@ -385,6 +396,8 @@ class OperationJournal:
             self.finish(key, result, refused=True)
         else:
             self.finish(key, result)
+            if gate is not None:
+                gate.made(name, parameters)
         return result
 
     async def function_filter(self, invocation, next):
