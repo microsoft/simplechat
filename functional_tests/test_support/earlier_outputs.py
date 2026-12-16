@@ -5,7 +5,8 @@ Each turn of a fixture becomes one completed run record in the shape the run sto
 its plan, a retained result for every declared output of every step, and the step records,
 with ``shown_outputs`` recorded by ``step_shown_outputs`` from the step's typed tool result,
 as this build records them. A binding to an earlier result, '@<turn>.<step_id>.<output>', is
-resolved to the alias that result is offered as.
+resolved to the alias that result is offered as. An output may carry its item count, and a turn
+that names its ``final`` result also has its messages and its saved aliases (from 1.0.250).
 """
 
 import hashlib
@@ -29,7 +30,7 @@ def _sha(*parts):
     return hashlib.sha256("|".join(str(part) for part in parts).encode("utf-8")).hexdigest()
 
 
-def reference(run_id, step_id, capability_id, output_name, kind):
+def reference(run_id, step_id, capability_id, output_name, kind, count=1):
     """One complete retained result with synthetic digests."""
     producer = ProducerIdentity(USER_ID, CONVERSATION_ID, run_id, 1, step_id, capability_id, f"{capability_id}-v1")
     text = kind in ("text-v1", "markdown-v1")
@@ -37,8 +38,8 @@ def reference(run_id, step_id, capability_id, output_name, kind):
         producer=producer, output_name=output_name, kind=kind,
         manifest_sha256=_sha(run_id, step_id, "manifest"),
         content_sha256=_sha(run_id, step_id, output_name),
-        size_bytes=100, item_count=1,
-        completeness=Completeness("complete", 1, 1, Coverage(1, 1, "items"), "valid", ("producer_schema",), ()),
+        size_bytes=100, item_count=count,
+        completeness=Completeness("complete", count, count, Coverage(1, 1, "items"), "valid", ("producer_schema",), ()),
         columns=(RecordColumn("label", "string"),) if kind == "records-v1" else (),
         character_count=100 if text else None,
     )
@@ -59,11 +60,14 @@ def build_runs(turns, *, prefix, resolve_extra=None):
     """Completed run records for ``turns``, oldest first, and every output's reference."""
     runs, references = [], {}
 
+    def found(text):
+        turn, step_id, output_name = text[1:].split(".")
+        return references[(int(turn), step_id, output_name)]
+
     def alias_of(text):
         if text.startswith("@") and resolve_extra is not None and text[1:] in resolve_extra:
             text = resolve_extra[text[1:]]
-        turn, step_id, output_name = text[1:].split(".")
-        return result_alias(references[(int(turn), step_id, output_name)])
+        return result_alias(found(text))
 
     for turn in turns:
         run_id = f"{prefix}-run-{turn['turn']}"
@@ -80,11 +84,11 @@ def build_runs(turns, *, prefix, resolve_extra=None):
             steps.append({
                 "step_id": step["step_id"], "capability_id": step["capability_id"], "enabled": True,
                 "arguments": dict(step["arguments"]), "inputs": inputs,
-                "outputs": [{"name": name, "kind": kind} for name, kind in step["outputs"]],
+                "outputs": [{"name": name, "kind": kind} for name, kind, *_count in step["outputs"]],
             })
             outputs = tuple(
-                reference(run_id, step["step_id"], step["capability_id"], name, kind)
-                for name, kind in step["outputs"]
+                reference(run_id, step["step_id"], step["capability_id"], name, kind, *count)
+                for name, kind, *count in step["outputs"]
             )
             for item in outputs:
                 references[(turn["turn"], step["step_id"], item.output_name)] = item
@@ -105,4 +109,14 @@ def build_runs(turns, *, prefix, resolve_extra=None):
             "plan": {"planner_contract_version": 2, "steps": steps},
             "task_results": tasks, "execution_steps": records,
         })
+        if "final" in turn:
+            runs[-1].update(
+                user_message_id=f"{prefix}-question-{turn['turn']}",
+                assistant_message_id=f"{prefix}-answer-{turn['turn']}",
+                result_aliases={
+                    alias_of(name): found(name).to_dict() for name in turn.get("offered_then") or ()
+                },
+            )
+            if turn["final"]:
+                runs[-1]["final_response"] = references[(turn["turn"], *turn["final"].split("."))].to_dict()
     return runs, references

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_wait_off_golden.py
 """
 Functional test for the Wait For Quick Workflows In Chat setting-off golden.
-Version: 1.0.232
+Version: 1.0.250
 Implemented in: 0.261.309
 
 This test ensures that, with ``enable_chat_orchestration_workflow_run_wait`` off (the default),
@@ -26,6 +26,10 @@ Each way the wait can be off is compared: the key absent, ``False``, the string 
 and a real ``True`` without Use Workflow Results In Chat, which the wait requires.
 
 The fixture was captured on the unmodified base, ``e1657efd9`` (before any wait change).
+
+Recaptured in 1.0.250 (offered results follow lineage, run 25). Every difference is the planner
+contract's description of made_from_not_offered and runs_not_offered, and the one-line shift
+it makes in the planner's error_site line numbers.
 
 Recaptured in 1.0.230 (earlier outputs a later turn changes). The capture was diffed line by
 line against the fixture, and every difference is one of these deliberate changes:
