@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.252)**
+
+#### Bug Fixes
+
+*   **Planner Golden Tests No Longer Fail When a Source Line Moves**
+    *   The saved fixture for chat orchestration with workflow hand-off unavailable held line numbers of four application modules. Adding a line above a function failed four test cases, although the planner did the same thing.
+    *   The fixture now holds the file and function where a refusal was raised, without the line. Every other difference still fails the comparison. Telemetry still logs the line number.
+    *   A new test reads every JSON fixture and names any that pins a line of an application source file.
+    *   (Ref: `functions_appinsights.py`, `test_support/golden_records.py`, `test_golden_fixtures_hold_no_source_line.py`, `test_orchestration_workflow_handoff_off_golden.py`, `GOLDEN_SOURCE_LINE_NUMBERS_FIX.md`)
+
 ### **(v1.0.250)**
 
 #### Bug Fixes
