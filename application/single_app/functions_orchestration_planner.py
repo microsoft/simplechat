@@ -442,6 +442,14 @@ GAP_REVISION_INSTRUCTIONS = """
 plan_revision.gap is present. Its answer step prepared an answer, and the answer's check says
 the answer met each requirement listed there only by stating that what was gathered does not
 hold it. approved_plan shows what each step read, and completed_steps what each returned.
+Where the gap has them: statements lists what the answer says was not found, each with the
+answer's inputs that show it (about_inputs, empty when the check named none). answer_inputs
+lists what the answer step reads, the step that made it, and its reading: whole when every part
+of the source that step was given was read (the step's arguments in approved_plan say what it
+was asked to take from it), partial, or returned_excerpts when it holds what a search or a
+service returned. earlier_rounds lists each gather already made in this turn for such gaps: its
+steps, how many sources each returned and how many were new to the turn, what became of each gap
+(gaps_after), and how many statements each step's result showed before and after it.
 Decide whether a gather this request may run can fill those gaps, and reply with exactly one of:
 - kind "plan": a plan whose steps to run now include at least one step of role gather that is
   not a completed step again, such as another query, another source, or a deeper read of a

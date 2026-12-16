@@ -54,7 +54,7 @@ from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
 from functions_document_citations import build_inline_citation_marker
 from functions_gap_loop import (
     GAP_DECISION_UNAVAILABLE, GAP_GATHER, GAP_NO_NEW_EVIDENCE, GAP_OUTCOMES, gap_anchors, gap_closure,
-    gap_decision, information_gaps, returned_new_evidence,
+    gap_decision, gap_statements, information_gaps, returned_new_evidence, statements_by_step,
 )
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_mixed_source_orchestration import MixedSourceCancellationError
@@ -1005,7 +1005,7 @@ def _gap_not_held(step, context, state, report, stated_gaps, *, delivered_with_g
 GAP_DECISION_SUMMARY = 'Answer prepared; checking whether another search can find what it could not.'
 
 
-def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, emit=None):
+def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, closure=(), emit=None):
     """The planner's decision about the gaps an answer states (from 1.0.145; functions_gap_loop).
 
     Asked through the attempt's ``gap_decider``, which the server that follows the attempt
@@ -1015,7 +1015,9 @@ def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, emit=None
 
     The person is told on the answer step that it waits for this decision (``GAP_DECISION_SUMMARY``),
     and the decider is given what each gap that is a claim item covers (``gap_anchors``), which
-    the round saves so the next check's items can be matched to it.
+    the round saves so the next check's items can be matched to it. From 1.0.253 it is also given
+    what became of the gaps of the round this attempt ran (``closure``) and how many statements of
+    what was not found each step's result shows (``statements_by_step``).
     """
     decider = getattr(context, 'gap_decider', None)
     if not callable(decider):
@@ -1025,6 +1027,8 @@ def _ask_about_gap(step, context, gaps, gathered, gap_round, *, state, emit=None
         'round': int(gap_round.get('round') or 0) + 1 if isinstance(gap_round, dict) else 1,
         'earlier': deepcopy(gap_round) if isinstance(gap_round, dict) else None,
         'anchors': gap_anchors([gap.get('id') for gap in gaps], state.get('claim_items')),
+        'closure': deepcopy(list(closure or ())),
+        'statements': statements_by_step(gap_statements(gaps), step),
     }
     if callable(emit):
         emit({
@@ -1079,6 +1083,7 @@ def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps,
         run_id=context.run_id, conversation_id=getattr(context, 'conversation_id', None),
         turn_id=getattr(context, 'turn_id', None), step_id=step['step_id'],
     )
+    closure = []
     if isinstance(gap_round, dict):
         closure = gap_closure(gap_round, state.get('requirements'), state.get('claim_items'))
         report['gap_closure'] = {'round': gap_round.get('round'), 'gaps': closure}
@@ -1107,7 +1112,9 @@ def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps,
     if isinstance(gap_round, dict) and not returned_new_evidence(gap_round, gathered):
         decision = gap_decision(GAP_NO_NEW_EVIDENCE)
     else:
-        decision = _ask_about_gap(step, context, gaps, gathered, gap_round, state=state, emit=emit)
+        decision = _ask_about_gap(
+            step, context, gaps, gathered, gap_round, state=state, closure=closure, emit=emit,
+        )
     # The decision, as the run keeps it with the step: codes and counts.
     report['gap_decision'] = {
         'outcome': decision['outcome'],

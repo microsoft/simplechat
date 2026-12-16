@@ -102,7 +102,8 @@ The same revision decides whether another gather can fill a gap an answer states
 waits, not after the attempt ends, and `plan_revision` then also has `gap`: the answer step,
 each requirement the answer met only by stating what was not found with the check's reason,
 the round, and the reasons a `cannot_be_filled` reply may give. Each completed step also shows
-how many sources it returned.
+how many sources it returned. From 1.0.253 `gap` also has every statement of what was not found,
+how each input of the answer was read, and the turn's earlier rounds.
 
 The planner replies with one of:
 
