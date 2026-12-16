@@ -337,7 +337,7 @@ class ChatContentReviewTests(unittest.TestCase):
             },
             "functions_conversation_cache": {"invalidate_conversation_cache_for_item": invalidate},
             "functions_thoughts": {"delete_scoped_thoughts_for_message": delete_notes},
-            "route_backend_chats": {"CHAT_STREAM_REGISTRY": Mock(get_session=Mock(return_value=stream))},
+            "functions_chat_stream_registry": {"CHAT_STREAM_REGISTRY": Mock(get_session=Mock(return_value=stream))},
         }.items():
             module = ModuleType(name)
             module.__dict__.update(values)

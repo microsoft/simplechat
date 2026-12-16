@@ -44,7 +44,7 @@ If no model client exists on the path, the check cannot run. That case keeps the
 | `get_requested_artifact_formats` (`functions_generated_file_exports.py`) | Drops formats when `file_export` is withheld. Root of every format detector. |
 | `question_requests_tabular_generated_output`, `..._hierarchical_analysis`, `..._exhaustive_row_output` (`functions_tabular_orchestration.py`) | Return False when `background_run` is withheld. |
 | `queue_tabular_generated_output_run` (`functions_tabular_generated_exports.py`) | Raises `RequestIntentWithheldError` for a chat-published run the turn withheld. This is the single place background runs are created. |
-| `maybe_queue_direct_tabular_generated_output`, `maybe_create_tabular_generated_output` (`route_backend_chats.py`) | Return early when `background_run` is withheld. |
+| `maybe_queue_direct_tabular_generated_output`, `maybe_create_tabular_generated_output` (`functions_tabular_generated_outputs.py`) | Return early when `background_run` is withheld. |
 | `maybe_create_generated_file_output`, `maybe_create_assistant_file_generated_output` (`route_backend_chats.py`) | Return early when `file_export` is withheld. |
 
 The detectors read the decision from a context variable. The entry points look it up by conversation and message, so they still see it when the work runs on another thread of the same request.

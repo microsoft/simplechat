@@ -33,12 +33,13 @@ from pathlib import Path
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DOCS_ROOT = REPO_ROOT / "docs"
 GUIDE = DOCS_ROOT / "guides" / "use-web-search.md"
-CHAT_ROUTES = REPO_ROOT / "application" / "single_app" / "route_backend_chats.py"
+CHAT_ROUTES = CHAT_SOURCES
 
 COMPANION_PAGES = (
     DOCS_ROOT / "guides" / "index.md",
@@ -146,7 +147,7 @@ def test_query_builder_sends_only_current_message():
     """The outbound query must still be derived from the current message alone."""
     print("Checking the web search query builder still sends only the current message...")
 
-    source = read_text(CHAT_ROUTES)
+    source = CHAT_ROUTES.read_text(encoding="utf-8")
     match = re.search(
         r"^def build_web_search_query_text\(([^)]*)\):\n(.*?)(?=^\S)",
         source,

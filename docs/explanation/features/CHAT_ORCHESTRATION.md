@@ -1068,6 +1068,15 @@ message reports incomplete work if the answering model cannot finish. The
 conversation does not depend on a successful model call to explain an execution
 failure.
 
+Since **1.0.255**, the reply of a turn that ends with no answer also names the steps
+that finished and the steps that failed, and each finished result opens from a card under
+it. `functions_orchestration_completed_results.py` holds the one table of which results
+are shown and why the others are not. An attempt the server follows with another lists
+nothing. The page reads one result at a time from
+`GET /api/v2/orchestration/runs/<run_id>/results/<step_id>`, which confirms access and the
+content check again. See the
+[completed results fix](../fixes/RUN25_COMPLETED_RESULTS_DELIVERED_FIX.md).
+
 Completed steps save full reusable results in private, versioned checkpoints.
 **Retry from failed step** creates a linked attempt of the same effective plan
 and restores valid completed results without calling their adapters again.
@@ -1453,7 +1462,7 @@ See [the Orchestration settings page](../../admin/orchestration.md) for the full
 | `application/v2_ui/src/components/chat/ComposerEditor.tsx` | Shared context-aware editing for messages and inline answers |
 | `application/v2_ui/src/lib/elicitationAnswers.ts` | Primitive answer construction, required-field validation, and answer-local context |
 | `application/v2_ui/src/components/chat/ElicitationCard.tsx` | Paged questions, suggestions, and recoverable answer submission |
-| `route_backend_chats.py` | Shared ordinary and multi-query web-search helpers |
+| `functions_chat_web_search.py` | Shared ordinary and multi-query web-search helpers (in `route_backend_chats.py` until 1.0.256) |
 | `functions_source_review.py` | Shared bounded query generation, backup planning, and source review |
 
 ## Usage

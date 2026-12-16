@@ -18,6 +18,8 @@ import sys
 
 import pandas as pd
 
+from test_support.chat_sources import CHAT_SOURCES
+
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(ROOT_DIR)
@@ -30,7 +32,6 @@ PLUGIN_FILE = os.path.join(
     'semantic_kernel_plugins',
     'tabular_processing_plugin.py',
 )
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
 
 PLUGIN_SPEC = importlib.util.spec_from_file_location('tabular_processing_plugin', PLUGIN_FILE)
 PLUGIN_MODULE = importlib.util.module_from_spec(PLUGIN_SPEC)
@@ -634,7 +635,7 @@ def test_route_prompt_mentions_deterministic_relational_helpers():
     print('🔍 Testing route prompt guidance for relational helpers...')
 
     try:
-        with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+        with CHAT_SOURCES.open(encoding='utf-8') as file_handle:
             route_content = file_handle.read()
 
         checks = {

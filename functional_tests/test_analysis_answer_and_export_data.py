@@ -27,6 +27,7 @@ import pytest
 
 from test_analyze_backend_saved_integration import final_analysis, load_functions, load_m365_runtime, saved
 from test_saved_analysis_service import saved_chat
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import import_app_module
 from test_workflow_result_contract import SerializedSections
 
@@ -342,7 +343,7 @@ def test_empty_final_csv_does_not_fall_back_to_available_legacy_rows():
 @pytest.mark.parametrize("output_format", ["json", "xml"])
 def test_chat_structured_export_uses_final_values_not_envelope_or_raw_fallback(output_format):
     result = analysis_result()
-    source = APP / "route_backend_chats.py"
+    source = CHAT_SOURCES
     tree = ast.parse(source.read_text(encoding="utf-8"))
     node = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "maybe_create_assistant_file_generated_output")
     existing_xsd_output = next(

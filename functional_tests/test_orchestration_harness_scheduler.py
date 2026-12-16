@@ -1233,6 +1233,8 @@ def file_lifecycle(harness, monkeypatch):
     modules = SimpleNamespace(
         operations=harness.operations,
         sources=importlib.import_module("functions_generated_artifact_sources"),
+        history=importlib.import_module("functions_generated_artifact_history"),
+        access=importlib.import_module("functions_chat_artifact_access"),
         routes=importlib.import_module("route_enhanced_citations"),
         config=harness.config,
         schema=harness.schema,

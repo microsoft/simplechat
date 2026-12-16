@@ -107,7 +107,10 @@ def test_comprehensive_groups_refresh():
             return False
         
         # Check enhance_group_with_activity function
-        if 'def enhance_group_with_activity(' in backend_content:
+        with open(os.path.join(base_path, 'functions_control_center_metrics.py'), 'r', encoding='utf-8') as f:
+            metrics_content = f.read()
+
+        if 'def enhance_group_with_activity(' in metrics_content:
             print("   ✅ Group enhancement function exists")
         else:
             print("   ❌ Group enhancement function missing")

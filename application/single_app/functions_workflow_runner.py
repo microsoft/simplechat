@@ -11457,7 +11457,7 @@ def _saved_analysis_agent_scope(agent, workflow):
             'Select a local chat agent or a model.'
         )
     # Reuse chat's disabled-tool primitive without introducing an import cycle.
-    from route_backend_chats import apply_agent_stream_retry_mode, restore_agent_stream_retry_state
+    from functions_agent_stream_retry import apply_agent_stream_retry_mode, restore_agent_stream_retry_state
 
     retry_state = apply_agent_stream_retry_mode(agent, 'disable_tools')
     try:

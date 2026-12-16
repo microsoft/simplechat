@@ -41,6 +41,7 @@ from functions_agent_document_citations import (  # noqa: E402
     build_document_citations_from_result_payload,
 )
 from test_document_accessibility_report_action import _load_payload_namespace  # noqa: E402
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -573,7 +574,7 @@ def test_mixed_source_inspection_uses_report_search_authorization_and_citations(
         "merge_excel_native_evidence": excel.merge_excel_native_evidence,
         "execute_tabular_evidence_sources": execute,
     }
-    _load_functions("route_backend_chats.py", {"_execute_excel_native_inspection_evidence"}, namespace)
+    _load_functions("functions_tabular_generated_outputs.py", {"_execute_excel_native_inspection_evidence"}, namespace)
     result = namespace["_execute_excel_native_inspection_evidence"](
         [{"document_id": "doc-1", "scope": "group", "group_id": "group-1"}],
         "Show comments", "user-1", "conv-1", "selected",
@@ -583,7 +584,7 @@ def test_mixed_source_inspection_uses_report_search_authorization_and_citations(
     assert "Thread reply" in result["evidence_envelopes"][0]["summary"]
     assert result["agent_citations"] and not result["generated_outputs"]
     assert result["evidence_envelopes"][0]["coverage"]["worksheet_data_computed"] is False
-    _load_functions("route_backend_chats.py", {"_execute_mixed_source_tabular_evidence"}, namespace)
+    _load_functions("functions_tabular_generated_outputs.py", {"_execute_mixed_source_tabular_evidence"}, namespace)
     namespace["is_excel_native_inspection_question"] = excel.is_excel_native_inspection_question
     routed = namespace["_execute_mixed_source_tabular_evidence"](
         tabular_sources=[{"document_id": "doc-1", "file_name": "inspection.xlsx", "scope": "group", "group_id": "group-1"}],
@@ -596,7 +597,7 @@ def test_mixed_source_inspection_uses_report_search_authorization_and_citations(
 
 def test_version_and_both_route_paths():
     assert_app_version_at_least("0.261.399")
-    source = (APP / "route_backend_chats.py").read_text(encoding="utf-8")
+    source = CHAT_SOURCES.read_text(encoding="utf-8")
     assert source.count("and not is_excel_native_inspection_question(user_message, file_names=workspace_tabular_files)") == 2
     assert "user_question, file_names=[source.get('file_name') for source in tabular_sources]" in source
     assert "explicitly labelled Excel native inspection evidence" in source

@@ -61,7 +61,7 @@ The flag remains default off. The workflow selector is not newly exposed in this
 
 ### Bounded extraction
 
-`get_new_plugin_invocations(...)` moved from `route_backend_chats.py` to `functions_tabular_analysis.py`. The route retains the original symbol as a compatibility shim, while the reusable implementation no longer imports the route at runtime. No second tabular runner or broad route-to-service rewrite was introduced.
+`get_new_plugin_invocations(...)` moved from `route_backend_chats.py` to `functions_tabular_analysis.py`, so the reusable implementation no longer imports the route at runtime. From 1.0.256 it is in `functions_tabular_invocations.py`, with the other readers of tabular tool results. No second tabular runner or broad route-to-service rewrite was introduced.
 
 ## Security
 

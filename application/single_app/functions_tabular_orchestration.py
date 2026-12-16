@@ -1142,3 +1142,13 @@ def orchestrate_tabular_request(
         },
     )
     return result
+
+
+def direct_tabular_plan_queues_output(plan):
+    """Whether an accepted plan queues a background generated-output run (the one rule)."""
+    return (
+        isinstance(plan, dict)
+        and plan.get('execution_contract') != 'foreground_aggregate'
+        and plan.get('reason_code') == 'durable_intent'
+        and bool(plan.get('durable_task_type'))
+    )

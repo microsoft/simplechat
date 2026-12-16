@@ -21,6 +21,29 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A note that an answer differs from "this run's record" now says what the record shows of a step, such as "the step "Save the register" makes the file "register.csv"". Before, it could quote what the plan had meant to make as if it had been made.
     *   (Ref: `functions_orchestration_composition.py`, `functions_claim_check.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
 
+### **(v1.0.256)**
+
+#### Bug Fixes
+
+*   **Services No Longer Import Route Modules**
+    *   Orchestration, workflows, agents, the Control Center and the content review imported route modules to use functions defined there. Fourteen such imports closed import cycles, and one more was a lookup by module name.
+    *   Those functions moved, unchanged, into sixteen modules, such as `functions_tabular_sk_analysis` (the tabular analysis run), `functions_chat_web_search` (web search), `functions_chat_stream_registry` (replies being streamed) and `functions_personal_conversation_access` (who may use a personal conversation). `route_backend_chats.py` goes from 33,422 to 21,703 lines.
+    *   A new test fails when a module below the routes imports a route or holds a route's module name as a string. The broken access control check now also covers the moved conversation reads.
+    *   Chat, search, generated files, workflows and the Control Center behave as before. The import layering guard's allow-list goes from 112 to 98 links.
+    *   (Ref: `route_backend_chats.py`, `functions_tabular_sk_analysis.py`, `functions_chat_web_search.py`, `functions_chat_stream_registry.py`, `import_layers.json`, `test_route_layering.py`, `IMPORT_LAYERING_ROUTES_FIX.md`)
+
+### **(v1.0.255)**
+
+#### Bug Fixes
+
+*   **A Turn That Ends With No Answer Shows What Did Finish**
+    *   When every step before the answer had completed and the answer step failed, the reply said only why the request could not be finished. Agent replies and document analyses that were already saved stayed out of sight, and getting them meant asking again.
+    *   The reply now names the steps that finished and the steps that did not. In the V2 interface each finished result is a card under the reply, and opening a card reads that result.
+    *   Agent replies, action results, document analysis and comparison reports, spreadsheet analyses and prepared text are shown. A web search, web page or deep research step shows its sources as links. Files, images and workflows keep the cards they already have.
+    *   Access is confirmed and the content check applied each time a result is opened, and nothing is served once the reply is removed. A result that is withheld or can no longer be read is named with the reason.
+    *   Nothing is listed while the server goes on to another attempt, for a stopped run, or for a run that has an answer.
+    *   (Ref: `functions_orchestration_completed_results.py`, `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `CompletedResults.tsx`, `RUN25_COMPLETED_RESULTS_DELIVERED_FIX.md`)
+
 ### **(v1.0.254)**
 
 #### Bug Fixes

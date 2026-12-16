@@ -74,7 +74,11 @@ def test_governance_route_registration_and_guards():
 def test_governance_enforcement_hooks_across_changed_routes():
     print("Testing governance enforcement hooks across changed route files...")
 
-    agents_content = _read("application", "single_app", "route_backend_agents.py")
+    # The route builds an agent's endpoint list through functions_agent_model_endpoints.
+    agents_content = (
+        _read("application", "single_app", "route_backend_agents.py")
+        + _read("application", "single_app", "functions_agent_model_endpoints.py")
+    )
     plugins_content = _read("application", "single_app", "route_backend_plugins.py")
     chats_content = _read("application", "single_app", "route_backend_chats.py")
     frontend_chats_content = _read("application", "single_app", "route_frontend_chats.py")

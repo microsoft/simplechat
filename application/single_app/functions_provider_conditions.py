@@ -41,7 +41,7 @@ given ``failure_of``, which types that path's errors with ``provider_condition``
 Who uses it: orchestration's planning, checks and step retries and classic chat's answer
 (through ``functions_orchestration_model_failures``, which types a model request's errors);
 a web search made directly by classic chat and one made inside an orchestration step
-(``route_backend_chats.perform_web_search``, ``functions_orchestration_adapters``); Web IQ
+(``functions_chat_web_search.perform_web_search``, ``functions_orchestration_adapters``); Web IQ
 (``functions_web_iq``); an agent's own model requests (``model_tool_chat_completion``); and
 classic chat's reply to a stream that ended on a limit.
 """

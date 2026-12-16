@@ -159,6 +159,8 @@ costs one more planner call and never the turn.
   never states `acts_on` usably.
 - `functional_tests/test_orchestration_run25_person_request.py`: full turns through the answer step
   and the check, an edited request, accepted answers, and the record's line for each field.
+- `functional_tests/test_orchestration_run25_failed_reply_lines.py`: a reply with no answer that
+  lists finished steps (from 1.0.255) and an output that was not changed states each once, in order.
 
 ## Validation
 

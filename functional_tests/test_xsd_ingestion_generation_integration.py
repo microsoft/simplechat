@@ -22,13 +22,14 @@ import types
 from datetime import datetime, timezone
 from pathlib import Path
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = ROOT / "application" / "single_app"
 DOCUMENTS_FILE = APP_ROOT / "functions_documents.py"
-CHAT_ROUTE_FILE = APP_ROOT / "route_backend_chats.py"
+CHAT_ROUTE_FILE = CHAT_SOURCES
 WORKFLOW_RUNNER_FILE = APP_ROOT / "functions_workflow_runner.py"
 GENERATED_EXPORTS_FILE = APP_ROOT / "functions_generated_file_exports.py"
 CHAT_FRONTEND_ROUTE_FILE = APP_ROOT / "route_frontend_chats.py"

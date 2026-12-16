@@ -12,8 +12,8 @@ container and the ``functions_activity_logging`` recorder.
 
 Run unchanged from their source:
 
-- from ``route_backend_control_center``: ``enhance_group_with_activity``,
-  ``_GroupChangeAnswer`` and the ownership answers at module level, and, from inside
+- from ``functions_control_center_metrics``: ``enhance_group_with_activity``;
+- from ``route_backend_control_center``: ``_GroupChangeAnswer`` and the ownership answers at module level, and, from inside
   ``register_route_backend_control_center``, the group status and add-member routes
   with their real decorators, ``_execute_approved_action``, ``_execute_take_ownership``
   and ``_execute_transfer_ownership``;
@@ -44,7 +44,8 @@ from test_support.group_directory_harness import group_directory_environment
 
 
 SOURCE = "route_backend_control_center.py"
-MODULE_LEVEL = {"enhance_group_with_activity", "_GroupChangeAnswer",
+METRICS_SOURCE = "functions_control_center_metrics.py"
+MODULE_LEVEL = {"_GroupChangeAnswer",
                 "GROUP_OWNERSHIP_CHANGED_MESSAGE", "GROUP_NO_LONGER_EXISTS_MESSAGE",
                 "GROUP_APPROVAL_CONFLICT_MESSAGE"}
 NESTED = {"api_update_group_status", "_update_group_status", "api_admin_add_group_member", "_execute_approved_action",
@@ -170,7 +171,12 @@ def control_center_group_environment():
             "CLIENTS": {},
             "_control_center_group_snapshot_cache": {},
             "storage_account_group_documents_container_name": "group-documents",
+            "config": SimpleNamespace(
+                CLIENTS={}, cosmos_group_documents_container=documents,
+                storage_account_group_documents_container_name="group-documents",
+            ),
         }
+        execute_functions(METRICS_SOURCE, {"enhance_group_with_activity"}, namespace)
         tree = ast.parse((APP_ROOT / SOURCE).read_text(encoding="utf-8"))
         exec(compile(ast.Module(body=_extract(tree), type_ignores=[]), SOURCE, "exec"), namespace)
 

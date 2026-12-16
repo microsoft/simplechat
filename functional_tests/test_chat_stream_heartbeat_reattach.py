@@ -13,11 +13,12 @@ reopens an active conversation.
 
 import sys
 from pathlib import Path
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTE_FILE = ROOT / "application" / "single_app" / "route_backend_chats.py"
+ROUTE_FILE = CHAT_SOURCES
 APP_CACHE_FILE = ROOT / "application" / "single_app" / "app_settings_cache.py"
 STREAMING_FILE = ROOT / "application" / "single_app" / "static" / "js" / "chat" / "chat-streaming.js"
 CONVERSATIONS_FILE = ROOT / "application" / "single_app" / "static" / "js" / "chat" / "chat-conversations.js"
