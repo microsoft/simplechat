@@ -516,8 +516,8 @@ def build_group_workflow_document(group_id, workflow_data, actor_user_id, user_i
         isinstance(task, dict) and task.get('type') == 'plan_replay'
         for task in (workflow_data.get('tasks') if isinstance(workflow_data.get('tasks'), list) else [])
     ):
-        # Plan replay is personal-only; importing here avoids a workflow-store import cycle.
-        from functions_workflow_plan_replay import PlanReplaySaveError
+        # Plan replay is personal-only; only a workflow that asks for it loads its contract.
+        from functions_workflow_plan_replay_contract import PlanReplaySaveError
 
         raise PlanReplaySaveError('group_not_supported')
     settings_options = {'settings': settings} if settings is not None else {}

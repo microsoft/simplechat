@@ -177,6 +177,7 @@ def e2e(modules, monkeypatch, request):
     """``hw``'s accept route, wired to the real runtime, runner, result store and reader."""
     runner = importlib.import_module("functions_workflow_runner")
     runtime = importlib.import_module("functions_workflow_runtime")
+    runtime_worker = importlib.import_module("functions_workflow_runtime_worker")
     personal = importlib.import_module("functions_personal_workflows")
     result_store = importlib.import_module("functions_workflow_result_store")
     runtime_store = importlib.import_module("functions_workflow_runtime_store")
@@ -195,8 +196,7 @@ def e2e(modules, monkeypatch, request):
     transport = {
         runtime: (
             "save_workflow_task_result", "load_workflow_task_result", "save_workflow_runtime_result",
-            "load_workflow_runtime_result", "workflow_runtime_store", "WorkflowRuntimeLease",
-            "signal_workflow_chat_delivery",
+            "load_workflow_runtime_result", "workflow_runtime_store", "signal_workflow_chat_delivery",
         ),
         result_store: (
             "save_workflow_task_result", "load_workflow_task_result", "save_workflow_runtime_result",
@@ -324,7 +324,8 @@ def e2e(modules, monkeypatch, request):
         monkeypatch.setattr(runner, name, value, raising=False)
 
     world = SimpleNamespace(
-        hw=hw, runner=runner, runtime=runtime, runtime_store=runtime_store, worker=worker, reader=reader,
+        hw=hw, runner=runner, runtime=runtime, runtime_worker=runtime_worker, runtime_store=runtime_store,
+        worker=worker, reader=reader,
         journal=journal, make_store=make_store, signals=signals, logs=logs,
         keys=[], sources={}, dispatches=[], max_items=[], consumptions=[],
         model=FixtureModel(reporting.REPORT_DATA_MARKER),
@@ -437,7 +438,7 @@ def drive(e2e, run_id):
     terminal = e2e.runtime.RUNTIME_TERMINAL_STATES
     state = None
     for attempt in range(1, DRIVE_LIMIT + 1):
-        e2e.runtime.continue_durable_workflow_run(stored_workflow(e2e.hw), run_id)
+        e2e.runtime_worker.continue_durable_workflow_run(stored_workflow(e2e.hw), run_id)
         state = e2e.make_store(stored_workflow(e2e.hw), run_id).read()["state"]
         if state in terminal:
             return attempt, state
