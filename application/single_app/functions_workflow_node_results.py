@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from copy import deepcopy
 
 from functions_analysis_access import AnalysisResultUnavailable, analysis_source_snapshot
-from functions_workflow_bindings import WorkflowInputError
+from functions_workflow_definition_contract import WorkflowInputError
 from functions_workflow_identity import canonical_digest, workflow_node_identity
 from functions_workflow_limits import WORKFLOW_MAX_EXECUTION_ADMISSIONS
 from functions_workflow_result_store import load_workflow_node_result
@@ -39,7 +39,7 @@ def load_node_result(workflow, run_id, identity, reference, *, load_result=load_
 
 
 def iter_consumed_inputs(manifest, load_section):
-    from functions_workflow_results import iter_result_records
+    from functions_workflow_result_sections import iter_result_records
 
     if "consumed_inputs_index" not in manifest:
         values = manifest.get("consumed_inputs") or []
@@ -166,7 +166,7 @@ class WorkflowLineageAuthorization:
     def store(self):
         if self._store is None:
             from functions_workflow_execution import current_workflow_execution
-            from functions_workflow_iterations import workflow_runtime_store
+            from functions_workflow_runtime_store import workflow_runtime_store
 
             current = current_workflow_execution()
             self._store = (
@@ -209,7 +209,7 @@ class WorkflowLineageAuthorization:
             self.source_callback(source)
 
     def _publication_access(self, publication, reads):
-        from functions_artifact_publication import authorize_publication_status_read
+        from functions_artifact_publication_access import authorize_publication_status_read
 
         authorize_publication_status_read(
             self.reader_user_id, publication, actor_user_id=reads.read()["actor_user_id"],
@@ -339,7 +339,7 @@ class WorkflowLineageAuthorization:
             if output.get("result_ref") != receipt.get("output_ref"):
                 raise AnalysisResultUnavailable("analysis_lineage_invalid")
             if receipt.get("repeat_state"):
-                from functions_workflow_repeat_state import load_repeat_admission, load_repeat_state
+                from functions_workflow_repeat_proofs import load_repeat_admission, load_repeat_state
 
                 binding = receipt["repeat_state"]
                 row = reads.journal_read("loop", binding.get("loop_execution_id"))
@@ -361,7 +361,7 @@ class WorkflowLineageAuthorization:
                 yield ("admission", identity, binding["iteration"])
             yield ("result", producer, reference)
         elif kind == "state":
-            from functions_workflow_repeat_state import load_repeat_state
+            from functions_workflow_repeat_proofs import load_repeat_state
 
             identity, reference = arguments
             state, _ = load_repeat_state(
@@ -379,13 +379,13 @@ class WorkflowLineageAuthorization:
             for receipt in state.get("consumed_inputs") or []:
                 yield ("receipt", receipt)
         elif kind == "admission":
-            from functions_workflow_repeat_state import load_repeat_admission
+            from functions_workflow_repeat_proofs import load_repeat_admission
 
             identity, iteration = arguments
             admission, _ = load_repeat_admission(self.workflow, self.run_id, identity, iteration, store=reads)
             yield ("state", identity, admission["before_state_ref"])
         elif kind == "path":
-            from functions_workflow_iterations import iteration_path_proofs
+            from functions_workflow_loop_proofs import iteration_path_proofs
 
             identity, receipts = arguments
             _, dependencies = iteration_path_proofs(
@@ -393,9 +393,7 @@ class WorkflowLineageAuthorization:
             )
             yield from dependencies
         elif kind in {"frozen", "frozen_item"}:
-            from functions_workflow_iterations import (
-                load_frozen_loop, read_frozen_item,
-            )
+            from functions_workflow_loop_proofs import load_frozen_loop, read_frozen_item
 
             binding = arguments[0]
             if not isinstance(binding, dict) or not isinstance(binding.get("producer"), dict):
@@ -425,7 +423,7 @@ class WorkflowLineageAuthorization:
                 elif kind == "frozen_item":
                     receipt = manifest["source_receipt"]
                     producer, current, name = self._selected_output(receipt)
-                    from functions_workflow_results import read_result_records
+                    from functions_workflow_result_sections import read_result_records
 
                     rows, _ = read_result_records(
                         current, name, lambda ref: self.load(producer, ref), offset=item["source_ordinal"], limit=1,
@@ -461,7 +459,7 @@ class WorkflowLineageAuthorization:
         return self.load(identity, reference)
 
     def authorize_repeat(self, identity, reference):
-        from functions_workflow_repeat_state import load_repeat_state
+        from functions_workflow_repeat_proofs import load_repeat_state
 
         reads = _WalkReads(lambda: self.store)
         self._walk([("state", identity, reference)], reads)
@@ -490,7 +488,7 @@ class AuthorizedWorkflowRecordInput:
     def __init__(self, workflow, run_id, identity, reference, *, output_name="authoritative",
                  reader_user_id=None, allow_partial=False, load_result=load_workflow_node_result,
                  source_resolver=None, inspection=False):
-        from functions_workflow_results import _require_completed_result, read_result_records
+        from functions_workflow_result_sections import _require_completed_result, read_result_records
 
         if not isinstance(identity, dict) or not isinstance(reference, dict):
             raise AnalysisResultUnavailable("analysis_lineage_invalid")
@@ -583,7 +581,7 @@ class AuthorizedWorkflowRecordInput:
         return self.access
 
     def read_records(self, *, offset=0, limit=100):
-        from functions_workflow_results import read_result_records
+        from functions_workflow_result_sections import read_result_records
 
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError("Complete record pages support between 1 and 100 records.")
@@ -605,7 +603,7 @@ class AuthorizedWorkflowRecordInput:
                 raise ValueError("The selected collection has an unreadable gap.")
 
     def record_page(self, *, offset=0, limit=100, max_bytes=240 * 1024):
-        from functions_workflow_results import read_result_records
+        from functions_workflow_result_sections import read_result_records
 
         if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError("Invalid complete-record page.")
@@ -636,7 +634,7 @@ def load_workflow_node_input(
     reader_user_id=None, load_result=load_workflow_node_result, source_resolver=None, required=True,
     max_bytes=None,
 ):
-    from functions_workflow_results import _require_completed_result, read_result_records
+    from functions_workflow_result_sections import _require_completed_result, read_result_records
 
     manifest, access = authorize_workflow_node_result_read(
         workflow, run_id, identity, reference, reader_user_id=reader_user_id,

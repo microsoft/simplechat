@@ -11,7 +11,7 @@ import json
 import os
 
 from jsonschema import Draft202012Validator
-from functions_workflow_bindings import WorkflowInputError
+from functions_workflow_definition_contract import WorkflowInputError
 
 
 CHOICE_VERSION = 'workflow-document-choice-v1'

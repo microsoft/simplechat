@@ -13362,8 +13362,10 @@ def _execute_workflow_file_output(workflow, task, *, actor_user_id=None, convers
     from functions_workflow_artifacts import materialize_workflow_file_output
     from functions_workflow_deliverables import (
         OUTCOME_DELIVERED, OUTCOME_NOT_DELIVERED, REASON_RENDER_REFUSED, REASON_SOURCE_UNAVAILABLE,
-        workflow_file_card, workflow_file_name, workflow_file_request, workflow_file_source_kind,
+        workflow_file_name,
     )
+    from functions_workflow_file_card import workflow_file_card
+    from functions_workflow_file_output import workflow_file_request, workflow_file_source_kind
 
     execution = current_workflow_execution()
     bindings = task.get('inputs') or []
