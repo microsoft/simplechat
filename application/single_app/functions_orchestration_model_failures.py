@@ -48,7 +48,9 @@ import logging
 from openai import APITimeoutError
 
 from functions_appinsights import log_event
-from functions_model_endpoint_diagnostics import SanitizedModelEndpointError, retry_after_seconds_of
+from functions_model_endpoint_diagnostics import (
+    SanitizedModelEndpointError, retry_after_seconds_of, token_quota_exceeded_of,
+)
 from functions_orchestration_failures import RATE_LIMIT_RETRY_WAIT_SECONDS, build_failure, failure_is_transient
 from functions_orchestration_invocation_capture import OrchestrationInvocationControlError
 # The policy's own loops keep a policy_ prefix here: this module wraps each one under its name.
@@ -121,18 +123,24 @@ def _timed_out(error):
 
 
 def model_provider_failure(error):
-    """The typed failure of a model request that met a provider condition that passes, or None.
+    """The typed failure of a model request that met a provider condition, or None.
 
     Which errors pass is the model endpoint's own rule (``is_transient_model_error``): a 429,
     a 5xx, a timeout or a lost connection. A refusal, an authorization failure or a request
-    the provider rejected is not one, and is left to the caller as before.
+    the provider rejected is not one, and is left to the caller as before. A token quota that a
+    gateway says is used up (from 1.0.277) does not pass, but it is typed here too, so the step
+    says so; it is not in ``PROVIDER_WAIT_CODES``, so no caller waits for it.
     """
     # The endpoint client loads the provider SDKs; only a caller that met an error needs it.
     from model_endpoint_clients import is_transient_model_error
 
-    if error is None or not is_transient_model_error(error):
+    if error is None:
         return None
     status = _status_of(error)
+    if status == 403 and token_quota_exceeded_of(error):
+        return provider_condition(provider_facts(status=status, quota_exceeded=True))
+    if not is_transient_model_error(error):
+        return None
     timed_out = status is None and _timed_out(error)
     return provider_condition(provider_facts(
         status=status, retry_after_seconds=retry_after_seconds_of(error),
