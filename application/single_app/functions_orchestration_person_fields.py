@@ -132,9 +132,11 @@ LEFT_EMPTY = 'needed_fields_left_empty'
 NOT_TOLD_APART = 'item_not_told_apart'
 NOT_TIED = 'call_not_matched_to_item'
 ALREADY_MADE = 'item_already_made'
+NOT_HELD = 'item_not_held_for_approval'
 NOT_MADE_REASONS = {
     NOT_TOLD_APART: 'the plan has another one with the same subject, so an answer for {fields} could not be matched to it',
     NOT_TIED: 'its step did not say which of the planned ones it was',
+    NOT_HELD: 'you asked to approve it first, and its action no longer holds it for your approval',
     ALREADY_MADE: 'it would be an extra one, and the one in the plan had already been made',
     LEFT_EMPTY: 'its step tried to make it without {fields}, and did not try again',
     ASKED_BEFORE: 'it needs {fields}, and this turn had already asked for that without getting an answer',
@@ -1080,6 +1082,11 @@ def form_values(points, content):
     return values, None
 
 
+def not_held(for_approval, modes):
+    """Of the functions a step was to call for approval, those whose action now sends by itself."""
+    return {function for function in for_approval if modes.get(function) != REVIEWED_MODE}
+
+
 def gate_items(step, resolved):
     """What one step may make, for ``PersonFieldGate``.
 
@@ -1338,7 +1345,10 @@ class PersonFieldGate(DirectoryRecord):
     stated, and is what the step's saved operations are recorded under.
     """
 
-    def __init__(self, items, *, named_inputs=None, self_address=None, time_zone=None, zone_name=None, modes=None):
+    def __init__(
+        self, items, *, named_inputs=None, self_address=None, time_zone=None, zone_name=None, modes=None,
+        for_approval=(),
+    ):
         super().__init__(self_address)
         self.items = [dict(item, made=False, refused=False) for item in items]
         self.named_inputs = named_inputs or {}
@@ -1356,7 +1366,11 @@ class PersonFieldGate(DirectoryRecord):
         # Gives a Microsoft (Windows) zone name's IANA name; supplied by its owner.
         self.zone_name = zone_name or (lambda name: name)
         self.modes = modes or {}
+        # What the plan was to prepare for approval and the action now sends by itself: never called.
+        self.not_held = not_held(for_approval, self.modes)
         for item in self.items:
+            if item['function'] in self.not_held:
+                item.update(reason=NOT_HELD, missing=[])
             unseen = item.get(REVIEWED_ONLY)
             if unseen and not item['reason'] and self.modes.get(item['function']) != REVIEWED_MODE:
                 # Planned for a card, and the action no longer shows one: nobody would see the address.
@@ -1532,7 +1546,7 @@ class PersonFieldGate(DirectoryRecord):
         than the name, or one the directory cut short, does not show whether one person is meant.
         Nothing is open where the call only differs from what was stated: ``check`` refuses that.
         """
-        if function not in PERSON_FIELDS or self.call.get('bound'):
+        if function not in PERSON_FIELDS or function in self.not_held or self.call.get('bound'):
             return [], []
         if call_digest(function, parameters) in self.made_calls:
             return [], []
@@ -1725,6 +1739,10 @@ class PersonFieldGate(DirectoryRecord):
         if function not in PERSON_FIELDS:
             return None
         items = [item for item in [*self.items, *self.added] if item['function'] == function]
+        if function in self.not_held:
+            if not items:
+                self.unstated[function] = NOT_HELD
+            return self._refusal(function, [], NOT_HELD)
         if not items:
             self.unstated[function] = NOT_STATED
             return self._refusal(function, [], NOT_STATED)

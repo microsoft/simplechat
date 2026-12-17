@@ -199,6 +199,9 @@ the file (ARMY-08), and stated as a difference that the record showed a file's s
   file an enabled render step of the plan makes and has not made yet (`_planned_files`), with the
   step (`awaits`). The items call sees the file's kind and description. An item a delivered file
   provides is provided by it, and an item whose file a later step makes keeps that step.
+- **Cards that wait for approval** (from 1.0.270). Each email or invite that a step the answer reads
+  put on a card is listed as an `approval_item`, with its subject and that it was not sent. It
+  provides what a request to prepare that email or invite for approval asks for.
 - **The run's record.** A step after the answer step is `runs_before_delivery`, and `files` lists
   the files the run delivers, with `made_by` for those a later step makes. A call that holds the
   record while such steps exist asks `awaits` of each verdict, a closed choice of their IDs. A

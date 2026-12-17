@@ -1,5 +1,5 @@
 // test_v2_orchestration_deliverables.mjs
-// Version: 0.261.399
+// Version: 1.0.270
 // Implemented in: 0.261.135
 // Server chart and diagram checks after a run added in: 0.261.293
 // Narrative answer readiness remains distinct from exact delivery in: 0.261.399
@@ -203,6 +203,37 @@ test('labels name formats and quantities in plain words', () => {
     assert.equal(deliverableKindLabel({ kind: 'image', quantity: 3 }), '3 images');
     assert.equal(deliverableKindLabel({ kind: 'image' }), 'Image');
     assert.equal(deliverableKindLabel({ kind: 'diagram' }), 'Diagram');
+    assert.equal(deliverableKindLabel({ kind: 'approval_item', item: 'email' }), 'Email for approval');
+    assert.equal(deliverableKindLabel({ kind: 'approval_item', item: 'meeting' }), 'Meeting for approval');
+    assert.equal(deliverableKindLabel({ kind: 'approval_item' }), 'Item for approval');
+});
+
+test('an email for approval is prepared only when the server says its card was made (1.0.270)', () => {
+    const plan = normalizePlan({
+        planner_contract_version: 2,
+        deliverables: [
+            { id: 'note', kind: 'approval_item', item: 'email', requested: 'explicit', status: 'planned',
+              description: 'The summary email' },
+            { id: 'review', kind: 'approval_item', item: 'letter', requested: 'explicit', status: 'planned',
+              description: 'The review' },
+            { id: 'later', kind: 'a_kind_of_a_later_version', requested: 'explicit', status: 'planned',
+              description: 'Something else' },
+        ],
+        steps: [{ step_id: 'mail', capability_id: 'action_invoke', role: 'gather', title: 'Prepare the email',
+                  outputs: [{ name: 'prepared', kind: 'structured-v1' }], delivers: ['note', 'review'] }],
+    });
+    // A kind this page does not know leaves its own row out and keeps the rest; so did a page before 1.0.270.
+    assert.deepEqual(plan.deliverables.map((entry) => [entry.id, entry.item]), [['note', 'email'], ['review', undefined]]);
+    const completed = () => 'completed';
+    assert.equal(deliverableRows(plan, completed)[0].state, 'running');
+    const rows = deliverableRows(plan, completed, undefined, normalizeDeliverableChecks([
+        { id: 'note', kind: 'approval_item', state: 'delivered' },
+        { id: 'review', kind: 'approval_item', state: 'not_delivered', message: 'No approval card was made for it.' },
+    ]), 'completed');
+    assert.deepEqual(rows.map((row) => [row.state, row.stateLabel]), [
+        ['delivered', 'Prepared for approval'], ['not_delivered', 'Not delivered'],
+    ]);
+    assert.equal(rows[1].reason, 'No approval card was made for it.');
 });
 
 test('generated image inputs and answers are recognised from structured fields only', () => {

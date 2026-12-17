@@ -1,11 +1,12 @@
 # test_orchestration_operation_runtime.py
 """Policy-governed M365 effects and claimed recovery through the real action runner.
 
-Version: 1.0.269
+Version: 1.0.270
 Implemented in: 0.261.321
 Actual draft send and historical preparation wording added in: 0.261.325
 Calls held to the recipients a plan stated or the person gave added in: 1.0.268
 An email sent before a sign-in stop is not sent again on a confirmed retry, added in: 1.0.269
+What each delivery mode leaves on an approval card added in: 1.0.270
 Storage, Graph, tokens and the model are doubled; external network access is blocked.
 """
 
@@ -23,6 +24,10 @@ from test_orchestration_m365_actions import (
     env, mail_agent, module, run_step, tool_call, world,
 )
 from test_support.m365 import CosmosContainer
+
+
+def held_items(receipts):
+    return importlib.import_module('functions_orchestration_approval_items').held_items(receipts)
 
 
 @pytest.fixture
@@ -100,6 +105,11 @@ def test_email_delivery_modes_and_retry_keep_one_effect(env, world, operations, 
     recovered, _ = run_step(env, world, execution_intent='operate', journal=world.journal())
     assert len(world.graph_calls) == 1
     assert recovered['operation_receipts'] == first['operation_receipts']
+    # What the plugin itself returned is on a card only where the person decides (from 1.0.270).
+    held = held_items([*first['operation_receipts'], *recovered['operation_receipts']])
+    assert [(item['item'], item['subject']) for item in held] == (
+        [('email', 'Verified event details')] if mode == 'draft_manual' else []
+    )
     assert len(scheduled) == (1 if mode == 'draft_delayed' else 0)
 
 
@@ -266,6 +276,9 @@ def test_calendar_modes_keep_configured_behavior(env, world, operations, monkeyp
         'Microsoft 365 created the calendar event.' if mode == 'auto_send'
         else 'Delivery was scheduled; the outgoing-action card shows the current delivery status.' if mode == 'draft_delayed'
         else 'Prepared for review; the outgoing-action card shows the current delivery status.'
+    )
+    assert [(item['item'], item['subject']) for item in held_items(result['operation_receipts'])] == (
+        [('meeting', 'Requested event')] if mode == 'draft_manual' else []
     )
 
 

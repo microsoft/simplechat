@@ -75,6 +75,7 @@ from functions_orchestration_output_wait import (
 )
 from functions_orchestration_final_attempt import attempt_is_final
 from functions_gap_loop import gathered_evidence
+from functions_orchestration_approval_items import approval_functions
 from functions_orchestration_person_fields import asked_points, execution_order, states_person_fields
 from functions_orchestration_progress import (
     ProgressLedger, gather_again_decision,
@@ -1958,6 +1959,8 @@ def _execute_dependency_plan(
     # The server-computed run-step waits, and what a waited run step re-checks when it starts.
     context.workflow_run_waits = deepcopy(plan.get('workflow_run_waits') or {})
     context.plan_steps = deepcopy(steps)
+    # What each step is to prepare for the person's approval, which its write gate holds it to.
+    context.approval_functions = approval_functions(plan)
     context.workflow_run_headless = bool(context.workflow_run_waits) and plan_runs_headless(
         steps, settings, _dependency_request_context(context), export_catalog=context.export_catalog,
     )

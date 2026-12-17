@@ -169,12 +169,13 @@ from functions_orchestration_memory import (
 from functions_model_capabilities import resolve_model_token_budget
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_approval import approval_run_id
+from functions_orchestration_approval_items import approval_delivery, held_by_step
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_planning import settle_planning_attempt
 from functions_orchestration_field_requests import (
     FieldRequests, close_run_forms, run_person_words, scheduler_not_before, session_needed_after_forms,
 )
-from functions_orchestration_person_fields import left_out_note, not_made_note, states_person_fields
+from functions_orchestration_person_fields import left_out_note, not_made_note, not_made_text, states_person_fields
 from functions_orchestration_turn_ledger import COMPLETED_RESULTS_LISTED, ledger_scope, open_turn_ledger
 from functions_orchestration_source_names import source_coverage_note
 from functions_orchestration_model_routing import (
@@ -2043,7 +2044,7 @@ class HarnessExecution:
             error = error or HarnessExecutionError("result_invalid")
         prepared, citations, reader = "", [], None
         evidence_status = None
-        assets, charts, workflow_result_contexts = {}, {}, []
+        assets, charts, held, workflow_result_contexts = {}, {}, None, []
         m365_records, external_citations = [], []
         if error is None:
             try:
@@ -2073,6 +2074,7 @@ class HarnessExecution:
                     if self.context is not None and not current.get("cancellation_requested_at"):
                         assets = generated_image_assets(self.context.task_results, self._read_image_asset)
                         charts = gathered_charts(self.record["plan"], self.context.task_results, self._read_gathered_value)
+                        held = held_by_step(self.record["plan"], self.context.task_results, self._read_gathered_value)
                         m365_records = self._gathered_m365_records()
                         external_citations = self._gathered_external_citations(include_memory=bool(prepared))
             except Exception as exc:
@@ -2143,6 +2145,21 @@ class HarnessExecution:
             # (from 1.0.189). Before, the attempt failed and the same plan ran until the round
             # limit (run 23, NASA-09 t3: four attempts, 930 seconds).
             self._record_visuals_delivered_with_note(missing_visuals)
+        # Deterministic, model-free: whether each email and invite the plan was to prepare for approval
+        # is on a card (from 1.0.270). One that is not is said in a note; it never fails the turn.
+        approval_states = (
+            approval_delivery(
+                self.record["plan"], statuses, held,
+                {
+                    step.get("step_id"): [
+                        (entry["function"], not_made_text(entry)) for entry in step["person_fields_not_made"]
+                    ]
+                    for step in current.get("execution_steps") or []
+                    if isinstance(step, dict) and step.get("person_fields_not_made")
+                },
+            )
+            if held is not None and error is None and status not in {"waiting", "cancelled"} else []
+        )
         # The reason decides the outcome here; the saved and published states keep their shape.
         visual_states = [
             {name: value for name, value in state.items() if name != "reason"} for state in visual_states
@@ -2162,7 +2179,7 @@ class HarnessExecution:
             notes = delivery_notes(
                 self.record["plan"], statuses,
                 file_steps_with_outputs={output["step_id"] for output in outputs},
-                visual_states=visual_states,
+                visual_states=[*visual_states, *approval_states],
                 file_outputs=outputs,
             )
             if notes:
@@ -2298,9 +2315,14 @@ class HarnessExecution:
                 if has_execution_state else deepcopy(current.get("task_results") or {})
             ),
             "outputs": outputs, "artifacts": artifacts,
-            # Whether the answer shows each chart and diagram the user asked for, and the steps a
-            # retry runs again to make one it does not show.
-            "deliverable_states": visual_states, "redraw_step_ids": redraw,
+            # Whether the answer shows each chart and diagram the user asked for, and whether each
+            # email and invite for approval is on a card; and the steps a retry runs again to make a
+            # chart or diagram it does not show.
+            "deliverable_states": [
+                *visual_states,
+                *({name: value for name, value in state.items() if name != "noted"} for state in approval_states),
+            ],
+            "redraw_step_ids": redraw,
             "answer_qualified": answer_qualified,
             # The steps' records keep each answer check as it stands once the steps have run.
             **({"execution_steps": settled_steps} if settled_steps is not None else {}),

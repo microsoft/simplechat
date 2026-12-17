@@ -197,7 +197,7 @@ export function normalizeStep(raw: unknown, index = 0): OrchestrationStep {
 }
 
 const DELIVERABLE_KINDS: readonly OrchestrationDeliverableKind[] = [
-    'answer', 'file', 'image', 'chart', 'diagram', 'workflow',
+    'answer', 'file', 'image', 'chart', 'diagram', 'workflow', 'approval_item',
 ];
 
 /**
@@ -223,6 +223,8 @@ export function normalizeDeliverables(raw: unknown): OrchestrationDeliverable[] 
             requested: entry.requested === 'suggested' ? 'suggested' : 'explicit',
             status: entry.status === 'unavailable' ? 'unavailable' : 'planned',
             ...(typeof entry.format === 'string' && entry.format.trim() ? { format: entry.format.trim() } : {}),
+            ...(kind === 'approval_item' && (entry.item === 'email' || entry.item === 'meeting')
+                ? { item: entry.item } : {}),
             ...(typeof quantity === 'number' && Number.isInteger(quantity) && quantity > 0 ? { quantity } : {}),
             ...(typeof entry.unavailable_reason === 'string' ? { unavailable_reason: entry.unavailable_reason } : {}),
             ...(typeof entry.unavailable_message === 'string' ? { unavailable_message: entry.unavailable_message } : {}),
@@ -254,6 +256,9 @@ export function deliverableKindLabel(deliverable: OrchestrationDeliverable): str
             return 'Diagram';
         case 'workflow':
             return 'Workflow proposal';
+        case 'approval_item':
+            if (deliverable.item === 'email') return 'Email for approval';
+            return deliverable.item === 'meeting' ? 'Meeting for approval' : 'Item for approval';
         default:
             return 'Answer';
     }
@@ -271,6 +276,12 @@ export interface DeliverableRow {
     /** The server's explanation for an unavailable deliverable, or one a run did not deliver. */
     reason?: string;
 }
+
+/** What a delivered row says where nothing has happened yet: its card waits for the user. */
+const WAITING_CARD_LABELS: Partial<Record<OrchestrationDeliverableKind, string>> = {
+    workflow: 'Proposed',
+    approval_item: 'Prepared for approval',
+};
 
 const DELIVERABLE_STATE_LABELS: Record<DeliverableState, string> = {
     planned: 'Planned',
@@ -304,8 +315,8 @@ export const RUN_ENDED_DELIVERABLE_REASON = 'The run ended before this was finis
  * `statusOf` reports a step's live or saved status. A deliverable is delivered only when
  * every step that produces it completed; a step switched off in `edits` or in the plan turns
  * it off. The server's delivery notes remain the authority after a run; this is the preview.
- * `checks` are the server's own checks after a run of the charts and diagrams the user asked
- * for. They win over step status, because a step can finish without its chart being shown.
+ * `checks` are the server's own checks after a run of the charts, diagrams and approval items the
+ * user asked for. They win over step status, because a step can finish without its chart being shown.
  * `runStatus` is the run's own status: once the run has failed or stopped, a deliverable whose
  * steps never finished is not delivered rather than in progress.
  * The implicit answer of plans that declared nothing is left out.
@@ -337,7 +348,8 @@ export function deliverableRows(
             if (statuses.length > 0 && statuses.every((status) =>
                 status === 'completed'
                 || (status === 'partial' && runStatus === 'completed' && deliverable.kind === 'answer'))) {
-                state = 'delivered';
+                // A step can finish without making a card. Only the server's check says that it did.
+                state = deliverable.kind === 'approval_item' ? 'running' : 'delivered';
             } else if (statuses.some((status) => status === 'failed' || status === 'skipped' || status === 'cancelled')) {
                 state = 'not_delivered';
             } else if (runEnded && statuses.length > 0) {
@@ -351,10 +363,9 @@ export function deliverableRows(
             deliverable,
             label: deliverableKindLabel(deliverable),
             state,
-            // A delivered workflow is a proposal waiting on its card: nothing exists until it is approved.
-            stateLabel: deliverable.kind === 'workflow' && state === 'delivered'
-                ? 'Proposed'
-                : DELIVERABLE_STATE_LABELS[state],
+            // A delivered workflow, email or invite waits on its card: nothing happens until it is approved.
+            stateLabel: (state === 'delivered' && WAITING_CARD_LABELS[deliverable.kind])
+                || DELIVERABLE_STATE_LABELS[state],
             steps: producers.map((step) => step.title || step.step_id),
             ...(deliverable.status === 'unavailable'
                 ? { reason: deliverable.unavailable_message || 'This is not available here.' }

@@ -1219,7 +1219,8 @@ Since **0.261.138**, a Gather / Reason / Render plan lists what the user asked t
 before its steps, and the server checks that list. See
 [Orchestration deliverables](ORCHESTRATION_DELIVERABLES.md) for the full contract.
 
-- **Deliverables.** Each one is an answer, file, image, chart, or diagram, marked
+- **Deliverables.** Each one is an answer, file, image, chart, diagram, or from **1.0.270** an
+  [email or invite for approval](ORCHESTRATION_DELIVERABLES.md#items-for-approval), marked
   `explicit` (the user asked for it) or `suggested` (the planner added it). Steps name the
   deliverables they produce in `delivers`.
 - **Server truth.** The planner receives `capability_availability.deliverables`: which

@@ -98,6 +98,10 @@ Enter one email address on each line. Dates and times use your time zone, which 
   the reply says why.
 - **Cancel** stops the request.
 
+When you asked for the email or invite to be prepared for your approval, it then waits on a card. The
+plan lists it as **Email for approval** or **Meeting for approval**, and as **Prepared for approval**
+once its card is there (from 1.0.270). Nothing is sent until you approve the card.
+
 You have 24 hours to answer, and you can send other messages meanwhile. If nobody answers, the reply
 finishes as it does with **Continue without**.
 

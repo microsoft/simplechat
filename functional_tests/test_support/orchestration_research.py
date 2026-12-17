@@ -72,7 +72,7 @@ class _OfflineDraftValidator:
         return self._validator.iter_errors(value)
 
 
-def _deliverable_availability(settings, *, capabilities, unavailable=None, export_catalog=None):
+def _deliverable_availability(settings, *, capabilities, unavailable=None, export_catalog=None, actions=None):
     available = {capability["id"] for capability in capabilities or ()}
     return {
         "answer": {"status": "available"} if "compose" in available else {
