@@ -349,7 +349,7 @@ would pass it are refused as `handoff_output_limit`. A hand-off takes at most
 | File | Change |
 | --- | --- |
 | `functions_workflow_deliverables.py` | New: file name, outcomes, delivery notes |
-| `functions_workflow_file_output.py`, `functions_workflow_file_card.py` | `file_output` checks and render request; the file's public card (modules of their own from 1.0.272) |
+| `functions_workflow_file_output.py`, `functions_workflow_file_card.py` | `file_output` checks and render request; the file's public card (modules of their own from 1.0.274) |
 | `functions_workflow_artifacts.py` | Version 2 bindings, text and structured sources, `materialize_workflow_file_output` |
 | `functions_workflow_runner.py` | File task execution, outcomes on the run record |
 | `functions_workflow_definitions.py`, `functions_workflow_flow.py`, `functions_personal_workflows.py` | `file_output` field, catalogue and compile checks |

@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.272)**
+### **(v1.0.274)**
 
 #### Bug Fixes
 
@@ -11,6 +11,64 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The pieces both sides need moved into eight modules of their own, such as `functions_workflow_result_sections` and `functions_workflow_file_output`.
     *   Workflows, saved analysis and file publication behave as before. The import layering guard's allow-list goes from 90 to 76 links.
     *   (Ref: `functions_workflow_results.py`, `functions_workflow_node_results.py`, `functions_workflow_result_sections.py`, `import_layers.json`, `test_workflow_result_layering.py`, `IMPORT_LAYERING_WORKFLOW_RESULTS_FIX.md`)
+
+### **(v1.0.271)**
+
+#### Bug Fixes
+
+*   **The Reasoning Tab Shows the Steps of an Orchestrated Answer**
+    *   The **Reasoning** tab said "No reasoning steps were recorded for this response" for every orchestrated answer. An orchestrated turn saves a run rather than reasoning steps, and the tab never read the run.
+    *   It now shows how the turn was planned, then each step with its outcome, model, summary and time, and a button that opens the full plan. Earlier answers whose run is still saved show their steps too.
+    *   In a shared conversation, someone who can't open the run is told it isn't available to them. Turning reasoning capture off still hides the steps.
+    *   Opening a saved run in the **Plan** panel could say "This run did not keep a plan" when the page read the same run twice at once. It now shows the plan.
+    *   (Ref: `orchestrationReasoning.ts`, `MessageInspector.tsx`, `OrchestrationPlanPanel.tsx`, `ORCHESTRATION_EMPTY_REASONING_TAB_FIX.md`)
+
+### **(v1.0.270)**
+
+#### New Features
+
+*   **An Email or Meeting You Ask to Approve Is Part of the Plan**
+    *   "Prepare the review meeting and the summary email for my approval" could end with both written in the reply and no card to approve. Each one is now listed under **You asked for**, as **Email for approval** or **Meeting for approval**, and is made by an action that holds it on a card.
+    *   It reads as **Prepared for approval** only when the card was really made. Each email needs its own card: if one was made twice and the other never, neither is reported as done, and the delivery note names the missing one. A refused extra call is now called "a further email", so it does not read as if the first was never made. The same goes for a meeting that ended as an email.
+    *   If the run stops or fails, the list still says which cards were made. When that is not known, it reads **Run ended**: a card already made is still yours to approve or cancel.
+    *   If a recipient or time is missing, the form asks for it as before. **Continue without** completes the reply with the draft, no card, and the reason.
+    *   If no action holds the item for your approval, because each one sends at once or after a delay, the reply holds the full draft and says why. If an action stops holding items after the plan was made, the item is not sent.
+    *   Requests to send something now work as before. An agent's step cannot promise a card.
+    *   (Ref: `functions_orchestration_approval_items.py`, `functions_orchestration_operations.py`, `functions_orchestration_deliverables.py`, `orchestrationPlan.ts`, `test_orchestration_run25_approval_item.py`, `ORCHESTRATION_DELIVERABLES.md`, `RUN25_APPROVAL_CARD_FIX.md`)
+
+### **(v1.0.269)**
+
+#### New Features
+
+*   **A Step That Is Already Working Can Stop and Ask You**
+    *   A form for what only you can give could be shown only before a step started. Now a step that finds out during its work that it needs a recipient, a time or another detail stops at that call, shows the same form, and goes on from there with your answer.
+    *   If the directory returns several people for one name, the form lists them and asks which one. Nobody is chosen for you. An action that sends without review uses a person from the directory only after you pick them.
+    *   The form says which email, invite or action it is for, and your answer is used only for that one. A second email in the same step needs its own recipient.
+    *   A detail the model leaves out is first returned to the model. You are asked only for a recipient, start or end, or for something the step asks for by name.
+    *   A step that has already made a change, or may have, does not stop to ask. The reply says what was not made and why.
+    *   (Ref: `functions_orchestration_call_requests.py`, `functions_orchestration_step_kernel.py`, `person_request_plugin.py`, `test_orchestration_field_request_at_call.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`)
+
+*   **An Agent's Automatic Email Goes Only to Addresses You Wrote**
+    *   When an agent of this app works as a step of a plan and its email or invite is sent without review, each address must be one you gave. A recipient nobody gave is asked for. Anyone else is left off, and the reply names them.
+    *   Agents hosted elsewhere, such as Foundry agents, send outside the app, so this does not cover them.
+    *   (Ref: `functions_orchestration_person_fields.py`, `agent_delegation_runtime.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`)
+
+#### Bug Fixes
+
+*   **An Answer Is Used Only for the Email or Invite It Was Given For**
+    *   This corrects 1.0.268. When a request made two emails and you gave the recipient of only one, the other could be addressed to that person too. Each email and invite is now known by its exact subject, and what you give in a form is used for that one only. An address you typed in a message can still be used for several. The other is asked for, or is not made and the reply says why.
+    *   Each email must also go to its own planned recipient. Two emails of one step can no longer swap addresses.
+    *   Where an action sends without review, an email the plan states once is made once. An extra one is not made, and the reply names it. This does not cover an agent's own emails, because a plan does not list them.
+    *   Sending the same update to several people separately works as before.
+    *   (Ref: `functions_orchestration_person_fields.py`, `test_orchestration_person_fields.py`, `ORCHESTRATION_ONE_ANSWER_ONE_ITEM_FIX.md`)
+
+*   **A Step That Looked Something Up and Then Waited Can Still Make Its Change**
+    *   An operation step that went on after a wait, for example to connect an account, could make no new call, even if it had only read so far. It can now make its change once. A step that had already made a change still makes no other.
+    *   (Ref: `functions_orchestration_operations.py`, `test_orchestration_operation_read_claims.py`, `CHAT_ORCHESTRATION_ACTIONS.md`)
+
+*   **Retrying a Step That May Have Sent an Email Asks First**
+    *   A step that stopped for Microsoft 365 sign-in was retried without a confirmation, even if it could send. Now only a step that gathers information is. An email that was already sent is not sent again by the retry's identical call.
+    *   (Ref: `functions_orchestration_recovery.py`, `test_orchestration_m365_approval_retry_flow.py`, `ORCHESTRATION_CHECKPOINT_RECOVERY.md`)
 
 ### **(v1.0.268)**
 

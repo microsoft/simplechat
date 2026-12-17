@@ -648,7 +648,7 @@ def step_selected_m365_manifests(selection, actor_user_id):
 
 
 def _readable_m365_manifests(manifests):
-    """Plans only read Microsoft 365 data: send, invite and read-state functions are removed."""
+    """What a gather step may use: send, invite and read-state functions are removed."""
     readable = []
     for manifest in manifests:
         functions = [name for name in manifest.get("enabled_functions") or [] if name not in M365_WRITE_FUNCTIONS]

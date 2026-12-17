@@ -75,6 +75,7 @@ from functions_orchestration_output_wait import (
 )
 from functions_orchestration_final_attempt import attempt_is_final
 from functions_gap_loop import gathered_evidence
+from functions_orchestration_approval_items import approval_functions
 from functions_orchestration_person_fields import asked_points, execution_order, states_person_fields
 from functions_orchestration_progress import (
     ProgressLedger, gather_again_decision,
@@ -990,6 +991,9 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # The emails and invites this step did not make, by closed reason (from 1.0.268). The reply
         # states each. Server-only: public_step_record does not name it.
         record['person_fields_not_made'] = deepcopy(result['person_fields_not_made'])
+    if result.get('person_fields_left_out'):
+        # Whom an agent's email or invite went without (from 1.0.269). Server-only, as above.
+        record['person_fields_left_out'] = deepcopy(result['person_fields_left_out'])
     if result.get('model_binding'):
         record['model_binding'] = deepcopy(result['model_binding'])
     if result.get('task_completeness'):
@@ -1955,6 +1959,8 @@ def _execute_dependency_plan(
     # The server-computed run-step waits, and what a waited run step re-checks when it starts.
     context.workflow_run_waits = deepcopy(plan.get('workflow_run_waits') or {})
     context.plan_steps = deepcopy(steps)
+    # What each step is to prepare for the person's approval, which its write gate holds it to.
+    context.approval_functions = approval_functions(plan)
     context.workflow_run_headless = bool(context.workflow_run_waits) and plan_runs_headless(
         steps, settings, _dependency_request_context(context), export_catalog=context.export_catalog,
     )

@@ -175,7 +175,6 @@ def test_scoped_agent_does_not_duplicate_delegated_execution(runtime, activity, 
     monkeypatch.setattr(runtime, "_target_messages", AsyncMock(return_value=([], [])))
     monkeypatch.setattr(runtime, "_preflight_captured_agent", lambda *args: None)
     operations = ModuleType("functions_orchestration_operations")
-    operations.current_operation_journal = lambda: None
     operations.integration_inputs_require_budget = lambda: False
     operations.require_integration_model_budget = lambda *args: None
     monkeypatch.setitem(sys.modules, "functions_orchestration_operations", operations)

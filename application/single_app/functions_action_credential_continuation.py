@@ -40,6 +40,7 @@ from agent_execution_context import called_function, current_agent_execution, cu
 from functions_action_manifest import get_action_origin
 from functions_agent_refusal_round import ARGUMENT_REFUSAL_NOT_ACTED_ON_CODE, refusal_round
 from functions_agent_source_search import with_source_search
+from functions_operation_journal_context import current_step_calls
 import functions_action_credential_state as state
 from functions_action_credentials import _continuation, authorize_conversation
 
@@ -249,6 +250,15 @@ def install_credential_filters(kernel):
             kernel.add_filter(kind, callback)
 
 
+def returned_values(history, call_ids):
+    """``[(function name, result)]`` a saved thread holds for these calls, in their order (from 1.0.269)."""
+    results = {
+        item.id: item for message in history.messages for item in message.items
+        if isinstance(item, FunctionResultContent)
+    }
+    return [(results[call_id].function_name, results[call_id].result) for call_id in call_ids if call_id in results]
+
+
 class CredentialJournal:
     def __init__(self, kernel, key, signature, user_id, conversation_id):
         descriptor = _continuation.get()
@@ -291,13 +301,23 @@ class CredentialJournal:
         # acquire a dependency on private storage before a credential stop.
         if not (_continuation.get() or {}).get("resume"):
             return None
+        calls = current_step_calls()
         try:
             checkpoint = state.read(self.user_id, self.checkpoint_id, record_type="credential_checkpoint")
         except LookupError:
-            return None
-        if checkpoint["conversation_id"] != self.conversation_id:
+            checkpoint = None
+        except ActionCredentialError as error:
+            # A form nobody answered in time outlives the thread it stopped. The step then starts
+            # again, and is told what was not given (from 1.0.269).
+            if error.code != "credential_request_expired" or calls is None or not calls.resumes_form:
+                raise
+            checkpoint = None
+        if checkpoint is not None and checkpoint["conversation_id"] != self.conversation_id:
             raise ActionCredentialError("credential_checkpoint_changed")
-        entry = checkpoint["value"].get(self.key)
+        entry = checkpoint["value"].get(self.key) if checkpoint is not None else None
+        if calls is not None:
+            # What the step did before it stopped; without it the step may have made a change.
+            calls.restore((entry or {}).get("step_calls"))
         if not entry:
             return None
         if entry["signature"] != self.signature:
@@ -316,6 +336,7 @@ class CredentialJournal:
 
     def save(self, history, *, completed=False, response=None):
         self.collect_sources()
+        calls = current_step_calls()
         for _attempt in range(5):
             try:
                 checkpoint = state.read(self.user_id, self.checkpoint_id, record_type="credential_checkpoint")
@@ -325,6 +346,7 @@ class CredentialJournal:
             entries[self.key] = {
                 "signature": self.signature, "history": history.serialize(), "completed": completed,
                 "response": response, "sources": deepcopy(self.sources),
+                **({"step_calls": calls.saved_state()} if calls is not None else {}),
             }
             try:
                 state.checkpoint(
@@ -343,6 +365,8 @@ class CredentialJournal:
             if isinstance(item, FunctionCallContent)
         }
         for index, message in enumerate(list(history.messages)):
+            # A value the person gave at a call is put into a copy of it by the step's kernel, so
+            # the thread keeps the call as its model wrote it (functions_orchestration_step_kernel).
             paused = [
                 item for item in message.items
                 if isinstance(item, FunctionResultContent) and item.metadata.get(WAIT_MARKER) is True

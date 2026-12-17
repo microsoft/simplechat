@@ -387,6 +387,53 @@ class OpenApiPlugin(BasePlugin):
         ]
         return bool(methods) and all(method.lower() in READ_ONLY_HTTP_METHODS for method in methods)
 
+    def _called_operation(self, function_name, arguments=None):
+        """The stored definition of the one operation a call runs, or None."""
+        try:
+            if function_name == "call_operation":
+                operation_id = (arguments or {}).get("operation_id")
+                found = self._find_operation(operation_id) if isinstance(operation_id, str) else None
+                return found[3] if found else None
+        except PermissionError:
+            return None
+        named = [
+            operation for path, operations in self.openapi.get("paths", {}).items()
+            for method, operation in operations.items()
+            if isinstance(operation, dict) and self._operation_function_name(method, path, operation) == function_name
+        ]
+        return named[0] if len(named) == 1 else None
+
+    def call_parameters(self, function_name, arguments=None):
+        """The parameters and the JSON body fields of the operation a call runs (from 1.0.269)."""
+        operation = self._called_operation(function_name, arguments)
+        if operation is None:
+            return None
+        stated = {}
+        for parameter in self._resolve_ref(operation.get("parameters", [])) or []:
+            if isinstance(parameter, dict) and parameter.get("name"):
+                stated[parameter["name"]] = {
+                    "required": parameter.get("required") is True,
+                    "schema": {"description": parameter.get("description", ""), **(parameter.get("schema") or {})},
+                }
+        content = (operation.get("requestBody") or {}).get("content") or {}
+        for definition in content.values():
+            schema = definition.get("schema") or {}
+            if schema.get("type") == "object":
+                for name, field in (schema.get("properties") or {}).items():
+                    if isinstance(field, dict):
+                        stated.setdefault(name, {
+                            "required": name in (schema.get("required") or []), "schema": field,
+                        })
+        return stated
+
+    def missing_parameters(self, function_name, arguments=None):
+        """As the base rule, where a parameter is also given under a name the call itself accepts."""
+        given = {name for name, value in (arguments or {}).items() if value is not None}
+        return [
+            name for name in super().missing_parameters(function_name, arguments)
+            if not given & {name.replace("-", "_"), *self._get_name_variations(name)}
+        ]
+
     def _find_operation(self, operation_id: str):
         """The operation ``call_operation`` runs for this id, as (id, path, method, definition), or None."""
         operations = [

@@ -1,11 +1,21 @@
 # functions_orchestration_operations.py
 """Explicit integration inputs and private, claimed operation receipts.
 
-Version: 0.261.321
+Version: 1.0.270
 Implemented in: 0.261.321
 
 The execution owner supplies storage and authorization. Importing this module never
 initializes clients. Receipts are private run-step records, removed with their run.
+
+Each claim keeps ``can_write``: whether that call, with its own arguments, can change anything
+(from 1.0.269). It is read from the function's definition before the call is made, saved with the
+claim and never worked out again. A call that states nothing can write, and so can a claim saved
+before the field existed. A step continued or retried after calls that only read may make new
+calls. After one that can write it may make none it has not already made, as before.
+
+An email or invite is claimed with the number of the plan's item it is, where the plan states items
+(from 1.0.270). The number comes from the step's gate and is saved with the call, so it is the same
+for a step that continues after a wait, is retried, or was finished by an earlier attempt.
 """
 
 import json
@@ -17,7 +27,7 @@ from hashlib import sha256
 from threading import RLock
 
 from cosmos_document_utils import normalize_cosmos_document
-from functions_operation_journal_context import OPERATION_JOURNAL, current_operation_journal  # noqa: F401
+from functions_operation_journal_context import OPERATION_JOURNAL, current_step_calls
 from functions_orchestration_result_contracts import ResultContractError, canonical_bytes
 
 
@@ -196,6 +206,37 @@ def operation_step_scope(step, context, user_id, named_inputs, person_gate=None)
     return operation_journal_scope(journal, complete_inputs=bool(named_inputs))
 
 
+def call_can_write(function, arguments):
+    """Whether one call can change anything, as its function's own definition states it.
+
+    Asked of the plugin the function belongs to, for this call's arguments: ``call_operation`` and
+    ``call_tool`` name there which defined operation they run. A function of no known plugin, or
+    one its plugin does not list as a read, can write. Microsoft 365 writes are a closed list.
+    """
+    from functions_m365_operations import M365_ACTION_DEFINITIONS, M365_WRITE_FUNCTIONS
+
+    plugin = called_plugin(function)
+    name = getattr(function, 'name', None)
+    if getattr(plugin, '_action_type', None) in {'msgraph', *M365_ACTION_DEFINITIONS}:
+        return name in M365_WRITE_FUNCTIONS
+    states = getattr(plugin, 'call_only_reads', None)
+    return not (callable(states) and states(name, named_arguments(arguments)) is True)
+
+
+def called_plugin(function):
+    """The plugin instance a kernel function belongs to, or None. An MCP tool's function names its own."""
+    method = getattr(function, 'method', None)
+    return getattr(method, '__self__', None) or getattr(method, 'simplechat_plugin', None)
+
+
+def named_arguments(arguments):
+    """A call's arguments by name. A function of ``**kwargs`` is given them inside one argument."""
+    arguments = dict(arguments or {})
+    if set(arguments) == {'kwargs'} and isinstance(arguments['kwargs'], dict):
+        return dict(arguments['kwargs'])
+    return arguments
+
+
 def _service_refused(value):
     """Whether a generic tool's result says the service refused the call (HTTP 4xx), so nothing was done."""
     if isinstance(value, str):
@@ -234,13 +275,31 @@ class OperationJournal:
         self.claim = uuid.uuid4().hex
         self.lock = RLock()
         self.receipts = []
+        # The calls ``receipts`` has, by key, and the plan's item each call is.
+        self.received = set()
+        self.call_items = {}
         self.recovered = False
         self.failure = None
         self.person_gate = None
+        # ``(function, arguments) -> bool``. An action step sets its own, which knows the action.
+        self.can_write = call_can_write
+        # Calls in progress whose own calls are claimed one by one: a local delegated agent's.
+        self.open_delegations = set()
 
     def require_valid(self):
         if self.failure is not None:
             raise self.failure
+
+    def write_may_have_been_made(self):
+        """Whether any attempt of this step made a call that can write, or one that does not say."""
+        def look(body):
+            return any(
+                item.get('state') != 'refused' and item.get('can_write') is not False
+                for key, item in body['calls'].items() if key not in self.open_delegations
+            )
+
+        with self.lock:
+            return self._change(look)
 
     def mark_outcome_unknown(self):
         """A connector sent a write and lost its answer: end the step and keep the call claimed.
@@ -251,7 +310,8 @@ class OperationJournal:
         if self.failure is None:
             self.failure = OperationRecoveryError()
 
-    def _change(self, mutate):
+    def _change(self, mutate, *, save=True):
+        """``mutate``'s result on the step's record, saved unless it only reads."""
         from azure.core import MatchConditions
         from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceNotFoundError
 
@@ -276,6 +336,8 @@ class OperationJournal:
                 'calls': {},
             }
             result = mutate(body)
+            if not save:
+                return result
             if len(canonical_bytes(body)) > MAX_OPERATION_RECEIPT_BYTES:
                 raise OperationRecoveryError()
             try:
@@ -292,24 +354,32 @@ class OperationJournal:
                     raise
         raise OperationRecoveryError()
 
-    def begin(self, name, parameters):
+    def begin(self, name, parameters, *, can_write=True, item=None):
         self.require_valid()
         key = sha256(canonical_bytes({'name': name, 'parameters': parameters})).hexdigest()
 
         def claim(body):
             calls = body['calls']
             self.recovered = self.recovered or any(
-                item.get('claim') != self.claim and item.get('state') != 'refused' for item in calls.values()
+                item.get('claim') != self.claim and item.get('state') != 'refused'
+                and item.get('can_write') is not False for item in calls.values()
             )
             prior = calls.get(key)
             if prior:
                 if prior['state'] == 'completed':
+                    self.call_items[key] = prior.get('item')
                     return deepcopy(prior['result'])
-                if prior['state'] != 'refused':
+                # A read an earlier claim never finished changed nothing, so it is made again.
+                unfinished_read = prior.get('can_write') is False and prior.get('claim') != self.claim
+                if prior['state'] != 'refused' and not unfinished_read:
                     raise OperationRecoveryError()
             elif self.recovered or len(calls) >= MAX_OPERATION_CALLS:
                 raise OperationRecoveryError()
-            calls[key] = {'name': name, 'state': 'started', 'claim': self.claim}
+            calls[key] = {
+                'name': name, 'state': 'started', 'claim': self.claim, 'can_write': can_write is not False,
+                **({'item': item} if item is not None else {}),
+            }
+            self.call_items[key] = item
             return _NO_RECEIPT
 
         with self.lock:
@@ -340,7 +410,38 @@ class OperationJournal:
             except Exception as error:
                 self.failure = OperationRecoveryError()
                 raise self.failure from error
-        self.receipts.append({'function_name': name, 'result': deepcopy(safe)})
+        self._receive(key, name, safe)
+
+    def _receive(self, key, name, result):
+        item = self.call_items.get(key)
+        self.received.add(key)
+        self.receipts.append({
+            'function_name': name, 'result': deepcopy(result), **({'item': item} if item is not None else {}),
+        })
+
+    def step_receipts(self):
+        """What the step keeps of its calls.
+
+        For a step that was to prepare items for approval this also has the calls that an earlier
+        attempt made, or this one before it waited, which the continued step does not make again.
+        """
+        if not getattr(self.person_gate, 'for_approval', None):
+            return deepcopy(self.receipts)
+
+        def look(body):
+            return [
+                {'function_name': call['name'], 'result': deepcopy(call.get('result')),
+                 **({'item': call['item']} if 'item' in call else {})}
+                for key, call in body['calls'].items()
+                if call.get('state') == 'completed' and key not in self.received
+            ]
+
+        with self.lock:
+            earlier = self._change(look, save=False)
+        for receipt in earlier:
+            if 'item' in receipt:
+                self.person_gate.made_before(receipt['function_name'].rpartition(':')[2], receipt['item'])
+        return [*earlier, *deepcopy(self.receipts)]
 
     def call_m365(self, plugin, name, parameters, invoke):
         """M365 guards authorize first; token/policy refusals before I/O are safe to retry."""
@@ -349,11 +450,21 @@ class OperationJournal:
         from functions_m365_pending_delivery import capture_workflow_delivery
 
         transport = plugin._transport_for_operation(name)
-        gate = self.person_gate
-        refusal = gate.check(name, parameters) if gate is not None else None
+        calls = current_step_calls()
+        gate, refusal, left_out = getattr(calls, 'gate', None) or self.person_gate, None, ()
+        if getattr(calls, 'gate', None) is not None:
+            # Also stops here for what only the person can give, so the call is not claimed yet.
+            asked = parameters
+            parameters, refusal, left_out = calls.check_person_fields(plugin, name, parameters)
+            if parameters is not asked:
+                make = invoke
+                invoke = lambda: make(parameters)
+        elif gate is not None:
+            refusal = gate.check(name, parameters)
         if refusal is not None:
             # Checked before the call is claimed or anything leaves: nothing was done.
             return refusal
+        made = {'left_out': left_out} if left_out else {}
         if name in {'send_mail', 'create_calendar_invite'}:
             context = require_m365_execution_context()
             capture_workflow_delivery(
@@ -361,11 +472,11 @@ class OperationJournal:
             )
         key, cached = self.begin(f'{transport.action_id}:{name}', {
             'parameters': parameters, 'caller': _caller_identity(),
-        })
+        }, item=gate.item_of(name, parameters) if gate is not None else None)
         if cached is not _NO_RECEIPT:
-            self.receipts.append({'function_name': f'{transport.action_id}:{name}', 'result': deepcopy(cached)})
+            self._receive(key, f'{transport.action_id}:{name}', cached)
             if gate is not None and not (isinstance(cached, dict) and cached.get('error')):
-                gate.made(name, parameters)
+                gate.made(name, parameters, **made)
             return cached
         remote_started = False
         previous_callback = transport.before_request
@@ -397,7 +508,7 @@ class OperationJournal:
         else:
             self.finish(key, result)
             if gate is not None:
-                gate.made(name, parameters)
+                gate.made(name, parameters, **made)
         return result
 
     async def function_filter(self, invocation, next):
@@ -406,29 +517,41 @@ class OperationJournal:
         from functions_m365_operations import M365_ACTION_DEFINITIONS
 
         self.require_valid()
-        plugin = getattr(getattr(invocation.function, 'method', None), '__self__', None)
+        plugin = called_plugin(invocation.function)
         if getattr(plugin, '_action_type', None) in {'msgraph', *M365_ACTION_DEFINITIONS}:
             await next(invocation)
             return
 
         name = f'{invocation.function.plugin_name}.{invocation.function.name}'
-        key, cached = self.begin(name, {'arguments': dict(invocation.arguments), 'caller': _caller_identity()})
+        key, cached = self.begin(
+            name, {'arguments': dict(invocation.arguments), 'caller': _caller_identity()},
+            can_write=self.can_write(invocation.function, invocation.arguments),
+        )
         if cached is not _NO_RECEIPT:
             invocation.result = FunctionResult(function=invocation.function.metadata, value=cached)
-            self.receipts.append({'function_name': name, 'result': deepcopy(cached)})
+            self._receive(key, name, cached)
             return
+        from action_credential_contracts import SafeCredentialPause, find_credential_stop
+        from agent_interaction_contracts import find_agent_interaction
+
+        resumable = isinstance(plugin, SafeCredentialPause)
+        if resumable:
+            self.open_delegations.add(key)
         try:
             await next(invocation)
         except Exception as error:
-            from action_credential_contracts import SafeCredentialPause, find_credential_stop
-
-            if find_credential_stop(error) is not None and isinstance(plugin, SafeCredentialPause):
+            if resumable and (find_credential_stop(error) is not None or find_agent_interaction(error) is not None):
                 # The YAMCS adapter only reads; a suspended local-agent call
                 # retains its completed child tools in the credential journal.
                 self.finish(key, {"status": "credential_wait"}, refused=True)
                 raise
+            if find_agent_interaction(error) is not None and not self.can_write(invocation.function, invocation.arguments):
+                # An agent's own question waits for its answer; asking changed nothing (from 1.0.269).
+                raise
             self.failure = OperationRecoveryError()
             raise
+        finally:
+            self.open_delegations.discard(key)
         self.require_valid()
         value = invocation.result.value if invocation.result is not None else None
         if invocation.result is None:
@@ -441,7 +564,7 @@ class OperationJournal:
         """A remote agent has no local tool interception; a failed invocation stays uncertain."""
         key, cached = self.begin(name, parameters)
         if cached is not _NO_RECEIPT:
-            self.receipts.append({'function_name': name, 'result': deepcopy(cached)})
+            self._receive(key, name, cached)
             return cached
         try:
             result = await invoke()

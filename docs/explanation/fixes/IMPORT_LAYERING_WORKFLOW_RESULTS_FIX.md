@@ -1,8 +1,8 @@
 # Import Layering: Workflow Result Readers Fix
 
-**Version: 1.0.272**
+**Version: 1.0.274**
 
-Fixed in version: **1.0.272**, recorded in `application/single_app/config.py`.
+Fixed in version: **1.0.274**, recorded in `application/single_app/config.py`.
 
 ## Issue
 

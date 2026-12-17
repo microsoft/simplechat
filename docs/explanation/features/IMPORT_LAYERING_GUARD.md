@@ -133,7 +133,7 @@ them out of the chat route: the list went to 98 links, and none ends at a route.
 band, because a `sys.modules` lookup is a dependency this guard does not see.
 1.0.267 moved four pieces below the agent runtimes, the kernel loader and the MCP plugin: the
 list went to 90 links.
-1.0.272 moved nine pieces below the modules that read a workflow's saved results: the list went to
+1.0.274 moved nine pieces below the modules that read a workflow's saved results: the list went to
 76 links.
 
 ## Usage Instructions

@@ -603,9 +603,10 @@ limits:
   the V2 run details offer **Connect Microsoft 365** for the sources the step needs.
 - **Only the selected action.** The request selects only the step's saved action, read
   again from storage on each call. Its own capabilities and current governance apply.
-- **Read only.** Send mail, calendar invitations and mark-as-read are removed from a plan
-  step, even when the action enables them. An action that enables only those functions
-  stops with "Plans can only read Microsoft 365 data".
+- **Gather steps only read.** Send mail, calendar invitations and mark-as-read are removed from a
+  step that gathers information, even when the action enables them. An action that enables only
+  those functions stops such a step with "This step only gathers Microsoft 365 information, but the
+  action only sends or changes data". A step the plan marks as a requested operation can use them.
 - **Requested operations ask for what is missing.** A step that the plan marks as a requested
   operation can prepare an email or invite, under the action's own delivery setting. Since
   **1.0.268**, when the request names no recipient, or no start and end, the V2 chat asks the user
@@ -617,6 +618,25 @@ limits:
   left out, and the reply says so. The form says that submitting it lets the item go out without a
   card. Dates, times and the choice to invite a group's members are not checked this way, so use
   manual delivery where the user should see them first. There is no setting to turn on.
+- **Email and invites for approval need manual delivery.** Since **1.0.270**, when a user asks for an
+  email or a meeting to be prepared for their approval, the plan lists it under **You asked for** and
+  makes it only with an action whose delivery is manual. To offer this, keep the delivery mode at
+  **Create a draft for manual review**, the default, on at least one Microsoft 365 email action and
+  one calendar action that users can reach. Without
+  one, the reply holds the full draft and says that no action available there holds it for approval.
+  Actions set to automatic or delayed delivery still serve requests to send.
+- **A running step can ask too.** Since **1.0.269**, a step that finds during its work that it needs
+  something only the user can give stops and asks in the same form. If the directory returns several
+  people for one name, the user is asked which one. Limits to plan for:
+  - A step can't ask after it has made a call that can change something. What it then lacks isn't
+    made, and the reply says so.
+  - An action that doesn't state which of its functions only read counts as able to change things, so
+    its steps can ask only before their first call. For an MCP server, set `readOnlyHint` on the
+    tools that only read. For OpenAPI, `GET` and `HEAD` operations count as reads.
+  - A local agent that works as a step, with automatic or delayed delivery, sends only to an address
+    the user wrote. Remote agents, such as Foundry agents, send outside SimpleChat, so this can't
+    check what they send.
+  - With automatic or delayed delivery, an invitation to a group's members isn't checked.
 - **In a shared conversation, asking is consent.** Since **0.261.270**, a step in a shared
   conversation reads for that conversation's participants. The user's own request counts
   as consent to share what the step reads with them, so no source-sharing approval waits.
@@ -927,8 +947,11 @@ that attempt started and links it. Stopping a plan does not stop a workflow it a
 started; the user cancels that run in Workflows.
 
 From **0.261.304**, a **Use an action** step that stopped for Microsoft 365 sign-in,
-approval or policy retries without that confirmation. It ran only its one Microsoft 365
-action, and a plan step can only read Microsoft 365 data, so a retry repeats no change.
+approval or policy retries without that confirmation when the step only gathers
+information, because such a step can't change Microsoft 365 data. Since **1.0.269**, a step
+that carries out a requested operation asks first, because an email or invite may have gone
+out before it stopped. An email or invite that was already made isn't made again when the
+retry makes the same call.
 The server decides this when it prepares the retry, so a browser can't skip a confirmation
 another step still needs. **Ask an agent** steps keep the confirmation: an agent can load
 actions that send or change data.
@@ -1019,7 +1042,7 @@ names the check that failed in `sc_reason`. It shares `sc_run_id_hash` and
 | An action step fails after plan approval | The action or its access changed, or its model/tool connection could not run. | Check current action access and configuration. Review the visible step failure; the run does not silently switch to an agent or another action. |
 | Before 0.261.238, a Microsoft 365 action step showed completed, but the answer said it couldn't read mail, calendar or files | The plan step had no Microsoft 365 request, so every call was refused with `m365_context_required` before reaching Microsoft Graph. `[MS_GRAPH_PLUGIN]` failure events show it as `sc_error_code_length` 21. | Upgrade to 0.261.238 or later. See [Microsoft 365 actions in plans](#microsoft-365-actions-in-plans). |
 | A Microsoft 365 step says Microsoft 365 needs the user to sign in or grant access | The user hasn't connected that source for chat, or their sign-in expired or Microsoft Graph rejected it. | The user selects **Connect Microsoft 365** in the run details, or connects in Profile, then **Retry from failed step**. `[ORCHESTRATION_M365] A Microsoft 365 step stopped.` logs the reason as `sc_authority_reason`. |
-| A Microsoft 365 step says plans can only read Microsoft 365 data | The action enables only send, invitation or mark-as-read functions, which plans never run. | Enable a read function on the action, or use it from chat without a plan. |
+| A Microsoft 365 step says it only gathers information, but the action only sends or changes data | The plan marked the step as gathering information, and the action enables only send, invitation or mark-as-read functions. | Ask for the email, invitation or change explicitly, so the plan marks the step as a requested operation. To read data, enable a read function on the action. |
 | Before 0.261.270, a Microsoft 365 step said plans can't use Microsoft 365 in a shared conversation | Earlier versions refused Microsoft 365 steps in shared conversations. | Upgrade to 0.261.270 or later. The user's own request now counts as consent to share what the step reads. See [Microsoft 365 actions in plans](#microsoft-365-actions-in-plans). |
 | Before 0.261.270, every action or agent step failed with "A required retained result is unavailable or changed", while the same request worked with Orchestrate off | The step's configuration check refused it. For Microsoft 365 actions, the check couldn't see the action's Microsoft 365 selection. Local agents were refused outright. Failure events log `sc_authority_reason=external_configuration_unavailable` for `action_invoke` or `agent_invoke`. | Upgrade to 0.261.270 or later. Agent and action steps now trust the signed-in session, as manual chat does. See [Retained external-source authorization](#retained-external-source-authorization). |
 | Before 0.261.289, an Ask an agent step for an agent the user picked, or tagged with @, failed with "This step's agent or action isn't available to you right now, so it didn't run" | The user's own agents setting was off. Planning offered the picked agent, but the step's access check didn't count the pick as permission. Failure events log `sc_authority_reason=result_external_capability_unavailable` for `agent_invoke`. It isn't specific to shared conversations: a request without a picked agent can still work because its plan uses an action instead. | Upgrade to 0.261.291 or later. 0.261.289 fixed this check, but the step still failed at a later one until 0.261.291, so turning agents on doesn't help before then; see the next row. See the [selected agent with agents turned off fix](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/fixes/ORCHESTRATION_SELECTED_AGENT_DISABLED_PREFERENCE_FIX.md). |

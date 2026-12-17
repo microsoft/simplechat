@@ -1,7 +1,7 @@
 # functions_orchestration_recovery.py
 """Execution leases and explicitly requested, checkpoint-only retry attempts.
 
-Version: 1.0.145
+Version: 1.0.269
 Retry publication is one transactional parent CAS + child create. It never
 replans, invokes an adapter, or changes plan-revision lineage.
 Terminal publication preserves an administrator's reply retraction; its probe
@@ -13,8 +13,10 @@ A retry runs again a step that finished without the chart or diagram the plan as
 and asks for confirmation when that step can have external effects (0.261.293).
 A wait left unfinished by an attempt that failed or was stopped no longer blocks a retry;
 the retry runs the waiting step again (0.261.303).
-An action step that stopped for Microsoft 365 sign-in, approval or policy is retried without
-that confirmation: a plan step only reads Microsoft 365 data (0.261.304).
+An action step that gathers and stopped for Microsoft 365 sign-in, approval or policy is retried
+without that confirmation: a gather step only reads Microsoft 365 data (0.261.304). One that was
+asked to perform an operation may have sent or changed something before it stopped, so its retry
+asks first, and so does one with neither intent saved (1.0.269).
 A retry that could only resend requests a service declined is not offered.
 A run from the removed legacy contract is never retried, resumed or continued; only
 conversation deletion still reads it, to remove its saved data.
@@ -152,13 +154,19 @@ def _stopped_without_effects(step):
     """Whether a failed step is known to have changed nothing outside the plan.
 
     An action step that stopped for Microsoft 365 sign-in, approval or policy ran only its
-    one Microsoft 365 action, and a plan step can only read Microsoft 365 data:
+    one Microsoft 365 action. In a step that gathers, that action can only read:
     ``functions_m365_runtime.step_m365_context`` removes the send, invite and read-state
-    functions. Retrying it repeats no change, so it needs no confirmation.
+    functions. Retrying it repeats no change, so it needs no confirmation. A step that performs
+    an operation keeps those functions, so it may have acted before it stopped (from 1.0.269).
+
+    The intent is read from the step as the executor saved it. A step that saved neither intent
+    is not known to have only read.
     """
     failure = step.get('failure')
+    arguments = step.get('arguments')
     return (
         step.get('capability_id') == CAPABILITY_ACTION_INVOKE
+        and isinstance(arguments, dict) and arguments.get('execution_intent') == 'gather'
         and isinstance(failure, dict) and failure.get('code') in M365_STEP_FAILURE_CODES
     )
 

@@ -115,7 +115,7 @@ from functions_orchestration_acts_on import (
     RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, RULE_CHART_VALUES_NOT_BOUND, acts_on_findings,
 )
 from functions_orchestration_person_fields import (
-    RULE_ALREADY_ASKED, RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_NOT_WRITTEN, RULE_SOURCE_NOT_ALLOWED,
+    RULE_ALREADY_ASKED, RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_NOT_TOLD_APART, RULE_NOT_WRITTEN, RULE_SOURCE_NOT_ALLOWED,
     normalize_person_fields, person_field_findings,
 )
 # The merge engine imports only the standard library; plan validation shares its option rules.
@@ -210,7 +210,8 @@ ELICITATION_ACTIONS = (
 ELICITATION_PRIMITIVE_TYPES = ('string', 'number', 'integer', 'boolean')
 ELICITATION_MAX_PROPERTIES = 12
 ELICITATION_MAX_ENUM_VALUES = 40
-# String formats a question field may declare (from 1.0.179): a time of day as HH:MM.
+# String formats a question field may declare: a time of day as HH:MM (from 1.0.179), and a date
+# with its time of day as YYYY-MM-DDTHH:MM, in the turn's time zone (from 1.0.268).
 ELICITATION_STRING_FORMATS = ('time', 'date-time')
 ELICITATION_TIME_PATTERN = re.compile(r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
 ELICITATION_DATE_TIME_PATTERN = re.compile(r'^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$')
@@ -5268,20 +5269,28 @@ _PERSON_FIELD_CORRECTIONS = {
         'gave: the server asks for it before the step runs. State [] when the step calls none of them.'
     ),
     RULE_NOT_ANSWERED: (
-        'No answer of this turn gives this field. State "request" if the message gives it, or "ask".'
+        'No answer of this turn gives this field of this email or invite. An answer is only for the item '
+        'with its subject, and "request" does not make it stand for another. State "request" only for a value '
+        'the user wrote outside those answers, or "ask".'
     ),
     RULE_SOURCE_NOT_ALLOWED: (
         'This field cannot be taken from that source here. "found" needs delivery_mode draft_manual, and '
         'the directory or a named input this step reads. State "request" if the message gives the value, or "ask".'
     ),
     RULE_NOT_WRITTEN: (
-        'The addresses in people are not in anything the user wrote, and this item goes out without the '
-        'user seeing it. State "ask" for a needed field, and leave the others out. The reply tells the user '
-        'who was left out.'
+        'The user did not give the addresses in people for this item, and it goes out without the user seeing '
+        'it. The problem says which: nothing the user wrote has them, or the answer to a form has them and the '
+        'subject of this item is not the one that form asked about. State "ask" for a needed field, and leave '
+        'the others out. The reply tells the user who was left out.'
     ),
     RULE_ALREADY_ASKED: (
         'The person was already asked in this turn and is not asked again. Use a value in '
-        'person_field_answers as "answer", or prepare the content without sending or creating it.'
+        'person_field_answers as "answer", for the item with its subject, or prepare the content without '
+        'sending or creating it.'
+    ),
+    RULE_NOT_TOLD_APART: (
+        'These emails or invites cannot be told apart, so a value asked for or looked up could reach the wrong '
+        'one. State in "subject" the exact subject each will have, and a different one for each.'
     ),
 }
 
@@ -5296,7 +5305,7 @@ def validate_person_fields(
     these rules is a standing rule: it is never what ends a turn.
     """
     findings = person_field_findings(
-        {'steps': [step for step in plan['steps'] if step['step_id'] not in kept]}, actions, answers, asked, words,
+        plan, actions, answers, asked, words, kept,
     )
     unmet = [rule for rule in _PERSON_FIELD_CORRECTIONS if findings.get(rule) and rule not in standing_rules]
     if unmet:
