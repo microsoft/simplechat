@@ -6423,8 +6423,9 @@ def register_route_backend_chats(bp):
         their own words instead of showing a generic failure.
 
         Read from the error's typed facts by the one provider-condition policy (from
-        1.0.162): an HTTP 429 on the error or a cause, or the provider run's own limit
-        code. ``error_message`` is no longer read: before, any failure whose text held
+        1.0.162): an HTTP 429 on the error or a cause, the provider run's own limit code,
+        or a 403 the gateway marked as a used-up token quota (from 1.0.277).
+        ``error_message`` is no longer read: before, any failure whose text held
         "rate limit", "throttl" or a bare 429 was reported as throttling.
         """
         return exc is not None and is_rate_limit_condition(provider_condition_of(exc))
@@ -13302,7 +13303,7 @@ def register_route_backend_chats(bp):
                 # (from 1.0.162): a limit in the administrator's own words, any other in
                 # this application's sentence for it.
                 provider_failure = provider_wait_failure(e)
-                if is_rate_limit_condition(provider_failure):
+                if is_rate_limit_condition(provider_failure) or is_rate_limit_error(None, e):
                     return (get_rate_limit_message(), gpt_model, None, None, None)
                 if provider_failure is not None:
                     return (provider_cause(SERVICE_MODEL, provider_failure)['message'], gpt_model, None, None, None)

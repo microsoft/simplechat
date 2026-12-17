@@ -22,7 +22,8 @@ This module is the one place that decides, from typed facts only:
    for, and whether it timed out or lost its connection. ``provider_condition`` types them
    as one application-owned failure (``build_failure``): ``provider_rate_limited``,
    ``provider_http_error``, ``provider_timeout``, ``connection_failed``,
-   ``provider_request_refused`` or ``provider_failed``. No error text is read, ever.
+   ``provider_request_refused``, ``provider_quota_exceeded`` or ``provider_failed``. No error
+   text is read, ever.
 2. **Whether to wait, and how long.** ``ProviderWaitBudget`` is the rule every caller
    shares: the wait the provider asked for; a minute for a limit that named none; a wait
    that doubles from two seconds to a minute for an outage that named none; one short wait
@@ -52,7 +53,7 @@ import re
 import time
 
 from functions_appinsights import log_event
-from functions_model_endpoint_diagnostics import retry_after_seconds_of
+from functions_model_endpoint_diagnostics import retry_after_seconds_of, token_quota_exceeded_of
 from functions_orchestration_failures import (
     MAX_PROVIDER_RETRY_AFTER_SECONDS, RATE_LIMIT_RETRY_WAIT_SECONDS, build_failure, failure_is_transient,
     transient_retry_wait_seconds,
@@ -94,12 +95,16 @@ _NO_FACTS = object()
 # 1. The condition, from typed facts
 # --------------------------------------------------------------------------------------
 
-def provider_facts(*, status=None, provider_code=None, retry_after_seconds=None, timeout=False, connection=False):
+def provider_facts(
+    *, status=None, provider_code=None, retry_after_seconds=None, timeout=False, connection=False,
+    quota_exceeded=False,
+):
     """The typed facts of one failed outside call, each kept only in its closed form.
 
     ``status`` is an HTTP status from 400 to 599; ``provider_code`` is the provider's own
     short name for why its run ended; ``retry_after_seconds`` is the wait it asked for, in
-    whole seconds; ``timeout`` and ``connection`` say the call timed out or never connected.
+    whole seconds; ``timeout`` and ``connection`` say the call timed out or never connected;
+    ``quota_exceeded`` says a gateway marked its 403 as a used-up token quota (from 1.0.277).
     """
     return {
         'status': status if type(status) is int and 400 <= status <= 599 else None,
@@ -113,6 +118,7 @@ def provider_facts(*, status=None, provider_code=None, retry_after_seconds=None,
         ),
         'timeout': bool(timeout),
         'connection': bool(connection),
+        'quota_exceeded': quota_exceeded is True,
     }
 
 
@@ -147,7 +153,9 @@ def provider_facts_of(error):
     if isinstance(stated, dict):
         return provider_facts(**{
             name: stated.get(name)
-            for name in ('status', 'provider_code', 'retry_after_seconds', 'timeout', 'connection')
+            for name in (
+                'status', 'provider_code', 'retry_after_seconds', 'timeout', 'connection', 'quota_exceeded',
+            )
             if stated.get(name) is not None
         })
     described = describe_web_search_exception(error)
@@ -155,6 +163,7 @@ def provider_facts_of(error):
         status=described['provider_status'], provider_code=described['provider_code'],
         retry_after_seconds=retry_after_seconds_of(error),
         timeout=described['provider_timeout'], connection=described['provider_connection'],
+        quota_exceeded=token_quota_exceeded_of(error),
     )
 
 
@@ -179,7 +188,8 @@ def provider_facts_of_run(run):
 def provider_condition(facts):
     """The one application-owned failure for the facts of a failed outside call.
 
-    A 429 or the provider's own limit code is ``provider_rate_limited``; any other HTTP
+    A 429 or the provider's own limit code is ``provider_rate_limited``; a 403 a gateway marked
+    as a used-up token quota is ``provider_quota_exceeded``, which no wait outlasts; any other HTTP
     status is ``provider_http_error`` with the status (an outage when it is a 5xx or a 408);
     then a timeout, a lost connection, a request the provider says it will not run, and last
     ``provider_failed`` for a failure the provider did not explain. Whether the condition
@@ -190,6 +200,8 @@ def provider_condition(facts):
     retry_after = facts.get('retry_after_seconds')
     if status == 429:
         return build_failure('provider_rate_limited', provider_status=429, retry_after_seconds=retry_after)
+    if status == 403 and facts.get('quota_exceeded') is True:
+        return build_failure('provider_quota_exceeded', provider_status=403, repeats_on_retry=True)
     if status is not None:
         return build_failure('provider_http_error', provider_status=status, retry_after_seconds=retry_after)
     if facts.get('timeout'):
@@ -225,9 +237,9 @@ def provider_run_condition_of(error):
 
 
 def is_rate_limit_condition(failure):
-    """Whether a typed condition is a request limit."""
+    """Whether a typed condition is a limit: on requests for the moment, or a used-up token quota."""
     failure = failure if isinstance(failure, dict) else {}
-    return failure.get('code') == 'provider_rate_limited' or (
+    return failure.get('code') in ('provider_rate_limited', 'provider_quota_exceeded') or (
         failure.get('code') == 'provider_http_error' and failure.get('provider_status') == 429
     )
 
@@ -505,6 +517,7 @@ _CAUSE_SENTENCES = {
     'provider_timeout': 'The {service} did not answer in time. Try again in a minute.',
     'connection_failed': 'The {service} could not be reached. Try again in a minute.',
     'provider_request_refused': 'The {service} would not run this request.',
+    'provider_quota_exceeded': 'The token quota for the {service} is used up for now.',
     'provider_not_configured': 'The {service} is not set up for this deployment.',
     'provider_http_error': 'The {service} refused the request (HTTP {status}).',
     'provider_failed': 'The {service} failed without a cause this application can name.',
@@ -523,7 +536,7 @@ def provider_cause(service, failure):
     service = service if service in _SERVICE_NAMES else SERVICE_MODEL
     code = failure.get('code')
     status = failure.get('provider_status')
-    if is_rate_limit_condition(failure):
+    if is_rate_limit_condition(failure) and code != 'provider_quota_exceeded':
         code = 'provider_rate_limited'
     elif code == 'provider_http_error' and (status in _OUTAGE_STATUSES or status is None):
         code = 'provider_outage'

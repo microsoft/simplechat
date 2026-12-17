@@ -458,3 +458,4 @@ offer clearly labeled whole-image regeneration.
 - [Generate images]({{ '/guides/generate-images/' | relative_url }})
 - [Use managed identity]({{ '/guides/use-managed-identity/' | relative_url }})
 - [Model endpoint identity setup]({{ '/guides/model-endpoint-identity-setup/' | relative_url }})
+- [Limit tokens per user with API Management]({{ '/guides/limit-tokens-per-user-with-apim/' | relative_url }})
