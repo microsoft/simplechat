@@ -1416,8 +1416,9 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "select",
             "label": "Identity sent in the header",
             "help": (
-                "Object id is stable when a user is renamed; UPN is readable in gateway "
-                "logs. The tenant variants qualify the value for a multi-tenant gateway."
+                "The value is hashed before it is sent, so a gateway never sees the identity "
+                "itself. Object id is stable when a user is renamed. The tenant variants "
+                "qualify the value for a multi-tenant gateway."
             ),
             "default": DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_VALUE_TYPE,
             "options": [

@@ -12,6 +12,29 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Workflows run, resume, cancel and replay saved plans as before. The import layering guard's allow-list goes from 76 to 58 links.
     *   (Ref: `functions_workflow_runtime.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_plan_replay_contract.py`, `import_layers.json`, `test_workflow_execution_layering.py`, `IMPORT_LAYERING_WORKFLOW_RUNTIME_FIX.md`)
 
+### **(v1.0.277)**
+
+#### New Features
+
+*   **A Guide to Token Limits Per User With API Management**
+    *   A new admin guide shows how to give each user their own token rate and quota: what to set in SimpleChat, which policies to add in API Management, how to test them together, and what users see at a limit.
+    *   (Ref: `docs/guides/limit-tokens-per-user-with-apim.md`, `docs/admin/ai-models.md`)
+
+#### Bug Fixes
+
+*   **Background Model Calls Carry the Same User Key as Chat**
+    *   With the default identity value, workflows, document processing and other work without a signed-in session sent no identity header, so API Management could not count them against the user. They now send the same hashed value as the user's signed-in requests.
+    *   If you already use per-user limits, this work now counts toward them. Choices based on a user principal name still send no header on these calls.
+    *   (Ref: `functions_model_endpoint_identity_header.py`, `test_model_endpoint_identity_header.py`, `APIM_TOKEN_LIMIT_SUPPORT_FIX.md`)
+
+*   **A Used-Up Token Quota Shows Your Rate Limit Message**
+    *   API Management refuses a request over its quota with HTTP 403, which chat reported as a general error. With the policy from the new guide, chat shows the administrator's rate limit message and does not retry. Any other 403 is reported as before.
+    *   (Ref: `functions_provider_conditions.py`, `functions_model_endpoint_diagnostics.py`, `test_gateway_token_quota_condition.py`, `APIM_TOKEN_LIMIT_SUPPORT_FIX.md`)
+
+*   **Identity Header Help Text Says the Value Is Hashed**
+    *   The help text said a user principal name is readable in gateway logs. The value is always hashed before it is sent.
+    *   (Ref: `admin_settings_fields.py`)
+
 ### **(v1.0.275)**
 
 #### New Features
