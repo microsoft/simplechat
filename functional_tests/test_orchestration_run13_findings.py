@@ -563,7 +563,9 @@ def test_a_step_whose_every_call_returned_an_error_fails(runtime):
     assert not failed({"success": True, "rows": []}) and not failed({"rows": []})
     assert not failed("plain text") and not failed(None) and not failed(["x"])
     source = _read("application", "single_app", "functions_orchestration_actions.py")
-    assert "if not m365_step and CALL_RETURNED not in outcomes and CALL_NOT_FOUND not in outcomes:" in source
+    assert "not m365_step and CALL_RETURNED not in outcomes and CALL_NOT_FOUND not in outcomes" in source
+    # Only a step that made no call, because its person did not give a value, is left out (from 1.0.269).
+    assert "and (outcomes or not not_given)" in source
     assert "rule='function_results_all_errors'," in source
 
 
