@@ -23,9 +23,7 @@ from hashlib import sha256
 from threading import RLock
 
 from cosmos_document_utils import normalize_cosmos_document
-from functions_operation_journal_context import (  # noqa: F401
-    OPERATION_JOURNAL, current_operation_journal, current_step_calls,
-)
+from functions_operation_journal_context import OPERATION_JOURNAL, current_step_calls
 from functions_orchestration_result_contracts import ResultContractError, canonical_bytes
 
 

@@ -186,6 +186,7 @@ class StepCalls:
             try:
                 value = json.loads(value)
             except ValueError:
+                # A result that is not JSON is kept as the text it is.
                 pass
         self.note_result(invocation.function.plugin_name, invocation.function.name, not (
             isinstance(value, dict) and (value.get('success') is False or value.get('error'))
@@ -571,11 +572,11 @@ class StepCalls:
         if len(functions) != 1:
             return told, None, 'function_not_offered'
         personal = function_name in PERSON_FIELDS and _is_m365(called_plugin(functions[0]))
-        shown, required = None, True
         if personal:
             definition = field_definition(function_name, field)
             if not definition or not definition['needed'] or self.gate is None:
                 return told, None, 'field_is_never_asked'
+            shown, required = None, True
         else:
             definitions, _stated = self._definitions(functions[0], {})
             if field not in definitions:

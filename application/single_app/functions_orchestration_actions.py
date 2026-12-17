@@ -65,9 +65,9 @@ from functions_orchestration_m365 import (
 )
 from functions_orchestration_model_capture import azure_chat_construction_metadata
 from functions_orchestration_operations import (
-    INTEGRATION_INPUT_POLICY, current_operation_journal, named_arguments, require_integration_model_budget,
+    INTEGRATION_INPUT_POLICY, named_arguments, require_integration_model_budget,
 )
-from functions_operation_journal_context import current_step_calls
+from functions_operation_journal_context import current_operation_journal, current_step_calls
 from functions_orchestration_person_fields import REFUSAL_CODE as PERSON_FIELD_CHANGED
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE,

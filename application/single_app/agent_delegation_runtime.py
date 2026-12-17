@@ -397,12 +397,12 @@ async def _execute_prepared_target(target, task, context, frame, settings, agent
             if agent_type == "local":
                 kernel, agent = _build_local_agent(target, settings)
                 from functions_orchestration_operations import (
-                    current_operation_journal, integration_inputs_require_budget, require_integration_model_budget,
+                    integration_inputs_require_budget, require_integration_model_budget,
                 )
                 from semantic_kernel.filters import FilterTypes
                 from functions_action_credential_continuation import install_credential_filters, invoke_credential_agent
                 from functions_action_credentials import _continuation
-                from functions_operation_journal_context import current_step_calls
+                from functions_operation_journal_context import current_operation_journal, current_step_calls
 
                 journal, step_calls = current_operation_journal(), current_step_calls()
                 if (journal is not None or step_calls is not None) and _continuation.get():

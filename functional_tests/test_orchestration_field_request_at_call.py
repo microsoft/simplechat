@@ -520,7 +520,8 @@ class Tickets:
 
 def prepared(run, calls, kernel, call_id, **arguments):
     content = FunctionCallContent(id=call_id, name="tickets-create_ticket", arguments=json.dumps({"kwargs": arguments}))
-    return content, *calls.prepare(kernel, content)
+    call, answer = calls.prepare(kernel, content)
+    return content, call, answer
 
 
 def test_a_stored_definitions_required_argument_is_counted_and_a_value_is_put_into_a_copy(run):
