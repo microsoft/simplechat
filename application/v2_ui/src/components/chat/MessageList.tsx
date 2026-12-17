@@ -50,6 +50,7 @@ import { AgentCredentialRecoveryNotice } from './AgentCredentialRecoveryNotice';
 import { IconButton, MessageActions } from './MessageActions';
 import { MessageActionSheet } from './MessageActionSheet';
 import { useLongPress } from '../../lib/useLongPress';
+import { CompletedResults } from './CompletedResults';
 import { isCheckingFailureNotice, OrchestrationMessageRecovery } from './OrchestrationRecoveryNotice';
 import { OrchestrationOutputs } from './OrchestrationOutputs';
 import { WorkflowProposalCards } from './WorkflowProposalCard';
@@ -1306,6 +1307,12 @@ function MessageBubbleInner({
                             conversationId={message.conversation_id}
                             metadata={message.metadata?.orchestration}
                         />
+                        {/* The finished steps of a turn with no answer, for the person who asked: no one else may read them. */}
+                        {orchestration.run_id && masks.ranges.length === 0 && personalConversation
+                            && message.conversation_id === activeConversationId ? (
+                            <CompletedResults conversationId={message.conversation_id}
+                                runId={orchestration.run_id} results={orchestration.completed_results} />
+                        ) : null}
                         {orchestration.run_id && masks.ranges.length === 0 ? (
                             <OrchestrationOutputs conversationId={message.conversation_id}
                                 runId={orchestration.run_id} metadata={message.metadata?.orchestration}

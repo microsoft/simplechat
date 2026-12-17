@@ -119,7 +119,7 @@ def public_history_messages(messages, user_id=None):
             # orchestration run) and lose only private storage bindings here; their
             # source documents are not rechecked. Operational failures must escape
             # rather than become an unrelated document-screening hold.
-            from functions_generated_artifact_sources import sanitize_generated_artifact_history
+            from functions_generated_artifact_history import sanitize_generated_artifact_history
 
             safe_messages.append(strip_private_chat_checks(
                 deepcopy(sanitize_generated_artifact_history(refreshed, user_id)),

@@ -184,7 +184,7 @@ def test_no_shape_outside_the_table_is_admitted():
         reached = set()
         types = ['string', 'number', 'integer', 'boolean', 'array', 'object']
         for field_type, item_type, closed, input_kind, value_format in itertools.product(
-            types, [None, *types], [False, True], [None, 'choices', 'files'], [None, 'time'],
+            types, [None, *types], [False, True], [None, 'choices', 'files'], [None, 'time', 'date-time'],
         ):
             if (field_type == 'array') != (item_type is not None):
                 continue

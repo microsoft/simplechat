@@ -29,6 +29,7 @@ WORKFLOW_RUNNER_FILE = ROOT / "application" / "single_app" / "functions_workflow
 sys.path.insert(0, str(APP_ROOT))
 
 import functions_mixed_source_orchestration as orchestration
+from test_support.chat_sources import CHAT_SOURCES
 
 ORIGINAL_ORCHESTRATION_LOG_EVENT = orchestration.log_event
 
@@ -412,7 +413,7 @@ def test_workflow_dispatch_no_longer_resolves_a_shadow_manifest() -> None:
 def test_chat_no_longer_defines_a_shadow_manifest() -> None:
     print("Testing that Chat no longer resolves a shadow manifest...")
 
-    route_source = read_text(ROOT / "application" / "single_app" / "route_backend_chats.py")
+    route_source = CHAT_SOURCES.read_text(encoding="utf-8")
     assert "_maybe_resolve_chat_source_manifest" not in route_source
     assert "is_mixed_source_manifest_enabled" not in route_source
 

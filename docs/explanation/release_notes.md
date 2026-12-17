@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.245)**
+### **(v1.0.271)**
 
 #### Bug Fixes
 
@@ -12,6 +12,251 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   In a shared conversation, someone who can't open the run is told it isn't available to them. Turning reasoning capture off still hides the steps.
     *   Opening a saved run in the **Plan** panel could say "This run did not keep a plan" when the page read the same run twice at once. It now shows the plan.
     *   (Ref: `orchestrationReasoning.ts`, `MessageInspector.tsx`, `OrchestrationPlanPanel.tsx`, `ORCHESTRATION_EMPTY_REASONING_TAB_FIX.md`)
+
+### **(v1.0.270)**
+
+#### New Features
+
+*   **An Email or Meeting You Ask to Approve Is Part of the Plan**
+    *   "Prepare the review meeting and the summary email for my approval" could end with both written in the reply and no card to approve. Each one is now listed under **You asked for**, as **Email for approval** or **Meeting for approval**, and is made by an action that holds it on a card.
+    *   It reads as **Prepared for approval** only when the card was really made. Each email needs its own card: if one was made twice and the other never, neither is reported as done, and the delivery note names the missing one. A refused extra call is now called "a further email", so it does not read as if the first was never made. The same goes for a meeting that ended as an email.
+    *   If the run stops or fails, the list still says which cards were made. When that is not known, it reads **Run ended**: a card already made is still yours to approve or cancel.
+    *   If a recipient or time is missing, the form asks for it as before. **Continue without** completes the reply with the draft, no card, and the reason.
+    *   If no action holds the item for your approval, because each one sends at once or after a delay, the reply holds the full draft and says why. If an action stops holding items after the plan was made, the item is not sent.
+    *   Requests to send something now work as before. An agent's step cannot promise a card.
+    *   (Ref: `functions_orchestration_approval_items.py`, `functions_orchestration_operations.py`, `functions_orchestration_deliverables.py`, `orchestrationPlan.ts`, `test_orchestration_run25_approval_item.py`, `ORCHESTRATION_DELIVERABLES.md`, `RUN25_APPROVAL_CARD_FIX.md`)
+
+### **(v1.0.269)**
+
+#### New Features
+
+*   **A Step That Is Already Working Can Stop and Ask You**
+    *   A form for what only you can give could be shown only before a step started. Now a step that finds out during its work that it needs a recipient, a time or another detail stops at that call, shows the same form, and goes on from there with your answer.
+    *   If the directory returns several people for one name, the form lists them and asks which one. Nobody is chosen for you. An action that sends without review uses a person from the directory only after you pick them.
+    *   The form says which email, invite or action it is for, and your answer is used only for that one. A second email in the same step needs its own recipient.
+    *   A detail the model leaves out is first returned to the model. You are asked only for a recipient, start or end, or for something the step asks for by name.
+    *   A step that has already made a change, or may have, does not stop to ask. The reply says what was not made and why.
+    *   (Ref: `functions_orchestration_call_requests.py`, `functions_orchestration_step_kernel.py`, `person_request_plugin.py`, `test_orchestration_field_request_at_call.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`)
+
+*   **An Agent's Automatic Email Goes Only to Addresses You Wrote**
+    *   When an agent of this app works as a step of a plan and its email or invite is sent without review, each address must be one you gave. A recipient nobody gave is asked for. Anyone else is left off, and the reply names them.
+    *   Agents hosted elsewhere, such as Foundry agents, send outside the app, so this does not cover them.
+    *   (Ref: `functions_orchestration_person_fields.py`, `agent_delegation_runtime.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`)
+
+#### Bug Fixes
+
+*   **An Answer Is Used Only for the Email or Invite It Was Given For**
+    *   This corrects 1.0.268. When a request made two emails and you gave the recipient of only one, the other could be addressed to that person too. Each email and invite is now known by its exact subject, and what you give in a form is used for that one only. An address you typed in a message can still be used for several. The other is asked for, or is not made and the reply says why.
+    *   Each email must also go to its own planned recipient. Two emails of one step can no longer swap addresses.
+    *   Where an action sends without review, an email the plan states once is made once. An extra one is not made, and the reply names it. This does not cover an agent's own emails, because a plan does not list them.
+    *   Sending the same update to several people separately works as before.
+    *   (Ref: `functions_orchestration_person_fields.py`, `test_orchestration_person_fields.py`, `ORCHESTRATION_ONE_ANSWER_ONE_ITEM_FIX.md`)
+
+*   **A Step That Looked Something Up and Then Waited Can Still Make Its Change**
+    *   An operation step that went on after a wait, for example to connect an account, could make no new call, even if it had only read so far. It can now make its change once. A step that had already made a change still makes no other.
+    *   (Ref: `functions_orchestration_operations.py`, `test_orchestration_operation_read_claims.py`, `CHAT_ORCHESTRATION_ACTIONS.md`)
+
+*   **Retrying a Step That May Have Sent an Email Asks First**
+    *   A step that stopped for Microsoft 365 sign-in was retried without a confirmation, even if it could send. Now only a step that gathers information is. An email that was already sent is not sent again by the retry's identical call.
+    *   (Ref: `functions_orchestration_recovery.py`, `test_orchestration_m365_approval_retry_flow.py`, `ORCHESTRATION_CHECKPOINT_RECOVERY.md`)
+
+### **(v1.0.268)**
+
+#### New Features
+
+*   **An Email or Invite Asks for What Only You Can Give, in One Form**
+    *   "Prepare the review meeting and the summary email for my approval" could come back as text with placeholders, because nobody had said who or when. The plan now states where each recipient, attendee and time comes from. What nobody gave is asked for in one form, beside the prepared content, before the email or invite is made.
+    *   A recipient, attendee, date or time is never made up. The email or invite is made only with the values stated, and an address looked up in the directory is used only when the item waits for your approval on a card.
+    *   **Continue without** completes the reply with the prepared content and says why nothing was made. So does a form nobody answers within 24 hours, and a workflow's run, where there is nobody to ask.
+    *   Approval works as before. If an action is set to send automatically or after a delay, the form says so, and the item goes only to addresses you wrote: in your request, an earlier message, an answer, the plan editor or a workflow task's saved instructions. An address from a document or an earlier reply is asked for, or left out and named in the reply.
+    *   (Ref: `functions_orchestration_person_fields.py`, `functions_orchestration_field_requests.py`, `UserInputCards.tsx`, `test_orchestration_person_words.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`)
+
+### **(v1.0.267)**
+
+#### Bug Fixes
+
+*   **Agent Runtimes and Plugins No Longer Import the Modules Above Them**
+    *   The agent delegation runtime, the Foundry agent runtime, action recovery, the agent action and the MCP action each imported a module that imports them back. Eight such links are gone.
+    *   The small pieces both sides need moved into `functions_foundry_authority`, `agent_usage_tracking`, `functions_action_recovery_decision` and `functions_mcp_connector`.
+    *   Agents, delegation, action recovery and MCP actions behave as before. The import layering guard's allow-list goes from 98 to 90 links.
+    *   (Ref: `agent_delegation_runtime.py`, `foundry_agent_runtime.py`, `functions_action_recovery.py`, `functions_mcp_connector.py`, `import_layers.json`, `test_agent_plugin_layering.py`, `IMPORT_LAYERING_AGENTS_FIX.md`)
+
+### **(v1.0.262)**
+
+#### Bug Fixes
+
+*   **A Follow-Up Changes the Map, File or Image It Names, Instead of Writing About It**
+    *   "Label the whole plan", asked after a map was drawn, could be answered with a sentence saying the plan was labeled while the map stayed as it was. A request about two earlier options could be answered from only one of them.
+    *   The app now states, for each follow-up, which earlier answers, maps, charts, images and files it is about, and whether it changes or only reads each. A plan that does not read one of them, or does not make a changed one again, goes back to the planner. The turn is still answered if the planner keeps its plan, and the reply then says which earlier output was not changed.
+    *   When the action, agent or feature that made an earlier output is not available, the reply says under **Delivery notes** that it was not changed and why.
+    *   (Ref: `functions_orchestration_acts_on.py`, `functions_orchestration_shown_outputs.py`, `functions_orchestration_planner.py`, `functions_orchestration_schema.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
+
+*   **A Chart of an Earlier Answer Is Drawn From the Data Behind It**
+    *   A chart asked for in a later turn could be planned from an earlier answer's text alone, although the records that answer was written from were available. A step that draws a chart from an answer now also reads those records. A chart of figures that came from no records is drawn as before.
+    *   (Ref: `functions_orchestration_schema.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
+
+*   **An Answer Is Checked Against Your Own Words**
+    *   A short follow-up such as "check both" is first read within its conversation. The answer, and the check of it, were given only that reading. They are now given your message too, and what you asked for is listed from your message.
+    *   A note that an answer differs from "this run's record" now says what the record shows of a step, such as "the step "Save the register" makes the file "register.csv"". Before, it could quote what the plan had meant to make as if it had been made.
+    *   (Ref: `functions_orchestration_composition.py`, `functions_claim_check.py`, `RUN25_FOLLOW_UP_ACTS_ON_FIX.md`)
+
+### **(v1.0.261)**
+
+#### Bug Fixes
+
+*   **An Agent's File Can Hold the Rows of Several Action Results**
+    *   A file a reply owes could take the rows of one action function. When a request covered several, such as the warning samples, alarms and events of a telemetry review, no file was made. The agent now names a list of results. Each row says which result it came from, and the columns are the union.
+    *   The agent can keep only the rows the request is about, with a condition on one column of each result, and can keep an argument of its calls as a column, such as the parameter each history was read for.
+    *   An agent that named its action by the name on its own tool list was told that the function had not been called. Either name of the action now works, and two actions of the same type can be told apart.
+    *   The agent is told how many rows were kept, left out and dropped as repeats. A name that cannot be used returns what can be named, with row counts and columns.
+    *   (Ref: `generated_file_plugin.py`, `functions_generated_file_exports.py`, `plugin_invocation_logger.py`, `test_generated_file_several_named_results.py`, `FILE_FROM_SEVERAL_NAMED_RESULTS_FIX.md`)
+
+### **(v1.0.259)**
+
+#### Bug Fixes
+
+*   **An Action Step Whose Change Was Not Made No Longer Completes**
+    *   A chat orchestration action step completed when any of its calls returned data. A step that read a record and then failed to delete it was recorded as done, the steps after it ran, and the answer could describe work that was not done. A step now completes only if no call that can make a change is left failed, for Microsoft 365 actions too.
+    *   The reply says what was not done, the service's status, whether the step made any other change, and that steps which need it did not run. What a read returned in the same step is not shown in that turn.
+    *   A request the service refused as invalid, and that the action then made again corrected, does not fail the step. A message or event waiting for your approval is not a failed change.
+    *   A change that was made is never made again by a retry. A change the service refused with a 4xx status can now be tried again after you confirm. Before, the retry returned the saved refusal.
+    *   When some reads fail and others return data, the step still completes, and the answer is now always told which read failed. Each action plugin states which of its functions only read; an MCP tool does so with its `readOnlyHint` annotation.
+    *   (Ref: `functions_orchestration_actions.py`, `functions_orchestration_failures.py`, `functions_orchestration_operations.py`, `base_plugin.py`, `openapi_plugin.py`, `test_orchestration_action_failed_write.py`, `ACTION_STEP_FAILED_WRITE_FIX.md`)
+
+### **(v1.0.257)**
+
+#### Bug Fixes
+
+*   **V2 UI Tests Answer the Chat's Background Requests from One Stub**
+    *   `test_v2_orchestration_plan_editor_backend.py` and 19 other V2 UI test files failed because each answered the chat's background requests (saved Microsoft 365 actions, action credentials, guided questions and orchestration questions) with its own copy, and the copies had fallen behind the page. 29 test files now make one shared call, `answer_background_poll`, and the requests are listed once in `ui_tests/fixtures/v2_pending_action_stubs.py`.
+    *   A request that neither the shared list nor the test answers is still refused. Its failure message names the route and says where a new background request belongs. Nothing answers unknown routes.
+    *   The plan editor file also follows four earlier application changes: the run detail's single read of both file lists, one planner question per reason in a turn, the reasoning notice shown in the Review drawer, and a web search bound to the answer that reads it. It goes from 5 failed, 2 passed and 7 errors to 7 passed.
+    *   Of the 102 UI test files that share the stub or the plan editor harness, 53 now pass in full, up from 38, and setup and teardown errors fall from 253 to 37. Only test code changed; the application behaves as before.
+    *   (Ref: `ui_tests/fixtures/v2_pending_action_stubs.py`, `test_v2_orchestration_plan_editor_backend.py`, `test_orchestration_conversation_context_routes.py`, `docs/contributing/testing.md`, `UI_TEST_BACKGROUND_POLL_STUB_FIX.md`)
+
+### **(v1.0.256)**
+
+#### Bug Fixes
+
+*   **Services No Longer Import Route Modules**
+    *   Orchestration, workflows, agents, the Control Center and the content review imported route modules to use functions defined there. Fourteen such imports closed import cycles, and one more was a lookup by module name.
+    *   Those functions moved, unchanged, into sixteen modules, such as `functions_tabular_sk_analysis` (the tabular analysis run), `functions_chat_web_search` (web search), `functions_chat_stream_registry` (replies being streamed) and `functions_personal_conversation_access` (who may use a personal conversation). `route_backend_chats.py` goes from 33,422 to 21,703 lines.
+    *   A new test fails when a module below the routes imports a route or holds a route's module name as a string. The broken access control check now also covers the moved conversation reads.
+    *   Chat, search, generated files, workflows and the Control Center behave as before. The import layering guard's allow-list goes from 112 to 98 links.
+    *   (Ref: `route_backend_chats.py`, `functions_tabular_sk_analysis.py`, `functions_chat_web_search.py`, `functions_chat_stream_registry.py`, `import_layers.json`, `test_route_layering.py`, `IMPORT_LAYERING_ROUTES_FIX.md`)
+
+### **(v1.0.255)**
+
+#### Bug Fixes
+
+*   **A Turn That Ends With No Answer Shows What Did Finish**
+    *   When every step before the answer had completed and the answer step failed, the reply said only why the request could not be finished. Agent replies and document analyses that were already saved stayed out of sight, and getting them meant asking again.
+    *   The reply now names the steps that finished and the steps that did not. In the V2 interface each finished result is a card under the reply, and opening a card reads that result.
+    *   Agent replies, action results, document analysis and comparison reports, spreadsheet analyses and prepared text are shown. A web search, web page or deep research step shows its sources as links. Files, images and workflows keep the cards they already have.
+    *   Access is confirmed and the content check applied each time a result is opened, and nothing is served once the reply is removed. A result that is withheld or can no longer be read is named with the reason.
+    *   Nothing is listed while the server goes on to another attempt, for a stopped run, or for a run that has an answer.
+    *   (Ref: `functions_orchestration_completed_results.py`, `functions_orchestration_execution.py`, `route_backend_orchestration.py`, `CompletedResults.tsx`, `RUN25_COMPLETED_RESULTS_DELIVERED_FIX.md`)
+
+### **(v1.0.254)**
+
+#### Bug Fixes
+
+*   **A Cell With No Value Stays Empty Instead of Being Filled With Zero**
+    *   An answer step that wrote a table could not leave a cell empty in a column its plan declared as always filled. With no figure for one shelter, it wrote 0 in two columns, and the exported CSV showed 0 beds where the number was unknown.
+    *   Any cell of a table an answer step writes may now be empty, and the file leaves it blank. The plan's declaration is an expectation the server reports on: the step is told once which of those columns have empty cells, the reply's "Record notes" say how many rows have a value, and a later plan is given the same counts.
+    *   (Ref: `functions_orchestration_composition.py`, `functions_orchestration_deliverables.py`, `functions_orchestration_services.py`, `RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md`)
+
+*   **A Register Written From Other Tables Says So**
+    *   A step that read ten tables could declare that its register's rows came from none of them, and then nothing checked how many rows it wrote. The planner is now told once which tables such a step reads. It can name the ones the rows come from, so they are counted, or keep its plan.
+    *   A register can now name up to 32 inputs its rows come from, instead of 8. A later plan is told which tables a register's step read and how many items they held.
+    *   (Ref: `functions_orchestration_schema.py`, `functions_orchestration_planner.py`, `functions_orchestration_services.py`, `RUN25_EMPTY_CELLS_AND_AUTHORED_RECORDS_FIX.md`)
+
+### **(v1.0.253)**
+
+#### Bug Fixes
+
+*   **The Planner Sees What Earlier Searches of a Turn Found Before It Searches Again**
+    *   When an answer says that something was not found, the planner decides whether another search could find it. It was shown a short summary of the missing items and nothing about the searches already made for them in the same turn, so it could choose one more search several times while most of the missing items were in files that had already been read in full.
+    *   The planner is now given every statement of what was not found, the inputs that show it, how each input was read (whole, partial, or the excerpts a search returned), and each earlier round: what it searched, how many sources were new, and whether the gap closed.
+    *   The planner still decides. The round limit and the rule that another round needs new sources have not changed.
+    *   (Ref: `functions_gap_loop.py`, `functions_claim_check.py`, `functions_orchestration_plan_successor.py`, `RUN25_GAP_ROUND_FACTS_FIX.md`)
+
+### **(v1.0.252)**
+
+#### Bug Fixes
+
+*   **Planner Golden Tests No Longer Fail When a Source Line Moves**
+    *   The saved fixture for chat orchestration with workflow hand-off unavailable held line numbers of four application modules. Adding a line above a function failed four test cases, although the planner did the same thing.
+    *   The fixture now holds the file and function where a refusal was raised, without the line. Every other difference still fails the comparison. Telemetry still logs the line number.
+    *   A new test reads every JSON fixture and names any that pins a line of an application source file.
+    *   (Ref: `functions_appinsights.py`, `test_support/golden_records.py`, `test_golden_fixtures_hold_no_source_line.py`, `test_orchestration_workflow_handoff_off_golden.py`, `GOLDEN_SOURCE_LINE_NUMBERS_FIX.md`)
+
+### **(v1.0.250)**
+
+#### Bug Fixes
+
+*   **A Follow-Up Is Offered the Records Its Earlier Answer Was Written From**
+    *   "Export that as a CSV" after two or more turns could be written again from the last answer's text. The planner was offered only the results of the turn the request named, so the records an earlier turn had calculated were missing, and row counts and values changed between runs.
+    *   A turn is now offered the results of the turns it names and every result those were made from, followed through the saved plans to the first one. The limit of 10 runs stays: the named turns keep their places and the nearest earlier turns fill the rest.
+    *   Each offered result, answers included, now says which results it was made from (`made_from`) and how many of those are not offered (`made_from_not_offered`).
+    *   A turn that is hidden, masked, removed or outside a fresh content review is never offered this way.
+    *   (Ref: `route_backend_orchestration.py`, `functions_orchestration_services.py`, `functions_orchestration_shown_outputs.py`, `functions_orchestration_planner.py`, `RUN25_OFFERED_RESULT_LINEAGE_FIX.md`)
+
+### **(v1.0.249)**
+
+#### Bug Fixes
+
+*   **A Read Answered "Not Found" Is a Result, Not a Broken Action**
+    *   When a service answered an action's read with HTTP 404 or 410, chat orchestration counted the call as failed. The step failed, the answer was skipped, and the reply told the person to ask an admin. The step now completes, and the answer is told which call found nothing, so the reply can say so. A create, update or delete answered 404 or 410 was not done, so its step still fails and what depends on it does not run.
+    *   Any other error status still fails the step when no call succeeded. The step now records which call it was, its arguments and the status, so a revised plan can act on it.
+    *   An OpenAPI action whose specification holds only GET and HEAD operations is now read-only. A failed step of one is tried again without asking for confirmation. An action with any other operation, even one that is turned off, still asks.
+    *   The OpenAPI, Bitbucket, Cosmos DB query, SQL query, SQL schema, Log Analytics and RocksDB plugins now state the type of every error they return. A test reads the plugin code and fails on an untyped one.
+    *   (Ref: `functions_orchestration_actions.py`, `functions_action_manifest.py`, `functions_orchestration_adapters.py`, `openapi_plugin.py`, `test_orchestration_action_not_found_result.py`, `ACTION_NOT_FOUND_RESULT_AND_READ_ONLY_OPENAPI_FIX.md`)
+
+### **(v1.0.248)**
+
+#### Bug Fixes
+
+*   **An Answer Written From Agents That Read a Table Is No Longer Refused**
+    *   When an answer step read agent or action results that were made from a table, the plan had to declare the table, and the run then refused the step because it looked only at each input's own sources. The turn failed on every attempt with "The operation did not produce the complete named results declared by the plan", though every earlier step had completed. The run now follows what each result was made from, the way the plan rule does.
+    *   An answer step refused for what its inputs are now records which condition was not met, the documents it needed, the documents that reached it and what each input reads. The planner is given this when it revises the plan. Before, it was told only that the result was invalid.
+    *   A revised plan whose answer step would be refused for the same condition is returned to the planner before it runs, even when its instruction is reworded or its inputs are renamed.
+    *   (Ref: `functions_orchestration_result_runtime.py`, `functions_orchestration_schema.py`, `functions_orchestration_plan_successor.py`, `RUN25_TABLE_REACH_FIX.md`)
+
+### **(v1.0.247)**
+
+#### Bug Fixes
+
+*   **A Question an Action Can Answer Is No Longer Limited to the Conversation**
+    *   Some questions that an available action could answer were answered with "cannot be determined", often as the first message of a chat. The first step reads only the conversation. When it could not interpret the question, what it said about sources still limited the plan to the conversation.
+    *   When that step raises a question instead of resolving the request, the planner now decides with every document, agent and action it has. It can still ask the person the question.
+    *   Changes to an earlier answer, such as "put that in a table", still use only the conversation.
+    *   (Ref: `route_backend_orchestration.py`, `test_orchestration_unresolved_question_sources.py`, `ORCHESTRATION_UNRESOLVED_QUESTION_SOURCES_FIX.md`)
+
+*   **Test Connection Names the Setting to Correct**
+    *   When an action's settings were refused before connecting, **Test Connection** said only that the configuration was invalid. It now names each setting to correct, such as `endpoint` or `warehouse`, and the log record does too. A setting's value is never shown or logged.
+    *   This covers OpenAPI, Azure Maps, Blob Storage, Databricks, Log Analytics, MCP, Microsoft Decision, Snowflake and Tableau actions.
+    *   (Ref: `route_backend_plugins.py`, `plugin_health_checker.py`, `functions_action_manifest.py`, `ACTION_CONNECTION_TEST_NAMED_SETTINGS_FIX.md`)
+
+### **(v1.0.242)**
+
+#### Bug Fixes
+
+*   **An Agent's Form Inside an Orchestrated Run Shows Its Fields Without a Reload**
+    *   When an agent step asked a question, the V2 page could show "Submitting your answers…" with no fields, though nothing had been sent. The form appeared only after a reload.
+    *   This happened when the page follows a run by reading its saved progress. The page still counted itself busy with a run that was waiting for the person. It now stops as soon as it reads that the run is waiting, as it already did for a run it streams.
+    *   The composer, message Retry, and continuing a run with saved credentials are available during the wait too. The form is still held while another reply of the conversation is streaming.
+    *   (Ref: `orchestrationController.ts` `releaseWaitingSurface`, `test_v2_orchestration_polled_person_wait.mjs`, `test_v2_orchestration_agent_form_wait.py`, `POLLED_RUN_PERSON_WAIT_FORM_FIX.md`)
+
+### **(v1.0.240)**
+
+#### Bug Fixes
+
+*   **A Create, Update or Delete Through an OpenAPI Action Is No Longer Reported as a Failure**
+    *   The OpenAPI action accepted only HTTP 200. A request that created a record (201), was accepted for later (202) or returned nothing (204) was reported as failed, and chat offered a retry that could repeat it.
+    *   Every 2xx answer is now a success. A 202 says that the work is not finished, and an empty answer says that there was no content. The Smart HTTP action follows the same rule.
+    *   When the answer to a create, update or delete is lost, such as a timeout after the request was sent, the action says that the operation may have been done. A plan step that performs an operation then asks the person to check the service, and is not offered for retry.
+    *   (Ref: `openapi_plugin.py`, `smart_http_plugin.py`, `functions_orchestration_operations.py`, `test_openapi_success_status_outcomes.py`, `OPENAPI_SUCCESS_STATUS_FIX.md`)
 
 ### **(v1.0.238)**
 

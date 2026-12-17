@@ -13,11 +13,12 @@ context before directly executing analytical plugin calls.
 import ast
 import os
 import sys
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 CONFIG_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'config.py')
 TARGET_FUNCTIONS = {
     'build_tabular_follow_up_call_signature',
@@ -60,7 +61,7 @@ class FakeInvocation:
 
 def load_route_helpers():
     """Load selected reviewer helpers from the chat route source."""
-    with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+    with ROUTE_FILE.open('r', encoding='utf-8') as file_handle:
         source = file_handle.read()
 
     parsed = ast.parse(source, filename=ROUTE_FILE)

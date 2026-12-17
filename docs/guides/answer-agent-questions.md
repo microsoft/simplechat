@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "1.0.224"
+version: "1.0.269"
 ---
 
 ## Give the facts that change the answer
@@ -67,6 +67,10 @@ an error: the turn is waiting for you. If you reload or come back later, the
 question is still there. In your personal conversations you also get a
 notification that a question is waiting, and it goes away once you answer.
 
+An agent that works as one step of an orchestrated request can ask too. The request
+then waits for you: the question appears in the conversation, and
+the rest of the request continues after you answer (from 1.0.242).
+
 Sometimes an agent's reply is sent back to it to correct, for example after a call
 it made with a wrong argument. If the agent then ends without writing anything,
 you get the reply it wrote before, not an empty answer. The same holds when it asks
@@ -79,6 +83,37 @@ If it can't, you get the notice a removed reply shows. If a waiting question no
 longer passes because the content settings changed, you see that notice in its
 place and can only cancel it.
 
+## Before an email or invite is prepared
+
+Implemented in version: **1.0.268** (`application/single_app/config.py`).
+
+When a request prepares an email or a calendar invite and nobody has said who it goes to or when it
+is, one form asks for everything missing. The prepared content is listed above the questions. Open
+it to read what the email or invite will carry.
+
+Enter one email address on each line. Dates and times use your time zone, which the form names.
+
+- **Use these answers** prepares the email or invite with those values.
+- **Continue without** finishes the reply with the prepared content. No email or invite is made, and
+  the reply says why.
+- **Cancel** stops the request.
+
+When you asked for the email or invite to be prepared for your approval, it then waits on a card. The
+plan lists it as **Email for approval** or **Meeting for approval**, and as **Prepared for approval**
+once its card is there (from 1.0.270). Nothing is sent until you approve the card.
+
+You have 24 hours to answer, and you can send other messages meanwhile. If nobody answers, the reply
+finishes as it does with **Continue without**.
+
+From 1.0.269 the same form can also appear while a step is working, when it finds that it needs
+something only you can give. For example, it looks up "Sam" and the directory returns two people. The
+form lists them, and you pick one or enter another address. Nobody is chosen for you. The step then
+goes on from where it stopped. The form names the email or invite it is about, and your answer is
+used only for that one.
+
+A step that has already sent or changed something can't stop to ask. It finishes, and the reply says
+what it didn't make and why. Ask for that part again with the missing detail.
+
 ## Decide not to answer
 
 **Continue without answers** declines the set and does not send its draft text.
@@ -88,7 +123,10 @@ agent questions only hides the interview; **Show questions** opens it again.
 
 Answering a question is not approval to send an email, modify a service, or run a
 proposed plan. Those actions still follow the deployment's own review and
-authorization rules.
+authorization rules. If your administrator has set an action to send without
+review, the form for an email or invite says so before you submit it. Such an
+item goes only to addresses you wrote yourself. If someone was left out because
+you didn't give their address, the reply names them.
 
 ## Return to a paused task
 

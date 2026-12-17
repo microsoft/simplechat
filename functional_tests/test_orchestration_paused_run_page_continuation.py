@@ -138,6 +138,24 @@ def test_a_paused_run_is_due_for_its_page_only_when_nothing_advances_it(runtime,
     print("Test passed!")
 
 
+@pytest.mark.parametrize("left,outcome,due", [
+    (3600, "pending", False), (-5, "pending", True), (3600, "expired", True),
+])
+def test_a_form_that_is_over_is_completed_by_its_page_and_never_times_out(runtime, left, outcome, due):
+    """A form the server wrote before a step (from 1.0.268), past the run's own time limit."""
+    expires_at = datetime.now(timezone.utc).timestamp() + left
+    wait = {"kind": "user_input", "request_id": "input_1"}
+    run = _quiet_run(
+        execution_deadline_at=_ago(3600), credential_wait_started_at=_ago(3700),
+        execution_steps=[{"step_id": "mail", "status": "waiting", "wait": wait}], pending_results={"mail": wait},
+    )
+    run["step_field_requests"] = [{
+        "request_id": "input_1", "run_id": run.get("id"), "step_id": "mail", "outcome": outcome, "points": [],
+        "asked_at": expires_at - 86400, "expires_at": expires_at,
+    }]
+    assert runtime.modules.route._page_continuation_due(run) is due
+
+
 def test_the_page_continues_its_own_paused_run_with_the_session_as_it_is_now(runtime, page):
     print("Testing the page's continuation of its paused run...")
     login(runtime)

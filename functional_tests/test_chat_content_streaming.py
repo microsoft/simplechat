@@ -50,6 +50,7 @@ from app_settings_cache import StreamDiscoveryUnavailable, StreamReplayProgress,
 from functions_chat_content_checks import CHECK_METADATA, should_withhold_chat_event, strip_private_chat_checks
 from functions_person_wait import is_waiting_frame
 from functions_stream_timing import StreamTiming
+from test_support.chat_sources import CHAT_SOURCES
 
 
 class Cache:
@@ -127,7 +128,7 @@ class ManualReplayWriter:
 
 
 def stream_classes(cache, authoritative):
-    source = APP / "route_backend_chats.py"
+    source = CHAT_SOURCES
     tree = ast.parse(source.read_text(encoding="utf-8"))
     names = {
         "BackgroundStreamBridge", "ActiveConversationStreamSession", "ActiveConversationStreamRegistry",
@@ -151,10 +152,11 @@ def stream_classes(cache, authoritative):
         "logging": logging, "datetime": datetime, "app_settings_cache": cache,
         "StreamTiming": StreamTiming, "is_waiting_frame": is_waiting_frame,
         "log_event": Mock(), "strip_private_chat_checks": strip_private_chat_checks,
-        "log_chat_execution_outcome": Mock(), "VERSION": "0.261.341",
+        "log_chat_execution_outcome": Mock(), "config": SimpleNamespace(
+            VERSION="0.261.341", cosmos_conversation_handoffs_container=object(), cosmos_messages_container=object(),
+        ),
         "retracted_stream_payload": authoritative,
-        "ChatAttemptStore": Mock(), "cosmos_conversation_handoffs_container": object(),
-        "cosmos_messages_container": object(), "_authorize_personal_conversation_access": Mock(return_value={}),
+        "ChatAttemptStore": Mock(), "_authorize_personal_conversation_access": Mock(return_value={}),
         "AzureError": AzureError, "STREAM_REPLAY_WRITER": ManualReplayWriter(),
     }
     exec(compile(ast.Module(body=definitions, type_ignores=[]), str(source), "exec"), namespace)
@@ -181,7 +183,7 @@ class ChatContentStreamTests(unittest.TestCase):
         }
 
     def test_background_stream_reuses_turn_settings_for_output_screening(self):
-        source = APP / "route_backend_chats.py"
+        source = CHAT_SOURCES
         builder = next(
             node for node in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
             if isinstance(node, ast.FunctionDef) and node.name == "build_background_stream_response"
@@ -483,7 +485,7 @@ class ChatContentStreamTests(unittest.TestCase):
 
     def test_cosmos_discovery_read_failure_is_unconfirmed_in_chat_stream_routes(self):
         names = {"chat_stream_status_api", "chat_stream_cancel_api", "chat_stream_reattach_api"}
-        source = APP / "route_backend_chats.py"
+        source = CHAT_SOURCES
         nodes = [
             node for node in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
             if isinstance(node, ast.FunctionDef) and node.name in names

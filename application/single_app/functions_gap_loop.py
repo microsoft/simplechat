@@ -1,7 +1,7 @@
 # functions_gap_loop.py
 """The gap loop: what follows an answer that states a gap in what was gathered.
 
-Version: 1.0.145
+Version: 1.0.253
 Implemented in: 1.0.145
 
 An answer's check can say that the answer met a requirement only by stating that what was
@@ -32,6 +32,13 @@ coverage check can ask it the same way.
   one of its items is found again in the next check by what it covers (``gap_anchors``): the
   claim check numbers its items in the order it lists them, and the next attempt's check lists
   them again, so an item's id there can name another item.
+
+- From 1.0.253 a round keeps the turn's earlier rounds (``rounds``; ``round_outcome``): what each
+  gather step returned and how much of it was new to the turn, what became of each gap, and how
+  many statements of what was not found each step's result showed before and after. The planner
+  is given them with every statement and how each input was read (``input_reading``). Before, it
+  was given one quoted summary and nothing of the rounds before it: in run 25 (OWEB-09) it chose
+  ``gather`` three times for gaps most of which were in files already read whole.
 
 Design: docs/explanation/features/ORCHESTRATION_GATHER_AGAIN.md.
 """
@@ -72,6 +79,23 @@ GAP_OUTCOMES = (
 GAP_CLOSED = 'closed'
 GAP_OPEN = 'open'
 GAP_NOT_CHECKED = 'not_checked'
+
+# How the source behind an answer's input was read, by the checks its producer recorded on the
+# result (``Completeness.checks``; from 1.0.253). ``whole``: every part of the source the step was
+# given was read. ``partial``: the result says it is partial. ``returned_excerpts``: what a search
+# or a service returned was kept, which is not its whole source. A result whose producer records
+# neither kind of check, such as a composed answer, has no reading.
+READING_WHOLE = 'whole'
+READING_PARTIAL = 'partial'
+READING_RETURNED = 'returned_excerpts'
+INPUT_READINGS = (READING_WHOLE, READING_PARTIAL, READING_RETURNED)
+WHOLE_READ_CHECKS = frozenset((
+    'native_checkpoint_coverage', 'native_complete_output_coverage', 'complete_authorized_tables',
+    'assigned_source_coverage:passed',
+))
+RETURNED_CHECKS = frozenset(('retained_adapter_output', 'lossless_search_response'))
+# The statements no verdict attributes to an input, as the counts by step name them.
+NOT_ATTRIBUTED = 'not_attributed'
 
 # How a satisfied requirement was met, as the answer check says it (functions_task_completeness).
 _MET_BY_ANSWER = 'answer'
@@ -148,6 +172,97 @@ def returned_new_evidence(gap_round, gathered):
     )
 
 
+def input_reading(completeness):
+    """How the source behind a result was read (``INPUT_READINGS``), or None when it does not say.
+
+    ``completeness`` is a saved output's record. Read from its status and its closed checks,
+    never from its limitations, which are sentences.
+    """
+    if not isinstance(completeness, dict):
+        return None
+    checks = {value for value in completeness.get('checks') or () if isinstance(value, str)}
+    if checks & RETURNED_CHECKS:
+        return READING_RETURNED
+    if completeness.get('status') == 'partial':
+        return READING_PARTIAL
+    if completeness.get('status') == 'complete' and checks & WHOLE_READ_CHECKS:
+        return READING_WHOLE
+    return None
+
+
+def gap_statements(gaps):
+    """Every statement of what was not found that the gaps hold, each once (from 1.0.253)."""
+    statements, seen = [], set()
+    for gap in gaps or ():
+        for statement in (gap.get('gap_statements') if isinstance(gap, dict) else None) or ():
+            if not isinstance(statement, dict) or statement.get('part') in seen:
+                continue
+            seen.add(statement.get('part'))
+            statements.append(statement)
+    return statements
+
+
+def statements_by_step(statements, step):
+    """How many statements the result of each step the answer reads shows, by step ID.
+
+    ``statements`` name the inputs that show them (``pieces``), and ``step`` is the answer step,
+    whose ``inputs`` bind each name to a step's output. A statement two steps' results show
+    counts for both. One that names no input made by a step of the plan is ``NOT_ATTRIBUTED``.
+    """
+    inputs = step.get('inputs') if isinstance(step, dict) and isinstance(step.get('inputs'), dict) else {}
+    counts = {}
+    for statement in statements or ():
+        bound = set()
+        for piece in statement.get('pieces') or ():
+            spec = inputs.get(piece)
+            binding = spec.get('binding') if isinstance(spec, dict) else None
+            step_id = binding.get('step_id') if isinstance(binding, dict) else None
+            if isinstance(step_id, str) and step_id:
+                bound.add(step_id)
+        for step_id in bound or {NOT_ATTRIBUTED}:
+            counts[step_id] = counts.get(step_id, 0) + 1
+    return dict(sorted(counts.items()))
+
+
+def round_outcome(gap_round, gathered, closure, statements=None):
+    """What a round did, for the rounds after it (from 1.0.253). None when no round was run.
+
+    ``gap_round`` is the round as it was saved and ``gathered`` what each gather step of its
+    attempt returned, as in ``returned_new_evidence``: ``new_sources`` counts the sources of a
+    step that the turn had not returned when the round was planned. ``closure`` is
+    ``gap_closure``'s, and ``statements`` the counts by step (``statements_by_step``) of the
+    answer written after the round. Codes, step IDs and counts only.
+    """
+    if not isinstance(gap_round, dict):
+        return None
+    seen = set(gap_round.get('seen') or ())
+    gathered = gathered if isinstance(gathered, dict) else {}
+    steps = []
+    for step_id in gap_round.get('gather_step_ids') or ():
+        facts = gathered.get(step_id) if isinstance(gathered.get(step_id), dict) else {}
+        steps.append({
+            'step_id': step_id, 'sources': facts.get('sources') if type(facts.get('sources')) is int else 0,
+            'new_sources': len(set(facts.get('keys') or ()) - seen),
+        })
+    counts = {
+        name: dict(value) for name, value in (
+            ('statements_before', gap_round.get('statements')), ('statements_after', statements),
+        ) if isinstance(value, dict)
+    }
+    return {
+        'round': gap_round.get('round'), 'gather_steps': steps,
+        'gaps_after': [dict(item) for item in closure or () if isinstance(item, dict)], **counts,
+    }
+
+
+def turn_rounds(gap_round, gathered, closure, statements=None):
+    """The turn's rounds until now, oldest first: those the round carried, then the round itself."""
+    if not isinstance(gap_round, dict):
+        return []
+    earlier = [dict(item) for item in gap_round.get('rounds') or () if isinstance(item, dict)]
+    return [*earlier, round_outcome(gap_round, gathered, closure, statements)]
+
+
 def gap_anchors(requirement_ids, items):
     """What each requirement covers, by the claim item the check listed for it.
 
@@ -182,7 +297,9 @@ def _covers(anchor, cover):
     )
 
 
-def gap_round_facts(round_number, gather_step_ids, gaps, gathered, *, earlier=None, anchors=None):
+def gap_round_facts(
+    round_number, gather_step_ids, gaps, gathered, *, earlier=None, anchors=None, rounds=(), statements=None,
+):
     """What is saved with a round's accepted plan, for the attempt that runs it.
 
     ``round``: this round's number, from 1. ``gather_step_ids``: the steps of the plan that
@@ -190,7 +307,9 @@ def gap_round_facts(round_number, gather_step_ids, gaps, gathered, *, earlier=No
     ``anchors``: what each of those that is a claim item covers (``gap_anchors``), by which the
     next check's items are matched to it. ``evidence``: what each gather step of the turn
     returned until now, by step ID, so a step the next attempt reuses keeps its count.
-    ``seen``: the digests of every source returned.
+    ``seen``: the digests of every source returned. ``rounds``: the turn's rounds before this one
+    (``turn_rounds``), and ``statements``: how many statements of what was not found each step's
+    result showed when this round was planned (both from 1.0.253).
     """
     evidence = {}
     for source in ((earlier or {}).get('evidence') or {}, gathered or {}):
@@ -215,6 +334,8 @@ def gap_round_facts(round_number, gather_step_ids, gaps, gathered, *, earlier=No
         },
         'evidence': evidence,
         'seen': sorted({key for facts in evidence.values() for key in facts['keys']}),
+        **({'rounds': [dict(item) for item in rounds if isinstance(item, dict)]} if rounds else {}),
+        **({'statements': dict(statements)} if isinstance(statements, dict) else {}),
     }
 
 

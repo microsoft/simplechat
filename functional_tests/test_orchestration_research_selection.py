@@ -233,10 +233,13 @@ class ResearchSelectionContracts(OfflineTestCase):
             node for node in tree.body if isinstance(node, ast.Assign)
             and any(isinstance(target, ast.Name) and target.id == "PLANNER_PROMPT_SECTIONS" for target in node.targets)
         )
-        self.assertEqual(
-            snapshot["planner_system_prompt"],
-            "".join(text for _scope, text in ast.literal_eval(sections_node.value)),
-        )
+        # A section kept with its own rules is a name here (from 1.0.268); its text is that module's.
+        sections = [
+            self.runtime.planner[section.elts[1].id] if isinstance(section.elts[1], ast.Name)
+            else ast.literal_eval(section.elts[1])
+            for section in sections_node.value.elts
+        ]
+        self.assertEqual(snapshot["planner_system_prompt"], "".join(sections))
         self.assertEqual(
             snapshot["capabilities"],
             self.runtime.registry["build_planner_capability_projection"](

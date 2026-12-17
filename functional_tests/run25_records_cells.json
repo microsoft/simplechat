@@ -1,0 +1,241 @@
+{
+  "about": "Run 25, FEMA-02 t3 and OIG-10 t3. Plan shapes, column declarations and counts as saved; ids, names and text replaced. FEMA-02's rows are rebuilt from the saved reply's figures and the saved per-column counts.",
+  "fema_02_t3": {
+    "outputs": [
+      {
+        "name": "planning_records",
+        "kind": "records-v1",
+        "columns": [
+          {
+            "name": "shelter_id",
+            "value_type": "string",
+            "nullable": false
+          },
+          {
+            "name": "gross_beds",
+            "value_type": "integer",
+            "nullable": false
+          },
+          {
+            "name": "unavailable_beds",
+            "value_type": "integer",
+            "nullable": false
+          },
+          {
+            "name": "latest_approved_occupancy",
+            "value_type": "integer",
+            "nullable": true
+          },
+          {
+            "name": "report_time_utc",
+            "value_type": "string",
+            "nullable": true
+          },
+          {
+            "name": "occupancy_status",
+            "value_type": "string",
+            "nullable": false
+          },
+          {
+            "name": "usable_beds",
+            "value_type": "integer",
+            "nullable": true
+          },
+          {
+            "name": "planning_note",
+            "value_type": "string",
+            "nullable": false
+          }
+        ],
+        "enumerates": {
+          "rows": "authored"
+        }
+      },
+      {
+        "name": "answer",
+        "kind": "markdown-v1"
+      }
+    ],
+    "rows": [
+      {
+        "shelter_id": "S-1",
+        "gross_beds": 100,
+        "unavailable_beds": 10,
+        "latest_approved_occupancy": 75,
+        "report_time_utc": "2026-01-05T18:00:00Z",
+        "occupancy_status": "approved",
+        "usable_beds": 15,
+        "planning_note": "Figures stated by the earlier analysis."
+      },
+      {
+        "shelter_id": "S-2",
+        "gross_beds": null,
+        "unavailable_beds": null,
+        "latest_approved_occupancy": 30,
+        "report_time_utc": "2026-01-05T18:00:00Z",
+        "occupancy_status": "approved",
+        "usable_beds": null,
+        "planning_note": "The earlier analysis holds no gross or unavailable beds."
+      },
+      {
+        "shelter_id": "S-3",
+        "gross_beds": 50,
+        "unavailable_beds": 0,
+        "latest_approved_occupancy": null,
+        "report_time_utc": "2026-01-05T18:00:00Z",
+        "occupancy_status": "missing",
+        "usable_beds": null,
+        "planning_note": "No approved occupancy report."
+      },
+      {
+        "shelter_id": "S-4",
+        "gross_beds": 40,
+        "unavailable_beds": 5,
+        "latest_approved_occupancy": 25,
+        "report_time_utc": "2026-01-05T18:00:00Z",
+        "occupancy_status": "approved",
+        "usable_beds": 10,
+        "planning_note": "Figures stated by the earlier analysis."
+      }
+    ],
+    "cells_written_as_zero": [
+      [
+        "S-2",
+        "gross_beds"
+      ],
+      [
+        "S-2",
+        "unavailable_beds"
+      ]
+    ],
+    "saved_column_value_counts": [
+      4,
+      4,
+      4,
+      3,
+      4,
+      4,
+      2,
+      4
+    ]
+  },
+  "oig_10_t3": {
+    "producers": [
+      {
+        "step_id": "read_narratives",
+        "capability_id": "document_analyze",
+        "output_name": "findings",
+        "input": "narrative_findings",
+        "item_count": 38
+      },
+      {
+        "step_id": "query_table_1",
+        "capability_id": "tabular_analyze",
+        "output_name": "records",
+        "input": "table_1_records",
+        "item_count": 5
+      },
+      {
+        "step_id": "query_table_2",
+        "capability_id": "tabular_analyze",
+        "output_name": "records",
+        "input": "table_2_records",
+        "item_count": 3
+      },
+      {
+        "step_id": "query_table_3",
+        "capability_id": "tabular_analyze",
+        "output_name": "records",
+        "input": "table_3_records",
+        "item_count": 4
+      },
+      {
+        "step_id": "query_table_4",
+        "capability_id": "tabular_analyze",
+        "output_name": "records",
+        "input": "table_4_records",
+        "item_count": 9
+      },
+      {
+        "step_id": "query_table_5",
+        "capability_id": "tabular_analyze",
+        "output_name": "records",
+        "input": "table_5_records",
+        "item_count": 3
+      },
+      {
+        "step_id": "query_table_6",
+        "capability_id": "tabular_analyze",
+        "output_name": "records",
+        "input": "table_6_records",
+        "item_count": 9
+      },
+      {
+        "step_id": "query_table_7",
+        "capability_id": "tabular_analyze",
+        "output_name": "records",
+        "input": "table_7_records",
+        "item_count": 5
+      },
+      {
+        "step_id": "query_table_8",
+        "capability_id": "tabular_analyze",
+        "output_name": "records",
+        "input": "table_8_records",
+        "item_count": 2
+      },
+      {
+        "step_id": "query_table_9",
+        "capability_id": "tabular_analyze",
+        "output_name": "records",
+        "input": "table_9_records",
+        "item_count": 4
+      }
+    ],
+    "outputs": [
+      {
+        "name": "case_memo_content",
+        "kind": "markdown-v1"
+      },
+      {
+        "name": "review_pack_content",
+        "kind": "markdown-v1"
+      },
+      {
+        "name": "evidence_register_records",
+        "kind": "records-v1",
+        "columns": [
+          {
+            "name": "case_stream",
+            "value_type": "string",
+            "nullable": false
+          },
+          {
+            "name": "source_file",
+            "value_type": "string",
+            "nullable": false
+          },
+          {
+            "name": "evidence_category",
+            "value_type": "string",
+            "nullable": false
+          },
+          {
+            "name": "record_identifier",
+            "value_type": "string",
+            "nullable": true
+          },
+          {
+            "name": "status_or_version",
+            "value_type": "string",
+            "nullable": true
+          }
+        ],
+        "enumerates": {
+          "rows": "authored"
+        }
+      }
+    ],
+    "rows_written": 51
+  }
+}

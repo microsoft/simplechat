@@ -20,9 +20,11 @@ import sys
 
 import pytest
 
+from test_support.chat_sources import CHAT_SOURCES
+
 ROOT = Path(__file__).resolve().parents[1]
 SINGLE_APP_DIR = ROOT / "application" / "single_app"
-CHAT_ROUTE_FILE = SINGLE_APP_DIR / "route_backend_chats.py"
+CHAT_ROUTE_FILE = CHAT_SOURCES
 sys.path.insert(0, str(SINGLE_APP_DIR))
 
 from agent_interaction_contracts import (  # noqa: E402

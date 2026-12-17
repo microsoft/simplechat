@@ -12,11 +12,12 @@ workspace search, Analyze, Compare, Web Search, and Deep Research usage.
 import ast
 import sys
 from pathlib import Path
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-ROUTE_BACKEND_CHATS = REPO_ROOT / 'application' / 'single_app' / 'route_backend_chats.py'
+ROUTE_BACKEND_CHATS = CHAT_SOURCES
 CHAT_MESSAGES_JS = REPO_ROOT / 'application' / 'single_app' / 'static' / 'js' / 'chat' / 'chat-messages.js'
 CONFIG_FILE = REPO_ROOT / 'application' / 'single_app' / 'config.py'
 

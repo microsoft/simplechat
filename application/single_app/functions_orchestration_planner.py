@@ -52,7 +52,16 @@ from functions_action_manifest import is_document_search_action
 from functions_appinsights import exception_log_fields, is_debug_enabled, log_event, workflow_log_context
 from functions_document_analysis_results import narrative_analysis_options
 from functions_gap_loop import CANNOT_BE_FILLED_REASONS, GAP_REPLY_CANNOT_BE_FILLED
+from functions_orchestration_acts_on import (
+    ACTS_ON_INSTRUCTIONS, RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, STANDING_RULES, ActsOnError,
+    acts_on_observation, earlier_output_notes, maker_available, normalize_acts_on, resolver_outputs,
+    shown_to_resolver,
+)
 from functions_orchestration_correction import larger_reply_budget
+from functions_orchestration_person_fields import (
+    PERSON_FIELD_INSTRUCTIONS, PERSON_FIELD_RULES, PERSON_FIELDS_VERSION_KEY, RULE_NOT_WRITTEN, PersonWords,
+    answer_texts, clarification_values, person_field_findings, settle_person_fields,
+)
 from functions_orchestration_context import (
     conversation_reference_messages, referenced_source_scopes, resolve_elicitation_candidates,
 )
@@ -82,12 +91,15 @@ from functions_orchestration_registry import (
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
     PLAN_BUDGET_EXCEEDED_CODE,
+    RECORDS_AUTHORED_READS_RECORDS,
     WORKFLOW_BLUEPRINT_INVALID_CODE,
     WORKFLOW_HANDOFF_INVALID_CODE,
     WORKFLOW_PROPOSAL_NOT_CONSUMABLE_CODE,
     WORKFLOW_RESULTS_INVALID_CODE,
     WORKFLOW_RUN_INVALID_CODE,
     PlanValidationError,
+    authored_records_observation,
+    authored_records_over_records,
     available_information_plan,
     derive_plan_defaults,
     effective_plan_step_limit,
@@ -439,6 +451,14 @@ GAP_REVISION_INSTRUCTIONS = """
 plan_revision.gap is present. Its answer step prepared an answer, and the answer's check says
 the answer met each requirement listed there only by stating that what was gathered does not
 hold it. approved_plan shows what each step read, and completed_steps what each returned.
+Where the gap has them: statements lists what the answer says was not found, each with the
+answer's inputs that show it (about_inputs, empty when the check named none). answer_inputs
+lists what the answer step reads, the step that made it, and its reading: whole when every part
+of the source that step was given was read (the step's arguments in approved_plan say what it
+was asked to take from it), partial, or returned_excerpts when it holds what a search or a
+service returned. earlier_rounds lists each gather already made in this turn for such gaps: its
+steps, how many sources each returned and how many were new to the turn, what became of each gap
+(gaps_after), and how many statements each step's result showed before and after it.
 Decide whether a gather this request may run can fill those gaps, and reply with exactly one of:
 - kind "plan": a plan whose steps to run now include at least one step of role gather that is
   not a completed step again, such as another query, another source, or a deeper read of a
@@ -745,7 +765,8 @@ it; 0 means no item does. read_by_shown_answers names the earlier answer message
 it; its items are in the order that answer read them. Where present, made_by names the action or
 agent that made it, shown_outputs the kinds of output the person was shown from it (map,
 shared_map, chart, operation, image), made_from the aliases of the earlier results it was made
-from, and rendered_as the files rendered from it. A step that uses the action or agent of an
+from, made_from_not_offered how many of those are not offered here, and rendered_as the files
+rendered from it. retained_results_lineage.runs_not_offered counts earlier runs left out by a limit. A step that uses the action or agent of an
 offered result's made_by reads that result or a result it was made from. A step that reads one
 reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on
 edges express ordering, not permission to consume undeclared sibling data. Missing producers,
@@ -762,14 +783,14 @@ outputs for the actual argument variant, not a different mode's outputs. In Anal
 omitted options mean source_observations: findings are available, but the optional records
 projection is not. If the task requires that records projection, explicitly declare
 analysis-options-v2 with reconciled_records and preserve its required fields/calculations.
-compose must explicitly declare one
-or more supported named outputs. records-v1 requires columns:[{"name":"field",
-"value_type":"string","nullable":false}] in exact order, and enumerates, what its rows are:
-{"inputs":["<input name>"],"rows":"all"} for one row per item of those records inputs,
-{"inputs":["<input name>"],"rows":"selected","condition":"<what selects them>"} for some
-of them, or {"rows":"authored"} when no input of the step holds its items. The server
-counts the rows against the inputs. A csv or xlsx file of every row of one table, in
-columns that table holds, binds that table itself. structured-v1 can specify a
+compose must explicitly declare one or more supported named outputs. records-v1 requires
+columns:[{"name":"field","value_type":"string","nullable":false}] in exact order (nullable false
+expects a value in every row; a cell with none is left empty and reported), and enumerates, what
+its rows are: {"inputs":["<input name>"],"rows":"all"} for one row per item of those records inputs,
+{"inputs":["<input name>"],"rows":"selected","condition":"<what selects them>"} for some of them,
+or {"rows":"authored"} when no input of the step holds its items; you are told once which records
+inputs such a step reads. The server counts the rows against the inputs. A csv or xlsx file of every
+row of one table, in columns that table holds, binds that table itself. structured-v1 can specify a
 self-contained inline JSON schema or one offered profile. Only explicitly accepted partial
 inputs may be consumed; a partial result cannot become complete by composition.
 For ordinary answers and narrative documents, declare response_policy:
@@ -834,6 +855,7 @@ Gather placement describes planning purpose, not a read-only promise; charting r
 rows remains part of that knowledge step.
 
 """),
+    (('action_invoke',), PERSON_FIELD_INSTRUCTIONS),
     (('action_invoke',), """An action whose catalog says document_binding_supported can read selected workspace
 documents directly, including their available native metadata. Bind its exact source IDs
 in arguments.document_ids and bind its prepared output to compose. Copy action_ref exactly
@@ -955,6 +977,12 @@ request_resolution.open_question, when present, is a question the request resolv
 asked the person. The resolver reads the conversation only: it does not know the capabilities,
 agents and actions listed here. Whether the question still needs asking is yours to decide
 with that knowledge, by the same rules as any question you ask.
+request_resolution.acts_on, when present, lists the earlier outputs this request is about, each
+with its kind, name, results and, where a step made it, maker. For relation "read" a step binds
+one of its results, or a result that one was made from. For relation "change" a step also makes
+it again with the same maker, reading the earlier output: an answer that only describes or
+confirms the change does not change it. acts_on_not_offered counts those no longer accessible
+and answers edited or masked since.
 Use relevant "memory" facts and preferences as context, with the latest user instruction
 taking precedence. A saved memory instruction is a requirement for the work it covers: carry
 it into the instructions of the steps that produce that work. Where current saved memory and
@@ -1044,12 +1072,15 @@ otherwise.
 Deliverables. List "deliverables" before the steps: everything the user asked to receive
 (requested "explicit") and anything you add yourself (requested "suggested"). Every object
 requires id, kind, requested, description, and status. kind is answer, file, image, chart,
-or diagram. Other fields depend on that kind; do not fill every possible field:
+diagram, or approval_item. Other fields depend on that kind; do not fill every possible field:
 - answer, chart, and diagram: omit BOTH format and quantity, even for one Markdown answer.
 - file: format is required and must be a file format id from
   capability_availability.deliverables (csv, xlsx, docx, pdf, pptx, json, md, ...).
   quantity is optional and counts files, not records, rows, pages, or answers.
 - image: quantity is optional and counts images; omit format.
+- approval_item: an email or a meeting invite the user asked to have prepared for their approval,
+  held on a card until they approve it. item is required: "email" or "meeting". requested is
+  explicit. Omit format and quantity; declare one for each email and each invite.
 Only status "unavailable" includes unavailable_reason, using the server's exact reason.
 A valid answer declaration is {"id":"answer","kind":"answer","requested":"explicit",
 "description":"The requested answer","status":"planned"}.
@@ -1064,7 +1095,14 @@ lists its id in "delivers": render_file delivers a file and its output_format mu
 deliverable's format; generate_image delivers an explicit image, one step per image; compose
 delivers the answer (the step final_response selects), charts, diagrams, and suggested images;
 action_invoke delivers a chart of the rows it retrieves only when its output is bound to the
-compose step final_response selects, which places that chart.
+compose step final_response selects, which places that chart; action_invoke also delivers an
+approval_item, with execution_intent "operate" and an action_ref that
+capability_availability.deliverables.approval_item lists for that item. Write its content with a
+compose step first, bind that to the action step and to the answer, and bind the action step's
+output to the answer. Missing recipients or times are not a reason to leave it out or mark it
+unavailable: state them in person_fields. An agent step never delivers an approval_item. When the
+item is unavailable, plan no step that sends or creates it, and write its full draft in the answer.
+A request to send something now is an operation as before and declares no approval_item.
 Plan from capability_availability.deliverables, the server's truth about what can be produced.
 When something the user asked for is unavailable there, keep it as a deliverable with status
 "unavailable" and the exact unavailable_reason given, then deliver the rest of the request.
@@ -1492,12 +1530,17 @@ def resolve_conversation_request(
     user_message, snapshot, settings=None, answered_questions=None, planner_model=None,
     *, seeds=None, memory_context=None, selected_sources=None, previous_source_requests=None,
     conversation_id=None, turn_id=None, ledger=None, provider_wait_notice=None, provider_wait_cancelled=None,
+    earlier_runs=None,
 ):
     """Resolve context before retrieval, using the captured model binding when supplied.
 
     ``ledger`` is the turn's ledger. Every call and every refused reply is recorded in it.
     ``provider_wait_notice`` and ``provider_wait_cancelled`` are the page's waiting notice and
     the person's cancellation while the model service is waited on, as for ``plan_request``.
+
+    ``earlier_runs`` are the conversation's saved runs. What each listed turn gave the person is
+    shown with it, and a follow-up states which of those it acts on (from 1.0.262); the statement
+    is kept as ``acts_on``, absent when there is none.
     """
     message = str(user_message or '').strip()
     history = conversation_reference_messages(snapshot)
@@ -1515,6 +1558,12 @@ def resolve_conversation_request(
     if not history and not (snapshot or {}).get('truncated') and not remembered:
         return default
 
+    history_ids = {item['id'] for item in history}
+    earlier_turns = [
+        entry for entry in previous_source_requests or ()
+        if history_ids.intersection(entry.get('source_message_ids') or [])
+    ]
+    outputs = resolver_outputs(earlier_runs, earlier_turns)
     payload = {
         'original_message': message,
         'conversation': history,
@@ -1535,11 +1584,12 @@ def resolve_conversation_request(
             {
                 'run_id': entry.get('run_id'), 'status': entry.get('status'),
                 'message_ids': [identifier for identifier in entry.get('source_message_ids') or []
-                                if identifier in {item['id'] for item in history}],
+                                if identifier in history_ids],
                 'source_scope': deepcopy(entry.get('source_scope')),
+                **({'outputs': shown_to_resolver(outputs[entry['run_id']])}
+                   if entry.get('run_id') in outputs else {}),
             }
-            for entry in previous_source_requests or []
-            if set(entry.get('source_message_ids') or []).intersection(item['id'] for item in history)
+            for entry in earlier_turns
         ],
     }
     try:
@@ -1556,7 +1606,7 @@ def resolve_conversation_request(
         raise ConversationResolutionError(reason='planner_unavailable') from exc
 
     messages = [
-        {'role': 'system', 'content': RESOLUTION_SYSTEM_PROMPT + (
+        {'role': 'system', 'content': RESOLUTION_SYSTEM_PROMPT + (ACTS_ON_INSTRUCTIONS if outputs else '') + (
             SOURCE_PLANNING_INSTRUCTIONS if selected_sources or (seeds or {}).get('conversation_attachments') else ''
         )},
         {'role': 'user', 'content': json.dumps(
@@ -1576,6 +1626,9 @@ def resolve_conversation_request(
         },
     )
     exchange = Exchange(ledger, 'resolve', 'resolver', RESOLUTION_MAX_ATTEMPTS)
+    # A reply that was complete but for what the request acts on. Asking for that never costs the
+    # turn its resolution: whatever the next call comes to, this one is used with nothing stated.
+    unstated = None
     for attempt in range(1, RESOLUTION_MAX_ATTEMPTS + 1):
         exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
         try:
@@ -1600,6 +1653,9 @@ def resolve_conversation_request(
                     'attempt': attempt, 'error_type': type(exc).__name__,
                 },
             )
+            if unstated is not None:
+                resolution, parsed = unstated
+                break
             exchange.ledger.append(
                 'resolve', 'resolver', 'ended', outcome='failed', code=reason, attempt=attempt,
             )
@@ -1614,6 +1670,9 @@ def resolve_conversation_request(
             resolution = _normalize_request_resolution(
                 parsed, valid_ids, has_answers=bool(answered_questions),
             )
+            acts_on = normalize_acts_on(parsed.get('acts_on'), outputs, resolution['relationship'])
+            if acts_on:
+                resolution['acts_on'] = acts_on
             if resolution['relationship'] == 'clarification':
                 validate_source_clarification(parsed.get('clarification_context'), selected_sources)
                 matched = referenced_source_scopes(
@@ -1626,8 +1685,11 @@ def resolve_conversation_request(
                 resolution['clarification_context'] = deepcopy(
                     parsed.get('clarification_context'),
                 )
+            unstated = None
             break
-        except (ConversationResolutionError, SourceClarificationError) as exc:
+        except (ConversationResolutionError, SourceClarificationError, ActsOnError) as exc:
+            if isinstance(exc, ActsOnError):
+                unstated = (resolution, parsed)
             log_event(
                 '[ORCHESTRATION_PLANNER] Rejected a conversation resolution response.',
                 level=logging.WARNING,
@@ -1646,12 +1708,19 @@ def resolve_conversation_request(
             # The same rule as every correction: asked again for something it has not been
             # told, and never past RESOLUTION_MAX_ATTEMPTS calls.
             if not exchange.told(guidance, code=exc.reason):
+                if unstated is not None:
+                    resolution, parsed = unstated
+                    break
                 exchange.ledger.append(
                     'resolve', 'resolver', 'ended', outcome='failed', code=exc.reason, attempt=attempt,
                 )
                 raise ConversationResolutionError(reason=exc.reason, attempts=attempt) from exc
             messages = [*messages, {'role': 'user', 'content': guidance}]
 
+    if unstated is not None:
+        exchange.ledger.append(
+            'resolve', 'server', 'observation', code='acts_on_not_stated', outcome='stands', attempt=attempt,
+        )
     if resolution['relationship'] == 'new_topic' and not answered_questions:
         resolution['resolved_message'] = message
     if resolution['relationship'] == 'follow_up' and resolution['requires_retrieval'] is False:
@@ -1679,6 +1748,9 @@ def resolve_conversation_request(
             'attempt': attempt,
             'history_message_count': len(history),
             'selected_message_count': len(resolution['message_ids']),
+            # How many earlier outputs the resolver was shown and named (from 1.0.262).
+            'earlier_output_count': sum(len(items) for items in outputs.values()),
+            'acts_on_count': len(resolution.get('acts_on') or ()),
             'memory_context_included': bool((memory_context or {}).get('context_messages')),
             'clarification_answer_count': len(answered_questions or []),
             'reason': (parsed.get('clarification_context') or {}).get('reason')
@@ -2332,10 +2404,36 @@ def plan_request(
     } if isinstance(result_documents, dict) else {}
     # What produced each offered result, for the plan rules that ask what an input is.
     result_producers = retained_result_producers(existing_results, result_details)
+    # What the request acts on, as the resolver stated it (from 1.0.262).
+    acts_on = (context.get('request_resolution') or {}).get('acts_on')
+    # The fields only a person gives: this turn's answers, and what it already asked (from 1.0.268).
+    given = context.get('person_field_answers') or {}
+    person_fields = {
+        'answers': [*(given.get('answers') or ()), *clarification_values(context.get('clarifications'))],
+        'asked': [*(given.get('answers') or ()), *(given.get('not_given') or ())],
+        'actions': context.get('actions') or (), 'kept': frozenset(getattr(successor, 'kept', None) or ()),
+    }
+    # The person's own words, which an address in an item nobody sees first is compared with. Never
+    # the resolver's rewriting: a caller that gives no unrewritten message gives none. Server-side only.
+    written = context.pop('person_words', None) or {}
+    read_messages = written.get('read_messages')
+    earlier_ids = [
+        turn['id'] for turn in (context.get('conversation') or {}).get('recent_turns') or ()
+        if isinstance(turn, dict) and turn.get('role') == 'user' and turn.get('id')
+    ]
+    person_fields['words'] = PersonWords(
+        [written.get('request', context.get('original_message')), *(written.get('texts') or ()),
+         # A form's answer is for the one item it was asked for, so it is no text for every item.
+         *answer_texts(clarification_values(context.get('clarifications')))],
+        addresses=written.get('addresses') or (),
+        read_earlier=(lambda: read_messages(earlier_ids)) if callable(read_messages) and earlier_ids else None,
+    )
+    people_told = list(written.get('left_out') or ())
     context['composition_profiles'] = composition_profiles or {}
     # What this caller's plan can deliver, from the same resolution the planner is shown.
     deliverable_truth = build_deliverable_availability(
         settings, capabilities=capabilities, unavailable=unavailable, export_catalog=export_catalog,
+        actions=context.get('actions') or [],
     )
     context['capability_availability'] = {
         'available': available_ids,
@@ -2379,6 +2477,12 @@ def plan_request(
         {**action, 'document_binding_supported': is_document_search_action(action)}
         for action in actions if isinstance(action, dict)
     ]
+
+    def maker_is_available(maker):
+        return maker_available(
+            maker, capability_ids=available_ids, agent_names=agent_names,
+            action_refs=[action.get('action_ref') for action in context['actions']],
+        )
 
     correlation = workflow_log_context(conversation_id=conversation_id, turn_id=turn_id)
     deployment, current_proposal = None, None
@@ -2511,6 +2615,10 @@ def plan_request(
     # asked about them: the person selected nothing this turn (from 1.0.200). The plan still
     # records which of them it does not read.
     coverage_told = scope_continued(seeds)
+    # Whether the planner has been told which records inputs its authored records read.
+    authored_told = False
+    # Whether it has been told which earlier outputs its plan does not read (from 1.0.262).
+    unread_told = False
     answers_bound_recorded = []
     source_default = _selected_source_default(
         source_candidates, (seeds or {}).get('document_ids'), authorized_document_ids,
@@ -2905,6 +3013,10 @@ def plan_request(
         parsed.pop('workflow_run_waits', None)
         # Which selected sources a plan does not read is the server's to say.
         parsed.pop('source_coverage', None)
+        # So is which earlier output could not be changed (from 1.0.262).
+        parsed.pop('earlier_output_notes', None)
+        # And that a plan was made under the rules for person fields (from 1.0.268).
+        parsed.pop(PERSON_FIELDS_VERSION_KEY, None)
 
         kind = str(parsed.get('kind') or ('plan' if isinstance(parsed.get('steps'), list) else '')).strip().lower()
         # A planner deciding about a gap an answer states may reply that no gather can fill it
@@ -3452,6 +3564,8 @@ def plan_request(
         _diagnose('plan_normalized', plan, attempt=attempt)
         current_proposal = plan
         asked_again = False
+        # The rules this plan stands without meeting, and the changes it does not make.
+        standing, not_remade = set(), []
         while True:
             try:
                 validate_plan_requirements(
@@ -3461,6 +3575,8 @@ def plan_request(
                     result_documents=result_documents, result_producers=result_producers,
                     workflow_planning=workflow_planning,
                     accepted_choices=accepted_choices_from(context.get('clarifications')),
+                    acts_on=acts_on, maker_is_available=maker_is_available,
+                    standing_rules=frozenset(standing), person_fields=person_fields,
                 )
             except PlanValidationError as exc:
                 if by_name and exc.rule == 'selected_documents_missing' and not coverage_told:
@@ -3495,6 +3611,48 @@ def plan_request(
                         break
                     # No call is left to ask with: the plan stands, and is checked as one that does.
                     continue
+                if exc.rule in PERSON_FIELD_RULES:
+                    # Whoever this plan named and nobody gave is in the reply's note even when the
+                    # next plan no longer names them.
+                    people_told.extend(person_field_findings(
+                        plan, person_fields['actions'], person_fields['answers'], words=person_fields['words'],
+                        kept=person_fields['kept'],
+                    ).get(RULE_NOT_WRITTEN) or ())
+                if exc.rule in STANDING_RULES | PERSON_FIELD_RULES:
+                    # Never what ends a turn (from 1.0.262). An output no step reads is asked about
+                    # once. A change no step makes, and a chart without its records, are refused
+                    # until the planner repeats itself or has no call left. The plan then stands.
+                    feedback = exc.feedback or {}
+                    asks = not (exc.rule == RULE_ACTS_ON_NOT_READ and unread_told)
+                    unread_told = unread_told or 'outputs_no_step_reads' in feedback
+                    if asks and exc.rule == RULE_ACTS_ON_NOT_READ:
+                        observation = acts_on_observation(feedback)
+                        if exchange.told(observation, kind='observation', code=exc.rule):
+                            messages = [
+                                *messages, {'role': 'assistant', 'content': reply},
+                                {'role': 'user', 'content': observation},
+                            ]
+                            asked_again = True
+                            break
+                    elif asks and _correctable(_repair_message(exc), exc.code, exc.rule):
+                        messages = _correction_messages(exc, 'selected_requirements', attempt, reply)
+                        asked_again = True
+                        break
+                    standing.add(exc.rule)
+                    # The person fields are told all at once, so what was told with this stands too.
+                    standing.update(item['rule'] for item in feedback.get('person_fields_not_settled') or ())
+                    if exc.rule == RULE_CHANGED_OUTPUT_NOT_REMADE:
+                        not_remade = feedback.get('outputs_to_change_no_step_makes_again') or []
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] A plan stands without meeting a rule its planner was told.',
+                        level=logging.WARNING,
+                        extra={**correlation, 'stage': 'selected_requirements', 'attempt': attempt,
+                               'revision': revision, 'validation_rule': exc.rule, 'outcome': 'stands'},
+                    )
+                    exchange.ledger.append(
+                        'plan', 'server', 'observation', code=exc.rule, outcome='stands', **exchange.where,
+                    )
+                    continue
                 # Any refusal of the plan at this stage goes back, not only a selection the plan
                 # left out (from 1.0.158): the calculation rules checked here are the planner's
                 # own choices too.
@@ -3510,6 +3668,39 @@ def plan_request(
                         else None
                     ),
                     attempt=attempt,
+                )
+            authored = authored_records_over_records(plan['steps'], existing_results)
+            if authored:
+                # Records declared authored by a step that reads records (from 1.0.254). Told once,
+                # as source coverage is: the planner names what the rows come from, or returns the
+                # same plan, which then stands and is recorded as one that does.
+                counts = {
+                    'output_count': len(authored),
+                    'records_input_count': sum(len(item['records_inputs_this_step_reads']) for item in authored),
+                }
+                observation = authored_records_observation(authored)
+                if not authored_told and exchange.told(
+                    observation, kind='observation', code=RECORDS_AUTHORED_READS_RECORDS,
+                ):
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] Told the planner which records inputs its authored records read.',
+                        extra={**correlation, 'stage': 'records_enumeration', 'attempt': attempt,
+                               'revision': revision, **counts},
+                    )
+                    messages = [
+                        *messages, {'role': 'assistant', 'content': reply},
+                        {'role': 'user', 'content': observation},
+                    ]
+                    authored_told = asked_again = True
+                    break
+                log_event(
+                    '[ORCHESTRATION_PLANNER] Records declared authored over records inputs stand.',
+                    extra={**correlation, 'stage': 'records_enumeration', 'attempt': attempt,
+                           'revision': revision, 'planner_told': authored_told, **counts},
+                )
+                exchange.ledger.append(
+                    'plan', 'server', 'observation', code=RECORDS_AUTHORED_READS_RECORDS,
+                    count=len(authored), outcome='stands', **exchange.where,
                 )
             break
         if asked_again:
@@ -3543,6 +3734,13 @@ def plan_request(
         return _failure('invalid_plan_work')
 
     plan['revision'] = revision
+    settle_person_fields(
+        plan, person_fields['actions'], person_fields['answers'], kept=person_fields['kept'],
+        words=person_fields['words'], told=people_told,
+    )
+    unchanged = earlier_output_notes(acts_on, maker_is_available, not_remade) if edit_context is None else []
+    if unchanged:
+        plan['earlier_output_notes'] = unchanged
     if (seeds or {}).get('model_routing') == 'auto':
         assign_step_models(plan, model_candidates)
     plan['planner_model'] = deployment

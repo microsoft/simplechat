@@ -127,6 +127,12 @@ functions in from above as required arguments and raised six modules: the list w
 to 134 links.
 1.0.236 gave the shared helpers twelve modules of their own, ten below the modules
 that held the code and two above, and raised one module: the list went to 112 links.
+1.0.256 moved the functions services took from route modules into sixteen modules, most of
+them out of the chat route: the list went to 98 links, and none ends at a route.
+`test_route_layering.py` also refuses a route's module name held as a string below the routes
+band, because a `sys.modules` lookup is a dependency this guard does not see.
+1.0.267 moved four pieces below the agent runtimes, the kernel loader and the MCP plugin: the
+list went to 90 links.
 
 ## Usage Instructions
 

@@ -97,7 +97,7 @@ from functions_orchestration_registry import (
     get_capability,
     get_capability_document_limit,
     get_capability_result_outputs,
-    required_capability_ids,
+    reach_follows, required_capability_ids,
     resolve_available_capability_ids,
 )
 from functions_orchestration_result_contracts import (
@@ -111,6 +111,13 @@ from functions_orchestration_deliverables import COMPLETED_WORK_ANSWER_ID, Deliv
 from functions_orchestration_workflow_run_wait import compute_workflow_run_waits, stored_workflow_run_waits
 from functions_orchestration_source_names import scope_continued, source_coverage, source_coverage_review
 from functions_orchestration_shown_outputs import CAPABILITY_SHOWN_OUTPUTS, LATER_CHANGE_BIND, step_maker
+from functions_orchestration_acts_on import (
+    RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, RULE_CHART_VALUES_NOT_BOUND, acts_on_findings,
+)
+from functions_orchestration_person_fields import (
+    RULE_ALREADY_ASKED, RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_NOT_TOLD_APART, RULE_NOT_WRITTEN, RULE_SOURCE_NOT_ALLOWED,
+    normalize_person_fields, person_field_findings,
+)
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, display_header_name,
@@ -203,9 +210,11 @@ ELICITATION_ACTIONS = (
 ELICITATION_PRIMITIVE_TYPES = ('string', 'number', 'integer', 'boolean')
 ELICITATION_MAX_PROPERTIES = 12
 ELICITATION_MAX_ENUM_VALUES = 40
-# String formats a question field may declare (from 1.0.179): a time of day as HH:MM.
-ELICITATION_STRING_FORMATS = ('time',)
+# String formats a question field may declare: a time of day as HH:MM (from 1.0.179), and a date
+# with its time of day as YYYY-MM-DDTHH:MM, in the turn's time zone (from 1.0.268).
+ELICITATION_STRING_FORMATS = ('time', 'date-time')
 ELICITATION_TIME_PATTERN = re.compile(r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
+ELICITATION_DATE_TIME_PATTERN = re.compile(r'^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$')
 ELICITATION_MAX_ARRAY_ITEMS = 100
 
 # Hard ceilings, independent of the administrator's own limits. These bound what the
@@ -321,7 +330,7 @@ STEP_FIELDS = frozenset({
     # Auto routing: the planner may name a task category; only the server assigns a binding.
     'model_task', 'model_binding',
     # Deliverables: the planner names what a step delivers; the server derives its brief.
-    'delivers', 'deliverable_context',
+    'delivers', 'deliverable_context', 'person_fields',
 })
 
 
@@ -1093,7 +1102,10 @@ RECORDS_ENUMERATION_ROWS = (
     RECORDS_ENUMERATION_ALL, RECORDS_ENUMERATION_SELECTED, RECORDS_ENUMERATION_AUTHORED,
 )
 RECORDS_ENUMERATION_CONDITION_MAX = 300
-RECORDS_ENUMERATION_INPUTS_MAX = 8
+# As many inputs as a step's contract admits (from 1.0.254): a register may read every one.
+RECORDS_ENUMERATION_INPUTS_MAX = 32
+# What the planner is told once about rows authored by a step that reads records (from 1.0.254).
+RECORDS_AUTHORED_READS_RECORDS = 'records_authored_reads_records'
 RECORDS_ENUMERATION_FORMS = {
     RECORDS_ENUMERATION_ALL: {'inputs': ['<an input of this step>'], 'rows': RECORDS_ENUMERATION_ALL},
     RECORDS_ENUMERATION_SELECTED: {
@@ -1137,7 +1149,7 @@ def _records_enumeration_feedback(step, output_name, **facts):
     inputs = step.get('inputs') if type(step.get('inputs')) is dict else {}
     return {
         'step_id': step.get('step_id'), 'output': output_name,
-        'inputs_this_step_has': sorted(name for name in inputs if type(name) is str)[:PLAN_FEEDBACK_MAX_PROBLEMS],
+        'inputs_this_step_has': sorted(name for name in inputs if type(name) is str)[:RECORDS_ENUMERATION_INPUTS_MAX],
         'enumerates_forms': deepcopy(RECORDS_ENUMERATION_FORMS),
         **facts,
         'correction': (
@@ -1201,6 +1213,66 @@ def _enumerated_input(step, name, produced, existing_results):
     return binding, source.get('kind'), [
         column.get('name') for column in source.get('columns') or () if isinstance(column, dict)
     ] or None
+
+
+def authored_records_over_records(steps, existing_results=None):
+    """The records outputs declared ``authored`` by a step that reads records, with those inputs.
+
+    ``authored`` says no input of the step holds the rows' items, and nothing counts such rows.
+    In run 25 (OIG-10 t3) an answer step read ten record results, 82 items, and declared its
+    register authored. Only the step's own inputs are read: a composed answer made from records
+    holds no rows. A fact for the plan's author, not a refusal (from 1.0.254): the planner is told
+    once, and a plan returned unchanged stands.
+    """
+    produced = {
+        (step['step_id'], output['name']): output for step in steps or () for output in step.get('outputs') or ()
+        if isinstance(output, dict)
+    }
+    found = []
+    for step in steps or ():
+        if not step.get('enabled', True):
+            continue
+        for output in _records_outputs_written(step):
+            if (output.get(RECORDS_ENUMERATION_KEY) or {}).get('rows') != RECORDS_ENUMERATION_AUTHORED:
+                continue
+            read = []
+            for name in step.get('inputs') or {}:
+                binding, kind, _ = _enumerated_input(step, name, produced, existing_results) or (None, None, None)
+                if kind != 'records-v1':
+                    continue
+                reference = (existing_results or {}).get(binding.existing_result)
+                read.append({
+                    'input': name,
+                    **({'existing_result': binding.existing_result} if binding.existing_result is not None else {
+                        'step_id': binding.step_id, 'output_name': binding.output_name,
+                    }),
+                    **({'item_count': reference.item_count} if reference is not None else {}),
+                })
+            if read:
+                found.append({
+                    'step_id': step['step_id'], 'output': output.get('name'),
+                    'records_inputs_this_step_reads': read[:RECORDS_ENUMERATION_INPUTS_MAX],
+                })
+    return found
+
+
+def authored_records_observation(found):
+    """What the planner is told, once, about records it declared ``authored`` over records inputs."""
+    return (
+        'An observation about that plan. It is not a refusal. '
+        + json.dumps({'observation': {
+            'code': RECORDS_AUTHORED_READS_RECORDS,
+            'records_outputs': found[:PLAN_FEEDBACK_MAX_PROBLEMS],
+            **({'records_outputs_not_listed': len(found) - PLAN_FEEDBACK_MAX_PROBLEMS}
+               if len(found) > PLAN_FEEDBACK_MAX_PROBLEMS else {}),
+            'enumerates_forms': RECORDS_ENUMERATION_FORMS,
+            'plan_accepted_if_returned_unchanged': True,
+        }}, sort_keys=True)
+        + ' Each output listed declares rows authored, which says no input of its step holds its items, '
+        'and its step reads the records inputs listed with it. Where its rows are items of those inputs, '
+        'return the complete plan with rows all, or rows selected and its condition, naming the inputs '
+        'they come from. Where they are not, return the same plan. Return one JSON object.'
+    )
 
 
 def _validate_records_enumerations(steps, existing_results):
@@ -2294,7 +2366,7 @@ def validate_dependency_plan(
                 'status': STEP_STATUS_PENDING,
                 **({'model_task': raw['model_task'].strip()} if 'model_task' in raw else {}),
                 **({'model_binding': deepcopy(raw['model_binding'])} if 'model_binding' in raw else {}),
-                **({'delivers': deepcopy(raw['delivers'])} if 'delivers' in raw else {}),
+                **({'delivers': deepcopy(raw['delivers'])} if 'delivers' in raw else {}), **_person_fields(raw, capability_id),
             }
             step_input_specs(step)
             if capability_id == 'document_analyze' and not arguments.get('document_ids') and 'sources' not in step['inputs']:
@@ -2877,6 +2949,7 @@ def _accepted_choice_plan_facts(plan, seeds, result_documents):
 def validate_plan_requirements(
     plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
     result_documents=None, result_producers=None, workflow_planning=None, accepted_choices=None,
+    acts_on=None, maker_is_available=None, standing_rules=frozenset(), person_fields=None,
 ):
     """Do not silently lose selected operations or sources during normalization.
 
@@ -2898,6 +2971,18 @@ def validate_plan_requirements(
     field and the condition that failed (from 1.0.231). Selected sources the person was offered
     and did not choose are not required reading. A plan the person edited is not held to them:
     the edit is their later instruction.
+
+    ``acts_on`` is what the request acts on, as the resolver stated it and this turn offers it, and
+    ``maker_is_available(maker)`` whether what made an output can run this turn. A plan is held to
+    them (``validate_acts_on``; from 1.0.262). A plan the person edited is not, for the same reason,
+    and neither is a revision that states a deliverable it does not deliver: what a failed
+    attempt could not make is not asked of the plan that answers without it.
+
+    ``standing_rules`` are the rules of ``STANDING_RULES`` this plan stands without meeting, after its
+    planner was told. Every other rule is still checked.
+
+    ``person_fields`` is what ``validate_person_fields`` needs to hold a new plan to the fields only
+    a person gives (from 1.0.268). It is given for every plan a planner wrote, an edited one too.
     """
     seeds = seeds or {}
     if not allow_changes and accepted_choices:
@@ -2984,6 +3069,11 @@ def validate_plan_requirements(
         result_documents=result_documents,
     )
     validate_earlier_output_bindings(plan, result_producers)
+    validate_chart_records(plan, result_producers, standing_rules)
+    if not allow_changes and not plan.get('not_delivered') and not plan.get('undelivered_files'):
+        validate_acts_on(plan, acts_on, result_producers, maker_is_available, standing_rules)
+    if person_fields is not None:
+        validate_person_fields(plan, standing_rules=standing_rules, **person_fields)
     return plan
 
 
@@ -3090,6 +3180,136 @@ def validate_earlier_output_bindings(plan, result_producers):
         )
 
 
+def validate_acts_on(plan, acts_on, result_producers, maker_is_available=None, standing_rules=frozenset()):
+    """The plan reads, and where asked changes, what the request acts on (from 1.0.262).
+
+    The resolver stated which earlier outputs the request is about and whether it changes or
+    reads each (functions_orchestration_acts_on). Run 25, USFS-03 turn 4: a request to label a
+    plan and its map was planned as one sentence of text, with the map offered and unused.
+    Read from aliases, bindings and makers, never from the request or a step's task.
+    """
+    if not acts_on:
+        return
+    reads = {
+        binding['existing_result'] for step in plan.get('steps') or ()
+        if isinstance(step, dict) and step.get('enabled', True)
+        for binding in _step_bindings(step) if isinstance(binding.get('existing_result'), str)
+    }
+    findings = acts_on_findings(
+        plan, acts_on, reads, lambda aliases: _earlier_output_lineage(aliases, result_producers),
+        maker_is_available or (lambda maker: False),
+    )
+    findings = [found for found in findings if found[0] not in standing_rules]
+    if not findings:
+        return
+    rules = {rule for rule, _facts in findings}
+    listed = {
+        rule: [facts for found, facts in findings if found == rule][:PLAN_FEEDBACK_MAX_PROBLEMS] for rule in rules
+    }
+    raise PlanValidationError(
+        'The plan does not act on an earlier output the request is about.',
+        code='selected_requirements_missing',
+        rule=RULE_CHANGED_OUTPUT_NOT_REMADE if RULE_CHANGED_OUTPUT_NOT_REMADE in rules else RULE_ACTS_ON_NOT_READ,
+        feedback={
+            **({'outputs_to_change_no_step_makes_again': listed[RULE_CHANGED_OUTPUT_NOT_REMADE]}
+               if RULE_CHANGED_OUTPUT_NOT_REMADE in rules else {}),
+            **({'outputs_no_step_reads': listed[RULE_ACTS_ON_NOT_READ]} if RULE_ACTS_ON_NOT_READ in rules else {}),
+            'correction': (
+                'The request acts on each earlier output listed here. For one to change, add a step that '
+                'makes it again with what made_by names, reading the earlier output. For one no step '
+                'reads, bind one of its results, or one of made_from, as a named input of a step.'
+            ),
+        },
+    )
+
+
+def _step_bindings(step):
+    for declared in (step.get('inputs') or {}).values():
+        binding = declared.get('binding') if isinstance(declared, dict) else None
+        if isinstance(binding, dict):
+            yield binding
+
+
+def _records_behind_answers(step, steps_by_id, output_kinds, result_producers):
+    """The records the composed answers ``step`` reads were made from, as ``(step_id, name)`` or alias.
+
+    Followed through answers only: an answer written from another answer is as far from the
+    records as that one. Stops at the first records on each path.
+    """
+    found, seen, answers = {}, set(), [('reads', binding) for binding in _step_bindings(step)]
+    while answers:
+        origin, binding = answers.pop(0)
+        alias, producer = binding.get('existing_result'), steps_by_id.get(binding.get('step_id'))
+        key = alias if isinstance(alias, str) else (binding.get('step_id'), binding.get('output_name'))
+        if key in seen:
+            continue
+        seen.add(key)
+        if isinstance(alias, str):
+            facts = (result_producers or {}).get(alias)
+            if not isinstance(facts, dict):
+                continue
+            if facts.get('kind') == 'records-v1':
+                if origin == 'behind':
+                    found[key] = {'existing_result': alias, 'item_count': facts.get('item_count')}
+            elif facts.get('capability_id') == CAPABILITY_COMPOSE:
+                answers.extend(('behind', {'existing_result': item}) for item in facts.get('made_from') or ())
+        elif producer is not None:
+            if output_kinds.get(key) == 'records-v1':
+                if origin == 'behind':
+                    found[key] = {'step_id': key[0], 'output_name': key[1]}
+            elif producer.get('capability_id') == CAPABILITY_COMPOSE:
+                answers.extend(('behind', item) for item in _step_bindings(producer))
+    return found
+
+
+def validate_chart_records(plan, result_producers, standing_rules=frozenset()):
+    """A chart drawn from an answer also reads the records that answer was made from (from 1.0.262).
+
+    An answer step that draws a chart writes it from what it reads. Given only an earlier answer,
+    it has that answer's sentences and not the rows behind them. Run 25, FDA-05 turn 3: the
+    chart step read two answers, the 107 records behind the first were offered and unread, and
+    no chart was made. Silent when no records are offered: a chart of three figures in an answer
+    that came from no table is asked for nothing it could not be given.
+    """
+    steps_by_id = {
+        step['step_id']: step for step in plan.get('steps') or ()
+        if isinstance(step, dict) and isinstance(step.get('step_id'), str) and step.get('enabled', True)
+    }
+    output_kinds = {
+        (step_id, output.get('name')): output.get('kind')
+        for step_id, step in steps_by_id.items() for output in step.get('outputs') or () if isinstance(output, dict)
+    }
+    for step in steps_by_id.values():
+        if 'chart' not in ((step.get('arguments') or {}).get('visuals') or ()):
+            continue
+        read = {
+            binding['existing_result'] if isinstance(binding.get('existing_result'), str)
+            else (binding.get('step_id'), binding.get('output_name'))
+            for binding in _step_bindings(step)
+        }
+        missing = [
+            facts for key, facts in _records_behind_answers(step, steps_by_id, output_kinds, result_producers).items()
+            if key not in read
+        ]
+        if not missing or RULE_CHART_VALUES_NOT_BOUND in standing_rules:
+            continue
+        raise _step_contract_error(
+            'A chart is drawn from an answer without the records the answer was made from.',
+            step, code='plan_inputs_invalid', rule=RULE_CHART_VALUES_NOT_BOUND,
+            feedback={
+                'step': step['step_id'],
+                'records_behind_the_answers_this_step_reads': missing[:PLAN_FEEDBACK_MAX_PROBLEMS],
+                **({'records_not_listed': len(missing) - PLAN_FEEDBACK_MAX_PROBLEMS}
+                   if len(missing) > PLAN_FEEDBACK_MAX_PROBLEMS else {}),
+                'required': (
+                    'Bind each of these records results as a named input of this step, beside the answer it '
+                    'reads, so the values of the chart come from the records.'
+                ),
+            },
+            binding_problem='chart_values_not_bound',
+        )
+
+
 def _input_producer_steps(step, steps_by_id):
     result = []
     for value in (step.get('inputs') or {}).values():
@@ -3164,6 +3384,8 @@ def retained_result_producers(existing_results, result_details):
         completeness = getattr(reference, 'completeness', None)
         producers[alias] = {
             'capability_id': detail.get('produced_by'),
+            # What it holds and how many items (from 1.0.262): ``chart_values_not_bound`` reads them.
+            'kind': getattr(reference, 'kind', None), 'item_count': getattr(reference, 'item_count', None),
             'native_section': detail.get('native_section'),
             'native_operation': detail.get('native_operation'),
             # What made an output a later turn may change, and the results it was made from
@@ -3252,7 +3474,7 @@ def step_input_sources(
             sources.append(record)
             if producer is not None and producer['step_id'] not in visited:
                 visited.add(producer['step_id'])
-                if producer.get('capability_id') != CAPABILITY_COMPOSE:
+                if reach_follows(producer.get('capability_id')):
                     pending.append((producer, False))
     return sources
 
@@ -4201,6 +4423,7 @@ def failure_from_exception(exc, *, answering=False, _depth=0):
         return build_failure(
             code, m365_sources=getattr(exc, 'm365_sources', None),
             approval_id=getattr(exc, 'approval_id', None),
+            action_calls=getattr(exc, 'orchestration_action_calls', None),
         )
     if isinstance(exc, ModelCatalogError):
         return build_failure('model_routing_changed')
@@ -4877,6 +5100,9 @@ def validate_elicitation_response(elicitation, response):
         if rules.get('format') == 'time' and not ELICITATION_TIME_PATTERN.match(str(value)):
             errors.append(f"'{name}' must be a time of day as HH:MM.")
             continue
+        if rules.get('format') == 'date-time' and not ELICITATION_DATE_TIME_PATTERN.match(str(value)):
+            errors.append(f"'{name}' must be a date and time as YYYY-MM-DDTHH:MM.")
+            continue
         if isinstance(value, (int, float)) and not isinstance(value, bool) and (
             ('minimum' in rules and value < rules['minimum']) or ('maximum' in rules and value > rules['maximum'])
         ):
@@ -5024,3 +5250,72 @@ def step_value_feedback(raw):
         **({'step_value_truncated': True, 'step_value_length': len(text)} if truncated else {}),
         'step_object_shape': deepcopy(STEP_OBJECT_SHAPE),
     }
+
+
+# ----------------------------------------------------------------------------------------
+# Fields only a person gives (from 1.0.268; functions_orchestration_person_fields)
+# ----------------------------------------------------------------------------------------
+
+def _person_fields(raw, capability_id):
+    """A step's readable ``person_fields``, for the one kind of step that states them."""
+    entries = normalize_person_fields(raw.get('person_fields')) if capability_id == 'action_invoke' else None
+    return {} if entries is None else {'person_fields': entries}
+
+
+_PERSON_FIELD_CORRECTIONS = {
+    RULE_NOT_ACCOUNTED: (
+        'Each listed step may send or create something for other people. State in its person_fields '
+        'where every needed field of each function it calls comes from. State "ask" for one nobody '
+        'gave: the server asks for it before the step runs. State [] when the step calls none of them.'
+    ),
+    RULE_NOT_ANSWERED: (
+        'No answer of this turn gives this field of this email or invite. An answer is only for the item '
+        'with its subject, and "request" does not make it stand for another. State "request" only for a value '
+        'the user wrote outside those answers, or "ask".'
+    ),
+    RULE_SOURCE_NOT_ALLOWED: (
+        'This field cannot be taken from that source here. "found" needs delivery_mode draft_manual, and '
+        'the directory or a named input this step reads. State "request" if the message gives the value, or "ask".'
+    ),
+    RULE_NOT_WRITTEN: (
+        'The user did not give the addresses in people for this item, and it goes out without the user seeing '
+        'it. The problem says which: nothing the user wrote has them, or the answer to a form has them and the '
+        'subject of this item is not the one that form asked about. State "ask" for a needed field, and leave '
+        'the others out. The reply tells the user who was left out.'
+    ),
+    RULE_ALREADY_ASKED: (
+        'The person was already asked in this turn and is not asked again. Use a value in '
+        'person_field_answers as "answer", for the item with its subject, or prepare the content without '
+        'sending or creating it.'
+    ),
+    RULE_NOT_TOLD_APART: (
+        'These emails or invites cannot be told apart, so a value asked for or looked up could reach the wrong '
+        'one. State in "subject" the exact subject each will have, and a different one for each.'
+    ),
+}
+
+
+def validate_person_fields(
+    plan, *, actions, answers=(), asked=(), words=None, kept=frozenset(), standing_rules=frozenset(),
+):
+    """Return a plan that does not say where its person fields come from to its planner.
+
+    Every finding of the plan goes back at once, under the first rule it does not meet. ``kept``
+    are the finished steps of an earlier attempt, which nobody is asked to write again. Each of
+    these rules is a standing rule: it is never what ends a turn.
+    """
+    findings = person_field_findings(
+        plan, actions, answers, asked, words, kept,
+    )
+    unmet = [rule for rule in _PERSON_FIELD_CORRECTIONS if findings.get(rule) and rule not in standing_rules]
+    if unmet:
+        raise PlanValidationError(
+            'The plan does not say where a field only a person gives comes from.',
+            code='selected_requirements_missing', rule=unmet[0],
+            feedback={
+                'person_fields_not_settled': [
+                    {'rule': rule, **finding} for rule in unmet for finding in findings[rule]
+                ][:PLAN_FEEDBACK_MAX_PROBLEMS],
+                'correction': ' '.join(_PERSON_FIELD_CORRECTIONS[rule] for rule in unmet),
+            },
+        )

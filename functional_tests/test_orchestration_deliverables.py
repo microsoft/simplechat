@@ -1189,7 +1189,7 @@ def test_scenario_a_csv_of_states_and_capitals_is_a_real_file(harness):
     assert "Write its complete content as the finished file" not in guidance
     assert "Never say files cannot be created." in guidance
     assert 'Output "rows" is a JSON array with one object per row, not CSV or table text.' in guidance
-    assert 'exactly the keys "State" (string), "Capital" (string)' in guidance
+    assert 'exactly the keys "State" (string or null), "Capital" (string or null)' in guidance
     assert compose_request["response_format"] == {"type": "json_object"}
     assert csv_text.splitlines() == ["State,Capital", "Alabama,Montgomery", "Alaska,Juneau"]
     assert r"us\_states\_capitals\.csv: ready" in harness.assistant_messages()[0]["content"]

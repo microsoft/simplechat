@@ -51,6 +51,15 @@ it on the failed step (``failed_the_same_way``) beside the step's observation. I
 (ARMY-10 t2) one table read stopped on the same engine error four times: the revisions asked for
 it again, unchanged, under the names ``_v3`` and ``_v3_v4``.
 
+An answer step refused for what its inputs are (observation ``answer_preparation_refused``) is
+compared by that condition and not by its request (``step_condition``; from 1.0.248): what its
+inputs were checked against and what each reads, without its instruction and without the names
+it gives its inputs. When the failure states that the same inputs fail the same way
+(``repeats_on_retry``), a step that would meet the same condition is refused after one failure
+(``same_condition_as``); other failures are still counted twice. In run 25 (OAGT-04) one answer
+step was refused for the same condition four times: each revision reworded its instruction, and
+two renamed its inputs, so no request was equal to another.
+
 A plan that breaks one of these is refused with what broke it, by name. The planner is told
 through the same bounded correction as for a first plan.
 
@@ -75,11 +84,13 @@ docs/explanation/features/ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md.
 import json
 from copy import deepcopy
 
-from functions_gap_loop import CANNOT_BE_FILLED_REASONS, step_definition
+from functions_gap_loop import CANNOT_BE_FILLED_REASONS, gap_statements, input_reading, step_definition
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE, ROLE_GATHER, approval_floor_capability_ids, external_effect_capability_ids,
 )
-from functions_orchestration_failures import REQUEST_NAMES_NOT_FOUND, counted_failure_signature
+from functions_orchestration_failures import (
+    ANSWER_PREPARATION_ARGUMENTS, ANSWER_PREPARATION_REFUSED, REQUEST_NAMES_NOT_FOUND, counted_failure_signature,
+)
 from functions_orchestration_schema import (
     ANSWER_STATES_GAP_CODE, PLAN_DELIVERY_NOW, PlanValidationError, plan_document_ids, preparation_columns_not_found,
     safe_failure, validate_generated_plan_tabular_admission,
@@ -93,6 +104,9 @@ WRITTEN_BY_PLANNER = 'planner'
 ATTEMPT_OUTCOME_OBSERVATION = 'attempt_outcome'
 # One failed step's finding is shown whole or not at all, so it is never cut mid-value.
 FINDING_DETAIL_MAX_CHARS = 6000
+# The most statements of what was not found one gap lists for the planner (from 1.0.253). Their
+# count is always exact.
+GAP_STATEMENTS_SHOWN = 60
 _RETAINED = ('completed', 'partial')
 _PLANNER_PLAN_FIELDS = (
     'planner_contract_version', 'intent', 'assumptions', 'deliverables', 'steps', 'final_response',
@@ -144,6 +158,41 @@ def step_request(step, steps_by_id, _depth=0):
             resolved[name] = value
         step = {**step, 'inputs': resolved}
     return step_definition(step)
+
+
+def step_condition(step, steps_by_id):
+    """What an answer step's inputs are checked against before it writes (from 1.0.248).
+
+    The arguments that check reads (``ANSWER_PREPARATION_ARGUMENTS``) and what each input reads:
+    what the bound step asks (``step_request``) or the earlier result, the output, and whether a
+    partial or missing one is accepted. Not the instruction, and not what the step calls itself
+    or its inputs: none of them changes whether the inputs meet the condition.
+    """
+    step = step if isinstance(step, dict) else {}
+    arguments = step.get('arguments') if isinstance(step.get('arguments'), dict) else {}
+    reads = []
+    for value in (step.get('inputs') or {}).values() if isinstance(step.get('inputs'), dict) else ():
+        value = value if isinstance(value, dict) else {}
+        binding = value.get('binding') if isinstance(value.get('binding'), dict) else {}
+        bound = steps_by_id.get(binding.get('step_id'))
+        reads.append(json.dumps({
+            'reads': step_request(bound, steps_by_id) if isinstance(bound, dict) and bound is not step else None,
+            'existing_result': binding.get('existing_result'), 'output_name': binding.get('output_name'),
+            'allow_partial': value.get('allow_partial') is True, 'optional': value.get('optional') is True,
+        }, sort_keys=True, ensure_ascii=False, default=str))
+    return json.dumps({
+        'capability_id': step.get('capability_id'),
+        'arguments': {name: arguments.get(name) for name in ANSWER_PREPARATION_ARGUMENTS},
+        'reads': sorted(reads),
+    }, sort_keys=True, ensure_ascii=False, default=str)
+
+
+def _refused_condition(row, step, steps_by_id):
+    """The condition a failed step was refused for, or None when it was not refused for one."""
+    observation = row.get('observation') if isinstance(row.get('observation'), dict) else {}
+    if not step or observation.get('code') != ANSWER_PREPARATION_REFUSED:
+        return None
+    return step_condition(step, steps_by_id)
 
 
 def _returned(row, output_names):
@@ -500,6 +549,11 @@ class PlanRevision:
                 found.setdefault(signature, []).append({
                     'attempt': order, 'step_id': row.get('step_id'),
                     'request': step_request(step, by_id) if step else None,
+                    # What it was refused for, and whether it said the same inputs fail the
+                    # same way (from 1.0.248).
+                    'condition': _refused_condition(row, step, by_id),
+                    'repeats': (row.get('failure') or {}).get('repeats_on_retry') is True,
+                    'observation': row.get('observation'),
                 })
         return found
 
@@ -625,29 +679,42 @@ class PlanRevision:
         return headers
 
     def repeated_requests(self, plan):
-        """The steps of ``plan`` to run that ask for a request whose failure repeated (1.0.221)."""
-        repeating = self._repeating()
-        if not repeating:
-            return []
-        failed = {}
-        for (capability_id, code, _cause, execution_code, _subject), failures in repeating.items():
+        """The steps of ``plan`` to run that ask again for what was refused (1.0.221, 1.0.248).
+
+        A step whose request failed twice the same way, or whose inputs would meet the condition
+        an answer step was refused for: after one failure when that failure states the same
+        inputs fail the same way, and after two otherwise.
+        """
+        failed, refused = {}, {}
+        for (capability_id, code, _cause, execution_code, _subject), failures in self._failures_of_the_turn().items():
+            repeated = len(failures) >= REPEATED_FAILURE_TIMES
+            facts = {
+                'capability_id': capability_id, 'code': code,
+                **({'execution_code': execution_code} if execution_code else {}), 'times': len(failures),
+            }
             for item in failures:
-                if item['request'] is not None:
-                    failed.setdefault(item['request'], {
-                        'capability_id': capability_id, 'code': code,
-                        **({'execution_code': execution_code} if execution_code else {}),
-                        'times': len(failures), 'failed_as': [],
-                    })['failed_as'].append(item['step_id'])
+                if item['condition'] is not None:
+                    if repeated or item['repeats']:
+                        shown = _finding_shown(item['observation'])
+                        refused.setdefault(item['condition'], {
+                            **facts, **({'observation': shown} if shown else {}), 'failed_as': [],
+                        })['failed_as'].append(item['step_id'])
+                elif repeated and item['request'] is not None:
+                    failed.setdefault(item['request'], {**facts, 'failed_as': []})['failed_as'].append(item['step_id'])
+        if not failed and not refused:
+            return []
         by_id = {step.get('step_id'): step for step in _steps(plan)}
         again = []
         for step in _steps(plan):
             if step.get('step_id') in self.kept or not step.get('enabled', True):
                 continue
-            match = failed.get(step_request(step, by_id))
+            match, same = failed.get(step_request(step, by_id)), 'same_request_as'
+            if not match and refused:
+                match, same = refused.get(step_condition(step, by_id)), 'same_condition_as'
             if match:
                 again.append({
                     'step_id': step.get('step_id'),
-                    'same_request_as': list(dict.fromkeys(match['failed_as'])),
+                    same: list(dict.fromkeys(match['failed_as'])),
                     **{key: value for key, value in match.items() if key != 'failed_as'},
                 })
         return again
@@ -663,21 +730,97 @@ class PlanRevision:
 
         The answer step that waits, each requirement its check says it met only by stating
         what was not found, with what the check found and what would fill it, the round, and
-        the reasons a ``cannot_be_filled`` reply may give.
+        the reasons a ``cannot_be_filled`` reply may give. From 1.0.253 also every statement of
+        what was not found with the inputs that show it (``_gap_statements``), how each input of
+        the answer was read (``_answer_inputs``), and the turn's earlier rounds.
         """
+        inputs = self._answer_inputs()
+        capabilities = {step.get('step_id'): step.get('capability_id') for step in _steps(self.approved)}
+        rounds = [
+            {
+                **item,
+                'gather_steps': [
+                    {
+                        'step_id': entry.get('step_id'), 'capability_id': capabilities.get(entry.get('step_id')),
+                        'sources_returned': entry.get('sources'), 'new_to_the_turn': entry.get('new_sources'),
+                    }
+                    for entry in item.get('gather_steps') or () if isinstance(entry, dict)
+                ],
+            }
+            for item in self.gap.get('rounds') or () if isinstance(item, dict)
+        ]
         return {
             'answer_step_id': self.gap['step_id'],
             'the_answer_met_these_only_by_stating_what_was_not_found': [
                 {
                     'id': item.get('id'), 'requirement': item.get('requirement'),
                     'what_the_check_found': item.get('reason'),
-                    'gap_kinds': list(item.get('gap_kinds') or ()),
+                    'gap_kinds': list(item.get('gap_kinds') or ()), **self._gap_statements(item, inputs),
                 }
                 for item in self.gap.get('gaps') or () if isinstance(item, dict)
             ],
+            **({'answer_inputs': list(inputs.values())} if inputs else {}),
+            **({'earlier_rounds': rounds} if rounds else {}),
             **({'round': self.round_number, 'last_round': self.round_limit}
                if type(self.round_number) is int and type(self.round_limit) is int else {}),
             'cannot_be_filled_reasons': list(CANNOT_BE_FILLED_REASONS),
+        }
+
+    def _answer_inputs(self):
+        """What the answer step that waits reads, by input name, and how each was read (1.0.253).
+
+        Read from the step's bindings and each bound step's saved output: its step, output, how
+        its source was read (``input_reading``) and its coverage counts. An input made by an
+        earlier turn has no saved row here, so it says only that. One whose producer does not
+        record how a source was read has no ``reading``.
+        """
+        steps = {step.get('step_id'): step for step in _steps(self.approved)}
+        answer = steps.get(self.gap['step_id']) or {}
+        stated = gap_statements(self.gap.get('gaps'))
+        shown = {}
+        for name, spec in (answer.get('inputs') or {}).items() if isinstance(answer.get('inputs'), dict) else ():
+            binding = spec.get('binding') if isinstance(spec, dict) and isinstance(spec.get('binding'), dict) else {}
+            step_id = binding.get('step_id')
+            entry = {'input': name}
+            if step_id in steps:
+                task = (self.rows.get(step_id) or {}).get('task_result')
+                output = next((
+                    item for item in (task.get('outputs') if isinstance(task, dict) else None) or ()
+                    if isinstance(item, dict) and item.get('output_name') == binding.get('output_name')
+                ), {})
+                completeness = output.get('completeness') if isinstance(output.get('completeness'), dict) else {}
+                reading, coverage = input_reading(completeness), completeness.get('coverage')
+                entry.update({
+                    'step_id': step_id, 'capability_id': steps[step_id].get('capability_id'),
+                    'output': binding.get('output_name'), **({'reading': reading} if reading else {}),
+                    **({'coverage': {key: coverage.get(key) for key in ('completed', 'expected', 'unit')}}
+                       if isinstance(coverage, dict) else {}),
+                })
+            elif binding.get('existing_result') is not None:
+                entry['made_by_an_earlier_turn'] = True
+            entry['statements_about_it'] = sum(1 for item in stated if name in (item.get('pieces') or ()))
+            shown[name] = entry
+        return shown
+
+    @staticmethod
+    def _gap_statements(gap, inputs):
+        """A gap's statements of what was not found, as the planner reads them (from 1.0.253).
+
+        Each with the answer's inputs the check named as showing it. Listed up to
+        ``GAP_STATEMENTS_SHOWN``; the counts are exact. Empty for a check that gave none.
+        """
+        statements = gap_statements([gap])
+        if not statements:
+            return {}
+        about = [[name for name in item.get('pieces') or () if name in inputs] for item in statements]
+        return {
+            'statement_count': len(statements),
+            'statements_not_attributed': sum(1 for names in about if not names),
+            'statements': [
+                {'said': item.get('said'), 'about_inputs': names}
+                for item, names in list(zip(statements, about))[:GAP_STATEMENTS_SHOWN]
+            ],
+            **({'statements_not_all_listed': True} if len(statements) > GAP_STATEMENTS_SHOWN else {}),
         }
 
     def new_gather_steps(self, plan):
@@ -910,6 +1053,15 @@ class PlanRevision:
         # A step that asks for what failed twice the same way in this turn (from 1.0.221). In run
         # 24 (ARMY-10 t2) the same table read was run four times under three names.
         again = self.repeated_requests(final)
+        if any('same_condition_as' in item for item in again):
+            raise _refused(
+                FAILED_REQUEST_REPEATED,
+                'An answer step would be refused for the same condition as a step of this turn: the '
+                'same requirement over inputs that read the same results. Its instruction and the '
+                'names of its inputs are not part of the condition. Change the requirement or what '
+                'the inputs read, or state the deliverables it serves as not delivered.',
+                steps_that_repeat_a_failed_request=again,
+            )
         if again:
             raise _refused(
                 FAILED_REQUEST_REPEATED,

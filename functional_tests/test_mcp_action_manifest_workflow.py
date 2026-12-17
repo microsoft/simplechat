@@ -120,6 +120,7 @@ from functions_mcp_operations import (  # noqa: E402
     normalize_mcp_additional_fields,
 )
 from functions_action_manifest import McpActionOrigin
+from functions_mcp_connector import McpConnector
 from semantic_kernel_plugins.mcp_plugin_factory import McpPluginFactory
 from semantic_kernel_plugins.plugin_health_checker import PluginHealthChecker
 
@@ -215,8 +216,8 @@ def test_mcp_action_manifest_workflow():
             },
         }
 
-    original_call_tool_from_config = McpPluginFactory.__dict__["call_tool_from_config"]
-    McpPluginFactory.call_tool_from_config = classmethod(fake_call_tool_from_config)
+    original_call_tool_from_config = McpConnector.__dict__["call_tool_from_config"]
+    McpConnector.call_tool_from_config = classmethod(fake_call_tool_from_config)
     try:
         invocation_result = asyncio.run(plugin.invoke_tool("search-repositories", {"query": "simplechat"}))
         assert invocation_result["success"] is True
@@ -226,7 +227,7 @@ def test_mcp_action_manifest_workflow():
         kernel_plugin = plugin.get_kernel_plugin("github_mcp")
         assert "search_repositories" in kernel_plugin.functions
     finally:
-        McpPluginFactory.call_tool_from_config = original_call_tool_from_config
+        McpConnector.call_tool_from_config = original_call_tool_from_config
 
     invalid_manifest = dict(manifest)
     invalid_manifest["endpoint"] = ""

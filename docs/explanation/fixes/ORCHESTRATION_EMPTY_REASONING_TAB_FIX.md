@@ -1,11 +1,11 @@
-# Orchestration Empty Reasoning Tab Fix (v1.0.245)
+# Orchestration Empty Reasoning Tab Fix (v1.0.271)
 
 ## Issue
 
 Opening **Reasoning** under an orchestrated answer in the V2 chat always said "No reasoning steps
 were recorded for this response", although the run had planned and completed several steps.
 
-Fixed in version: **1.0.245**, tracked in `application/single_app/config.py`.
+Fixed in version: **1.0.271**, tracked in `application/single_app/config.py`.
 
 ## Root cause
 

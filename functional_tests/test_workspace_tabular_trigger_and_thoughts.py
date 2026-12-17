@@ -18,17 +18,18 @@ import ast
 import os
 import sys
 from types import SimpleNamespace
+from test_support.chat_sources import CHAT_SOURCES
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.join(ROOT_DIR, 'application', 'single_app'))
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 
 
 def read_route_backend_chats():
     """Read the chat route implementation for structural verification."""
-    with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+    with ROUTE_FILE.open('r', encoding='utf-8') as file_handle:
         return file_handle.read()
 
 

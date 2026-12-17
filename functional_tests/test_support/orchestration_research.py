@@ -14,6 +14,7 @@ Approval modes and states seeded from the approval module in: 1.0.50
 Provider wait around the planner's call seeded (as a single call) in: 1.0.89
 Native evidence output constants seeded in: 1.0.180
 Failure vocabulary module seeded for the schema in: 1.0.181
+Earlier-output notes seeded for the planner in: 1.0.262
 
 Only production definitions are executed, never their application imports. In particular,
 config.py, the source-review browser stack, and Azure clients must not be imported here.
@@ -31,6 +32,7 @@ import os
 import re
 import sys
 import types
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -70,7 +72,7 @@ class _OfflineDraftValidator:
         return self._validator.iter_errors(value)
 
 
-def _deliverable_availability(settings, *, capabilities, unavailable=None, export_catalog=None):
+def _deliverable_availability(settings, *, capabilities, unavailable=None, export_catalog=None, actions=None):
     available = {capability["id"] for capability in capabilities or ()}
     return {
         "answer": {"status": "available"} if "compose" in available else {
@@ -127,6 +129,13 @@ def _assignment(tree, name):
         if isinstance(node, ast.Assign)
         and any(isinstance(target, ast.Name) and target.id == name for target in node.targets)
     )
+
+
+def _person_field_definitions():
+    return _definitions("functions_orchestration_person_fields.py", seed={
+        "unicodedata": unicodedata, "datetime": datetime,
+        "ZoneInfo": ZoneInfo, "ZoneInfoNotFoundError": ZoneInfoNotFoundError,
+    })
 
 
 def _definitions(filename, seed=None, names=None):
@@ -201,6 +210,8 @@ def _definitions(filename, seed=None, names=None):
                 "functions_orchestration_source_context.py",
                 seed=_definitions("elicitation_choices.py"), names={"CLARIFICATION_REASONS"},
             ),
+            # Where each field only a person gives comes from (from 1.0.268). Pure, so loaded real.
+            **_person_field_definitions(),
             "compute_workflow_run_waits": run_wait["compute_workflow_run_waits"],
             "stored_workflow_run_waits": run_wait["stored_workflow_run_waits"],
             "Draft202012Validator": _OfflineDraftValidator,
@@ -242,7 +253,10 @@ def _definitions(filename, seed=None, names=None):
             "exception_log_fields": _definitions(
                 "functions_appinsights.py",
                 seed={"os": os, "__file__": str(APP_ROOT / "functions_appinsights.py")},
-                names={"exception_log_fields", "EXCEPTION_SITE_MAX_FRAMES", "_APPLICATION_ROOT"},
+                names={
+                    "exception_log_fields", "format_error_site", "ERROR_SITE_SEPARATOR",
+                    "EXCEPTION_SITE_MAX_FRAMES", "_APPLICATION_ROOT",
+                },
             )["exception_log_fields"],
             "is_debug_enabled": lambda: False,
             # The record of an accepted plan is telemetry only, which this evaluation disables
@@ -270,6 +284,11 @@ def _definitions(filename, seed=None, names=None):
                 name: value for name, value in _definitions("functions_gap_loop.py").items()
                 if name in ("CANNOT_BE_FILLED_REASONS", "GAP_REPLY_CANNOT_BE_FILLED")
             },
+            # What an earlier output the request acts on was made by (from 1.0.262). No evaluation
+            # request acts on one; the module is pure, so the real one is loaded.
+            **_definitions("functions_orchestration_acts_on.py"),
+            # The rules for fields only a person gives (from 1.0.268), loaded real as well.
+            **_person_field_definitions(),
             # The planner's calls and findings go through an exchange of the turn's ledger.
             # With no store it records in memory, so the real class is loaded, not doubled.
             "Exchange": _definitions(

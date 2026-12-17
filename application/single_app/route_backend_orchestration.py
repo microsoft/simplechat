@@ -42,6 +42,7 @@ import queue
 import threading
 import time
 import uuid
+from action_credential_deadline import execution_deadline, form_waits_over
 from copy import deepcopy
 from contextlib import ExitStack
 from agent_execution_context import capture_execution_identity
@@ -73,7 +74,7 @@ from public_chat_scope_state import PublicChatScopeError, current_public_chat_sc
 from public_source_policy import current_public_source_policy, public_source_policy_context
 from functions_public_workspaces import resolve_public_chat_workspace_ids
 from functions_chat_content_checks import (
-    CHECK_METADATA, check_chat_content, orchestration_input_text,
+    CHECK_METADATA, check_chat_content, check_display_text, orchestration_input_text,
     should_withhold_chat_event, strip_private_chat_checks,
 )
 from functions_chat_content_review import (
@@ -131,6 +132,7 @@ from functions_orchestration_context import (
     conversation_user_urls,
     history_message_limit,
     normalize_history_message,
+    typed_by_person,
     resolve_conversation_source_messages,
     resolve_action_catalog,
     resolve_agent_catalog,
@@ -147,6 +149,8 @@ from functions_image_references import ImageReferenceError
 import functions_conversation_reference_runtime as _conversation_reference_runtime
 from functions_conversation_references import ConversationReferenceError
 from functions_person_wait import build_person_wait
+from functions_orchestration_completed_results import STATE_SHOWN, listed_result, open_listed_result
+from functions_orchestration_result_runtime import read_complete_input
 from functions_orchestration_events import (
     build_cancelled_event,
     build_conversation_metadata_event,
@@ -160,6 +164,9 @@ from functions_orchestration_events import (
     serialize_sse,
 )
 from functions_orchestration_executor import RunContext
+from functions_orchestration_acts_on import (
+    acts_on_answer_ids, acts_on_as_shown, acts_on_run_ids, offered_acts_on,
+)
 from functions_orchestration_artifacts import configure_orchestration_artifact_service
 from functions_orchestration_output_store import (
     OutputConflictError, OutputError, OutputStorageError, OutputUnavailableError,
@@ -167,7 +174,7 @@ from functions_orchestration_output_store import (
 from functions_orchestration_result_contracts import ResultContractError
 from functions_orchestration_services import (
     admitted_result_aliases, composition_profiles, describe_result_aliases, discover_result_aliases,
-    result_documents_by_digest,
+    offered_result_lineage, result_documents_by_digest,
     selected_conversation_results,
 )
 from functions_orchestration_checkpoints import (
@@ -182,6 +189,7 @@ from functions_orchestration_recovery import (
     reconcile_for_reading,
 )
 from functions_orchestration_failures import AUTHOR_STATEMENT_STANDS
+from functions_orchestration_field_requests import form_choices, form_draft
 from functions_orchestration_plan_successor import (
     ATTEMPT_OUTCOME_OBSERVATION, PlanRevision, RENDER_CONTENT_REFUSED, refused_content_producers,
 )
@@ -261,7 +269,7 @@ from functions_orchestration_progress import (
 )
 from functions_gap_loop import (
     GAP_CANNOT_BE_FILLED, GAP_DECISION_UNAVAILABLE, GAP_GATHER, GAP_NO_PLAN_ACCEPTED, GAP_TURN_CALL_BUDGET,
-    gap_decision, gap_round_facts,
+    NOT_ATTRIBUTED, gap_decision, gap_round_facts, gap_statements, turn_rounds,
 )
 from functions_orchestration_turn_ledger import (
     FINDING_ASKED_AGAIN, ledger_of, open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
@@ -765,6 +773,71 @@ def _admitted_export_catalog(user_id, conversation_id, *, settings=None, service
     return export_catalog
 
 
+def _offered_results(all_runs, resolution, context_ids, results, *, conversation_id, user_id):
+    """The earlier runs and results this turn is offered: the one place that decides it.
+
+    The turns the request names (or, for a request that also reads sources, every turn it may
+    read), then every result theirs were made from (``offered_result_lineage``, from 1.0.250).
+    ``context_ids`` are the messages a fresh content review admitted: a run outside them is
+    neither selected nor followed. An earlier run the lineage reaches is offered only while its
+    own turn is still visible in the conversation. A run that holds what the request acts on is
+    offered with the turns it names (from 1.0.262); what is still not offered is counted.
+    """
+    readable = [
+        record for record in all_runs
+        if context_ids is None
+        or record.get('user_message_id') in context_ids or record.get('assistant_message_id') in context_ids
+    ]
+    selected = readable
+    if resolution['requires_retrieval'] is False and resolution['message_ids']:
+        selected = [record for record in all_runs if record.get('assistant_message_id') in resolution['message_ids']]
+    acted_on = acts_on_run_ids(resolution)
+    if acted_on:
+        # Last, so the run limit keeps them.
+        held = [record for record in readable if record.get('id') in acted_on]
+        selected = [record for record in selected if record.get('id') not in acted_on] + held
+    if selected is not readable:
+        admitted = {record.get('id') for record in (*readable, *selected)}
+        readable = [record for record in all_runs if record.get('id') in admitted]
+    visible_ids = None
+
+    def visible(record):
+        nonlocal visible_ids
+        if visible_ids is None:
+            visible_ids = _offerable_message_ids(readable, conversation_id, user_id)
+        return record.get('user_message_id') in visible_ids and (
+            not record.get('assistant_message_id') or record['assistant_message_id'] in visible_ids
+        )
+
+    lineage = offered_result_lineage(selected, readable, visible=visible)
+    retained = discover_result_aliases(
+        lineage['runs'], results,
+        # From every run read, before they are narrowed to the ones this turn may use:
+        # a result made from an earlier result has that result's documents.
+        documents_by_result=result_documents_by_digest(all_runs), offered=lineage['offered'],
+    )
+    if acted_on:
+        resolution['acts_on'], missing = offered_acts_on(resolution['acts_on'], retained['aliases'])
+        if missing:
+            resolution['acts_on_not_offered'] = missing
+    return lineage['runs'], {**retained, 'runs_not_offered': lineage['runs_not_offered']}
+
+
+def _offerable_message_ids(runs, conversation_id, user_id):
+    """The messages of these runs that are still shown as they were saved; none when unreadable."""
+    try:
+        sources = _run_source_messages(runs, conversation_id)
+    except AzureError as exc:
+        log_event(
+            '[ORCHESTRATION] Could not check the earlier turns a result was made from; not offering them.',
+            level=logging.WARNING, extra={'error_type': type(exc).__name__},
+        )
+        return set()
+    return _visible_source_ids([
+        source for source in sanitize_saved_analysis_messages(sources, user_id) if not reply_is_retracted(source)
+    ])
+
+
 def _result_alias_facts(conversation_id, user_id):
     """The reader a plan edit or revision uses to describe the earlier results it holds."""
     def facts(aliases):
@@ -1095,6 +1168,44 @@ def _source_scope_summaries(conversation_id, user_id, scope_messages=None):
     return summaries
 
 
+def _run_source_messages(runs, conversation_id):
+    """The questions and answers of these runs, with the metadata that says whether each is shown."""
+    source_ids = list({
+        run[key] for run in runs for key in ('user_message_id', 'assistant_message_id')
+        if isinstance(run.get(key), str) and run[key]
+    })
+    return list(cosmos_messages_container.query_items(
+        query=(
+            'SELECT c.id, c.conversation_id, c.role, c.metadata FROM c WHERE c.conversation_id = @conversation_id '
+            'AND ARRAY_CONTAINS(@message_ids, c.id)'
+        ),
+        parameters=[
+            {'name': '@conversation_id', 'value': conversation_id},
+            {'name': '@message_ids', 'value': source_ids},
+        ],
+        partition_key=conversation_id,
+    )) if source_ids else []
+
+
+def _visible_source_ids(sources):
+    """The ids of the messages still shown whole: not masked, deleted or on another thread."""
+    visible = set()
+    for source in sources:
+        metadata = source.get('metadata') or {}
+        thread = (metadata.get('thread_info') or {}) if isinstance(metadata, dict) else None
+        if (
+            source.get('role') in ('user', 'assistant')
+            and isinstance(metadata, dict) and isinstance(thread, dict)
+            and not metadata.get('masked') and not metadata.get('masked_ranges')
+            and not metadata.get('is_generated_chat_artifact')
+            and not is_soft_deleted_message(source)
+            and (metadata.get('saved_analysis') or {}).get('available') is not False
+            and thread.get('active_thread') is not False
+        ):
+            visible.add(source['id'])
+    return visible
+
+
 def _load_ledger(conversation_id, user_id, settings, *, message_ids=None, scope_messages=None):
     """Earlier runs in this conversation, summarised for the planner.
 
@@ -1121,44 +1232,17 @@ def _load_ledger(conversation_id, user_id, settings, *, message_ids=None, scope_
     # A derived intent or clarification can repeat redacted text even when the message
     # snapshot excludes it. Omit the whole ledger entry when its source turn is hidden.
     _authorize_context_conversation(conversation_id, user_id)
-    source_ids = list({
-        run[key] for run in runs for key in ('user_message_id', 'assistant_message_id')
-        if isinstance(run.get(key), str) and run[key]
-    })
     try:
-        sources = list(cosmos_messages_container.query_items(
-            query=(
-                'SELECT c.id, c.conversation_id, c.role, c.metadata FROM c WHERE c.conversation_id = @conversation_id '
-                'AND ARRAY_CONTAINS(@message_ids, c.id)'
-            ),
-            parameters=[
-                {'name': '@conversation_id', 'value': conversation_id},
-                {'name': '@message_ids', 'value': source_ids},
-            ],
-            partition_key=conversation_id,
-        )) if source_ids else []
+        sources = _run_source_messages(runs, conversation_id)
     except AzureError as exc:
         log_event(
             '[ORCHESTRATION] Could not revalidate earlier run context; omitting the ledger.',
             level=logging.WARNING, extra={'error_type': type(exc).__name__},
         )
         return {'runs': [], 'answered_questions': [], 'truncated': True}
-    visible = set()
     sources = sanitize_saved_analysis_messages(sources, user_id)
     inherited_contexts = _remember_analysis_history_contexts(sources)
-    for source in sources:
-        metadata = source.get('metadata') or {}
-        thread = (metadata.get('thread_info') or {}) if isinstance(metadata, dict) else None
-        if (
-            source.get('role') in ('user', 'assistant')
-            and isinstance(metadata, dict) and isinstance(thread, dict)
-            and not metadata.get('masked') and not metadata.get('masked_ranges')
-            and not metadata.get('is_generated_chat_artifact')
-            and not is_soft_deleted_message(source)
-            and (metadata.get('saved_analysis') or {}).get('available') is not False
-            and thread.get('active_thread') is not False
-        ):
-            visible.add(source['id'])
+    visible = _visible_source_ids(sources)
     runs = [
         run for run in runs
         if run.get('user_message_id') in visible
@@ -1850,6 +1934,74 @@ def _validate_saved_conversation_context(snapshot, conversation_id, user_id, *, 
     return validated
 
 
+def _messages_the_person_typed(conversation_id, user_id):
+    """The reader the planner's rule on addresses uses for the person's earlier messages (1.0.268)."""
+    def read(message_ids):
+        return [
+            message['content']
+            for message in _answers_as_they_stand(message_ids, conversation_id, user_id, typed_only=True)
+        ]
+
+    return read
+
+
+def _answers_as_they_stand(message_ids, conversation_id, user_id, *, typed_only=False):
+    """These answers with their current text, wherever each is in the conversation (from 1.0.262).
+
+    With ``typed_only`` they are user messages instead, and only those this person typed (1.0.268).
+
+    The checks are the history's own: a message that is masked, removed, blocked, replaced or
+    that cannot be read is not returned, and masked parts are taken out of one that is. Nothing
+    here ends a turn: an answer that cannot be checked is one the plan is not told to read.
+    """
+    if not message_ids:
+        return []
+
+    def unreadable(exc):
+        facts = {**workflow_log_context(conversation_id=conversation_id), 'error_type': type(exc).__name__}
+        if typed_only:
+            log_event(
+                '[ORCHESTRATION] Could not check an earlier message; nothing in the plan is taken from it.',
+                level=logging.WARNING, extra={**facts, 'stage': 'person_messages'},
+            )
+            return
+        log_event(
+            '[ORCHESTRATION] Could not check an answer the request acts on; no plan is held to it.',
+            level=logging.WARNING, extra={**facts, 'stage': 'acts_on_answers'},
+        )
+
+    try:
+        _authorize_context_conversation(conversation_id, user_id)
+        saved = list(cosmos_messages_container.query_items(
+            query=(
+                'SELECT * FROM c WHERE c.conversation_id = @conversation_id '
+                'AND ARRAY_CONTAINS(@message_ids, c.id)'
+            ),
+            parameters=[
+                {'name': '@conversation_id', 'value': conversation_id},
+                {'name': '@message_ids', 'value': message_ids},
+            ],
+            partition_key=conversation_id,
+        ))
+    except Exception as exc:
+        unreadable(exc)
+        return []
+    current = []
+    for message in saved:
+        if typed_only and not typed_by_person(message, user_id):
+            continue
+        try:
+            checked = checked_history_messages([message], for_model=True)
+            for item in sanitize_saved_analysis_messages(checked, user_id):
+                shown = normalize_history_message(item)
+                if shown is not None:
+                    current.append(shown)
+        except Exception as exc:
+            # One answer that cannot be checked never hides another.
+            unreadable(exc)
+    return current
+
+
 def _conversation_context_for_run(record, user_id, settings):
     conversation_id = record['conversation_id']
     _authorize_context_conversation(conversation_id, user_id)
@@ -2516,7 +2668,7 @@ def _run_person_wait(record):
         if isinstance(wait, dict) and wait.get('kind') in _PERSON_WAIT_KINDS:
             return build_person_wait(
                 wait['kind'], subject_type='orchestration_run', subject_id=record.get('id'),
-                request_id=wait.get('request_id'),
+                request_id=wait.get('request_id'), choices=form_choices(record, wait.get('request_id')),
             )
     return None
 
@@ -2601,6 +2753,8 @@ def _run_summary_row(record, *, include_artifacts=False):
         if "execution_steps" in row:
             row["execution_steps"] = _hide_removed_step_summaries(row["execution_steps"])
         row["artifact_count"] = 0
+        # A removed reply names no result, and the result route serves none.
+        row.pop("completed_results", None)
     return row
 
 
@@ -3041,6 +3195,7 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
             conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
             successor=successor, turn_ledger=turn_ledger,
             result_alias_facts=_result_alias_facts(conversation_id, user_id),
+            person_messages=_messages_the_person_typed(conversation_id, user_id),
             **_plan_result_options(record, user_id, settings),
         )
         plan = successor.check(outcome['document'])
@@ -3181,7 +3336,10 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
     model calls are spent, ``decision_unavailable`` when the planner could not be asked. Never
     raises. ``facts`` are the answer step's: ``step_id``, ``gaps``, ``gathered``, ``round``,
     ``earlier``, the round this attempt runs, and ``anchors``, what each gap that is a claim item
-    covers, which the round saves (``functions_gap_loop.gap_anchors``).
+    covers, which the round saves (``functions_gap_loop.gap_anchors``). From 1.0.253 they are also
+    ``closure``, what became of that round's gaps, and ``statements``, how many statements of what
+    was not found each step's result shows: the planner is given the turn's earlier rounds made
+    from them (``turn_rounds``), and the round it begins carries those rounds on.
 
     Before 1.0.145 the planner was asked only after the attempt ended, only when the server had
     found a selected document or a web capability the attempt had not used, and its plan was
@@ -3197,6 +3355,8 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
     gaps = facts.get('gaps') if isinstance(facts.get('gaps'), list) else []
     gathered = facts.get('gathered') if isinstance(facts.get('gathered'), dict) else {}
     round_number = facts.get('round') if type(facts.get('round')) is int and facts['round'] > 0 else 1
+    statements = facts.get('statements') if isinstance(facts.get('statements'), dict) else None
+    rounds = turn_rounds(facts.get('earlier'), gathered, facts.get('closure'), statements)
     limit = round_limit(settings)
     started = time.monotonic()
     phases = {}
@@ -3211,7 +3371,10 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                 record, steps, kept, findings=_step_findings(record, steps, turn_ledger, authorize),
                 round_number=round_number, round_limit=limit,
                 reusable=lambda candidate: successor_reused_step_ids(record, candidate),
-                gap={'step_id': facts.get('step_id'), 'gaps': gaps, 'gathered': gathered},
+                gap={
+                    'step_id': facts.get('step_id'), 'gaps': gaps, 'gathered': gathered,
+                    **({'rounds': rounds} if rounds else {}),
+                },
             )
             # What the planner is told before it decides: how many gaps the answer states.
             turn_ledger.append(
@@ -3225,6 +3388,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                 conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
                 successor=successor, turn_ledger=turn_ledger,
                 result_alias_facts=_result_alias_facts(conversation_id, user_id),
+                person_messages=_messages_the_person_typed(conversation_id, user_id),
                 **_plan_result_options(record, user_id, settings),
             )
             if outcome.get('kind') == GAP_CANNOT_BE_FILLED:
@@ -3235,7 +3399,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                     run_id, user_id, {'plan_revision': accepted_plan_revision(
                         plan, wider=successor.wider, gap=gap_round_facts(
                             round_number, successor.new_gather, gaps, gathered, earlier=facts.get('earlier'),
-                            anchors=facts.get('anchors'),
+                            anchors=facts.get('anchors'), rounds=rounds, statements=statements,
                         ),
                     )},
                     conversation_id=conversation_id,
@@ -3263,6 +3427,9 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
             'validation_rule': decision.get('rule'), 'error_type': error_type,
             'attempt_index': getattr(context, 'attempt_index', None),
             'round': round_number, 'round_limit': limit, 'information_gap_count': len(gaps),
+            # What the planner was given of the gaps and the rounds before (from 1.0.253).
+            'earlier_round_count': len(rounds), 'gap_statement_count': len(gap_statements(gaps)),
+            'gap_statement_not_attributed_count': (statements or {}).get(NOT_ATTRIBUTED, 0),
             'gathered_step_count': len(gathered),
             'gathered_source_count': sum(
                 item.get('sources') for item in gathered.values()
@@ -3466,11 +3633,12 @@ def _session_continuation_due(record):
     if any(
         row.get('status') == 'waiting' and (row.get('wait') or {}).get('kind') in ('action_credentials', 'user_input')
         for row in record.get('execution_steps') or [] if isinstance(row, dict)
-    ):
-        # The user's answer continues that wait, through its own signed-in request.
+    ) and not form_waits_over(record):
+        # The user's answer continues that wait, through its own signed-in request. The server's
+        # own form that is over has none to come, so the page completes the run (from 1.0.268).
         return False
     try:
-        deadline = datetime.fromisoformat(record.get('execution_deadline_at'))
+        deadline = execution_deadline(record)
     except (TypeError, ValueError):
         return False
     # Past its deadline the scheduler closes it as timed out; nothing is continued here.
@@ -4043,6 +4211,7 @@ def _validate_retry_context(record, user_id, settings, *, preparing=False):
             seeds=seeds,
             original_seeds=record.get('original_seeds') or {},
             resolved_message=record.get('resolved_message') or record.get('user_message'),
+            request_resolution=record.get('request_resolution'),
             conversation_context=snapshot, context_message_ids=(record.get('request_resolution') or {}).get('message_ids'),
             analysis_result_contexts=record.get('analysis_result_contexts'),
             allowed_user_urls=allowed_urls, memory_context=memory, doc_scope=seeds.get('doc_scope') or 'all',
@@ -5226,11 +5395,12 @@ def register_route_backend_orchestration(bp):
                     settings, cosmos_orchestration_runs_container, resolved_conversation_id, user_id, turn_id,
                 )
                 planning_holder['turn_ledger'] = turn_ledger
+                all_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)
                 resolution = resolve_conversation_request(
                     message, snapshot, settings=settings, answered_questions=answered_record,
                     planner_model=planner_model, seeds=seeds, memory_context=memory_context,
                     selected_sources=selected_sources,
-                    previous_source_requests=ledger.get('runs') or [],
+                    previous_source_requests=ledger.get('runs') or [], earlier_runs=all_runs,
                     conversation_id=resolved_conversation_id, turn_id=turn_id,
                     ledger=turn_ledger,
                     provider_wait_notice=planning_holder.get('provider_wait_notice'),
@@ -5288,6 +5458,13 @@ def register_route_backend_orchestration(bp):
                     resolution['open_question'] = resolution['clarification']
                     resolution['relationship'] = 'follow_up' if resolution.get('message_ids') else 'new_topic'
                     resolution['clarification'] = ''
+                    # What the resolver said about sources was about a request it did not
+                    # resolve, so it limits nothing (from 1.0.247): whether to retrieve is
+                    # undecided, as for a request with nothing to resolve, and the planner
+                    # decides. Original sources the request needs are still required.
+                    resolution['requires_retrieval'] = None
+                    if resolution.get('source_requirement') == 'conversation_only':
+                        resolution['source_requirement'] = 'none'
                     if resolution['relationship'] == 'new_topic' and not answered_record:
                         resolution['resolved_message'] = message
                     turn_ledger.append(
@@ -5455,6 +5632,9 @@ def register_route_backend_orchestration(bp):
                 )
                 if answered_record:
                     context['answered_now'] = answered_record
+                context['person_words'] = {
+                    'read_messages': _messages_the_person_typed(resolved_conversation_id, user_id),
+                }
 
                 # Every plan uses the one contract; a legacy turn was refused before this point.
                 contract_version = DEPENDENCY_PLAN_CONTRACT_VERSION
@@ -5469,24 +5649,9 @@ def register_route_backend_orchestration(bp):
                     )
                     turn_context['seeds'] = deepcopy(seeds)
                     context['document_transform_references'] = deepcopy(seeds['document_transform_references'])
-                retained_runs = list_conversation_runs(resolved_conversation_id, user_id, limit=50, strict=True)
-                all_runs = list(retained_runs)
-                # From every run read, before they are narrowed to the ones this turn may use:
-                # a result made from an earlier result has that result's documents.
-                documents_by_result = result_documents_by_digest(retained_runs)
-                if resolution['requires_retrieval'] is False and resolution['message_ids']:
-                    retained_runs = [
-                        record for record in retained_runs
-                        if record.get('assistant_message_id') in resolution['message_ids']
-                    ]
-                elif context_ids is not None:
-                    retained_runs = [
-                        record for record in retained_runs
-                        if record.get('user_message_id') in context_ids or record.get('assistant_message_id') in context_ids
-                    ]
-                retained_runs = retained_runs[-10:]
-                retained = discover_result_aliases(
-                    retained_runs, services.results, documents_by_result=documents_by_result,
+                retained_runs, retained = _offered_results(
+                    all_runs, resolution, context_ids, services.results,
+                    conversation_id=resolved_conversation_id, user_id=user_id,
                 )
                 if retained['unavailable_count']:
                     yield build_planning_thought(
@@ -5496,6 +5661,8 @@ def register_route_backend_orchestration(bp):
                 # What each offered result is, for the planner only: never saved with the turn.
                 context['retained_result_details'] = retained.get('details') or {}
                 context['retained_result_documents'] = retained.get('documents') or {}
+                if retained['runs_not_offered']:
+                    context['retained_results_lineage'] = {'runs_not_offered': retained['runs_not_offered']}
                 turn_context['result_aliases'] = {
                     alias: reference.to_dict() for alias, reference in existing_results.items()
                 }
@@ -5511,6 +5678,15 @@ def register_route_backend_orchestration(bp):
                     )
                     if conversation_results:
                         resolution['conversation_results'] = conversation_results
+                if resolution.get('acts_on'):
+                    # An answer it acts on is held to the same rule (from 1.0.262).
+                    answer_ids = list(acts_on_answer_ids(resolution['acts_on'], all_runs).values())
+                    resolution['acts_on'], changed = acts_on_as_shown(
+                        resolution['acts_on'], all_runs,
+                        _answers_as_they_stand(answer_ids, resolved_conversation_id, user_id),
+                    )
+                    if changed:
+                        resolution['acts_on_not_offered'] = resolution.get('acts_on_not_offered', 0) + changed
                 context['export_catalog'] = _admitted_export_catalog(
                     user_id, resolved_conversation_id, settings=settings, services=services,
                 )
@@ -5778,6 +5954,7 @@ def register_route_backend_orchestration(bp):
                         references=references,
                         conversation_references=conversation_references,
                         result_alias_facts=_result_alias_facts(conversation_id, user_id),
+                        person_messages=_messages_the_person_typed(conversation_id, user_id),
                         **result_options,
                     )
                     _conversation_context_for_run(record, user_id, settings)
@@ -6670,6 +6847,74 @@ def register_route_backend_orchestration(bp):
             return jsonify({'error': 'The run steps could not be loaded.'}), 500
 
         return jsonify({'run_id': run_id, 'steps': steps}), 200
+
+    @bp.route("/api/v2/orchestration/runs/<run_id>/results/<step_id>", methods=["GET"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def orchestration_run_completed_result(run_id, step_id):
+        """One completed step's result, listed under a reply that has no answer (from 1.0.255).
+
+        Serves only a step that reply lists as readable: a client names no output and no saved
+        reference, so this is not a general reader of results. The run's owner, the conversation
+        and every source the result came from are confirmed again on each read, a reply that was
+        removed serves nothing, and text checked under other content settings is checked again.
+        """
+        user_id = get_current_user_id()
+        if not user_id:
+            return jsonify({'error': 'User not authenticated'}), 401
+
+        conversation_id = _text(request.args.get('conversation_id'))
+
+        def unavailable(exc, status, message):
+            log_event(
+                '[ORCHESTRATION_RUNS] A completed result could not be opened.',
+                level=logging.WARNING if status < 500 else logging.ERROR, extra={
+                    **workflow_log_context(run_id=run_id, conversation_id=conversation_id, step_id=step_id),
+                    'stage': 'completed_result', 'error_type': type(exc).__name__, 'status_code': status,
+                },
+            )
+            return jsonify({'error': message}), status
+
+        try:
+            record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id or None, strict=True)
+            if not record:
+                return jsonify({'error': 'Result not found.'}), 404
+            _authorize_context_conversation(record['conversation_id'], user_id)
+            if is_legacy_plan(record.get('plan')):
+                return _legacy_plan_response()
+            # Beside a form the server wrote, a draft it concerns opens the same way (from 1.0.268).
+            listed = listed_result(record, step_id) or listed_result(
+                {'completed_results': [form_draft(record, step_id) or {}]}, step_id,
+            )
+            # The reply is always read: one an administrator removed, or that was deleted, serves nothing.
+            if listed is None or _run_response_removed({**record, 'chat_content_checked_output': True}):
+                return jsonify({'error': 'Result not found.'}), 404
+            entry, reference = listed
+            settings = get_settings()
+            services = _orchestration_services(user_id, record['conversation_id'], settings=settings)
+            text, truncated = open_listed_result(entry, reference, services.results, read=read_complete_input)
+            decision = check_display_text(
+                'step_result', {'text': text}, user_id=user_id, settings=settings,
+                stamp=entry.get('display_check'),
+            )
+        except ConversationContextError:
+            return jsonify({'error': 'Result not found.'}), 404
+        except (PermissionError, DocumentHeldError) as exc:
+            return unavailable(exc, 403, 'Access to this result could not be confirmed.')
+        except (ResultContractError, ValueError) as exc:
+            return unavailable(exc, 409, 'This result has changed or is no longer complete.')
+        except Exception as exc:
+            return unavailable(exc, 503, 'This result is temporarily unavailable. Try again.')
+        withheld = decision.state == 'withheld'
+        response = jsonify({
+            'run_id': run_id, 'step_id': step_id, 'title': entry['title'], 'form': entry['form'],
+            'state': decision.state if withheld else STATE_SHOWN,
+            'text': None if withheld else text, 'truncated': truncated and not withheld,
+            **({'notice': decision.notice} if withheld else {}),
+        })
+        response.headers['Cache-Control'] = 'no-store'
+        return response, 200
 
     def _workflow_proposal_response(run_id, conversation_id, decide):
         """Authorize a workflow proposal request's conversation and run, then answer it with ``decide``.

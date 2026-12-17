@@ -12,12 +12,13 @@ and strengthens the final handoff so attachment excerpts are not ignored.
 
 from pathlib import Path
 import traceback
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_FILE = ROOT / 'application' / 'single_app' / 'config.py'
-CHAT_ROUTE_FILE = ROOT / 'application' / 'single_app' / 'route_backend_chats.py'
+CHAT_ROUTE_FILE = CHAT_SOURCES
 EXPECTED_VERSION = '0.241.144'
 
 

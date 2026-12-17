@@ -13,7 +13,7 @@ import json
 from urllib.parse import quote
 
 from config import cognitive_services_scope
-from foundry_agent_runtime import resolve_authority
+from functions_foundry_authority import resolve_authority
 from functions_ai_connections import (
     AIConnectionError,
     register_capability_client_factory,

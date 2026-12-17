@@ -411,6 +411,11 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
             # The schedule's zone, the one this run's turn records below.
             time_zone=(workflow.get("schedule") or {}).get("timezone"),
         )
+        # What the person saved for this task. The request above also carries the server's own lines and
+        # an earlier task's output, which are not the person's words (from 1.0.268).
+        context["person_words"] = {
+            "request": str(workflow.get("task_search_query") or workflow.get("task_prompt") or ""),
+        }
         if services.document_transform_candidate_reader is not None:
             references = services.document_transform_candidate_reader([item["document_id"] for item in candidates])
             context["document_transform_references"] = seeds["document_transform_references"] = references

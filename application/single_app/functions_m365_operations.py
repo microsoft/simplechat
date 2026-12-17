@@ -6,7 +6,7 @@ from functools import wraps
 from inspect import signature
 from typing import Any, Dict, List, Optional
 
-from functions_operation_journal_context import current_operation_journal
+from functions_operation_journal_context import current_operation_journal, current_step_calls
 from functions_msgraph_operations import (
     MSGRAPH_CAPABILITY_DEFINITIONS,
     get_msgraph_enabled_function_names,
@@ -525,10 +525,15 @@ def guarded_m365_operation(function):
             if journal is not None and function.__name__ in M365_WRITE_FUNCTIONS:
                 parameters = {key: value for key, value in arguments.items() if key != "self"}
                 result = journal.call_m365(
-                    self, function.__name__, parameters, lambda: function(self, *args, **kwargs),
+                    # Given again only for a call the journal changed: people nobody gave are left off.
+                    self, function.__name__, parameters, lambda given=parameters: function(self, **given),
                 )
             else:
                 result = function(self, *args, **kwargs)
+                gate = getattr(current_step_calls(), "gate", None) or getattr(journal, "person_gate", None)
+                if gate is not None:
+                    # An address the directory returned in this step may be used in it (1.0.268).
+                    gate.observe(function.__name__, result, arguments)
         source = get_m365_operation_source(function.__name__, self._action_type)
         if source and isinstance(result, dict):
             result.setdefault("source", source)

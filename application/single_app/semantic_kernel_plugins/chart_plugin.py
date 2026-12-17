@@ -56,6 +56,11 @@ NAMED_CHART_COLORS = {
 
 
 class ChartPlugin(BasePlugin):
+    # A chart is drawn in the reply from the values given.
+    READ_ONLY_FUNCTIONS = frozenset({
+        "describe_available_chart_types", "create_chart",
+    })
+
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)
         self.manifest = manifest or {}

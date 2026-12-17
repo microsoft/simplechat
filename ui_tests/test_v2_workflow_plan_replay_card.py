@@ -1,7 +1,7 @@
 # test_v2_workflow_plan_replay_card.py
 """
 Real-component browser tests for saving a completed chat orchestration plan as a replay workflow.
-Version: 0.261.339
+Version: 1.0.257
 Implemented in: 0.261.308
 Session recovery coverage added in: 0.261.338
 Calendar message action implemented in: 0.261.338
@@ -39,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests")
 
 import functions_workflow_editor  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll, is_pending_actions_list  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -205,14 +205,10 @@ class PlanReplayApi:
         if path == "/favicon.ico":
             route.fulfill(status=204)
             return
-        if path == "/api/action-credentials/pending" and request.method == "GET":
-            route.fulfill(json={"requests": []})
+        if self.list_denied and is_pending_actions_list(request.method, path):
+            route.fulfill(status=403, json={"error": "forbidden"})
             return
-        if is_pending_actions_list(request.method, path):
-            if self.list_denied:
-                route.fulfill(status=403, json={"error": "forbidden"})
-            else:
-                route.fulfill(json=pending_actions_payload())
+        if answer_background_poll(route):
             return
         query = parse_qs(parsed.query)
         body = request.post_data_json if request.method == "POST" else None

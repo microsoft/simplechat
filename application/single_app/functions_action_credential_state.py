@@ -42,14 +42,14 @@ def key_for(*values):
     return hashlib.sha256(json.dumps(values, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def read(user_id, item_id, *, record_type=None):
+def read(user_id, item_id, *, record_type=None, allow_expired=False):
     try:
         item = normalize_cosmos_document(container().read_item(item_id, partition_key=user_id))
     except CosmosResourceNotFoundError:
         raise LookupError("Credential request not found.") from None
     if item.get("user_id") != user_id or (record_type and item.get("record_type") != record_type):
         raise LookupError("Credential request not found.")
-    if item.get("expires_at") is not None and item["expires_at"] <= time.time():
+    if not allow_expired and item.get("expires_at") is not None and item["expires_at"] <= time.time():
         raise ActionCredentialError("credential_request_expired", 410)
     return item
 

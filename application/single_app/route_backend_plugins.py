@@ -36,6 +36,7 @@ from functions_appinsights import log_event
 from functions_outbound_destinations import OutboundDestinationError, normalize_outbound_url
 from functions_outbound_http import guard_login_credentials, guard_requests_session, guarded_probe_request
 from functions_action_manifest import (
+    ActionSettingValidation,
     McpActionOrigin,
     McpConfigurationError,
     McpStdioRemovedError,
@@ -1374,7 +1375,10 @@ def _hydrate_mcp_custom_headers_for_test(discovery_manifest, existing_plugin, sc
         if resolved_header_value in ('', None, ui_trigger_word, "***REDACTED***"):
             resolved_header_value = existing_headers.get(header_name)
         if resolved_header_value in (ui_trigger_word, "***REDACTED***"):
-            raise ValueError(f"Stored MCP custom header '{header_name}' could not be resolved. Re-enter the header value.")
+            raise ActionSettingValidation(
+                f"Stored MCP custom header '{header_name}' could not be resolved. Re-enter the header value.",
+                [f'additionalFields.{MCP_CUSTOM_HEADERS_FIELD}'],
+            )
         if not resolved_header_value:
             continue
         hydrated_headers[header_name] = _resolve_secret_value_for_action_test(
@@ -4209,8 +4213,9 @@ def _rehydrate_action_test_secret(current_value, stored_value, plugin_label, fie
     if resolved_value in ('', None, ui_trigger_word, "***REDACTED***") and stored_value:
         resolved_value = stored_value
     if resolved_value in (ui_trigger_word, "***REDACTED***"):
-        raise ValueError(
-            f"The stored {plugin_label} value for '{field_label}' could not be resolved for testing. Re-enter the credential."
+        raise ActionSettingValidation(
+            f"The stored {plugin_label} value for '{field_label}' could not be resolved for testing. Re-enter the credential.",
+            [field_label],
         )
     return resolved_value
 
@@ -4345,7 +4350,9 @@ def _prepare_action_test_manifest(data, plugin_type, plugin_label):
     validate_action_connection_update(existing_plugin, manifest, submitted_manifest)
     is_valid, validation_errors = PluginHealthChecker.validate_plugin_manifest(manifest, plugin_type)
     if not is_valid:
-        raise ValueError('; '.join(validation_errors) or f'The {plugin_label} action configuration is invalid.')
+        raise ActionSettingValidation.from_errors(
+            validation_errors, f'The {plugin_label} action configuration is invalid.',
+        )
 
     return manifest, scope_type, scope_id
 
@@ -4378,6 +4385,29 @@ def _run_action_connection_test(plugin_type, plugin_label, tester, before_test=N
             'success': False, 'error': exc.public_message,
             'error_type': 'invalid_editor_configuration',
             'details': {'stage': 'request_preparation'},
+        }), 400
+    except ActionSettingValidation as exc:
+        # The paths of the settings to correct, never what was entered in them.
+        settings = list(exc.settings)
+        log_event(
+            '[ACTION_TEST] Configuration rejected',
+            extra={
+                'plugin_type': plugin_type, 'error_type': 'invalid_configuration',
+                'failure_stage': 'request_preparation',
+                # Text under this key is kept in the record; a list would be logged as a count.
+                'reason': ', '.join(settings) or 'setting_not_identified',
+            },
+            level=logging.WARNING,
+        )
+        names = ', '.join(setting.removeprefix('additionalFields.') for setting in settings)
+        return jsonify({
+            'success': False,
+            'error': (
+                f'The {plugin_label} connection was not tested. Correct these settings first: {names}.'
+                if names else 'Invalid action connection test configuration.'
+            ),
+            'error_type': 'invalid_configuration',
+            'details': {'stage': 'request_preparation', 'settings': settings},
         }), 400
     except ValueError:
         log_event(

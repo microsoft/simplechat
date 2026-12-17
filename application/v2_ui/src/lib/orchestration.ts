@@ -109,6 +109,25 @@ export interface OrchestrationDeliverableCheck {
     message?: string;
 }
 
+/** A finished step a reply with no answer lists (from 1.0.255). Its text is read only when opened. */
+export interface OrchestrationCompletedResult {
+    step_id: string;
+    title: string;
+    /** What the result is, in the server's words: "agent reply", "document analysis report". */
+    label: string;
+    state: 'shown' | 'withheld' | 'not_readable';
+    /** The step finished with part of what it was asked for. */
+    partial: boolean;
+}
+
+/** One listed result as the server returns it now: its text, or the notice of why it is withheld. */
+export interface OrchestrationCompletedResultText {
+    state: 'shown' | 'withheld';
+    text: string;
+    truncated: boolean;
+    notice?: string;
+}
+
 /** What the server says on a failed attempt when the same turn goes on with another attempt. */
 export interface OrchestrationTurnContinuation {
     /** The attempt that follows, once the server has started it. */
@@ -151,6 +170,7 @@ export interface OrchestrationAttempt {
     generated_artifacts?: GeneratedArtifact[];
     export_catalog?: OrchestrationExportFormat[];
     deliverable_states?: OrchestrationDeliverableCheck[];
+    completed_results?: OrchestrationCompletedResult[];
     answer_qualified?: boolean;
 }
 
@@ -226,6 +246,23 @@ export function normalizeDeliverableChecks(value: unknown): OrchestrationDeliver
     });
 }
 
+export function normalizeCompletedResults(value: unknown): OrchestrationCompletedResult[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    return value.flatMap((entry): OrchestrationCompletedResult[] => {
+        const data = recordOf(entry);
+        const state = data.state === 'shown' || data.state === 'withheld' || data.state === 'not_readable'
+            ? data.state : null;
+        if (typeof data.step_id !== 'string' || !data.step_id || typeof data.title !== 'string' || !state) return [];
+        return [{
+            step_id: data.step_id,
+            title: data.title,
+            label: typeof data.label === 'string' ? data.label : '',
+            state,
+            partial: data.partial === true,
+        }];
+    });
+}
+
 function normalizeTurnContinuation(value: unknown): OrchestrationTurnContinuation | undefined {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
     const data = recordOf(value);
@@ -251,6 +288,7 @@ export function normalizeOrchestrationAttempt(value: unknown): OrchestrationAtte
     const finalization = data.finalization_status;
     const outputs = normalizeOrchestrationOutputs(data.outputs);
     const deliverableStates = normalizeDeliverableChecks(data.deliverable_states);
+    const completedResults = normalizeCompletedResults(data.completed_results);
     const turnContinues = normalizeTurnContinuation(data.turn_continues);
     return {
         run_id: typeof data.run_id === 'string' ? data.run_id : undefined,
@@ -274,6 +312,7 @@ export function normalizeOrchestrationAttempt(value: unknown): OrchestrationAtte
             ? { generated_artifacts: readGeneratedArtifacts({ ...metadata, ...data }) } : {}),
         ...(Array.isArray(data.export_catalog) ? { export_catalog: data.export_catalog } : {}),
         ...(deliverableStates ? { deliverable_states: deliverableStates } : {}),
+        ...(completedResults ? { completed_results: completedResults } : {}),
         // Always present, so a newer read on which the turn no longer goes on replaces an older one.
         turn_continues: turnContinues,
         turn_disposition: data.turn_disposition === 'server_continues' || data.turn_disposition === 'person_may_act'
@@ -522,10 +561,12 @@ export interface OrchestrationStep {
 }
 
 /**
- * What a deliverable is: the chat answer, a downloadable file, an image, a chart, a diagram, or a
- * proposed workflow the user approves on its own card (only when an administrator allows it).
+ * What a deliverable is: the chat answer, a downloadable file, an image, a chart, a diagram, a
+ * proposed workflow the user approves on its own card (only when an administrator allows it), or
+ * an email or meeting invite held on a card until the user approves it.
  */
-export type OrchestrationDeliverableKind = 'answer' | 'file' | 'image' | 'chart' | 'diagram' | 'workflow';
+export type OrchestrationDeliverableKind =
+    'answer' | 'file' | 'image' | 'chart' | 'diagram' | 'workflow' | 'approval_item';
 
 /**
  * One thing the plan will deliver, from the plan's `deliverables`.
@@ -539,6 +580,8 @@ export interface OrchestrationDeliverable {
     kind: OrchestrationDeliverableKind;
     /** File format id, for file deliverables. */
     format?: string;
+    /** What is prepared for approval, for approval items. */
+    item?: 'email' | 'meeting';
     requested: 'explicit' | 'suggested';
     quantity?: number;
     description: string;
@@ -768,8 +811,11 @@ export interface ElicitationFieldSchema {
     title?: string;
     description?: string;
     default?: unknown;
-    /** A time of day as HH:MM, shown as a time input (from 1.0.179). */
-    format?: 'time';
+    /**
+     * A time of day as HH:MM, shown as a time input (from 1.0.179), or one date and time as
+     * YYYY-MM-DDTHH:MM, shown as a date and time input (from 1.0.268).
+     */
+    format?: 'time' | 'date-time';
     minimum?: number;
     maximum?: number;
 }
@@ -1314,6 +1360,27 @@ export async function fetchOrchestrationRun(
         options.signal,
     );
     return payload?.run ?? null;
+}
+
+/** Read one result a reply with no answer lists. The server confirms access and its content check again. */
+export async function fetchCompletedResult(
+    conversationId: string, runId: string, stepId: string, signal?: AbortSignal,
+): Promise<OrchestrationCompletedResultText> {
+    const params = new URLSearchParams({ conversation_id: conversationId });
+    const payload = recordOf(await api.get<unknown>(
+        `${ORCHESTRATION_RUNS_PATH}/${encodeURIComponent(runId)}/results/${encodeURIComponent(stepId)}?${params}`,
+        signal,
+    ));
+    if (payload.state === 'withheld') {
+        return {
+            state: 'withheld', text: '', truncated: false,
+            ...(typeof payload.notice === 'string' ? { notice: payload.notice } : {}),
+        };
+    }
+    if (payload.state !== 'shown' || payload.step_id !== stepId || typeof payload.text !== 'string') {
+        throw new Error('The saved result did not match this step.');
+    }
+    return { state: 'shown', text: payload.text, truncated: payload.truncated === true };
 }
 
 /**

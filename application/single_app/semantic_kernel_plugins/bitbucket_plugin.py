@@ -15,6 +15,10 @@ from semantic_kernel_plugins.base_plugin import BasePlugin
 
 
 class BitbucketPlugin(BasePlugin):
+    READ_ONLY_FUNCTIONS = frozenset({
+        "list_repositories", "list_branches", "list_tree", "read_file", "compare_branches",
+    })
+
     def __init__(self, manifest=None):
         super().__init__(manifest)
         self.manifest = manifest
@@ -50,7 +54,10 @@ class BitbucketPlugin(BasePlugin):
         credential_manifest = manifest
         # The authorized persisted manifest, not tool arguments, defines current policy.
         if policy_fingerprint(current) != policy_fingerprint(manifest):
-            return {"error": "action_changed", "message": "Bitbucket configuration changed. Reload the selected action."}
+            return {
+                "error": "action_changed", "error_type": "action_changed",
+                "message": "Bitbucket configuration changed. Reload the selected action.",
+            }
         try:
             normalize_bitbucket_manifest(manifest)
             manifest = bitbucket_connections().authorize(user_id, reference)
@@ -67,7 +74,11 @@ class BitbucketPlugin(BasePlugin):
         except BitbucketError as error:
             if error.status == 401 and credential_slots(credential_manifest):
                 resolve_personal_credentials(credential_manifest, rejected_slots=["service"])
-            result = {"error": error.code, "message": error.public_message}
+            result = {
+                "error": error.code, "error_type": error.code, "message": error.public_message,
+                # Every Bitbucket operation is a GET.
+                "reads_only": True,
+            }
             if error.code == "reconnect_required" and manifest["additionalFields"].get("auth_method", "oauth") == "oauth":
                 if error.status == 401:
                     bitbucket_connections().disconnect(user_id, reference)

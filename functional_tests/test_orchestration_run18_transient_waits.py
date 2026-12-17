@@ -34,6 +34,7 @@ import pytest
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_support.app_stubs import APP_ROOT  # noqa: E402
+from test_support.chat_sources import CHAT_SOURCES  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
 
@@ -321,8 +322,7 @@ def test_a_web_search_failure_records_why_with_closed_names_only():
     assert failure["code"] == "provider_rate_limited"
 
     # The search run record keeps the new facts; the Foundry runtime says whether a run was read.
-    with open(os.path.join(str(APP_ROOT), "route_backend_chats.py"), encoding="utf-8") as handle:
-        chats = handle.read()
+    chats = CHAT_SOURCES.read_text()
     record = chats[chats.index("    def record_web_search_run("):]
     record = record[:record.index('\n    enable_web_search = settings.get("enable_web_search")')]
     for name in ("provider_run_status", "provider_incomplete_reason", "provider_run_read", "cause_types"):

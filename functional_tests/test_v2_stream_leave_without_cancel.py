@@ -37,6 +37,7 @@ V2_SRC = REPO_ROOT / "application" / "v2_ui" / "src"
 
 sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 
+from test_support.chat_sources import CHAT_SOURCES  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -73,7 +74,7 @@ def test_cancelling_really_ends_the_generation():
     """The premise: the cancel route is destructive, not a client-side detach."""
     print("Testing that cancel is destructive...")
 
-    chats = _read(APP_DIR / "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text()
 
     assert "'/api/chat/stream/cancel/<conversation_id>', methods=['POST']" in chats, (
         "The cancel route moved; this test's premise needs rechecking"
@@ -103,7 +104,7 @@ def test_an_early_cancel_persists_no_answer_at_all():
     """
     print("Testing early-cancel persistence...")
 
-    chats = _read(APP_DIR / "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text()
 
     assert "message_persisted=False," in chats, (
         "The pre-content cancel path no longer reports message_persisted=False; the reason "
@@ -121,7 +122,7 @@ def test_generation_survives_a_dropped_reader():
     """Detaching is only safe because the server keeps generating without a listener."""
     print("Testing background execution...")
 
-    chats = _read(APP_DIR / "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text()
 
     assert re.search(
         r"def build_background_stream_response\([^\n]*\):\s*\n\s*\"\"\"[^\"]*survives disconnects",

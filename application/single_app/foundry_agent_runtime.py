@@ -37,6 +37,7 @@ from semantic_kernel.contents.chat_message_content import ChatMessageContent
 from functions_appinsights import log_event
 from functions_authentication import get_valid_access_token_for_plugins
 from functions_debug import debug_print
+from functions_foundry_authority import resolve_authority
 from functions_model_endpoint_diagnostics import retry_after_seconds_from_headers
 from functions_keyvault import (
     retrieve_secret_from_key_vault_by_full_name,
@@ -3414,14 +3415,6 @@ def resolve_foundry_project_api_version(api_version):
         return version
     return "v1"
 
-def resolve_authority(auth_settings):
-    management_cloud = (auth_settings.get("management_cloud") or "public").lower()
-    if management_cloud == "government":
-        return "https://login.microsoftonline.us"
-    if management_cloud == "custom":
-        custom_authority = auth_settings.get("custom_authority") or ""
-        return custom_authority.strip() or None
-    return None
 
 def build_project_credential(auth_settings):
     """Build a synchronous credential for sync discovery routes and SDK clients."""

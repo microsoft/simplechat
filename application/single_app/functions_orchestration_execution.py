@@ -114,6 +114,9 @@ from functions_orchestration_adapters import resolve_context_source_manifest
 from functions_orchestration_checkpoints import (
     CheckpointError, fingerprint, orchestration_answer_message_id, publication_documents_match,
 )
+from functions_orchestration_completed_results import (
+    completed_result_counts, completed_results_note, list_completed_results, unfinished_step_titles,
+)
 from functions_orchestration_context import (
     HISTORY_MAX_MESSAGES,
     CatalogResolutionError,
@@ -130,6 +133,7 @@ from functions_orchestration_context import (
     resolve_agent_catalog,
     resolve_conversation_source_messages,
     resolve_elicitation_references,
+    typed_by_person,
     validate_clarification_answers,
     validate_conversation_snapshot,
 )
@@ -165,9 +169,14 @@ from functions_orchestration_memory import (
 from functions_model_capabilities import resolve_model_token_budget
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_approval import approval_run_id
+from functions_orchestration_approval_items import approval_delivery, approval_functions, held_by_step
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_planning import settle_planning_attempt
-from functions_orchestration_turn_ledger import ledger_scope, open_turn_ledger
+from functions_orchestration_field_requests import (
+    FieldRequests, close_run_forms, run_person_words, scheduler_not_before, session_needed_after_forms,
+)
+from functions_orchestration_person_fields import left_out_note, not_made_note, not_made_text, states_person_fields
+from functions_orchestration_turn_ledger import COMPLETED_RESULTS_LISTED, ledger_scope, open_turn_ledger
 from functions_orchestration_source_names import source_coverage_note
 from functions_orchestration_model_routing import (
     STEP_TASKS, answer_selection, step_model_context, validate_auto_bindings,
@@ -197,6 +206,7 @@ from functions_orchestration_usage import (
 from functions_orchestration_progress import is_hold_delivery
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
+    TURN_SERVER_CONTINUES,
     build_failure,
     failure_explanation,
     is_legacy_plan,
@@ -1103,6 +1113,7 @@ class HarnessExecution:
             original_seeds=self.record.get("original_seeds") or {},
             resolved_message=self.record.get("resolved_message") or user_message,
             web_search_request=self.record.get("web_search_request"),
+            request_resolution=self.record.get("request_resolution"),
             conversation_context=snapshot, analysis_result_contexts=self.record.get("analysis_result_contexts"),
             context_message_ids=(self.record.get("request_resolution") or {}).get("message_ids"),
             allowed_user_urls=allowed_urls, revalidate_conversation_context=self._revalidate_context,
@@ -1364,6 +1375,7 @@ class HarnessExecution:
             user_message_id=self.record.get("user_message_id"),
             resolved_message=self.record.get("resolved_message") or self.record.get("user_message"),
             web_search_request=self.record.get("web_search_request"),
+            request_resolution=self.record.get("request_resolution"),
             answered_questions=self.record.get("answered_questions") or [],
             conversation_context=snapshot, original_seeds=self.record.get("original_seeds") or {},
             elicitation_references=seeds.get("elicitation_references") or [],
@@ -1646,6 +1658,21 @@ class HarnessExecution:
         reader.recheck()
         return value
 
+    def _cards_of_an_ended_run(self):
+        """The approval cards its finished steps made, or None where that cannot be read.
+
+        Their state is said only where it is known: the run ends the same way without it.
+        """
+        if self.context is None or not approval_functions(self.record["plan"]):
+            return None
+        try:
+            with self.services.results.read_operation():
+                self._revalidate_context()
+                return held_by_step(self.record["plan"], self.context.task_results, self._read_gathered_value)
+        except Exception as exc:
+            _log_failure("The approval cards of an ended run could not be read.", self.record, exc)
+            return None
+
     def _gathered_m365_records(self):
         """The Microsoft 365 emails, events and files the run's action and agent steps read.
 
@@ -1915,6 +1942,107 @@ class HarnessExecution:
                 )
         return turn_disposition(decision, recovery, closed_fields.get("failures")), recovery
 
+    def _bind_field_requests(self):
+        """Let the run raise the server's form before a step, if its plan states its person fields.
+
+        Whether a person can answer is decided when the run first executes and kept on it: a run a
+        workflow started has nobody, and a later continuation without a session still has its person.
+        """
+        if not states_person_fields(self.record["plan"]):
+            return
+        principal = self.context.agent_execution_identity
+        can_ask = self.lease.read().get("field_requests_allowed")
+        if type(can_ask) is not bool:
+            can_ask = (
+                getattr(principal, "supports_user_input", False) is True
+                and not self.record.get("workflow_execution") and not self.record.get("workflow_replay")
+            )
+            self.lease.update({"field_requests_allowed": can_ask})
+        self.context.field_requests = FieldRequests(
+            read=self.lease.read, update=self.lease.update, user_id=self.record["user_id"],
+            conversation_id=self.record["conversation_id"], run_id=self.record["id"], can_ask=can_ask,
+            drafts=self._step_drafts, bridge=getattr(principal, "bridge", None),
+        )
+        self.context.person_words = lambda: run_person_words(self.lease.read(), self._typed_messages)
+
+    def _typed_messages(self, message_ids):
+        """The text of these earlier messages that the person typed, as this run's history holds it.
+
+        The history was read and checked when the run began. Nothing is taken from a message whose
+        author cannot be read now (from 1.0.269).
+        """
+        shown = {
+            message.get("id"): message.get("content")
+            for message in (self.context.conversation_context or {}).get("messages") or ()
+        }
+        typed = []
+        for message_id in message_ids:
+            try:
+                message = self.lease.message_container.read_item(
+                    item=message_id, partition_key=self.record["conversation_id"],
+                )
+            except AzureError as exc:
+                _log_failure("An earlier message could not be read.", self.record, exc, stage="person_messages")
+                continue
+            if typed_by_person(message, self.record["user_id"]) and isinstance(shown.get(message_id), str):
+                typed.append(shown[message_id])
+        return typed
+
+    def _step_drafts(self, step_ids):
+        """The finished results a form concerns, as a reply with no answer would list them."""
+        plan = self.record["plan"]
+        return self._completed_results({}, {"steps": [step for step in plan["steps"] if step["step_id"] in step_ids]})
+
+    def _completed_results(self, current, plan=None):
+        """The finished steps a reply with no answer lists, each opened and checked (from 1.0.255)."""
+        from functions_chat_content_checks import DisplayTextDecision, check_display_text
+
+        def read(reference):
+            # One read boundary for each result: one that cannot be read never hides the others.
+            with self.services.results.read_operation():
+                return self._read_gathered_value(reference)
+
+        def check(text):
+            try:
+                return check_display_text(
+                    "step_result", {"text": text}, user_id=self.record["user_id"], settings=self.settings,
+                )
+            except ScreeningError as exc:
+                _log_failure("A completed result could not be checked.", self.record, exc, stage="completed_results")
+                return DisplayTextDecision("withheld", "not_checked")
+
+        def failed(exc):
+            self._raise_delivery_infrastructure_failure(exc)
+            _log_failure("A completed result could not be read.", self.record, exc, stage="completed_results")
+
+        return list_completed_results(
+            plan or self.record["plan"], self.context.task_results, read=read, check=check, failed=failed,
+            saved=current.get("completed_results") or (),
+        )
+
+    def _record_completed_results(self, entries):
+        """What a failed attempt's reply listed: counts by state, in the log and the turn's ledger."""
+        counts = completed_result_counts(entries)
+        if not counts:
+            return
+        log_event(
+            "[ORCHESTRATION_EXECUTOR] Completed results were listed under a reply with no answer.",
+            extra={
+                **workflow_log_context(
+                    run_id=self.record.get("id"), conversation_id=self.record.get("conversation_id"),
+                    turn_id=self.record.get("turn_id"),
+                ),
+                "stage": "completed_results",
+                **{f"results_{state}_count": count for state, count in counts.items()},
+            },
+        )
+        if self._turn_ledger is not None:
+            for state, count in counts.items():
+                self._turn_ledger.append(
+                    "attempt", "server", "observation", run_id=self.record.get("id"),
+                    code=COMPLETED_RESULTS_LISTED, outcome=state, count=count,
+                )
+
     def _finalize(self, result, error, *, refreshes=0):
         # Recovery is an application-owned store dependency, not an import-time dependency.
         from functions_orchestration_recovery import public_execution_fields
@@ -1931,7 +2059,7 @@ class HarnessExecution:
             error = error or HarnessExecutionError("result_invalid")
         prepared, citations, reader = "", [], None
         evidence_status = None
-        assets, charts, workflow_result_contexts = {}, {}, []
+        assets, charts, held, workflow_result_contexts = {}, {}, None, []
         m365_records, external_citations = [], []
         if error is None:
             try:
@@ -1961,6 +2089,7 @@ class HarnessExecution:
                     if self.context is not None and not current.get("cancellation_requested_at"):
                         assets = generated_image_assets(self.context.task_results, self._read_image_asset)
                         charts = gathered_charts(self.record["plan"], self.context.task_results, self._read_gathered_value)
+                        held = held_by_step(self.record["plan"], self.context.task_results, self._read_gathered_value)
                         m365_records = self._gathered_m365_records()
                         external_citations = self._gathered_external_citations(include_memory=bool(prepared))
             except Exception as exc:
@@ -1976,6 +2105,9 @@ class HarnessExecution:
             # 0.261.546): one run's record held 99 copies of one failure.
             if failure not in failures:
                 failures.append(failure)
+        if held is None and status != "waiting":
+            # A run that was stopped or ended with an error may have made cards before it did.
+            held = self._cards_of_an_ended_run()
         if status == "cancelled" or current.get("cancellation_requested_at") or current.get("status") == "cancelled":
             status, prepared, citations, assets, charts = "cancelled", "", [], {}, {}
             m365_records, external_citations = [], []
@@ -2031,6 +2163,22 @@ class HarnessExecution:
             # (from 1.0.189). Before, the attempt failed and the same plan ran until the round
             # limit (run 23, NASA-09 t3: four attempts, 930 seconds).
             self._record_visuals_delivered_with_note(missing_visuals)
+        # Deterministic, model-free: whether each email and invite the plan was to prepare for approval
+        # is on a card (from 1.0.270). One that is not is said in a note; it never fails the turn.
+        approval_states = (
+            approval_delivery(
+                self.record["plan"], statuses, held,
+                {
+                    step.get("step_id"): [
+                        (entry["function"], entry["item"], not_made_text(entry))
+                        for entry in step["person_fields_not_made"]
+                    ]
+                    for step in current.get("execution_steps") or []
+                    if isinstance(step, dict) and step.get("person_fields_not_made")
+                },
+            )
+            if held is not None and status != "waiting" else []
+        )
         # The reason decides the outcome here; the saved and published states keep their shape.
         visual_states = [
             {name: value for name, value in state.items() if name != "reason"} for state in visual_states
@@ -2050,7 +2198,7 @@ class HarnessExecution:
             notes = delivery_notes(
                 self.record["plan"], statuses,
                 file_steps_with_outputs={output["step_id"] for output in outputs},
-                visual_states=visual_states,
+                visual_states=[*visual_states, *approval_states],
                 file_outputs=outputs,
             )
             if notes:
@@ -2065,6 +2213,15 @@ class HarnessExecution:
             record_notes = records_enumeration_note(current.get("execution_steps"))
             if record_notes:
                 content.append(record_notes)
+            # Deterministic, model-free: each email or invite not sent or created for want of what
+            # only a person gives, and why (from 1.0.268).
+            not_made = not_made_note(current.get("execution_steps"))
+            if not_made:
+                content.append(not_made)
+            # And each person one went without, because nobody gave the address.
+            left_out = left_out_note(self.record["plan"], current.get("execution_steps"))
+            if left_out:
+                content.append(left_out)
             # Deterministic, model-free: the selected sources no step of the plan read. Said
             # only with an answer, which is what did not use them.
             unused_sources = source_coverage_note(self.record["plan"]) if prepared else ""
@@ -2177,9 +2334,14 @@ class HarnessExecution:
                 if has_execution_state else deepcopy(current.get("task_results") or {})
             ),
             "outputs": outputs, "artifacts": artifacts,
-            # Whether the answer shows each chart and diagram the user asked for, and the steps a
-            # retry runs again to make one it does not show.
-            "deliverable_states": visual_states, "redraw_step_ids": redraw,
+            # Whether the answer shows each chart and diagram the user asked for, and whether each
+            # email and invite for approval is on a card; and the steps a retry runs again to make a
+            # chart or diagram it does not show.
+            "deliverable_states": [
+                *visual_states,
+                *({name: value for name, value in state.items() if name != "noted"} for state in approval_states),
+            ],
+            "redraw_step_ids": redraw,
             "answer_qualified": answer_qualified,
             # The steps' records keep each answer check as it stands once the steps have run.
             **({"execution_steps": settled_steps} if settled_steps is not None else {}),
@@ -2190,6 +2352,16 @@ class HarnessExecution:
             self._turn_disposition(current, closed_fields) if status == "failed" and not answer_qualified
             else (None, None)
         )
+        # What finished, when the turn ends here with no answer (from 1.0.255). An attempt the
+        # server follows lists nothing: the next one may still answer.
+        completed_results = (
+            self._completed_results(current)
+            if disposition and disposition != TURN_SERVER_CONTINUES and reader is None
+            and error is None and has_execution_state else []
+        )
+        completed_note = completed_results_note(
+            completed_results, unfinished_step_titles(self.record["plan"], current.get("execution_steps")),
+        )
         if status == "waiting":
             content.append(build_failure("result_not_ready")["message"])
         elif status in {"failed", "cancelled"} and not answer_qualified:
@@ -2199,6 +2371,8 @@ class HarnessExecution:
             )
             if prepared or status == "cancelled":
                 # A stopped run says so after what it had already done, as before.
+                if completed_note:
+                    content.append(completed_note)
                 content.append(explanation)
             else:
                 # A failed reply with no answer opens by saying so, then states what was not
@@ -2206,6 +2380,8 @@ class HarnessExecution:
                 # notes and state the outcome below them.
                 heading, _, causes = explanation.partition("\n\n")
                 content.insert(0, heading)
+                if completed_note:
+                    content.insert(1, completed_note)
                 if causes:
                     content.append(causes)
         elif not content:
@@ -2227,6 +2403,7 @@ class HarnessExecution:
         )
         if output_check.blocked:
             answer, citations, m365_records, external_citations = output_check.notice, [], [], []
+            completed_results = []
         # Every Microsoft 365 item the steps read, marked with whether the published answer cites it.
         m365_citations = finalize_m365_citations(m365_records, answer, data_user_id=self.record["user_id"])
         if self._delivery_only:
@@ -2257,6 +2434,11 @@ class HarnessExecution:
             "message_saved": False, "finalization_status": "pending",
             # Who acts next after a failed attempt; the reply's closing is written from it.
             **({"turn_disposition": disposition} if disposition else {}),
+            # A later close of the same run replaces what an earlier one listed.
+            **(
+                {"completed_results": completed_results}
+                if completed_results or current.get("completed_results") else {}
+            ),
         }
         if status == "waiting" and any(
             wait.get("kind") in {"action_credentials", "user_input"} for wait in updates["pending_results"].values()
@@ -2269,13 +2451,20 @@ class HarnessExecution:
         if status == "waiting":
             # Read by the scheduler, which has no session and leaves such a run to a signed-in
             # continuation, and by the request that continues it.
+            paused = {**current, **closed_fields}
             updates["continuation_requires_session"] = self._continuation_requires_session(
                 current, has_execution_state,
-            )
+            ) or session_needed_after_forms(paused)
+            not_before = scheduler_not_before(paused, updates["continuation_requires_session"])
+            if not_before is not None:
+                # Nothing but the person, or the form's end, moves this run (from 1.0.268).
+                updates["scheduler_not_before"] = not_before
         if output_check.blocked:
             # The executor's provisional summary cannot retain text the checkpoint removed.
             updates["summary"] = answer
         current = self.lease.update(updates)
+        if status != "waiting":
+            close_run_forms(current)
         public = public_execution_fields({
             **current, "execution_lease": None, "finalization_status": "saved",
             "assistant_message_id": message_id, "message_saved": True,
@@ -2462,6 +2651,7 @@ class HarnessExecution:
         frames = [build_content_event(answer), serialize_sse(strip_private_chat_checks(payload))]
         # The attempt's end goes into the turn's ledger before its lease is released, so whoever
         # sees the run released also sees how it ended there (from 1.0.167).
+        self._record_completed_results([] if blocked else saved_record.get("completed_results") or [])
         self._record_attempt_ended(result, saved_record)
         finalized = self.lease.close(release=True)
         self._released = True
@@ -2641,6 +2831,7 @@ class HarnessExecution:
                 with ledger_scope(turn_ledger, run_id=self.record["id"]):
                     self._validate_capabilities()
                     self._mark_output_check_pending()
+                    self._bind_field_requests()
                     adjustments = self._reasoning()["reasoning_adjustments"]
                     if adjustments:
                         self._send(build_reasoning_adjustment_event(adjustments))

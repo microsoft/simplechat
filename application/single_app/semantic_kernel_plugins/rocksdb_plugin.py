@@ -84,6 +84,11 @@ class RocksDbResult:
 class RocksDbPlugin(BasePlugin):
     """RocksDB key-value plugin backed by a RocksDB HTTP/JSON service."""
 
+    READ_ONLY_FUNCTIONS = frozenset({
+        "get_value", "get_values", "key_exists", "scan_prefix", "scan_range", "list_column_families",
+        "get_database_stats",
+    })
+
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)
         self.manifest = manifest or {}
@@ -651,7 +656,9 @@ class RocksDbPlugin(BasePlugin):
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        payload = {"operation": operation, "error": sanitize_log_message(error)}
+        payload = {
+            "operation": operation, "error": sanitize_log_message(error), "error_type": "operation_failed",
+        }
         if context:
             payload.update(context)
         return RocksDbResult(payload, self.metadata)
@@ -666,6 +673,7 @@ class RocksDbPlugin(BasePlugin):
                     f"The '{operation}' operation is blocked because this RocksDB action is "
                     "configured as read-only."
                 ),
+                "error_type": "read_only",
                 "read_only": True,
             },
             self.metadata,

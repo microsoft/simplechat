@@ -1,6 +1,7 @@
 // UserInputCards.tsx
 
 import { useEffect, useRef, useState } from 'react';
+import { CompletedResults } from './CompletedResults';
 import { ElicitationForm } from './ElicitationCard';
 import { GlassButton } from '../ui/primitives';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
@@ -141,9 +142,17 @@ export function UserInputCard({ input, csrf, onRefresh }: {
                         onClick={() => void send({ action: 'cancel', content: {} })}>Cancel</GlassButton>
                 </section>
             ) : input.status === 'pending' && input.question ? (
-                <ElicitationForm conversationId={input.conversation_id} elicitation={input.question}
-                    draft={{ ...draft, submitting: draft.submitting || streaming }} onDraftChange={update}
-                    onAnswer={(response, context) => void send(response, context)} />
+                <>
+                    {input.form === 'step_fields' && input.run_id ? (
+                        // What the email or invite is to carry, beside the fields it still needs.
+                        <CompletedResults conversationId={input.conversation_id} runId={input.run_id}
+                            results={input.about} label="Prepared content this form is about" />
+                    ) : null}
+                    <ElicitationForm conversationId={input.conversation_id} elicitation={input.question}
+                        draft={{ ...draft, submitting: draft.submitting || streaming }} onDraftChange={update}
+                        declineLabel={input.form === 'step_fields' ? 'Continue without' : undefined}
+                        onAnswer={(response, context) => void send(response, context)} />
+                </>
             ) : (
                 <section aria-label="Saved answers" className="space-y-3 rounded-2xl border border-edge-strong bg-surface-3 p-4">
                     <p className="text-sm text-text-1">{input.cancel_requested ? 'Stop requested. Refresh the saved status to confirm the outcome.'

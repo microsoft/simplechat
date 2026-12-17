@@ -48,7 +48,11 @@ def _input_boundary(function):
         except (PermissionError, LookupError):
             response = jsonify({"error": "This question is unavailable.", "code": "not_found"}), 404
         except (UserInputError, ActionCredentialError) as error:
-            response = jsonify({"error": "This question changed or could not continue. Refresh the conversation.", "code": error.code}), error.status_code
+            response = jsonify({
+                "error": getattr(error, "public_message", None)
+                or "This question changed or could not continue. Refresh the conversation.",
+                "code": error.code,
+            }), error.status_code
         except Exception as error:
             log_event("[PLUGINS] User input could not be processed.", extra={"error_type": type(error).__name__})
             response = jsonify({"error": "Your answers could not be processed. Refresh and retry.", "code": "input_unavailable"}), 503

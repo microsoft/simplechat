@@ -1,6 +1,6 @@
 # Orchestration Plan Revision After A Failed Attempt
 
-Version: 1.0.176
+Version: 1.0.248
 Implemented in: 0.261.552
 
 ## Overview
@@ -102,7 +102,8 @@ The same revision decides whether another gather can fill a gap an answer states
 waits, not after the attempt ends, and `plan_revision` then also has `gap`: the answer step,
 each requirement the answer met only by stating what was not found with the check's reason,
 the round, and the reasons a `cannot_be_filled` reply may give. Each completed step also shows
-how many sources it returned.
+how many sources it returned. From 1.0.253 `gap` also has every statement of what was not found,
+how each input of the answer was read, and the turn's earlier rounds.
 
 The planner replies with one of:
 
@@ -218,6 +219,10 @@ answer and renders a workbook. The calculation fails twice on the same finding.
   revision could, and in run 22 (TRE-10) one answered from the prepared rows with figures of
   the composing model's own. If the calculation keeps failing, the turn ends failed at the
   round limit. See `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`.
+- From 1.0.248, when the answer step itself was refused for what its inputs are, the planner
+  is given the condition: the documents the step needed, the ones that reached it and what each
+  input reads. A revision that would meet the same condition is returned to the planner, even
+  with another instruction or other input names. See `RUN25_TABLE_REACH_FIX.md`.
 
 ## Testing and Validation
 

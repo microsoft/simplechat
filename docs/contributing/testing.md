@@ -283,6 +283,36 @@ UI tests come in two kinds:
   state in `SIMPLECHAT_UI_STORAGE_STATE` (and `SIMPLECHAT_UI_ADMIN_STORAGE_STATE`
   for admin pages).
 
+### Fixtures that answer the page's requests themselves
+
+Many offline V2 tests serve the built page and answer every request it makes from
+a route handler in the test (a closed API): a request the handler does not know
+is refused and fails the test with the route's name.
+
+While a conversation is open the V2 chat also makes a few requests in the
+background (saved Microsoft 365 actions, action credentials waiting for
+re-entry, guided questions, orchestration questions). They are listed once, in
+`ui_tests/fixtures/v2_pending_action_stubs.py`, and a handler answers them with
+one call before it records or routes anything of its own:
+
+```python
+from v2_pending_action_stubs import answer_background_poll
+
+def handle(route):
+    if answer_background_poll(route):
+        return
+    ...
+```
+
+* When the chat gains another background request, add its path to
+  `BACKGROUND_POLL_PAYLOADS` in that file. Do not answer it in each test file.
+* A test about one of these requests answers that path itself before the call.
+* A fixture that forwards part of the API to the real Flask routes forwards
+  first and calls `answer_background_poll` for the rest.
+* Do not add a handler that answers every unknown route. Report the refused
+  requests with `unanswered_requests_message(requests)`, which names each route
+  and says where it belongs.
+
 ## Known failures
 
 Some functional tests fell behind the application and have not been fixed yet.
@@ -371,6 +401,11 @@ New tests follow the template in `CLAUDE.md`. In short:
   on every bump a fork makes, although the feature it guards is still there.
   Use `assert_app_version_at_least("0.241.042")` or
   `app_version_is_at_least(...)` from `test_support/versioning.py`.
+* Do not save a source line number in a fixture: it moves whenever the file is
+  edited. Record log entries for a golden with `golden_log_record` from
+  `test_support/golden_records.py`, which stores where an error was raised as a
+  file and function. `test_golden_fixtures_hold_no_source_line.py` fails and
+  names any JSON fixture that holds a line of an application source file.
 * Import application code through `test_support.app_stubs` or
   `test_support.offline_bootstrap`, not the real `config.py`. If a test truly
   needs live services, call `require_live_cosmos(__file__)` before the first

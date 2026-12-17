@@ -35,6 +35,10 @@ class ResultWithMetadata:
 class CosmosQueryPlugin(BasePlugin):
     """Read-only Azure Cosmos DB for NoSQL query plugin."""
 
+    READ_ONLY_FUNCTIONS = frozenset({
+        "execute_query", "validate_query", "query_container",
+    })
+
     _client_cache: Dict[str, azure_cosmos.CosmosClient] = {}
 
     def __init__(self, manifest: Dict[str, Any]):
@@ -172,6 +176,7 @@ class CosmosQueryPlugin(BasePlugin):
             return ResultWithMetadata(
                 {
                     "error": "Invalid Cosmos DB query.",
+                    "error_type": "query_invalid",
                     "issues": validation_result["issues"],
                     "recommendations": validation_result["recommendations"],
                     "query": query,
@@ -253,6 +258,7 @@ class CosmosQueryPlugin(BasePlugin):
             return ResultWithMetadata(
                 {
                     "error": str(exc),
+                    "error_type": "query_failed",
                     "query": query,
                     "parameters": normalized_parameters,
                     "items": [],
@@ -273,6 +279,7 @@ class CosmosQueryPlugin(BasePlugin):
             return ResultWithMetadata(
                 {
                     "error": str(exc),
+                    "error_type": "query_failed",
                     "query": query,
                     "parameters": normalized_parameters,
                     "items": [],

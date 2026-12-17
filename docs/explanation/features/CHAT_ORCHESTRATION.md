@@ -720,6 +720,11 @@ wineries just discussed near Grants Pass rather than become a generic opening-ho
 query. The original user message is preserved, and the resolved request is used for
 retrieval, planning, and delegated tasks.
 
+From **1.0.262**, the same completion also states which earlier outputs a follow-up is about (an
+answer, a map, a chart, an image or a file) and whether it changes or reads each, and the plan is
+held to that. The answer step and the answer check receive the original message beside the resolved
+one. See [Orchestration Earlier Turn Facts](ORCHESTRATION_EARLIER_TURN_FACTS.md).
+
 Explicit changes take precedence over earlier constraints. A new topic does not inherit
 the old topic's location or subject. Reformatting an available answer can use a
 one-step `compose` plan, while new factual questions still need evidence. An earlier
@@ -740,8 +745,13 @@ full input against the selected model's budget. It does not silently substitute
 the clipped preview or reopen masked/hidden content. Count and reference-metadata
 limits can still exclude older whole turns; this is not an unlimited transcript.
 If the intended conversation source is absent or ambiguous,
-the resolver asks for clarification instead of assuming a search across all
+the resolver raises a question instead of assuming a search across all
 workspaces. Existing explicit source selections retain their precedence.
+That question goes to the planner, which knows the documents, agents and actions
+available, and either asks it or plans the work. Since **1.0.247**, such a request is not
+limited to the conversation: what the resolver said about retrieval applies only to a
+request it resolved. See the
+[unresolved question sources fix](../fixes/ORCHESTRATION_UNRESOLVED_QUESTION_SOURCES_FIX.md).
 Since **0.261.349**, a current request can supply that source in ordinary prose.
 Words such as "this", "above", or the noun "review" are a reason to check the
 meaning, not proof that historical text is missing. The bounded resolver decides
@@ -1058,6 +1068,15 @@ message reports incomplete work if the answering model cannot finish. The
 conversation does not depend on a successful model call to explain an execution
 failure.
 
+Since **1.0.255**, the reply of a turn that ends with no answer also names the steps
+that finished and the steps that failed, and each finished result opens from a card under
+it. `functions_orchestration_completed_results.py` holds the one table of which results
+are shown and why the others are not. An attempt the server follows with another lists
+nothing. The page reads one result at a time from
+`GET /api/v2/orchestration/runs/<run_id>/results/<step_id>`, which confirms access and the
+content check again. See the
+[completed results fix](../fixes/RUN25_COMPLETED_RESULTS_DELIVERED_FIX.md).
+
 Completed steps save full reusable results in private, versioned checkpoints.
 **Retry from failed step** creates a linked attempt of the same effective plan
 and restores valid completed results without calling their adapters again.
@@ -1200,7 +1219,8 @@ Since **0.261.138**, a Gather / Reason / Render plan lists what the user asked t
 before its steps, and the server checks that list. See
 [Orchestration deliverables](ORCHESTRATION_DELIVERABLES.md) for the full contract.
 
-- **Deliverables.** Each one is an answer, file, image, chart, or diagram, marked
+- **Deliverables.** Each one is an answer, file, image, chart, diagram, or from **1.0.270** an
+  [email or invite for approval](ORCHESTRATION_DELIVERABLES.md#items-for-approval), marked
   `explicit` (the user asked for it) or `suggested` (the planner added it). Steps name the
   deliverables they produce in `delivers`.
 - **Server truth.** The planner receives `capability_availability.deliverables`: which
@@ -1446,7 +1466,7 @@ See [the Orchestration settings page](../../admin/orchestration.md) for the full
 | `application/v2_ui/src/components/chat/ComposerEditor.tsx` | Shared context-aware editing for messages and inline answers |
 | `application/v2_ui/src/lib/elicitationAnswers.ts` | Primitive answer construction, required-field validation, and answer-local context |
 | `application/v2_ui/src/components/chat/ElicitationCard.tsx` | Paged questions, suggestions, and recoverable answer submission |
-| `route_backend_chats.py` | Shared ordinary and multi-query web-search helpers |
+| `functions_chat_web_search.py` | Shared ordinary and multi-query web-search helpers (in `route_backend_chats.py` until 1.0.256) |
 | `functions_source_review.py` | Shared bounded query generation, backup planning, and source review |
 
 ## Usage

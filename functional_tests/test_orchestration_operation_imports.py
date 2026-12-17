@@ -52,6 +52,7 @@ with patch.object(socket.socket, "connect", no_network), patch.object(builtins, 
     for name in sys.argv[3:]:
         importlib.import_module(name)
     import functions_orchestration_operations as operations
+    from functions_operation_journal_context import current_operation_journal
     from test_support.m365 import CosmosContainer
     container = CosmosContainer("run_id")
     checks = []
@@ -69,7 +70,7 @@ with patch.object(socket.socket, "connect", no_network), patch.object(builtins, 
         journal.finish(key, {"status": "confirmed"})
     if not checks or not container.items:
         raise AssertionError("Required claim operations disappeared")
-    if operations.current_operation_journal() is not None:
+    if current_operation_journal() is not None:
         raise AssertionError("Operation scope leaked")
     recovered = operations.OperationJournal(
         container, "run", "step", "owner", "conversation",

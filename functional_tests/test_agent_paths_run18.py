@@ -392,25 +392,26 @@ def test_an_agent_names_its_action_result_as_the_file_rows(input_runtime, monkey
     env.descriptor["retained_agent_citations"] = [FILTER_CITATION]
     monkeypatch.setattr(env.owner, "_services", replace(env.owner._services, capture_citations=lambda frame: []))
     env.runtime.replies = [
-        _call("GeneratedFile-use_action_result", {"function_name": "list_events"}, "name-1"),
-        _call("GeneratedFile-use_action_result", {"function_name": "filter_rows"}, "name-2"),
+        _call("GeneratedFile-use_action_result", {"results": [{"function_name": "list_events"}]}, "name-1"),
+        _call("GeneratedFile-use_action_result", {"results": [{"function_name": "filter_rows"}]}, "name-2"),
     ]
     ledger = TurnLedger()
     with ledger_scope(ledger):
         asyncio.run(env.invoke())
     assert "GeneratedFile" in env.kernel.plugins
-    assert '"error_code": "function_not_called", "selected": false, "nameable_functions": ["filter_rows"]' in (
-        env.runtime.requests[1]
-    )
-    assert ('{"selected": true, "function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin", '
-            '"row_count": 5, "call_count": 1, "columns": ["Requirement", "Status"], "rows_truncated": false}'
-            ) in env.runtime.requests[2]
+    assert '"error_code": "function_not_called", "selected": false' in env.runtime.requests[1]
+    assert ('"nameable_results": [{"function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin", '
+            '"call_count": 1, "row_count": 5, "columns": ["Requirement", "Status"], "calls_differ_by": []}]'
+            ) in env.runtime.requests[1]
+    assert ('{"selected": true, "row_count": 5, "columns": ["Requirement", "Status"], "column_count": 2, '
+            '"rows_truncated": false, "results": [{"function_name": "filter_rows", '
+            '"plugin_name": "TabularProcessingPlugin", ') in env.runtime.requests[2]
     assert _findings(ledger) == [{
         "code": "function_not_called", "rule": "named_action_result", "outcome": "asked_again",
         "count": 1, "unrecorded": None,
     }]
     assert [record["selected"] for record in logged] == [False, True]
-    assert logged[0]["nameable_function_count"] == 1 and logged[1]["row_count"] == 5
+    assert logged[0]["nameable_result_count"] == 1 and logged[1]["row_count"] == 5
     # Counts and codes only: no function, column or row.
     assert "filter_rows" not in str(logged) and "Requirement" not in str(logged)
 
