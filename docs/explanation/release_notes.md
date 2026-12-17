@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.274)**
+
+#### Bug Fixes
+
+*   **Workflow Result Readers No Longer Import Each Other in a Ring**
+    *   The modules that read a workflow's saved results, loop items, Repeat until states, files and publications imported each other in a ring. Fourteen such links are gone.
+    *   The pieces both sides need moved into eight modules of their own, such as `functions_workflow_result_sections` and `functions_workflow_file_output`.
+    *   Workflows, saved analysis and file publication behave as before. The import layering guard's allow-list goes from 90 to 76 links.
+    *   (Ref: `functions_workflow_results.py`, `functions_workflow_node_results.py`, `functions_workflow_result_sections.py`, `import_layers.json`, `test_workflow_result_layering.py`, `IMPORT_LAYERING_WORKFLOW_RESULTS_FIX.md`)
+
 ### **(v1.0.273)**
 
 #### Bug Fixes

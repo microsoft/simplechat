@@ -51,7 +51,7 @@ class Destination:
 
     def __init__(self, monkeypatch):
         self.denied, self.checks = set(), []
-        monkeypatch.setattr("functions_artifact_publication.authorize_publication_status_read", self)
+        monkeypatch.setattr("functions_artifact_publication_access.authorize_publication_status_read", self)
 
     def __call__(self, user_id, status, *, actor_user_id):
         assert actor_user_id == "owner"

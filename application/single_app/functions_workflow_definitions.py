@@ -506,7 +506,7 @@ def normalize_workflow_definition(payload, existing, tasks, *, user_id, group_id
             prepared["output_contract"] = normalize_workflow_output_contract(raw["output_contract"])
         if raw.get("file_output") is not None:
             # File outputs read the export registry, which is loaded only for a file task.
-            from functions_workflow_deliverables import normalize_workflow_file_output
+            from functions_workflow_file_output import normalize_workflow_file_output
 
             prepared["file_output"] = normalize_workflow_file_output(raw["file_output"])
         else:

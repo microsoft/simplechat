@@ -11,7 +11,7 @@ import json
 import os
 
 from jsonschema import Draft202012Validator
-from functions_workflow_bindings import WorkflowInputError
+from functions_workflow_definition_contract import WorkflowInputError
 
 
 CHOICE_VERSION = 'workflow-document-choice-v1'
@@ -63,8 +63,7 @@ class WorkflowActionChoiceError(WorkflowInputError):
     """Safe task failure; no provider/model output is exposed."""
 
     def __init__(self, code, message):
-        super().__init__(message)
-        self.code = code
+        super().__init__(message, code=code)
 
 
 def _invalid():

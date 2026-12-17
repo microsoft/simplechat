@@ -35,11 +35,8 @@ from test_workflow_for_each_execution import loop_runtime  # noqa: E402
 from test_generated_file_office_bridge import deck_value  # noqa: E402
 from functions_workflow_artifacts import materialize_workflow_file_output  # noqa: E402
 from functions_workflow_definitions import WorkflowDefinitionError  # noqa: E402
-from functions_workflow_deliverables import (  # noqa: E402
-    workflow_file_name,
-    workflow_file_request,
-    workflow_file_source_kind,
-)
+from functions_workflow_deliverables import workflow_file_name
+from functions_workflow_file_output import workflow_file_request, workflow_file_source_kind
 from functions_workflow_execution import workflow_execution_scope  # noqa: E402
 from functions_workflow_flow import compile_workflow_flow  # noqa: E402
 from functions_workflow_flow_runner import WorkflowFlowRunner  # noqa: E402

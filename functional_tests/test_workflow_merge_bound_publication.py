@@ -28,7 +28,7 @@ from functions_workflow_artifacts import (
     materialize_workflow_merged_file,
     validate_workflow_artifact_binding,
 )
-from functions_workflow_deliverables import workflow_file_card
+from functions_workflow_file_card import workflow_file_card
 from test_analysis_artifact_publication import publication  # noqa: F401  (fixture)
 from test_workflow_saved_output_artifacts import artifact_services, history_messages  # noqa: F401  (fixture)
 

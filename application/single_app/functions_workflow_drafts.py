@@ -1965,8 +1965,8 @@ def _handoff_output_errors(outputs):
         return []
     # Both read the export registry, which loads only for a hand-off with files.
     from functions_generated_export_registry import GENERATED_FILE_EXPORT_REGISTRY
-    # The error is caught as the deliverables module raises it.
-    from functions_workflow_deliverables import (
+    # The error is caught as the file task rules raise it.
+    from functions_workflow_file_output import (
         WORKFLOW_FILE_DOCUMENT_PROFILES, WorkflowDefinitionError as FileOutputError,
         normalize_workflow_file_output, workflow_file_source_kind,
     )

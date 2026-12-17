@@ -448,7 +448,7 @@ def workflow_runtime_status(workflow, run_id, *, reader_user_id):
     gate = control.get("gate") or {}
     if gate.get("publication"):
         # Polling UI has the same lineage and destination boundary as exact result inspection.
-        from functions_artifact_publication import authorize_publication_status_read
+        from functions_artifact_publication_access import authorize_publication_status_read
         from functions_workflow_execution_history import authorize_execution_payload
 
         snapshot = store.run_definition()

@@ -37,6 +37,25 @@ class WorkflowDefinitionError(ValueError):
         super().__init__(public_message)
 
 
+class WorkflowInputError(WorkflowDefinitionError):
+    """A required workflow input is unavailable or does not match its contract.
+
+    ``failure_code`` (from 1.0.213) is the closed code of the refusal when the caller has one, such
+    as a Merge task's; it becomes the error's ``code`` and the failed task's ``error_code``.
+    ``code`` sets the error's ``code`` alone, for a subclass whose codes are not a task's failure code.
+    """
+
+    failure_code = None
+
+    def __init__(self, public_message, failure_code=None, *, code=None):
+        super().__init__(public_message)
+        if failure_code is not None:
+            self.failure_code = failure_code
+            code = failure_code
+        if code is not None:
+            self.code = code
+
+
 def normalize_publication_completion_policy(value):
     if not isinstance(value, str) or value not in WORKFLOW_PUBLICATION_COMPLETION_POLICIES:
         raise WorkflowDefinitionError("Publication completion must be submitted, approved, or indexed_ready.")

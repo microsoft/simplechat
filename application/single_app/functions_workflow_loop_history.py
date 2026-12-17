@@ -8,14 +8,13 @@ import json
 from functions_analysis_access import AnalysisResultUnavailable
 from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_identity import canonical_digest, workflow_execution_id, workflow_node_identity
-from functions_workflow_iterations import (
-    authorize_frozen_loop, load_frozen_loop, load_frozen_item_value, read_frozen_item,
-)
+from functions_workflow_iterations import authorize_frozen_loop, load_frozen_item_value
+from functions_workflow_loop_proofs import load_frozen_loop, read_frozen_item
 from functions_workflow_node_results import (
     authorize_workflow_node_result_read, open_workflow_record_input, result_selectors,
 )
 from functions_workflow_result_store import load_workflow_node_result
-from functions_workflow_results import read_result_records
+from functions_workflow_result_sections import read_result_records
 from functions_workflow_runtime_store import workflow_runtime_store
 
 

@@ -240,7 +240,7 @@ def compile_workflow_flow(workflow):
             catalogue[identifier]["output_contract"] = normalize_workflow_output_contract(task["output_contract"])
         if task.get("file_output") is not None:
             # A file task renders one saved node output; it runs no model, agent or document action.
-            from functions_workflow_deliverables import normalize_workflow_file_output
+            from functions_workflow_file_output import normalize_workflow_file_output
 
             catalogue[identifier]["file_output"] = normalize_workflow_file_output(task["file_output"])
             action = task.get("document_action") or {"type": "none"}
@@ -707,7 +707,7 @@ def compile_workflow_flow(workflow):
 
     def check_file_task(file_output, bindings):
         # The deliverables module reads the export registry, so it loads only for a file task.
-        from functions_workflow_deliverables import WORKFLOW_FILE_INPUT_KINDS, workflow_file_source_kind
+        from functions_workflow_file_output import WORKFLOW_FILE_INPUT_KINDS, workflow_file_source_kind
 
         if (
             len(bindings) != 1 or bindings[0]["source"].get("kind") != "node_output"

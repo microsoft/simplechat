@@ -369,7 +369,7 @@ def execute_workflow_merge(
 def _publish(run, publish_file, rendered, *, row_count, summary, profile=None):
     """Publish the merged bytes through the workflow file publisher and build the file's card."""
     # The card builder reads the generated-file export module; it loads only when a file is made.
-    from functions_workflow_deliverables import workflow_file_card
+    from functions_workflow_file_card import workflow_file_card
 
     artifact = publish_file(
         task_id=run["task_id"], conversation_id=run["conversation_id"], merge_kind=run["kind"],

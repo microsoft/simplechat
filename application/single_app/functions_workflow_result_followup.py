@@ -43,7 +43,7 @@ from functions_workflow_result_reader import (
     workflow_result_context_key,
     workflow_result_error_payload,
 )
-from functions_workflow_results import WorkflowResultNotReadyError
+from functions_workflow_result_sections import WorkflowResultNotReadyError
 
 
 WORKFLOW_RESULT_WARNING_TYPE = "workflow_result_unavailable"

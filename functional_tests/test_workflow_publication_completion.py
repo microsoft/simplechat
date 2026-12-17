@@ -292,7 +292,7 @@ def test_current_source_and_destination_authority_is_required_to_observe(publica
 def test_personal_destination_is_not_disclosed_to_another_workflow_viewer(publication):
     result = submit(publication)
     with pytest.raises(PermissionError, match="private"):
-        publication.module.authorize_publication_status_read("another-member", result["publication"], actor_user_id="actor")
+        publication.access.authorize_publication_status_read("another-member", result["publication"], actor_user_id="actor")
 
 
 @pytest.mark.parametrize("policy", ["submitted", "approved"])

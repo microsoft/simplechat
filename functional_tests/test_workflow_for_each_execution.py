@@ -103,7 +103,11 @@ def loop_definition(*, maximum=500, second_task=False):
 def loop_runtime(monkeypatch, *, definition=None, **definition_options):
     monkeypatch.setattr("test_workflow_structured_flow.JournalContainer", LoopJournalContainer)
     workflow, store, container, clock = create_structured_runtime(definition or loop_definition(**definition_options), monkeypatch)
-    for module in ("functions_workflow_iterations", "functions_workflow_loop_history", "functions_workflow_execution_history"):
+    for module in (
+        "functions_workflow_runtime_store",
+        "functions_workflow_iterations", "functions_workflow_loop_proofs", "functions_workflow_repeat_proofs",
+        "functions_workflow_loop_history", "functions_workflow_execution_history",
+    ):
         monkeypatch.setattr(f"{module}.workflow_runtime_store", lambda *args: store)
     return workflow, store, container, clock
 
