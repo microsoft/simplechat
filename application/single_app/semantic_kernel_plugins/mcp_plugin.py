@@ -189,6 +189,8 @@ class McpPlugin(BasePlugin):
         tool_function.__name__ = function_name
         tool_function.__qualname__ = f"McpPlugin.{function_name}"
         wrapped_function = plugin_function_logger("McpPlugin")(tool_function)
+        # The function is not a method, so it names the plugin whose definition says what it does.
+        wrapped_function.simplechat_plugin = self
         return kernel_function(name=function_name, description=description)(wrapped_function)
 
     @plugin_function_logger("McpPlugin")

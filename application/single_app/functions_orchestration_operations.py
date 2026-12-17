@@ -1,11 +1,17 @@
 # functions_orchestration_operations.py
 """Explicit integration inputs and private, claimed operation receipts.
 
-Version: 0.261.321
+Version: 1.0.269
 Implemented in: 0.261.321
 
 The execution owner supplies storage and authorization. Importing this module never
 initializes clients. Receipts are private run-step records, removed with their run.
+
+Each claim keeps ``can_write``: whether that call, with its own arguments, can change anything
+(from 1.0.269). It is read from the function's definition before the call is made, saved with the
+claim and never worked out again. A call that states nothing can write, and so can a claim saved
+before the field existed. A step continued or retried after calls that only read may make new
+calls. After one that can write it may make none it has not already made, as before.
 """
 
 import json
@@ -196,6 +202,37 @@ def operation_step_scope(step, context, user_id, named_inputs, person_gate=None)
     return operation_journal_scope(journal, complete_inputs=bool(named_inputs))
 
 
+def call_can_write(function, arguments):
+    """Whether one call can change anything, as its function's own definition states it.
+
+    Asked of the plugin the function belongs to, for this call's arguments: ``call_operation`` and
+    ``call_tool`` name there which defined operation they run. A function of no known plugin, or
+    one its plugin does not list as a read, can write. Microsoft 365 writes are a closed list.
+    """
+    from functions_m365_operations import M365_ACTION_DEFINITIONS, M365_WRITE_FUNCTIONS
+
+    plugin = called_plugin(function)
+    name = getattr(function, 'name', None)
+    if getattr(plugin, '_action_type', None) in {'msgraph', *M365_ACTION_DEFINITIONS}:
+        return name in M365_WRITE_FUNCTIONS
+    states = getattr(plugin, 'call_only_reads', None)
+    return not (callable(states) and states(name, named_arguments(arguments)) is True)
+
+
+def called_plugin(function):
+    """The plugin instance a kernel function belongs to, or None. An MCP tool's function names its own."""
+    method = getattr(function, 'method', None)
+    return getattr(method, '__self__', None) or getattr(method, 'simplechat_plugin', None)
+
+
+def named_arguments(arguments):
+    """A call's arguments by name. A function of ``**kwargs`` is given them inside one argument."""
+    arguments = dict(arguments or {})
+    if set(arguments) == {'kwargs'} and isinstance(arguments['kwargs'], dict):
+        return dict(arguments['kwargs'])
+    return arguments
+
+
 def _service_refused(value):
     """Whether a generic tool's result says the service refused the call (HTTP 4xx), so nothing was done."""
     if isinstance(value, str):
@@ -237,6 +274,8 @@ class OperationJournal:
         self.recovered = False
         self.failure = None
         self.person_gate = None
+        # ``(function, arguments) -> bool``. An action step sets its own, which knows the action.
+        self.can_write = call_can_write
 
     def require_valid(self):
         if self.failure is not None:
@@ -292,24 +331,29 @@ class OperationJournal:
                     raise
         raise OperationRecoveryError()
 
-    def begin(self, name, parameters):
+    def begin(self, name, parameters, *, can_write=True):
         self.require_valid()
         key = sha256(canonical_bytes({'name': name, 'parameters': parameters})).hexdigest()
 
         def claim(body):
             calls = body['calls']
             self.recovered = self.recovered or any(
-                item.get('claim') != self.claim and item.get('state') != 'refused' for item in calls.values()
+                item.get('claim') != self.claim and item.get('state') != 'refused'
+                and item.get('can_write') is not False for item in calls.values()
             )
             prior = calls.get(key)
             if prior:
                 if prior['state'] == 'completed':
                     return deepcopy(prior['result'])
-                if prior['state'] != 'refused':
+                # A read an earlier claim never finished changed nothing, so it is made again.
+                unfinished_read = prior.get('can_write') is False and prior.get('claim') != self.claim
+                if prior['state'] != 'refused' and not unfinished_read:
                     raise OperationRecoveryError()
             elif self.recovered or len(calls) >= MAX_OPERATION_CALLS:
                 raise OperationRecoveryError()
-            calls[key] = {'name': name, 'state': 'started', 'claim': self.claim}
+            calls[key] = {
+                'name': name, 'state': 'started', 'claim': self.claim, 'can_write': can_write is not False,
+            }
             return _NO_RECEIPT
 
         with self.lock:
@@ -406,13 +450,16 @@ class OperationJournal:
         from functions_m365_operations import M365_ACTION_DEFINITIONS
 
         self.require_valid()
-        plugin = getattr(getattr(invocation.function, 'method', None), '__self__', None)
+        plugin = called_plugin(invocation.function)
         if getattr(plugin, '_action_type', None) in {'msgraph', *M365_ACTION_DEFINITIONS}:
             await next(invocation)
             return
 
         name = f'{invocation.function.plugin_name}.{invocation.function.name}'
-        key, cached = self.begin(name, {'arguments': dict(invocation.arguments), 'caller': _caller_identity()})
+        key, cached = self.begin(
+            name, {'arguments': dict(invocation.arguments), 'caller': _caller_identity()},
+            can_write=self.can_write(invocation.function, invocation.arguments),
+        )
         if cached is not _NO_RECEIPT:
             invocation.result = FunctionResult(function=invocation.function.metadata, value=cached)
             self.receipts.append({'function_name': name, 'result': deepcopy(cached)})

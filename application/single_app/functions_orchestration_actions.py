@@ -65,7 +65,7 @@ from functions_orchestration_m365 import (
 )
 from functions_orchestration_model_capture import azure_chat_construction_metadata
 from functions_orchestration_operations import (
-    INTEGRATION_INPUT_POLICY, current_operation_journal, require_integration_model_budget,
+    INTEGRATION_INPUT_POLICY, current_operation_journal, named_arguments, require_integration_model_budget,
 )
 from functions_orchestration_person_fields import REFUSAL_CODE as PERSON_FIELD_CHANGED
 from functions_orchestration_registry import (
@@ -161,10 +161,7 @@ def _function_result_outcome(value, function_name=None, manifest=None, plugins=(
 
 def _call_arguments(invocation):
     """A call's arguments by name. An OpenAPI operation is a function of ``**kwargs``: they are inside."""
-    arguments = dict(getattr(invocation, 'arguments', None) or {})
-    if set(arguments) == {'kwargs'} and isinstance(arguments['kwargs'], dict):
-        arguments = arguments['kwargs']
-    return arguments
+    return named_arguments(getattr(invocation, 'arguments', None))
 
 
 def _call_record(invocation, outcome, manifest, plugins=()):
@@ -1297,6 +1294,10 @@ async def invoke_action(
                         reader.recheck()
                     journal = current_operation_journal()
                     if journal is not None and not m365_step:
+                        journal.can_write = lambda function, arguments: not _call_only_reads(
+                            {}, getattr(function, 'name', None), manifest,
+                            getattr(loader, 'plugin_instances', ()), named_arguments(arguments),
+                        )
                         await journal.function_filter(invocation, next)
                     else:
                         await next(invocation)
