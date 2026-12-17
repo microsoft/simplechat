@@ -89,6 +89,8 @@ export function WorkflowDecisionForm({ workflow, node, onChange, onTaskChange, c
     const ids = useId();
     const [adding, setAdding] = useState(false);
     const simple = simpleDecision(node);
+    // Opens by itself for a condition the form cannot show, and never folds while it is being edited.
+    const [advanced, setAdvanced] = useState(!simple);
     const sources = decisionSources(workflow, node.id);
     const source = sources.find((item) => item.nodeId === simple?.sourceId);
     const answer = source?.answers.find((item) => item.path === simple?.path);
@@ -144,7 +146,7 @@ export function WorkflowDecisionForm({ workflow, node, onChange, onTaskChange, c
         {source?.task && (adding || !source.answers.length)
             ? <NewAnswer key={source.nodeId} source={source} onAdd={add} onCancel={source.answers.length ? () => setAdding(false) : undefined} />
             : source?.task ? <GlassButton type="button" size="sm" variant="subtle" onClick={() => setAdding(true)}><Plus size={14} aria-hidden="true" /> Add another answer to "{source.label}"</GlassButton> : null}
-        <details open={simple ? undefined : true} className="min-w-0 rounded-xl border border-edge">
+        <details open={advanced || !simple} onToggle={(event) => setAdvanced(event.currentTarget.open)} className="min-w-0 rounded-xl border border-edge">
             <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-text-1">Advanced: inputs and combined conditions</summary>
             <div className="min-w-0 space-y-3 px-3 pb-3">{children}</div>
         </details>

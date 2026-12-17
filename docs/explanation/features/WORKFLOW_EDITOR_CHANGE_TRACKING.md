@@ -1,5 +1,7 @@
 # Workflow Editor Change Tracking (v0.261.203)
 
+> From **1.0.278** the [task builder](WORKFLOW_TASK_BUILDER.md) replaces List authoring, Flow authoring and **Enable structured control flow** in the V2 editor. The saved format and the engine described here are unchanged; passages about those surfaces describe earlier versions.
+
 ## Overview
 
 The V2 workflow editor now shows what changed since you opened a workflow, who changed it,

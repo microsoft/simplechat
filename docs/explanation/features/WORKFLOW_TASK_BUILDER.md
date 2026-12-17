@@ -2,14 +2,20 @@
 
 Implemented in version: **1.0.275**
 
+Updated in version: **1.0.278** (the only way to edit a workflow's steps; decisions in plain words)
+
 Application version tracking: `application/single_app/config.py`.
 
 ## Overview
 
 The task builder shows a workflow's steps as boxes joined by lines, in a canvas that fills the
-window, and lets an author build the workflow by dragging. It opens from **Open task builder** in the
-**Tasks** card of the V2 workflow editor, for personal and group workflows, and for any saved workflow
-the editor can edit.
+window, and lets an author build the workflow by dragging. It opens from **Open task builder** or **Add
+task** in the **Tasks** card of the V2 workflow editor, for personal and group workflows.
+
+The card itself shows a workflow with one task as that task's fields, and any other workflow as a
+drawing of its steps. From 1.0.278 this replaces List authoring, Flow authoring and **Enable
+structured control flow**, which were removed with their components (`WorkflowStructuredList.tsx`,
+`WorkflowFlowAuthoring.tsx`).
 
 It is another way to edit the same unsaved draft. It adds no saved format, no setting, no API and no
 dependency: the canvas uses the `@xyflow/react` version the Flow views already use.
@@ -68,12 +74,31 @@ After a decision, `previous` reads the decision's own output of that name, which
 result of the path that ran. Every other input keeps the author's choice. When an edit would leave one
 with nothing to read, the builder shows what is affected and asks first.
 
+### Decisions
+
+`workflowDecision.ts` reads and writes a decision or skip in plain terms: the step whose result it
+looks at, one answer in that result, and what makes it Yes. A step with no answer can be given one in
+the same form: the task's output becomes `json` with that field required, so the server checks it on
+every run. This is offered only when the task's output can hold it. A condition that is not a single
+comparison with a fixed value shows the full inputs and condition editor instead.
+
+### When the steps can't be edited
+
+| Workflow | What the card shows |
+| --- | --- |
+| Read-only (running, or no permission) | The drawing. The builder opens to look, with its settings locked |
+| Steps this editor does not support | The same, with the reason at the top of the page |
+| Steps this editor cannot read at all | The names of the tasks, with the reason; no drawing |
+| A server without definition version 3 | The builder, offering **Task** only |
+
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `application/v2_ui/src/lib/workflowBuilder.ts` | Layout, lines, drop places, box wording, problems and edits. No React. |
 | `application/v2_ui/src/components/workflows/WorkflowTaskBuilder.tsx`, `.css` | The canvas, step list, settings panel and header |
+| `application/v2_ui/src/lib/workflowDecision.ts` | A decision in plain terms, and adding an answer to a task |
+| `application/v2_ui/src/components/workflows/WorkflowDecisionForm.tsx` | The decision and skip settings |
 | `application/v2_ui/src/components/workflows/WorkflowEditorDialog.tsx` | Opens the builder and gives it the draft, history, settings fields and Ask AI |
 | `application/v2_ui/src/components/workflows/useWorkflowAuthoring.ts` | Runs the builder's edits through the shared confirm and undo steps |
 | `application/v2_ui/src/lib/workflowFlow.ts` | `analyzeWorkflowFlow` also reports which step each problem is on |
@@ -102,6 +127,6 @@ with nothing to read, the builder shows what is affected and asks first.
 
 - A hand-made arrangement cannot be kept, because positions are not saved.
 - Ask AI changes step settings. It does not yet add or rearrange decisions and loops.
-- A decision needs a task before it whose output declares the fields it compares.
+- The inputs of a task, For each and Repeat until still use the full technical fields.
 - A step after a loop does not start with the loop's results. Add **Gather results** to use them.
 - The canvas shows how the workflow is built. Runs are still read in **Runs** and the activity page.

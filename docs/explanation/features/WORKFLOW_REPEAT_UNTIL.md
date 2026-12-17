@@ -1,5 +1,7 @@
 # Repeat until with saved typed state
 
+> From **1.0.278** the [task builder](WORKFLOW_TASK_BUILDER.md) replaces List authoring, Flow authoring and **Enable structured control flow** in the V2 editor. The saved format and the engine described here are unchanged; passages about those surfaces describe earlier versions.
+
 Implemented in version: **0.261.120**.
 
 Application version tracking: `application\single_app\config.py`.
