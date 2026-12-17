@@ -22,7 +22,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 #### Bug Fixes
 
 *   **An Answer Is Used Only for the Email or Invite It Was Given For**
-    *   This corrects 1.0.268. When a request made two emails and you gave the recipient of only one, the other could be addressed to that person too. Each email and invite is now known by its exact subject, and an answer is used for that one only. The other is asked for, or is not made and the reply says why.
+    *   This corrects 1.0.268. When a request made two emails and you gave the recipient of only one, the other could be addressed to that person too. Each email and invite is now known by its exact subject, and what you give in a form is used for that one only. An address you typed in a message can still be used for several. The other is asked for, or is not made and the reply says why.
     *   Each email must also go to its own planned recipient. Two emails of one step can no longer swap addresses.
     *   Where an action sends without review, an email the plan states once is made once. An extra one is not made, and the reply names it. This does not cover an agent's own emails, because a plan does not list them.
     *   Sending the same update to several people separately works as before.

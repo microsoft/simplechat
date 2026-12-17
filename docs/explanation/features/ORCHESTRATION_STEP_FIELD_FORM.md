@@ -114,9 +114,12 @@ flowchart TD
 - `answer` stands only for the item with the subject the answer was given for. For another item it
   goes back to the planner. If it stays, that field is asked for if a form is still allowed. Otherwise
   the item is not made, and the reply says why.
-- The planner may still write an address the person gave for one email into another, as `request`. The
-  server never puts it there.
-- An answer to one of the planner's own questions names no item. The server never fills it in.
+- `request` does not change that. An address the person gave only in a form stands for the item that
+  form asked about, whichever origin the plan states. For another item it goes back to the planner as
+  `address_is_a_form_answer_not_given_for_this_item`. With `draft_manual` the address stays, marked as
+  one only the card shows.
+- An address the person also typed, in a message or the plan editor, can be used for every item. So can
+  an answer to one of the planner's own questions, which names no item. The server never fills it in.
 - An answer saved without a subject is used only if its form asked about one item of the function and
   the plan has only one.
 
@@ -135,13 +138,14 @@ from the step's record and sends nothing. A call that failed before anything was
 
 With `auto_send` and `draft_delayed` the item goes out without a card, so nobody sees a wrong
 address in time. There, an address the plan states as `request` stands only if it appears in
-something the person wrote:
+something the person wrote, or in a form's answer for that same item:
 
 | Counts as the person's words | Does not count |
 | --- | --- |
 | This turn's message, as it was typed | The request as the resolver rewrote it |
 | Their earlier messages that the planner was given | An assistant's reply, or a message a workflow, an action or a conversation handoff saved |
-| Their answers in this turn | Documents, memory, web pages and tool results |
+| Their answers to the planner's questions in this turn | Documents, memory, web pages and tool results |
+| Their answer in a form, for the item it asked about | That answer, for any other item |
 | What they typed in the plan editor | The planner's replies there |
 | For a workflow's run, the task's saved instructions | An earlier task's output, or any line the server added |
 
@@ -149,7 +153,7 @@ something the person wrote:
 flowchart TD
     A[The plan states an address as given by the request] --> B{Does the action show a card?}
     B -- "Yes, draft_manual" --> C[It stands. The person sees it on the card]
-    B -- "No, auto_send or draft_delayed" --> D{Did the person write that address?}
+    B -- "No, auto_send or draft_delayed" --> D{Did the person write that address, or give it in a form for this item?}
     D -- Yes --> E[It stands]
     D -- No --> F[The planner is told once]
     F --> G{Which field?}
@@ -167,7 +171,8 @@ when the step failed after its call. A changed plan keeps the note of the plan i
 
 **Changing a plan.** What the person types in the editor is their own text and counts. The planner's
 changes are held to the same rule. Turning a step on or off cannot add an address. An address the
-plan being changed already held as given was compared when that plan was made.
+plan being changed already held as given was compared when that plan was made. One that a form gave is
+not carried over this way: it still stands only for its own item.
 
 **A changed delivery setting.** An address that was accepted only because a card would show it is
 marked. If the action no longer shows a card when the plan runs, the item is not made, and the reply
@@ -334,8 +339,10 @@ question has none of them and behaves as before. The routes are the existing one
   out, so general actions are not held.
 - **No form after a change.** Once a step has made a call that can write, it cannot stop to ask. What
   it then lacks is not made, and the reply says so. A second email in the same step is an example.
+- **A plan accepted by 1.0.268 runs as it was accepted**, also when it is retried or restored in the
+  editor. An address that version took from another email's answer is found when the plan is changed.
 - **An agent's step has no planned emails.** Nothing says how many it should send, so a second email
-  with a changed subject to an address the person gave still goes out. An action step whose plan
+  with a changed subject to an address the person gave still goes out, also when a form gave it. An action step whose plan
   states its emails refuses it.
 - **Two emails with the same subject and the same stated values** in one step cannot be told apart, so
   neither is made.
@@ -366,7 +373,7 @@ question has none of them and behaves as before. The routes are the existing one
 
 | Test | What it covers |
 | --- | --- |
-| `functional_tests/test_orchestration_person_fields.py` | The plan rules through the production planning loop, on the shape of two saved turns. From 1.0.269, each answer stays with its own email when a new plan keeps, swaps or splits the items |
+| `functional_tests/test_orchestration_person_fields.py` | The plan rules through the production planning loop, on the shape of two saved turns. From 1.0.269, each answer stays with its own email when a new plan keeps, swaps or splits the items, or states the answer as given by the request |
 | `functional_tests/test_orchestration_person_words.py` | Addresses in items nobody reviews: each source that counts or does not, whole addresses, people left out, the same cases with a card |
 | `functional_tests/test_orchestration_step_field_form.py` | Raising, answering, continuing without, expiry, the claim race, Stop, a new message, a workflow's run, plans saved earlier, a retry |
 | `functional_tests/test_orchestration_operation_runtime.py` | The check before a write in the three delivery modes |

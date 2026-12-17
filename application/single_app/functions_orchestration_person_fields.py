@@ -18,7 +18,8 @@ application, so the action catalog, the plan rules, the form and the write gate 
   still does not hold into ``ask``, so a plan always runs. None of it ever ends a turn.
 - An email or invite is known by its exact subject (``subject``), which the plan, the form, the
   answer and the call all carry (from 1.0.269). An item number only tells items apart within one
-  plan. An answer is used for the item it was given for and for no other.
+  plan. A form's answer is used for the item it was given for and for no other, whichever origin a
+  plan states for it.
 - ``PersonFieldGate`` holds each call to what was stated for its own item, before anything is sent.
 - ``WrittenAddressGate`` does it for an agent step, whose plan cannot state these fields: what an
   agent sends without a card goes only to an address the person gave (from 1.0.269).
@@ -30,7 +31,7 @@ directory found more than one person for a name, the form lists them and the per
 Values are compared as typed values: a set of addresses, an exact time. Nothing here looks for
 something that may be a value. One stated value is compared with text: where an item goes out
 without the person seeing it, an address stated as given by the request must stand, whole, in
-something the person wrote (``PersonWords``).
+something the person wrote (``PersonWords``), or in a form's answer for that very item.
 """
 
 import hashlib
@@ -107,6 +108,9 @@ RULE_ALREADY_ASKED = 'person_field_already_asked'
 RULE_SOURCE_NOT_ALLOWED = 'person_field_source_not_allowed'
 RULE_NOT_WRITTEN = 'person_field_not_in_request'
 RULE_NOT_TOLD_APART = 'person_items_not_told_apart'
+# The two ways an address breaks RULE_NOT_WRITTEN (the second from 1.0.269).
+ADDRESS_NOT_WRITTEN = 'address_is_not_in_what_the_user_wrote'
+ADDRESS_OF_ANOTHER_ITEM = 'address_is_a_form_answer_not_given_for_this_item'
 PERSON_FIELD_RULES = frozenset({
     RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_ALREADY_ASKED, RULE_SOURCE_NOT_ALLOWED, RULE_NOT_WRITTEN,
     RULE_NOT_TOLD_APART,
@@ -145,10 +149,7 @@ NOT_MADE_REASONS = {
     NOT_FOUND: 'no address was found for {fields}',
     VALUES_NOT_USED: 'it was not prepared with the values given for {fields}',
     FORM_UNAVAILABLE: 'it needs {fields}, and the form asking for them could not be shown',
-    NOT_WRITTEN: (
-        'it would go out without your review, and an address for {fields} was not found in what you wrote '
-        'for this request'
-    ),
+    NOT_WRITTEN: 'it would go out without your review, and the address planned for {fields} is not one you gave for it',
 }
 # What an item is without a person who was left out of it, in the server's own words.
 _LEFT_OUT_WORDS = {
@@ -412,7 +413,9 @@ def stands_in(address, text):
 class PersonWords:
     """What the person wrote that a plan was made from: the only text an address is compared with.
 
-    ``texts`` are this turn's message, answers and changes to the plan, as they were typed.
+    ``texts`` are this turn's message, answers to the planner's own questions and changes to the plan,
+    as they were typed. A form's answer is not one for a planned item: it was asked for one item
+    (``_unwritten``). An agent's step has no planned items, so its words hold those too.
     ``addresses`` are those an earlier plan of the turn was already held to. ``read_earlier`` returns
     the person's earlier messages. It is called once, and only for an address nothing else gives.
     Never an assistant's text, a document, a memory, a tool's result or a rewritten request.
@@ -445,15 +448,30 @@ def answer_texts(answers):
     return texts
 
 
-def given_addresses(plan):
-    """The addresses a settled plan holds as given by the person, for a plan made from it."""
+def form_answers(answers):
+    """The answers the server's own forms got. Each was asked for one item, which it names."""
+    return [answer for answer in answers or () if answer.get('function') is not None]
+
+
+def _answered_with(address, answers):
+    """Whether one of these answers gives this address, whole."""
+    return any(stands_in(address, text) for text in answer_texts(answers))
+
+
+def given_addresses(plan, answers=()):
+    """The addresses a settled plan holds as given by the person, for a plan made from it.
+
+    ``answers`` are the turn's ``person_field_answers``. An address a form gave was given for one
+    item, so it is not passed on for every item. If the person also typed it, their words give it.
+    """
     if not states_person_fields(plan):
         return []
+    asked_for = form_answers(answers)
     return [
         person for step in plan.get('steps') or () for entry in step.get('person_fields') or ()
         if entry.get('origin') == ORIGIN_REQUEST and entry.get(REVIEWED_ONLY) is not True
         and field_definition(entry['function'], entry['field'])['type'] == FIELD_PEOPLE
-        for person in people(entry.get('value')) if person != SELF
+        for person in people(entry.get('value')) if person != SELF and not _answered_with(person, asked_for)
     ]
 
 
@@ -591,9 +609,9 @@ def item_identities(plan, actions):
     return identities
 
 
-def _answers_this(answer, entry, identity):
+def _for_this_item(answer, function, identity):
     """Whether the server's form asked for this answer for this very email or invite."""
-    if (answer.get('function'), answer.get('field')) != (entry['function'], entry['field']):
+    if answer.get('function') != function:
         return False
     if answer.get('subject'):
         return answer['subject'] == identity['subject'] and not identity['shared']
@@ -612,7 +630,7 @@ def recorded_answer(answers, entry, value, identity):
     definition = field_definition(entry['function'], entry['field'])
     given = [
         typed_value(definition, answer.get('value')) for answer in answers or ()
-        if _answers_this(answer, entry, identity)
+        if answer.get('field') == entry['field'] and _for_this_item(answer, entry['function'], identity)
     ]
     wanted = typed_value(definition, value) if value is not None else None
     if wanted is None:
@@ -637,14 +655,29 @@ def clarification_values(clarifications):
     return values
 
 
-def _unwritten(entry, words):
-    """The addresses an entry states as given by the request that the person did not write."""
+def _unwritten(entry, words, answers, identity):
+    """The addresses an entry states as given by the request that the person did not give for its item.
+
+    Each address is judged by itself. The person's words give it to any item, and a form's answer
+    gives it only to the item it was asked for, as in ``recorded_answer``.
+    """
     definition = field_definition(entry['function'], entry['field'])
     if definition['type'] != FIELD_PEOPLE:
         return []
+    own = [answer for answer in form_answers(answers) if _for_this_item(answer, entry['function'], identity)]
     return [
         person for person in typed_value(definition, entry.get('value')) or ()
-        if person != SELF and not (words is not None and words.give(person))
+        if person != SELF and not _answered_with(person, own) and not (words is not None and words.give(person))
+    ]
+
+
+def _unwritten_findings(unwritten, answers):
+    """What the planner is told of these addresses: nobody gave them, or a form did for another item."""
+    elsewhere = [person for person in unwritten if _answered_with(person, form_answers(answers))]
+    nowhere = [person for person in unwritten if person not in elsewhere]
+    return [
+        {'problem': problem, 'people': named}
+        for problem, named in ((ADDRESS_NOT_WRITTEN, nowhere), (ADDRESS_OF_ANOTHER_ITEM, elsewhere)) if named
     ]
 
 
@@ -659,8 +692,8 @@ def _entry_problem(entry, step, offered, answers, words, identity):
     if origin == ORIGIN_REQUEST:
         if typed_value(definition, value) is None:
             return RULE_NOT_ACCOUNTED, 'value_is_not_of_its_type'
-        if offered.get(entry['function']) != REVIEWED_MODE and _unwritten(entry, words):
-            return RULE_NOT_WRITTEN, 'address_is_not_in_what_the_user_wrote'
+        if offered.get(entry['function']) != REVIEWED_MODE and _unwritten(entry, words, answers, identity):
+            return RULE_NOT_WRITTEN, ADDRESS_NOT_WRITTEN
         return None
     if origin == ORIGIN_ANSWER:
         return None if recorded_answer(answers, entry, value, identity) is not None else (
@@ -719,10 +752,11 @@ def person_field_findings(plan, actions, answers=(), asked=(), words=None, kept=
                 add(RULE_NOT_ACCOUNTED, **where, problem='needed_fields_missing', fields=missing)
             for entry in stated:
                 problem = _entry_problem(entry, step, offered, answers, words, identity)
-                if problem is not None:
-                    add(problem[0], **where, field=entry['field'], problem=problem[1], **(
-                        {'people': _unwritten(entry, words)} if problem[0] == RULE_NOT_WRITTEN else {}
-                    ))
+                if problem is not None and problem[0] == RULE_NOT_WRITTEN:
+                    for told in _unwritten_findings(_unwritten(entry, words, answers, identity), answers):
+                        add(RULE_NOT_WRITTEN, **where, field=entry['field'], **told)
+                elif problem is not None:
+                    add(problem[0], **where, field=entry['field'], problem=problem[1])
                 elif entry['origin'] == ORIGIN_ASK and any(
                     # A form raised at a call asked for its own fields, not for what a plan states.
                     # It asked for its own item too, where both say which one they are.
@@ -742,7 +776,7 @@ def settle_person_fields(plan, actions, answers=(), *, kept=frozenset(), words=N
     What the planner was told and still did not meet becomes a typed outcome instead of ending the
     turn: a needed field nobody gave is asked for, and a field that is never asked for is left out.
 
-    People left out because the person did not write their address are kept as ``left_out``, and
+    People left out because the person did not give their address for the item are kept as ``left_out``, and
     the reply says so. ``told`` are the ``RULE_NOT_WRITTEN`` findings earlier plans were returned
     with: somebody this plan no longer names was left out all the same. ``kept`` are finished steps of an earlier attempt, which stay exactly as they ran.
     """
@@ -772,7 +806,7 @@ def settle_person_fields(plan, actions, answers=(), *, kept=frozenset(), words=N
                         entry['origin'] = ORIGIN_REQUEST
                     problem = _entry_problem(entry, step, offered, answers, words, identity)
                     if problem and problem[0] == RULE_NOT_WRITTEN and (was_left_out or not definition['needed']):
-                        unwritten = _unwritten(entry, words)
+                        unwritten = _unwritten(entry, words, answers, identity)
                         left_out.extend(unwritten)
                         entry['value'] = [
                             person for person in typed_value(definition, entry['value']) if person not in unwritten
@@ -784,7 +818,7 @@ def settle_person_fields(plan, actions, answers=(), *, kept=frozenset(), words=N
                         continue
                     if entry['origin'] == ORIGIN_REQUEST:
                         entry['value'] = typed_value(definition, entry['value'])
-                        if _unwritten(entry, words):
+                        if _unwritten(entry, words, answers, identity):
                             entry[REVIEWED_ONLY] = True
                     elif entry['origin'] == ORIGIN_ANSWER:
                         entry['value'] = recorded_answer(answers, entry, entry.get('value'), identity)
@@ -845,8 +879,8 @@ def left_out_texts(step, not_made=()):
     """
     missing = {(entry.get('function'), entry.get('item', 1)) for entry in not_made or ()}
     return list(dict.fromkeys(
-        f"{person} {_LEFT_OUT_WORDS[entry['field']]}: the address was not found in what you wrote for "
-        f"this request, and this {ITEM_NAMES[entry['function']]} is not shown to you before it goes out."
+        f"{person} {_LEFT_OUT_WORDS[entry['field']]}: you did not give the address for this "
+        f"{ITEM_NAMES[entry['function']]}, and it is not shown to you before it goes out."
         for entry in (step or {}).get('person_fields') or () if entry.get('origin') == ORIGIN_LEFT_OUT
         and (entry['function'], entry.get('item', 1)) not in missing
         for person in people(entry.get('value'))

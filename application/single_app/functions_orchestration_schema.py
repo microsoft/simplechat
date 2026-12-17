@@ -5270,16 +5270,18 @@ _PERSON_FIELD_CORRECTIONS = {
     ),
     RULE_NOT_ANSWERED: (
         'No answer of this turn gives this field of this email or invite. An answer is only for the item '
-        'with its subject. State "request" if the message gives it, or "ask".'
+        'with its subject, and "request" does not make it stand for another. State "request" only for a value '
+        'the user wrote outside those answers, or "ask".'
     ),
     RULE_SOURCE_NOT_ALLOWED: (
         'This field cannot be taken from that source here. "found" needs delivery_mode draft_manual, and '
         'the directory or a named input this step reads. State "request" if the message gives the value, or "ask".'
     ),
     RULE_NOT_WRITTEN: (
-        'The addresses in people are not in anything the user wrote, and this item goes out without the '
-        'user seeing it. State "ask" for a needed field, and leave the others out. The reply tells the user '
-        'who was left out.'
+        'The user did not give the addresses in people for this item, and it goes out without the user seeing '
+        'it. The problem says which: nothing the user wrote has them, or the answer to a form has them and the '
+        'subject of this item is not the one that form asked about. State "ask" for a needed field, and leave '
+        'the others out. The reply tells the user who was left out.'
     ),
     RULE_ALREADY_ASKED: (
         'The person was already asked in this turn and is not asked again. Use a value in '

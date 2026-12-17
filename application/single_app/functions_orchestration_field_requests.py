@@ -109,7 +109,11 @@ def run_person_words(record, read_messages=None):
     The same words its plan's addresses were compared with, for a step whose plan cannot state them.
     A workflow's request carries the server's own lines, so its saved instructions are read. A saved
     plan that is replayed keeps only a rewritten request, which is not the person's words.
+
+    Forms' answers count here because an agent's step has no planned items to tie them to. The
+    planner's words never hold them.
     """
+    answers = (person_field_answers(record) or {}).get('answers')
     snapshot = record.get('conversation_context') if isinstance(record.get('conversation_context'), dict) else {}
     earlier = [
         message['id'] for message in snapshot.get('messages') or ()
@@ -121,11 +125,11 @@ def run_person_words(record, read_messages=None):
     return PersonWords(
         [
             typed, *answer_texts(clarification_values(record.get('answered_questions'))),
-            *answer_texts((person_field_answers(record) or {}).get('answers')),
+            *answer_texts(answers),
             *(turn.get('content') for turn in record.get('edit_chat') or ()
               if isinstance(turn, dict) and turn.get('role') == 'user'),
         ],
-        addresses=given_addresses(record.get('plan')),
+        addresses=given_addresses(record.get('plan'), answers),
         read_earlier=(lambda: read_messages(earlier)) if callable(read_messages) and earlier else None,
     )
 

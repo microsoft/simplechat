@@ -2413,7 +2413,8 @@ def plan_request(
     ]
     person_fields['words'] = PersonWords(
         [written.get('request', context.get('original_message')), *(written.get('texts') or ()),
-         *answer_texts(person_fields['answers'])],
+         # A form's answer is for the one item it was asked for, so it is no text for every item.
+         *answer_texts(clarification_values(context.get('clarifications')))],
         addresses=written.get('addresses') or (),
         read_earlier=(lambda: read_messages(earlier_ids)) if callable(read_messages) and earlier_ids else None,
     )

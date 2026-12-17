@@ -576,6 +576,48 @@ def test_a_workflow_replays_a_plan_with_the_version_it_was_saved_with(world):
     assert not world.person_fields.states_person_fields(replay.normalize_plan_contract(older))
 
 
+def test_the_plan_editor_does_not_pass_a_forms_answer_on_as_an_address_for_every_email(world, monkeypatch):
+    """The plan being changed states Bob's answer for Carol too, as 1.0.268 could save it."""
+    editing = importlib.import_module("functions_orchestration_plan_editing")
+    entry = {"function": "send_mail", "field": "to_recipients", "origin": "request"}
+    world.save([operate("mail", [
+        {**entry, "item": 1, "subject": "For Bob", "value": [PERSON]},
+        {**entry, "item": 2, "subject": "For Carol", "value": [PERSON]},
+        {**entry, "item": 3, "subject": "For Ann", "value": ["ann@example.test"]},
+    ])], replies=[], people=(PERSON, "ann@example.test"))
+    point = {
+        "key": "earlier:send_mail:1:to_recipients", "step_id": "mail", "function": "send_mail", "item": 1,
+        "field": "to_recipients", "type": "people", "subject": "For Bob",
+    }
+    record = {**world.harness.read(), "step_field_requests": [{
+        "request_id": "input_1", "run_id": "run-0", "step_id": "mail", "outcome": "answered", "raised": True,
+        "points": [point], "values": {point["key"]: [PERSON]}, "expires_at": 0,
+    }]}
+    shown = []
+
+    class Planned(Exception):
+        """The planner is reached; what it is given is all this test reads."""
+
+    def plan_request(request, context, *args, **kwargs):
+        shown.append(context)
+        raise Planned
+
+    monkeypatch.setattr(editing, "plan_request", plan_request)
+    services = world.harness.services()
+    with pytest.raises(Planned):
+        editing.build_plan_edit_outcome(
+            record, {"action": "ask", "instruction": "Make each one shorter."}, "owner", world.harness.settings,
+            identity={"user_roles": [], "user_enable_agents": False},
+            conversation_context=record["conversation_context"], conversation=world.harness.conversation,
+            export_catalog=services.export_catalog(),
+            composition_profiles=world.harness.service_bindings.composition_profiles(),
+            **services.capability_request_bindings(),
+        )
+    (context,) = shown
+    assert context["person_words"]["addresses"] == ["ann@example.test"]
+    assert context["person_field_answers"]["answers"][0]["subject"] == "For Bob"
+
+
 # --- 1.0.269: a form raised where a running step stands at a call ---------------------------------
 
 @pytest.fixture
