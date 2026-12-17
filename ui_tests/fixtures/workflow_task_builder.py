@@ -52,7 +52,8 @@ def box(page: Page, step_id):
 
 def step_id(page: Page, name):
     """The id of the box with this title. A test names a step the way its author sees it."""
-    boxes = open_builder(page).locator(".react-flow__node[data-id]").filter(
+    boxes = open_builder(page).locator(
+        ".react-flow__node[data-id]:not(.react-flow__node-start):not(.react-flow__node-finish)").filter(
         has=page.get_by_text(name, exact=not isinstance(name, re.Pattern)))
     inner = boxes.last
     expect(inner).to_be_attached()
@@ -75,9 +76,16 @@ class Step:
     """One step's settings. Anything read through it selects the step first."""
 
     def __init__(self, page: Page, step):
+        """`step` is an id, or a function that finds it the first time it is needed."""
         self.page = page
-        self.id = step
+        self._step = step
         self.opened = []
+
+    @property
+    def id(self):
+        if callable(self._step):
+            self._step = self._step()
+        return self._step
 
     def __getattr__(self, name):
         panel = select_step(self.page, self.id)
@@ -145,3 +153,109 @@ def name_task(added: Step, name, instructions=None):
     added.get_by_label("Task name", exact=True).fill(name)
     added.get_by_label("Instructions", exact=True).fill(instructions or f"Produce {name.lower()}.")
     return added
+
+
+INPUTS = {"task": DETAILS, "if": "Advanced: inputs and combined conditions", "route": "Advanced: inputs and combined conditions"}
+
+
+def place(page: Page, region_id, before_id=""):
+    """The + on the line that puts a step before `before_id`, or last in the region."""
+    return open_builder(page).locator(f"button[data-region='{region_id}'][data-before='{before_id}']")
+
+
+def add_at(page: Page, kind, region_id, before_id="", *, bare=True):
+    """Add a step at an exact place. `bare` drops the inputs a new step starts with, for a test that sets its own."""
+    button = place(page, region_id, before_id)
+    button.focus()
+    button.press("Enter")
+    added = pick_kind(page, kind)
+    if bare:
+        drop_inputs(added)
+    return added
+
+
+def drop_inputs(added: Step):
+    kind = box(added.page, added.id).get_attribute("class")
+    for name, fold in INPUTS.items():
+        if f"react-flow__node-{name}" in kind.split():
+            added.open(fold)
+            buttons = added.get_by_role("button", name=re.compile(r" remove input \d+$"))
+            for left in range(buttons.count() - 1, -1, -1):
+                buttons.first.click()
+                expect(buttons).to_have_count(left)
+
+
+def drag_to(page: Page, step_id_, region_id, before_id=""):
+    """Drag a box onto a line, or into an empty place."""
+    handle = box(page, step_id_)
+    frame = handle.locator(".wf-builder-frame-head")
+    start = (frame if frame.count() else handle).bounding_box()
+    end = place(page, region_id, before_id).bounding_box()
+    page.mouse.move(start["x"] + start["width"] / 2, start["y"] + start["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(end["x"] + end["width"] / 2 + 6, end["y"] + end["height"] / 2, steps=8)
+    page.mouse.move(end["x"] + end["width"] / 2, end["y"] + end["height"] / 2, steps=2)
+    page.mouse.up()
+
+
+def expect_ready(page: Page):
+    expect(open_builder(page).get_by_text("Nothing to fix", exact=True)).to_be_attached()
+
+
+def expect_problems(page: Page):
+    expect(open_builder(page).get_by_role("button", name=re.compile("to fix before saving$"))).to_be_visible()
+
+
+def step_named(page: Page, name):
+    """A step by its title, found when first used, so it can be named before it exists."""
+    return Step(page, lambda: step_id(page, name))
+
+
+def step_of_kind(page: Page, kind, index=0):
+    """The nth step of a kind, outermost first, such as the first `for_each`."""
+    def find():
+        found = open_builder(page).locator(f".react-flow__node-{kind}").nth(index)
+        expect(found).to_be_attached()
+        return found.get_attribute("data-id")
+    return Step(page, find)
+
+
+def add_last(page: Page, kind="Task", *, inside=None, convert=False, bare=True):
+    """Add a step at the end of the workflow, or of the loop whose Step is `inside`."""
+    dialog = open_builder(page)
+    target = f"{inside.id}" if inside else FINISH
+    line = dialog.locator(f"button[data-last-of='{target}']")
+    line.focus()
+    line.press("Enter")
+    added = pick_kind(page, kind, convert=convert)
+    if bare:
+        drop_inputs(added)
+    return added
+
+
+def use_detailed_settings(page: Page):
+    """Turn a plain list into the structured format without adding a step."""
+    finish(page).get_by_role("button", name="Turn on detailed settings", exact=True).click()
+    page.get_by_role("dialog", name="Turn on detailed settings?", exact=True).get_by_role(
+        "button", name="Turn on", exact=True).click()
+
+
+def move_to(page: Page, moved: Step, region_id, before_id="", *, confirm=False):
+    """Drag a step somewhere else. `confirm` agrees when other steps read results that will be missing."""
+    open_builder(page)
+    drag_to(page, moved.id, region_id, before_id)
+    if confirm:
+        page.get_by_role("dialog", name="Move this step?", exact=True).get_by_role("button", name="Move step", exact=True).click()
+
+
+def remove_step(page: Page, removed: Step, *, confirm=False):
+    select_step(page, removed.id)
+    builder(page).get_by_role("toolbar").get_by_role("button", name="Remove", exact=True).click()
+    if confirm:
+        page.get_by_role("dialog", name="Remove this step?", exact=True).get_by_role("button", name="Remove step", exact=True).click()
+
+
+def region_inside(page: Page, holder: Step):
+    """The id of an empty loop's region."""
+    open_builder(page)
+    return builder(page).locator(f".react-flow__node-slot[data-id^='slot:']").first.get_attribute("data-id")[len("slot:"):]

@@ -52,21 +52,39 @@ from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     workflow_editor_path,
 )
 
+from ui_tests.fixtures.workflow_task_builder import (  # noqa: F401
+    add_last,
+    builder,
+    close_builder,
+    drag_to,
+    finish as workflow_result,
+    move_to,
+    open_builder,
+    place,
+    region_inside,
+    remove_step,
+    save_workflow,
+    settings,
+    step_named,
+    step_of_kind,
+    use_detailed_settings,
+)
+
 
 pytestmark = pytest.mark.ui
 
 
 def task_block(page, name):
-    return page.get_by_role("region", name=f"{name} block", exact=True)
+    return step_named(page, name)
 
 
 def details(block):
-    block.get_by_text("Runner, inputs, references and outputs", exact=True).click()
+    block.open()
 
 
 def open_loop(ui, **kwargs):
     ui.open(workflow_editor_path(LOOP_WORKFLOW_ID), **kwargs)
-    return ui.page.get_by_role("region", name="For each block", exact=True).first
+    return step_of_kind(ui.page, "for_each")
 
 
 def expand_history(ui, *, group=False):
@@ -87,10 +105,8 @@ def test_author_selected_documents_current_analyze_exports_and_collect(workflow_
     page.get_by_label("Model", exact=True).select_option(label="Workspace GPT \u00b7 aoai")
     page.get_by_label("Task name", exact=True).fill("Analyze one source")
     page.get_by_label("Instructions", exact=True).fill("Return exact records for the current source.")
-    page.get_by_role("button", name="Enable structured control flow", exact=True).click()
-    page.get_by_role("button", name="Convert draft", exact=True).click()
-    page.get_by_role("button", name="Add For each to Main", exact=True).click()
-    loop = page.get_by_role("region", name="For each block", exact=True)
+    add_last(page, "For each", convert=True)
+    loop = step_of_kind(page, "for_each")
     loop.get_by_label("For each maximum items", exact=True).fill("2")
     available = loop.get_by_role("list", name="Available loop documents", exact=True)
     available.get_by_role("listitem").filter(has_text="Private brief").get_by_role("button", name="Add", exact=True).click()
@@ -98,9 +114,7 @@ def test_author_selected_documents_current_analyze_exports_and_collect(workflow_
     expect(available.get_by_role("button", name="Added", exact=True)).to_have_count(2)
     loop.get_by_role("button", name="Preview loop selection", exact=True).click()
     expect(loop.get_by_text("Selected count: 2. Effective ceiling: 2. Within the limit.", exact=True)).to_be_visible()
-    move = task_block(page, "Analyze one source").get_by_label("Move Analyze one source to region", exact=True)
-    destination = move.locator("option").filter(has_text="/ Body").get_attribute("value")
-    move.select_option(destination)
+    move_to(page, task_block(page, "Analyze one source"), region_inside(page, loop))
     task = task_block(page, "Analyze one source")
     details(task)
     task.get_by_label("Document action", exact=True).select_option("analyze")
@@ -117,8 +131,8 @@ def test_author_selected_documents_current_analyze_exports_and_collect(workflow_
     body_outputs.get_by_label("Body outputs input 1 name", exact=True).fill("findings")
     body_outputs.get_by_label("Body outputs input 1 producer", exact=True).select_option(label="Analyze one source")
     body_outputs.get_by_label("Body outputs input 1 output", exact=True).select_option("records")
-    page.get_by_role("button", name="Add Collect to Main", exact=True).click()
-    collect = page.get_by_role("region", name="Collect block", exact=True)
+    add_last(page, "Gather results")
+    collect = step_of_kind(page, "collect")
     loop_value = collect.get_by_label("Collect source loop", exact=True).locator("option").last.get_attribute("value")
     collect.get_by_label("Collect source loop", exact=True).select_option(loop_value)
     collect.get_by_label("Collect body output", exact=True).select_option("findings")
@@ -126,12 +140,12 @@ def test_author_selected_documents_current_analyze_exports_and_collect(workflow_
     collect.get_by_label("Record field name", exact=True).fill("finding_id")
     collect.get_by_label("Record field type", exact=True).select_option("string")
     collect.get_by_role("button", name="Add record field", exact=True).click()
-    final = page.get_by_role("group", name="Final outputs", exact=True)
+    final = workflow_result(page)
     final.get_by_role("button", name="Add final outputs input", exact=True).click()
     final.get_by_label("Final outputs input 1 name", exact=True).fill("all_findings")
     final.get_by_label("Final outputs input 1 producer", exact=True).select_option(label="Collect findings")
     final.get_by_label("Final outputs input 1 output", exact=True).select_option("records")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page, CREATE_WORKFLOW)).to_have_count(0)
     payload = ui.workflow_writes[-1].body
     loop_node, collect_node = payload["flow"]["nodes"]
@@ -155,8 +169,8 @@ def test_author_selected_documents_current_analyze_exports_and_collect(workflow_
     assert not any(request.path.endswith("/run") for request in ui.writes)
     edit_workflow(page, "Authored source review")
     expect(page.get_by_role("alert").filter(has_text="cannot safely save")).to_have_count(0)
-    expect(page.get_by_label("For each maximum items", exact=True)).to_have_value("2")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    expect(step_of_kind(page, "for_each").get_by_label("For each maximum items", exact=True)).to_have_value("2")
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["flow"] == payload["flow"]
     assert ui.workflow_writes[-1].body["tasks"][0]["document_action"] == payload["tasks"][0]["document_action"]
@@ -175,7 +189,7 @@ def test_saved_collection_source_is_typed_complete_and_run_count_unknown(workflo
     task = task_block(page, "Analyze current source")
     details(task)
     expect(task.get_by_label("Document action", exact=True).locator('option[value="current_item"]')).to_have_count(0)
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     node = ui.workflow_writes[-1].body["flow"]["nodes"][1]
     assert node["iterable"] == {"kind": "input", "name": "saved_findings"}
@@ -208,7 +222,7 @@ def test_query_all_matches_best_n_and_excess_lower_bound(workflow_loops_ui):
     loop.get_by_label("Best N documents", exact=True).fill("2")
     loop.get_by_role("button", name="Preview loop selection", exact=True).click()
     expect(loop.get_by_text("Selected count: 2. Effective ceiling: 500. Within the limit.", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     iterable = ui.workflow_writes[-1].body["flow"]["nodes"][0]["iterable"]
     assert iterable["selection"] == {"mode": "best_n", "count": 2}
@@ -228,7 +242,7 @@ def test_known_selection_excess_uses_effective_admin_ceiling(workflow_loops_ui):
     expect(loop.get_by_text("Administrator ceiling: 1", exact=False)).to_be_visible()
     expect(loop.get_by_role("alert").filter(has_text="This selection has 2 documents")).to_be_visible()
     expect(loop.get_by_role("button", name="Preview loop selection", exact=True)).to_be_disabled()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     assert not ui.workflow_writes
     assert ui.personal_workflows[LOOP_WORKFLOW_ID]["flow"]["nodes"][0]["max_items"] == 500
 
@@ -241,7 +255,7 @@ def test_http_422_preview_preserves_count_precision_and_clears_previous_items(wo
         ui.open("/groups")
         ui.select_group(GROUP_ID)
         edit_workflow(page, "Group source loop")
-        loop = page.get_by_role("region", name="For each block", exact=True)
+        loop = step_of_kind(page, "for_each")
     else:
         loop = open_loop(ui)
     loop.get_by_label("For each source", exact=True).select_option("workspace_query")
@@ -291,7 +305,7 @@ def test_hybrid_preview_discloses_candidate_reranking_and_backfill_limits(workfl
         ui.open("/groups")
         ui.select_group(GROUP_ID)
         edit_workflow(page, "Group source loop")
-        loop = page.get_by_role("region", name="For each block", exact=True)
+        loop = step_of_kind(page, "for_each")
     else:
         loop = open_loop(ui)
     loop.get_by_label("For each source", exact=True).select_option("workspace_query")
@@ -382,12 +396,26 @@ def test_malformed_selection_metadata_never_claims_exhaustive_preview(workflow_l
     expect(loop.get_by_role("list", name="Loop preview documents", exact=True)).to_have_count(0)
 
 
+def record_then_region(record):
+    """The Then region of the only decision, wherever it is nested."""
+    def find(region):
+        for node in region["nodes"]:
+            if node["kind"] == "if":
+                return node["then"]["id"]
+            if "body" in node:
+                found = find(node["body"])
+                if found:
+                    return found
+        return None
+    return find(record["flow"])
+
+
 def test_nested_current_items_branch_controls_and_body_exports_round_trip(workflow_loops_ui):
     ui, page = workflow_loops_ui, workflow_loops_ui.page
     record = nested_loop_workflow_record()
     ui.personal_workflows[LOOP_WORKFLOW_ID] = record
     open_loop(ui)
-    branch = page.get_by_role("region", name="If / else block", exact=True)
+    branch = step_of_kind(page, "if").open("Advanced: inputs and combined conditions")
     expect(branch.get_by_label("If / else inputs input 1 source", exact=True)).to_have_value("loop_item")
     expect(branch.get_by_label("If / else condition left field", exact=True)).to_have_value("/index")
     leaf = task_block(page, "Review first-task")
@@ -395,11 +423,16 @@ def test_nested_current_items_branch_controls_and_body_exports_round_trip(workfl
     expect(leaf.get_by_label("Review first-task inputs input 1 loop", exact=True)).to_have_value("each-finding")
     expect(leaf.get_by_label("Review first-task inputs input 2 loop", exact=True)).to_have_value(LOOP_ID)
     expect(leaf.get_by_label("Review first-task inputs input 1 loop", exact=True).locator("option")).to_have_count(2)
-    then = page.get_by_role("group", name="Then region", exact=True)
-    expect(then.get_by_role("button", name="Add For each to Then", exact=True)).to_be_disabled()
-    expect(then.get_by_role("button", name="Add If/else to Then", exact=True)).to_be_disabled()
+    # Four levels is the limit, so another loop inside the branch is refused and nothing is added.
+    boxes = builder(page).locator(".react-flow__node")
+    count = boxes.count()
+    then_id = record_then_region(record)
+    place(page, then_id).press("Enter")
+    builder(page).get_by_role("menuitem", name=re.compile("^For each")).click()
+    expect(builder(page).get_by_role("alert").filter(has_text="depth four")).to_be_visible()
+    expect(boxes).to_have_count(count)
     page.get_by_label("Workflow name", exact=True).fill("Nested exact review")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["flow"] == record["flow"]
     assert ui.workflow_writes[-1].body["tasks"][1]["inputs"] == record["tasks"][1]["inputs"]
@@ -411,21 +444,20 @@ def test_move_and_delete_keep_invalid_consumers_in_the_draft(workflow_loops_ui):
     ui.personal_workflows[LOOP_WORKFLOW_ID] = record
     loop = open_loop(ui)
     task = task_block(page, "Analyze current source")
-    task.get_by_label("Move Analyze current source to region", exact=True).select_option("root")
-    confirmation = page.get_by_role("dialog", name="Move this flow block?", exact=True)
+    move_to(page, task, "root")
+    confirmation = page.get_by_role("dialog", name="Move this step?", exact=True)
     expect(confirmation.get_by_role("list", name="Affected draft references")).to_contain_text(LOOP_ID)
-    expect(page.get_by_role("button", name="Save workflow", exact=True)).to_be_disabled()
-    confirmation.get_by_role("button", name="Move block", exact=True).click()
-    details(task_block(page, "Analyze current source"))
+    confirmation.get_by_role("button", name="Move step", exact=True).click()
+    details(task)
     expect(page.get_by_label("Analyze current source inputs input 1 loop", exact=True)).to_have_value(LOOP_ID)
     expect(page.get_by_label("Analyze current source inputs input 1 loop", exact=True)).to_contain_text("Unavailable")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="enclosing For each")).to_be_visible()
-    loop.get_by_role("button", name="Remove For each block", exact=True).click()
-    page.get_by_role("button", name="Remove block", exact=True).click()
-    expect(page.get_by_label("Collect source loop", exact=True)).to_have_value(LOOP_ID)
-    expect(page.get_by_label("Collect body output", exact=True)).to_have_value("findings")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    remove_step(page, loop, confirm=True)
+    collect = step_of_kind(page, "collect")
+    expect(collect.get_by_label("Collect source loop", exact=True)).to_have_value(LOOP_ID)
+    expect(collect.get_by_label("Collect body output", exact=True)).to_have_value("findings")
+    save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="select an existing loop")).to_be_visible()
     assert not ui.workflow_writes
     assert ui.personal_workflows[LOOP_WORKFLOW_ID] == record
@@ -469,7 +501,7 @@ def test_all_matches_query_save_preserves_metadata_keyword_semantics(workflow_lo
     loop.get_by_label("Query search", exact=True).fill("remove this filter")
     loop.get_by_label("Query search", exact=True).fill("")
     loop.get_by_label("Query classification", exact=True).fill("Internal")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     iterable = ui.workflow_writes[-1].body["flow"]["nodes"][0]["iterable"]
     assert iterable["selection"] == {"mode": "all_matches"}
@@ -489,10 +521,10 @@ def test_saved_document_results_preserve_kind_through_export_and_collect(workflo
     record["flow"]["nodes"][2]["output_contract"]["kind"] = "document_results"
     ui.personal_workflows[LOOP_WORKFLOW_ID] = record
     open_loop(ui)
-    page.get_by_label("Saved collection output", exact=True).select_option(label="Prepare saved rows / documents (document results)")
-    page.get_by_label("Collect body output", exact=True).select_option("findings")
+    step_of_kind(page, "for_each").get_by_label("Saved collection output", exact=True).select_option(label="Prepare saved rows / documents (document results)")
+    step_of_kind(page, "collect").get_by_label("Collect body output", exact=True).select_option("findings")
     expect(page.get_by_text("Preserved output kind: document results", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     saved = ui.workflow_writes[-1].body["flow"]
     assert saved == record["flow"]
@@ -507,8 +539,8 @@ def test_collection_kind_is_not_coerced_by_a_wider_binding(workflow_loops_ui, ex
     loop["body"]["outputs"][0]["expected_kind"] = expected_kind
     ui.personal_workflows[LOOP_WORKFLOW_ID] = record
     open_loop(ui)
-    expect(page.get_by_label("Collect body output", exact=True)).to_contain_text("findings (records)")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    expect(step_of_kind(page, "collect").get_by_label("Collect body output", exact=True)).to_contain_text("findings (records)")
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["flow"] == record["flow"]
 
@@ -524,7 +556,7 @@ def test_current_item_any_binding_round_trips_as_json_data(workflow_loops_ui):
     expect(task.get_by_label("Analyze current source inputs input 1 source", exact=True)).to_have_value("loop_item")
     expect(task.get_by_label("Analyze current source inputs input 1 kind", exact=True)).to_have_value("any")
     expect(page.get_by_role("alert").filter(has_text="cannot safely save")).to_have_count(0)
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["tasks"][0]["inputs"] == record["tasks"][0]["inputs"]
 
@@ -533,13 +565,13 @@ def test_optional_body_exports_require_explicit_partial_collect_policy(workflow_
     ui, page = workflow_loops_ui, workflow_loops_ui.page
     loop = open_loop(ui)
     loop.get_by_label("Body outputs input 1 required", exact=True).uncheck()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="explicit partial acceptance")).to_be_visible()
     assert not ui.workflow_writes
-    page.get_by_label("Collect allow partial", exact=True).check()
-    page.get_by_label("Collect require complete coverage", exact=True).uncheck()
-    page.get_by_label("Final outputs input 1 allow partial", exact=True).check()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    step_of_kind(page, "collect").get_by_label("Collect allow partial", exact=True).check()
+    step_of_kind(page, "collect").get_by_label("Collect require complete coverage", exact=True).uncheck()
+    workflow_result(page).get_by_label("Final outputs input 1 allow partial", exact=True).check()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     nodes = ui.workflow_writes[-1].body["flow"]["nodes"]
     assert not nodes[0]["body"]["outputs"][0]["required"]
@@ -555,8 +587,7 @@ def test_hosted_runner_is_unavailable_only_inside_loop_work(workflow_loops_ui):
     hosted = task.get_by_label("Task agent", exact=True).locator("option").filter(has_text="Hosted reviewer")
     expect(hosted).to_have_attribute("disabled", "")
     expect(task.get_by_text("Hosted agents are unavailable", exact=False)).to_be_visible()
-    task.get_by_label("Move Analyze current source to region", exact=True).select_option("root")
-    page.get_by_role("dialog", name="Move this flow block?", exact=True).get_by_role("button", name="Move block", exact=True).click()
+    move_to(page, task, "root", confirm=True)
     task = task_block(page, "Analyze current source")
     details(task)
     expect(task.get_by_label("Task agent", exact=True).locator("option").filter(has_text="Hosted reviewer")).not_to_have_attribute("disabled", "")
@@ -575,7 +606,7 @@ def test_author_explicit_saved_record_report_without_json(workflow_loops_ui, col
     mode.select_option(label="Saved-record report (bounded batches)")
     expect(report.get_by_text("reads all records", exact=False)).to_be_visible()
     expect(report.get_by_text("arbitrary transforms or quantitative tasks", exact=False)).to_be_visible()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     saved = ui.workflow_writes[-1].body
     assert saved["tasks"][1]["input_processing"] == "saved_record_report"
@@ -587,7 +618,7 @@ def test_author_explicit_saved_record_report_without_json(workflow_loops_ui, col
     details(report)
     expect(report.get_by_label("Large saved inputs", exact=True)).to_have_value("saved_record_report")
     report.get_by_label("Large saved inputs", exact=True).select_option("full")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["tasks"][1]["input_processing"] == "full"
 
@@ -595,7 +626,7 @@ def test_author_explicit_saved_record_report_without_json(workflow_loops_ui, col
 def test_add_saved_record_report_task_from_list_controls(workflow_loops_ui):
     ui, page = workflow_loops_ui, workflow_loops_ui.page
     open_loop(ui)
-    page.get_by_role("button", name="Add task to Main", exact=True).click()
+    add_last(page)
     page.get_by_label("Task name", exact=True).last.fill("Report all saved findings")
     report = task_block(page, "Report all saved findings")
     report.get_by_label("Instructions", exact=True).fill("Explain all saved findings qualitatively and link each conclusion to its source records.")
@@ -605,11 +636,11 @@ def test_add_saved_record_report_task_from_list_controls(workflow_loops_ui):
     report.get_by_label("Report all saved findings inputs input 1 output", exact=True).select_option("records")
     report.get_by_label("Output contract for Report all saved findings", exact=True).select_option("text")
     report.get_by_label("Large saved inputs", exact=True).select_option("saved_record_report")
-    final = page.get_by_role("group", name="Final outputs", exact=True)
+    final = workflow_result(page)
     final.get_by_label("Final outputs input 1 name", exact=True).fill("report")
     final.get_by_label("Final outputs input 1 producer", exact=True).select_option(label="Report all saved findings")
     final.get_by_label("Final outputs input 1 output", exact=True).select_option("text")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     task = ui.workflow_writes[-1].body["tasks"][-1]
     assert task["input_processing"] == "saved_record_report"
@@ -635,7 +666,7 @@ def test_saved_record_report_accepts_a_join_of_collection_kinds(workflow_loops_u
     finish = task_block(page, "Finish")
     details(finish)
     expect(finish.get_by_label("Large saved inputs", exact=True)).to_have_value("saved_record_report")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["tasks"][-1]["input_processing"] == "saved_record_report"
 
@@ -650,7 +681,7 @@ def test_report_wording_never_opts_an_existing_task_into_batches(workflow_loops_
     expect(report.get_by_label("Large saved inputs", exact=True)).to_have_value("full")
     report.get_by_label("Large saved inputs", exact=True).select_option("full")
     report.get_by_label("Instructions", exact=True).fill("Explain all saved findings with source-linked qualitative details.")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     task = ui.workflow_writes[-1].body["tasks"][1]
     if original_mode is None:
@@ -708,13 +739,13 @@ def test_saved_record_report_rejects_incompatible_task_without_rewriting_it(work
     expect(report.get_by_role("alert").filter(has_text=expected)).to_be_visible()
     if incompatible == "hosted_runner":
         expect(report.get_by_label("Task agent", exact=True).locator("option").filter(has_text="Hosted reviewer")).to_have_attribute("disabled", "")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(report.get_by_label("Large saved inputs", exact=True)).to_have_value("saved_record_report")
     assert not ui.workflow_writes
     assert ui.personal_workflows[LOOP_WORKFLOW_ID] == original
     if incompatible == "missing_action":
         report.get_by_role("button", name="Use no document action", exact=True).click()
-        page.get_by_role("button", name="Save workflow", exact=True).click()
+        save_workflow(page)
         expect(workflow_editor(page)).to_have_count(0)
         assert ui.workflow_writes[-1].body["tasks"][1]["document_action"] == {"type": "none"}
 
@@ -728,7 +759,7 @@ def test_report_mode_preserves_conflict_draft_and_rejects_future_modes(workflow_
     details(report)
     report.get_by_label("Large saved inputs", exact=True).select_option("saved_record_report")
     ui.mutate_revision(LOOP_WORKFLOW_ID)
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="draft has been retained")).to_be_visible()
     expect(report.get_by_label("Large saved inputs", exact=True)).to_have_value("saved_record_report")
     assert not ui.workflow_writes
@@ -752,14 +783,13 @@ def test_report_mode_requires_explicit_v3_conversion(workflow_loops_ui):
     }]
     ui.personal_workflows[LOOP_WORKFLOW_ID] = record
     open_loop(ui)
-    report = page.locator("details").filter(has=page.get_by_label("Large saved inputs", exact=True)).last
-    page.get_by_text("Runner, inputs, references and outputs", exact=True).last.click()
+    report = task_block(page, "Explain saved findings")
+    details(report)
     expect(report.get_by_role("alert").filter(has_text="structured definition v3")).to_be_visible()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     assert not ui.workflow_writes
-    page.get_by_role("button", name="Enable structured control flow", exact=True).click()
-    page.get_by_role("button", name="Convert draft", exact=True).click()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    use_detailed_settings(page)
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     assert ui.workflow_writes[-1].body["definition_version"] == 3
     assert ui.workflow_writes[-1].body["tasks"][1]["input_processing"] == "saved_record_report"
@@ -783,13 +813,13 @@ def test_group_query_preview_and_save_keep_explicit_group_scope(workflow_loops_u
     ui.open("/groups")
     ui.select_group(GROUP_ID)
     edit_workflow(page, "Group source loop")
-    loop = page.get_by_role("region", name="For each block", exact=True)
+    loop = step_of_kind(page, "for_each")
     loop.get_by_label("For each source", exact=True).select_option("workspace_query")
     expect(loop.get_by_role("group", name="Query workspaces", exact=True).get_by_role("checkbox")).to_have_count(1)
     loop.get_by_label("Query search", exact=True).fill("Group briefing")
     loop.get_by_role("button", name="Preview loop selection", exact=True).click()
     expect(loop.get_by_text("Selected count: 2. Effective ceiling: 500. Within the limit.", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     write = ui.workflow_writes[-1]
     assert write.query["group_id"] == [GROUP_ID]
@@ -812,7 +842,7 @@ def test_selected_shared_group_document_keeps_recipient_scope(workflow_loops_ui,
         ui.open("/groups")
         ui.select_group(GROUP_ID)
         edit_workflow(page, "Group source loop")
-        loop = page.get_by_role("region", name="For each block", exact=True)
+        loop = step_of_kind(page, "for_each")
     else:
         loop = open_loop(ui)
         loop.get_by_label("Source", exact=True).select_option(f"group:{GROUP_ID}")
@@ -822,7 +852,7 @@ def test_selected_shared_group_document_keeps_recipient_scope(workflow_loops_ui,
     loop.get_by_role("button", name="Preview loop selection", exact=True).click()
     expected_count = 2 if group_workflow else 3
     expect(loop.get_by_text(f"Selected count: {expected_count}. Effective ceiling: 500. Within the limit.", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    save_workflow(page)
     expect(workflow_editor(page)).to_have_count(0)
     documents = ui.workflow_writes[-1].body["flow"]["nodes"][0]["iterable"]["documents"]
     selected = next(document for document in documents if document["document_id"] == "shared-brief")
@@ -842,16 +872,18 @@ def test_mobile_keyboard_conflict_and_close_retain_loop_draft(workflow_loops_ui)
     limit.press("ArrowDown")
     expect(limit).to_have_value("499")
     ui.mutate_revision(LOOP_WORKFLOW_ID)
+    close_builder(page)
     save = page.get_by_role("button", name="Save workflow", exact=True)
     save.focus()
     save.press("Enter")
     expect(page.get_by_role("alert").filter(has_text="draft has been retained")).to_be_visible()
-    expect(limit).to_have_value("499")
+    expect(loop.get_by_label("For each maximum items", exact=True)).to_have_value("499")
     ui.assert_no_overflow()
+    close_builder(page)
     page.get_by_role("button", name="Cancel", exact=True).click()
     confirmation = page.get_by_role("dialog", name=re.compile("Discard")).last
     confirmation.get_by_role("button", name=re.compile("Keep editing")).click()
-    expect(limit).to_have_value("499")
+    expect(loop.get_by_label("For each maximum items", exact=True)).to_have_value("499")
     assert not ui.workflow_writes
 
 

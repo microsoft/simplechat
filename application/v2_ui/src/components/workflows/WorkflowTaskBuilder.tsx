@@ -227,7 +227,7 @@ function EmptySlot({ id, data }: NodeProps<BuilderNode>) {
     return <>
         <Port id="in" type="target" position={side.into} still />
         <button type="button" disabled={disabled} className={clsx('wf-builder-slot nodrag nopan', hotId === id && 'is-hot')}
-            aria-label="Add the first step here" onClick={(event) => point && onAddAt(point, event.currentTarget)}>
+            data-region={point?.regionId} data-before="" aria-label="Add the first step here" onClick={(event) => point && onAddAt(point, event.currentTarget)}>
             <Plus size={14} aria-hidden="true" /> Drop a step here
         </button>
         <Port id="out" type="source" position={side.out} still />
@@ -297,7 +297,7 @@ function BuilderLineView({ id, data, markerEnd }: EdgeProps<BuilderEdge>) {
                 <div className="nodrag nopan pointer-events-auto absolute"
                     style={{ transform: `translate(-50%, -50%) translate(${at[0]}px, ${at[1]}px) scale(${Math.min(Math.max(1, 0.75 / zoom), 1.8)})`, zIndex: 2 }}>
                     {point && !disabled ? (
-                        <button type="button" className="wf-builder-insert" title="Add a step here" aria-label={`Add a step after ${after}`}
+                        <button type="button" className="wf-builder-insert" data-region={point.regionId} data-before={point.beforeId ?? ''} data-last-of={point.beforeId ? undefined : line.target} title="Add a step here" aria-label={`Add a step after ${after}`}
                             onClick={(event) => onAddAt(point, event.currentTarget)}><Plus size={14} /></button>
                     ) : null}
                     {line.label ? (

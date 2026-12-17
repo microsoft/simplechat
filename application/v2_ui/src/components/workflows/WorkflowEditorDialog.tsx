@@ -59,6 +59,7 @@ import {
     WORKFLOW_TASK_ORDER_KEY, parseWorkflowChangeKey, workflowChangeItemKey, workflowTasksInOrder, type WorkflowChange,
 } from '../../lib/workflowChangeTracking';
 import {
+    convertToStructuredWorkflow,
     enclosingFlowLoopControls,
     flowTaskNodeId,
     flowUnsupportedReason,
@@ -215,7 +216,7 @@ export function WorkflowEditorDialog({
     const [builderOpen, setBuilderOpen] = useState(false);
     const [builderAskAi, setBuilderAskAi] = useState(false);
     /** A step that a plain list cannot hold, waiting for the author to agree to the structured format. */
-    const [builderConversion, setBuilderConversion] = useState<WorkflowEditCommand | null>(null);
+    const [builderConversion, setBuilderConversion] = useState<WorkflowEditCommand | 'settings' | null>(null);
     const authoringRef = useRef<HTMLDivElement>(null);
     const [changesOpen, setChangesOpen] = useState(false);
     const [sideTab, setSideTab] = useState<'changes' | 'askai'>('changes');
@@ -656,9 +657,13 @@ export function WorkflowEditorDialog({
         setBuilderConversion(command);
         return 'confirmation_required' as const;
     };
-    const convertInBuilder = (command: WorkflowEditCommand) => {
+    const convertInBuilder = (command: WorkflowEditCommand | 'settings') => {
         setBuilderConversion(null);
         try {
+            if (command === 'settings') {
+                setWorkflow(convertToStructuredWorkflow(history.session.draft, `root-${createWorkflowTask(0).id}`));
+                return;
+            }
             const result = convertForBuilderEdit(history.session.draft, command, options, `root-${createWorkflowTask(0).id}`);
             if (result.status !== 'applied') {
                 if (result.status === 'rejected') setError(result.message);
@@ -675,7 +680,13 @@ export function WorkflowEditorDialog({
         if (id === BUILDER_FINISH_ID) {
             return draft.definition_version === 3 && isFlowRegion(draft.flow)
                 ? <WorkflowRegionOutputFields workflow={draft} region={draft.flow} onEdit={authoring.execute} />
-                : <p className="text-sm text-text-2">This workflow returns the result of its last task.</p>;
+                : <>
+                    <p className="text-sm text-text-2">This workflow returns the result of its last task.</p>
+                    {options.supported_definition_versions?.includes(3) ? <>
+                        <p className="text-xs text-text-3">To return something else, or to run a task only when a condition is met, turn on the detailed settings for its steps.</p>
+                        <GlassButton type="button" size="sm" variant="subtle" onClick={() => setBuilderConversion('settings')}>Turn on detailed settings</GlassButton>
+                    </> : null}
+                </>;
         }
         const region = builderRegion(draft);
         const step = region ? builderSteps(region).get(id) : undefined;
@@ -1462,16 +1473,16 @@ export function WorkflowEditorDialog({
                         panel: <WorkflowAskAiTab assist={assist} inputId={askAiInputId} onReload={original ? reloadSaved : undefined} />,
                     } : undefined} />
             </WorkflowHistoryBoundary></div> : null}
-            {builderConversion ? <ConfirmDialog title="Use decisions and loops in this workflow?"
+            {builderConversion ? <ConfirmDialog title={builderConversion === 'settings' ? 'Turn on detailed settings?' : 'Use decisions and loops in this workflow?'}
                 description="Your tasks keep their order, and what each one reads is written down. After you save, this workflow can't go back to a plain list of tasks."
-                confirmLabel="Add it" cancelLabel="Keep the plain list" tone="primary"
+                confirmLabel={builderConversion === 'settings' ? 'Turn on' : 'Add it'} cancelLabel="Keep the plain list" tone="primary"
                 onClose={() => setBuilderConversion(null)} onConfirm={() => convertInBuilder(builderConversion)}>
                 <p className="text-xs text-text-2">Nothing changes in the saved workflow until you choose Save workflow. The classic editor can still run it, but not edit its steps.</p>
             </ConfirmDialog> : null}
             {!accessLost && authoring.pending ? <ConfirmDialog
-                title={authoring.pending.command.type === 'remove' ? 'Remove this flow block?' : 'Move this flow block?'}
+                title={authoring.pending.command.type === 'remove' ? 'Remove this step?' : 'Move this step?'}
                 description={authoring.pending.message}
-                confirmLabel={authoring.pending.command.type === 'remove' ? 'Remove block' : 'Move block'}
+                confirmLabel={authoring.pending.command.type === 'remove' ? 'Remove step' : 'Move step'}
                 cancelLabel="Keep draft unchanged" onClose={authoring.cancel} onConfirm={authoring.confirm}>
                 {authoring.pending.impact.length ? <ul className="space-y-2 text-xs text-text-2" aria-label="Affected draft references">
                     {authoring.pending.impact.map((impact, index) => <li key={index} className="break-words">
