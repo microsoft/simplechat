@@ -16,6 +16,7 @@ from config import (
     INBOUND_MCP_RESOURCE_PATH,
     TENANT_ID,
 )
+from functions_appinsights import log_event
 
 
 INBOUND_MCP_SETTINGS_DEFAULTS = {

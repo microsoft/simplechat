@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.285)**
+
+#### Bug Fixes
+
+*   **Inbound MCP Check Reports an Endpoint It Cannot Reach**
+    *   When the check that App Service Authentication lets requests reach the inbound MCP endpoints could not reach one (a timeout or a refused connection), it failed with an error: the check returned HTTP 500, and saving Admin Settings while turning inbound MCP on failed the same way.
+    *   The check now lists that endpoint as failed and logs a warning, so the check returns its endpoint results and the save is refused with the message that names the excluded paths.
+    *   (Ref: `functions_mcp_server_config.py`, `test_inbound_mcp_probe_failure_logging.py`, `INBOUND_MCP_PROBE_FAILURE_LOGGING_FIX.md`)
+
 ### **(v1.0.277)**
 
 #### New Features
