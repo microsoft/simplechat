@@ -2,7 +2,7 @@
 # test_workflow_task_builder.py
 """
 Functional test for the workflow task builder.
-Version: 1.0.275
+Version: 1.0.278
 Implemented in: 1.0.275
 
 This test ensures that the definitions the task builder produces, and the saved workflows it only
@@ -51,6 +51,7 @@ def test_builder_logic_contracts():
 def test_every_definition_the_builder_produces_compiles(definitions):
     assert set(definitions) == {
         "untouched_structured", "untouched_chain", "inserted_task", "reordered", "first_removed", "decision_with_branch",
+        "plain_decision", "plain_choice",
     }
     for name, item in definitions.items():
         assert item["errors"] == [], name
