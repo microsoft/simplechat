@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.275)**
+
+#### New Features
+
+*   **Task Builder: Build a Workflow by Dragging Boxes**
+    *   **Open task builder** in a workflow's **Tasks** card fills the window with the workflow's tasks as boxes joined by lines, left to right or top to bottom. Drag a box onto a line to change when it runs, drag a new step from the list, or draw a line from one box to the next. Spacing takes care of itself, and a loop that grows pushes what comes after it.
+    *   There is a box for every kind of step: **Task**, **Decision**, **For each**, **Repeat until**, **Gather results** and **Skip ahead**. Select one to open its settings beside the canvas.
+    *   Every saved workflow opens in it as it is. Nothing is migrated, opening one changes nothing, and workflows run as before. A plain list of tasks stays a plain list until you add a decision or a loop, and the builder asks first, because that can't be undone after you save.
+    *   A step you add reads the result of the step before it. When you move, insert or remove steps, an input named **previous** follows the line. After a decision it reads whichever path ran. An input you pointed somewhere else keeps your choice.
+    *   Anything to fix before saving is shown on the box it is about. **Ask AI**, with the microphone when speech input is on, works on the whole workflow or on one task.
+    *   **List authoring** and **Flow authoring** are still there for structured workflows.
+    *   (Ref: `WorkflowTaskBuilder.tsx`, `workflowBuilder.ts`, `workflowFlow.ts`, `test_workflow_task_builder.py`, `test_v2_workflow_task_builder.py`, `WORKFLOW_TASK_BUILDER.md`)
+
 ### **(v1.0.274)**
 
 #### Bug Fixes

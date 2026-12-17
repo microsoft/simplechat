@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import {
     applyWorkflowEdit, workflowDraftStructure, type WorkflowEditCommand, type WorkflowEditImpact, type WorkflowEditResult,
 } from '../../lib/workflowAuthoring';
+import { isFlowRegion } from '../../lib/workflowFlow';
 import { workflowErrorMessage, type WorkflowDefinition, type WorkflowEditorOptions } from '../../lib/workflowEditor';
 import type { WorkflowAuthoringFocus } from './WorkflowFlowAuthoring';
 
@@ -15,7 +16,7 @@ interface PendingEdit {
 }
 
 export function useWorkflowAuthoring({
-    draft, options, readOnly, saving, onChange, onError, getDraft, onRejected,
+    draft, options, readOnly, saving, onChange, onError, getDraft, onRejected, applyEdit = applyWorkflowEdit,
 }: {
     draft: WorkflowDefinition;
     options: WorkflowEditorOptions;
@@ -25,9 +26,11 @@ export function useWorkflowAuthoring({
     onError: (message: string) => void;
     getDraft?: () => WorkflowDefinition;
     onRejected?: () => void;
+    /** How a command changes the draft. The task builder has its own, which also edits a plain list. */
+    applyEdit?: typeof applyWorkflowEdit;
 }) {
-    const latest = useRef({ draft, options, readOnly, saving, onChange, onError, getDraft, onRejected });
-    latest.current = { draft, options, readOnly, saving, onChange, onError, getDraft, onRejected };
+    const latest = useRef({ draft, options, readOnly, saving, onChange, onError, getDraft, onRejected, applyEdit });
+    latest.current = { draft, options, readOnly, saving, onChange, onError, getDraft, onRejected, applyEdit };
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [positions, setPositions] = useState(() => new Map<string, { x: number; y: number }>());
     const [collapsed, setCollapsed] = useState(() => new Set<string>());
@@ -48,7 +51,7 @@ export function useWorkflowAuthoring({
             return { status: 'rejected', message: 'Editing is unavailable while this workflow is read-only or being saved.' };
         }
         try {
-            return applyWorkflowEdit(current.getDraft?.() ?? current.draft, command, current.options, confirmed);
+            return current.applyEdit(current.getDraft?.() ?? current.draft, command, current.options, confirmed);
         } catch (cause: unknown) {
             return { status: 'rejected', message: workflowErrorMessage(cause, 'The draft edit could not be applied. No changes were saved.') };
         }
@@ -71,11 +74,14 @@ export function useWorkflowAuthoring({
         if (current.onChange(result.workflow, command, result.selectedId) === false) return 'rejected';
         const structural = command.type === 'add' || command.type === 'move' || command.type === 'remove';
         if (structural) {
-            const before = new Map(workflowDraftStructure(current.draft).nodes.map((node) => [node.id, node.parent_id]));
-            const after = new Map(workflowDraftStructure(result.workflow).nodes.map((node) => [node.id, node.parent_id]));
-            setPositions((positions) => new Map([...positions].filter(([id]) =>
-                after.has(id) && before.get(id) === after.get(id))));
-            setCollapsed((collapsed) => new Set([...collapsed].filter((id) => after.has(id))));
+            // A plain list has no blocks to keep in place or folded.
+            if (isFlowRegion(current.draft.flow) && isFlowRegion(result.workflow.flow)) {
+                const before = new Map(workflowDraftStructure(current.draft).nodes.map((node) => [node.id, node.parent_id]));
+                const after = new Map(workflowDraftStructure(result.workflow).nodes.map((node) => [node.id, node.parent_id]));
+                setPositions((positions) => new Map([...positions].filter(([id]) =>
+                    after.has(id) && before.get(id) === after.get(id))));
+                setCollapsed((collapsed) => new Set([...collapsed].filter((id) => after.has(id))));
+            }
             setSelectedId(result.selectedId);
             requestFocus(result.selectedId, command.type === 'add');
             setAnnouncement(command.type === 'add' ? 'Block added to the unsaved draft.'

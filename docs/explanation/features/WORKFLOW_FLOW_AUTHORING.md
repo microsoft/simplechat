@@ -6,6 +6,8 @@ Updated for M5C in version: **0.261.123**
 
 Application version tracking: `application\single_app\config.py`.
 
+From **1.0.275** the [task builder](WORKFLOW_TASK_BUILDER.md) edits the same draft by dragging boxes, and also opens plain lists of tasks. List and Flow authoring are unchanged.
+
 ## Purpose and scope
 
 M5B lets authorized personal and group workflow authors edit one supported
