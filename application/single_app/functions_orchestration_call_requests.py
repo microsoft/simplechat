@@ -114,6 +114,8 @@ class StepCalls:
         self.descriptor, self.gate = descriptor, gate
         self.digest = step_digest(step)
         self.misses = {}
+        # The model reply each miss was last counted in: calls written together are one miss.
+        self._missed_in = {}
         self.paused = None
         # Whether each call this step made can write, where no operation journal says so.
         self.writes = []
@@ -337,11 +339,12 @@ class StepCalls:
                 return f'{plugin_name}-{function_name}'
         return None
 
-    def prepare(self, kernel, call):
+    def prepare(self, kernel, call, reply=None):
         """``(call, answer)``: the call to make, or the typed result that answers it without one.
 
         The call returned is a copy wherever it differs, so the step's thread keeps what its model
-        wrote and what the person gave is never recorded as the model's.
+        wrote and what the person gave is never recorded as the model's. ``reply`` numbers the
+        model's reply the call is in, where the kernel says so.
         """
         try:
             function = kernel.get_function(call.plugin_name, call.function_name)
@@ -365,7 +368,9 @@ class StepCalls:
             counts = []
             for field in missing:
                 key = f'{call.plugin_name}.{name}.{field}'
-                self.misses[key] = self.misses.get(key, 0) + 1
+                if reply is None or self._missed_in.get(key) != reply:
+                    self.misses[key] = self.misses.get(key, 0) + 1
+                    self._missed_in[key] = reply
                 counts.append(self.misses[key])
             again = [field for field, count in zip(missing, counts) if count >= _MISSES_BEFORE_ASKING]
             personal = self.gate is not None and _is_m365(plugin) and all(

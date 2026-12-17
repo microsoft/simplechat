@@ -427,6 +427,15 @@ def test_a_recipient_left_out_twice_is_asked_for(run):
     assert run.recipients() == [[PERSON]]
 
 
+def test_two_calls_of_one_reply_that_lack_the_same_argument_are_one_miss(run):
+    """The model has not seen the first answer when it writes the second call."""
+    both = ChatMessageContent(role=AuthorRole.ASSISTANT, items=[
+        *mail("send-1").items, *mail("send-2", subject="Second").items,
+    ])
+    run.waits_on(both, mail("send-3"))
+    assert len(run.world.requests) == 2 and run.sent == []
+
+
 def test_a_stated_recipient_left_out_twice_is_stated_again_and_not_asked(run):
     run.plan(stated={"to_recipients": [PERSON]})
     run.go(mail("send-1"), mail("send-2"), mail("send-3", to_recipients=PERSON))

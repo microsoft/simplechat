@@ -21,7 +21,7 @@ class StepKernel(Kernel):
     async def invoke_function_call(self, function_call, chat_history, **kwargs):
         calls = current_step_calls()
         if calls is not None:
-            function_call, answer = calls.prepare(self, function_call)
+            function_call, answer = calls.prepare(self, function_call, kwargs.get('request_index'))
             if answer is not None:
                 chat_history.add_message(FunctionResultContent.from_function_call_content_and_result(
                     function_call_content=function_call, result=json.dumps(answer, ensure_ascii=False),
