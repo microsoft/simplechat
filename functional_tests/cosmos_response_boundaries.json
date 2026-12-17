@@ -21727,7 +21727,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "2ac433d87809036157d63f89f5fd39163e7e64f2d1d950cbbcb2d966848c3bb3"
+        "module_sha256": "4047a743565640444b9ed4bae6e9eab69030115ddae90fcd93290477b452e70c"
       },
       "classification": "normalized-strict",
       "contract": "The effect journal normalizes the SDK point mapping before deepcopy/canonical JSON. Conditional ETags and sticky unknown-effect outcomes are preserved; updated preparation prose is not delivery authority. Reviewed in 1.0.259: only which state a refused call is saved in changed; the Cosmos calls and their handling are unchanged.",
