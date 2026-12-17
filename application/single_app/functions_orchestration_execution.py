@@ -169,7 +169,7 @@ from functions_orchestration_memory import (
 from functions_model_capabilities import resolve_model_token_budget
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_approval import approval_run_id
-from functions_orchestration_approval_items import approval_delivery, held_by_step
+from functions_orchestration_approval_items import approval_delivery, approval_functions, held_by_step
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_planning import settle_planning_attempt
 from functions_orchestration_field_requests import (
@@ -1658,6 +1658,21 @@ class HarnessExecution:
         reader.recheck()
         return value
 
+    def _cards_of_an_ended_run(self):
+        """The approval cards its finished steps made, or None where that cannot be read.
+
+        Their state is said only where it is known: the run ends the same way without it.
+        """
+        if self.context is None or not approval_functions(self.record["plan"]):
+            return None
+        try:
+            with self.services.results.read_operation():
+                self._revalidate_context()
+                return held_by_step(self.record["plan"], self.context.task_results, self._read_gathered_value)
+        except Exception as exc:
+            _log_failure("The approval cards of an ended run could not be read.", self.record, exc)
+            return None
+
     def _gathered_m365_records(self):
         """The Microsoft 365 emails, events and files the run's action and agent steps read.
 
@@ -2090,6 +2105,9 @@ class HarnessExecution:
             # 0.261.546): one run's record held 99 copies of one failure.
             if failure not in failures:
                 failures.append(failure)
+        if held is None and status != "waiting":
+            # A run that was stopped or ended with an error may have made cards before it did.
+            held = self._cards_of_an_ended_run()
         if status == "cancelled" or current.get("cancellation_requested_at") or current.get("status") == "cancelled":
             status, prepared, citations, assets, charts = "cancelled", "", [], {}, {}
             m365_records, external_citations = [], []
@@ -2152,13 +2170,14 @@ class HarnessExecution:
                 self.record["plan"], statuses, held,
                 {
                     step.get("step_id"): [
-                        (entry["function"], not_made_text(entry)) for entry in step["person_fields_not_made"]
+                        (entry["function"], entry["item"], not_made_text(entry))
+                        for entry in step["person_fields_not_made"]
                     ]
                     for step in current.get("execution_steps") or []
                     if isinstance(step, dict) and step.get("person_fields_not_made")
                 },
             )
-            if held is not None and error is None and status not in {"waiting", "cancelled"} else []
+            if held is not None and status != "waiting" else []
         )
         # The reason decides the outcome here; the saved and published states keep their shape.
         visual_states = [

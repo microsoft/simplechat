@@ -281,7 +281,7 @@ flowchart TD
     D -- No --> F[The action is called]
     F --> G{Did the step make a card for every item of this kind?}
     G -- Yes --> H[Prepared for approval. Nothing is sent until the user approves the card]
-    G -- No --> M[Not delivered, with how many cards were made and why]
+    G -- No --> M[Not delivered, with which item has no card and why]
 ```
 
 - **Which action can promise one.** The action catalog gives each function's delivery mode. Only
@@ -293,26 +293,34 @@ flowchart TD
   its own function (`send_mail` or `create_calendar_invite`) returned a card that waits for the user.
   Nothing a model wrote is read. A step that was to make a meeting and made an email made no meeting.
   The receipts are kept with the step's result, so a step an earlier attempt finished counts too.
-- **Several items.** A step must make as many cards as it delivers items of that kind, or as many as
-  its `person_fields` state where that is more. With fewer, none of them reads as delivered, and the
-  note says "Only 1 of 2 emails are on approval cards."
+  A card made before the step waited, or by an earlier attempt of it, counts too: it is read from the
+  step's saved operations.
+- **Several items.** Each item the step's `person_fields` state needs a card of its own. The call that
+  makes a card is tied to its item before it is made, and the item's number is saved with the call.
+  Two cards for one item are one item. Where the step states none, or delivers more than it states,
+  the others are counted. If one is missing, none of that kind reads as delivered, and the note names
+  it by its subject.
 - **A missing item does not fail the turn.** The answer is delivered with the draft. When the reply
-  already says why an email or invite was not made, the delivery note does not repeat it.
+  already says why that very item was not made, the delivery note does not repeat it. A reason given
+  for a further call, or for another item, does not count.
 - **An action that changed after planning.** If it no longer holds the item when the step runs, the
   call is refused and nothing is sent. The reply says so.
-- **The answer's check** is told of each card the answer step reads, as an email or invite that waits
-  for approval and was not sent.
+- **The answer's check** is told of each card the answer step reads, as an email or invite this run
+  put on a card and did not send. Whether the user has approved it since is not stated, because an
+  answer can be written again later.
 - **A request to send something now** declares no approval item and works as before.
 
 | Delivery note | Meaning |
 | --- | --- |
 | No approval card was made for it. | The step finished and its calls made no card of that kind |
-| Only 1 of 2 emails are on approval cards. | Fewer cards than items |
+| Only 1 of the 2 planned emails are on approval cards. No card was made for "For Carol". | An item has no card of its own. Items that share a subject are counted under it |
 | The step that prepares it did not finish. A card it already made is still yours to approve or cancel. | The step failed or was stopped |
 
 In the V2 interface the rows read **Email for approval** and **Meeting for approval**, and a made one
 reads **Prepared for approval**. A step that finished is not enough: until the server has read the
-receipts the row stays **In progress**. A page loaded before the upgrade leaves the row out and shows
+receipts the row stays **In progress**. The receipts are also read when the run is stopped or ends with
+an error. Where they could not be, the row of a run that ended reads **Run ended**, and says that a
+card it already made is still the user's to approve or cancel. A page loaded before the upgrade leaves the row out and shows
 the rest of the plan. A saved plan with approval items cannot be frozen into a repeated workflow run,
 where nobody could approve them.
 

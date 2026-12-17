@@ -16,8 +16,10 @@ so the action catalog, the plan rules, the answer step and the end of the run al
   decides (``HOLDING_MODE``). ``holding_action_refs`` reads that from the catalog.
 - Whether one was made is read from the receipts of the step's own calls (``held_items``), never
   from what a model wrote. A step that was to make a meeting and made an email made no meeting.
-- ``approval_delivery`` compares the cards a step made with the items it was to make. Where there
-  are fewer cards than items, none of them is stated as delivered: the note says which is missing.
+- ``approval_delivery`` compares the cards a step made with the items it was to make. Each item the
+  plan states needs a card of its own: the receipt has the number of the item its call was, which the
+  step's gate gave it. Two cards for one item are one item. Where an item has no card, none of its
+  kind is stated as delivered, and the note names the missing one.
 """
 
 import json
@@ -41,7 +43,7 @@ APPROVAL_DELIVERY_MESSAGES = {
         'The step that prepares it did not finish. A card it already made is still yours to approve or cancel.'
     ),
     REASON_NO_CARD: 'No approval card was made for it.',
-    REASON_FEWER_CARDS: 'Only {held} of {expected} {items} are on approval cards.',
+    REASON_FEWER_CARDS: 'Only {held} of the {expected} planned {items} are on approval cards.',
 }
 
 
@@ -69,8 +71,9 @@ def _receipt_result(receipt):
 
 
 def held_items(receipts):
-    """The emails and invites a step's calls put on a card: ``[{'item', 'subject', 'card'}]``.
+    """The emails and invites a step's calls put on a card: ``[{'item', 'subject', 'card', 'number'}]``.
 
+    ``number`` is the plan's item the call was, or None where the plan states none.
     Read from the receipts of calls that were made. A call that is answered again from its receipt,
     as when a step continues after a form, is the same card and counts once.
     """
@@ -91,7 +94,10 @@ def held_items(receipts):
             continue
         seen.add(card)
         subject = action.get('subject')
-        found.append({'item': item, 'card': card, 'subject': subject.strip() if isinstance(subject, str) else ''})
+        found.append({
+            'item': item, 'card': card, 'subject': subject.strip() if isinstance(subject, str) else '',
+            'number': receipt.get('item'),
+        })
     return found
 
 
@@ -106,7 +112,7 @@ def held_outputs(values):
         {
             'kind': KIND_APPROVAL_ITEM,
             'description': _CARD_NAMES[entry['item']] + (f' "{entry["subject"]}"' if entry['subject'] else '')
-            + ' on a card that waits for the person to approve it; it has not been sent',
+            + ', put on a card for the person to approve; this run did not send it',
         }
         for entry in held_items([receipt for value in values for receipt in _receipts_of(value)])
     ]
@@ -151,16 +157,29 @@ def held_by_step(plan, task_results, read_value):
     }
 
 
+def _items_without_a_card(subjects, missing):
+    """The missing items by the subject the plan gives them. One without a subject is only counted."""
+    lines = []
+    for subject in dict.fromkeys(subjects[number] for number in missing if subjects[number]):
+        same = [number for number, other in subjects.items() if other == subject]
+        lines.append(
+            f'No card was made for "{subject}".' if len(same) == 1
+            else f'No card was made for {len(set(same) & set(missing))} of the {len(same)} called "{subject}".'
+        )
+    return lines
+
+
 def approval_delivery(plan, statuses, held, not_made=None):
     """Whether each email and invite the plan was to prepare for approval is on a card.
 
     Returns ``{'id', 'kind', 'state', 'message', 'noted'}`` entries, the last two only where it is
     not delivered. ``held`` is ``held_by_step``'s result. ``not_made`` gives, by step, each item that
-    was not made and why, as ``(function, sentence)``. ``noted`` says that those sentences, which the
-    reply states in a note of their own, account for every missing card.
+    was not made and why, as ``(function, number, sentence)``. ``noted`` says that those sentences,
+    which the reply states in a note of their own, account for every missing item. Only the sentence
+    of the missing item does: number 0 is a further call that was no item of the plan.
 
-    A step was to make as many items as it delivers, or as many as its ``person_fields`` state where
-    that is more.
+    Each item a step's ``person_fields`` state needs a card its own call made. Where the step delivers
+    more than it states, or states none, the others are counted.
     """
     deliverables, states = _planned_items(plan), []
     for deliverable in deliverables:
@@ -171,21 +190,32 @@ def approval_delivery(plan, statuses, held, not_made=None):
             declared = sum(
                 1 for other in deliverables if other['item'] == item and other['id'] in step['delivers']
             )
-            stated = {
-                entry.get('item', 1) for entry in step.get('person_fields') or () if entry.get('function') == function
-            }
-            expected = max(declared, len(stated))
-            made = sum(1 for entry in (held or {}).get(step['step_id']) or () if entry['item'] == item)
-            reasons = [text for name, text in (not_made or {}).get(step['step_id']) or () if name == function]
+            subjects = {}
+            for entry in step.get('person_fields') or ():
+                if entry.get('function') == function:
+                    number = entry.get('item', 1)
+                    subjects[number] = subjects.get(number) or entry.get('subject')
+            expected = max(declared, len(subjects))
+            cards = [entry for entry in (held or {}).get(step['step_id']) or () if entry['item'] == item]
+            missing = [number for number in subjects if all(card['number'] != number for card in cards)]
+            own = len(subjects) - len(missing)
+            # The items that are only counted, each by a card that is not a stated item's only one.
+            made = own + min(len(cards) - own, expected - len(subjects))
+            reasons = {}
+            for name, number, text in (not_made or {}).get(step['step_id']) or ():
+                if name == function and number and (number in missing or number not in subjects):
+                    reasons.setdefault(number, text)
+            unexplained = [number for number in missing if number not in reasons]
             if statuses.get(step['step_id']) not in ('completed', 'partial'):
                 messages.append(APPROVAL_DELIVERY_MESSAGES[REASON_STEP_NOT_COMPLETED])
                 noted = False
             elif made < expected:
                 text = APPROVAL_DELIVERY_MESSAGES[REASON_FEWER_CARDS if made else REASON_NO_CARD]
                 messages.append(' '.join([
-                    text.format(held=made, expected=expected, items=_PLURALS[item]), *reasons,
+                    text.format(held=made, expected=expected, items=_PLURALS[item]),
+                    *(_items_without_a_card(subjects, unexplained) if made or reasons else ()), *reasons.values(),
                 ]))
-                noted = noted and len(reasons) >= expected - made
+                noted = noted and not unexplained and len(reasons) >= expected - made
         if messages:
             states.append({
                 'id': deliverable['id'], 'kind': KIND_APPROVAL_ITEM, 'state': 'not_delivered',

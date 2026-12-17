@@ -264,7 +264,8 @@ export function deliverableKindLabel(deliverable: OrchestrationDeliverable): str
     }
 }
 
-export type DeliverableState = 'planned' | 'unavailable' | 'running' | 'delivered' | 'not_delivered' | 'turned_off';
+export type DeliverableState =
+    'planned' | 'unavailable' | 'running' | 'delivered' | 'not_delivered' | 'run_ended' | 'turned_off';
 
 export interface DeliverableRow {
     deliverable: OrchestrationDeliverable;
@@ -289,6 +290,7 @@ const DELIVERABLE_STATE_LABELS: Record<DeliverableState, string> = {
     running: 'In progress',
     delivered: 'Delivered',
     not_delivered: 'Not delivered',
+    run_ended: 'Run ended',
     turned_off: 'Turned off',
 };
 
@@ -308,6 +310,23 @@ export function stepUnfinishedByEndedRun(status: StepStatus | undefined, runStat
 
 /** Shown for a deliverable whose steps the run ended before finishing. */
 export const RUN_ENDED_DELIVERABLE_REASON = 'The run ended before this was finished.';
+
+/** Shown for an email or invite whose step began in a run that ended without the server's check of its card. */
+export const RUN_ENDED_CARD_REASON = 'A card it already made is still yours to approve or cancel.';
+
+/**
+ * An approval item the server has not checked, from its steps alone.
+ *
+ * A step can finish without making a card, and can make one and then fail. So once a step has
+ * begun, only the server's check says whether there is a card: until then the item is in progress,
+ * and a run that ended without the check says that it ended and leaves the card open.
+ */
+function uncheckedApprovalState(statuses: StepStatus[], runOver: boolean): DeliverableState {
+    if (statuses.some((status) => status !== 'pending' && status !== 'skipped')) {
+        return runOver ? 'run_ended' : 'running';
+    }
+    return runOver || statuses.includes('skipped') ? 'not_delivered' : 'planned';
+}
 
 /**
  * Each declared deliverable with the state its producing steps imply.
@@ -345,11 +364,13 @@ export function deliverableRows(
             state = check.state;
         } else {
             const statuses = enabled.map((step) => statusOf(step.step_id) ?? step.status);
-            if (statuses.length > 0 && statuses.every((status) =>
+            if (deliverable.kind === 'approval_item' && statuses.length > 0) {
+                state = uncheckedApprovalState(statuses, runEnded || runStatus === 'completed');
+                endedReason = state === 'not_delivered' && runEnded;
+            } else if (statuses.length > 0 && statuses.every((status) =>
                 status === 'completed'
                 || (status === 'partial' && runStatus === 'completed' && deliverable.kind === 'answer'))) {
-                // A step can finish without making a card. Only the server's check says that it did.
-                state = deliverable.kind === 'approval_item' ? 'running' : 'delivered';
+                state = 'delivered';
             } else if (statuses.some((status) => status === 'failed' || status === 'skipped' || status === 'cancelled')) {
                 state = 'not_delivered';
             } else if (runEnded && statuses.length > 0) {
@@ -370,6 +391,7 @@ export function deliverableRows(
             ...(deliverable.status === 'unavailable'
                 ? { reason: deliverable.unavailable_message || 'This is not available here.' }
                 : state === 'not_delivered' && check?.message ? { reason: check.message }
+                : state === 'run_ended' ? { reason: RUN_ENDED_CARD_REASON }
                 : endedReason ? { reason: RUN_ENDED_DELIVERABLE_REASON } : {}),
         };
     });

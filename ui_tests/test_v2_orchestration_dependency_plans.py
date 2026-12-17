@@ -377,6 +377,37 @@ def test_an_email_for_approval_reads_as_prepared_only_once_its_card_was_made(edi
     assert not overflow
 
 
+@pytest.mark.parametrize("width", [1440, 390])
+def test_an_ended_run_does_not_leave_an_email_for_approval_in_progress(editor_ui, width):
+    """Version 1.0.270: without the server's check the row says the run ended, and denies no card."""
+    page, api = editor_ui
+    page.set_viewport_size({"width": width, "height": 900})
+    plan = _deliverables_plan()
+    plan["deliverables"].append({
+        "id": "note", "kind": "approval_item", "item": "email", "requested": "explicit", "status": "planned",
+        "description": "The summary email",
+    })
+    plan["steps"][3]["delivers"].append("note")
+    plan["steps"][3]["status"] = "completed"
+    view = mount_run_view(page, api, plan)
+    note = view.get_by_test_id("orchestration-deliverables").locator("[data-deliverable-id='note']")
+    expect(note).to_have_attribute("data-deliverable-state", "running")
+    page.evaluate(
+        """(runId) => {
+            const store = window.OrchHarness.stores.orchestration.useOrchestrationStore;
+            const plans = Object.entries(store.getState().plans).map(
+                ([key, plan]) => [key, plan.run_id === runId ? { ...plan, status: 'cancelled' } : plan],
+            );
+            store.setState({ plans: Object.fromEntries(plans) });
+        }""",
+        plan["run_id"],
+    )
+    expect(note).to_have_attribute("data-deliverable-state", "run_ended")
+    expect(note).to_contain_text("Run ended: A card it already made is still yours to approve or cancel.")
+    overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth")
+    assert not overflow
+
+
 def test_approval_card_shows_only_what_the_user_asked_for(editor_ui):
     page, api = editor_ui
     mount_editor(page, api, _deliverables_plan())

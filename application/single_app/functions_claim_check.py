@@ -290,8 +290,9 @@ of the plan provide. not_available lists what the person asked for that cannot b
 a note after the answer says so. delivered lists, by id, the images, charts, files and approval
 items this run delivers with this answer, each with its kind and description. A file among them may
 be one that a later step of the approved plan makes, from this answer or from other results of the
-run. An approval item is an email or a meeting invite on a card that waits for the person to approve
-it: it is what a request to prepare that email or invite for approval asks for, and nothing was sent.
+run. An approval item is an email or a meeting invite that this run put on a card for the person to
+approve: it is what a request to prepare that email or invite for approval asks for. This run did not
+send it. What the person has done with the card since is not known here.
 An item is one thing this answer must provide: a fact, a figure, an explanation, a list, a table,
 a chart, a comparison, a recommendation or a draft. A condition on how the answer is written, or
 on what it must not say, is not an item, and neither is what another step provides or what is

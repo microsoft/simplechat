@@ -236,6 +236,36 @@ test('an email for approval is prepared only when the server says its card was m
     assert.equal(rows[1].reason, 'No approval card was made for it.');
 });
 
+test('an ended run never leaves an email for approval in progress, and never denies its card (1.0.270)', () => {
+    const plan = normalizePlan({
+        planner_contract_version: 2,
+        deliverables: [{ id: 'note', kind: 'approval_item', item: 'email', requested: 'explicit', status: 'planned',
+                         description: 'The summary email' }],
+        steps: [{ step_id: 'mail', capability_id: 'action_invoke', role: 'gather', title: 'Prepare the email',
+                  outputs: [{ name: 'prepared', kind: 'structured-v1' }], delivers: ['note'] }],
+    });
+    const row = (stepStatus, runStatus) => deliverableRows(plan, () => stepStatus, undefined, undefined, runStatus)[0];
+    for (const runStatus of ['failed', 'cancelled', 'superseded', 'completed']) {
+        // The step began, so it may have made a card whatever became of it.
+        for (const stepStatus of ['completed', 'running', 'waiting', 'failed', 'cancelled']) {
+            const ended = row(stepStatus, runStatus);
+            assert.deepEqual([ended.state, ended.stateLabel, ended.reason], [
+                'run_ended', 'Run ended', 'A card it already made is still yours to approve or cancel.',
+            ], `${runStatus}/${stepStatus}`);
+        }
+        assert.equal(row('pending', runStatus).state, 'not_delivered');
+        // The server's check, where there is one, decides.
+        const checked = deliverableRows(plan, () => 'completed', undefined, normalizeDeliverableChecks([
+            { id: 'note', kind: 'approval_item', state: 'delivered' },
+        ]), runStatus)[0];
+        assert.equal(checked.stateLabel, 'Prepared for approval');
+    }
+    // While the run goes on, a step that failed may still have made one: the check comes at the end.
+    assert.deepEqual(['pending', 'completed', 'failed'].map((status) => row(status, 'running').state), [
+        'planned', 'running', 'running',
+    ]);
+});
+
 test('generated image inputs and answers are recognised from structured fields only', () => {
     const plan = presidentsPlan();
     assert.equal(bindsGeneratedImage(plan, binding('washington', 'image')), true);

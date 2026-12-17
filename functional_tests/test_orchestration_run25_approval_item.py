@@ -9,17 +9,22 @@ This test ensures, on the scrubbed turns of TRE-15 and OIG-10 in run 25 (run25_p
 that the planner is told which actions hold an email or an invite for approval and may declare each
 as an ``approval_item``; that only an action step that holds it can deliver one; that where none
 does the item is unavailable and its draft belongs in the answer; that a finished run says each item
-is prepared only when its step's own calls put it on a card, so one card of two, or an email in
-place of a meeting, never reads as delivered; that going on without giving a recipient completes the
+is prepared only when its step's own calls put it on a card, so one card of two, two cards for one
+item, or an email in place of a meeting, never reads as delivered, and the reply names the item
+without a card; that a run that was stopped or ended with an error still says which cards it made;
+that going on without giving a recipient completes the
 turn with the draft, no card and the reason said once; and that an item promised for approval is
-never sent by an action that stopped holding it. The model, the action's own call and storage are
-the only doubles.
+never sent by an action that stopped holding it. The model, the call to Microsoft 365 and storage are
+the only doubles: each call goes through the step's own gate and operation journal.
 """
 
 import importlib
 import json
 import os
 import sys
+from contextlib import nullcontext
+from copy import copy
+from types import SimpleNamespace
 
 import pytest
 
@@ -228,8 +233,16 @@ def run_plan(*items, stated=(), step="mail"):
     }
 
 
-def stated_email(number):
-    return {"function": "send_mail", "field": "to_recipients", "origin": "request", "item": number, "value": [PERSON]}
+def stated_email(number, subject=None, person=PERSON):
+    return {
+        "function": "send_mail", "field": "to_recipients", "origin": "request", "item": number, "value": [person],
+        **({"subject": subject} if subject else {}),
+    }
+
+
+def made_for(number, card, **extra):
+    """The receipt of a call the step's gate tied to one of the plan's items."""
+    return {**receipt("send_mail", card, **extra), "item": number}
 
 
 @pytest.mark.parametrize("plan, receipts, states", [
@@ -258,19 +271,60 @@ def test_a_step_that_failed_after_making_a_card_does_not_deny_the_card():
 def test_a_reason_already_in_the_reply_is_not_said_twice_and_one_that_is_missing_is_said():
     plan, done = run_plan("email", "email"), {"mail": "completed"}
     one = {"mail": approval.held_items([receipt("send_mail", "card-1")])}
-    told = approval.approval_delivery(plan, done, one, {"mail": [("send_mail", "The email \"B\" was not made: why.")]})
-    silent = approval.approval_delivery(plan, done, {"mail": []}, {"mail": [("send_mail", "The email \"B\" was not made.")]})
+    told = approval.approval_delivery(plan, done, one, {"mail": [("send_mail", 2, "The email \"B\" was not made: why.")]})
+    silent = approval.approval_delivery(
+        plan, done, {"mail": []}, {"mail": [("send_mail", 2, "The email \"B\" was not made.")]},
+    )
     assert deliverables.delivery_notes(plan, done, visual_states=told) == ""
-    assert told[0]["message"] == 'Only 1 of 2 emails are on approval cards. The email "B" was not made: why.'
+    assert told[0]["message"] == 'Only 1 of the 2 planned emails are on approval cards. The email "B" was not made: why.'
     assert deliverables.delivery_notes(plan, done, visual_states=silent).count("Not delivered") == 2
 
 
-def test_the_answers_check_is_given_each_card_and_that_nothing_was_sent():
+PAIR = [stated_email(1, "For Bob"), stated_email(2, "For Carol")]
+SHARED = [stated_email(1, "Update"), stated_email(2, "Update", "carol@example.test"), stated_email(3, "Other")]
+
+
+@pytest.mark.parametrize("stated, receipts, reasons, message", [
+    # Two cards for one item are one item.
+    (PAIR, [made_for(1, "a"), made_for(1, "b")], [],
+     'Only 1 of the 2 planned emails are on approval cards. No card was made for "For Carol".'),
+    # A further call that was no item of the plan accounts for none of them.
+    (PAIR, [made_for(1, "a")], [("send_mail", 0, "The email \"For Bob\" was not made: why.")],
+     'Only 1 of the 2 planned emails are on approval cards. No card was made for "For Carol".'),
+    # Nor does a reason for an item that has its card.
+    (PAIR, [made_for(2, "a")], [("send_mail", 2, "Not this one.")],
+     'Only 1 of the 2 planned emails are on approval cards. No card was made for "For Bob".'),
+    # Items that share a subject are counted under it.
+    (SHARED, [made_for(1, "a"), made_for(3, "b")], [],
+     'Only 2 of the 3 planned emails are on approval cards. No card was made for 1 of the 2 called "Update".'),
+    # Without a subject there is only the count.
+    ([stated_email(1), stated_email(2)], [made_for(2, "a")], [],
+     "Only 1 of the 2 planned emails are on approval cards."),
+])
+def test_each_stated_item_needs_its_own_card_and_the_missing_one_is_named(stated, receipts, reasons, message):
+    plan, done = run_plan("email", stated=stated), {"mail": "completed"}
+    (state,) = approval.approval_delivery(plan, done, {"mail": approval.held_items(receipts)}, {"mail": reasons})
+    assert (state["state"], state["message"], state["noted"]) == ("not_delivered", message, False)
+
+
+def test_what_a_step_delivers_beyond_the_items_it_states_is_counted():
+    plan, done = run_plan("email", "email", stated=[stated_email(1, "For Bob")]), {"mail": "completed"}
+
+    def found(*receipts):
+        return [entry["state"] for entry in approval.approval_delivery(plan, done, {"mail": approval.held_items(list(receipts))})]
+
+    both = found(made_for(1, "a"), receipt("send_mail", "b"))
+    one = found(made_for(1, "a"))
+    assert both == ["delivered", "delivered"] and one == ["not_delivered", "not_delivered"]
+
+
+def test_the_answers_check_is_given_each_card_and_what_this_run_did_not_do():
     claim_check = importlib.import_module("functions_claim_check")
     outputs = approval.held_outputs([{"operation_receipts": [receipt("send_mail", "card-1")]}, "text", None])
     listed = claim_check.delivered_outputs(outputs)
     assert [entry["kind"] for entry in listed] == ["approval_item"]
-    assert 'Email "Update"' in listed[0]["description"] and "has not been sent" in listed[0]["description"]
+    # An answer may be written again after the person approved the card, so it says only what this run did.
+    assert listed[0]["description"] == 'Email "Update", put on a card for the person to approve; this run did not send it'
 
 
 def test_a_later_turn_is_told_the_item_by_its_kind():
@@ -287,25 +341,45 @@ def test_a_later_turn_is_told_the_item_by_its_kind():
 
 @pytest.fixture
 def world(harness, monkeypatch):  # noqa: F811
-    """A run whose action keeps a receipt for each email and invite it made, as the real one does."""
+    """A run whose action makes each call through the step's own journal, as the real plugin does."""
     world = World(harness, monkeypatch)
     actions = importlib.import_module("functions_orchestration_actions")
-    invoke = actions.invoke_action
+    monkeypatch.setattr(
+        importlib.import_module("functions_m365_execution"), "require_m365_execution_context",
+        lambda: SimpleNamespace(data_user_id="owner", workflow_id=None, run_id="run-1"),
+    )
+    monkeypatch.setattr(
+        importlib.import_module("functions_m365_pending_delivery"), "capture_workflow_delivery", lambda *args: None,
+    )
+    transport = SimpleNamespace(
+        action_id="mail-action", before_request=None, on_progress=None,
+        callback_context=lambda *args: nullcontext(),
+    )
+    plugin = SimpleNamespace(
+        _transport_for_operation=lambda name: transport, _mail_send_mode=HOLDING, _calendar_send_mode=HOLDING,
+    )
 
-    async def with_receipts(*args, **kwargs):
-        before = len(world.made)
-        result = await invoke(*args, **kwargs)
-        result["operation_receipts"] = [
-            receipt(function, f"card-{number}", subject=values.get("subject") or "Update")
-            for number, (function, values) in enumerate(world.made[before:], before + 1)
-        ]
-        return result
+    async def invoke(action_ref, task, context, **kwargs):
+        journal = world.operations._journal.get()
+        world.tasks.append(task)
+        called = world.model(task)
+        for function, parameters in called:
+            def make(function=function, parameters=parameters):
+                world.made.append((function, parameters))
+                card = f"card-{len(world.made)}"
+                return receipt(function, card, subject=parameters.get("subject") or "Update")["result"]
 
-    monkeypatch.setattr(actions, "invoke_action", with_receipts)
+            journal.call_m365(plugin, function, parameters, make)
+        return {
+            "root_id": None, "invocations": [], "calls": len(called), "findings": "Handled.", "artifacts": [],
+            "operation_receipts": journal.step_receipts(),
+        }
+
+    monkeypatch.setattr(actions, "invoke_action", invoke)
     return world
 
 
-def promise(world, steps, entries):
+def promise(world, steps, entries, *, replies=("The prepared update.", "The reply."), people=(PERSON,)):
     """Save the run's plan with these approval items, each on the step named for it."""
     for step in steps:
         step["delivers"] = [identifier for identifier, _item, owner in entries if owner == step["step_id"]]
@@ -316,7 +390,7 @@ def promise(world, steps, entries):
         return normalize(raw, *args, **kwargs)
 
     world.monkeypatch.setattr(world.harness.schema, "normalize_plan", with_items)
-    world.save(steps, replies=["The prepared update.", "The reply."])
+    world.save(steps, replies=list(replies), people=people)
 
 
 def states(world):
@@ -351,6 +425,124 @@ def test_continuing_without_answers_completes_with_the_draft_no_card_and_one_rea
     assert world.reply().count("you chose to continue without giving the recipient") == 1
     assert "Not delivered" not in world.reply()
     assert "The prepared update." in json.dumps(world.harness.model_calls[-1]["messages"])
+
+
+CAROL = "carol@example.test"
+
+
+def mail(subject, person=PERSON, body="The prepared update."):
+    return "send_mail", {"to_recipients": [person], "subject": subject, "body_content": body}
+
+
+def two_emails(world, *calls, stated=None, **options):
+    """One step that was to prepare two emails for approval, and what its model calls."""
+    promise(
+        world, [operate("mail", stated or [stated_email(1, "For Bob"), stated_email(2, "For Carol", CAROL)])],
+        [("bob_email", "email", "mail"), ("carol_email", "email", "mail")], people=(PERSON, CAROL), **options,
+    )
+    world.model = lambda task: list(calls)
+
+
+NEITHER = {"bob_email": "not_delivered", "carol_email": "not_delivered"}
+BOTH = {"bob_email": "delivered", "carol_email": "delivered"}
+
+
+def test_one_email_made_twice_does_not_stand_for_the_other(world):
+    two_emails(world, mail("For Bob"), mail("For Bob", body="Another text."))
+    world.start()
+    assert world.harness.read()["status"] == "completed" and len(world.made) == 2
+    assert states(world) == NEITHER
+    assert 'No card was made for "For Carol".' in world.reply()
+
+
+def test_a_refused_further_call_does_not_account_for_the_email_that_was_never_tried(world):
+    two_emails(world, mail("For Bob"), mail("For Bob", "else@example.test"))
+    world.start()
+    (entry,) = next(
+        step["person_fields_not_made"] for step in world.harness.read()["execution_steps"] if step["step_id"] == "mail"
+    )
+    assert (entry["item"], entry["label"]) == (0, "For Bob")
+    assert len(world.made) == 1 and states(world) == NEITHER
+    assert 'No card was made for "For Carol".' in world.reply()
+
+
+@pytest.mark.parametrize("second, found", [(CAROL, BOTH), (PERSON, NEITHER)], ids=["each", "one_twice"])
+def test_emails_with_one_subject_are_told_apart_by_their_recipients(world, second, found):
+    two_emails(
+        world, mail("Update"), mail("Update", second, body="The other text."),
+        stated=[stated_email(1, "Update"), stated_email(2, "Update", CAROL)],
+    )
+    world.start()
+    assert len(world.made) == 2 and states(world) == found
+    assert ('No card was made for 1 of the 2 called "Update".' in world.reply()) is (found is NEITHER)
+
+
+@pytest.mark.parametrize("second, found", [("For Carol", BOTH), ("For Bob", NEITHER)], ids=["each", "one_twice"])
+def test_a_step_continued_after_its_form_is_held_to_each_item(world, second, found):
+    asked = [{**entry, "subject": subject} for number, subject in ((1, "For Bob"), (2, "For Carol"))
+             for entry in ask("send_mail", "to_recipients", item=number)]
+    two_emails(world, mail("For Bob"), mail(second, CAROL if found is BOTH else PERSON, "Text."), stated=asked)
+    world.start()
+    world.answer({world.named("to_recipients", 1): [PERSON], world.named("to_recipients", 2): [CAROL]})
+    world.continue_answered()
+    assert len(world.made) == 2 and states(world) == found
+
+
+def retry(world, execution, reply):
+    """Run the failed run again; its finished steps are kept."""
+    harness, stopped = world.harness, world.harness.read()
+
+    def authorize():
+        return harness.bootstrap.read_owned_conversation("owner", "conversation-1")
+
+    probe = copy(execution.context)
+    probe.result_service = harness.services().results
+    child = harness.recovery.prepare_retry(
+        "run-1", "owner", {
+            "conversation_id": "conversation-1", "submission_id": "retry-once",
+            "expected_version": stopped["recovery_version"],
+        },
+        authorize=authorize, message_container=harness.messages,
+        validate=lambda current: harness.recovery.validate_resume(
+            current, probe, harness.settings, authorize, source_run_id=current["id"],
+        ),
+    )
+    assert "mail" in child["retry_reused_step_ids"]
+    harness.replies, harness.run_id = [reply], child["id"]
+    list(harness.prepare(execution_identity=world.identity()).execute())
+
+
+@pytest.mark.parametrize("second, found", [("For Carol", BOTH), ("For Bob", NEITHER)], ids=["each", "one_twice"])
+def test_a_retry_that_keeps_the_finished_step_reads_the_same_cards(world, second, found):
+    two_emails(
+        world, mail("For Bob"), mail(second, CAROL if found is BOTH else PERSON, "Text."),
+        replies=["The prepared update.", *[RuntimeError("The model is down.")] * 6],
+    )
+    execution = world.harness.prepare(execution_identity=world.identity())
+    list(execution.execute())
+    assert world.harness.read()["status"] == "failed" and states(world) == found
+    retry(world, execution, "The reply.")
+    assert world.harness.read()["status"] == "completed" and len(world.made) == 2
+    assert states(world) == found
+
+
+@pytest.mark.parametrize("ending, status", [("stopped", "cancelled"), ("out_of_time", "failed")])
+def test_a_run_that_ends_after_its_step_finished_still_says_which_cards_it_made(world, ending, status):
+    def stop():
+        if ending == "out_of_time":
+            raise importlib.import_module("functions_orchestration_checkpoints").CheckpointError("run_timeout")
+        record = world.harness.read()
+        record["cancellation_requested_at"] = "2026-12-18T09:00:00+00:00"
+        world.harness.runs.upsert_item(record)
+        return "The reply."
+
+    promise(
+        world, [operate("mail", [stated_email(1)])], [("summary_email", "email", "mail")],
+        replies=["The prepared update.", stop],
+    )
+    world.start()
+    assert world.harness.read()["status"] == status and len(world.made) == 1
+    assert states(world) == {"summary_email": "delivered"}
 
 
 def test_a_meeting_that_ends_as_an_email_is_not_a_meeting(world):

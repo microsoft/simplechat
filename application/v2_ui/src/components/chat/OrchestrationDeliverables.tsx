@@ -25,6 +25,7 @@ const STATE_TONE: Record<DeliverableState, string> = {
     delivered: 'text-ok',
     unavailable: 'text-warn',
     not_delivered: 'text-danger',
+    run_ended: 'text-warn',
     turned_off: 'text-warn',
 };
 
@@ -36,6 +37,7 @@ function StateIcon({ state }: { state: DeliverableState }) {
         case 'running':
             return <Loader2 size={13} className={clsx(className, 'animate-spin')} aria-hidden="true" />;
         case 'unavailable':
+        case 'run_ended':
             return <TriangleAlert size={13} className={className} aria-hidden="true" />;
         case 'not_delivered':
             return <XCircle size={13} className={className} aria-hidden="true" />;
@@ -47,7 +49,7 @@ function StateIcon({ state }: { state: DeliverableState }) {
 }
 
 function DeliverableItem({ row, compact }: { row: DeliverableRow; compact: boolean }) {
-    const warning = row.state === 'unavailable' || row.state === 'turned_off';
+    const warning = row.state === 'unavailable' || row.state === 'turned_off' || row.state === 'run_ended';
     return (
         <li
             data-deliverable-id={row.deliverable.id}
