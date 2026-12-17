@@ -1,0 +1,23 @@
+{
+    "about": "Scrubbed from two saved run 25 turns: the request, the one step each saved plan had, and the two write functions the planner was offered. Names, ids, addresses and document text are replaced.",
+    "cases": {
+        "TRE-15": {
+            "turn": 4,
+            "request": "Prepare the review meeting and summary email for my approval.",
+            "saved_step": {"step_id": "draft_reviewer_materials", "capability_id": "compose", "inputs": ["controls", "records", "lineage", "coverage", "challenge"]},
+            "actions": [
+                {"action_ref": "action:v1:global:mail", "type": "m365_email", "function": "send_mail", "delivery_mode": "draft_manual"},
+                {"action_ref": "action:v1:global:calendar", "type": "m365_calendar", "function": "create_calendar_invite", "delivery_mode": "draft_manual"}
+            ]
+        },
+        "OIG-10": {
+            "turn": 4,
+            "request": "Prepare the meeting and internal email for approval.",
+            "saved_step": {"step_id": "prepare_meeting_package", "capability_id": "compose", "inputs": ["case_memo", "review_pack"]},
+            "actions": [
+                {"action_ref": "action:v1:global:mail", "type": "m365_email", "function": "send_mail", "delivery_mode": "draft_manual"},
+                {"action_ref": "action:v1:global:calendar", "type": "m365_calendar", "function": "create_calendar_invite", "delivery_mode": "draft_manual"}
+            ]
+        }
+    }
+}

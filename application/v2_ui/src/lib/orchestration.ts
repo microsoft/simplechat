@@ -807,8 +807,11 @@ export interface ElicitationFieldSchema {
     title?: string;
     description?: string;
     default?: unknown;
-    /** A time of day as HH:MM, shown as a time input (from 1.0.179). */
-    format?: 'time';
+    /**
+     * A time of day as HH:MM, shown as a time input (from 1.0.179), or one date and time as
+     * YYYY-MM-DDTHH:MM, shown as a date and time input (from 1.0.268).
+     */
+    format?: 'time' | 'date-time';
     minimum?: number;
     maximum?: number;
 }

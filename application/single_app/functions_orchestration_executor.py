@@ -75,6 +75,7 @@ from functions_orchestration_output_wait import (
 )
 from functions_orchestration_final_attempt import attempt_is_final
 from functions_gap_loop import gathered_evidence
+from functions_orchestration_person_fields import asked_points, execution_order, states_person_fields
 from functions_orchestration_progress import (
     ProgressLedger, gather_again_decision,
 )
@@ -985,6 +986,10 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # digest of each one's identity (from 1.0.145). Server-only: public_step_record does not
         # name it.
         record['gathered'] = deepcopy(result['gathered'])
+    if result.get('person_fields_not_made'):
+        # The emails and invites this step did not make, by closed reason (from 1.0.268). The reply
+        # states each. Server-only: public_step_record does not name it.
+        record['person_fields_not_made'] = deepcopy(result['person_fields_not_made'])
     if result.get('model_binding'):
         record['model_binding'] = deepcopy(result['model_binding'])
     if result.get('task_completeness'):
@@ -1785,6 +1790,19 @@ def resume_waiting_dependency_step(
             or step.get("capability_id") not in {"action_invoke", "agent_invoke"}
         ):
             raise ResultContractError("result_wait_invalid")
+        field_requests = getattr(context, "field_requests", None)
+        if field_requests is not None and field_requests.owns(wait["request_id"], step["step_id"]):
+            # The server's own form (from 1.0.268). Its outcome was settled when this execution
+            # began, from the answer or from its expiry, and the question may be gone by now.
+            if field_requests.waiting(wait["request_id"]):
+                return build_step_result(
+                    status=STEP_STATUS_WAITING, task_result=context.task_results[step["step_id"]],
+                    wait=wait, summary="Waiting for your answers.",
+                )
+            return _run_dependency_step(
+                step, context, settings=settings, user_id=user_id, emit=emit, cancel_probe=cancel_requested,
+                resolver=_dependency_adapter, input_fingerprint=input_fingerprint,
+            )
         try:
             identity = context.agent_execution_identity
             if (
@@ -1917,6 +1935,10 @@ def _execute_dependency_plan(
         contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION,
         export_catalog=context.export_catalog,
     )
+    # Whether the plan states where its person fields come from; one saved before 1.0.268 does not,
+    # and runs as it did. Read here: the plan built below keeps only the plan's own contract.
+    context.person_fields_stated = states_person_fields(plan)
+    field_requests = getattr(context, 'field_requests', None) if context.person_fields_stated else None
     plan = validate_plan(
         plan, settings=settings, available_capability_ids=available,
         agent_names=[agent.get('name') for agent in context.agent_catalog or []],
@@ -2000,6 +2022,13 @@ def _execute_dependency_plan(
         'execution_deadline_at': context.execution_deadline_at,
     })
     records, statuses, hints = [], {}, []
+    context.step_statuses = statuses
+    if field_requests is not None:
+        field_requests.settle(context)
+
+    def asks_the_person(step):
+        return field_requests is not None and step['enabled'] and bool(asked_points(step))
+
     hint_limit = _replan_hint_limit(settings)
     context.accepted_partial_inputs = set()
     # Steps that ran an action whose functions only read, added by the action adapter.
@@ -2022,7 +2051,8 @@ def _execute_dependency_plan(
         else:
             _persist(persist, 'step', record)
 
-    for index, step in enumerate(steps):
+    # Each step keeps its place in the plan; a step that asks the person runs after the others.
+    for position, (index, step) in enumerate(execution_order(steps, asks_the_person)):
         step_id = step['step_id']
         ledger_place.update(step_id=step_id, capability_id=step['capability_id'])
         context.step_token_usage = {}
@@ -2040,6 +2070,9 @@ def _execute_dependency_plan(
             result = build_step_result(status=STEP_STATUS_SKIPPED, summary='Step is disabled.')
         elif any(statuses.get(dependency) == STEP_STATUS_WAITING for dependency in step['depends_on']):
             result = build_step_result(status=STEP_STATUS_WAITING, summary='Waiting for required results.')
+        elif asks_the_person(step) and field_requests.held_by_another(step):
+            # The run's one form asks for this step's fields too. The step that raised it holds it.
+            result = build_step_result(status=STEP_STATUS_WAITING, summary='Waiting for your answers.')
         elif any(
             statuses.get(dependency) not in (STEP_STATUS_COMPLETED, STEP_STATUS_PARTIAL)
             # A producer bound only through optional inputs may fail; the consumer discloses it.
@@ -2201,7 +2234,7 @@ def _execute_dependency_plan(
                 if checkpoints is not None:
                     checkpoints.begin_step(step, input_fingerprint)
                 save(running)
-                _emit(emit, {'type': 'step', 'phase': STEP_STATUS_RUNNING, **running, 'completed': index, 'total': len(steps)})
+                _emit(emit, {'type': 'step', 'phase': STEP_STATUS_RUNNING, **running, 'completed': position, 'total': len(steps)})
                 try:
                     result = _run_dependency_step(
                         step, context, settings, user_id, emit, step_cancel, resolver,
@@ -2228,7 +2261,7 @@ def _execute_dependency_plan(
                         _log_transient_retry(context, step, result, delay=delay, waits=waits)
                         _emit(emit, {
                             'type': 'step', 'phase': STEP_STATUS_RUNNING, **running,
-                            'summary': _TRANSIENT_RETRY_SUMMARY, 'completed': index, 'total': len(steps),
+                            'summary': _TRANSIENT_RETRY_SUMMARY, 'completed': position, 'total': len(steps),
                         })
                         if not _pause_before_retry(step_cancel, delay=delay):
                             break
@@ -2245,7 +2278,7 @@ def _execute_dependency_plan(
                             break
                         _emit(emit, {
                             'type': 'step', 'phase': STEP_STATUS_RUNNING, **running,
-                            'summary': recovery['summary'], 'completed': index, 'total': len(steps),
+                            'summary': recovery['summary'], 'completed': position, 'total': len(steps),
                         })
                         result = _run_dependency_step(
                             step, context, settings, user_id, emit, step_cancel, resolver,
@@ -2388,11 +2421,15 @@ def _execute_dependency_plan(
         save(record)
         records.append(record)
         _record_step_ended(context, step, record, result)
-        _emit(emit, {'type': 'step', 'phase': status, **record, 'completed': index + 1, 'total': len(steps)})
+        _emit(emit, {'type': 'step', 'phase': status, **record, 'completed': position + 1, 'total': len(steps)})
 
+    records.sort(key=lambda record: record['step_index'])
     enabled = [step for step in steps if step['enabled']]
     required = [step for step in enabled if not step['optional']] or enabled
-    waiting = any(statuses[step['step_id']] == STEP_STATUS_WAITING for step in required)
+    # A step that waits on the run's form keeps the run open, optional or not: the form is shown.
+    waiting = any(statuses[step['step_id']] == STEP_STATUS_WAITING for step in required) or any(
+        statuses[step['step_id']] == STEP_STATUS_WAITING for step in enabled if asks_the_person(step)
+    )
     complete = bool(required) and all(statuses[step['step_id']] == STEP_STATUS_COMPLETED for step in required)
     message, response_reference, citations = '', None, []
     authorized_references = set()

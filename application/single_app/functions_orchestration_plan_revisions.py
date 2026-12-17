@@ -89,11 +89,12 @@ _PLAN_FIELDS = (
     'planner_contract_version', 'intent', 'assumptions', 'approval', 'status',
     'steps', 'inputs', 'outputs', 'validation', 'edit_version',
     'final_response', 'model_routing', 'planner', 'deliverables', 'requires_fresh_review',
+    'person_fields_version',
 )
 _STEP_FIELDS = (
     'step_id', 'capability_id', 'title', 'rationale', 'arguments', 'depends_on',
     'optional', 'enabled', 'estimated_cost', 'status',
-    'role', 'inputs', 'outputs', 'model_task', 'model_binding', 'delivers',
+    'role', 'inputs', 'outputs', 'model_task', 'model_binding', 'delivers', 'person_fields',
 )
 _QUESTION_FIELDS = (
     'elicitation_id', 'contract_version', 'run_id', 'revision', 'message',

@@ -32,6 +32,7 @@ import os
 import re
 import sys
 import types
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -130,6 +131,13 @@ def _assignment(tree, name):
     )
 
 
+def _person_field_definitions():
+    return _definitions("functions_orchestration_person_fields.py", seed={
+        "unicodedata": unicodedata, "datetime": datetime,
+        "ZoneInfo": ZoneInfo, "ZoneInfoNotFoundError": ZoneInfoNotFoundError,
+    })
+
+
 def _definitions(filename, seed=None, names=None):
     """Load real functions/constants with only explicitly supplied, offline dependencies."""
     if filename == REGISTRY_FILE:
@@ -202,6 +210,8 @@ def _definitions(filename, seed=None, names=None):
                 "functions_orchestration_source_context.py",
                 seed=_definitions("elicitation_choices.py"), names={"CLARIFICATION_REASONS"},
             ),
+            # Where each field only a person gives comes from (from 1.0.268). Pure, so loaded real.
+            **_person_field_definitions(),
             "compute_workflow_run_waits": run_wait["compute_workflow_run_waits"],
             "stored_workflow_run_waits": run_wait["stored_workflow_run_waits"],
             "Draft202012Validator": _OfflineDraftValidator,
@@ -277,6 +287,8 @@ def _definitions(filename, seed=None, names=None):
             # What an earlier output the request acts on was made by (from 1.0.262). No evaluation
             # request acts on one; the module is pure, so the real one is loaded.
             **_definitions("functions_orchestration_acts_on.py"),
+            # The rules for fields only a person gives (from 1.0.268), loaded real as well.
+            **_person_field_definitions(),
             # The planner's calls and findings go through an exchange of the turn's ledger.
             # With no store it records in memory, so the real class is loaded, not doubled.
             "Exchange": _definitions(

@@ -98,6 +98,10 @@ class DueQueryContainer:
                 lease = item.get("execution_lease")
                 if lease is not None and datetime.fromisoformat(lease["expires_at"]) > now:
                     continue
+                # A run waiting on the server's own form, until it ends or is stopped (from 1.0.268).
+                not_before = item.get("scheduler_not_before")
+                if not_before and not_before > now.isoformat() and not item.get("cancellation_requested_at"):
+                    continue
                 due = item.get("status") in {"waiting", "running"} or (
                     item.get("status") in {"completed", "failed", "cancelled"}
                     and item.get("finalization_status") == "pending"

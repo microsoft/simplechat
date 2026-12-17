@@ -114,6 +114,10 @@ from functions_orchestration_shown_outputs import CAPABILITY_SHOWN_OUTPUTS, LATE
 from functions_orchestration_acts_on import (
     RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, RULE_CHART_VALUES_NOT_BOUND, acts_on_findings,
 )
+from functions_orchestration_person_fields import (
+    RULE_ALREADY_ASKED, RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_NOT_WRITTEN, RULE_SOURCE_NOT_ALLOWED,
+    normalize_person_fields, person_field_findings,
+)
 # The merge engine imports only the standard library; plan validation shares its option rules.
 from functions_tabular_merge import (
     TABULAR_COLUMN_MAPPING_PROFILE, TabularMergeError, display_header_name,
@@ -207,8 +211,9 @@ ELICITATION_PRIMITIVE_TYPES = ('string', 'number', 'integer', 'boolean')
 ELICITATION_MAX_PROPERTIES = 12
 ELICITATION_MAX_ENUM_VALUES = 40
 # String formats a question field may declare (from 1.0.179): a time of day as HH:MM.
-ELICITATION_STRING_FORMATS = ('time',)
+ELICITATION_STRING_FORMATS = ('time', 'date-time')
 ELICITATION_TIME_PATTERN = re.compile(r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
+ELICITATION_DATE_TIME_PATTERN = re.compile(r'^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$')
 ELICITATION_MAX_ARRAY_ITEMS = 100
 
 # Hard ceilings, independent of the administrator's own limits. These bound what the
@@ -324,7 +329,7 @@ STEP_FIELDS = frozenset({
     # Auto routing: the planner may name a task category; only the server assigns a binding.
     'model_task', 'model_binding',
     # Deliverables: the planner names what a step delivers; the server derives its brief.
-    'delivers', 'deliverable_context',
+    'delivers', 'deliverable_context', 'person_fields',
 })
 
 
@@ -2360,7 +2365,7 @@ def validate_dependency_plan(
                 'status': STEP_STATUS_PENDING,
                 **({'model_task': raw['model_task'].strip()} if 'model_task' in raw else {}),
                 **({'model_binding': deepcopy(raw['model_binding'])} if 'model_binding' in raw else {}),
-                **({'delivers': deepcopy(raw['delivers'])} if 'delivers' in raw else {}),
+                **({'delivers': deepcopy(raw['delivers'])} if 'delivers' in raw else {}), **_person_fields(raw, capability_id),
             }
             step_input_specs(step)
             if capability_id == 'document_analyze' and not arguments.get('document_ids') and 'sources' not in step['inputs']:
@@ -2943,7 +2948,7 @@ def _accepted_choice_plan_facts(plan, seeds, result_documents):
 def validate_plan_requirements(
     plan, seeds=None, *, allow_changes=False, unused_sources_stand=False, coverage_names=None,
     result_documents=None, result_producers=None, workflow_planning=None, accepted_choices=None,
-    acts_on=None, maker_is_available=None, standing_rules=frozenset(),
+    acts_on=None, maker_is_available=None, standing_rules=frozenset(), person_fields=None,
 ):
     """Do not silently lose selected operations or sources during normalization.
 
@@ -2974,6 +2979,9 @@ def validate_plan_requirements(
 
     ``standing_rules`` are the rules of ``STANDING_RULES`` this plan stands without meeting, after its
     planner was told. Every other rule is still checked.
+
+    ``person_fields`` is what ``validate_person_fields`` needs to hold a new plan to the fields only
+    a person gives (from 1.0.268). It is given for every plan a planner wrote, an edited one too.
     """
     seeds = seeds or {}
     if not allow_changes and accepted_choices:
@@ -3063,6 +3071,8 @@ def validate_plan_requirements(
     validate_chart_records(plan, result_producers, standing_rules)
     if not allow_changes and not plan.get('not_delivered') and not plan.get('undelivered_files'):
         validate_acts_on(plan, acts_on, result_producers, maker_is_available, standing_rules)
+    if person_fields is not None:
+        validate_person_fields(plan, standing_rules=standing_rules, **person_fields)
     return plan
 
 
@@ -5089,6 +5099,9 @@ def validate_elicitation_response(elicitation, response):
         if rules.get('format') == 'time' and not ELICITATION_TIME_PATTERN.match(str(value)):
             errors.append(f"'{name}' must be a time of day as HH:MM.")
             continue
+        if rules.get('format') == 'date-time' and not ELICITATION_DATE_TIME_PATTERN.match(str(value)):
+            errors.append(f"'{name}' must be a date and time as YYYY-MM-DDTHH:MM.")
+            continue
         if isinstance(value, (int, float)) and not isinstance(value, bool) and (
             ('minimum' in rules and value < rules['minimum']) or ('maximum' in rules and value > rules['maximum'])
         ):
@@ -5236,3 +5249,64 @@ def step_value_feedback(raw):
         **({'step_value_truncated': True, 'step_value_length': len(text)} if truncated else {}),
         'step_object_shape': deepcopy(STEP_OBJECT_SHAPE),
     }
+
+
+# ----------------------------------------------------------------------------------------
+# Fields only a person gives (from 1.0.268; functions_orchestration_person_fields)
+# ----------------------------------------------------------------------------------------
+
+def _person_fields(raw, capability_id):
+    """A step's readable ``person_fields``, for the one kind of step that states them."""
+    entries = normalize_person_fields(raw.get('person_fields')) if capability_id == 'action_invoke' else None
+    return {} if entries is None else {'person_fields': entries}
+
+
+_PERSON_FIELD_CORRECTIONS = {
+    RULE_NOT_ACCOUNTED: (
+        'Each listed step may send or create something for other people. State in its person_fields '
+        'where every needed field of each function it calls comes from. State "ask" for one nobody '
+        'gave: the server asks for it before the step runs. State [] when the step calls none of them.'
+    ),
+    RULE_NOT_ANSWERED: (
+        'No answer of this turn gives this field. State "request" if the message gives it, or "ask".'
+    ),
+    RULE_SOURCE_NOT_ALLOWED: (
+        'This field cannot be taken from that source here. "found" needs delivery_mode draft_manual, and '
+        'the directory or a named input this step reads. State "request" if the message gives the value, or "ask".'
+    ),
+    RULE_NOT_WRITTEN: (
+        'The addresses in people are not in anything the user wrote, and this item goes out without the '
+        'user seeing it. State "ask" for a needed field, and leave the others out. The reply tells the user '
+        'who was left out.'
+    ),
+    RULE_ALREADY_ASKED: (
+        'The person was already asked in this turn and is not asked again. Use a value in '
+        'person_field_answers as "answer", or prepare the content without sending or creating it.'
+    ),
+}
+
+
+def validate_person_fields(
+    plan, *, actions, answers=(), asked=(), words=None, kept=frozenset(), standing_rules=frozenset(),
+):
+    """Return a plan that does not say where its person fields come from to its planner.
+
+    Every finding of the plan goes back at once, under the first rule it does not meet. ``kept``
+    are the finished steps of an earlier attempt, which nobody is asked to write again. Each of
+    these rules is a standing rule: it is never what ends a turn.
+    """
+    findings = person_field_findings(
+        {'steps': [step for step in plan['steps'] if step['step_id'] not in kept]}, actions, answers, asked, words,
+    )
+    unmet = [rule for rule in _PERSON_FIELD_CORRECTIONS if findings.get(rule) and rule not in standing_rules]
+    if unmet:
+        raise PlanValidationError(
+            'The plan does not say where a field only a person gives comes from.',
+            code='selected_requirements_missing', rule=unmet[0],
+            feedback={
+                'person_fields_not_settled': [
+                    {'rule': rule, **finding} for rule in unmet for finding in findings[rule]
+                ][:PLAN_FEEDBACK_MAX_PROBLEMS],
+                'correction': ' '.join(_PERSON_FIELD_CORRECTIONS[rule] for rule in unmet),
+            },
+        )

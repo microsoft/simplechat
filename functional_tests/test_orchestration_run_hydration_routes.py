@@ -156,6 +156,8 @@ def _load_projections():
         "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
         "reply_is_retracted": lambda message: False,
         "build_person_wait": build_person_wait,
+        # No run here waits on a form of its own (from 1.0.268).
+        "form_choices": lambda record, request_id: None,
     }
     exec(compile(ast.Module(body=picked, type_ignores=[]), str(ROUTE_FILE), "exec"), namespace)
     return namespace

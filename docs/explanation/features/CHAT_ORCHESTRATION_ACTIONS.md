@@ -58,6 +58,11 @@ and automatic delivery submits it through the existing authorized path. Plan app
 does not turn manual delivery into automatic sending. A draft or schedule is not reported
 as sent, and Graph acceptance does not prove recipient delivery.
 
+From **1.0.268**, a step that sends mail or creates an invite also states where each recipient,
+attendee and time comes from (`person_fields`). What nobody gave is asked for in one form before the
+step runs, and the write is held to the stated values. See
+[a form before a step](ORCHESTRATION_STEP_FIELD_FORM.md).
+
 Private claimed receipts recover confirmed tool results without making the same call
 again. A changed payload, an unfinished effect, or new calls beyond the recovered work
 stop for review rather than being blindly replayed. Remote agents without local tool

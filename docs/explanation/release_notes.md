@@ -12,6 +12,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Workflows, saved analysis and file publication behave as before. The import layering guard's allow-list goes from 90 to 76 links.
     *   (Ref: `functions_workflow_results.py`, `functions_workflow_node_results.py`, `functions_workflow_result_sections.py`, `import_layers.json`, `test_workflow_result_layering.py`, `IMPORT_LAYERING_WORKFLOW_RESULTS_FIX.md`)
 
+### **(v1.0.268)**
+
+#### New Features
+
+*   **An Email or Invite Asks for What Only You Can Give, in One Form**
+    *   "Prepare the review meeting and the summary email for my approval" could come back as text with placeholders, because nobody had said who or when. The plan now states where each recipient, attendee and time comes from. What nobody gave is asked for in one form, beside the prepared content, before the email or invite is made.
+    *   A recipient, attendee, date or time is never made up. The email or invite is made only with the values stated, and an address looked up in the directory is used only when the item waits for your approval on a card.
+    *   **Continue without** completes the reply with the prepared content and says why nothing was made. So does a form nobody answers within 24 hours, and a workflow's run, where there is nobody to ask.
+    *   Approval works as before. If an action is set to send automatically or after a delay, the form says so, and the item goes only to addresses you wrote: in your request, an earlier message, an answer, the plan editor or a workflow task's saved instructions. An address from a document or an earlier reply is asked for, or left out and named in the reply.
+    *   (Ref: `functions_orchestration_person_fields.py`, `functions_orchestration_field_requests.py`, `UserInputCards.tsx`, `test_orchestration_person_words.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`)
+
 ### **(v1.0.267)**
 
 #### Bug Fixes

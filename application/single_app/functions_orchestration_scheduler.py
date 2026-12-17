@@ -77,6 +77,11 @@ def enumerate_due_runs(container, *, now=None, limit=64):
         'OR c.latest_attempt_run_id = "") '
         "AND (NOT IS_DEFINED(c.execution_lease) OR IS_NULL(c.execution_lease) "
         "OR c.execution_lease.expires_at <= @now) "
+        # A run that waits on the server's own form is not looked at before it can be continued, so
+        # it never takes a place from a run that can (from 1.0.268). One the person stopped is.
+        "AND (NOT IS_DEFINED(c.scheduler_not_before) OR IS_NULL(c.scheduler_not_before) "
+        "OR c.scheduler_not_before <= @now OR (IS_DEFINED(c.cancellation_requested_at) "
+        "AND NOT IS_NULL(c.cancellation_requested_at))) "
         'AND (c.status IN ("waiting", "running") OR '
         '(c.status IN ("completed", "failed", "cancelled") AND c.finalization_status = "pending")) '
         "ORDER BY c.updated_at ASC"

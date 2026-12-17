@@ -23,6 +23,7 @@ from azure.core import MatchConditions
 from azure.core.exceptions import AzureError
 from azure.cosmos import exceptions
 
+from action_credential_deadline import form_waits_over
 from content_screening.access import assert_current_request_sources_available, strict_source_authority
 from functions_appinsights import log_event
 from functions_orchestration_checkpoints import (
@@ -207,8 +208,10 @@ def claim_run_continuation(
     ]
     if credential_waits and mode == "execute":
         # Scheduler/recovery reads never consume an interactive credential wait.
-        if not credential_request_id and not input_request_id:
+        # The one exception is the server's own form once it is over: nobody can answer it any more.
+        if not credential_request_id and not input_request_id and not form_waits_over(record, now=_now()):
             return None
+    if credential_waits and mode == "execute" and (credential_request_id or input_request_id):
         from functions_action_credentials import authorize_request
 
         if input_request_id:
@@ -296,6 +299,8 @@ def claim_run_continuation(
     }
     if mode != "delivery":
         updates["status"] = "running"
+    if record.get("scheduler_not_before") is not None:
+        updates["scheduler_not_before"] = None
     if credential_waits and mode == "execute":
         from action_credential_deadline import finish_human_wait
 

@@ -529,6 +529,10 @@ def guarded_m365_operation(function):
                 )
             else:
                 result = function(self, *args, **kwargs)
+                gate = getattr(journal, "person_gate", None)
+                if gate is not None:
+                    # An address the directory returned in this step may be used in it (1.0.268).
+                    gate.observe(function.__name__, result)
         source = get_m365_operation_source(function.__name__, self._action_type)
         if source and isinstance(result, dict):
             result.setdefault("source", source)
