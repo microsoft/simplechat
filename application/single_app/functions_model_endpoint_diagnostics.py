@@ -32,6 +32,10 @@ MODEL_INVOCATION_ERRORS = (
 # The longest wait a provider's Retry-After is read as. A longer one is not a wait a request
 # can make, so it is not kept.
 MAX_RETRY_AFTER_SECONDS = 300
+# How a gateway in front of a model says that its 403 is a used-up token quota and not a denied
+# permission (from 1.0.277). An API Management policy sets this header; the body is never read.
+GATEWAY_LIMIT_HEADER = "x-simplechat-limit"
+GATEWAY_TOKEN_QUOTA = "token-quota"
 
 
 def retry_after_seconds_from_headers(headers):
@@ -77,6 +81,29 @@ def retry_after_seconds_of(error):
             return seconds
         current = current.__cause__
     return None
+
+
+def token_quota_exceeded_from_response(response):
+    """Whether a response is a gateway's 403 marked as a used-up token quota."""
+    headers = getattr(response, "headers", None)
+    if getattr(response, "status_code", None) != 403 or not callable(getattr(headers, "get", None)):
+        return False
+    value = headers.get(GATEWAY_LIMIT_HEADER)
+    return isinstance(value, str) and value.strip().lower() == GATEWAY_TOKEN_QUOTA
+
+
+def token_quota_exceeded_of(error):
+    """Whether a provider error, or a cause it was raised from, is a used-up token quota."""
+    seen = set()
+    current = error
+    while current is not None and id(current) not in seen and len(seen) < 6:
+        seen.add(id(current))
+        if getattr(current, "token_quota_exceeded", None) is True:
+            return True
+        if token_quota_exceeded_from_response(getattr(current, "response", None)):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
 
 
 def build_genai_mil_error(exception=None, *, status_code=None, headers=None):
@@ -125,8 +152,11 @@ class SanitizedModelEndpointError(RuntimeError):
         request_stage="request",
         operation_effect_certainty=None,
         retry_after_seconds=None,
+        token_quota_exceeded=False,
     ):
         super().__init__(public_message)
+        # Whether the gateway marked its 403 as a used-up token quota (from 1.0.277).
+        self.token_quota_exceeded = token_quota_exceeded is True
         # The provider's Retry-After in whole seconds, or None (from 1.0.89).
         self.retry_after_seconds = (
             retry_after_seconds if type(retry_after_seconds) is int
@@ -224,12 +254,13 @@ def build_sanitized_model_endpoint_error(
     detail: Any = "",
     request_stage: str = "request",
     operation_effect_certainty: str | None = None,
+    response: Any = None,
 ) -> SanitizedModelEndpointError:
+    """The safe error for a failed call. ``response`` is for a caller that has no exception."""
     if status_code is None:
         status_code = getattr(exception, "status_code", None)
     if status_code is None:
-        response = getattr(exception, "response", None)
-        status_code = getattr(response, "status_code", None)
+        status_code = getattr(getattr(exception, "response", None), "status_code", None)
     reference = log_custom_model_endpoint_failure(
         message, exception, api_type=api_type, protocol=protocol,
         request_url=request_url, status_code=status_code, detail=detail,
@@ -244,4 +275,5 @@ def build_sanitized_model_endpoint_error(
         request_stage=request_stage,
         operation_effect_certainty=operation_effect_certainty,
         retry_after_seconds=retry_after_seconds_of(exception) if exception is not None else None,
+        token_quota_exceeded=token_quota_exceeded_from_response(response) or token_quota_exceeded_of(exception),
     )

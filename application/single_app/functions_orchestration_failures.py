@@ -65,6 +65,7 @@ FAILURE_MESSAGES = {
     'provider_failed': 'The service used by this step reported an error before returning results.',
     'provider_rate_limited': 'The service used by this step is over its request limit for the moment.',
     'provider_request_refused': 'The service used by this step would not run this request.',
+    'provider_quota_exceeded': 'The token quota for the service used by this step is used up for now.',
     # One of the step's requests was never answered and whether it started is unknown, so
     # the step's other results were not used (from 1.0.23).
     'provider_outcome_unknown': (

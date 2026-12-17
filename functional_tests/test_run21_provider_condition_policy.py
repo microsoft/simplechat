@@ -115,6 +115,7 @@ def test_a_condition_is_typed_from_facts_and_never_from_text():
     )
     assert facts == {
         "status": None, "provider_code": None, "retry_after_seconds": None, "timeout": False, "connection": False,
+        "quota_exceeded": False,
     }
     # An error whose text talks of a limit carries no fact of one: it is not a limit.
     worded = RuntimeError("429 Too Many Requests: rate limit exceeded, throttled")

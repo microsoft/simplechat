@@ -279,6 +279,9 @@ navigation:
         - title: Model endpoint identity
           url: /guides/model-endpoint-identity-setup/
           icon: bi bi-hdd-network
+        - title: Token limits with APIM
+          url: /guides/limit-tokens-per-user-with-apim/
+          icon: bi bi-speedometer2
         - title: Speech managed identity
           url: /guides/azure-speech-managed-identity-setup/
           icon: bi bi-mic
