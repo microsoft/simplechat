@@ -200,6 +200,7 @@ class RunHarness:
             "_create_workflow_priority_alert": lambda *args, **kwargs: None,
             "_finalize_cancelled_workflow_run": _unexpected("_finalize_cancelled_workflow_run"),
             "workflow_policy_failure": lambda exc: None,
+            "workflow_run_error_text": lambda exc, settings, **kwargs: str(exc),
             "exception_outcome": lambda exc: None,
             "log_event": lambda *args, **kwargs: None,
             "logging": None,

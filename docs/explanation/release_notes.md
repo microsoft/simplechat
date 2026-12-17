@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.278)**
+
+#### Bug Fixes
+
+*   **Planning, Orchestrated Runs and Workflows Say When a Token Quota Stopped Them**
+    *   A used-up token quota or a request limit used to stop planning, an orchestrated run or a workflow with a general error. Each now shows the administrator's rate limit message and says what stopped, such as "This workflow stopped at task 3, "Summarize findings", because the token quota is used up."
+    *   A workflow also lists the results it already saved and, when it can be resumed, says to resume it after the quota resets. It no longer tries the same request again at once, and a resumed run makes the request again.
+    *   In the new interface, the **Context** tab shows a **Token allowance** section with the message and, when the gateway says, when to try again, and the context ring gets a red dot. Error messages there now show their formatting instead of raw asterisks.
+    *   An ordinary 403 and other failures are reported as before.
+    *   (Ref: `functions_orchestration_model_failures.py`, `functions_rate_limit.py`, `functions_workflow_policy_errors.py`, `functions_workflow_runner.py`, `route_backend_orchestration.py`, `ContextUsage.tsx`, `tokenAllowanceStore.ts`, `test_workflow_token_quota_message.py`, `test_orchestration_token_quota_messages.py`, `test_v2_token_allowance_logic.mjs`, `TOKEN_QUOTA_MESSAGES_FIX.md`)
+
 ### **(v1.0.277)**
 
 #### New Features

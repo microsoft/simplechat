@@ -260,7 +260,7 @@ from functions_workflow_context import (
 from functions_workflow_result_store import WorkflowResultStorageUnavailableError, WorkflowResultTooLargeError
 from functions_workflow_policy_errors import (
     WORKFLOW_FAILURE_FIELDS, WorkflowTaskPolicyError,
-    safe_workflow_failure_summary, workflow_policy_failure,
+    safe_workflow_failure_summary, workflow_policy_failure, workflow_run_error_text,
 )
 from functions_analysis_access import AnalysisResultUnavailable
 from functions_workflow_bindings import (
@@ -12945,6 +12945,9 @@ def _execute_workflow_task_sequence(
                     (WorkflowResultNotReadyError, WorkflowInputError, AnalysisResultUnavailable),
                 ):
                     break
+                if (task_policy_failure or {}).get('error_code') == 'provider_quota_exceeded':
+                    # Trying again at once is refused the same way until the quota resets.
+                    break
                 if attempt_index >= retry_count:
                     break
                 if thought_tracker and run_id:
@@ -13312,15 +13315,28 @@ def _execute_workflow_task_sequence(
                 durable.finish_node(state='failed', attempt=max(1, attempt_count), reason_code='task_failed',
                                     consumed_inputs=(attempt_workflow or {}).get('consumed_inputs') or [])
             if task_policy_failure:
-                raise WorkflowTaskPolicyError(
+                task_stop = WorkflowTaskPolicyError(
                     task_policy_failure['error_code'],
                     task_policy_failure['error'],
                     **{
-                        key: task_policy_failure[key]
-                        for key in WORKFLOW_FAILURE_FIELDS
-                        if key in task_policy_failure and key not in ('error', 'error_code')
+                        # A limit read from a cause does not say what the task did before it.
+                        'effect_certainty': 'possible',
+                        **{
+                            key: task_policy_failure[key]
+                            for key in WORKFLOW_FAILURE_FIELDS
+                            if key in task_policy_failure and key not in ('error', 'error_code')
+                        },
                     },
                 )
+                # Which task the run stopped at and what it finished before, for the run's own message.
+                task_stop.stopped_task = {
+                    'order': task.get('order'), 'name': str(task.get('name') or '').strip(),
+                    'finished': [
+                        str((item.get('task') or {}).get('name') or '').strip()
+                        for item in task_results if item.get('status') == 'succeeded'
+                    ],
+                }
+                raise task_stop
             raise RuntimeError(
                 f"Workflow task '{task.get('name') or task_id}' failed after {attempt_count} attempt(s): {task_error}"
             )
@@ -13952,6 +13968,7 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
         if not existing_progress:
             existing_progress = _get_workflow_run_record(workflow, run_id) or {}
         run_record.update(existing_progress)
+        run_record.pop('error_code', None)
         run_record.update(durable_execution=True, status='running', completed_at=None)
         started_at = run_record['started_at']
     _save_workflow_run_record(workflow, run_record)
@@ -14297,6 +14314,9 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                     thought_tracker=thought_tracker,
                     file_sync_result=file_sync_result,
                 )
+            run_error = workflow_run_error_text(
+                exc, settings, resumable=run_record.get('durable_execution') is True,
+            )
             if thought_tracker:
                 _add_workflow_activity_thought(
                     thought_tracker,
@@ -14304,19 +14324,21 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                     run_id,
                     step_type='workflow',
                     content='Workflow run failed',
-                    detail=str(exc),
+                    detail=run_error,
                     activity_key=f'run:{run_id}',
                     kind='workflow_run',
                     title='Workflow run',
                     status='failed',
                 )
             completed_at = _utc_now_iso()
+            # A resumed run keeps its record, so an earlier attempt's code is not kept with it.
+            run_record.pop('error_code', None)
             run_record.update({
                 'status': 'failed',
                 'success': False,
                 'completed_at': completed_at,
-                'error': str(exc),
                 **(workflow_policy_failure(exc) or {}),
+                'error': run_error,
                 'file_sync': file_sync_result or {},
                 'response_preview': '',
             })
@@ -14375,7 +14397,7 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                     'last_run_at': completed_at,
                     'last_run_id': run_id,
                     'last_run_status': 'failed',
-                    'last_run_error': str(exc),
+                    'last_run_error': run_error,
                     'last_run_response_preview': '',
                     'last_run_trigger_source': trigger_source,
                     'run_count': int(workflow.get('run_count') or 0) + 1,

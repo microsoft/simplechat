@@ -1150,6 +1150,8 @@ export function Composer({
     const contextModelLabel = selectedModel?.display_name || contextModelName;
     const contextModelLimits = selectedModel?.context_limits;
     const contextModelSelectionKey = activeModelSelection || '';
+    // Models without a saved connection of their own share the app's default one.
+    const contextModelConnection = selectedModel?.endpoint_id || 'default';
     useEffect(() => {
         setContextModel(
             agentActive || !contextModelName
@@ -1159,6 +1161,7 @@ export function Composer({
                       label: contextModelLabel,
                       limits: contextModelLimits,
                       selectionKey: contextModelSelectionKey,
+                      connection: contextModelConnection,
                   },
         );
         return () => setContextModel(null);
@@ -1168,6 +1171,7 @@ export function Composer({
         contextModelLabel,
         contextModelLimits,
         contextModelSelectionKey,
+        contextModelConnection,
         setContextModel,
     ]);
 

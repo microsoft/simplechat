@@ -45,18 +45,21 @@ that retry failed too, so the two never retry back to back.
 
 import logging
 
-from openai import APITimeoutError
+from openai import APITimeoutError, RateLimitError
 
 from functions_appinsights import log_event
 from functions_model_endpoint_diagnostics import (
-    SanitizedModelEndpointError, retry_after_seconds_of, token_quota_exceeded_of,
+    SanitizedModelEndpointError, retry_after_seconds_of, token_quota_exceeded_from_response,
+    token_quota_exceeded_of,
 )
 from functions_orchestration_failures import RATE_LIMIT_RETRY_WAIT_SECONDS, build_failure, failure_is_transient
 from functions_orchestration_invocation_capture import OrchestrationInvocationControlError
+from model_endpoint_profiles import GenAIMilRequestError
 # The policy's own loops keep a policy_ prefix here: this module wraps each one under its name.
 from functions_provider_conditions import (
-    PROVIDER_WAIT_BUDGET_SECONDS, PROVIDER_WAIT_CANCELLED, PROVIDER_WAIT_CODES, TRANSIENT_RETRY_WAIT_SECONDS,
-    ProviderWaitBudget, ProviderWaitStopped, provider_condition, provider_facts, provider_wait_seconds,
+    PROVIDER_RATE_LIMIT_CODES, PROVIDER_WAIT_BUDGET_SECONDS, PROVIDER_WAIT_CANCELLED, PROVIDER_WAIT_CODES, TRANSIENT_RETRY_WAIT_SECONDS,
+    ProviderWaitBudget, ProviderWaitStopped, is_rate_limit_condition, provider_condition, provider_facts,
+    provider_wait_seconds,
     call_after_provider_wait as policy_call_after_provider_wait,
     call_after_provider_wait_async as policy_call_after_provider_wait_async,
     call_after_provider_wait_with_notice as policy_call_after_provider_wait_with_notice,
@@ -169,6 +172,58 @@ def provider_wait_failure(error):
     return failure if failure is not None and failure.get('code') in PROVIDER_WAIT_CODES else None
 
 
+def model_limit_failure(error):
+    """The limit that ended a piece of work, read from the error it ended with, or None (from 1.0.278).
+
+    A used-up token quota a gateway marked, or a model's request limit, on the error or on any
+    error it was raised from. Only a model's own error counts as a request limit: a 429 from
+    another service, such as the database, is not one. Never read from the error's text.
+    """
+    seen = set()
+    current = error
+    while current is not None and id(current) not in seen and len(seen) < 10:
+        seen.add(id(current))
+        if isinstance(current, ModelProviderUnavailableError) and is_rate_limit_condition(current.failure):
+            return current.failure
+        if (
+            getattr(current, 'token_quota_exceeded', None) is True
+            or token_quota_exceeded_from_response(getattr(current, 'response', None))
+        ):
+            return provider_condition(provider_facts(status=403, quota_exceeded=True))
+        if isinstance(current, (RateLimitError, SanitizedModelEndpointError, GenAIMilRequestError)) and (
+            getattr(current, 'status_code', None) == 429
+        ):
+            return provider_condition(provider_facts(
+                status=429, retry_after_seconds=retry_after_seconds_of(current),
+            ))
+        run_error = getattr(current, 'provider_run_error', None)
+        if isinstance(run_error, dict) and run_error.get('code') in PROVIDER_RATE_LIMIT_CODES:
+            return provider_condition(provider_facts(provider_code=run_error['code']))
+        current = current.__cause__ or (None if current.__suppress_context__ else current.__context__)
+    return None
+
+
+def model_limit_stop(error, settings, stopped):
+    """The message and fields for work a model limit stopped, or None (from 1.0.278).
+
+    ``stopped`` begins the sentence, such as "Your request was not planned". The planner keeps
+    the model's error as the cause of its own, so the limit is read from that and not from any
+    text; the caller keeps its own message for every other failure.
+    """
+    failure = model_limit_failure(error)
+    if failure is None:
+        return None
+    from functions_model_endpoint_diagnostics import rate_limit_fields
+    from functions_rate_limit import build_limit_stop_message
+
+    code = failure['code']
+    return {
+        'message': build_limit_stop_message(settings, code, stopped),
+        'code': code,
+        'limit': rate_limit_fields(error, code),
+    }
+
+
 def log_model_provider_failure(failure, *, stage, waiting_seconds=None, extra=None):
     """One record of a model request that met a provider condition: codes and numbers only."""
     failure = failure if isinstance(failure, dict) else {}
@@ -234,5 +289,5 @@ __all__ = [
     'PROVIDER_WAIT_CODES', 'ProviderWaitBudget', 'ProviderWaitStopped',
     'RATE_LIMIT_RETRY_WAIT_SECONDS', 'TRANSIENT_MODEL_RETRY_WAIT_SECONDS',
     'call_after_provider_wait', 'call_after_provider_wait_async', 'call_after_provider_wait_with_notice',
-    'log_model_provider_failure', 'model_provider_failure', 'provider_wait_failure', 'provider_wait_seconds',
+    'log_model_provider_failure', 'model_limit_failure', 'model_limit_stop', 'model_provider_failure', 'provider_wait_failure', 'provider_wait_seconds',
 ]

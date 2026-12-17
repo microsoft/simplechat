@@ -76,6 +76,7 @@ from functions_workflow_readiness import (
 from functions_workflow_runtime_store import WorkflowRuntimeConflict
 from functions_workflow_policy_errors import (
     WORKFLOW_FAILURE_FIELDS, WorkflowTaskPolicyError, safe_workflow_failure_summary, workflow_policy_failure,
+    workflow_run_error_text,
 )
 from functions_task_completeness import (
     MAX_PAYLOAD_BYTES, CompletenessError, check_and_correct, completeness_policy, public_completeness_report,
@@ -122,6 +123,7 @@ def workflow_result_helpers():
         "WorkflowContextBudgetError": WorkflowContextBudgetError,
         "WorkflowTaskPolicyError": WorkflowTaskPolicyError,
         "workflow_policy_failure": workflow_policy_failure,
+        "workflow_run_error_text": workflow_run_error_text,
         "WORKFLOW_FAILURE_FIELDS": WORKFLOW_FAILURE_FIELDS,
         "safe_workflow_failure_summary": safe_workflow_failure_summary,
         "completeness_policy": completeness_policy,

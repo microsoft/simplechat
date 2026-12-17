@@ -36,6 +36,9 @@ MAX_RETRY_AFTER_SECONDS = 300
 # permission (from 1.0.277). An API Management policy sets this header; the body is never read.
 GATEWAY_LIMIT_HEADER = "x-simplechat-limit"
 GATEWAY_TOKEN_QUOTA = "token-quota"
+# The longest Retry-After kept for a used-up token quota: the longest quota period is a year. It is
+# only told to the person, never waited (from 1.0.278).
+MAX_TOKEN_QUOTA_RETRY_SECONDS = 366 * 24 * 60 * 60
 
 
 def retry_after_seconds_from_headers(headers):
@@ -106,6 +109,48 @@ def token_quota_exceeded_of(error):
     return False
 
 
+def token_quota_retry_seconds_of(error):
+    """When a used-up token quota resets, in whole seconds from now, or None (from 1.0.278).
+
+    The Retry-After of the gateway's marked 403. Unlike ``retry_after_seconds_of`` it may be days:
+    nothing waits for it, it only says when trying again can work.
+    """
+    seen = set()
+    current = error
+    while current is not None and id(current) not in seen and len(seen) < 6:
+        seen.add(id(current))
+        kept = getattr(current, "token_quota_retry_seconds", None)
+        if type(kept) is int:
+            return kept
+        seconds = _token_quota_retry_seconds_from_response(getattr(current, "response", None))
+        if seconds is not None:
+            return seconds
+        current = current.__cause__ or current.__context__
+    return None
+
+
+def rate_limit_fields(error, code=None):
+    """What an error event says of a limit, for the page's own display (from 1.0.278).
+
+    ``rate_limited`` as before; ``token_quota`` only for a used-up quota, with when it resets if
+    the gateway said.
+    """
+    fields = {"rate_limited": True}
+    if code == "provider_quota_exceeded" or (code is None and token_quota_exceeded_of(error)):
+        fields["token_quota"] = {"retry_after_seconds": token_quota_retry_seconds_of(error)}
+    return fields
+
+
+def _token_quota_retry_seconds_from_response(response):
+    if not token_quota_exceeded_from_response(response):
+        return None
+    raw = response.headers.get("retry-after")
+    if not isinstance(raw, str) or re.fullmatch(r"[0-9]{1,9}", raw.strip()) is None:
+        return None
+    seconds = int(raw)
+    return seconds if 0 < seconds <= MAX_TOKEN_QUOTA_RETRY_SECONDS else None
+
+
 def build_genai_mil_error(exception=None, *, status_code=None, headers=None):
     """GenAI diagnostics contain status/type only, never echoed key/error bodies."""
     status_code = status_code or getattr(exception, "status_code", None)
@@ -153,10 +198,16 @@ class SanitizedModelEndpointError(RuntimeError):
         operation_effect_certainty=None,
         retry_after_seconds=None,
         token_quota_exceeded=False,
+        token_quota_retry_seconds=None,
     ):
         super().__init__(public_message)
         # Whether the gateway marked its 403 as a used-up token quota (from 1.0.277).
         self.token_quota_exceeded = token_quota_exceeded is True
+        # When that quota resets, in whole seconds, or None (from 1.0.278).
+        self.token_quota_retry_seconds = (
+            token_quota_retry_seconds if self.token_quota_exceeded and type(token_quota_retry_seconds) is int
+            and 0 < token_quota_retry_seconds <= MAX_TOKEN_QUOTA_RETRY_SECONDS else None
+        )
         # The provider's Retry-After in whole seconds, or None (from 1.0.89).
         self.retry_after_seconds = (
             retry_after_seconds if type(retry_after_seconds) is int
@@ -276,4 +327,7 @@ def build_sanitized_model_endpoint_error(
         operation_effect_certainty=operation_effect_certainty,
         retry_after_seconds=retry_after_seconds_of(exception) if exception is not None else None,
         token_quota_exceeded=token_quota_exceeded_from_response(response) or token_quota_exceeded_of(exception),
+        token_quota_retry_seconds=(
+            _token_quota_retry_seconds_from_response(response) or token_quota_retry_seconds_of(exception)
+        ),
     )
