@@ -2,6 +2,32 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.269)**
+
+#### New Features
+
+*   **A Step That Is Already Working Can Stop and Ask You**
+    *   A form for what only you can give could be shown only before a step started. Now a step that finds out during its work that it needs a recipient, a time or another detail stops at that call, shows the same form, and goes on from there with your answer.
+    *   If the directory returns several people for one name, the form lists them and asks which one. Nobody is chosen for you. An action that sends without review uses a person from the directory only after you pick them.
+    *   A detail the model leaves out is first returned to the model. You are asked only for a recipient, start or end, or for something the step asks for by name.
+    *   A step that has already made a change, or may have, does not stop to ask. The reply says what was not made and why.
+    *   (Ref: `functions_orchestration_call_requests.py`, `functions_orchestration_step_kernel.py`, `person_request_plugin.py`, `test_orchestration_field_request_at_call.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`)
+
+*   **An Agent's Automatic Email Goes Only to Addresses You Wrote**
+    *   When an agent of this app works as a step of a plan and its email or invite is sent without review, each address must be one you gave. A recipient nobody gave is asked for. Anyone else is left off, and the reply names them.
+    *   Agents hosted elsewhere, such as Foundry agents, send outside the app, so this does not cover them.
+    *   (Ref: `functions_orchestration_person_fields.py`, `agent_delegation_runtime.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`)
+
+#### Bug Fixes
+
+*   **A Step That Looked Something Up and Then Waited Can Still Make Its Change**
+    *   An operation step that went on after a wait, for example to connect an account, could make no new call, even if it had only read so far. It can now make its change once. A step that had already made a change still makes no other.
+    *   (Ref: `functions_orchestration_operations.py`, `test_orchestration_operation_read_claims.py`, `CHAT_ORCHESTRATION_ACTIONS.md`)
+
+*   **Retrying a Step That May Have Sent an Email Asks First**
+    *   A step that stopped for Microsoft 365 sign-in was retried without a confirmation, even if it could send. Now only a step that gathers information is. An email that was already sent is not sent again by the retry's identical call.
+    *   (Ref: `functions_orchestration_recovery.py`, `test_orchestration_m365_approval_retry_flow.py`, `ORCHESTRATION_CHECKPOINT_RECOVERY.md`)
+
 ### **(v1.0.268)**
 
 #### New Features

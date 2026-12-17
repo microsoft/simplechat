@@ -4,7 +4,7 @@ title: "Answer an agent's follow-up questions"
 description: "Give missing facts in a focused interview, review the complete set, and continue saved work."
 section: "Guides"
 audience: user
-version: "1.0.268"
+version: "1.0.269"
 ---
 
 ## Give the facts that change the answer
@@ -100,6 +100,14 @@ Enter one email address on each line. Dates and times use your time zone, which 
 
 You have 24 hours to answer, and you can send other messages meanwhile. If nobody answers, the reply
 finishes as it does with **Continue without**.
+
+From 1.0.269 the same form can also appear while a step is working, when it finds that it needs
+something only you can give. For example, it looks up "Sam" and the directory returns two people. The
+form lists them, and you pick one or enter another address. Nobody is chosen for you. The step then
+goes on from where it stopped.
+
+A step that has already sent or changed something can't stop to ask. It finishes, and the reply says
+what it didn't make and why. Ask for that part again with the missing detail.
 
 ## Decide not to answer
 

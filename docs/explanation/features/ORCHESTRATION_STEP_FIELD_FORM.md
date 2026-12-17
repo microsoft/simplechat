@@ -1,4 +1,4 @@
-# A Form Before a Step That Needs Something Only You Can Give
+# A Form for What Only You Can Give, Before a Step or at a Call
 
 ## Overview
 
@@ -11,7 +11,11 @@ A plan now states where each such value comes from. What nobody gave is asked fo
 shown beside the prepared content, before the step runs. The email or invite is then made with
 those values and no others.
 
-Implemented in version: **1.0.268** (`VERSION` in `application/single_app/config.py`).
+From **1.0.269** a step that is already running can stop at a call and ask the same way. See
+[A form at a call](#a-form-at-a-call).
+
+Implemented in version: **1.0.268**, and the form at a call in **1.0.269** (`VERSION` in
+`application/single_app/config.py`).
 
 Dependencies: V2 chat, orchestration with the dependency executor, and a Microsoft 365 email or
 calendar action that can send mail or create invites.
@@ -123,6 +127,71 @@ plan being changed already held as given was compared when that plan was made.
 marked. If the action no longer shows a card when the plan runs, the item is not made, and the reply
 says why.
 
+## A form at a call
+
+A plan cannot foresee everything. A step may look somebody up and find three people, or reach a call
+that needs something nobody stated. From **1.0.269** the step stops at that call, the same form is
+shown, and the step goes on from the same call with the answer. The step does not start again, and
+its model does not retype the answer.
+
+```mermaid
+flowchart TD
+    A[A running step makes a call] --> B{Does it lack something only the person can give?}
+    B -- No --> M[The call is made]
+    B -- Yes --> C{Has the step made a call that can write?}
+    C -- "Yes, or it cannot be told" --> N[The item is not made, and the reply says why]
+    C -- No --> D{Can somebody answer, and is the turn within its limit?}
+    D -- No --> N
+    D -- Yes --> E[The form is shown and the step waits at its call]
+    E -- Answered --> F[The answer is put into a copy of that call] --> M
+    E -- "Continue without, or 24 hours pass" --> N
+    E -- Stop --> S[The run is stopped and the form withdrawn]
+```
+
+**What raises it**
+
+| What happens at the call | What the step does |
+| --- | --- |
+| An email or invite lacks a needed field, or uses a value nobody gave | Asks for that field |
+| The directory returned several people who may be the one meant | Asks which one, and lists them. It never chooses |
+| A required argument is missing for the first time | Tells the model, as before |
+| The same argument is missing from the same function again, and it is a needed field of an email or invite | Asks for it |
+| The same argument is missing again, and it is anything else | Tells the model which argument, and which function it can ask with. Nobody is asked for an internal id the model dropped |
+| The model asks, naming a function and its parameter | Asks for that parameter, using its own definition |
+
+The model asks by naming a function and a parameter, never by writing a question. The server writes
+the form. An email's or invite's optional fields, and any parameter defined as a password, are not
+asked for.
+
+**Choosing a person.** The form lists up to 25 people the directory returned, with their job titles
+where it gives them, and takes another address instead. Nothing is selected in advance. If the step
+searched for only part of the name, it first searches again for the whole name.
+
+**With `auto_send` and `draft_delayed`** the rule in [Items nobody reviews](#items-nobody-reviews)
+holds at a call too. A person found in the directory is used only after they are picked or entered
+in the form, even when the directory returned one match.
+
+**An agent that works as a step.** A plan cannot state whom an agent will write to. From 1.0.269 an
+agent of this app that sends without a card is held to the same rule: each address must be one the
+person wrote, with the same sources as above.
+
+| The address nobody gave is | What happens |
+| --- | --- |
+| The recipient | The agent stops and asks. Without an answer the email is not made |
+| Copied, blind-copied or invited | That person is left off, and the reply names them |
+
+With `draft_manual` an agent works as it did: its card shows the addresses first.
+
+**What is kept while the form waits.** The step's conversation with its model is kept under the same
+protection as one that waits for a sign-in. With it are kept which calls were made and whether each
+can write, which addresses the directory returned, and which arguments were missing. If that record
+is missing or cannot be read when the step goes on, the step is treated as one that may have written,
+and raises no further form.
+
+**Where the check sits.** The call is checked after it is recorded as the one to go on from, and
+before the operation journal claims it. A call that waits therefore leaves no claim behind. The
+answer is not part of the step's task, its plan or its fingerprint.
+
 ## Outcomes
 
 | Outcome | When | What the person gets |
@@ -131,6 +200,7 @@ says why.
 | Continued without | **Continue without** is chosen, or a field was left out | The content in the reply, no card, and the reason |
 | Expired | Nobody answered within 24 hours | The same as continued without, with that reason |
 | Nobody to ask | A workflow's run, or a page that cannot show a form | The same, at once. No form is raised |
+| After a change | The step had made a call that can write, or one that does not say (from 1.0.269) | The same, at once. What was already made stays made |
 
 Approval is unchanged. In `draft_manual` the prepared item waits on its card, and answering the form
 sends nothing. In the two automatic modes the form says that submitting it lets the item go out
@@ -140,7 +210,8 @@ without a card.
 that is left needs the person's session, the scheduler calls it. Otherwise the run stays waiting,
 does not time out, and is completed when the person next opens the conversation. The run's existing
 claim lets only one of them do it. What was asked is kept on the run, so this works after the
-question record is deleted.
+question record is deleted. A step that waits at a call needs the person's session to go on, so its
+expired form is settled when the person next opens the conversation.
 
 **While the form waits** the run holds no worker, lease or concurrency slot. A new message starts a
 new turn as usual. The form can still be answered, and its reply is added when it completes. **Stop**
@@ -150,8 +221,8 @@ ends the run and withdraws the form.
 
 - One form for each step, and two server-written forms in a turn, counted in the turn's ledger.
 - A field that was asked for is not asked for again in the turn, answered or not.
-- A second form can only carry a need that could not have been known at the first. Everything a plan
-  states could have been, so it is refused there, and the reply says why the item was not made.
+- A plan raises one form. The second of the turn can only carry a need that could not have been known
+  at the first, such as one found at a call. The two count together.
 
 ## Configuration
 
@@ -167,6 +238,11 @@ There is no new setting. Plans saved before 1.0.268, and workflows that replay t
 | `functions_user_input.py`, `route_backend_user_input.py` | The question record, and answers checked by field type |
 | `functions_orchestration_executor.py`, `functions_orchestration_adapters.py` | Asking steps last, the wait, the gate, the result of an item not made |
 | `functions_orchestration_operations.py`, `functions_orchestration_actions.py` | The check before each write |
+| `functions_orchestration_call_requests.py` | One running step's side of a form at a call: when it may ask, missing arguments, what is kept (1.0.269) |
+| `functions_orchestration_step_kernel.py` | Puts the answer into a copy of the paused call (1.0.269) |
+| `semantic_kernel_plugins/person_request_plugin.py` | The function an action step's model asks with (1.0.269) |
+| `functions_action_credential_continuation.py`, `agent_delegation_runtime.py` | The saved thread, and the order of the filters (1.0.269) |
+| `semantic_kernel_plugins/openapi_plugin.py`, `mcp_plugin.py` | Which parameters a saved definition requires (1.0.269) |
 | `action_credential_deadline.py`, `functions_orchestration_scheduler.py` | No time limit while a form waits, and when the scheduler looks again |
 | `functions_person_wait.py` | The third choice, `continue_without` |
 | `UserInputCards.tsx`, `ElicitationCard.tsx`, `CompletedResults.tsx` | The form, its date and time fields, and the drafts |
@@ -188,10 +264,19 @@ question has none of them and behaves as before. The routes are the existing one
 - **A saved prompt does not count**, unless its text is in the message. Its addresses are asked for.
 - **Only the two functions above.** Another action's made-up value cannot be told from one it worked
   out, so general actions are not held.
-- **An agent that works as a step and writes its own email or invite is not held.**
-- **Several people found.** When a directory search returns several people, the card shows who was
-  chosen. The person is not asked which one.
-- **A need found during a step.** A step cannot raise this form once it is running.
+- **No form after a change.** Once a step has made a call that can write, it cannot stop to ask. What
+  it then lacks is not made, and the reply says so. A second email in the same step is an example.
+- **Actions that do not list what only reads.** Their calls count as able to write, so a step that
+  uses one can ask only before its first call. See
+  [What states that a call only reads](CHAT_ORCHESTRATION_ACTIONS.md#what-a-continued-or-retried-step-may-call).
+- **Remote agents, such as Foundry agents.** Their own emails and invites are made outside this app.
+  They cannot be seen, checked or held here, and no form is raised for them.
+- **A local agent's invite to a group's members** in the two automatic modes is not checked either,
+  nor are its dates and times.
+- **A workflow that replays a saved plan** has no words of a person to compare with, so its agent's
+  email in an automatic mode is not made.
+- **Microsoft 365 sources read before a step waited at a call** are used in its result, but are not
+  cited again.
 - **A step none of whose items can be made does none of its other work**, and says what was not made.
 - **More than twelve missing fields.** The form takes whole emails and invites up to twelve fields.
   The rest are not made, and the reply says so.
@@ -207,10 +292,12 @@ question has none of them and behaves as before. The routes are the existing one
 | `functional_tests/test_orchestration_person_words.py` | Addresses in items nobody reviews: each source that counts or does not, whole addresses, people left out, the same cases with a card |
 | `functional_tests/test_orchestration_step_field_form.py` | Raising, answering, continuing without, expiry, the claim race, Stop, a new message, a workflow's run, plans saved earlier, a retry |
 | `functional_tests/test_orchestration_operation_runtime.py` | The check before a write in the three delivery modes |
+| `functional_tests/test_orchestration_field_request_at_call.py` | A form at a call for an action step and a local agent: asking, going on, several matches, the automatic modes, after a write, an unreadable record, missing arguments, and the order of the filters (1.0.269) |
 | `functional_tests/test_guided_user_input_routes.py` | A refused value explained in the server's words |
-| `ui_tests/test_v2_orchestration_step_field_form.py` | The form and its drafts render while the page polls, with no reload, and the answer posts |
+| `ui_tests/test_v2_orchestration_step_field_form.py` | The form and its drafts render while the page polls, with no reload, and the answer posts. From 1.0.269, the people found are offered and only the one picked is sent |
 
 The two saved turns ended as one writing step, with no email or invite planned. They show that a
 plan naming an item without its fields is told of all of them, and that a plan stating `ask`
 stands. Saved data cannot show a form being raised and answered, or the planner choosing to plan
-the items and state `ask`. Those need a new run with a model.
+the items and state `ask`. Those need a new run with a model, and so does how often a step's model asks
+at a call.
