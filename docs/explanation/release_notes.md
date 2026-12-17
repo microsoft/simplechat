@@ -13,6 +13,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Approval works as before. If an action is set to send automatically or after a delay, the form says so, and the item goes only to addresses you wrote: in your request, an earlier message, an answer, the plan editor or a workflow task's saved instructions. An address from a document or an earlier reply is asked for, or left out and named in the reply.
     *   (Ref: `functions_orchestration_person_fields.py`, `functions_orchestration_field_requests.py`, `UserInputCards.tsx`, `test_orchestration_person_words.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`)
 
+### **(v1.0.267)**
+
+#### Bug Fixes
+
+*   **Agent Runtimes and Plugins No Longer Import the Modules Above Them**
+    *   The agent delegation runtime, the Foundry agent runtime, action recovery, the agent action and the MCP action each imported a module that imports them back. Eight such links are gone.
+    *   The small pieces both sides need moved into `functions_foundry_authority`, `agent_usage_tracking`, `functions_action_recovery_decision` and `functions_mcp_connector`.
+    *   Agents, delegation, action recovery and MCP actions behave as before. The import layering guard's allow-list goes from 98 to 90 links.
+    *   (Ref: `agent_delegation_runtime.py`, `foundry_agent_runtime.py`, `functions_action_recovery.py`, `functions_mcp_connector.py`, `import_layers.json`, `test_agent_plugin_layering.py`, `IMPORT_LAYERING_AGENTS_FIX.md`)
+
 ### **(v1.0.262)**
 
 #### Bug Fixes

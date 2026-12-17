@@ -65,6 +65,8 @@ state. Changed action revisions or revoked access invalidate the report.
 
 `functions_action_recovery.py` owns availability checks, private incidents,
 draft checkpoints, current-policy remediation, and reports.
+`functions_action_recovery_decision.py` applies a request's one-shot decision while
+the loader loads its actions.
 `route_backend_action_credentials.py` exposes authenticated, no-store routes:
 
 | Route | Purpose |

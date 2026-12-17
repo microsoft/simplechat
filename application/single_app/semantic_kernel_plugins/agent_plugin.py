@@ -5,11 +5,12 @@ from typing import Annotated
 
 from semantic_kernel.functions import kernel_function
 
+from action_credential_contracts import SafeCredentialPause
 from functions_agent_delegation import validate_agent_action_manifest
 from semantic_kernel_plugins.base_plugin import BasePlugin
 
 
-class AgentPlugin(BasePlugin):
+class AgentPlugin(BasePlugin, SafeCredentialPause):
     def __init__(self, manifest=None):
         super().__init__(validate_agent_action_manifest(manifest) if manifest else {})
 

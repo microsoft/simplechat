@@ -11,6 +11,7 @@ from typing import Annotated, Any, Callable, Dict, Iterable, List, Optional
 
 from semantic_kernel.functions import kernel_function
 from action_credential_contracts import (
+    SafeCredentialPause,
     ADAPTERS, ActionCredentialError, credential_slots, validate_credential_requirements,
 )
 
@@ -41,7 +42,7 @@ from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
 
-class YamcsPlugin(BasePlugin):
+class YamcsPlugin(BasePlugin, SafeCredentialPause):
     """Yamcs connector plugin focused on read-only telemetry, MDB, and archive retrieval.
 
     Commanding is intentionally unsupported. This plugin never issues commands, writes

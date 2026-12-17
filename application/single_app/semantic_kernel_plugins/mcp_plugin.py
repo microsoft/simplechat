@@ -17,6 +17,7 @@ from functions_action_manifest import (
 )
 from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
+from functions_mcp_connector import McpConnector
 from functions_mcp_operations import (
     MCP_PLUGIN_TYPE,
     McpRuntimeError,
@@ -291,10 +292,7 @@ class McpPlugin(BasePlugin):
                 f"endpoint_present={bool(str(self.manifest.get('endpoint') or '').strip())} "
                 f"argument_keys={sorted(arguments.keys()) if isinstance(arguments, dict) else []}"
             )
-            # The factory constructs this descriptor; defer the reverse runtime dependency.
-            from semantic_kernel_plugins.mcp_plugin_factory import McpPluginFactory
-
-            result = await McpPluginFactory.call_tool_from_config(
+            result = await McpConnector.call_tool_from_config(
                 self.manifest,
                 tool_name,
                 arguments or {},
