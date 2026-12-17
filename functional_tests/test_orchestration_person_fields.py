@@ -230,6 +230,20 @@ def test_a_replanned_turn_keeps_each_answer_with_its_own_email(harness, layout, 
     assert recipients_of(accepted) == {"For Bob": ("answer", [BOB]), "For Carol": ("ask", None)}
 
 
+@pytest.mark.parametrize("extra", [{}, {"value": [BOB]}], ids=["no value", "the answered value"])
+@pytest.mark.parametrize("swapped", [False, True])
+def test_a_replanned_turn_fills_in_nothing_where_two_steps_share_the_answered_subject(harness, swapped, extra):  # noqa: F811
+    """The answer was for one step's "Update". A new plan cannot say which of the two that was."""
+    given = {key: [{**entry, "subject": "Update"} for entry in entries] for key, entries in BOBS_ANSWER.items()}
+    steps = [[email("Update", **extra)], [email("Update", "ask")]]
+    plan = two_steps(*(reversed(steps) if swapped else steps))
+    kind, accepted, told, stood = plan_turn(harness, [plan, plan], person_field_answers=given)
+    assert kind == "plan" and "no_such_answer_for_this_item" in told[0] and "subject_shared" in told[0]
+    assert len(told) == 1 and stood, "every finding goes back at once, and only once"
+    for step_id in ("mail", "meeting"):
+        assert [(entry["origin"], entry.get("value")) for entry in entries_of(accepted, step_id)] == [("ask", None)]
+
+
 def test_the_planner_may_write_an_address_the_person_gave_for_another_email(harness):  # noqa: F811
     plan = plan_for("TRE-15", {
         "mail": [email("For Bob"), email("For Carol", "request", item=2, value=[BOB])], "meeting": [],

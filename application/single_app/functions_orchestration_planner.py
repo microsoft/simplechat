@@ -3627,6 +3627,8 @@ def plan_request(
                         asked_again = True
                         break
                     standing.add(exc.rule)
+                    # The person fields are told all at once, so what was told with this stands too.
+                    standing.update(item['rule'] for item in feedback.get('person_fields_not_settled') or ())
                     if exc.rule == RULE_CHANGED_OUTPUT_NOT_REMADE:
                         not_remade = feedback.get('outputs_to_change_no_step_makes_again') or []
                     log_event(
