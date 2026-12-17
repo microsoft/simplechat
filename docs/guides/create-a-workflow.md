@@ -45,7 +45,9 @@ See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
 Starting in **0.261.108**, open `/v2/workspace/workflows` for personal workflows,
 or select a group under `/v2/groups`. Choose **Create workflow** or edit an
 existing workflow in the native V2 editor. Ordered drafts still use List;
-explicitly structured drafts also offer Flow authoring as described below.
+explicitly structured drafts also offer Flow authoring as described below. From
+**1.0.275**, every workflow can be edited in the
+[task builder](#build-with-the-task-builder).
 
 From **0.261.271**, Workflows lists each workflow on one line: its name, how it
 stands (for example **Running**, **Awaiting approval**, **Completed** or
@@ -664,6 +666,54 @@ adds **List authoring** and **Flow authoring** for the same structured draft.
 
 See [Inspect a structured path]({{ '/guides/trigger-a-workflow/#inspect-a-structured-path' | relative_url }})
 for run-time decisions, execution identity, and continuation limits.
+
+## Build with the task builder
+
+From **1.0.275**, **Open task builder** in the **Tasks** card shows the
+workflow's tasks as boxes joined by lines, filling the window. It works on the
+same unsaved workflow as the rest of the editor. Choose **Done** to go back,
+then **Save workflow** to keep your changes.
+
+{% include media.html src="guides/create-a-workflow-task-builder.png"
+                      alt="The task builder showing a contract workflow from left to right: Start, Find new contracts, then a For each loop holding Summarize the contract, Check for risky clauses and a decision whose Yes path drafts a risk memo and whose No path files the summary, then Send the morning digest and Finish. The steps you can add are listed on the left."
+                      title="A workflow in the task builder"
+                      capture="Open a saved workflow with a For each loop and a decision in V2, choose Open task builder at a wide window size, and leave no box selected. Use sample data." %}
+
+1. **Add a step.** Drag one from **Add a step** onto a line, or choose the
+   **+** on a line. A step dropped anywhere in a loop joins the loop.
+2. **Set it up.** Select a box to open its settings beside the canvas.
+3. **Change the order.** Drag a box to another line. You can also draw a line
+   from the point on one box to the next: the second box then runs right after
+   the first. With a keyboard, select a box and use **Run earlier** and
+   **Run later**.
+4. **Check it.** **Nothing to fix** turns into a count when something needs
+   attention. Choose it to go to the step.
+
+The steps you can add:
+
+| Step | What it does |
+| --- | --- |
+| **Task** | One instruction for a model or an agent. |
+| **Decision** | Takes the **Yes** or the **No** path. Both continue from the same place afterwards. |
+| **For each** | Runs the steps inside once for every item or document. |
+| **Repeat until** | Runs the steps inside again until something is true. |
+| **Gather results** | Goes after a For each, and brings its results together. |
+| **Skip ahead** | Jumps to a later step, or to the end of the path it is in. |
+
+A step you add reads the result of the step before it, through an input named
+**previous**. Moving, inserting or removing steps keeps that input on whatever
+now runs just before; after a decision, it reads the path that ran. An input you
+set to something else keeps your choice, and the builder asks before a change
+that would leave it with nothing to read.
+
+A workflow that is a plain list of tasks stays one until you add a decision,
+loop or skip. The builder asks first, because a saved workflow can't go back to
+a plain list. A decision needs a task before it that returns named values, such
+as yes or no; set those under **Structured decision fields** in that task's
+output.
+
+The builder places the boxes itself, so there is no arrangement to save. Use the
+arrows at the top to switch between left to right and top to bottom.
 
 ## Edit with List or Flow
 

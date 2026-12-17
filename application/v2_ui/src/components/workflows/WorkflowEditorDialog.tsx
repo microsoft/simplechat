@@ -11,7 +11,7 @@ import {
     Fragment, useCallback, useEffect, useId, useMemo, useRef, useState,
     type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction,
 } from 'react';
-import { AlertTriangle, ArrowLeft, CalendarClock, GitBranch, Lock, Plus, Redo2, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarClock, GitBranch, Lock, Plus, Redo2, Undo2, Workflow } from 'lucide-react';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Modal } from '../ui/Modal';
 import { SectionCard } from '../ui/SectionCard';
@@ -38,7 +38,10 @@ import { WorkflowHistoryBoundary, useWorkflowAuthoringHistory } from './Workflow
 import { WorkflowStructuredList } from './WorkflowStructuredList';
 import { WorkflowMicrosoft365RunAs } from './WorkflowMicrosoft365RunAs';
 import { WorkflowFlowAuthoring } from './WorkflowFlowAuthoring';
-import { WorkflowFlowLimitFields } from './WorkflowStructuredFields';
+import {
+    WorkflowFlowLimitFields, WorkflowRegionOutputFields, WorkflowStructuredNodeFields, WorkflowStructuredOutputFields,
+} from './WorkflowStructuredFields';
+import { WorkflowTaskBuilder } from './WorkflowTaskBuilder';
 import { WorkflowFileSyncFields, useWorkflowFileSyncSources } from './WorkflowFileSyncFields';
 import { WorkflowScheduleFields } from './WorkflowScheduleFields';
 import { WorkflowAlertEditor } from './WorkflowAlertEditor';
@@ -91,10 +94,15 @@ import {
     type WorkflowScope,
     type WorkflowTask,
 } from '../../lib/workflowEditor';
+import type { WorkflowEditCommand } from '../../lib/workflowAuthoring';
+import {
+    BUILDER_FINISH_ID, applyWorkflowBuilderEdit, builderEditConverts, builderRegion, builderSteps, convertForBuilderEdit,
+} from '../../lib/workflowBuilder';
 import { describePlanReplayTimeHandling, planReplayRunTimeZone, planReplaySummary } from '../../lib/workflowPlanReplay';
 import {
     workflowEditorSections,
     workflowRunnerSummary,
+    workflowTriggerSummary,
     WORKFLOW_EDITOR_SECTION_LABELS,
     type WorkflowEditorSectionId,
 } from '../../lib/workflowEditorSections';
@@ -211,6 +219,10 @@ export function WorkflowEditorDialog({
     const [addingConversationRef, setAddingConversationRef] = useState(false);
     const [accessLost, setAccessLost] = useState(false);
     const [surface, setSurface] = useState<'list' | 'flow'>('list');
+    const [builderOpen, setBuilderOpen] = useState(false);
+    const [builderAskAi, setBuilderAskAi] = useState(false);
+    /** A step that a plain list cannot hold, waiting for the author to agree to the structured format. */
+    const [builderConversion, setBuilderConversion] = useState<WorkflowEditCommand | null>(null);
     const authoringRef = useRef<HTMLDivElement>(null);
     const [changesOpen, setChangesOpen] = useState(false);
     const [sideTab, setSideTab] = useState<'changes' | 'askai'>('changes');
@@ -289,6 +301,7 @@ export function WorkflowEditorDialog({
         draft, options, readOnly, saving, onError: setError,
         getDraft: () => history.session.draft,
         onRejected: () => history.session.reject(),
+        ...(builderOpen ? { applyEdit: applyWorkflowBuilderEdit } : {}),
         onChange: (next, command, selectedId) => {
             const structural = command.type === 'add' || command.type === 'move' || command.type === 'remove';
             const affectedId = command.type === 'move' || command.type === 'remove' ? command.nodeId : selectedId;
@@ -348,6 +361,11 @@ export function WorkflowEditorDialog({
         setPanelFocus({ target, sequence: ++focusSequence.current });
     };
     const openAskAi = () => {
+        if (builderOpen) {
+            setBuilderAskAi(true);
+            setPanelFocus({ target: 'ask', sequence: ++focusSequence.current });
+            return;
+        }
         setSideTab('askai');
         setConfirmingSave(false);
         setChangesOpen(true);
@@ -358,6 +376,20 @@ export function WorkflowEditorDialog({
         if (tab === 'askai') setConfirmingSave(false);
         setSideTab(tab === 'askai' ? 'askai' : 'changes');
     };
+    const openBuilder = () => {
+        history.session.closeGroup();
+        closeChanges(false);
+        setBuilderAskAi(false);
+        authoring.clearFocusRequest();
+        authoring.setSelectedId(null);
+        setBuilderOpen(true);
+    };
+    const closeBuilder = () => {
+        history.session.closeGroup();
+        authoring.clearFocusRequest();
+        setBuilderAskAi(false);
+        setBuilderOpen(false);
+    };
     const closeChanges = (focusToggle: boolean) => {
         setChangesOpen(false);
         setConfirmingSave(false);
@@ -365,6 +397,20 @@ export function WorkflowEditorDialog({
         if (focusToggle) requestAnimationFrame(() => document.getElementById(toggleId)?.focus());
     };
     const jumpToChange = (change: WorkflowJumpChange) => {
+        if (builderOpen) {
+            // In the task builder a change is found on its box, with its settings open beside it.
+            const info = parseWorkflowChangeKey(change.key);
+            const id = change.target.nodeId ?? (info.scope === 'task' ? flowTaskNodeId(draft, info.id) || info.id : info.scope === 'node' ? info.id : '');
+            const region = builderRegion(draft);
+            if (region && builderSteps(region).has(id)) {
+                history.session.closeGroup();
+                setBuilderAskAi(false);
+                authoring.setSelectedId(id);
+                authoring.requestFocus(id);
+                return;
+            }
+            closeBuilder();
+        }
         if (!sidePanelBesideEditor()) closeChanges(false);
         // The jump places focus, so it drops the block focus that the change it follows requested, such as Draft with AI's.
         authoring.clearFocusRequest();
@@ -500,7 +546,8 @@ export function WorkflowEditorDialog({
         const appeared = Boolean(error) &&
             (error !== shownError.current.error || errorSequence !== shownError.current.sequence);
         shownError.current = { error, sequence: errorSequence };
-        if (!appeared) return;
+        // The task builder covers the page and shows the message itself.
+        if (!appeared || builderOpen) return;
         if (panelOpen && !sidePanelBesideEditor()) closeChanges(false);
         const frame = requestAnimationFrame(() => {
             errorRef.current?.focus({ preventScroll: true });
@@ -655,6 +702,59 @@ export function WorkflowEditorDialog({
             onAskAi={askAiAvailable ? () => askAiAboutTask(task.id) : undefined}
             draftWithAi={askAiAvailable ? assist.draftWithAi(task.id) : undefined} />
     );
+    const editInBuilder = (command: WorkflowEditCommand) => {
+        history.session.closeGroup();
+        if (!builderEditConverts(draft, command)) {
+            const selected = authoring.selectedId;
+            const status = authoring.execute(command);
+            // Moving a box is not opening it: its settings stay as they were, open or closed.
+            if (status === 'applied' && command.type === 'move') authoring.setSelectedId(selected);
+            return status;
+        }
+        setBuilderConversion(command);
+        return 'confirmation_required' as const;
+    };
+    const convertInBuilder = (command: WorkflowEditCommand) => {
+        setBuilderConversion(null);
+        try {
+            const result = convertForBuilderEdit(history.session.draft, command, options, `root-${createWorkflowTask(0).id}`);
+            if (result.status !== 'applied') {
+                if (result.status === 'rejected') setError(result.message);
+                return;
+            }
+            setWorkflow(result.workflow);
+            authoring.setSelectedId(result.selectedId);
+            authoring.requestFocus(result.selectedId, true);
+        } catch (cause: unknown) {
+            setError(workflowErrorMessage(cause, 'This workflow cannot hold that step yet. Choose each task\'s inputs first.'));
+        }
+    };
+    const renderBuilderSettings = (id: string) => {
+        if (id === BUILDER_FINISH_ID) {
+            return draft.definition_version === 3 && isFlowRegion(draft.flow)
+                ? <WorkflowRegionOutputFields workflow={draft} region={draft.flow} onEdit={authoring.execute} />
+                : <p className="text-sm text-text-2">This workflow returns the result of its last task.</p>;
+        }
+        const region = builderRegion(draft);
+        const step = region ? builderSteps(region).get(id) : undefined;
+        if (!step) return null;
+        if (draft.definition_version !== 3) {
+            const index = draft.tasks.findIndex((task) => task.id === id);
+            const task = draft.tasks[index];
+            return <WorkflowTaskFields key={task.id} scope={scope} task={task} index={index} workflow={draft} options={options}
+                onChange={(nextTask) => updateTask(task.id, () => nextTask)}
+                durableExecution={draft.durable_execution === true}
+                onNeedsDurable={() => setWorkflow((current) => ({ ...current, durable_execution: true }))}
+                onAskAi={askAiAvailable ? () => askAiAboutTask(task.id) : undefined}
+                draftWithAi={askAiAvailable ? assist.draftWithAi(task.id) : undefined} />;
+        }
+        return <>
+            <WorkflowStructuredNodeFields node={step.node} region={step.region} workflow={draft} options={options} scope={scope}
+                onEdit={authoring.execute} renderTask={renderStructuredTask}
+                branch={Boolean(step.ownerId && builderSteps(region!).get(step.ownerId)?.node.kind === 'if')} />
+            <WorkflowStructuredOutputFields node={step.node} workflow={draft} onEdit={authoring.execute} />
+        </>;
+    };
     const askAiAboutTask = (taskId: string) => {
         assist.setFocusTask(taskId);
         openAskAi();
@@ -1215,7 +1315,13 @@ export function WorkflowEditorDialog({
                     <WorkflowCardHelp className="min-w-0 flex-1 basis-64">
                         Task IDs stay stable while you edit, so explicit input bindings do not change meaning.
                     </WorkflowCardHelp>
-                    {draft.definition_version !== 3 ? <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2">
+                    {!unsupported ? (
+                        <GlassButton type="button" size="sm" variant="subtle" onClick={openBuilder}>
+                            <Workflow size={14} aria-hidden="true" /> Open task builder
+                        </GlassButton>
+                    ) : null}
+                    {draft.definition_version !== 3 ? <>
                         {options.supported_definition_versions?.includes(3) && !unsupported ? (
                             <GlassButton type="button" size="sm" variant="subtle" onClick={() => setConfirmStructured(true)}>
                                 Enable structured control flow
@@ -1233,12 +1339,13 @@ export function WorkflowEditorDialog({
                         >
                             <Plus size={14} /> Add task
                         </GlassButton>
-                    </div> : <Pill tone="accent">Definition v3</Pill>}
+                    </> : <Pill tone="accent">Definition v3</Pill>}
+                    </div>
                 </div>
                 {draft.tasks.length >= options.max_tasks ? (
                     <p role="status" className="text-xs text-warn">Maximum task count reached for this scope.</p>
                 ) : null}
-                {draft.definition_version === 3 ? (
+                {builderOpen ? <p className="text-sm text-text-3">These tasks are open in the task builder.</p> : draft.definition_version === 3 ? (
                     surface === 'flow' && !unsupported ? <>
                         {flowPreview.error ? <p role="alert" className="text-sm text-danger">{flowPreview.error}</p> : null}
                         <WorkflowFlowAuthoring workflow={draft} options={options} scope={scope}
@@ -1422,6 +1529,41 @@ export function WorkflowEditorDialog({
         <WorkflowFieldDraftsProvider value={fieldDrafts.store}>
             <WorkflowChangeTrackingScope session={history.session} enabled={!readOnly}>
             {frame}
+            {builderOpen && !accessLost ? <div onKeyDownCapture={lockUndoWhileDrafting}><WorkflowHistoryBoundary session={history.session}>
+                <WorkflowTaskBuilder workflow={draft} options={options} messages={allErrors}
+                    triggerLabel={workflowTriggerSummary(draft)} statusLabel={`${scopeLabel} · ${pageStatus}`}
+                    selectedId={authoring.selectedId}
+                    onSelect={(id) => {
+                        if (id !== authoring.selectedId) history.session.closeGroup();
+                        authoring.setSelectedId(id);
+                        // A click on another box while Ask AI is open asks about that box's task.
+                        const node = id && builderAskAi ? builderSteps(builderRegion(draft)!).get(id)?.node : undefined;
+                        if (node) assist.setFocusTask(node.kind === 'task' ? node.task_id : null);
+                    }}
+                    onCommand={editInBuilder} onClose={closeBuilder} renderSettings={renderBuilderSettings}
+                    disabled={readOnly || saving || Boolean(history.pending) || Boolean(authoring.pending) || draftLocked}
+                    error={error} focusRequest={authoring.focusRequest}
+                    banner={assist.pending ? <WorkflowAssistLockBanner pending={assist.pending} onCancel={assist.cancel} /> : undefined}
+                    history={{
+                        undoLabel: history.undoLabel, redoLabel: history.redoLabel, blockedReason: historyBlockedReason, notice: history.notice,
+                        request: (direction) => history.session.request(direction),
+                    }}
+                    askAi={askAiAvailable ? {
+                        open: builderAskAi, about: assist.focus?.label ?? null,
+                        onOpen: (about) => {
+                            assist.setFocusTask(about);
+                            openAskAi();
+                        },
+                        onClose: () => setBuilderAskAi(false),
+                        panel: <WorkflowAskAiTab assist={assist} inputId={askAiInputId} onReload={original ? reloadSaved : undefined} />,
+                    } : undefined} />
+            </WorkflowHistoryBoundary></div> : null}
+            {builderConversion ? <ConfirmDialog title="Use decisions and loops in this workflow?"
+                description="Your tasks keep their order, and what each one reads is written down. After you save, this workflow can't go back to a plain list of tasks."
+                confirmLabel="Add it" cancelLabel="Keep the plain list" tone="primary"
+                onClose={() => setBuilderConversion(null)} onConfirm={() => convertInBuilder(builderConversion)}>
+                <p className="text-xs text-text-2">Nothing changes in the saved workflow until you choose Save workflow. The classic editor can still run it, but not edit its steps.</p>
+            </ConfirmDialog> : null}
             {!accessLost && authoring.pending ? <ConfirmDialog
                 title={authoring.pending.command.type === 'remove' ? 'Remove this flow block?' : 'Move this flow block?'}
                 description={authoring.pending.message}
