@@ -3604,6 +3604,7 @@ def plan_request(
                     # next plan no longer names them.
                     people_told.extend(person_field_findings(
                         plan, person_fields['actions'], person_fields['answers'], words=person_fields['words'],
+                        kept=person_fields['kept'],
                     ).get(RULE_NOT_WRITTEN) or ())
                 if exc.rule in STANDING_RULES | PERSON_FIELD_RULES:
                     # Never what ends a turn (from 1.0.262). An output no step reads is asked about

@@ -21,6 +21,13 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 #### Bug Fixes
 
+*   **An Answer Is Used Only for the Email or Invite It Was Given For**
+    *   This corrects 1.0.268. When a request made two emails and you gave the recipient of only one, the other could be addressed to that person too. Each email and invite is now known by its exact subject, and an answer is used for that one only. The other is asked for, or is not made and the reply says why.
+    *   Each email must also go to its own planned recipient. Two emails of one step can no longer swap addresses.
+    *   Where an action sends without review, an email the plan states once is made once. An extra one is not made, and the reply names it. This does not cover an agent's own emails, because a plan does not list them.
+    *   Sending the same update to several people separately works as before.
+    *   (Ref: `functions_orchestration_person_fields.py`, `test_orchestration_person_fields.py`, `ORCHESTRATION_ONE_ANSWER_ONE_ITEM_FIX.md`)
+
 *   **A Step That Looked Something Up and Then Waited Can Still Make Its Change**
     *   An operation step that went on after a wait, for example to connect an account, could make no new call, even if it had only read so far. It can now make its change once. A step that had already made a change still makes no other.
     *   (Ref: `functions_orchestration_operations.py`, `test_orchestration_operation_read_claims.py`, `CHAT_ORCHESTRATION_ACTIONS.md`)

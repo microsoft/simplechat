@@ -39,7 +39,7 @@ flowchart TD
     E -- Continue without --> N[The email or invite is not made]
     E -- "Not answered within 24 hours" --> N
     E -- Stop --> S[The run is stopped and the form withdrawn]
-    G --> H{Does the call match what was stated?}
+    G --> H{Does the call match its own email or invite?}
     H -- No --> I[The call is refused and told why] --> G
     H -- Yes --> J[The item is made under the action's own delivery mode]
     J --> R[The reply]
@@ -79,11 +79,57 @@ flowchart TD
    opens through the route that serves a reply's completed results, with the same access and content
    checks.
 
-5. **The write is held to what was stated.** Before each call that sends or creates, the typed
-   arguments are compared with the stated values. An address from the directory or a named input is
+5. **The write is held to what was stated for its own item.** Before each call that sends or creates,
+   the typed arguments are compared with the values stated for that email or invite (see
+   [Which email or invite is meant](#which-email-or-invite-is-meant)). An address from the directory or a named input is
    accepted only if that source returned it in this run as a typed value. No text is searched for
    something that may be an address. A refused call is returned to the step's model with the
    field and the reason.
+
+## Which email or invite is meant
+
+From 1.0.269 an email or invite is known by its **exact subject**. Each entry in `person_fields`
+carries it, and so do the form, the saved answer and the call that sends. Subjects are compared
+whole, after outer spaces are removed. Upper and lower case count, and similar is not the same. The
+item's number only tells items apart inside one plan, because a new plan may number or split them
+differently.
+
+```mermaid
+flowchart TD
+    A[A call to send or create] --> B{How many items of this function does the step have?}
+    B -- One --> F{Was it already made?}
+    B -- Several --> C{Does exactly one have the call's subject?}
+    C -- Yes --> F
+    C -- "No: the subject is shared, or the plan has none" --> D{Is there exactly one unmade item with the call's values?}
+    D -- Yes --> E
+    D -- No --> X[The call is refused and told the items]
+    F -- "Yes, and nobody reviews it" --> Y[The extra one is refused, and the reply says so]
+    F -- "No, or it waits on a card" --> E{Are the values this item's own?}
+    E -- Yes --> G[The item is made]
+    E -- No --> X2[The call is refused and told the values]
+```
+
+**When the plan states where a value comes from:**
+
+- `answer` stands only for the item with the subject the answer was given for. For another item it
+  goes back to the planner. If it stays, that field is asked for if a form is still allowed. Otherwise
+  the item is not made, and the reply says why.
+- The planner may still write an address the person gave for one email into another, as `request`. The
+  server never puts it there.
+- An answer to one of the planner's own questions names no item. The server never fills it in.
+- An answer saved without a subject is used only if its form asked about one item of the function and
+  the plan has only one.
+
+**When two items share a subject.** The same update to two people, sent separately, is fine: each call
+is matched by its stated recipient. But if one of them has a value that is asked for, answered or
+looked up, the server has to know which one it belongs to. The planner is then told once to give them
+different subjects. If it does not, nothing is filled in for either. Plans saved by 1.0.268 have no
+subjects and follow the same rule.
+
+**One planned item is made once.** With `auto_send` and `draft_delayed`, a second, different call is
+refused, whatever its subject, and the reply names the extra one that was not made. With
+`draft_manual` it is allowed, because the person sees its card. The same call made again is answered
+from the step's record and sends nothing. A call that failed before anything was sent does not count.
 
 ## Items nobody reviews
 
@@ -174,14 +220,16 @@ to write a second email. It must carry its own recipient.
 | Comes in the same model reply as the first | The same as above |
 
 The call that was asked about is known by its place in the step's conversation with its model. If the
-step has to start again, there is no such place. Then only a call written exactly as that one was,
-argument for argument, takes the answer, and only once. Any other call is left as it is.
+step has to start again, there is no such place. Then it is the call with the planned item's own
+subject. Where the plan had no such item, it is only a call written exactly as that one was, argument
+for argument. Either takes the answer once. Any other call is left as it is.
 
 When the model asked for a value itself, it is given the answer with the name it used, and writes it
 into its own call.
 
-If a plan has two emails that each look somebody up, the one meant is the one whose person's search
-returned the address. If that cannot be told, the form asks about the call by its subject.
+If a step has two planned emails, the call's subject says which one is meant. Two without subjects
+that each look somebody up are told apart by whose search returned the address. If that cannot be
+told, the call is refused and nothing is asked.
 
 **Choosing a person.** The form lists up to 25 people the directory returned, with their job titles
 where it gives them, and takes another address instead. Nothing is selected in advance. If the step
@@ -286,6 +334,11 @@ question has none of them and behaves as before. The routes are the existing one
   out, so general actions are not held.
 - **No form after a change.** Once a step has made a call that can write, it cannot stop to ask. What
   it then lacks is not made, and the reply says so. A second email in the same step is an example.
+- **An agent's step has no planned emails.** Nothing says how many it should send, so a second email
+  with a changed subject to an address the person gave still goes out. An action step whose plan
+  states its emails refuses it.
+- **Two emails with the same subject and the same stated values** in one step cannot be told apart, so
+  neither is made.
 - **An action other than an email or invite is not tied to its answer.** Its model writes the value into
   the call. If one ticket's value was given and another's was not, the app cannot tell when the model
   uses the first value for the second ticket.
@@ -313,11 +366,11 @@ question has none of them and behaves as before. The routes are the existing one
 
 | Test | What it covers |
 | --- | --- |
-| `functional_tests/test_orchestration_person_fields.py` | The plan rules through the production planning loop, on the shape of two saved turns |
+| `functional_tests/test_orchestration_person_fields.py` | The plan rules through the production planning loop, on the shape of two saved turns. From 1.0.269, each answer stays with its own email when a new plan keeps, swaps or splits the items |
 | `functional_tests/test_orchestration_person_words.py` | Addresses in items nobody reviews: each source that counts or does not, whole addresses, people left out, the same cases with a card |
 | `functional_tests/test_orchestration_step_field_form.py` | Raising, answering, continuing without, expiry, the claim race, Stop, a new message, a workflow's run, plans saved earlier, a retry |
 | `functional_tests/test_orchestration_operation_runtime.py` | The check before a write in the three delivery modes |
-| `functional_tests/test_orchestration_field_request_at_call.py` | A form at a call for an action step and a local agent: asking, going on, several matches, the automatic modes, after a write, an unreadable record, missing arguments, two emails, invites or tickets in one step, a step that starts again, and the order of the filters (1.0.269) |
+| `functional_tests/test_orchestration_field_request_at_call.py` | A form at a call for an action step and a local agent: asking, going on, several matches, the automatic modes, after a write, an unreadable record, missing arguments, two emails, invites or tickets in one step, planned emails given each other's addresses, an extra email, a step that starts again, and the order of the filters (1.0.269) |
 | `functional_tests/test_guided_user_input_routes.py` | A refused value explained in the server's words |
 | `ui_tests/test_v2_orchestration_step_field_form.py` | The form and its drafts render while the page polls, with no reload, and the answer posts. From 1.0.269, the people found are offered and only the one picked is sent |
 

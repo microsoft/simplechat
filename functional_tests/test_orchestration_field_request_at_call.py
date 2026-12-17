@@ -791,14 +791,125 @@ def test_two_planned_emails_keep_their_own_outcomes(run):
     assert len(told(run)) == 1 and 'The email "For Bob" was not made' in told(run)[0]
 
 
-def test_an_email_that_fits_two_planned_ones_is_asked_about_as_itself(run):
+def test_an_email_that_is_none_of_two_planned_ones_is_refused_and_told_them(run):
+    """It used to be asked about as a third email, which the plan never stated."""
     two_planned(run)
     run.send_without_review()
-    run.waits_on(carol(to_recipients="invented@example.test"))
+    run.go(carol(to_recipients="invented@example.test"))
+    assert run.sent == [] and run.record["step_field_requests"] == []
+    refused = run.gate.check("send_mail", {"subject": "For Carol", "to_recipients": "invented@example.test"})
+    assert refused["reason"] == run.fields.NOT_TIED
+    assert [entry["item"] for entry in refused["person_fields"]] == [1, 2]
+    assert {entry["reason"] for entry in run.step_calls.not_made()} == {run.fields.NOT_TIED}
+
+
+# --- One planned item, one call ---------------------------------------------------------------------
+
+def planned(run, *items, mode="auto_send"):
+    run.send_without_review(mode)
+    run.items = [{
+        "function": "send_mail", "item": number, "fields": {"to_recipients": [person]}, "found": [], "reason": None,
+        "missing": [], **({"subject": subject} if subject else {}),
+    } for number, (subject, person) in enumerate(items, 1)]
+
+
+TWO = (("For Bob", BOB), ("For Carol", CAROL))
+
+
+def test_two_planned_emails_given_each_others_addresses_are_refused(run):
+    planned(run, *TWO)
+    run.go(bob(to_recipients=CAROL), carol(to_recipients=BOB))
+    assert run.sent == []
+    assert sorted(entry["label"] for entry in run.step_calls.not_made()) == ["For Bob", "For Carol"]
+
+
+def test_a_refused_swap_can_be_corrected_and_the_task_names_each_subject(run):
+    planned(run, *TWO)
+    run.go(bob(to_recipients=CAROL), bob("send-2", to_recipients=BOB), carol("send-3", to_recipients=CAROL))
+    assert list(zip(subjects(run), run.recipients())) == [("For Bob", [BOB]), ("For Carol", [CAROL])]
+    assert told(run) == []
+    assert [entry["subject"] for entry in run.gate.task()["items"]] == ["For Bob", "For Carol"]
+
+
+@pytest.mark.parametrize("mode, sent", [("auto_send", 1), ("draft_delayed", 1), ("draft_manual", 2)])
+def test_the_only_planned_email_is_made_once_where_nobody_sees_it_first(run, mode, sent):
+    """A second one with a changed subject used to go out."""
+    planned(run, ("For Bob", BOB), mode=mode)
+    run.go(bob(to_recipients=BOB), bob("send-2", subject="Reminder", to_recipients=BOB))
+    assert len(run.sent) == sent
+    texts = told(run)
+    assert len(texts) == 2 - sent
+    if texts:
+        assert texts[0].startswith('The email "Reminder" was not made: it would be an extra one')
+
+
+def test_the_only_planned_email_may_have_another_subject(run):
+    planned(run, ("For Bob", BOB))
+    run.go(bob(subject="Hello Bob", to_recipients=BOB))
+    assert subjects(run) == ["Hello Bob"] and told(run) == []
+
+
+@pytest.mark.parametrize("items", [(("For Bob", BOB),), TWO])
+def test_the_same_call_again_is_answered_by_the_journal(run, items):
+    planned(run, *items)
+    run.go(bob(to_recipients=BOB), bob("send-2", to_recipients=BOB))
+    assert run.recipients() == [[BOB]]
+    assert 'The email "For Bob"' not in str(told(run))
+
+
+def test_a_call_that_failed_before_it_was_sent_does_not_make_the_item(run):
+    planned(run, ("For Bob", BOB))
+    run.go(bob(to_recipients=BOB, subject=" "), bob("send-2", to_recipients=BOB))
+    assert run.recipients() == [[BOB]] and told(run) == []
+
+
+@pytest.mark.parametrize("subject", ["Update", None])
+def test_emails_that_share_a_subject_or_have_none_are_told_apart_by_their_stated_values(run, subject):
+    """The same update to two people separately; None is a plan saved by 1.0.268."""
+    planned(run, (subject, BOB), (subject, CAROL))
+    run.go(
+        mail("a", to_recipients=CAROL), mail("b", to_recipients=f"{BOB}, {CAROL}"), mail("c", to_recipients=BOB),
+        mail("d", to_recipients=BOB, body_content="Once more."),
+    )
+    assert run.recipients() == [[CAROL], [BOB]]
+    (text,) = told(run)
+    assert "extra one" in text
+
+
+def test_two_items_that_nothing_tells_apart_are_both_refused(run):
+    planned(run, ("Update", BOB), ("Update", BOB))
+    run.go(mail("a", to_recipients=BOB))
+    assert run.sent == [] and {entry["reason"] for entry in run.step_calls.not_made()} == {run.fields.NOT_TIED}
+
+
+def test_the_model_asks_about_a_planned_email_by_its_subject(run):
+    planned(run, *TWO)
+    kernel, calls = Kernel(), run.scope(run.build(), run.fields.PersonFieldGate(run.items, modes={"send_mail": run.mode}))
+    name, plugin = run.plugin(run.world.action)
+    kernel.add_plugin(plugin.get_kernel_plugin(name))
+    asked = [{"function": "send_mail", "field": "to_recipients", "for": "for bob"}]
+    result = calls.request(kernel, asked)
+    assert result["refused"][0]["problem"] == "for_must_be_one_planned_subject"
+    assert run.record["step_field_requests"] == []
+
+
+def test_a_step_that_starts_again_knows_the_planned_email_by_its_subject(run):
+    run.send_without_review("draft_manual")
+    run.items = [{
+        "function": "send_mail", "item": number, "fields": {}, "found": [found(value=name)], "reason": None,
+        "missing": [], "subject": subject,
+    } for number, name, subject in ((1, "Bob", "For Bob"), (2, "Carol", "For Carol"))]
+    run.directory = {"value": [SAM_ONE, SAM_TWO]}
+    run.waits_on(call("find-1", "search_users", query="Carol"), carol(to_recipients=SAM_ONE["mail"]))
     (point,) = run.row()["field_request"]["points"]
-    assert (point["item"], point["label"]) == (3, "For Carol") and not point.get("named")
+    assert (point["item"], point["subject"]) == (2, "For Carol")
     run.answer(to_recipients=[CAROL])
-    run.go()
+    run.build()
+    run.waits = None
+    run.store.items.clear()
+    run.go(bob(to_recipients=CAROL), mail(
+        "again", subject="For Carol", body_content="Other words.", to_recipients="guess@example.test",
+    ))
     assert list(zip(subjects(run), run.recipients())) == [("For Carol", [CAROL])]
 
 

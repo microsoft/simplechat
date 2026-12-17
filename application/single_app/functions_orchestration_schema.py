@@ -115,7 +115,7 @@ from functions_orchestration_acts_on import (
     RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, RULE_CHART_VALUES_NOT_BOUND, acts_on_findings,
 )
 from functions_orchestration_person_fields import (
-    RULE_ALREADY_ASKED, RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_NOT_WRITTEN, RULE_SOURCE_NOT_ALLOWED,
+    RULE_ALREADY_ASKED, RULE_NOT_ACCOUNTED, RULE_NOT_ANSWERED, RULE_NOT_TOLD_APART, RULE_NOT_WRITTEN, RULE_SOURCE_NOT_ALLOWED,
     normalize_person_fields, person_field_findings,
 )
 # The merge engine imports only the standard library; plan validation shares its option rules.
@@ -5269,7 +5269,8 @@ _PERSON_FIELD_CORRECTIONS = {
         'gave: the server asks for it before the step runs. State [] when the step calls none of them.'
     ),
     RULE_NOT_ANSWERED: (
-        'No answer of this turn gives this field. State "request" if the message gives it, or "ask".'
+        'No answer of this turn gives this field of this email or invite. An answer is only for the item '
+        'with its subject. State "request" if the message gives it, or "ask".'
     ),
     RULE_SOURCE_NOT_ALLOWED: (
         'This field cannot be taken from that source here. "found" needs delivery_mode draft_manual, and '
@@ -5282,7 +5283,12 @@ _PERSON_FIELD_CORRECTIONS = {
     ),
     RULE_ALREADY_ASKED: (
         'The person was already asked in this turn and is not asked again. Use a value in '
-        'person_field_answers as "answer", or prepare the content without sending or creating it.'
+        'person_field_answers as "answer", for the item with its subject, or prepare the content without '
+        'sending or creating it.'
+    ),
+    RULE_NOT_TOLD_APART: (
+        'These emails or invites cannot be told apart, so a value asked for or looked up could reach the wrong '
+        'one. State in "subject" the exact subject each will have, and a different one for each.'
     ),
 }
 
@@ -5297,7 +5303,7 @@ def validate_person_fields(
     these rules is a standing rule: it is never what ends a turn.
     """
     findings = person_field_findings(
-        {'steps': [step for step in plan['steps'] if step['step_id'] not in kept]}, actions, answers, asked, words,
+        plan, actions, answers, asked, words, kept,
     )
     unmet = [rule for rule in _PERSON_FIELD_CORRECTIONS if findings.get(rule) and rule not in standing_rules]
     if unmet:

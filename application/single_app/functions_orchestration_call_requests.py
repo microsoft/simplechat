@@ -19,8 +19,9 @@ out at a call that it lacks something only the person has. ``StepCalls`` is that
 
 An answer belongs to the one call it was asked for, and is put into no other: not into a second
 email of the step, whatever it lacks. That call is known by its place in the step's thread. Where
-the step starts again there is no such place, and only a call written exactly as that one was is
-taken for it. Otherwise nothing is filled. What the model asked for itself is returned to it, and it
+the step starts again there is no such place. Then it is the call with the exact subject of the planned
+item that was asked about, or, where the plan had none, one written exactly as that call was.
+Otherwise nothing is filled. What the model asked for itself is returned to it, and it
 writes the value into its own call.
 
 No form is raised once the step has made a call that can write, or one that does not say it only
@@ -43,7 +44,7 @@ from functions_orchestration_operations import call_can_write, called_plugin
 from functions_orchestration_person_fields import (
     AFTER_WRITE, ASKED_BEFORE, FIELD_FLAG, FIELD_INTEGER, FIELD_LIST, FIELD_NUMBER, FIELD_TEXT, LEFT_EMPTY,
     LIMIT_REACHED, PERSON_FIELDS, POINT_REQUESTED, REFUSAL_CODE, WrittenAddressGate, answer_texts, call_content, call_digest,
-    field_definition, item_label, step_digest,
+    exact_subject, field_definition, item_label, step_digest,
 )
 
 
@@ -148,8 +149,10 @@ class StepCalls:
         self._restored = False
         for point, outcome in requests.outcomes_at_call(step):
             self._settle(point, outcome)
-            if point.get('call'):
-                self._asked.setdefault(point['call'], []).append([point['function'], point['item'], point['field']])
+            places = [self._place(point.get('planned_subject'), point['function']), point.get('call')]
+            bound = next((self._asked[place] for place in places if place in self._asked), [])
+            bound.append([point['function'], point['item'], point['field']])
+            self._asked.update({place: bound for place in places if place})
 
     # --- what the step did ------------------------------------------------------------
 
@@ -270,6 +273,11 @@ class StepCalls:
         """Whether anybody can answer a form of this step at all."""
         return self.requests.can_ask
 
+    @staticmethod
+    def _place(subject, function):
+        """How a planned item is known once its step starts again, or None without its own subject."""
+        return f'{function}:{subject}' if subject else None
+
     def _settle(self, point, outcome):
         key = (point['function'], point['item'], point['field'])
         if key in self.outcomes:
@@ -307,9 +315,15 @@ class StepCalls:
         Returns once each has a value or a closed reason. Raises ``UserInputRequired`` otherwise.
         Each point is kept with the call it was asked for, so no other call can take its answer.
         """
-        kept = {key: facts[key] for key in ('call', 'content', 'label') if facts.get(key)}
+        kept = {key: facts[key] for key in ('call', 'content', 'label', 'subject') if facts.get(key)}
+
+        def identity(point):
+            planned = self.gate.planned_subject(point['function'], point['item']) if self.gate is not None else None
+            return {**kept, **({'subject': planned, 'label': item_label(planned), 'planned_subject': planned}
+                               if planned else {})}
+
         points = [{
-            **kept, **point, 'step_id': self.step['step_id'],
+            **point, **identity(point), 'step_id': self.step['step_id'],
             'key': f"{self.digest}:{point['function']}:{point['item']}:{point['field']}:{facts.get('call') or ''}",
         } for point in points]
         resolved = self.requests.resolve_points(points)
@@ -422,13 +436,19 @@ class StepCalls:
         facts = {
             'call': call_digest(name, arguments), 'content': call_content(name, arguments),
             'reply': -1 if reply is None else reply,
-            **({'label': item_label(arguments.get('subject'))} if name in PERSON_FIELDS else {}),
+            **({
+                'label': item_label(arguments.get('subject')), 'subject': exact_subject(arguments.get('subject')),
+            } if name in PERSON_FIELDS else {}),
         }
         if call.id:
             self._facts[call.id] = facts
-            if call.id not in self.bound and facts['call'] in self._asked:
-                # The step started again and its model wrote the same call: it is that one, once.
-                self.bound[call.id] = self._asked.pop(facts['call'])
+            place = next((
+                place for place in (self._place(facts.get('subject'), name), facts['call']) if place in self._asked
+            ), None)
+            if call.id not in self.bound and place:
+                # The step started again and its model called for the same item: it is that one, once.
+                self.bound[call.id] = taken = self._asked[place]
+                self._asked = {name: bound for name, bound in self._asked.items() if bound is not taken}
         for owner, item, field in self.bound.get(call.id) or () if call.id else ():
             outcome = self.outcomes.get((owner, item, field)) or {}
             if owner == name and 'value' in outcome:
@@ -565,10 +585,14 @@ class StepCalls:
                 return told, None, 'field_cannot_be_asked'
         key = (function_name, label.casefold())
         if key not in numbers:
-            numbers[key] = self.gate.requested_item(function_name, label) if personal else self._named_item(*key)
-        if numbers[key] is None:
-            return told, None, 'for_required'
-        told['item'] = numbers[key]
+            numbers[key] = self.gate.requested_item(function_name, entry.get('for')) if personal else (
+                self._named_item(*key)
+            )
+        told['item'], problem = numbers[key]
+        if problem:
+            return {name: value for name, value in told.items() if name != 'item'}, None, problem
+        if personal and self.gate.subject_of(function_name, told['item']):
+            told['for'] = item_label(self.gate.subject_of(function_name, told['item']))
         if personal:
             return told, None, None
         return told, {
@@ -577,11 +601,11 @@ class StepCalls:
         }, None
 
     def _named_item(self, function, label):
-        """The item of an action its model names, by that name. None without one."""
+        """``(number, problem)``: the item of an action its model names, by that name."""
         if not label:
-            return None
+            return None, 'for_required'
         taken = [number for (owner, _label), number in self.named.items() if owner == function]
-        return self.named.setdefault((function, label), max([0, *taken]) + 1)
+        return self.named.setdefault((function, label), max([0, *taken]) + 1), None
 
     def request(self, kernel, fields):
         """The step's model asks for fields of its functions. Returns what each came to."""

@@ -77,6 +77,14 @@ def field_request_entries(record):
 def person_field_answers(record):
     """What this turn's forms asked and were given, as the planner is told. None when none was raised."""
     answers, not_given = [], []
+    # How many emails or invites each function was asked about without saying which, as before 1.0.269.
+    unnamed = {}
+    for entry in field_request_entries(record):
+        for point in entry.get('points') or ():
+            if not point.get('subject') and not point.get('label'):
+                unnamed.setdefault(point['function'], set()).add(
+                    (entry.get('run_id'), point.get('step_id'), point['item']),
+                )
     for entry in field_request_entries(record):
         if entry.get('outcome') == OUTCOME_PENDING:
             continue
@@ -84,7 +92,9 @@ def person_field_answers(record):
             told = {
                 **{key: point[key] for key in ('function', 'field', 'item')},
                 **({'at_call': True} if entry.get('at_call') else {}),
-                **({'for': point['label']} if point.get('label') else {}),
+                **({'subject': point['subject']} if point.get('subject') else
+                   {'for': point['label']} if point.get('label') else
+                   {'one_of_several': True} if len(unnamed[point['function']]) > 1 else {}),
             }
             if point['key'] in (entry.get('values') or {}):
                 answers.append({**told, 'value': deepcopy(entry['values'][point['key']])})
@@ -306,13 +316,18 @@ class FieldRequests:
                     resolved[point['key']] = {'value': deepcopy(entry['values'][point['key']])}
                 elif any(asked['key'] == point['key'] for asked in entry['points']):
                     resolved[point['key']] = {'reason': _REASONS[entry['outcome']]}
-                elif any((asked['function'], asked['field']) == (point['function'], point['field'])
-                         for asked in entry['points'] if asked['key'] not in (entry.get('values') or {})):
-                    # A later plan of the turn asks again for what the person did not give.
-                    # At a call it is another item, so the reason says only that it was asked before.
-                    resolved.setdefault(point['key'], {
-                        'reason': ASKED_BEFORE if point.get('reason') else _REASONS[entry['outcome']],
-                    })
+                    continue
+                left = [
+                    asked for asked in entry['points'] if asked['key'] not in (entry.get('values') or {})
+                    and (asked['function'], asked['field']) == (point['function'], point['field'])
+                ]
+                if point['key'] not in resolved and left:
+                    # A later plan of the turn asks again for what the person did not give. For
+                    # another item the reason says only that it was asked before.
+                    same = not point.get('reason') and any(
+                        asked.get('subject') == point.get('subject') for asked in left
+                    )
+                    resolved[point['key']] = {'reason': _REASONS[entry['outcome']] if same else ASKED_BEFORE}
             if point['key'] in self._unavailable:
                 resolved[point['key']] = {'reason': self._unavailable[point['key']]}
         return resolved

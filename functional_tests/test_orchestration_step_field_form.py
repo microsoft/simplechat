@@ -127,7 +127,7 @@ class World:
         stated = json.loads(task[task.index('{"person_fields"'):])["person_fields"]["items"]
         return [(item["function"], item["values"]) for item in stated if "values" in item]
 
-    def save(self, steps, *, replies, stated=True, answer_inputs=None):
+    def save(self, steps, *, replies, stated=True, answer_inputs=None, people=(PERSON,)):
         # ``stated=False`` is a plan saved before 1.0.268: no entries and no stamp.
         answer_inputs = answer_inputs or [step["step_id"] for step in steps if step["capability_id"] == "action_invoke"]
         raw = {"steps": [compose_step("draft"), *steps, compose_step("answer", inputs={
@@ -136,7 +136,7 @@ class World:
         plan = _normalize(self.harness, raw)
         if stated:
             self.person_fields.settle_person_fields(
-                plan, self.catalog, words=self.person_fields.PersonWords([f"Email it to {PERSON}."]),
+                plan, self.catalog, words=self.person_fields.PersonWords([f"Email it to {person}." for person in people]),
             )
         _store(self.harness, plan, replies=replies)
 
@@ -240,6 +240,29 @@ def test_the_form_is_raised_before_the_step_and_its_answer_is_what_is_used(world
     assert [(name, values["to_recipients"]) for name, values in world.made] == [("send_mail", [PERSON])]
     assert done["step_field_requests"][0]["outcome"] == "answered"
     assert "Not sent or created" not in world.reply()
+
+
+def test_a_replayed_plan_with_two_emails_and_no_subjects_sends_each_once(world):
+    """As a workflow saved by 1.0.268 replays it: matched by the stated values, with nothing filled in."""
+    replay = importlib.import_module("functions_workflow_plan_replay")
+    second = "second@example.test"
+    entries = [
+        {"function": "send_mail", "field": "to_recipients", "item": number, "origin": "request", "value": [person]}
+        for number, person in ((1, PERSON), (2, second))
+    ]
+    world.catalog[0]["operation_capabilities"][0]["delivery_mode"] = "auto_send"
+    world.save([operate("mail", entries)], replies=["The prepared update.", "The reply."], people=(PERSON, second))
+    contract = replay.normalize_plan_contract(world.harness.read()["plan"])
+    saved = next(step for step in contract["steps"] if step["step_id"] == "mail")
+    assert [entry["value"] for entry in saved["person_fields"]] == [[PERSON], [second]]
+    assert all("subject" not in entry for entry in saved["person_fields"])
+    world.model = lambda task: [
+        ("send_mail", {"to_recipients": who, "subject": "Update", "body_content": body})
+        for who, body in ((second, "One."), (PERSON, "One."), (PERSON, "Two."))
+    ]
+    world.start()
+    assert [values["to_recipients"] for _name, values in world.made] == [second, PERSON]
+    assert "extra one" in world.reply()
 
 
 def test_one_form_asks_for_every_step_and_each_step_gets_its_own_answer(world):
