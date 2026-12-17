@@ -4,8 +4,8 @@
 Version: 1.0.269
 Implemented in: 1.0.269
 
-The model names a function of its action and one of that function's parameters, nothing else. The
-server writes the form from the function's own definition (functions_orchestration_call_requests).
+The model names a function of its action, one of that function's parameters, and in a few words which
+email, invite or action it is for, so the form can say so. The server writes the form from the function's own definition (functions_orchestration_call_requests).
 A local agent has its own question function instead (``user_input_plugin``).
 """
 
@@ -39,7 +39,8 @@ class PersonRequestPlugin:
     def ask_person(
         self,
         fields: Annotated[Any, (
-            'A list of objects, each {"function": a function of this action, "field": one of its parameters}.'
+            'A list of objects, each {"function": a function of this action, "field": one of its parameters, "for": '
+            'a few words that tell the user which one it is for, such as the subject of the email}.'
         )],
     ) -> str:
         return json.dumps(current_step_calls().request(self._kernel, fields), ensure_ascii=False)

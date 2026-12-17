@@ -568,9 +568,10 @@ def at_call(world, monkeypatch):
         world.resumed.append(bool(credentials._continuation.get().get("resume")))
         world.tasks.append(task)
         parameters = {"to_recipients": "invented@example.test", "subject": "Update"}
-        for (function, field), outcome in calls.outcomes.items():
+        for (_function, _item, field), outcome in calls.outcomes.items():
             # The step's kernel puts the answer into the paused call (test_orchestration_field_request_at_call).
             parameters.update({field: outcome["value"]} if "value" in outcome else {})
+        calls._facts[None] = {"label": "Update"}
         parameters, refusal, _left_out = calls.check_person_fields(None, "send_mail", parameters)
         if refusal is None:
             world.made.append(("send_mail", parameters))
@@ -611,7 +612,7 @@ def test_a_form_at_a_call_can_be_continued_without_and_the_reply_says_why(at_cal
     world.answer(action="decline")
     world.continue_answered()
     assert world.harness.read()["status"] == "completed" and world.made == []
-    assert "The email was not made: you chose to continue without giving the recipient." in world.reply()
+    assert 'The email "Update" was not made: you chose to continue without giving the recipient.' in world.reply()
     assert "The prepared update." in json.dumps(world.harness.model_calls[-1]["messages"])
 
 

@@ -104,7 +104,8 @@ finishes as it does with **Continue without**.
 From 1.0.269 the same form can also appear while a step is working, when it finds that it needs
 something only you can give. For example, it looks up "Sam" and the directory returns two people. The
 form lists them, and you pick one or enter another address. Nobody is chosen for you. The step then
-goes on from where it stopped.
+goes on from where it stopped. The form names the email or invite it is about, and your answer is
+used only for that one.
 
 A step that has already sent or changed something can't stop to ask. It finishes, and the reply says
 what it didn't make and why. Ask for that part again with the missing detail.

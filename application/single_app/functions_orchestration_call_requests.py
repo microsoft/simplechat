@@ -14,7 +14,14 @@ out at a call that it lacks something only the person has. ``StepCalls`` is that
 - A call without a required argument goes back to the model, as it always did. The second time the
   same function comes without the same argument, a declared person field is asked for. Any other
   argument is named in a typed result, with the function the model can ask with.
-- The model can state what it needs itself, as a function and one of its parameters, never as text.
+- The model can state what it needs itself: a function, one of its parameters, and a few words for
+  which email, invite or action it is for.
+
+An answer belongs to the one call it was asked for, and is put into no other: not into a second
+email of the step, whatever it lacks. That call is known by its place in the step's thread. Where
+the step starts again there is no such place, and only a call written exactly as that one was is
+taken for it. Otherwise nothing is filled. What the model asked for itself is returned to it, and it
+writes the value into its own call.
 
 No form is raised once the step has made a call that can write, or one that does not say it only
 reads: the step could not be sure of continuing from there. What such a step lacks is not made,
@@ -34,8 +41,9 @@ from functions_m365_operations import M365_ACTION_DEFINITIONS
 from functions_operation_journal_context import current_operation_journal
 from functions_orchestration_operations import call_can_write, called_plugin
 from functions_orchestration_person_fields import (
-    AFTER_WRITE, FIELD_FLAG, FIELD_INTEGER, FIELD_LIST, FIELD_NUMBER, FIELD_TEXT, PERSON_FIELDS, POINT_REQUESTED,
-    REFUSAL_CODE, WrittenAddressGate, answer_texts, field_definition, step_digest,
+    AFTER_WRITE, ASKED_BEFORE, FIELD_FLAG, FIELD_INTEGER, FIELD_LIST, FIELD_NUMBER, FIELD_TEXT, LEFT_EMPTY,
+    LIMIT_REACHED, PERSON_FIELDS, POINT_REQUESTED, REFUSAL_CODE, WrittenAddressGate, answer_texts, call_content, call_digest,
+    field_definition, item_label, step_digest,
 )
 
 
@@ -123,13 +131,25 @@ class StepCalls:
         self.call_records = []
         self.returned = []
         self.answers = []
+        # ``{(function, item, field): outcome}``, and the number of each item the model named itself.
         self.outcomes = {}
-        self.unmet = {}
+        self.named = {}
+        self.unmet = []
+        # The fields each call was asked for, by its place in the thread, as ``[function, item, field]``.
+        # ``_asked`` has them by the call as it was written, for a step that starts again.
+        self.bound = {}
+        self._asked = {}
+        self._facts = {}
+        self._blocked = {}
+        # Emails and invites that went back to the model for a needed field and did not come again.
+        self.unfinished = []
         # Whether what the step did before it stopped could not be read back.
         self.state_unknown = False
         self._restored = False
         for point, outcome in requests.outcomes_at_call(step):
             self._settle(point, outcome)
+            if point.get('call'):
+                self._asked.setdefault(point['call'], []).append([point['function'], point['item'], point['field']])
 
     # --- what the step did ------------------------------------------------------------
 
@@ -140,7 +160,8 @@ class StepCalls:
     def note_result(self, plugin_name, function_name, succeeded):
         """Record that a call came back. One that did its work lacked nothing, and is no miss."""
         if succeeded:
-            self.unmet.pop(function_name, None)
+            # A call that worked without a value it could do without needed none.
+            self.unmet = [entry for entry in self.unmet if entry['function'] != function_name or entry['required']]
             own = f'{plugin_name}.{function_name}.'
             self.misses = {key: count for key, count in self.misses.items() if not key.startswith(own)}
 
@@ -186,7 +207,7 @@ class StepCalls:
         """What the rules here need once the step goes on, kept with its thread."""
         return json.loads(json.dumps({
             'version': _STATE_VERSION, 'writes': self.writes, 'misses': self.misses, 'paused': self.paused,
-            'returned': self.returned, 'call_records': self.call_records, 'answers': self.answers,
+            'unfinished': self.unfinished, 'returned': self.returned, 'call_records': self.call_records, 'answers': self.answers,
             'directory': self.gate.directory_state() if self.gate is not None else None,
             'told_to_search': sorted(getattr(self.gate, 'told_to_search', ())),
         }, default=str))
@@ -204,6 +225,7 @@ class StepCalls:
             records, returned = [dict(item) for item in state['call_records']], list(state['returned'])
             answers = [item for item in state['answers'] if isinstance(item, str)]
             paused = dict(state['paused']) if state['paused'] else None
+            unfinished = [dict(item) for item in state['unfinished']]
             if self.gate is not None:
                 self.gate.restore_directory(state['directory'])
                 if hasattr(self.gate, 'told_to_search'):
@@ -215,7 +237,10 @@ class StepCalls:
                 level=logging.WARNING, extra=self._log_facts(),
             )
             return
-        self.writes, self.misses, self.paused = writes, misses, paused
+        self.writes, self.misses, self.paused, self.unfinished = writes, misses, paused, unfinished
+        if paused and paused.get('call_id'):
+            # The thread says which call it was, so a call that only reads the same is another.
+            self.bound, self._asked = {paused['call_id']: paused['fields']}, {}
         self.call_records.extend(records)
         self.returned = returned
         self._keep_answers(answers)
@@ -246,40 +271,62 @@ class StepCalls:
         return self.requests.can_ask
 
     def _settle(self, point, outcome):
-        key = (point['function'], point['field'])
+        key = (point['function'], point['item'], point['field'])
         if key in self.outcomes:
             return
+        if point.get('label'):
+            self.named.setdefault((point['function'], point['label'].casefold()), point['item'])
         if self.gate is not None and point['function'] in PERSON_FIELDS:
             outcome = self.gate.settle_at_call(point, outcome)
         elif 'reason' in outcome:
-            entry = self.unmet.setdefault(point['function'], {
-                'function': point['function'], 'item': 1, 'reason': outcome['reason'], 'fields': [], 'titles': {},
-            })
+            entry = next((
+                entry for entry in self.unmet if (entry['function'], entry['item']) == (point['function'], point['item'])
+            ), None)
+            if entry is None:
+                entry = {
+                    'function': point['function'], 'item': point['item'], 'reason': outcome['reason'], 'fields': [],
+                    'titles': {}, 'required': False, **({'label': point['label']} if point.get('label') else {}),
+                }
+                self.unmet.append(entry)
+            entry['required'] = entry['required'] or point.get('required') is True
             entry['fields'].append(point['field'])
             entry['titles'][point['field']] = point.get('title') or point['field']
         self.outcomes[key] = outcome
 
-    def _ask(self, points, modes):
+    def _call(self):
+        """What is known of the call being made: its place, how it was written, and what it was asked for."""
+        call_id = agent_tool_call_id.get()
+        facts = {**self._facts.get(call_id, {}), 'id': call_id, 'bound': bool(call_id and call_id in self.bound)}
+        if facts['bound'] and self.bound[call_id]:
+            facts['item'] = self.bound[call_id][0][1]
+        return facts
+
+    def _ask(self, points, modes, facts):
         """Settle every point: by what the turn already knows, or by stopping here for the form.
 
         Returns once each has a value or a closed reason. Raises ``UserInputRequired`` otherwise.
+        Each point is kept with the call it was asked for, so no other call can take its answer.
         """
+        kept = {key: facts[key] for key in ('call', 'content', 'label') if facts.get(key)}
         points = [{
-            **point, 'step_id': self.step['step_id'],
-            'key': f"{self.digest}:{point['function']}:{point['item']}:{point['field']}",
+            **kept, **point, 'step_id': self.step['step_id'],
+            'key': f"{self.digest}:{point['function']}:{point['item']}:{point['field']}:{facts.get('call') or ''}",
         } for point in points]
         resolved = self.requests.resolve_points(points)
         waiting = [point for point in points if point['key'] not in resolved]
         if waiting and self.may_have_written():
             self.requests.refuse(self.context, waiting, AFTER_WRITE)
+        elif waiting and self.paused and self.paused['call_id'] != facts.get('id'):
+            # Another call of the same reply, while the step already waits for this one's answer.
+            self.requests.refuse(self.context, waiting, LIMIT_REACHED)
         elif waiting:
             question = self.requests.ask_at_call(
                 self.step, self.context, waiting, descriptor=self.descriptor, modes=modes,
             )
             if question is not None:
                 self.paused = {
-                    'call_id': agent_tool_call_id.get(),
-                    'fields': [[point['function'], point['field']] for point in points],
+                    'call_id': facts.get('id'),
+                    'fields': [[point['function'], point['item'], point['field']] for point in points],
                 }
                 raise UserInputRequired(question)
         resolved = self.requests.resolve_points(points)
@@ -288,12 +335,16 @@ class StepCalls:
 
     def check_person_fields(self, plugin, function, parameters):
         """``(parameters, refusal, left_out)`` for one email or invite, before it is claimed or leaves."""
+        facts = self.gate.call = self._call()
+        self._came_again(function, facts)
         if isinstance(self.gate, WrittenAddressGate):
             mode = getattr(plugin, _SEND_MODES[function], None) if function in _SEND_MODES else None
             points, kept, left_out = self.gate.review(function, parameters, mode)
             if points:
-                self._ask(points, {function: mode})
-                points, kept, left_out = self.gate.review(function, parameters, mode)
+                if not facts['bound']:
+                    facts['item'] = self.gate.new_item(function)
+                    self._ask([{**point, 'item': facts['item']} for point in points], {function: mode}, facts)
+                    points, kept, left_out = self.gate.review(function, parameters, mode)
                 if points:
                     return parameters, self.gate.refuse(function, parameters, points), []
             return kept, None, left_out
@@ -301,12 +352,24 @@ class StepCalls:
         if names:
             return parameters, self.gate.search_refusal(function, names), []
         if points:
-            self._ask(points, self.gate.modes)
+            facts['item'] = points[0]['item']
+            self._ask(points, self.gate.modes, facts)
         return parameters, self.gate.check(function, parameters), []
 
     def not_made(self):
         """Everything this step did not do for want of a value, with the closed reason."""
-        return [*(self.gate.not_made() if self.gate is not None else ()), *deepcopy(list(self.unmet.values()))]
+        return [*(self.gate.not_made() if self.gate is not None else ()), *deepcopy(self.unmet), *({
+            'function': entry['function'], 'item': 0, 'reason': LEFT_EMPTY, 'fields': list(entry['fields']),
+            **({'label': entry['label']} if entry.get('label') else {}),
+        } for entry in self.unfinished)]
+
+    def _came_again(self, function, facts):
+        """Forget a call that lacked a field once the same email or invite is called for again."""
+        self.unfinished = [
+            entry for entry in self.unfinished if entry['function'] != function or not any(
+                entry.get(key) and entry[key] == facts.get(key) for key in ('content', 'label')
+            )
+        ]
 
     def left_out(self):
         """Whom an agent's emails and invites went without."""
@@ -355,14 +418,25 @@ class StepCalls:
         if not isinstance(written, dict):
             return call, None
         name, plugin = function.name, called_plugin(function)
-        given = {field: outcome for (owner, field), outcome in self.outcomes.items() if owner == name}
         arguments, changed = _named(written), {}
-        is_paused = bool(self.paused and call.id and self.paused['call_id'] == call.id)
-        for field, outcome in given.items():
-            if 'value' in outcome and (is_paused or arguments.get(field) in (None, '', [])):
+        facts = {
+            'call': call_digest(name, arguments), 'content': call_content(name, arguments),
+            'reply': -1 if reply is None else reply,
+            **({'label': item_label(arguments.get('subject'))} if name in PERSON_FIELDS else {}),
+        }
+        if call.id:
+            self._facts[call.id] = facts
+            if call.id not in self.bound and facts['call'] in self._asked:
+                # The step started again and its model wrote the same call: it is that one, once.
+                self.bound[call.id] = self._asked.pop(facts['call'])
+        for owner, item, field in self.bound.get(call.id) or () if call.id else ():
+            outcome = self.outcomes.get((owner, item, field)) or {}
+            if owner == name and 'value' in outcome:
                 changed[field] = deepcopy(outcome['value'])
-            elif 'reason' in outcome and name not in PERSON_FIELDS and arguments.get(field) not in (None, '', []):
-                return call, self._not_given(name, {field: outcome})
+        given = self._withheld(name, arguments, facts)
+        supplied = {field: outcome for field, outcome in given.items() if arguments.get(field) not in (None, '', [])}
+        if supplied:
+            return call, self._not_given(name, supplied)
         missing = self._missing(function, {**arguments, **changed})
         if missing:
             counts = []
@@ -376,11 +450,16 @@ class StepCalls:
             personal = self.gate is not None and _is_m365(plugin) and all(
                 (field_definition(name, field) or {}).get('needed') for field in missing
             )
+            if personal and not again:
+                self._came_again(name, facts)
+                self.unfinished.append({
+                    'function': name, 'fields': missing, 'content': facts['content'], 'label': facts['label'],
+                })
             if again and personal:
                 # The check before the call finds these empty, and asks or says what was stated.
                 changed.update({field: '' for field in missing})
             elif again:
-                refused = {field: given[field] for field in again if 'reason' in given.get(field, {})}
+                refused = {field: given[field] for field in again if field in given}
                 if refused:
                     return call, self._not_given(name, refused)
                 return call, self._missing_again(kernel, name, again)
@@ -392,6 +471,36 @@ class StepCalls:
         else:
             merged = {**written, **changed}
         return call.model_copy(update={'arguments': merged}), None
+
+    def _withheld(self, function, arguments, facts):
+        """``{field: outcome}`` of what the person was asked for an action and did not give.
+
+        A value they did give for another of its calls may be written by the model. Emails and
+        invites are held by their gate. A further call that lacks the same is another action, and
+        is stated too.
+        """
+        if function in PERSON_FIELDS:
+            return {}
+        withheld = {}
+        for (owner, _item, field), outcome in self.outcomes.items():
+            if owner == function and 'reason' in outcome and not any(
+                key[0] == function and key[2] == field and other.get('value') == arguments.get(field)
+                for key, other in self.outcomes.items() if 'value' in other
+            ):
+                withheld[field] = outcome
+        supplied = [field for field in withheld if arguments.get(field) not in (None, '', [])]
+        if supplied:
+            calls = self._blocked.setdefault(function, [])
+            asked = [entry for entry in self.unmet if entry['function'] == function and entry['reason'] != ASKED_BEFORE]
+            if facts['content'] not in calls:
+                calls.append(facts['content'])
+                if len(calls) > len(asked):
+                    titles = {key: value for entry in asked for key, value in entry['titles'].items()}
+                    self.unmet.append({
+                        'function': function, 'item': 0, 'reason': ASKED_BEFORE, 'fields': supplied,
+                        'titles': {field: titles.get(field, field) for field in supplied}, 'required': True,
+                    })
+        return withheld
 
     def _missing_again(self, kernel, function, fields):
         asking = self._asking_function(kernel)
@@ -421,31 +530,58 @@ class StepCalls:
 
     # --- what the step's model asks for -----------------------------------------------
 
-    def _requested(self, kernel, entry):
-        """``(function name, field, point or None, refusal or None)`` for one stated need."""
+    def _requested(self, kernel, entry, numbers):
+        """``(told, point or None, refusal or None)`` for one stated need.
+
+        ``told`` is its function, field, item and label. ``numbers`` keeps one item for the fields
+        of one request that are for the same thing.
+        """
+        told = {'function': None, 'field': None}
         function_name = entry.get('function') if isinstance(entry, dict) else None
         field = entry.get('field') if isinstance(entry, dict) else None
         if not isinstance(function_name, str) or not isinstance(field, str):
-            return None, None, None, 'function_and_field_required'
+            return told, None, 'function_and_field_required'
         function_name = function_name.replace('.', '-').rsplit('-', 1)[-1]
+        label = item_label(entry.get('for')) if isinstance(entry.get('for'), str) else ''
+        told = {'function': function_name, 'field': field, **({'for': label} if label else {})}
         functions = [
             plugin.functions[function_name] for name, plugin in kernel.plugins.items()
             if name != PERSON_REQUEST_PLUGIN_NAME and function_name in plugin.functions
         ]
         if len(functions) != 1:
-            return function_name, field, None, 'function_not_offered'
-        if function_name in PERSON_FIELDS and _is_m365(called_plugin(functions[0])):
+            return told, None, 'function_not_offered'
+        personal = function_name in PERSON_FIELDS and _is_m365(called_plugin(functions[0]))
+        shown, required = None, True
+        if personal:
             definition = field_definition(function_name, field)
-            return function_name, field, None, None if definition and definition['needed'] else 'field_is_never_asked'
-        definitions, _stated = self._definitions(functions[0], {})
-        if field not in definitions:
-            return function_name, field, None, 'field_not_a_parameter'
-        shown = _form_field(field, definitions[field]['schema'])
-        if shown is None:
-            return function_name, field, None, 'field_cannot_be_asked'
-        return function_name, field, {
-            'function': function_name, 'item': 1, 'field': field, 'reason': POINT_REQUESTED, **shown,
+            if not definition or not definition['needed'] or self.gate is None:
+                return told, None, 'field_is_never_asked'
+        else:
+            definitions, _stated = self._definitions(functions[0], {})
+            if field not in definitions:
+                return told, None, 'field_not_a_parameter'
+            shown, required = _form_field(field, definitions[field]['schema']), definitions[field]['required'] is True
+            if shown is None:
+                return told, None, 'field_cannot_be_asked'
+        key = (function_name, label.casefold())
+        if key not in numbers:
+            numbers[key] = self.gate.requested_item(function_name, label) if personal else self._named_item(*key)
+        if numbers[key] is None:
+            return told, None, 'for_required'
+        told['item'] = numbers[key]
+        if personal:
+            return told, None, None
+        return told, {
+            'function': function_name, 'item': told['item'], 'field': field, 'reason': POINT_REQUESTED,
+            'label': label, 'required': required, **shown,
         }, None
+
+    def _named_item(self, function, label):
+        """The item of an action its model names, by that name. None without one."""
+        if not label:
+            return None
+        taken = [number for (owner, _label), number in self.named.items() if owner == function]
+        return self.named.setdefault((function, label), max([0, *taken]) + 1)
 
     def request(self, kernel, fields):
         """The step's model asks for fields of its functions. Returns what each came to."""
@@ -458,39 +594,44 @@ class StepCalls:
         if not isinstance(fields, list) or not 0 < len(fields) <= _MAX_REQUESTED_FIELDS:
             return {
                 'error': 'person_request_invalid', 'error_type': 'invalid_argument', 'form_shown': False,
-                'message': f'fields is a list of 1 to {_MAX_REQUESTED_FIELDS} objects, each {{"function", "field"}}.',
+                'message': f'fields is a list of 1 to {_MAX_REQUESTED_FIELDS} objects, each {{"function", "field", "for"}}.',
             }
-        points, personal, asked, refused = [], {}, [], []
+        points, personal, asked, refused, numbers = [], {}, [], [], {}
         for entry in fields:
-            function, field, point, problem = self._requested(kernel, entry)
+            told, point, problem = self._requested(kernel, entry, numbers)
             if problem is not None:
-                refused.append({'function': function, 'field': field, 'problem': problem})
+                refused.append({**told, 'problem': problem})
                 continue
-            asked.append((function, field))
+            key = (told['function'], told['item'], told['field'])
+            if key in {(item['function'], item['item'], item['field']) for item in asked}:
+                continue
+            asked.append(told)
+            if key in self.outcomes:
+                continue
             if point is not None:
                 points.append(point)
-            elif (function, field) not in self.outcomes and (
-                self.gate is None or self.gate.stated_value(function, field) is None
-            ):
-                personal.setdefault(function, []).append(field)
-        if self.gate is not None:
-            for function, names in personal.items():
-                points.extend(
-                    {**point, 'reason': POINT_REQUESTED} for point in self.gate.requested_points(function, names)
-                )
+            elif self.gate.item_value(*key) is None:
+                personal.setdefault(key[:2], (told.get('for'), []))[1].append(told['field'])
+        for (function, number), (label, names) in personal.items():
+            points.extend(
+                {**point, 'reason': POINT_REQUESTED, **({'label': label} if label else {})}
+                for point in self.gate.requested_points(function, number, names)
+            )
         if points:
-            self._ask(points, getattr(self.gate, 'modes', None) or {})
+            facts = self._call()
+            self._ask(points, getattr(self.gate, 'modes', None) or {}, {'id': facts['id']})
         values, not_given = [], []
-        for function, field in dict.fromkeys(asked):
-            outcome = self.outcomes.get((function, field))
-            if outcome is None and self.gate is not None:
-                outcome = {'value': self.gate.stated_value(function, field)}
-            if outcome and 'value' in outcome:
-                values.append({'function': function, 'field': field, 'value': deepcopy(outcome['value'])})
-            elif outcome:
-                not_given.append({'function': function, 'field': field, 'reason': outcome['reason']})
+        for told in asked:
+            key = (told['function'], told['item'], told['field'])
+            outcome = self.outcomes.get(key) or {'value': self.gate.item_value(*key)}
+            told = {name: told[name] for name in ('function', 'field', 'for') if name in told}
+            if 'value' in outcome:
+                values.append({**told, 'value': deepcopy(outcome['value'])})
+            else:
+                not_given.append({**told, 'reason': outcome['reason']})
         return {
             'person_values': values, 'not_given': not_given, 'refused': refused,
+            **({'use': 'Write each value into the call it is for, and into no other.'} if values else {}),
             **({'message': 'Do not make a call that needs a field in not_given, and do not supply it yourself.'}
                if not_given else {}),
         }

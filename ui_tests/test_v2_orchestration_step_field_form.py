@@ -143,10 +143,10 @@ AT_CALL = r"""
         question: {
             elicitation_id: 'input', revision: 1, contract_version: 2,
             conversation_id: 'conversation', turn_id: 'turn', run_id: 'run',
-            message: 'This detail is needed, and only you can give it.',
+            message: 'These details are needed, and only you can give them. They are for the email "For Sam".',
             requested_schema: { type: 'object', properties: {
                 field_1: { type: 'array', items: { type: 'string' }, minItems: 1, title: 'Who should receive the email?',
-                    description: 'The directory found these people for "Sam". Choose who you mean, or enter another email address.' },
+                    description: 'For the email "For Sam". The directory found these people for "Sam". Choose who you mean, or enter another email address.' },
             }, required: ['field_1'] },
             ui_hints: { order: ['field_1'], pages: [['field_1']], fields: { field_1: {
                 input: 'choices', allow_custom: true, choices: [
@@ -182,7 +182,8 @@ def test_a_form_at_a_call_offers_the_matches_and_posts_the_one_picked(playwright
     with input_page(playwright, connect_options, errors) as page:
         region = wait_for_form_at_call(page)
         expect(region.get_by_text("Analyst")).to_be_visible()
-        # Nobody is chosen for the person.
+        # The form says which email it is for, and nobody is chosen for the person.
+        expect(region.get_by_text('They are for the email "For Sam".')).to_be_visible()
         assert region.locator("input:checked").count() == 0
         region.get_by_text("Sam Reedy (sam.reedy@example.test)").click()
         assert send_answer(page, region) == [{"action": "accept", "content": {"field_1": ["sam.reedy@example.test"]}}]

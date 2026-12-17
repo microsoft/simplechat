@@ -9,6 +9,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **A Step That Is Already Working Can Stop and Ask You**
     *   A form for what only you can give could be shown only before a step started. Now a step that finds out during its work that it needs a recipient, a time or another detail stops at that call, shows the same form, and goes on from there with your answer.
     *   If the directory returns several people for one name, the form lists them and asks which one. Nobody is chosen for you. An action that sends without review uses a person from the directory only after you pick them.
+    *   The form says which email, invite or action it is for, and your answer is used only for that one. A second email in the same step needs its own recipient.
     *   A detail the model leaves out is first returned to the model. You are asked only for a recipient, start or end, or for something the step asks for by name.
     *   A step that has already made a change, or may have, does not stop to ask. The reply says what was not made and why.
     *   (Ref: `functions_orchestration_call_requests.py`, `functions_orchestration_step_kernel.py`, `person_request_plugin.py`, `test_orchestration_field_request_at_call.py`, `ORCHESTRATION_STEP_FIELD_FORM.md`)

@@ -11,7 +11,8 @@ same call and the step goes on from there; that several directory matches for on
 offered and never chosen between; that an action that sends without review still sends only to
 an address the person gave, a picked match included; that no form is raised after a call that can
 write, or where what the step did cannot be read back; that answered values stay out of the
-operation's fingerprint and the thread's key; and that an agent's step keeps the same rules.
+operation's fingerprint and the thread's key; that an answer is put into the one call it was asked
+for and into no other email, invite or action; and that an agent's step keeps the same rules.
 
 The action runner, the agent runtime, Semantic Kernel, the saved thread, the question store's
 logic, the form's rules and the Microsoft 365 plugin are real. Storage, tokens, Microsoft Graph
@@ -47,7 +48,7 @@ SAM_TWO = {"displayName": "Sam Reedy", "mail": "sam.reedy@example.test", "jobTit
 
 
 def call(call_id, function, **arguments):
-    plugin = "PersonRequest" if function == "ask_person" else "m365_email"
+    plugin = {"ask_person": "PersonRequest", "create_calendar_invite": "m365_calendar"}.get(function, "m365_email")
     return ChatMessageContent(role=AuthorRole.ASSISTANT, items=[
         FunctionCallContent(id=call_id, name=f"{plugin}-{function}", arguments=json.dumps(arguments)),
     ])
@@ -117,6 +118,33 @@ class Run:
         monkeypatch.setattr(requests, "request", request)
         plugin = importlib.import_module("semantic_kernel_plugins.msgraph_plugin")
         monkeypatch.setattr(plugin, "schedule_msgraph_pending_action_auto_commit", lambda action, token: None)
+
+    def plugin(self, manifest):
+        """The action's real plugin with its name, as the loader adds it."""
+        if manifest["type"] == "m365_calendar":
+            module = importlib.import_module("semantic_kernel_plugins.m365_calendar_plugin")
+            return "m365_calendar", module.M365CalendarPlugin(deepcopy(manifest))
+        return "m365_email", self.env.email.M365EmailPlugin(deepcopy(manifest))
+
+    def use_calendar(self):
+        run, world = self, self.world
+        world.action.update(type="m365_calendar", name="m365_calendar")
+        world.action["additionalFields"] = {
+            "m365_capabilities": {"create_calendar_invite": True}, "msgraph_calendar_send_mode": "auto_send",
+        }
+        self.mode = "auto_send"
+
+        class Loader:
+            def __init__(self, kernel):
+                self.kernel, self.plugin_instances = kernel, []
+
+            def load_plugin_from_manifest(self, manifest, user_id):
+                name, instance = run.plugin(manifest)
+                self.plugin_instances.append(instance)
+                self.kernel.add_plugin(instance.get_kernel_plugin(name))
+                return True
+
+        world.loader = Loader
 
     def send_without_review(self, mode="auto_send"):
         self.mode = mode
@@ -247,7 +275,7 @@ def test_the_answer_never_enters_the_fingerprint_or_the_task(run):
     before = run.gate.fingerprint_value()
     run.answer(to_recipients=[PERSON])
     run.go()
-    assert run.step_calls.outcomes[("send_mail", "to_recipients")] == {"value": [PERSON]}
+    assert run.step_calls.outcomes[("send_mail", 1, "to_recipients")] == {"value": [PERSON]}
     assert run.gate.fingerprint_value() == before
     assert PERSON not in json.dumps(run.gate.fingerprint_value())
 
@@ -279,7 +307,7 @@ def test_a_form_nobody_answered_in_time_starts_the_step_again_and_asks_nothing(r
     for item in run.store.items.values():
         item["expires_at"] = 1
     result = run.go(mail("send-9", to_recipients="invented@example.test"), call(
-        "ask-9", "ask_person", fields=[{"function": "mark_message_as_read", "field": "message_id"}],
+        "ask-9", "ask_person", fields=[{"function": "mark_message_as_read", "field": "message_id", "for": "Old note"}],
     ))
     assert run.sent == [] and result["operation_receipts"] == []
     assert run.step_calls.state_unknown is True
@@ -362,7 +390,9 @@ def test_no_form_is_raised_once_the_step_has_made_a_change(run):
     run.plan(stated={"to_recipients": [PERSON]})
     result = run.go(
         mail(to_recipients=PERSON),
-        call("ask-1", "ask_person", fields=[{"function": "mark_message_as_read", "field": "message_id"}]),
+        call("ask-1", "ask_person", fields=[
+            {"function": "mark_message_as_read", "field": "message_id", "for": "Old note"},
+        ]),
     )
     assert run.recipients() == [[PERSON]] and result["operation_receipts"]
     assert run.record["step_field_requests"] == []
@@ -400,7 +430,9 @@ def test_what_the_rules_need_is_saved_with_the_thread_and_read_back(run):
 # --- What the model asks for, and what it leaves out ----------------------------------------------
 
 def test_the_model_can_ask_for_a_field_of_its_action_and_is_given_the_answer(run):
-    run.waits_on(call("ask-1", "ask_person", fields=[{"function": "send_mail", "field": "to_recipients"}]))
+    run.waits_on(call(
+        "ask-1", "ask_person", fields=[{"function": "send_mail", "field": "to_recipients", "for": "Update"}],
+    ))
     run.answer(to_recipients=[PERSON])
     run.go(mail(to_recipients=PERSON))
     assert run.recipients() == [[PERSON]]
@@ -491,7 +523,7 @@ def prepared(run, calls, kernel, call_id, **arguments):
     return content, *calls.prepare(kernel, content)
 
 
-def test_a_stored_definitions_required_argument_is_counted_and_the_answer_is_put_into_a_copy(run):
+def test_a_stored_definitions_required_argument_is_counted_and_a_value_is_put_into_a_copy(run):
     kernel, tickets = Kernel(), Tickets()
     kernel.add_plugin(tickets, plugin_name="tickets")
     calls = run.scope(run.build(), None)
@@ -499,9 +531,13 @@ def test_a_stored_definitions_required_argument_is_counted_and_the_answer_is_put
     assert answer is None and first.arguments == json.dumps({"kwargs": {"priority": "low"}})
     _written, _call, answer = prepared(run, calls, kernel, "t-2", priority="low")
     assert (answer["error"], answer["arguments"]) == ("argument_missing_again", ["queue_id"])
-    calls.outcomes[("create_ticket", "queue_id")] = {"value": "Q-7"}
-    written, third, answer = prepared(run, calls, kernel, "t-3", priority="low")
-    assert answer is None and third.parse_arguments() == {"kwargs": {"priority": "low", "queue_id": "Q-7"}}
+    calls.outcomes[("create_ticket", 1, "queue_id")] = {"value": "Q-7"}
+    # An answer is for the call it was asked for. This call was never asked about.
+    _written, third, answer = prepared(run, calls, kernel, "t-3", priority="low")
+    assert answer["error"] == "argument_missing_again" and "Q-7" not in str(third.arguments) + str(answer)
+    calls.bound["t-4"] = [["create_ticket", 1, "queue_id"]]
+    written, fourth, answer = prepared(run, calls, kernel, "t-4", priority="low")
+    assert answer is None and fourth.parse_arguments() == {"kwargs": {"priority": "low", "queue_id": "Q-7"}}
     assert "Q-7" not in str(written.arguments)
 
 
@@ -521,7 +557,8 @@ def test_a_field_the_model_asks_for_is_shown_by_its_definition_and_a_secret_neve
     kernel.add_plugin(Tickets(), plugin_name="tickets")
     calls = run.scope(run.build(), None)
     shown = run.waits_on(run=lambda: calls.request(kernel, [
-        {"function": "create_ticket", "field": "priority"}, {"function": "create_ticket", "field": "token"},
+        {"function": "create_ticket", "field": "priority", "for": "Broken door"},
+        {"function": "create_ticket", "field": "token", "for": "Broken door"},
     ]))
     assert shown["form"] == "step_fields"
     (point,) = run.points().values()
@@ -531,7 +568,7 @@ def test_a_field_the_model_asks_for_is_shown_by_its_definition_and_a_secret_neve
     _written, _call, answer = prepared(run, continued, kernel, "t-1", queue_id="Q-7", priority="high")
     assert answer["not_given"][0]["field"] == "priority", "the model may not supply what the person did not"
     assert [run.fields.not_made_text(entry) for entry in continued.not_made()] == [
-        'One action was not run: you chose to continue without giving "Priority".',
+        'The action for "Broken door" was not run: you chose to continue without giving "Priority".',
     ]
 
 
@@ -603,6 +640,217 @@ def test_an_agents_own_question_in_an_operation_step_waits_and_can_be_made_again
     assert journal.write_may_have_been_made() is False
 
 
+# --- One answer, one call ---------------------------------------------------------------------------
+
+BOB, CAROL = "bob@example.test", "carol@example.test"
+NOTHING, EMPTY, OTHER = {}, {"to_recipients": ""}, {"to_recipients": CAROL}
+
+
+def bob(call_id="send-1", **arguments):
+    return mail(call_id, **{"to_recipients": "bob.guess@example.test", "subject": "For Bob", **arguments})
+
+
+def carol(call_id="send-2", **arguments):
+    return mail(call_id, subject="For Carol", body_content="A private note for Carol.", **arguments)
+
+
+def subjects(run):
+    return [(payload.get("message") or payload).get("subject") for payload in run.sent]
+
+
+def told(run):
+    return [run.fields.not_made_text(entry) for entry in run.step_calls.not_made()]
+
+
+def only_bob_was_written_to(run):
+    assert list(zip(subjects(run), run.recipients())) == [("For Bob", [BOB])]
+    (text,) = told(run)
+    assert text.startswith('The email "For Carol" was not made: it needs the recipient')
+
+
+def check_second_email(run, second, together):
+    """The second call comes twice: a missing argument is the model's to correct once."""
+    run.send_without_review()
+    first = [ChatMessageContent(role=AuthorRole.ASSISTANT, items=[*bob().items, *carol(**second).items])] if (
+        together
+    ) else [bob()]
+    run.waits_on(*first)
+    run.answer(to_recipients=[BOB])
+    before = len(run.world.requests)
+    run.go(carol("send-3", **second), carol("send-4", **second))
+    only_bob_was_written_to(run)
+    for request in run.world.requests[before:]:
+        # The address of the first email is never offered for the second.
+        assert "person_values" not in request and BOB not in request.split("For Carol", 1)[-1]
+
+
+@pytest.mark.parametrize("together", [False, True])
+@pytest.mark.parametrize("second", [NOTHING, EMPTY, OTHER])
+def test_an_action_steps_second_email_never_takes_the_first_ones_answer(run, second, together):
+    check_second_email(run, second, together)
+
+
+@pytest.mark.parametrize("together", [False, True])
+@pytest.mark.parametrize("second", [NOTHING, EMPTY, OTHER])
+def test_an_agents_second_email_never_takes_the_first_ones_answer(agent_run, second, together):
+    check_second_email(agent_run, second, together)
+
+
+@pytest.mark.parametrize("kind", ["run", "agent_run"])
+def test_a_second_email_the_model_never_comes_back_to_is_stated(request, kind):
+    run = request.getfixturevalue(kind)
+    run.send_without_review()
+    run.waits_on(bob())
+    run.answer(to_recipients=[BOB])
+    run.go(carol())
+    assert run.recipients() == [[BOB]]
+    assert told(run) == [
+        'The email "For Carol" was not made: its step tried to make it without the recipient, and did not try again.',
+    ]
+
+
+@pytest.mark.parametrize("kind", ["run", "agent_run"])
+def test_a_second_email_may_be_written_to_the_address_the_person_gave(request, kind):
+    run = request.getfixturevalue(kind)
+    run.send_without_review()
+    run.waits_on(bob())
+    run.answer(to_recipients=[BOB])
+    run.go(bob("send-2", subject="Also for Bob", to_recipients=BOB))
+    assert run.recipients() == [[BOB], [BOB]] and told(run) == []
+
+
+@pytest.mark.parametrize("kind", ["run", "agent_run"])
+def test_a_second_email_after_a_declined_form_says_it_was_asked_before(request, kind):
+    run = request.getfixturevalue(kind)
+    run.send_without_review()
+    run.waits_on(bob())
+    run.answer("decline")
+    run.go(carol(**OTHER), bob("send-3"))
+    assert run.sent == []
+    texts = sorted(told(run))
+    assert 'The email "For Bob" was not made: you chose to continue without giving the recipient.' in texts
+    assert any(text.startswith(
+        'The email "For Carol" was not made: it needs the recipient, and this turn had already asked',
+    ) for text in texts)
+
+
+@pytest.mark.parametrize("kind", ["run", "agent_run"])
+def test_the_form_says_which_email_it_is_for(request, kind):
+    run = request.getfixturevalue(kind)
+    run.send_without_review()
+    run.waits_on(bob())
+    question = run.row()["question"]
+    assert 'the email "For Bob"' in question["message"]
+    (field,) = question["requested_schema"]["properties"].values()
+    assert field["description"].startswith('For the email "For Bob".')
+
+
+def invite(call_id, subject, **times):
+    return call(call_id, "create_calendar_invite", **{"subject": subject, "body_content": "Agenda.", **times})
+
+
+@pytest.mark.parametrize("together", [False, True])
+@pytest.mark.parametrize("kind", ["run", "agent_run"])
+def test_a_second_invite_never_takes_the_first_ones_times(request, kind, together):
+    run = request.getfixturevalue(kind)
+    run.use_calendar()
+    empty = {"start_datetime": "", "end_datetime": ""}
+    first, second = invite("make-1", "First", **empty), invite("make-2", "Second", **empty)
+    run.waits_on(ChatMessageContent(role=AuthorRole.ASSISTANT, items=[*first.items, *second.items]) if together else first)
+    assert {point["label"] for point in run.row()["field_request"]["points"]} == {"First"}
+    run.answer(start_datetime="2030-01-07T10:00", end_datetime="2030-01-07T11:00")
+    run.go(invite("make-3", "Second", **empty))
+    assert subjects(run) == ["First"]
+    (text,) = told(run)
+    assert text.startswith('The calendar invite "Second" was not made: it needs')
+
+
+def two_planned(run):
+    run.items = [{
+        "function": "send_mail", "item": number, "fields": {}, "found": [found(value=name)], "reason": None,
+        "missing": [],
+    } for number, name in ((1, "Bob"), (2, "Carol"))]
+    run.directory = {"value": [SAM_ONE, SAM_TWO]}
+
+
+def test_two_planned_emails_keep_their_own_outcomes(run):
+    """Item 2's outcome used to be dropped once item 1 had one for the same field."""
+    two_planned(run)
+    run.waits_on(call("find-1", "search_users", query="Carol"), carol(to_recipients=SAM_ONE["mail"]))
+    (point,) = run.row()["field_request"]["points"]
+    # The address came from the search for Carol, so it is the plan's second email that is asked about.
+    assert (point["item"], point["named"], point["label"]) == (2, "Carol", "For Carol")
+    run.answer(to_recipients=[CAROL])
+    run.directory = {"value": [SAM_TWO, SAM_ONE]}
+    run.go(call("find-2", "search_users", query="Bob"), bob(to_recipients=SAM_TWO["mail"]))
+    assert list(zip(subjects(run), run.recipients())) == [("For Carol", [CAROL])]
+    assert {key: list(value) for key, value in run.step_calls.gate.at_call.items()} == {
+        ("send_mail", 2): ["to_recipients"], ("send_mail", 1): ["to_recipients"],
+    }
+    assert CAROL not in run.world.requests[-1].split("For Bob", 1)[-1]
+    assert len(told(run)) == 1 and 'The email "For Bob" was not made' in told(run)[0]
+
+
+def test_an_email_that_fits_two_planned_ones_is_asked_about_as_itself(run):
+    two_planned(run)
+    run.send_without_review()
+    run.waits_on(carol(to_recipients="invented@example.test"))
+    (point,) = run.row()["field_request"]["points"]
+    assert (point["item"], point["label"]) == (3, "For Carol") and not point.get("named")
+    run.answer(to_recipients=[CAROL])
+    run.go()
+    assert list(zip(subjects(run), run.recipients())) == [("For Carol", [CAROL])]
+
+
+def test_two_tickets_have_their_own_answers(run):
+    kernel, calls = Kernel(), run.scope(run.build(), None)
+    kernel.add_plugin(Tickets(), plugin_name="tickets")
+    asked = [{"function": "create_ticket", "field": "queue_id", "for": name} for name in ("Door", "Window")]
+    run.waits_on(run=lambda: calls.request(kernel, asked))
+    points = {point["label"]: point for point in run.row()["field_request"]["points"]}
+    titles = [field["description"] for field in run.row()["question"]["requested_schema"]["properties"].values()]
+    assert 'For the action "create ticket" for "Door".' in titles[0] and '"Window"' in titles[1]
+    run.state.replace(USER, run.row(), {"status": "continuing", "response": {
+        "action": "accept", "content": {points["Door"]["name"]: "Q-7"},
+    }}, run.row()["_etag"])
+    continued = run.scope(run.build(), None)
+    result = continued.request(kernel, asked)
+    assert [(entry["for"], entry["value"]) for entry in result["person_values"]] == [("Door", "Q-7")]
+    assert [entry["for"] for entry in result["not_given"]] == ["Window"]
+    # A call without the value is never completed with the other ticket's.
+    _written, second, answer = prepared(run, continued, kernel, "t-2", priority="low")
+    assert answer is None and "Q-7" not in str(second.arguments)
+    _written, _call, answer = prepared(run, continued, kernel, "t-3", priority="low", queue_id="Q-invented")
+    assert answer["not_given"][0]["field"] == "queue_id"
+    _written, _call, answer = prepared(run, continued, kernel, "t-4", priority="low", queue_id="Q-7")
+    assert answer is None
+    continued.note_result("tickets", "create_ticket", True)
+    assert [entry["label"] for entry in continued.not_made()] == ["Window"], "one ticket made is not both"
+
+
+def test_a_request_has_to_say_what_it_is_for(run):
+    kernel, calls = Kernel(), run.scope(run.build(), None)
+    kernel.add_plugin(Tickets(), plugin_name="tickets")
+    result = calls.request(kernel, [{"function": "create_ticket", "field": "queue_id"}])
+    assert result["refused"][0]["problem"] == "for_required" and run.record["step_field_requests"] == []
+
+
+@pytest.mark.parametrize("kind", ["run", "agent_run"])
+def test_a_step_that_starts_again_takes_only_the_same_call_for_the_one_asked_about(request, kind):
+    """The thread is gone, so the call's place in it is too."""
+    run = request.getfixturevalue(kind)
+    run.send_without_review()
+    run.waits_on(bob())
+    run.answer(to_recipients=[BOB])
+    # The answer is taken in, and the step then starts without its thread.
+    run.build()
+    run.waits = None
+    run.store.items.clear()
+    run.go(carol(**EMPTY), bob("again-1"), bob("again-2", body_content="Other words."))
+    assert list(zip(subjects(run), run.recipients())) == [("For Bob", [BOB])]
+    assert any('The email "For Carol" was not made' in text for text in told(run))
+
+
 # --- The filters' order ---------------------------------------------------------------------------
 
 def test_an_action_steps_thread_filter_runs_before_its_own_filter(run, monkeypatch):
@@ -671,9 +919,9 @@ def agent_run(run, monkeypatch):
 
     def load_agent(kernel, target, settings, *args, **kwargs):
         run.built.append(kernel)
-        plugin = run.env.email.M365EmailPlugin(deepcopy(run.world.action))
+        name, plugin = run.plugin(run.world.action)
         kernel.add_service(run.world.service)
-        kernel.add_plugin(plugin.get_kernel_plugin("m365_email"))
+        kernel.add_plugin(plugin.get_kernel_plugin(name))
         agent = ChatCompletionAgent(
             kernel=kernel, name="mail_agent", instructions="Help with mail.", service=run.world.service,
             function_choice_behavior=FunctionChoiceBehavior.Auto(maximum_auto_invoke_attempts=5),
@@ -785,7 +1033,9 @@ def test_an_agents_email_declined_is_never_sent_to_the_address_it_chose(agent_ru
     agent_run.answer("decline")
     agent_run.go(mail("send-2", to_recipients="invented@example.test", subject="Again"))
     assert agent_run.sent == []
-    assert {entry["reason"] for entry in agent_run.step_calls.not_made()} == {agent_run.fields.NOT_GIVEN}
+    assert {entry["reason"] for entry in agent_run.step_calls.not_made()} == {
+        agent_run.fields.NOT_GIVEN, agent_run.fields.ASKED_BEFORE,
+    }
 
 
 def test_an_agent_that_has_sent_one_email_is_not_stopped_for_another(agent_run):

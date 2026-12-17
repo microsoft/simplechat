@@ -40,7 +40,7 @@ from agent_interaction_contracts import UserInputError
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_completed_results import public_completed_results
 from functions_orchestration_person_fields import (
-    EXPIRED, FORM_UNAVAILABLE, LIMIT_REACHED, NO_ONE_TO_ASK, NOT_GIVEN, PersonWords, answer_texts, asked_points,
+    ASKED_BEFORE, EXPIRED, FORM_UNAVAILABLE, LIMIT_REACHED, NO_ONE_TO_ASK, NOT_GIVEN, PersonWords, answer_texts, asked_points,
     clarification_values, form_question, form_values, given_addresses, makes_only_asked, step_digest, step_functions,
 )
 from functions_user_input import (
@@ -84,6 +84,7 @@ def person_field_answers(record):
             told = {
                 **{key: point[key] for key in ('function', 'field', 'item')},
                 **({'at_call': True} if entry.get('at_call') else {}),
+                **({'for': point['label']} if point.get('label') else {}),
             }
             if point['key'] in (entry.get('values') or {}):
                 answers.append({**told, 'value': deepcopy(entry['values'][point['key']])})
@@ -308,7 +309,10 @@ class FieldRequests:
                 elif any((asked['function'], asked['field']) == (point['function'], point['field'])
                          for asked in entry['points'] if asked['key'] not in (entry.get('values') or {})):
                     # A later plan of the turn asks again for what the person did not give.
-                    resolved.setdefault(point['key'], {'reason': _REASONS[entry['outcome']]})
+                    # At a call it is another item, so the reason says only that it was asked before.
+                    resolved.setdefault(point['key'], {
+                        'reason': ASKED_BEFORE if point.get('reason') else _REASONS[entry['outcome']],
+                    })
             if point['key'] in self._unavailable:
                 resolved[point['key']] = {'reason': self._unavailable[point['key']]}
         return resolved

@@ -159,9 +159,29 @@ flowchart TD
 | The same argument is missing again, and it is anything else | Tells the model which argument, and which function it can ask with. Nobody is asked for an internal id the model dropped |
 | The model asks, naming a function and its parameter | Asks for that parameter, using its own definition |
 
-The model asks by naming a function and a parameter, never by writing a question. The server writes
-the form. An email's or invite's optional fields, and any parameter defined as a password, are not
+The model asks by naming a function, a parameter, and in a few words which email, invite or action it
+is for. The server writes the form. An email's or invite's optional fields, and any parameter defined as a password, are not
 asked for.
+
+**One answer, one item.** The form says which email, invite or action it is for, by its subject or by
+the name the model gave it. The answer is put into that one call and into no other. A step may go on
+to write a second email. It must carry its own recipient.
+
+| The second email | What happens |
+| --- | --- |
+| Has no recipient, or one nobody gave | It is not made, and the reply names it and says why. The first address is not offered for it |
+| Is written to the address the person gave | It is made. An address given in a form is in the person's words |
+| Comes in the same model reply as the first | The same as above |
+
+The call that was asked about is known by its place in the step's conversation with its model. If the
+step has to start again, there is no such place. Then only a call written exactly as that one was,
+argument for argument, takes the answer, and only once. Any other call is left as it is.
+
+When the model asked for a value itself, it is given the answer with the name it used, and writes it
+into its own call.
+
+If a plan has two emails that each look somebody up, the one meant is the one whose person's search
+returned the address. If that cannot be told, the form asks about the call by its subject.
 
 **Choosing a person.** The form lists up to 25 people the directory returned, with their job titles
 where it gives them, and takes another address instead. Nothing is selected in advance. If the step
@@ -190,7 +210,7 @@ and raises no further form.
 
 **Where the check sits.** The call is checked after it is recorded as the one to go on from, and
 before the operation journal claims it. A call that waits therefore leaves no claim behind. The
-answer is not part of the step's task, its plan or its fingerprint.
+answer is not part of the step's plan or its fingerprint.
 
 ## Outcomes
 
@@ -266,6 +286,11 @@ question has none of them and behaves as before. The routes are the existing one
   out, so general actions are not held.
 - **No form after a change.** Once a step has made a call that can write, it cannot stop to ask. What
   it then lacks is not made, and the reply says so. A second email in the same step is an example.
+- **An action other than an email or invite is not tied to its answer.** Its model writes the value into
+  the call. If one ticket's value was given and another's was not, the app cannot tell when the model
+  uses the first value for the second ticket.
+- **Two emails with the same subject and text.** If one is refused and the model then sends the same
+  text to somebody else, that is taken as the corrected email, and the refusal is not reported.
 - **Actions that do not list what only reads.** Their calls count as able to write, so a step that
   uses one can ask only before its first call. See
   [What states that a call only reads](CHAT_ORCHESTRATION_ACTIONS.md#what-a-continued-or-retried-step-may-call).
@@ -292,7 +317,7 @@ question has none of them and behaves as before. The routes are the existing one
 | `functional_tests/test_orchestration_person_words.py` | Addresses in items nobody reviews: each source that counts or does not, whole addresses, people left out, the same cases with a card |
 | `functional_tests/test_orchestration_step_field_form.py` | Raising, answering, continuing without, expiry, the claim race, Stop, a new message, a workflow's run, plans saved earlier, a retry |
 | `functional_tests/test_orchestration_operation_runtime.py` | The check before a write in the three delivery modes |
-| `functional_tests/test_orchestration_field_request_at_call.py` | A form at a call for an action step and a local agent: asking, going on, several matches, the automatic modes, after a write, an unreadable record, missing arguments, and the order of the filters (1.0.269) |
+| `functional_tests/test_orchestration_field_request_at_call.py` | A form at a call for an action step and a local agent: asking, going on, several matches, the automatic modes, after a write, an unreadable record, missing arguments, two emails, invites or tickets in one step, a step that starts again, and the order of the filters (1.0.269) |
 | `functional_tests/test_guided_user_input_routes.py` | A refused value explained in the server's words |
 | `ui_tests/test_v2_orchestration_step_field_form.py` | The form and its drafts render while the page polls, with no reload, and the answer posts. From 1.0.269, the people found are offered and only the one picked is sent |
 
