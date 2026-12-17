@@ -448,9 +448,9 @@ def test_only_ordinary_chat_can_apply_parent_request_action_exclusions(
         invocation_capture=Mock() if execution == "captured" else None,
     )
     runtime.loader.current_agent_execution = lambda: frame
-    recovery = types.ModuleType("functions_action_recovery")
+    recovery = types.ModuleType("functions_action_recovery_decision")
     recovery.apply_action_recovery = Mock(return_value=[])
-    monkeypatch.setitem(sys.modules, "functions_action_recovery", recovery)
+    monkeypatch.setitem(sys.modules, "functions_action_recovery_decision", recovery)
     kernel = Kernel()
     app = Flask(__name__)
     with app.test_request_context("/api/chat/stream", method="POST", json={

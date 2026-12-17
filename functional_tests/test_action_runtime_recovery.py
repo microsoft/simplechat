@@ -40,6 +40,7 @@ def recovery_env(monkeypatch):
         from functions_action_manifest import bind_action_origin
         from action_runtime_contracts import ActionLoadRequired, action_binding_key
         import functions_action_recovery as recovery
+        import functions_action_recovery_decision as decision
         import functions_action_credential_state as state
 
         monkeypatch.setattr(socket, "create_connection", lambda *args, **kwargs: pytest.fail("No network."))
@@ -88,7 +89,7 @@ def recovery_env(monkeypatch):
         ))
 
         def load(kernel, names, values, *args, **kwargs):
-            admitted = recovery.apply_action_recovery(actions)
+            admitted = decision.apply_action_recovery(actions)
             if any(item["id"] == "calendar" for item in admitted):
                 raise ActionLoadRequired(deepcopy(actions), [action_binding_key(action)])
 
@@ -141,7 +142,7 @@ def recovery_env(monkeypatch):
             browser["user"] = {"oid": "alice"}
         context = client.get("/api/action-recovery/context").get_json()
         yield SimpleNamespace(
-            recovery=recovery, state=state, actions=actions, action=action, healthy=healthy, agent=agent,
+            recovery=recovery, decision=decision, state=state, actions=actions, action=action, healthy=healthy, agent=agent,
             app=app, client=client, headers={"X-CSRFToken": context["csrf_token"]},
             container=container, allowed=allowed, settings=settings, sent=sent, delivery=delivery,
             binding_key=action_binding_key,
@@ -167,7 +168,7 @@ def admitted(env, dto, *, request_body=None, headers=None):
         session["user"] = {"oid": "alice"}
         session["action_credentials_csrf_token"] = env.headers["X-CSRFToken"]
         env.recovery.validate_recovery_agent(env.agent, value)
-        result = env.recovery.apply_action_recovery(env.actions)
+        result = env.decision.apply_action_recovery(env.actions)
     return result
 
 
@@ -365,8 +366,8 @@ def test_same_http_request_can_reuse_its_claim_but_etag_races_cannot(recovery_en
     with env.app.test_request_context(json=value, headers=env.headers):
         session["user"] = {"oid": "alice"}
         session["action_credentials_csrf_token"] = env.headers["X-CSRFToken"]
-        first = env.recovery.apply_action_recovery(env.actions)
-        second = env.recovery.apply_action_recovery(env.actions)
+        first = env.decision.apply_action_recovery(env.actions)
+        second = env.decision.apply_action_recovery(env.actions)
         assert first == second == [env.healthy]
     dto = env.client.post("/api/chat/action-health",
         json={"request": {**body(), "action_recovery_nonce": "new-turn"}}, headers=env.headers).get_json()
@@ -628,7 +629,7 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
     import app as web
     import functions_action_catalog as catalog
     import functions_action_credential_state as state
-    import functions_action_recovery as recovery
+    import functions_action_recovery_decision as decision
     import functions_settings
     import functions_authentication as authentication
     import route_backend_chats as chats
@@ -665,12 +666,12 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
     def load_unavailable_action(*_args, **_kwargs):
         # Like the real loader: a claimed Continue excludes the action; otherwise it is unavailable.
         admitted_bodies.append(deepcopy(request.get_json()))
-        if recovery.apply_action_recovery([deepcopy(action)]):
+        if decision.apply_action_recovery([deepcopy(action)]):
             raise ActionLoadRequired([deepcopy(action)], [action_binding_key(action)])
 
     def reach_kernel(*_args, **_kwargs):
         # Kernel setup consults the same one-time decision from the stream worker.
-        worker_decisions.append(recovery.apply_action_recovery([deepcopy(action)]))
+        worker_decisions.append(decision.apply_action_recovery([deepcopy(action)]))
         raise KernelReached()
 
     with patch.object(functions_settings, "get_settings", return_value=settings), \

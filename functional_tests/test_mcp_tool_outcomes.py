@@ -81,7 +81,7 @@ async def _exercise(logger):
     from semantic_kernel.functions import KernelArguments
     from semantic_kernel.connectors.mcp import _mcp_call_tool_result_to_kernel_contents
     from semantic_kernel_plugins.mcp_plugin import McpPlugin
-    from semantic_kernel_plugins.mcp_plugin_factory import McpPluginFactory
+    from functions_mcp_connector import McpConnector
     from semantic_kernel_plugins.plugin_invocation_thoughts import format_plugin_invocation_thought
     from functions_mcp_operations import MCP_MAX_TOOL_RESULT_TEXT_LENGTH
 
@@ -129,7 +129,7 @@ async def _exercise(logger):
             ):
                 connector = _connector(raw)
                 before = len(logger.invocations)
-                with patch.object(McpPluginFactory, "create_connector", return_value=connector) as create:
+                with patch.object(McpConnector, "create_connector", return_value=connector) as create:
                     result = await invoke(plugin, dynamic, {"text": "fail"})
                 _check(result["success"] is False and result["error_type"] == "tool_error",
                        "protocol tool error was reported as success")
@@ -151,7 +151,7 @@ async def _exercise(logger):
             )
             connector = _connector(raw)
             before = len(logger.invocations)
-            with patch.object(McpPluginFactory, "create_connector", return_value=connector):
+            with patch.object(McpConnector, "create_connector", return_value=connector):
                 result = await invoke(plugin, dynamic, {"text": "valid after failure"})
             _check(set(result) == {"success", "tool_name", "content"}, "successful envelope changed")
             _check(json.loads(result["content"][0]["text"]) == business, "business data was reclassified or lost")
@@ -159,7 +159,7 @@ async def _exercise(logger):
 
             connector = _connector(raw)
             before = len(logger.invocations)
-            with patch.object(McpPluginFactory, "create_connector", return_value=connector) as create:
+            with patch.object(McpConnector, "create_connector", return_value=connector) as create:
                 result = await invoke(plugin, dynamic, {})
             _check(result["error_type"] == "invalid_argument" and result["code"] == "arguments_failed_input_schema"
                    and create.call_count == 0,
@@ -171,7 +171,7 @@ async def _exercise(logger):
                 ValueError("password=SyntheticSecret"),
             ):
                 before = len(logger.invocations)
-                with patch.object(McpPluginFactory, "create_connector", side_effect=cause) as create:
+                with patch.object(McpConnector, "create_connector", side_effect=cause) as create:
                     result = await invoke(plugin, dynamic, {"text": "denied"})
                 _check(create.call_count == 1, "configuration/permission failure retried")
                 check_records(before, result, count, False)
@@ -181,7 +181,7 @@ async def _exercise(logger):
             manifest = _manifest()
             manifest["additionalFields"]["retry_count"] = 0
             before = len(logger.invocations)
-            with patch.object(McpPluginFactory, "create_connector", return_value=connector):
+            with patch.object(McpConnector, "create_connector", return_value=connector):
                 result = await invoke(McpPlugin(manifest), dynamic, {"text": "timeout"})
             _check(result["error_type"] == "timeout", "transport error classification changed")
             _check(connector.session.call_tool.await_count == connector.close.await_count == 1,
@@ -194,7 +194,7 @@ async def _exercise(logger):
             failed_connector.session.call_tool.side_effect = TimeoutError("Synthetic timeout")
             recovered_connector = _connector(raw)
             before = len(logger.invocations)
-            with patch.object(McpPluginFactory, "create_connector", side_effect=[
+            with patch.object(McpConnector, "create_connector", side_effect=[
                 failed_connector, recovered_connector,
             ]) as create, patch.object(asyncio, "sleep", new_callable=AsyncMock) as sleep:
                 result = await invoke(McpPlugin(manifest), dynamic, {"text": "transport recovery"})
@@ -210,7 +210,7 @@ async def _exercise(logger):
                 if missing_session:
                     connector.session = None
                 before = len(logger.invocations)
-                with patch.object(McpPluginFactory, "create_connector", return_value=connector):
+                with patch.object(McpConnector, "create_connector", return_value=connector):
                     result = await invoke(plugin, dynamic, {"text": "must not execute"})
                 check_records(before, result, count, False)
                 _check(session.call_tool.await_count == 0 and connector.close.await_count == 1,
@@ -223,7 +223,7 @@ async def _exercise(logger):
                     TextContent(type="text", text="x" * (MCP_MAX_TOOL_RESULT_TEXT_LENGTH + 1)),
                 ]))
                 before = len(logger.invocations)
-                with patch.object(McpPluginFactory, "create_connector", return_value=connector):
+                with patch.object(McpConnector, "create_connector", return_value=connector):
                     result = await invoke(McpPlugin(manifest), dynamic, {"text": "large result"})
                 success = policy == "truncate"
                 check_records(before, result, count, success)
@@ -242,7 +242,7 @@ async def _exercise(logger):
             }}, "tool_not_allowed"),
         ):
             before = len(logger.invocations)
-            with patch.object(McpPluginFactory, "create_connector") as create:
+            with patch.object(McpConnector, "create_connector") as create:
                 result = await McpPlugin(manifest).call_tool(name, {"text": "rejected"})
             _check(result["error_type"] == "invalid_argument" and result["code"] == expected
                    and result["argument"] == "tool_name" and create.call_count == 0,
@@ -253,7 +253,7 @@ async def _exercise(logger):
             plugin = McpPlugin(_manifest())
             plugin.manifest["type"] = "openapi"
             before = len(logger.invocations)
-            with patch.object(McpPluginFactory, "create_connector") as create:
+            with patch.object(McpConnector, "create_connector") as create:
                 result = await invoke(plugin, dynamic, {"text": "invalid manifest"})
             _check(create.call_count == 0, "invalid manifest reached connector construction")
             check_records(before, result, 2 if dynamic else 1, False)
@@ -264,12 +264,12 @@ async def _exercise(logger):
             AudioContent(type="audio", mimeType="audio/wav", data="YWJj"),
         ])
         expected_content = [
-            McpPluginFactory._serialize_content_item(item, "truncate")
+            McpConnector._serialize_content_item(item, "truncate")
             for item in _mcp_call_tool_result_to_kernel_contents(raw)
         ]
         connector = _connector(raw)
-        with patch.object(McpPluginFactory, "create_connector", return_value=connector):
-            result = await McpPluginFactory.call_tool_from_config(_manifest(), "echo", {"text": "multimedia"})
+        with patch.object(McpConnector, "create_connector", return_value=connector):
+            result = await McpConnector.call_tool_from_config(_manifest(), "echo", {"text": "multimedia"})
         _check(result["content"] == expected_content, "existing SDK multimedia content format changed")
 
         plugin = McpPlugin(_manifest())
@@ -278,7 +278,7 @@ async def _exercise(logger):
             _connector(CallToolResult(isError=True, content=[])),
             _connector(CallToolResult(content=[TextContent(type="text", text="ok")])),
         ]
-        with patch.object(McpPluginFactory, "create_connector", side_effect=connectors):
+        with patch.object(McpConnector, "create_connector", side_effect=connectors):
             results = await asyncio.gather(
                 invoke(plugin, True, {"text": "failure"}),
                 invoke(plugin, False, {"text": "success"}),
@@ -300,12 +300,12 @@ def _probe():
 
     with offline_app_imports() as offline:
         module = importlib.import_module("semantic_kernel_plugins.plugin_invocation_logger")
-        factory = importlib.import_module("semantic_kernel_plugins.mcp_plugin_factory")
+        connector = importlib.import_module("functions_mcp_connector")
         logger = module.PluginInvocationLogger()
         logger.logger = Mock(spec=logging.Logger)
         with patch.object(module, "_plugin_logger", logger), \
                 patch.object(module, "get_current_user_id", return_value="mcp-outcome-user"), \
-                patch.object(module, "log_event"), patch.object(factory, "log_event"):
+                patch.object(module, "log_event"), patch.object(connector, "log_event"):
             offline.loop.run_until_complete(_exercise(logger))
 
 

@@ -1646,7 +1646,7 @@ def load_agent_specific_plugins(
             getattr(g, "action_health_probe", False)
             or request.path in {"/api/chat", "/api/chat/stream", "/api/chat/action-health"}
         ):
-            from functions_action_recovery import apply_action_recovery
+            from functions_action_recovery_decision import apply_action_recovery
 
             permitted = apply_action_recovery(recovery_manifests)
             permitted_keys = {action_binding_key(manifest) for manifest in permitted}

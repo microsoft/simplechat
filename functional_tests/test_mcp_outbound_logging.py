@@ -70,7 +70,7 @@ def test_discovery_route_emits_correlated_lifecycle_events():
 def test_factory_logs_retries_without_raw_endpoint_debug_messages():
     """Validate factory telemetry includes retries and avoids raw endpoint debug text."""
     source = read_source(
-        Path("application") / "single_app" / "semantic_kernel_plugins" / "mcp_plugin_factory.py"
+        Path("application") / "single_app" / "functions_mcp_connector.py"
     )
 
     assert "[MCP_OUTBOUND] Operation retry scheduled" in source
