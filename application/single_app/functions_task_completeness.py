@@ -586,7 +586,7 @@ def settle_awaited(report, made_step_ids, completed_step_ids=()):
     return settled, counts
 
 
-def person_only_note(reports):
+def person_only_note(reports, heading=PERSON_ONLY_NOTE_HEADING):
     """What the reply asks the person for: each gap the answer states that only they can fill, or ''.
 
     From 1.0.132 an answer whose gap only the person can fill is delivered on the attempt that
@@ -596,7 +596,8 @@ def person_only_note(reports):
     gap (``gap_kinds``), never read from the answer's wording. Under the check made claim by
     claim each line is the requested item and the answer's own words that say what is missing
     (``person_only_shown``); under the whole-answer check it is the requirement, flattened to
-    one line.
+    one line. ``heading`` says where the person gives it: a chat's next message, or a saved
+    workflow's instructions (from 1.0.273).
     """
     lines = []
     for report in reports or ():
@@ -617,7 +618,7 @@ def person_only_note(reports):
                 line = _note_line(text)
                 if line and line not in lines:
                     lines.append(line)
-    return PERSON_ONLY_NOTE_HEADING + "\n" + "\n".join(lines[:NOTE_LINE_LIMIT]) if lines else ""
+    return heading + "\n" + "\n".join(lines[:NOTE_LINE_LIMIT]) if lines else ""
 
 
 def candidate_from_reply(reply):

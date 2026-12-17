@@ -37,12 +37,11 @@ import re
 import time
 from copy import deepcopy
 from dataclasses import replace
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 from jsonschema import Draft202012Validator
 
 from content_screening.contracts import ScreeningError
+from functions_answer_delivery import local_time_piece
 from functions_answer_gathering import (
     ANSWER_AGAIN_POLICY, GATHER_POLICY, GATHER_STAGE, GATHERED_WRITE_POLICY, gather_response_format,
     gather_statements, size_of, statements_as_pieces,
@@ -1199,17 +1198,8 @@ def _turn_context_piece(context):
     if isinstance(name, str) and name:
         piece['person'] = name
     created = getattr(context, 'turn_started_at', None)
-    try:
-        moment = datetime.fromisoformat(created.replace('Z', '+00:00')) if isinstance(created, str) else None
-    except ValueError:
-        moment = None
-    if moment is not None:
-        zone = resolve_turn_time_zone(getattr(context, 'time_zone', None))
-        local = (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).astimezone(ZoneInfo(zone))
-        piece.update(
-            local_date=local.date().isoformat(), weekday=local.strftime('%A'),
-            local_time=local.strftime('%H:%M'), time_zone=zone,
-        )
+    if isinstance(created, str):
+        piece.update(local_time_piece(created, resolve_turn_time_zone(getattr(context, 'time_zone', None))))
     return piece
 
 

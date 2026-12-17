@@ -57,8 +57,9 @@ see [the claim check](../explanation/features/ORCHESTRATION_CLAIM_CHECK.md).
 Each correction is checked again. Since **1.0.273**, when the allowance is spent and findings
 are left, the answer is delivered and the run completes, with a note below the answer that states
 what could not be confirmed. Tasks that depend on it run, and are given the answer without the
-note. An answer that breaks its required format, or whose check could not finish, is still
-incomplete and is not eligible for dependent tasks. Disabling the feature restores
+note. An answer whose check could not finish is delivered too, and its note says so. These are
+the rules a chat answer follows. An answer that breaks its required format is still incomplete
+and is not eligible for dependent tasks. Disabling the feature restores
 previous behavior. See [model-assisted completeness](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/MODEL_ASSISTED_COMPLETENESS.md)
 for failure categories, evidence limits and durable recovery.
 

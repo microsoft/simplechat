@@ -5,11 +5,12 @@ What a saved workflow task's answer check is given, and what its outcome does to
 
 The check itself is the one a chat answer has (``functions_task_completeness``,
 ``functions_claim_check``). From 1.0.201 it is made claim by claim for workflow tasks too, but
-three things a chat step does around it were missing, so every daily run of a briefing ended
+some of what a chat step does around it was missing, so every daily run of a briefing ended
 incomplete with its answer withheld:
 
 - An answer the check left findings on was never delivered. Here it is, by chat's own rule
-  (``answer_deliverable_with_gaps``), and the reply states the findings (``task_answer_note``).
+  (``answer_deliverable_with_gaps``, ``functions_answer_delivery``), and the reply carries chat's
+  notes (``task_answer_note``). What chat and workflows share is in those modules, not here.
 - A statement about the run itself, such as when it was prepared, is judged only against the
   run's record and the turn's context. A workflow gave neither, so none could ever hold. Here
   the run's clock (``run_clock_piece``) and record (``task_run_record``) are built.
@@ -18,16 +19,19 @@ Version: 1.0.273
 Implemented in: 1.0.273
 """
 
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
-
-from functions_task_completeness import answer_deliverable_with_gaps, unmet_requirements_note
+from functions_answer_delivery import answer_check_notes, last_attempt_delivers, local_time_piece, mark_last_attempt
+from functions_task_completeness import answer_deliverable_with_gaps
 
 # The run's start and time zone on a run's prepared workflow copy. Never part of a definition.
 RUN_CLOCK_FIELD = "_run_clock"
 # In a check's saved policy: the check was given the run's clock. A check saved without it goes on
 # with the evidence it was made with, which its saved identity names.
 RUN_CLOCK_POLICY_KEY = "run_clock"
+# A run has no next message: what only the person can give goes in the task.
+PERSON_ONLY_HEADING = (
+    "Only you can give what this answer is missing. You can add it to the task's instructions and run "
+    "the workflow again:"
+)
 
 _RUN_RECORD_TEXT = (
     "The tasks of this workflow run up to the one that writes this answer, in order, with the state "
@@ -42,16 +46,7 @@ def run_clock_piece(clock):
     piece again. Empty when the start or the zone cannot be read.
     """
     clock = clock if isinstance(clock, dict) else {}
-    try:
-        started = datetime.fromisoformat(clock["started_at"].replace("Z", "+00:00"))
-        zone = ZoneInfo(clock["time_zone"])
-    except (KeyError, AttributeError, TypeError, ValueError, OSError):
-        return {}
-    local = (started if started.tzinfo else started.replace(tzinfo=timezone.utc)).astimezone(zone)
-    return {
-        "local_date": local.date().isoformat(), "weekday": local.strftime("%A"),
-        "local_time": local.strftime("%H:%M"), "time_zone": clock["time_zone"],
-    }
+    return local_time_piece(clock.get("started_at"), clock.get("time_zone"))
 
 
 def task_run_record(task, earlier=(), reads=()):
@@ -77,15 +72,16 @@ def task_run_record(task, earlier=(), reads=()):
 
 
 def mark_delivered(state, report):
-    """Mark ``report`` when the check's findings leave an answer that is still delivered.
+    """Mark ``report`` when the answer is delivered although its check did not pass.
 
-    Chat's rule decides: the answer passed its format rules, the check finished on this exact
-    answer, and every finding is one the reply can state. A broken format, or a check that could
-    not finish, still withholds it. Returns whether the answer is delivered with its findings.
+    Chat's rules decide (``answer_deliverable_with_gaps``, ``functions_answer_delivery``). No
+    attempt follows a task's check that did not pass, so it is always the last one, and an answer
+    whose check could not finish is delivered too. A broken format still withholds it. Returns
+    whether the answer is delivered.
     """
-    delivered = (
-        isinstance(state, dict) and state.get("status") == "incomplete" and answer_deliverable_with_gaps(state)
-    )
+    if last_attempt_delivers(state):
+        mark_last_attempt(state, report)
+    delivered = answer_deliverable_with_gaps(state)
     if delivered:
         report["delivered_with_gaps"] = True
     return delivered
@@ -97,11 +93,11 @@ def check_withholds(report):
 
 
 def task_answer_note(result):
-    """The findings a delivered task answer states below it, or ''.
+    """The notes a task's answer carries below it, the ones a chat answer has, or ''.
 
     Read from the task's saved summary. The note is the reply's, never the saved output's, so a
     later task and a file made from the output are given the answer alone.
     """
     summary = result.get("workflow_result") if isinstance(result, dict) else None
     report = summary.get("task_completeness") if isinstance(summary, dict) else None
-    return unmet_requirements_note([report]) if isinstance(report, dict) else ""
+    return "\n\n".join(answer_check_notes([report], person_heading=PERSON_ONLY_HEADING)) if isinstance(report, dict) else ""

@@ -592,8 +592,9 @@ This page includes the latest release notes inline. Older release sections are s
     *   A workflow could write a full answer and still end **Incomplete**, showing "Task failed" in its place, because the answer check could not confirm one line. The answer is now delivered, with a note below it that states what could not be confirmed, as chat already does. The run completes and its later tasks run.
     *   A line about the run itself, such as when a briefing was prepared, is now checked against the run's own start time and record. Before, it could never be confirmed.
     *   Something you ask for only in some case, such as "say so when no new documents are found", is no longer reported missing when the answer shows the case does not apply. This holds in chat too.
-    *   An answer in the wrong format, or one whose check could not finish, still ends the run as incomplete. **Resume run** on an earlier run that stopped only for such findings delivers the answer it had already written.
-    *   (Ref: `functions_workflow_answer_check.py`, `functions_workflow_runner.py`, `functions_claim_check.py`, `test_workflow_answers_delivered.py`, `WORKFLOW_ANSWERS_DELIVERED_FIX.md`)
+    *   An answer whose check could not finish is delivered too, and its note says so. Workflows and chat now use one shared set of rules for what a check does to an answer.
+    *   An answer in the wrong format still ends the run as incomplete. **Resume run** on an earlier run that stopped only because of the check delivers the answer it had already written.
+    *   (Ref: `functions_answer_delivery.py`, `functions_workflow_answer_check.py`, `functions_workflow_runner.py`, `functions_claim_check.py`, `test_workflow_answers_delivered.py`, `WORKFLOW_ANSWERS_DELIVERED_FIX.md`)
 
 ### **(v1.0.269)**
 

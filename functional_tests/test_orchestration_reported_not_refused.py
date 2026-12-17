@@ -128,7 +128,7 @@ def test_the_delivery_is_wired_into_the_answer_step_and_the_reply():
     composition = read("functions_orchestration_composition.py")
     assert "if completeness_state['status'] != 'complete' and not delivered_with_gaps:" in composition
     assert "limitations += (ANSWER_CHECK_LIMITATION,)" in composition
-    assert "unmet_requirements_note(" in read("functions_orchestration_execution.py")
+    assert "answer_check_notes(" in read("functions_orchestration_execution.py")
     native = read("functions_orchestration_native_results.py")
     assert "if not _unread_stands(unread, told):" in native
     assert native.count("allow_unread=True") == 3

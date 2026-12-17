@@ -7497,8 +7497,8 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
                                  identity_workflow=None, earlier_tasks=()):
     """Verify generated answers outside the effectful invocation retry boundary.
 
-    An answer the check leaves findings on is delivered as a chat answer is, with its report marked
-    ``delivered_with_gaps`` (``mark_delivered``; from 1.0.273). ``earlier_tasks`` are the run's
+    An answer whose check did not pass, or did not finish, is delivered as a chat answer is on its
+    last attempt, with its report marked ``delivered_with_gaps`` (``mark_delivered``; from 1.0.273). ``earlier_tasks`` are the run's
     tasks before this one, for the run's record a statement about the run is checked against.
 
     ``workflow`` may be the task's prepared execution copy, whose rewritten task prompt changes the
@@ -7709,9 +7709,10 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
     envelope['diagnostics']['task_completeness'] = state
     if delivered:
         log_event(
-            '[WORKFLOW_RUNNER] Task answer delivered with the findings of its check.',
-            level=logging.INFO, extra={
-                'run_id': run_id, 'task_id': task['id'], 'reason_code': state.get('reason_code'),
+            '[WORKFLOW_RUNNER] Task answer delivered without passing its check.',
+            level=logging.WARNING, extra={
+                'run_id': run_id, 'task_id': task['id'], 'check_status': state['status'],
+                'reason_code': state.get('reason_code'),
                 **{
                     f'requirement_{status}_count': sum(
                         1 for item in state.get('requirements') or () if item.get('status') == status

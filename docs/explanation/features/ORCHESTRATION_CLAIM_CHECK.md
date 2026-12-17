@@ -526,7 +526,8 @@ None. From 1.0.201 the check has no setting: **Check Answers Claim By Claim**
 (`enable_chat_orchestration_claim_check`) was removed, and a saved value is dropped when the
 settings load (`RETIRED_SETTING_KEYS`). Saved workflow tasks follow **Check Workflow Answers**
 (`enable_workflow_completeness_check`) and its correction allowance, as before. From 1.0.273 a
-workflow task's answer with findings is delivered with its note, as a chat answer is, and its check
+workflow task's answer is delivered by the rules of a chat turn's last attempt, with the same notes
+(`functions_answer_delivery.py`, which both use), and its check
 is given the run's clock and record ([WORKFLOW_ANSWERS_DELIVERED_FIX.md](../fixes/WORKFLOW_ANSWERS_DELIVERED_FIX.md)).
 
 A check a run saved before 1.0.201 under the check made on the whole answer is not gone on

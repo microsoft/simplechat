@@ -192,6 +192,7 @@
     "functions_analysis_access": "services",
     "functions_analysis_deliverables": "base",
     "functions_analysis_source_contract": "base",
+    "functions_answer_delivery": "base",
     "functions_answer_gathering": "base",
     "functions_app_maintenance": "services",
     "functions_appinsights": "base",

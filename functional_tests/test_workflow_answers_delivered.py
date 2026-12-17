@@ -6,8 +6,8 @@ Version: 1.0.273
 Implemented in: 1.0.273
 
 This test ensures that a workflow task whose answer check leaves findings is completed and its
-answer delivered with a note, as a chat answer is; that a broken format or a check that could not
-finish still withholds it; that a run an earlier version left incomplete delivers its saved answer
+answer delivered with a note, as a chat answer is, also when its check could not finish; that a
+broken format still withholds it; that a workflow and a chat turn do the same with one check; that a run an earlier version left incomplete delivers its saved answer
 when it is resumed, with no further model call; that a statement about the run is checked against
 the run's clock and record; and that an item the request asks for only in some case is not missing
 when the answer truly shows the case does not apply.
@@ -171,12 +171,65 @@ def test_the_six_saved_runs_are_delivered_by_the_rule(check, reason, status, cor
     assert check.answer_check.mark_delivered(state, report) and not check.answer_check.check_withholds(report)
 
 
-def test_a_check_that_cannot_finish_or_a_broken_format_still_withholds(check):
-    _result, envelope = check(BRIEFING, CheckModel(fail=True))
+def test_an_answer_whose_check_cannot_finish_is_delivered_and_says_so(check):
+    delivery = importlib.import_module("functions_answer_delivery")
+    result, envelope = check(BRIEFING, CheckModel(fail=True))
     report = envelope["task_completeness"]
-    assert report["status"] == "verification_unavailable"
-    assert "delivered_with_gaps" not in report and check.answer_check.check_withholds(report)
+    assert report["status"] == "verification_unavailable" and report["delivered_with_gaps"] is True
+    assert not check.answer_check.check_withholds(report)
+    reply = merged(check.runner, result, report)
+    assert reply.startswith(f"## Briefing\n\n{BRIEFING}")
+    assert delivery.FINAL_ATTEMPT_NOTE_HEADING in reply and delivery.CHECK_UNFINISHED_LINE in reply
+    assert envelope["outputs"]["text"]["value"] == BRIEFING
 
+
+@pytest.mark.parametrize("status, deterministic, findings", [
+    ("complete", "passed", []),
+    ("incomplete", "passed", ["missing"]),
+    ("incomplete", "passed", ["unsupported", "conflicting"]),
+    ("incomplete", "passed", ["uncertain"]),
+    ("incomplete", "failed", ["missing"]),
+    ("verification_unavailable", "passed", []),
+    ("verification_unavailable", "failed", []),
+    ("verification_unavailable", "pending", []),
+])
+def test_a_workflow_and_a_chat_turns_last_attempt_do_the_same_with_one_check(check, status, deterministic, findings):
+    completeness = importlib.import_module("functions_task_completeness")
+    delivery = importlib.import_module("functions_answer_delivery")
+    final_attempt = importlib.import_module("functions_orchestration_final_attempt")
+    requirements = [{"id": f"i{n}", "requirement": f"Item {n}", "status": value} for n, value in enumerate(findings)]
+    requirements.append({
+        "id": "gap", "requirement": "The place", "status": "satisfied",
+        "met_by": completeness.MET_BY_STATED_GAP, "gap_kinds": [completeness.GAP_PERSON],
+    })
+
+    def state():
+        return {
+            "version": 2, "status": status, "deterministic_status": deterministic, "candidate": BRIEFING,
+            "policy": {"enabled": True, "claim_check": True, "max_corrections": 0}, "requirements": requirements,
+            "attempts": [{"candidate_sha256": completeness._digest(BRIEFING), "deficiencies": requirements[:-1]}]
+            if status != "verification_unavailable" else [],
+        }
+
+    chat, chat_report = state(), {"status": status, "requirements": requirements}
+    final_attempt.deliver_on_final_attempt(
+        chat, chat_report, SimpleNamespace(final_attempt=True, progress_ledger=None), {"step_id": "answer"},
+    )
+    chat_delivered = completeness.answer_deliverable_with_gaps(chat)
+    if chat_delivered:
+        chat_report["delivered_with_gaps"] = True
+    workflow_report = {"status": status, "requirements": requirements}
+    assert check.answer_check.mark_delivered(state(), workflow_report) is chat_delivered
+    assert workflow_report == chat_report
+    assert check.answer_check.check_withholds(workflow_report) is (status != "complete" and not chat_delivered)
+    # The notes are the same too, except where the person is told to give what is missing.
+    note = check.answer_check.task_answer_note({"workflow_result": {"task_completeness": workflow_report}})
+    chat_note = "\n\n".join(delivery.answer_check_notes([chat_report]))
+    assert note.replace(check.answer_check.PERSON_ONLY_HEADING, completeness.PERSON_ONLY_NOTE_HEADING) == chat_note
+    assert check.answer_check.PERSON_ONLY_HEADING in note
+
+
+def test_a_broken_format_still_withholds(check):
     _result, envelope = check(
         '{"delay": "late"}', CheckModel(),
         output_contract={"kind": "json", "schema": {

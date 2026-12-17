@@ -34,10 +34,17 @@ briefing one finding ended the run.
 
 ### Files Modified
 
-- `application/single_app/functions_workflow_answer_check.py` (new): the delivery decision, the
-  note, and the run's clock and record.
+- `application/single_app/functions_answer_delivery.py` (new): what an answer's check does to the
+  answer, shared by chat turns and workflow tasks: the last attempt's rule, the notes below the
+  answer, and the local date and time the check is given.
+- `application/single_app/functions_orchestration_final_attempt.py`,
+  `application/single_app/functions_orchestration_composition.py`,
+  `application/single_app/functions_orchestration_execution.py`: use the shared module in place of
+  their own copies. What a chat turn does is unchanged.
+- `application/single_app/functions_workflow_answer_check.py` (new): what is a workflow's own, the
+  run's clock and record, and the task's outcome.
 - `application/single_app/functions_workflow_runner.py`
-  - `_check_workflow_completeness` marks the report `delivered_with_gaps` by chat's rule, keeps
+  - `_check_workflow_completeness` marks the report `delivered_with_gaps` by chat's rules, keeps
     the last corrected answer, and gives the check the run's clock, record and inputs.
   - The task fails only when the check withholds the answer (`check_withholds`).
   - The run's reply states each task's findings below its answer.
@@ -58,20 +65,25 @@ briefing one finding ended the run.
 | Passes | Succeeded | Succeeded |
 | Leaves findings: something missing, unconfirmed, or stated otherwise by a source | Incomplete, answer withheld | Succeeded; the reply states the findings below the answer |
 | The answer breaks its required format | Incomplete | Incomplete |
-| The check could not finish | Incomplete | Incomplete |
+| The check could not finish | Incomplete, answer withheld | Succeeded; the reply says the check could not be completed |
 
 The note is part of the run's reply only. A later task, and a file made from the output, are given
 the answer without it.
 
 ### Rules worth knowing
 
+- A chat turn delivers an answer whose check could not finish only on its last attempt, because an
+  earlier attempt may do better. No attempt follows a workflow task's check, so a task is always on
+  its last one.
+- One note differs in its wording. Chat asks the person to add what only they can give in their next
+  message; a workflow asks them to add it to the task's instructions.
 - The server, not the model, decides that a conditional item is not called for: the part that shows
   it must be a claim of the answer, and that claim must hold against the evidence.
 - The run's record lists the tasks up to the one writing the answer. A later task is left out,
   because the answer is read after that task has run.
 - The run's start is the one saved with the run, so a resumed run gives its check the same time.
 - A check saved by an earlier version goes on with the evidence it was made with. **Resume run** on a
-  run that ended incomplete only for findings therefore delivers the answer it already wrote,
+  run that ended incomplete only because of its check therefore delivers the answer it already wrote,
   with no new model call.
 - Chat uses the same claim check, so a conditional item is settled the same way there.
 
@@ -83,13 +95,13 @@ also carries the task's inputs.
 ## Testing
 
 - `functional_tests/test_workflow_answers_delivered.py` (new) uses the shape of the two workflows'
-  answers and findings with a stand-in model: delivery with the note, the cases that are still
-  withheld, the clock and record, a corrected answer, resuming an earlier run, and conditional
+  answers and findings with a stand-in model: delivery with the note, the same outcome and notes as a
+  chat turn's last attempt for each kind of check result, a broken format that is still withheld, the clock and record, a corrected answer, resuming an earlier run, and conditional
   items that are settled, left open, or shown by a claim that does not hold.
 - What a real model answers is measured only by runs of the deployed application.
 
 ## Impact
 
-- Workflows that ended **Incomplete** only because of the check's findings now complete.
+- Workflows that ended **Incomplete** only because of their check now complete.
 - Tasks after such a task run, where they were skipped before.
 - An alert rule that matches incomplete runs no longer matches these.
