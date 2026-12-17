@@ -98,7 +98,7 @@ file. It has no model call of its own.
 - `file_output` has `deliverable` (`id` and a description of up to 300
   characters), `output_format`, `profile`, and optionally `title` (up to 200),
   `sheet_name` (up to 31) and `columns` (1 to 200 distinct names).
-  `functions_workflow_deliverables.normalize_workflow_file_output` checks it.
+  `functions_workflow_file_output.normalize_workflow_file_output` checks it.
 - The format is any format in the export registry, stored as its canonical id.
   Each profile takes only its own options; a profile option it does not take,
   or a required one left out, is refused when the workflow is saved, naming
@@ -348,7 +348,8 @@ would pass it are refused as `handoff_output_limit`. A hand-off takes at most
 
 | File | Change |
 | --- | --- |
-| `functions_workflow_deliverables.py` | New: `file_output` checks, request, file name, outcomes, delivery notes, cards |
+| `functions_workflow_deliverables.py` | New: file name, outcomes, delivery notes |
+| `functions_workflow_file_output.py`, `functions_workflow_file_card.py` | `file_output` checks and render request; the file's public card (modules of their own from 1.0.272) |
 | `functions_workflow_artifacts.py` | Version 2 bindings, text and structured sources, `materialize_workflow_file_output` |
 | `functions_workflow_runner.py` | File task execution, outcomes on the run record |
 | `functions_workflow_definitions.py`, `functions_workflow_flow.py`, `functions_personal_workflows.py` | `file_output` field, catalogue and compile checks |
