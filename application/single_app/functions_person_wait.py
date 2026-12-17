@@ -25,8 +25,9 @@ import hashlib
 
 # Every kind of wait only the person can end, and what they can do about each.
 PERSON_WAIT_CHOICES = {
-    # An agent asked a question; the person answers it or stops the turn.
-    'user_input': ('answer', 'stop'),
+    # An agent asked a question; the person answers it or stops the turn. A form the server wrote
+    # before a step also lets the person go on without answering (from 1.0.268).
+    'user_input': ('answer', 'continue_without', 'stop'),
     # An action needs the person's credentials before the agent can go on.
     'action_credentials': ('provide', 'stop'),
     # An action the agent was given became unavailable; nothing ran yet.
@@ -43,6 +44,8 @@ PERSON_WAIT_CHOICES = {
     'paused': ('resume', 'cancel'),
 }
 PERSON_WAIT_KINDS = tuple(PERSON_WAIT_CHOICES)
+# What a wait offers when its own record names no choices, where that is not all of them.
+_UNSTATED_CHOICES = {'user_input': ('answer', 'stop')}
 
 # What the wait belongs to. The id is one the reader already holds.
 PERSON_WAIT_SUBJECT_TYPES = ('chat_turn', 'orchestration_run', 'workflow_run')
@@ -125,7 +128,7 @@ def build_person_wait(kind, *, subject_type, subject_id, request_id=None, choice
     """The one record of a wait on the person. Raises ``PersonWaitError`` outside the vocabulary.
 
     ``choices`` are the saved record's own (a gate's choices); they must be among the kind's.
-    Without them the kind's choices are used. ``display`` says whether the waiting item's
+    Without them the kind's usual choices are used. ``display`` says whether the waiting item's
     text was shown or withheld by the content check; a withheld item can only be stopped.
     """
     if kind not in PERSON_WAIT_CHOICES:
@@ -137,7 +140,7 @@ def build_person_wait(kind, *, subject_type, subject_id, request_id=None, choice
         raise PersonWaitError('subject_id_missing')
     allowed = PERSON_WAIT_CHOICES[kind]
     if choices is None:
-        selected = list(allowed)
+        selected = list(_UNSTATED_CHOICES.get(kind, allowed))
     else:
         selected = [choice for choice in allowed if choice in set(choices)]
         if set(choices) - set(allowed):
@@ -203,6 +206,7 @@ def interaction_person_wait(event, *, subject_type, subject_id):
     return build_person_wait(
         kind, subject_type=subject_type, subject_id=subject_id,
         request_id=request.get('id'), expires_at=request.get('expires_at'),
+        choices=request.get('choices') if kind == 'user_input' else None,
         since=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         display=request.get('display') if kind == 'user_input' else None,
     )

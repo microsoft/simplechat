@@ -438,3 +438,33 @@ def test_edit_after_planning_prevents_execution_of_retained_source(sourced_conve
     }, buffered=True)
     assert response.status_code == 409
     assert len(harness.model_calls) == before
+
+
+def test_the_persons_earlier_messages_are_read_as_they_stand_and_only_theirs(
+    sourced_conversation, modules, monkeypatch,
+):
+    """What the planner's rule on addresses compares with (from 1.0.268).
+
+    The planner is also given the assistant's messages, and ones the application saved as the user's.
+    """
+    case = sourced_conversation
+    harness = case['runtime'].harness
+    _later_turns(harness, 1)
+    now = datetime.now(timezone.utc) + timedelta(seconds=1)
+    for number, metadata in enumerate(({'workflow': {'run_id': 'w1'}, 'source': 'workflow'}, {'masked': True})):
+        harness.messages.create_item({
+            'id': f'other-{number}', 'conversation_id': 'conversation-1', 'role': 'user',
+            'content': 'Email bob@example.test.', 'metadata': metadata, 'timestamp': now.isoformat(),
+        })
+    seen, real = [], modules.route.plan_request
+
+    def planner(message, context, *args, **kwargs):
+        seen.append((context['person_words'], context['original_message']))
+        return real(message, context, *args, **kwargs)
+
+    monkeypatch.setattr(modules.route, 'plan_request', planner)
+    followup_plan(case)
+    (words, original), = seen
+    texts = words['read_messages'](['later-user-0', 'later-assistant-0', 'other-0', 'other-1', case['message']['id']])
+    assert texts == ['Later user text 0.']
+    assert original == REQUEST and 'request' not in words

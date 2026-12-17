@@ -15,6 +15,13 @@ from functions_action_credentials import _continuation, request_conversation
 import functions_action_credential_state as state
 from action_credential_contracts import ActionCredentialError
 from functions_display_check import public_display_check
+from functions_orchestration_person_fields import form_values
+
+
+# How a form the server wrote before a step names what asks, and what the person can do with it.
+STEP_FIELDS_FORM = "step_fields"
+STEP_FIELDS_AUTHOR = "This reply"
+STEP_FIELDS_CHOICES = ("answer", "continue_without", "stop")
 
 
 @dataclass(frozen=True)
@@ -56,6 +63,10 @@ def safe_request(item):
         "status": item["status"],
         "cancel_requested": bool(item.get("cancel_requested")),
         "agent_name": item["agent_name"],
+        # A form the server wrote before a step (from 1.0.268): the finished results it concerns,
+        # each opened on demand, and that the person may go on without answering.
+        **({"form": STEP_FIELDS_FORM, "about": deepcopy(item["field_request"]["about"]),
+            "choices": list(STEP_FIELDS_CHOICES)} if item.get("field_request") else {}),
         **({"submission_id": item["submission_id"], "response": deepcopy(item["response"])}
            if item.get("submission_id") else {}),
         **{key: item["continuation"][key] for key in ("run_id", "turn_id", "step_id")
@@ -240,6 +251,65 @@ def request_user_input(specification, call_id):
     raise UserInputRequired(safe_request(item), created=created)
 
 
+class FieldAnswerError(UserInputError):
+    """A value its field cannot hold. ``public_message`` is the server's own sentence for the person."""
+
+    def __init__(self, message):
+        super().__init__("input_invalid", 400, rule="field_value_invalid")
+        self.public_message = message
+
+
+def request_step_fields(question, entry, descriptor, *, about, user_id, conversation_id, before_save):
+    """Save the form the server wrote before a step. Returns ``(item, created)`` (from 1.0.268).
+
+    It is the same actor-private question an agent's form is, under an id made of what it asks,
+    so raising it again finds it. ``before_save(request_id, expires_at)`` runs before it is saved:
+    the run records the form first, and a page never shows one its run does not know.
+    """
+    item_id = "input_" + state.key_for(
+        descriptor["checkpoint_id"], STEP_FIELDS_FORM, [point["key"] for point in entry["points"]],
+    )
+    try:
+        item = state.read(user_id, item_id, record_type="user_input_request", allow_expired=True)
+    except LookupError:
+        item = None
+    if item is not None:
+        before_save(item_id, item["expires_at"])
+        return item, False
+    question = services().normalize_question(question, descriptor["checkpoint_id"])
+    question.update(elicitation_id=item_id, turn_id=descriptor.get("turn_id", item_id), revision=1)
+    # Its words are the server's, but it names the plan's steps, whose titles a model wrote.
+    display = services().check_display_text("agent_question", question, user_id=user_id)
+    if display.state == "withheld":
+        raise QuestionWithheld(display)
+    now = time.time()
+    expires_at = now + state.REQUEST_TTL
+    before_save(item_id, expires_at)
+    return state.create(user_id, {
+        "id": item_id, "record_type": "user_input_request", "conversation_id": conversation_id,
+        "fingerprint": state.key_for(question["requested_schema"]), "question": question, "status": "pending",
+        "continuation": deepcopy(descriptor), "agent_name": STEP_FIELDS_AUTHOR,
+        "field_request": {"points": deepcopy(entry["points"]), "about": deepcopy(about)},
+        "created_at": now, "expires_at": expires_at, "ttl": state.REQUEST_TTL,
+        **({"display_check": display.stamp} if display.stamp else {}),
+    }), True
+
+
+def read_field_form(user_id, request_id):
+    """A form the server wrote, its time to answer passed or not; None once it is deleted."""
+    try:
+        return state.read(user_id, request_id, record_type="user_input_request", allow_expired=True)
+    except LookupError:
+        return None
+
+
+def close_field_form(user_id, request_id):
+    """Withdraw a form nothing waits for any more. An answered one is left as it is."""
+    item = read_field_form(user_id, request_id)
+    if item is not None and item["status"] in {"pending", "answered"}:
+        state.replace(user_id, item, {"status": "cancelled"}, item["_etag"])
+
+
 def answer_request(user_id, request_id, body):
     item = read_request(user_id, request_id)
     if (
@@ -256,6 +326,10 @@ def answer_request(user_id, request_id, body):
     response, context = services().normalize_answer(
         item["question"], body["response"], body["context"], user_id, item["conversation_id"],
     )
+    if item.get("field_request") and response["action"] == "accept":
+        _values, problem = form_values(item["field_request"]["points"], response["content"])
+        if problem is not None:
+            raise FieldAnswerError(problem)
     fingerprint = state.key_for(response, context)
     if item["status"] != "pending":
         if item.get("submission_id") == body["submission_id"] and item.get("answer_fingerprint") == fingerprint:

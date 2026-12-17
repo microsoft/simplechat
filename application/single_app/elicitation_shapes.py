@@ -15,7 +15,7 @@ server normalized it:
 - ``type``: the field's schema type; ``item_type``: an array's item type, else None;
 - ``closed``: the field (or an array's items) declares an enum;
 - ``input``: the field's ui hint, ``'choices'``, ``'files'`` or None;
-- ``format``: ``'time'`` or None.
+- ``format``: ``'time'``, ``'date-time'`` (from 1.0.268) or None.
 
 ``control`` is the page's ``ElicitationFieldKind`` for the shape. ``collects`` says how many values
 the control can give: ``one``; ``options`` (each offered value once); ``entries`` (as many as the
@@ -48,6 +48,7 @@ def _row(shape, field_type, item_type, closed, input_kind, value_format, control
 ELICITATION_SHAPES = (
     _row('text', 'string', None, False, None, None, 'text', ELICITATION_COLLECTS_ONE),
     _row('time', 'string', None, False, None, 'time', 'time', ELICITATION_COLLECTS_ONE),
+    _row('date_time', 'string', None, False, None, 'date-time', 'dateTime', ELICITATION_COLLECTS_ONE),
     _row('number', 'number', None, False, None, None, 'number', ELICITATION_COLLECTS_ONE),
     _row('integer', 'integer', None, False, None, None, 'number', ELICITATION_COLLECTS_ONE),
     _row('yes_no', 'boolean', None, False, None, None, 'boolean', ELICITATION_COLLECTS_ONE),

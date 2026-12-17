@@ -196,7 +196,8 @@ def effective_plan(plan):
             'plan_contract_version': 2,
             **{key: deepcopy(step.get(key)) for key in ('role', 'inputs', 'outputs')},
             # What a step delivers shapes its work, such as an answer written as a file.
-            **{key: deepcopy(step[key]) for key in ('delivers', 'deliverable_context') if key in step},
+            # Where its person fields come from shapes it too (from 1.0.268; absent before).
+            **{key: deepcopy(step[key]) for key in ('delivers', 'deliverable_context', 'person_fields') if key in step},
         }
         for step in plan.get('steps') or []
     ]

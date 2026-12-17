@@ -170,6 +170,10 @@ from functions_model_catalog import ModelCatalogError
 from functions_orchestration_approval import approval_run_id
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_planning import settle_planning_attempt
+from functions_orchestration_field_requests import (
+    FieldRequests, close_run_forms, scheduler_not_before, session_needed_after_forms,
+)
+from functions_orchestration_person_fields import left_out_note, not_made_note, states_person_fields
 from functions_orchestration_turn_ledger import COMPLETED_RESULTS_LISTED, ledger_scope, open_turn_ledger
 from functions_orchestration_source_names import source_coverage_note
 from functions_orchestration_model_routing import (
@@ -1921,7 +1925,34 @@ class HarnessExecution:
                 )
         return turn_disposition(decision, recovery, closed_fields.get("failures")), recovery
 
-    def _completed_results(self, current):
+    def _bind_field_requests(self):
+        """Let the run raise the server's form before a step, if its plan states its person fields.
+
+        Whether a person can answer is decided when the run first executes and kept on it: a run a
+        workflow started has nobody, and a later continuation without a session still has its person.
+        """
+        if not states_person_fields(self.record["plan"]):
+            return
+        principal = self.context.agent_execution_identity
+        can_ask = self.lease.read().get("field_requests_allowed")
+        if type(can_ask) is not bool:
+            can_ask = (
+                getattr(principal, "supports_user_input", False) is True
+                and not self.record.get("workflow_execution") and not self.record.get("workflow_replay")
+            )
+            self.lease.update({"field_requests_allowed": can_ask})
+        self.context.field_requests = FieldRequests(
+            read=self.lease.read, update=self.lease.update, user_id=self.record["user_id"],
+            conversation_id=self.record["conversation_id"], run_id=self.record["id"], can_ask=can_ask,
+            drafts=self._step_drafts, bridge=getattr(principal, "bridge", None),
+        )
+
+    def _step_drafts(self, step_ids):
+        """The finished results a form concerns, as a reply with no answer would list them."""
+        plan = self.record["plan"]
+        return self._completed_results({}, {"steps": [step for step in plan["steps"] if step["step_id"] in step_ids]})
+
+    def _completed_results(self, current, plan=None):
         """The finished steps a reply with no answer lists, each opened and checked (from 1.0.255)."""
         from functions_chat_content_checks import DisplayTextDecision, check_display_text
 
@@ -1944,7 +1975,7 @@ class HarnessExecution:
             _log_failure("A completed result could not be read.", self.record, exc, stage="completed_results")
 
         return list_completed_results(
-            self.record["plan"], self.context.task_results, read=read, check=check, failed=failed,
+            plan or self.record["plan"], self.context.task_results, read=read, check=check, failed=failed,
             saved=current.get("completed_results") or (),
         )
 
@@ -2121,6 +2152,15 @@ class HarnessExecution:
             record_notes = records_enumeration_note(current.get("execution_steps"))
             if record_notes:
                 content.append(record_notes)
+            # Deterministic, model-free: each email or invite not sent or created for want of what
+            # only a person gives, and why (from 1.0.268).
+            not_made = not_made_note(current.get("execution_steps"))
+            if not_made:
+                content.append(not_made)
+            # And each person one went without, because nobody gave the address.
+            left_out = left_out_note(self.record["plan"], current.get("execution_steps"))
+            if left_out:
+                content.append(left_out)
             # Deterministic, model-free: the selected sources no step of the plan read. Said
             # only with an answer, which is what did not use them.
             unused_sources = source_coverage_note(self.record["plan"]) if prepared else ""
@@ -2345,13 +2385,20 @@ class HarnessExecution:
         if status == "waiting":
             # Read by the scheduler, which has no session and leaves such a run to a signed-in
             # continuation, and by the request that continues it.
+            paused = {**current, **closed_fields}
             updates["continuation_requires_session"] = self._continuation_requires_session(
                 current, has_execution_state,
-            )
+            ) or session_needed_after_forms(paused)
+            not_before = scheduler_not_before(paused, updates["continuation_requires_session"])
+            if not_before is not None:
+                # Nothing but the person, or the form's end, moves this run (from 1.0.268).
+                updates["scheduler_not_before"] = not_before
         if output_check.blocked:
             # The executor's provisional summary cannot retain text the checkpoint removed.
             updates["summary"] = answer
         current = self.lease.update(updates)
+        if status != "waiting":
+            close_run_forms(current)
         public = public_execution_fields({
             **current, "execution_lease": None, "finalization_status": "saved",
             "assistant_message_id": message_id, "message_saved": True,
@@ -2718,6 +2765,7 @@ class HarnessExecution:
                 with ledger_scope(turn_ledger, run_id=self.record["id"]):
                     self._validate_capabilities()
                     self._mark_output_check_pending()
+                    self._bind_field_requests()
                     adjustments = self._reasoning()["reasoning_adjustments"]
                     if adjustments:
                         self._send(build_reasoning_adjustment_event(adjustments))

@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+# test_orchestration_person_fields.py
+"""
+Functional test for the fields of an email or invite that only a person gives, as a plan states them.
+Version: 1.0.268
+Implemented in: 1.0.268
+
+This test ensures, through the real planner loop on the scrubbed turns of TRE-15 and OIG-10 in
+run 25 (run25_person_fields.json), that the planner is told which fields a person gives; that a
+plan which names an email or an invite and does not say where its fields come from is returned
+with every one of them; that a plan which states ``ask`` is accepted; that no answer of the
+planner ends the turn, whatever it states; and that the values, forms and notes built from the
+statement are exact. The model is the only stub.
+"""
+
+import json
+import os
+import sys
+
+import pytest
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(TESTS_DIR)
+
+from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402,F401 (fixtures)
+
+import functions_action_catalog as catalog  # noqa: E402
+import functions_orchestration_person_fields as fields  # noqa: E402
+from functions_orchestration_turn_ledger import TurnLedger  # noqa: E402
+
+with open(os.path.join(TESTS_DIR, "run25_person_fields.json"), encoding="utf-8") as handle:
+    CASES = json.load(handle)["cases"]
+
+PERSON = "reader@example.test"
+MAIL, CALENDAR = "action:v1:global:mail", "action:v1:global:calendar"
+
+
+def offered(case="TRE-15", mode=None):
+    """The turn's actions as the catalog holds them."""
+    return [{
+        "action_ref": action["action_ref"], "id": action["type"], "name": action["type"], "type": action["type"],
+        "display_name": action["type"], "description": "Microsoft 365.", "scope_label": "Global",
+        "operation_capabilities": [{
+            "function_name": action["function"], "description": action["function"], "execution_intent": "operate",
+            "delivery_mode": mode or action["delivery_mode"],
+        }, {"function_name": "search_users", "description": "Find people.", "execution_intent": "gather"}],
+    } for action in CASES[case]["actions"]]
+
+
+def stated(function, field, origin="ask", **extra):
+    return {"function": function, "field": field, "origin": origin, **extra}
+
+
+EVERY_ASK = {
+    "mail": [stated("send_mail", "to_recipients")],
+    "meeting": [stated("create_calendar_invite", name) for name in ("start_datetime", "end_datetime")],
+}
+
+
+def plan_for(case, entries=None):
+    """The saved turn's text step, with the two operation steps its request asked for."""
+    draft = CASES[case]["saved_step"]["step_id"]
+
+    def operation(step_id, action_ref):
+        step = {
+            "step_id": step_id, "capability_id": "action_invoke", "title": step_id.capitalize(),
+            "arguments": {"action_ref": action_ref, "task": "Prepare it for approval.", "execution_intent": "operate"},
+            "inputs": {"content": {"binding": {
+                "version": "orchestration-input-binding-v1", "step_id": draft, "output_name": "answer",
+                "existing_result": None,
+            }, "allow_partial": False}},
+        }
+        if entries is not None and step_id in entries:
+            step["person_fields"] = entries[step_id]
+        return step
+
+    return {
+        "kind": "plan", "intent": {"summary": "Drafts.", "complexity": "simple"}, "assumptions": [],
+        "steps": [{
+            "step_id": draft, "capability_id": "compose", "title": "Write the drafts",
+            "arguments": {"instruction": "Write both.", "knowledge_basis": "sources_and_general_knowledge"},
+            "inputs": {}, "outputs": [{"name": "answer", "kind": "markdown-v1"}],
+        }, operation("mail", MAIL), operation("meeting", CALENDAR), {
+            "step_id": "reply", "capability_id": "compose", "title": "Write the reply",
+            "arguments": {"instruction": "Say what was prepared.", "knowledge_basis": "sources"},
+            "inputs": {name: {"binding": {
+                "version": "orchestration-input-binding-v1", "step_id": name, "output_name": "prepared",
+                "existing_result": None,
+            }, "allow_partial": True} for name in ("mail", "meeting")},
+            "outputs": [{"name": "answer", "kind": "markdown-v1"}],
+        }],
+        "final_response": {
+            "version": "orchestration-input-binding-v1", "step_id": "reply", "output_name": "answer",
+            "existing_result": None,
+        },
+    }
+
+
+def plan_turn(harness, replies, *, case="TRE-15", mode=None, **context):  # noqa: F811
+    """One planning exchange over the saved turn; returns its result, what it was told and the ledger."""
+    harness.settings.update({"enable_semantic_kernel": True, "enable_chat_orchestration_actions": True})
+    harness.replies = [json.dumps(reply) for reply in replies]
+    ledger = TurnLedger()
+    kind, plan = harness.planner.plan_request(
+        CASES[case]["request"], {
+            # As build_planner_context gives them to the planner.
+            "actions": catalog.build_action_planner_projection(offered(case, mode)), "request_resolution": {"relationship": "new_topic"}, **context,
+        }, "conversation-1", "owner", settings=harness.settings, seeds={}, contract_version=2,
+        request_context={**harness.services().capability_request_bindings(), "action_catalog": offered(case, mode)},
+        existing_results={},
+        ledger=ledger, export_catalog=harness.services().export_catalog(),
+        composition_profiles=harness.service_bindings.composition_profiles(),
+    )
+    told = [call["messages"][-1]["content"] for call in harness.model_calls[1:]]
+    stood = [entry["code"] for entry in ledger.entries(kind="observation") if entry.get("outcome") == "stands"]
+    return kind, plan, told, stood
+
+
+def entries_of(plan, step_id):
+    return next(step for step in plan["steps"] if step["step_id"] == step_id).get("person_fields")
+
+
+# --- the two saved turns ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("case", sorted(CASES))
+def test_a_plan_that_names_an_item_and_not_its_fields_is_told_all_of_them_at_once(harness, case):  # noqa: F811
+    kind, plan, told, stood = plan_turn(harness, [plan_for(case), plan_for(case, EVERY_ASK)], case=case)
+    assert kind == "plan" and len(told) == 1 and stood == []
+    assert fields.RULE_NOT_ACCOUNTED in told[0]
+    assert "send_mail" in told[0] and "create_calendar_invite" in told[0]
+    # The planner was given the fields with the functions, and how to state them.
+    first = json.dumps(harness.model_calls[0]["messages"])
+    assert "to_recipients" in first and "start_datetime" in first and "Fields only a person gives" in first
+    assert fields.states_person_fields(plan)
+    assert [entry["origin"] for entry in entries_of(plan, "mail")] == ["ask"]
+    assert [entry["field"] for entry in entries_of(plan, "meeting")] == ["start_datetime", "end_datetime"]
+
+
+@pytest.mark.parametrize("case", sorted(CASES))
+def test_a_plan_that_states_ask_is_accepted_at_once(harness, case):  # noqa: F811
+    kind, plan, told, _stood = plan_turn(harness, [plan_for(case, EVERY_ASK)], case=case)
+    assert kind == "plan" and told == []
+    assert fields.makes_only_asked(plan["steps"][1]) and fields.makes_only_asked(plan["steps"][2])
+
+
+# --- nothing ends the turn ---------------------------------------------------------------------
+
+UNUSABLE = {
+    "nothing stated": None,
+    "an answer nobody gave": {**EVERY_ASK, "mail": [stated("send_mail", "to_recipients", "answer", value=[PERSON])]},
+    "a source the step does not read": {
+        **EVERY_ASK, "mail": [stated("send_mail", "to_recipients", "found", source="owners")],
+    },
+    "a value that is no address": {
+        **EVERY_ASK, "mail": [stated("send_mail", "to_recipients", "request", value="the review team")],
+    },
+    "not a list": {**EVERY_ASK, "mail": {"to": PERSON}},
+}
+
+
+@pytest.mark.parametrize("name", sorted(UNUSABLE))
+def test_a_planner_that_never_states_it_usably_still_has_its_plan(harness, name):  # noqa: F811
+    """The field is then asked for: an invented or unusable value never reaches the step."""
+    plan = plan_for("TRE-15", UNUSABLE[name])
+    kind, accepted, told, stood = plan_turn(harness, [plan, plan])
+    assert kind == "plan" and len(told) == 1 and stood
+    entries = entries_of(accepted, "mail")
+    if name in ("nothing stated", "not a list"):
+        # The step named no item: what it then tries to make is held at the call.
+        assert entries == []
+    else:
+        assert entries == [{"function": "send_mail", "field": "to_recipients", "origin": "ask", "item": 1}]
+
+
+def test_a_person_already_asked_in_this_turn_is_not_asked_again(harness):  # noqa: F811
+    given = {"answers": [], "not_given": [{
+        "function": "send_mail", "field": "to_recipients", "item": 1, "reason": fields.NOT_GIVEN,
+    }]}
+    plan = plan_for("TRE-15", EVERY_ASK)
+    kind, _plan, told, stood = plan_turn(harness, [plan, plan], person_field_answers=given)
+    assert kind == "plan" and fields.RULE_ALREADY_ASKED in told[0]
+    assert fields.RULE_ALREADY_ASKED in stood
+
+
+def test_an_answer_of_the_turn_is_used_as_it_was_given(harness):  # noqa: F811
+    given = {"answers": [
+        {"function": "send_mail", "field": "to_recipients", "item": 1, "value": [PERSON]},
+        {"function": "create_calendar_invite", "field": "start_datetime", "item": 1, "value": "2026-12-18T10:00"},
+        {"function": "create_calendar_invite", "field": "end_datetime", "item": 1, "value": "2026-12-18T10:30"},
+    ], "not_given": []}
+    plan = plan_for("TRE-15", {
+        "mail": [stated("send_mail", "to_recipients", "answer", value=[PERSON])],
+        "meeting": [stated("create_calendar_invite", name, "answer") for name in ("start_datetime", "end_datetime")],
+    })
+    kind, accepted, told, _stood = plan_turn(harness, [plan], person_field_answers=given)
+    assert kind == "plan" and told == []
+    assert entries_of(accepted, "mail")[0]["value"] == [PERSON]
+    assert [entry["value"] for entry in entries_of(accepted, "meeting")] == ["2026-12-18T10:00", "2026-12-18T10:30"]
+
+
+@pytest.mark.parametrize("mode, accepted_at_once", [("draft_manual", True), ("auto_send", False), ("draft_delayed", False)])
+def test_found_is_accepted_only_where_the_person_reviews_the_item(harness, mode, accepted_at_once):  # noqa: F811
+    looked_up = {**EVERY_ASK, "mail": [
+        stated("send_mail", "to_recipients", "found", source="directory", value="Ada"),
+    ]}
+    plan = plan_for("TRE-15", looked_up)
+    kind, accepted, told, _stood = plan_turn(harness, [plan, plan], mode=mode)
+    assert kind == "plan" and (told == []) is accepted_at_once
+    assert entries_of(accepted, "mail")[0]["origin"] == ("found" if accepted_at_once else "ask")
+    if told:
+        assert fields.RULE_SOURCE_NOT_ALLOWED in told[0] and "ask" in told[0]
+
+
+def test_a_field_stated_only_when_requested_is_never_asked_for(harness):  # noqa: F811
+    plan = plan_for("TRE-15", {**EVERY_ASK, "mail": [*EVERY_ASK["mail"], stated("send_mail", "cc_recipients")]})
+    kind, accepted, told, _stood = plan_turn(harness, [plan, plan])
+    assert kind == "plan" and "field_is_never_asked" in told[0]
+    assert [entry["field"] for entry in entries_of(accepted, "mail")] == ["to_recipients"]
+
+
+def test_the_planner_cannot_write_the_stamp_itself(harness):  # noqa: F811
+    plan = {**plan_for("TRE-15", EVERY_ASK), fields.PERSON_FIELDS_VERSION_KEY: 99}
+    kind, accepted, _told, _stood = plan_turn(harness, [plan])
+    assert kind == "plan" and accepted[fields.PERSON_FIELDS_VERSION_KEY] == fields.PERSON_FIELDS_VERSION
+
+
+# --- definitions and typed values ----------------------------------------------------------------
+
+def test_the_catalog_gives_the_planner_the_fields_and_keeps_its_saved_form():
+    actions = offered()
+    projected = catalog.build_action_planner_projection(actions)
+    told = projected[0]["operation_capabilities"][0]["person_fields"]
+    assert told["needed"] == {"to_recipients": "people"}
+    assert set(told["only_if_requested"]) == {"cc_recipients", "bcc_recipients"}
+    assert "person_fields" not in projected[0]["operation_capabilities"][1]
+    # The saved catalog, whose digest a waiting run is held to, is unchanged.
+    assert "person_fields" not in json.dumps(actions)
+
+
+def test_people_and_times_are_compared_as_values():
+    recipients = fields.field_definition("send_mail", "to_recipients")
+    start = fields.field_definition("create_calendar_invite", "start_datetime")
+    assert fields.typed_value(recipients, "A@example.test; b@example.test") == ["a@example.test", "b@example.test"]
+    assert fields.typed_value(recipients, "Write to a@example.test today") is None
+    assert fields.typed_value(start, "2026-12-18") is None
+    assert fields.same_moment("2026-12-18T10:00", "2026-12-18T10:00:00")
+    assert fields.same_moment("2026-12-18T10:00", "2026-12-18T15:00:00+00:00", "America/New_York")
+    assert not fields.same_moment("2026-12-18T10:00", "2026-12-18T10:00:00+00:00", "America/New_York")
+
+
+def form_step(step_id, entries):
+    return {"step_id": step_id, "capability_id": "action_invoke", "arguments": {"task": step_id}, "person_fields": entries}
+
+
+def test_the_form_says_what_submitting_it_does_in_each_mode():
+    points = fields.asked_points(form_step("mail", [{**EVERY_ASK["mail"][0], "item": 1}]))
+    messages = {
+        mode: fields.form_question(points, modes={"send_mail": mode})[0]["message"]
+        for mode in ("draft_manual", "draft_delayed", "auto_send")
+    }
+    assert "Nothing is sent until you approve the email" in messages["draft_manual"]
+    assert "without waiting for your approval" in messages["draft_delayed"]
+    assert "without an approval card" in messages["auto_send"]
+    assert all("continue without them" in message for message in messages.values())
+
+
+def test_with_several_items_one_may_be_left_empty_and_none_may_be_half_given():
+    points = [
+        *fields.asked_points(form_step("mail", EVERY_ASK["mail"])),
+        *fields.asked_points(form_step("meeting", EVERY_ASK["meeting"])),
+    ]
+    question, named = fields.form_question(points, modes={})
+    assert question["requested_schema"]["required"] == []
+    names = {point["field"]: point["name"] for point in named}
+    values, problem = fields.form_values(named, {names["to_recipients"]: [PERSON]})
+    assert problem is None and list(values.values()) == [[PERSON]]
+    _values, half = fields.form_values(named, {names["start_datetime"]: "2026-12-18T10:00"})
+    assert half.startswith("Give every detail of the calendar invite")
+    _values, backwards = fields.form_values(named, {
+        names["start_datetime"]: "2026-12-18T10:00", names["end_datetime"]: "2026-12-18T09:00",
+    })
+    assert backwards == "The end must be after the start."
+
+
+def test_every_reason_an_item_was_not_made_reads_as_a_sentence():
+    for reason in fields.NOT_MADE_REASONS:
+        text = fields.not_made_text({"function": "send_mail", "item": 1, "reason": reason, "fields": ["to_recipients"]})
+        assert text.startswith("The email was not made: ") and text.endswith(".") and "{" not in text
+
+
+def test_steps_that_ask_run_after_the_others_and_keep_their_place():
+    steps = [
+        {"step_id": "a"}, {"step_id": "b", "depends_on": ["a"]}, {"step_id": "c", "depends_on": ["b"]}, {"step_id": "d"},
+    ]
+    order = fields.execution_order(steps, lambda step: step["step_id"] == "b")
+    none_wait = fields.execution_order(steps, lambda step: False)
+    assert [(index, step["step_id"]) for index, step in order] == [(0, "a"), (3, "d"), (1, "b"), (2, "c")]
+    assert none_wait == list(enumerate(steps))
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([os.path.abspath(__file__), "-q"]))

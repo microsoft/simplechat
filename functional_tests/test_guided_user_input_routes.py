@@ -152,6 +152,24 @@ def test_routes_authorize_claim_and_do_not_replay_identical_continue(routes):
     assert foreign.status_code == 404
 
 
+def test_a_refused_value_is_explained_in_the_servers_own_words(routes, monkeypatch):
+    """A form the server wrote says what its field takes (from 1.0.268); other refusals say no more."""
+    sign_in(routes.client)
+    path = f"/api/v2/user-input/{routes.request['id']}/answer"
+    headers = {"X-CSRFToken": "fixture-token"}
+
+    def refuse(error):
+        def answer(*_args):
+            raise error
+        monkeypatch.setattr(routes.owner, "answer_request", answer)
+        return routes.client.post(path, json=answer_body(), headers=headers)
+
+    explained = refuse(routes.env.owner.FieldAnswerError("Enter each person as one email address."))
+    assert (explained.status_code, explained.json["error"]) == (400, "Enter each person as one email address.")
+    plain = refuse(routes.env.owner.UserInputError("input_changed"))
+    assert plain.json["error"] == "This question changed or could not continue. Refresh the conversation."
+
+
 def test_failed_or_live_continuations_are_not_restarted(routes):
     sign_in(routes.client)
     request_id = routes.request["id"]

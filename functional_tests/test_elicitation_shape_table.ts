@@ -39,6 +39,8 @@ function fill(question: Elicitation, name: string, count: number): ElicitationDr
         draft.editors[name].text = 'An answer';
     } else if (kind === 'time') {
         draft.values[name] = '09:30';
+    } else if (kind === 'dateTime') {
+        draft.values[name] = '2026-12-18T10:00';
     } else if (kind === 'number') {
         draft.values[name] = field.type === 'integer' ? '3' : '2.5';
     } else if (kind === 'boolean') {

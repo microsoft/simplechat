@@ -293,6 +293,33 @@ def test_real_planner_harness_and_sdk_storage_execute_and_reuse_workflow_child(h
     assert saved["status"] == "completed" and saved["message_saved"] is True
 
 
+def test_the_planner_is_given_the_saved_task_as_the_persons_words(harness, monkeypatch):
+    """From 1.0.268. The request also holds an earlier task's output, which no person wrote."""
+    harness.conversations.upsert_item({**harness.conversation, "workflow_id": "workflow-1", "chat_type": "workflow"})
+    harness.settings["allow_user_workflows"] = True
+    execution = importlib.import_module("functions_workflow_chat_execution")
+    seen = []
+
+    class Planned(Exception):
+        pass
+
+    def planner(message, context, *args, **kwargs):
+        seen.append((message, context["person_words"]))
+        raise Planned
+
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_planner"), "plan_request", planner)
+    configuration = {"version": 1, "mode": "orchestration", "required_capabilities": [], "visual_requirements": []}
+    for run_id, extra in (("run-1", {"task_search_query": "Email ann@example.test."}), ("run-2", {})):
+        workflow = {**WORKFLOW, "task_prompt": "Email ann@example.test.\n\n[Previous workflow task output]\nbob@example.test"}
+        with pytest.raises(Planned):
+            execution.execute_workflow_chat_task(
+                {**workflow, **(extra or {"task_prompt": "Email ann@example.test."})}, harness.settings,
+                conversation_id="conversation-1", run_id=run_id, configuration=configuration, check_cancelled=lambda: None,
+            )
+    assert [words for _message, words in seen] == [{"request": "Email ann@example.test."}] * 2
+    assert "bob@example.test" in seen[0][0]
+
+
 def harness_step():
     return {
         "step_id": "answer", "capability_id": "compose",

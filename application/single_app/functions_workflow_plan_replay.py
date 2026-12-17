@@ -307,11 +307,11 @@ def build_frozen_seeds(seeds):
 
 _CONTRACT_PLAN_KEYS = (
     'plan_id', 'planner_contract_version', 'intent', 'assumptions', 'steps', 'inputs', 'outputs',
-    'final_response', 'deliverables', 'model_routing',
+    'final_response', 'deliverables', 'model_routing', 'person_fields_version',
 )  # The plan-revision fields minus run identity, approval, status and edit/validation state.
 _CONTRACT_STEP_KEYS = (
     'step_id', 'capability_id', 'title', 'rationale', 'arguments', 'depends_on', 'inputs', 'outputs',
-    'optional', 'enabled', 'estimated_cost', 'role', 'model_task', 'model_binding', 'delivers',
+    'optional', 'enabled', 'estimated_cost', 'role', 'model_task', 'model_binding', 'delivers', 'person_fields',
 )
 
 

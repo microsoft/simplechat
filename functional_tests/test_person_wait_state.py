@@ -56,7 +56,9 @@ def test_the_vocabulary_builds_one_record_and_refuses_what_it_does_not_name():
     }
     assert person_wait.is_person_wait(waiting)
     for kind, choices in person_wait.PERSON_WAIT_CHOICES.items():
-        built = person_wait.build_person_wait(kind, subject_type="workflow_run", subject_id="run-1")
+        built = person_wait.build_person_wait(
+            kind, subject_type="workflow_run", subject_id="run-1", choices=list(choices),
+        )
         assert built["choices"] == list(choices), kind
     for rule, call in (
         ("kind_unknown", lambda: person_wait.build_person_wait(
@@ -94,6 +96,15 @@ def test_each_server_interaction_frame_stands_for_its_wait():
         assert frames[1] == {"type": "waiting_on_person", "waiting": waiting}
         assert person_wait.is_waiting_frame(frames[1]) and not person_wait.is_waiting_frame(frames[0])
     assert kinds == [("user_input", "input_9"), ("action_credentials", "cred_3"), ("action_recovery", None)]
+    # From 1.0.268 a form the server wrote before a step says the person may go on without it. An
+    # agent's question does not, and keeps its two choices.
+    form = {"type": "user_input_required", "input_request": {
+        "id": "input_10", "question": {}, "choices": ["answer", "continue_without", "stop"],
+    }}
+    written = person_wait.interaction_person_wait(form, subject_type="orchestration_run", subject_id="run-1")
+    asked = person_wait.interaction_person_wait(question, subject_type="orchestration_run", subject_id="run-1")
+    assert written["choices"] == ["answer", "continue_without", "stop"]
+    assert asked["choices"] == ["answer", "stop"]
     assert person_wait.interaction_person_wait({"type": "thought"}, subject_type="chat_turn", subject_id="q") is None
     print("Test passed!")
 
