@@ -229,6 +229,29 @@ def test_a_workflow_and_a_chat_turns_last_attempt_do_the_same_with_one_check(che
     assert check.answer_check.PERSON_ONLY_HEADING in note
 
 
+@pytest.mark.parametrize("guard", ["_raise_if_workflow_run_cancelled", "assert_workflow_execution_owned"])
+def test_a_run_stopped_during_the_check_is_never_delivered_as_unfinished(check, monkeypatch, guard):
+    """A cancelled run, or one this worker no longer holds, stops the task; its answer is not delivered."""
+    class Stopped(Exception):
+        pass
+
+    model, durable = CheckModel(), Durable()
+    reply = model.reply
+
+    def stop_the_run(*_args):
+        raise Stopped()
+
+    def reply_then_stop(stage, payload, kwargs):
+        monkeypatch.setattr(check.runner, guard, stop_the_run)
+        return reply(stage, payload, kwargs)
+
+    model.reply = reply_then_stop
+    with pytest.raises(Stopped):
+        check(BRIEFING, model, durable=durable)
+    assert len(model.calls) == 1
+    assert durable.units["task:completeness"]["status"] not in ("complete", "incomplete", "verification_unavailable")
+
+
 def test_a_broken_format_still_withholds(check):
     _result, envelope = check(
         '{"delay": "late"}', CheckModel(),
