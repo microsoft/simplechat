@@ -48,7 +48,7 @@ rolled back while such a plan waits.
 | **Continue without** | The turn completes with the reason | The same: completed, the draft in the answer, no card, the reason said once, and the item listed as not delivered |
 | One card made of two | Not reported by the plan | Neither reads as delivered. "Only 1 of the 2 planned emails are on approval cards. No card was made for "For Carol"." |
 | One email made twice, the other never | Not reported | The same. Two cards for one item are one item |
-| The other never made, and a further call for the first refused | Only the refused call is mentioned | The same, beside the note on the refused call |
+| The other never made, and a further call for the first refused | Only the refused call is mentioned | The same, beside the note on the refused call, which now starts "A further email" because the first one has its card |
 | Two emails with one subject | Not reported | Told apart by their recipients, and counted under the subject if one is missing |
 | The step waited or was retried after making a card | Not reported | The card counts, for the same item |
 | The run is stopped, or ends with an error, after the step finished | Not reported | The row says whether the card was made. If that could not be read, it says the run ended and a card already made is still the user's |

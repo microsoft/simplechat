@@ -463,7 +463,11 @@ def test_a_refused_further_call_does_not_account_for_the_email_that_was_never_tr
     )
     assert (entry["item"], entry["label"]) == (0, "For Bob")
     assert len(world.made) == 1 and states(world) == NEITHER
-    assert 'No card was made for "For Carol".' in world.reply()
+    reply = world.reply()
+    assert 'No card was made for "For Carol".' in reply
+    # The email has its card, so the note is about the further one.
+    assert 'A further email "For Bob" was not made: it was not prepared with the values given for' in reply
+    assert 'The email "For Bob" was not made' not in reply
 
 
 @pytest.mark.parametrize("second, found", [(CAROL, BOTH), (PERSON, NEITHER)], ids=["each", "one_twice"])

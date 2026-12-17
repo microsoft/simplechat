@@ -1180,7 +1180,10 @@ def not_made_text(entry):
     label = f' "{entry["label"]}"' if entry.get('label') else ''
     if entry['function'] not in ITEM_NAMES:
         return f'The action for{label} was not run: {reason}.' if label else f'One action was not run: {reason}.'
-    return f"The {ITEM_NAMES[entry['function']]}{label} was not made: {reason}."
+    # With this reason, item 0 is a further call for an item that was made (``check``). With another,
+    # it may be one that was never made.
+    which = 'A further' if entry.get('item') == 0 and entry['reason'] == VALUES_NOT_USED else 'The'
+    return f"{which} {ITEM_NAMES[entry['function']]}{label} was not made: {reason}."
 
 
 def _record_scalars(value):
