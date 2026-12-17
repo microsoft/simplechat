@@ -110,8 +110,8 @@ questions about them. Nothing is copied by a model.
 
 | Call | What it is sent | What it returns |
 | --- | --- | --- |
-| Items (`completeness_claim_items`, format `requested_items`) | The person's own request, its parts marked `⟦r1⟧`, `⟦r2⟧`; the app's reading of a follow-up where it differs (`request_reading`, from 1.0.262); the deliverables the approved plan gives this answer (`this_step_delivers`); what other steps provide (`other_steps_deliver`); what cannot be provided here (`not_available`). Never the planner's instruction to the step | What the answer must provide. Each item names the parts of the request or the deliverables it comes from |
-| Labels (`completeness_claim_labels`, format `answer_part_labels`) | The request, the items, the answer with each part marked `⟦u1⟧`, the parts to label (at most 80), and where some of them are | For each part, by its id: its role, the items it provides and, for a conclusion, the parts it rests on |
+| Items (`completeness_claim_items`, format `requested_items`) | The person's own request, its parts marked `⟦r1⟧`, `⟦r2⟧`; the app's reading of a follow-up where it differs (`request_reading`, from 1.0.262); the deliverables the approved plan gives this answer (`this_step_delivers`); what other steps provide (`other_steps_deliver`); what cannot be provided here (`not_available`). Never the planner's instruction to the step | What the answer must provide. Each item names the parts of the request or the deliverables it comes from, and the condition the request puts on it, if any (`only_when`, from 1.0.273) |
+| Labels (`completeness_claim_labels`, format `answer_part_labels`) | The request, the items, the answer with each part marked `⟦u1⟧`, the parts to label (at most 80), and where some of them are | For each part, by its id: its role, the items it provides and, for a conclusion, the parts it rests on. Where an item has a condition, also the items the answer shows are not called for, each with the part that shows it (`not_called_for`, from 1.0.273). The server accepts one only when that part is a claim that holds |
 | Evidence (`completeness_claim_evidence`, format `claim_verdicts`) | The marked answer, the claims to ask about (at most 120) and some pieces of evidence | For each claim: supports, contradicts or silent, the piece, and for a contradiction the piece's own words. In a call that holds the run's record, also the record's step and field a contradiction rests on (from 1.0.262) |
 | Conclusions (`completeness_claim_conclusions`, format `claim_conclusions`) | Each conclusion and the claims it rests on. No evidence | Whether it follows, and why not |
 
@@ -199,6 +199,9 @@ the file (ARMY-08), and stated as a difference that the record showed a file's s
   file an enabled render step of the plan makes and has not made yet (`_planned_files`), with the
   step (`awaits`). The items call sees the file's kind and description. An item a delivered file
   provides is provided by it, and an item whose file a later step makes keeps that step.
+- **Cards that wait for approval** (from 1.0.270). Each email or invite that a step the answer reads
+  put on a card is listed as an `approval_item`, with its subject and that this run did not send it. It
+  provides what a request to prepare that email or invite for approval asks for.
 - **The run's record.** A step after the answer step is `runs_before_delivery`, and `files` lists
   the files the run delivers, with `made_by` for those a later step makes. A call that holds the
   record while such steps exist asks `awaits` of each verdict, a closed choice of their IDs. A
@@ -525,7 +528,10 @@ conversation.
 None. From 1.0.201 the check has no setting: **Check Answers Claim By Claim**
 (`enable_chat_orchestration_claim_check`) was removed, and a saved value is dropped when the
 settings load (`RETIRED_SETTING_KEYS`). Saved workflow tasks follow **Check Workflow Answers**
-(`enable_workflow_completeness_check`) and its correction allowance, as before.
+(`enable_workflow_completeness_check`) and its correction allowance, as before. From 1.0.273 a
+workflow task's answer is delivered by the rules of a chat turn's last attempt, with the same notes
+(`functions_answer_delivery.py`, which both use), and its check
+is given the run's clock and record ([WORKFLOW_ANSWERS_DELIVERED_FIX.md](../fixes/WORKFLOW_ANSWERS_DELIVERED_FIX.md)).
 
 A check a run saved before 1.0.201 under the check made on the whole answer is not gone on
 from: a finished one stands as saved, and one still under way starts again from its original

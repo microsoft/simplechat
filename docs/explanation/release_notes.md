@@ -25,6 +25,52 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The help text said a user principal name is readable in gateway logs. The value is always hashed before it is sent.
     *   (Ref: `admin_settings_fields.py`)
 
+### **(v1.0.274)**
+
+#### Bug Fixes
+
+*   **Workflow Result Readers No Longer Import Each Other in a Ring**
+    *   The modules that read a workflow's saved results, loop items, Repeat until states, files and publications imported each other in a ring. Fourteen such links are gone.
+    *   The pieces both sides need moved into eight modules of their own, such as `functions_workflow_result_sections` and `functions_workflow_file_output`.
+    *   Workflows, saved analysis and file publication behave as before. The import layering guard's allow-list goes from 90 to 76 links.
+    *   (Ref: `functions_workflow_results.py`, `functions_workflow_node_results.py`, `functions_workflow_result_sections.py`, `import_layers.json`, `test_workflow_result_layering.py`, `IMPORT_LAYERING_WORKFLOW_RESULTS_FIX.md`)
+
+### **(v1.0.273)**
+
+#### Bug Fixes
+
+*   **Workflows Deliver Their Answer When the Answer Check Has Findings**
+    *   A workflow could write a full answer and still end **Incomplete**, showing "Task failed" in its place, because the answer check could not confirm one line. The answer is now delivered, with a note below it that states what could not be confirmed, as chat already does. The run completes and its later tasks run.
+    *   A line about the run itself, such as when a briefing was prepared, is now checked against the run's own start time and record. Before, it could never be confirmed.
+    *   Something you ask for only in some case, such as "say so when no new documents are found", is no longer reported missing when the answer shows the case does not apply. This holds in chat too.
+    *   An answer whose check could not finish is delivered too, and its note says so. Workflows and chat now use one shared set of rules for what a check does to an answer.
+    *   An answer in the wrong format still ends the run as incomplete. **Resume run** on an earlier run that stopped only because of the check delivers the answer it had already written.
+    *   (Ref: `functions_answer_delivery.py`, `functions_workflow_answer_check.py`, `functions_workflow_runner.py`, `functions_claim_check.py`, `test_workflow_answers_delivered.py`, `WORKFLOW_ANSWERS_DELIVERED_FIX.md`)
+
+### **(v1.0.271)**
+
+#### Bug Fixes
+
+*   **The Reasoning Tab Shows the Steps of an Orchestrated Answer**
+    *   The **Reasoning** tab said "No reasoning steps were recorded for this response" for every orchestrated answer. An orchestrated turn saves a run rather than reasoning steps, and the tab never read the run.
+    *   It now shows how the turn was planned, then each step with its outcome, model, summary and time, and a button that opens the full plan. Earlier answers whose run is still saved show their steps too.
+    *   In a shared conversation, someone who can't open the run is told it isn't available to them. Turning reasoning capture off still hides the steps.
+    *   Opening a saved run in the **Plan** panel could say "This run did not keep a plan" when the page read the same run twice at once. It now shows the plan.
+    *   (Ref: `orchestrationReasoning.ts`, `MessageInspector.tsx`, `OrchestrationPlanPanel.tsx`, `ORCHESTRATION_EMPTY_REASONING_TAB_FIX.md`)
+
+### **(v1.0.270)**
+
+#### New Features
+
+*   **An Email or Meeting You Ask to Approve Is Part of the Plan**
+    *   "Prepare the review meeting and the summary email for my approval" could end with both written in the reply and no card to approve. Each one is now listed under **You asked for**, as **Email for approval** or **Meeting for approval**, and is made by an action that holds it on a card.
+    *   It reads as **Prepared for approval** only when the card was really made. Each email needs its own card: if one was made twice and the other never, neither is reported as done, and the delivery note names the missing one. A refused extra call is now called "a further email", so it does not read as if the first was never made. The same goes for a meeting that ended as an email.
+    *   If the run stops or fails, the list still says which cards were made. When that is not known, it reads **Run ended**: a card already made is still yours to approve or cancel.
+    *   If a recipient or time is missing, the form asks for it as before. **Continue without** completes the reply with the draft, no card, and the reason.
+    *   If no action holds the item for your approval, because each one sends at once or after a delay, the reply holds the full draft and says why. If an action stops holding items after the plan was made, the item is not sent.
+    *   Requests to send something now work as before. An agent's step cannot promise a card.
+    *   (Ref: `functions_orchestration_approval_items.py`, `functions_orchestration_operations.py`, `functions_orchestration_deliverables.py`, `orchestrationPlan.ts`, `test_orchestration_run25_approval_item.py`, `ORCHESTRATION_DELIVERABLES.md`, `RUN25_APPROVAL_CARD_FIX.md`)
+
 ### **(v1.0.269)**
 
 #### New Features

@@ -77,8 +77,8 @@ from functions_orchestration_invocation_capture import (
 )
 from functions_orchestration_operations import IntegrationInputError, integration_inputs
 from functions_orchestration_person_fields import (
-    PersonFieldGate, PersonWords, WrittenAddressGate, asked_points, gate_items, left_out_texts, not_made_text,
-    prepared_content, step_functions,
+    PersonFieldGate, PersonWords, WrittenAddressGate, asked_points, gate_items, left_out_texts, not_held,
+    not_made_text, prepared_content, step_functions,
 )
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, digest as validate_result_digest,
@@ -2624,7 +2624,12 @@ def _person_field_gate(step, context, emit):
         return None, None
     requests = _ctx(context, 'field_requests')
     resolved = requests.resolve(step) if requests is not None else {}
-    if requests is not None and any(point['key'] not in resolved for point in asked_points(step)):
+    for_approval = (_ctx(context, 'approval_functions') or {}).get(step['step_id'], ())
+    # An item promised for approval that its action no longer holds is not made, so nobody is asked about it.
+    if requests is not None and any(
+        point['key'] not in resolved and point['function'] not in not_held(for_approval, modes)
+        for point in asked_points(step)
+    ):
         question = requests.ask(
             step, context, descriptor=_credential_step_continuation(step, context), modes=modes,
         )
@@ -2638,6 +2643,7 @@ def _person_field_gate(step, context, emit):
     gate = PersonFieldGate(
         gate_items(step, resolved), named_inputs=named_inputs, self_address=_ctx(context, 'user_email'),
         time_zone=_ctx(context, 'time_zone'), zone_name=iana_time_zone, modes=modes,
+        for_approval=for_approval,
     )
     if gate.items and all(item['reason'] for item in gate.items):
         return gate, _not_made_result(step, context, gate, named_inputs)

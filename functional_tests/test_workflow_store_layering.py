@@ -33,7 +33,7 @@ LOWER_MODULES = {
 MOVED = {
     "functions_workflow_execution_context": ("functions_workflow_execution",),
     "functions_workflow_runtime_contract": ("functions_workflow_runtime_store", "functions_workflow_repeat_state"),
-    "functions_workflow_definition_contract": ("functions_workflow_definitions",),
+    "functions_workflow_definition_contract": ("functions_workflow_definitions", "functions_workflow_bindings"),
 }
 
 

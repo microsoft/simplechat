@@ -54,7 +54,7 @@ from functions_workflow_collections import (
     RecordTreeWriter,
     iter_record_tree,
 )
-from functions_workflow_results import read_result_records
+from functions_workflow_result_sections import read_result_records
 
 
 MAX_VALUE_BYTES = 8 * 1024 * 1024

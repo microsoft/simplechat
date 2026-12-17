@@ -562,6 +562,18 @@ def test_every_reason_an_item_was_not_made_reads_as_a_sentence():
         assert text.startswith("The email was not made: ") and text.endswith(".") and "{" not in text
 
 
+@pytest.mark.parametrize("function, name", [("send_mail", "email"), ("create_calendar_invite", "calendar invite")])
+def test_only_a_further_call_for_an_item_that_was_made_reads_as_a_further_one(function, name):
+    """Item 0 alone does not say so: a call left without a needed field has it too, and nothing was made."""
+    starts = {}
+    for reason in fields.NOT_MADE_REASONS:
+        entry = {"function": function, "item": 0, "reason": reason, "fields": [], "label": "Update"}
+        starts[reason] = fields.not_made_text(entry).partition(' "Update" was not made: ')[0]
+    further = starts.pop(fields.VALUES_NOT_USED)
+    assert further == f"A further {name}"
+    assert set(starts.values()) == {f"The {name}"}
+
+
 def test_steps_that_ask_run_after_the_others_and_keep_their_place():
     steps = [
         {"step_id": "a"}, {"step_id": "b", "depends_on": ["a"]}, {"step_id": "c", "depends_on": ["b"]}, {"step_id": "d"},

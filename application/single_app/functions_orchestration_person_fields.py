@@ -132,9 +132,11 @@ LEFT_EMPTY = 'needed_fields_left_empty'
 NOT_TOLD_APART = 'item_not_told_apart'
 NOT_TIED = 'call_not_matched_to_item'
 ALREADY_MADE = 'item_already_made'
+NOT_HELD = 'item_not_held_for_approval'
 NOT_MADE_REASONS = {
     NOT_TOLD_APART: 'the plan has another one with the same subject, so an answer for {fields} could not be matched to it',
     NOT_TIED: 'its step did not say which of the planned ones it was',
+    NOT_HELD: 'you asked to approve it first, and its action no longer holds it for your approval',
     ALREADY_MADE: 'it would be an extra one, and the one in the plan had already been made',
     LEFT_EMPTY: 'its step tried to make it without {fields}, and did not try again',
     ASKED_BEFORE: 'it needs {fields}, and this turn had already asked for that without getting an answer',
@@ -1080,6 +1082,11 @@ def form_values(points, content):
     return values, None
 
 
+def not_held(for_approval, modes):
+    """Of the functions a step was to call for approval, those whose action now sends by itself."""
+    return {function for function in for_approval if modes.get(function) != REVIEWED_MODE}
+
+
 def gate_items(step, resolved):
     """What one step may make, for ``PersonFieldGate``.
 
@@ -1173,7 +1180,10 @@ def not_made_text(entry):
     label = f' "{entry["label"]}"' if entry.get('label') else ''
     if entry['function'] not in ITEM_NAMES:
         return f'The action for{label} was not run: {reason}.' if label else f'One action was not run: {reason}.'
-    return f"The {ITEM_NAMES[entry['function']]}{label} was not made: {reason}."
+    # With this reason, item 0 is a further call for an item that was made (``check``). With another,
+    # it may be one that was never made.
+    which = 'A further' if entry.get('item') == 0 and entry['reason'] == VALUES_NOT_USED else 'The'
+    return f"{which} {ITEM_NAMES[entry['function']]}{label} was not made: {reason}."
 
 
 def _record_scalars(value):
@@ -1239,6 +1249,10 @@ class DirectoryRecord:
 
     def planned_subject(self, function, number):
         """This item's subject where it alone has it, so that a call can be known by it."""
+        return None
+
+    def item_of(self, function, parameters):
+        """The number of the item a call about to be made is, or None where no plan states items."""
         return None
 
     def _corrects(self, entry):
@@ -1338,7 +1352,10 @@ class PersonFieldGate(DirectoryRecord):
     stated, and is what the step's saved operations are recorded under.
     """
 
-    def __init__(self, items, *, named_inputs=None, self_address=None, time_zone=None, zone_name=None, modes=None):
+    def __init__(
+        self, items, *, named_inputs=None, self_address=None, time_zone=None, zone_name=None, modes=None,
+        for_approval=(),
+    ):
         super().__init__(self_address)
         self.items = [dict(item, made=False, refused=False) for item in items]
         self.named_inputs = named_inputs or {}
@@ -1349,14 +1366,19 @@ class PersonFieldGate(DirectoryRecord):
         self.asked_for = {}
         self._numbers = {}
         # The calls that were made, as digests, and those refused that no stated item speaks for.
-        self.made_calls = set()
+        self.made_calls = {}
         self.extra = []
         self.told_to_search = set()
         self.time_zone = time_zone
         # Gives a Microsoft (Windows) zone name's IANA name; supplied by its owner.
         self.zone_name = zone_name or (lambda name: name)
         self.modes = modes or {}
+        # What the plan was to prepare for approval and the action now sends by itself: never called.
+        self.for_approval = frozenset(for_approval)
+        self.not_held = not_held(for_approval, self.modes)
         for item in self.items:
+            if item['function'] in self.not_held:
+                item.update(reason=NOT_HELD, missing=[])
             unseen = item.get(REVIEWED_ONLY)
             if unseen and not item['reason'] and self.modes.get(item['function']) != REVIEWED_MODE:
                 # Planned for a card, and the action no longer shows one: nobody would see the address.
@@ -1532,7 +1554,7 @@ class PersonFieldGate(DirectoryRecord):
         than the name, or one the directory cut short, does not show whether one person is meant.
         Nothing is open where the call only differs from what was stated: ``check`` refuses that.
         """
-        if function not in PERSON_FIELDS or self.call.get('bound'):
+        if function not in PERSON_FIELDS or function in self.not_held or self.call.get('bound'):
             return [], []
         if call_digest(function, parameters) in self.made_calls:
             return [], []
@@ -1725,6 +1747,10 @@ class PersonFieldGate(DirectoryRecord):
         if function not in PERSON_FIELDS:
             return None
         items = [item for item in [*self.items, *self.added] if item['function'] == function]
+        if function in self.not_held:
+            if not items:
+                self.unstated[function] = NOT_HELD
+            return self._refusal(function, [], NOT_HELD)
         if not items:
             self.unstated[function] = NOT_STATED
             return self._refusal(function, [], NOT_STATED)
@@ -1828,19 +1854,36 @@ class PersonFieldGate(DirectoryRecord):
                 self.asked_for.get((function, base['item'])) or {},
             ):
                 base['made'] = True
+        own = self._item_called(function, parameters)
+        if own is not None:
+            own['made'] = True
+        self.made_calls[digest] = own['item'] if own is not None else None
+
+    def _item_called(self, function, parameters):
+        """The item an allowed call is: the one it was asked about, or the one its values are."""
         if any(item['function'] == function for item in self.items):
             asked = next((
                 item for item in self.items if (item['function'], item['item']) == (function, self.call.get('item'))
             ), None)
-            own = asked if asked is not None and self.call.get('bound') else self._own_item(function, parameters)
-        else:
-            own = next((
-                item for item in self.added if item['function'] == function and not item['made']
-                and not self._view(item)['reason'] and not self._differs(self._view(item), function, parameters)
-            ), None)
-        if own is not None:
-            own['made'] = True
-        self.made_calls.add(digest)
+            return asked if asked is not None and self.call.get('bound') else self._own_item(function, parameters)
+        return next((
+            item for item in self.added if item['function'] == function and not item['made']
+            and not self._view(item)['reason'] and not self._differs(self._view(item), function, parameters)
+        ), None)
+
+    def item_of(self, function, parameters):
+        """The number of the item an allowed call is, kept with the call's own record (from 1.0.270)."""
+        digest = call_digest(function, parameters)
+        if digest in self.made_calls:
+            return self.made_calls[digest]
+        own = self._item_called(function, parameters)
+        return own['item'] if own is not None else None
+
+    def made_before(self, function, number):
+        """An earlier attempt of this step, or the part before a wait, made this item."""
+        for item in [*self.items, *self.added]:
+            if (item['function'], item['item']) == (function, number):
+                item['made'] = True
 
     def not_made(self):
         """The items this step did not make because of their person fields, with the closed reason."""

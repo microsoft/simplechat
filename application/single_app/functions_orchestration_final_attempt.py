@@ -15,22 +15,19 @@ whose check did not pass is delivered when its format rules passed and no rechec
 follows in the attempt, with the existing delivered-with-gaps path: the step completes, the
 files that depend on it are made, and the reply's note says what the check could not confirm. The check's state is
 marked with ``FINAL_ATTEMPT_KEY``; ``answer_deliverable_with_gaps`` reads that mark. A broken
-format still withholds the answer, because the files cannot be made from it.
+format still withholds the answer, because the files cannot be made from it. From 1.0.273 the
+rule, its mark and its note are shared with a saved workflow's tasks (``functions_answer_delivery``);
+this module holds what is the turn's own: which attempt is its last, and the ledger's recheck.
 
-Version: 1.0.85
+Version: 1.0.273
 Implemented in: 1.0.85
 """
 
 import logging
 
+from functions_answer_delivery import last_attempt_delivers, mark_last_attempt
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_progress import round_limit
-from functions_task_completeness import FINAL_ATTEMPT_KEY, answer_deliverable_with_gaps
-
-FINAL_ATTEMPT_NOTE_HEADING = "This answer was delivered without passing its final check:"
-# The delivered-with-gaps note lists every verdict the check gave (from 1.0.83 a difference
-# too). What it cannot say is that the check never finished.
-CHECK_UNFINISHED_LINE = "The final check of this answer could not be completed."
 
 
 def attempt_is_final(settings, *, attempt_index):
@@ -61,10 +58,7 @@ def deliver_on_final_attempt(state, report, context, step, *, retained=False):
     never checked again, so ``retained`` skips that question.
     """
     if (
-        getattr(context, 'final_attempt', False) is not True or not isinstance(state, dict)
-        or state.get('status') not in ('incomplete', 'verification_unavailable')
-        or answer_deliverable_with_gaps(state)
-        or not answer_deliverable_with_gaps({**state, FINAL_ATTEMPT_KEY: True})
+        getattr(context, 'final_attempt', False) is not True or not last_attempt_delivers(state)
     ):
         return False
     ledger = getattr(context, 'progress_ledger', None)
@@ -77,9 +71,7 @@ def deliver_on_final_attempt(state, report, context, step, *, retained=False):
         'observation': {'preparation_status': (report or {}).get('preparation_status')},
     }):
         return False
-    state[FINAL_ATTEMPT_KEY] = True
-    if isinstance(report, dict):
-        report[FINAL_ATTEMPT_KEY] = True
+    mark_last_attempt(state, report)
     requirements = [item for item in state.get('requirements') or () if isinstance(item, dict)]
     log_event(
         '[ORCHESTRATION_EXECUTOR] Answer delivered on the turn\'s last attempt without passing its check.',
@@ -99,18 +91,3 @@ def deliver_on_final_attempt(state, report, context, step, *, retained=False):
     )
     return True
 
-
-def final_attempt_note(reports):
-    """What the reply adds after an answer the turn's last attempt delivered, or ''.
-
-    ``reports`` are public completeness reports of the turn's steps. Only a report marked by
-    ``deliver_on_final_attempt`` and delivered counts. ``unmet_requirements_note`` lists every
-    verdict its check gave; this note adds the one thing it cannot: a check that never finished,
-    whose requirements were never all assessed. Closed words only.
-    """
-    unfinished = any(
-        isinstance(report, dict) and report.get(FINAL_ATTEMPT_KEY) is True
-        and report.get('delivered_with_gaps') is True and report.get('status') == 'verification_unavailable'
-        for report in reports or ()
-    )
-    return f'{FINAL_ATTEMPT_NOTE_HEADING}\n- {CHECK_UNFINISHED_LINE}' if unfinished else ''

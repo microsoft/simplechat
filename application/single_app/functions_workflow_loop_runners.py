@@ -1,7 +1,7 @@
 # functions_workflow_loop_runners.py
 """Current runner eligibility for locally metered workflow loop visits."""
 
-from functions_workflow_bindings import WorkflowInputError
+from functions_workflow_definition_contract import WorkflowInputError
 from functions_workflow_execution import current_workflow_execution
 
 

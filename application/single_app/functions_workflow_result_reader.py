@@ -43,13 +43,9 @@ from functions_workflow_result_store import (
     read_workflow_node_result_page,
     read_workflow_task_result_page,
 )
-from functions_workflow_results import (
-    ANALYSIS_RECORD_PAGE_SIZE,
-    WORKFLOW_RESULT_CONTRACT_VERSION,
-    _require_completed_result,
-    authorize_workflow_run_read,
-    load_workflow_task_input,
-    read_result_records,
+from functions_workflow_results import authorize_workflow_run_read, load_workflow_task_input
+from functions_workflow_result_sections import (
+    ANALYSIS_RECORD_PAGE_SIZE, WORKFLOW_RESULT_CONTRACT_VERSION, _require_completed_result, read_result_records,
 )
 
 
@@ -905,7 +901,7 @@ def read_workflow_result(
 
 def _build_excerpts(result, workflow, run_id, eligible, manifests, loader, page_reader, *,
                     allow_partial, budget, user_id, source_resolver):
-    from functions_saved_analysis import SavedAnalysisInput
+    from functions_saved_analysis_input import SavedAnalysisInput
 
     final_task_id = eligible[-1]["task_id"]
     ordered = [eligible[-1], *eligible[:-1]]

@@ -37,7 +37,8 @@ from functions_workflow_artifacts import (  # noqa: E402
     load_workflow_artifact_binding,
     materialize_workflow_file_output,
 )
-from functions_workflow_deliverables import workflow_file_name, workflow_file_request  # noqa: E402
+from functions_workflow_deliverables import workflow_file_name
+from functions_workflow_file_output import workflow_file_request  # noqa: E402
 from functions_workflow_execution import workflow_execution_scope  # noqa: E402
 from functions_workflow_runtime_store import WorkflowRuntimeLease  # noqa: E402
 from functions_workflow_structured_execution import StructuredWorkflowExecution  # noqa: E402

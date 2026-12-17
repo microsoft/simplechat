@@ -30,8 +30,10 @@ import {
 } from '../../lib/messageDetails';
 import { normalizeOrchestrationAttempt } from '../../lib/orchestration';
 import { openOrchestrationRecovery } from '../../lib/orchestrationController';
+import { legacyPlanErrorMessage } from '../../lib/orchestrationErrors';
+import { fetchRunReasoning, type ReasoningEntry } from '../../lib/orchestrationReasoning';
 import { m365ChipLabel, m365SecondaryLine } from '../../lib/m365Citations';
-import type { ChatMessage, Json, PersistedThought, SavedAnalysisDescriptor } from '../../lib/types';
+import type { ChatMessage, Json, SavedAnalysisDescriptor } from '../../lib/types';
 import { analysisUnavailableMessage, readSavedAnalyses } from '../../lib/savedAnalysis';
 import { AnalysisResult } from './AnalysisResult';
 import { buildToolResultView, type RowMode } from '../../lib/agentCitationRows';
@@ -416,14 +418,19 @@ function ToolCallBody({ tool }: { tool: MessageSources['tools'][number] }) {
 }
 
 function ReasoningSection({ message }: { message: ChatMessage }) {
-    const [thoughts, setThoughts] = useState<PersistedThought[] | null>(null);
+    const [thoughts, setThoughts] = useState<ReasoningEntry[] | null>(null);
     const [enabled, setEnabled] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    /** Whether the answer's saved run was read for its steps, and could be. */
+    const [runState, setRunState] = useState<'unused' | 'shown' | 'unavailable'>('unused');
+    const runId = normalizeOrchestrationAttempt(message).run_id;
 
     useEffect(() => {
         const controller = new AbortController();
         setThoughts(null);
+        setEnabled(true);
         setError(null);
+        setRunState('unused');
 
         void (async () => {
             try {
@@ -432,23 +439,35 @@ function ReasoningSection({ message }: { message: ChatMessage }) {
                     message.id,
                     controller.signal,
                 );
+                if (controller.signal.aborted) {
+                    return;
+                }
+                const recorded = response?.thoughts ?? [];
+                const captured = response?.enabled !== false;
+                // An orchestrated answer records no thoughts: its saved run holds the steps.
+                const readsRun = captured && recorded.length === 0 && runId !== undefined;
+                const runSteps = readsRun
+                    ? await fetchRunReasoning(message.conversation_id, runId, controller.signal)
+                    : null;
                 if (!controller.signal.aborted) {
-                    setThoughts(response?.thoughts ?? []);
-                    setEnabled(response?.enabled !== false);
+                    setThoughts(runSteps ?? recorded.map(normalizePersistedThought));
+                    setRunState(!readsRun ? 'unused' : runSteps ? 'shown' : 'unavailable');
+                    setEnabled(captured);
                 }
             } catch (failure) {
                 if (!controller.signal.aborted) {
                     setError(
-                        failure instanceof Error
-                            ? failure.message
-                            : 'Reasoning steps could not be loaded.',
+                        legacyPlanErrorMessage(failure)
+                            || (failure instanceof Error
+                                ? failure.message
+                                : 'Reasoning steps could not be loaded.'),
                     );
                 }
             }
         })();
 
         return () => controller.abort();
-    }, [message.conversation_id, message.id]);
+    }, [message.conversation_id, message.id, runId]);
 
     if (error) {
         return <Failed message={error} />;
@@ -459,13 +478,26 @@ function ReasoningSection({ message }: { message: ChatMessage }) {
     if (!enabled) {
         return <Empty>Reasoning capture is turned off for this deployment.</Empty>;
     }
+    if (runState === 'unavailable') {
+        return <Empty>The saved run behind this response is not available to you.</Empty>;
+    }
     if (thoughts.length === 0) {
         return <Empty>No reasoning steps were recorded for this response.</Empty>;
     }
 
     // Drawn exactly as reasoning is drawn while it streams, so the same information does
     // not feel like a different feature after the fact.
-    return <ThoughtsList thoughts={thoughts.map(normalizePersistedThought)} />;
+    return (
+        <>
+            <ThoughtsList thoughts={thoughts} />
+            {runState === 'shown' && runId && (
+                <GlassButton size="sm" variant="subtle" className="mt-3"
+                    onClick={() => openOrchestrationRecovery(message.conversation_id, runId)}>
+                    Open the full plan
+                </GlassButton>
+            )}
+        </>
+    );
 }
 
 export function MessageInspector({

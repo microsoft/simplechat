@@ -618,6 +618,13 @@ limits:
   left out, and the reply says so. The form says that submitting it lets the item go out without a
   card. Dates, times and the choice to invite a group's members are not checked this way, so use
   manual delivery where the user should see them first. There is no setting to turn on.
+- **Email and invites for approval need manual delivery.** Since **1.0.270**, when a user asks for an
+  email or a meeting to be prepared for their approval, the plan lists it under **You asked for** and
+  makes it only with an action whose delivery is manual. To offer this, keep the delivery mode at
+  **Create a draft for manual review**, the default, on at least one Microsoft 365 email action and
+  one calendar action that users can reach. Without
+  one, the reply holds the full draft and says that no action available there holds it for approval.
+  Actions set to automatic or delayed delivery still serve requests to send.
 - **A running step can ask too.** Since **1.0.269**, a step that finds during its work that it needs
   something only the user can give stops and asks in the same form. If the directory returns several
   people for one name, the user is asked which one. Limits to plan for:

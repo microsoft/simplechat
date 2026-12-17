@@ -118,6 +118,8 @@ _CLAIM_COUNT_FIELDS = (
     "web_piece_count", "unlinked_claim_count",
     # What waits for a step that runs after the answer step (from 1.0.147).
     "awaited_output_count", "awaited_item_count", "awaited_claim_count",
+    # Items the request puts a condition on, and those the answer shows are not called for (from 1.0.273).
+    "conditional_item_count", "not_called_for_count",
 )
 # A correction of a text answer replies with one JSON object, whose candidate is the answer
 # (from 1.0.51). A plain reply had no edge the server could read: an edit that copied its
@@ -584,7 +586,7 @@ def settle_awaited(report, made_step_ids, completed_step_ids=()):
     return settled, counts
 
 
-def person_only_note(reports):
+def person_only_note(reports, heading=PERSON_ONLY_NOTE_HEADING):
     """What the reply asks the person for: each gap the answer states that only they can fill, or ''.
 
     From 1.0.132 an answer whose gap only the person can fill is delivered on the attempt that
@@ -594,7 +596,8 @@ def person_only_note(reports):
     gap (``gap_kinds``), never read from the answer's wording. Under the check made claim by
     claim each line is the requested item and the answer's own words that say what is missing
     (``person_only_shown``); under the whole-answer check it is the requirement, flattened to
-    one line.
+    one line. ``heading`` says where the person gives it: a chat's next message, or a saved
+    workflow's instructions (from 1.0.273).
     """
     lines = []
     for report in reports or ():
@@ -615,7 +618,7 @@ def person_only_note(reports):
                 line = _note_line(text)
                 if line and line not in lines:
                     lines.append(line)
-    return PERSON_ONLY_NOTE_HEADING + "\n" + "\n".join(lines[:NOTE_LINE_LIMIT]) if lines else ""
+    return heading + "\n" + "\n".join(lines[:NOTE_LINE_LIMIT]) if lines else ""
 
 
 def candidate_from_reply(reply):

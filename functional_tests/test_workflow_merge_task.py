@@ -916,6 +916,8 @@ def test_a_merge_refusal_code_becomes_the_failed_tasks_closed_code(app):
     assert facts["error_code"] == "wrong_file_type" and facts["effect_certainty"] == "none"
     plain = bindings.WorkflowInputError("A required input is unavailable.")
     assert plain.failure_code is None and plain.code == "invalid_workflow_definition"
+    coded = bindings.WorkflowInputError("The replay was refused.", code="replay_disabled")
+    assert (coded.code, coded.failure_code) == ("replay_disabled", None)
 
 
 # ---------------------------------------------------------------------------

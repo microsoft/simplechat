@@ -561,10 +561,12 @@ export interface OrchestrationStep {
 }
 
 /**
- * What a deliverable is: the chat answer, a downloadable file, an image, a chart, a diagram, or a
- * proposed workflow the user approves on its own card (only when an administrator allows it).
+ * What a deliverable is: the chat answer, a downloadable file, an image, a chart, a diagram, a
+ * proposed workflow the user approves on its own card (only when an administrator allows it), or
+ * an email or meeting invite held on a card until the user approves it.
  */
-export type OrchestrationDeliverableKind = 'answer' | 'file' | 'image' | 'chart' | 'diagram' | 'workflow';
+export type OrchestrationDeliverableKind =
+    'answer' | 'file' | 'image' | 'chart' | 'diagram' | 'workflow' | 'approval_item';
 
 /**
  * One thing the plan will deliver, from the plan's `deliverables`.
@@ -578,6 +580,8 @@ export interface OrchestrationDeliverable {
     kind: OrchestrationDeliverableKind;
     /** File format id, for file deliverables. */
     format?: string;
+    /** What is prepared for approval, for approval items. */
+    item?: 'email' | 'meeting';
     requested: 'explicit' | 'suggested';
     quantity?: number;
     description: string;

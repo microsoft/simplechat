@@ -474,6 +474,7 @@ the linked workflow features; Repeat does not replace those services.
 
 `functions_workflow_repeat_execution.py` supplies the serial body transitions,
 `functions_workflow_repeat_state.py` binds saved state to sealed admissions,
+`functions_workflow_repeat_proofs.py` checks saved state against the journal,
 and `functions_workflow_repeat_history.py` serves the bounded inspection
 pages. The existing Flow runner and runtime decision transaction call these
 helpers. The existing journal's `journal_commit_many` and `journal_decide`

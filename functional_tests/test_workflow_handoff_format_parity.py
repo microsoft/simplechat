@@ -25,7 +25,7 @@ sys.path.append(str(Path(__file__).resolve().parent))
 from test_workflow_handoff_builder import DOC_HANDLES, DOCS, _dry_run  # noqa: E402
 from test_workflow_draft_service import DraftHarness  # noqa: E402
 import functions_generated_export_registry as registry  # noqa: E402
-import functions_workflow_deliverables as deliverables  # noqa: E402
+import functions_workflow_file_output as file_output  # noqa: E402
 from functions_generated_export_registry import (  # noqa: E402
     ASSEMBLED_DOCUMENT_PROFILE,
     DOCUMENT_TRANSFORM_PROFILE,
@@ -63,8 +63,8 @@ def harness():
 
 
 def test_the_only_profiles_a_hand_off_does_not_make_read_workspace_documents():
-    assert set(deliverables.WORKFLOW_FILE_DOCUMENT_PROFILES) == {ASSEMBLED_DOCUMENT_PROFILE, DOCUMENT_TRANSFORM_PROFILE}
-    readable = {kind for kinds in deliverables.WORKFLOW_FILE_INPUT_KINDS.values() for kind in kinds}
+    assert set(file_output.WORKFLOW_FILE_DOCUMENT_PROFILES) == {ASSEMBLED_DOCUMENT_PROFILE, DOCUMENT_TRANSFORM_PROFILE}
+    readable = {kind for kinds in file_output.WORKFLOW_FILE_INPUT_KINDS.values() for kind in kinds}
     for output_format, profile, _options in _catalogue_pairs():
         entry = next(item for item in registry.GENERATED_FILE_EXPORT_REGISTRY if item.format_id == output_format)
         kinds = next(item.source_kinds for item in entry.profiles if item.profile == profile)
@@ -76,7 +76,7 @@ def test_the_only_profiles_a_hand_off_does_not_make_read_workspace_documents():
 def test_a_hand_off_makes_every_file_chat_can_make(harness, output_format, profile, required_options):
     output = _output(harness, output_format, profile, required_options)
     result = _dry_run(harness, {**DOCS, "outputs": [output]}, DOC_HANDLES)
-    if profile in deliverables.WORKFLOW_FILE_DOCUMENT_PROFILES:
+    if profile in file_output.WORKFLOW_FILE_DOCUMENT_PROFILES:
         assert result["ok"] is False
         assert [error["code"] for error in result["errors"]] == ["handoff_output_profile_unsupported"]
         return
@@ -113,7 +113,7 @@ def test_every_chat_composition_file_profile_can_be_written_for_its_file():
     assert ("pptx", PREPARED_SLIDE_DECK_VERSION) in written
     for output_format, profile in written:
         contract = {"kind": "json", "prepared_for": {"output_format": output_format, "profile": profile}}
-        if profile in deliverables.WORKFLOW_FILE_DOCUMENT_PROFILES:
+        if profile in file_output.WORKFLOW_FILE_DOCUMENT_PROFILES:
             with pytest.raises(ValueError):
                 normalize_workflow_output_contract(contract)
         else:
@@ -133,7 +133,7 @@ def test_a_new_registry_format_needs_no_hand_off_change(monkeypatch):
         ),
     )
     extended = registry.GENERATED_FILE_EXPORT_REGISTRY + added
-    for module in (registry, deliverables):
+    for module in (registry, file_output):
         monkeypatch.setattr(module, "GENERATED_FILE_EXPORT_REGISTRY", extended)
     # The draft service builds its blueprint schema from the registry when it loads, as the
     # application does on start, so it is loaded with the new formats in place.
