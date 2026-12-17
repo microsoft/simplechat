@@ -194,7 +194,10 @@ export function WorkflowStructuredOutputFields({ node, workflow, onEdit }: {
     onEdit: (command: WorkflowEditCommand) => void;
 }) {
     const change = (value: WorkflowFlowNode) => onEdit({ type: 'node', nodeId: node.id, value, expected: node });
-    if (node.kind === 'if') return <WorkflowJoinFields node={node} workflow={workflow} onChange={change} />;
+    if (node.kind === 'if') return <details className="min-w-0 rounded-xl border border-edge">
+        <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-text-1">Advanced: what later steps can read</summary>
+        <div className="min-w-0 px-3 pb-3"><WorkflowJoinFields node={node} workflow={workflow} onChange={change} /></div>
+    </details>;
     if (node.kind !== 'for_each' && node.kind !== 'repeat_until') return null;
     return <>
         <WorkflowRegionOutputFields workflow={workflow} region={node.body} owner={node} onEdit={onEdit} />
