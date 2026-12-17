@@ -57,6 +57,7 @@ from functions_gap_loop import (
 )
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_mixed_source_orchestration import MixedSourceCancellationError
+from functions_orchestration_approval_items import held_outputs
 from functions_orchestration_context import (
     ConversationContextError, conversation_context_log_fields, execution_conversation_messages,
 )
@@ -831,7 +832,7 @@ def _planned_files(step, context):
     return planned
 
 
-def _delivered_outputs(context, *, images=(), charts=(), step=None):
+def _delivered_outputs(context, *, images=(), charts=(), held=(), step=None):
     """What the run delivers with this answer whatever its text says (from 1.0.56).
 
     Each image given to the step, which the server places at its token or adds after the
@@ -846,6 +847,9 @@ def _delivered_outputs(context, *, images=(), charts=(), step=None):
     those files, so an item one of them provides is that step's, settled once it has run. In
     run 21 (ARMY-08) the list was empty while the step exporting the report was still to run,
     and the answer ended saying the export may not be covered.
+
+    From 1.0.270 also ``held``: each email and invite on a card that waits for the person's
+    approval, read from the receipts of the operation results the step reads.
     """
     delivered = [
         {'kind': 'image', 'description': image['title']}
@@ -855,6 +859,7 @@ def _delivered_outputs(context, *, images=(), charts=(), step=None):
         {'kind': 'chart', 'description': chart.get('title') or chart['chart_id']}
         for chart in charts or () if isinstance(chart, dict) and isinstance(chart.get('chart_id'), str)
     )
+    delivered.extend(held or ())
     delivered.extend(
         {'kind': 'file', 'description': ' '.join(
             str(part) for part in (artifact['file_name'], artifact.get('output_format')) if part
@@ -2505,7 +2510,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # What the run delivers with the answer, and its own record (from 1.0.56). A
                 # statement about the run's work is also asked with the results the step reads,
                 # which the record names as the pieces they are (from 1.0.83).
-                delivered=_delivered_outputs(context, images=images, charts=_input_charts(inputs), step=step),
+                delivered=_delivered_outputs(
+                    context, images=images, charts=_input_charts(inputs),
+                    held=held_outputs(entry['value'] for entry in inputs.values()), step=step,
+                ),
                 run_record=_run_record(step, context, pieces=_input_pieces(step, model_inputs)),
                 results=tuple(model_inputs),
                 # The inputs that are pages of the public web (from 1.0.96).

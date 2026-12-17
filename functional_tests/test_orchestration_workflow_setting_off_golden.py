@@ -344,7 +344,7 @@ def _capture(monkeypatch, case_name, replies):
         request_context=request_context, unavailable=unavailable, export_catalog=[],
     )
     availability = deliverables.build_deliverable_availability(
-        settings, capabilities=capabilities, unavailable=unavailable, export_catalog=[],
+        settings, capabilities=capabilities, unavailable=unavailable, export_catalog=[], actions=[],
     )
     try:
         schema.normalize_plan(

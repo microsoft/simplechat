@@ -168,7 +168,8 @@ def test_the_six_saved_runs_are_delivered_by_the_rule(check, reason, status, cor
     }
     report = {"status": "incomplete"}
     assert check.answer_check.check_withholds(report)
-    assert check.answer_check.mark_delivered(state, report) and not check.answer_check.check_withholds(report)
+    delivered = check.answer_check.mark_delivered(state, report)
+    assert delivered and not check.answer_check.check_withholds(report)
 
 
 def test_an_answer_whose_check_cannot_finish_is_delivered_and_says_so(check):
@@ -219,7 +220,8 @@ def test_a_workflow_and_a_chat_turns_last_attempt_do_the_same_with_one_check(che
     if chat_delivered:
         chat_report["delivered_with_gaps"] = True
     workflow_report = {"status": status, "requirements": requirements}
-    assert check.answer_check.mark_delivered(state(), workflow_report) is chat_delivered
+    workflow_delivered = check.answer_check.mark_delivered(state(), workflow_report)
+    assert workflow_delivered is chat_delivered
     assert workflow_report == chat_report
     assert check.answer_check.check_withholds(workflow_report) is (status != "complete" and not chat_delivered)
     # The notes are the same too, except where the person is told to give what is missing.

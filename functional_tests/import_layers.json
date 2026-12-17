@@ -489,6 +489,7 @@
     "functions_orchestration_adapters": "services",
     "functions_orchestration_analysis_results": "services",
     "functions_orchestration_approval": "base",
+    "functions_orchestration_approval_items": "base",
     "functions_orchestration_artifacts": "base",
     "functions_orchestration_attempts": "base",
     "functions_orchestration_bootstrap": "services",

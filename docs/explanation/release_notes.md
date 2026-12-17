@@ -14,6 +14,19 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   An answer in the wrong format still ends the run as incomplete. **Resume run** on an earlier run that stopped only because of the check delivers the answer it had already written.
     *   (Ref: `functions_answer_delivery.py`, `functions_workflow_answer_check.py`, `functions_workflow_runner.py`, `functions_claim_check.py`, `test_workflow_answers_delivered.py`, `WORKFLOW_ANSWERS_DELIVERED_FIX.md`)
 
+### **(v1.0.270)**
+
+#### New Features
+
+*   **An Email or Meeting You Ask to Approve Is Part of the Plan**
+    *   "Prepare the review meeting and the summary email for my approval" could end with both written in the reply and no card to approve. Each one is now listed under **You asked for**, as **Email for approval** or **Meeting for approval**, and is made by an action that holds it on a card.
+    *   It reads as **Prepared for approval** only when the card was really made. Each email needs its own card: if one was made twice and the other never, neither is reported as done, and the delivery note names the missing one. A refused extra call is now called "a further email", so it does not read as if the first was never made. The same goes for a meeting that ended as an email.
+    *   If the run stops or fails, the list still says which cards were made. When that is not known, it reads **Run ended**: a card already made is still yours to approve or cancel.
+    *   If a recipient or time is missing, the form asks for it as before. **Continue without** completes the reply with the draft, no card, and the reason.
+    *   If no action holds the item for your approval, because each one sends at once or after a delay, the reply holds the full draft and says why. If an action stops holding items after the plan was made, the item is not sent.
+    *   Requests to send something now work as before. An agent's step cannot promise a card.
+    *   (Ref: `functions_orchestration_approval_items.py`, `functions_orchestration_operations.py`, `functions_orchestration_deliverables.py`, `orchestrationPlan.ts`, `test_orchestration_run25_approval_item.py`, `ORCHESTRATION_DELIVERABLES.md`, `RUN25_APPROVAL_CARD_FIX.md`)
+
 ### **(v1.0.269)**
 
 #### New Features
