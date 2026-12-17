@@ -386,6 +386,11 @@ from functions_task_completeness import (
     CANDIDATE_RESPONSE_FORMAT, CLAIM_CHECK_POLICY_KEY, CompletenessError, MAX_PAYLOAD_BYTES, answer_again_messages,
     ask_for_candidate, candidate_messages, check_and_correct, completeness_policy, public_completeness_report,
 )
+from functions_claim_check import TURN_PIECE
+from functions_workflow_answer_check import (
+    RUN_CLOCK_FIELD, RUN_CLOCK_POLICY_KEY, check_withholds, mark_delivered, run_clock_piece, task_answer_note,
+    task_run_record,
+)
 from semantic_kernel_plugins.plugin_invocation_thoughts import register_plugin_invocation_thought_callback
 
 
@@ -7489,8 +7494,12 @@ def _resolve_model_workflow_client(workflow, settings, *, include_context=False)
 
 
 def _check_workflow_completeness(result, envelope, *, workflow, task, settings, run_id, durable, unit_key, progress=None,
-                                 identity_workflow=None):
+                                 identity_workflow=None, earlier_tasks=()):
     """Verify generated answers outside the effectful invocation retry boundary.
+
+    An answer the check leaves findings on is delivered as a chat answer is, with its report marked
+    ``delivered_with_gaps`` (``mark_delivered``; from 1.0.273). ``earlier_tasks`` are the run's
+    tasks before this one, for the run's record a statement about the run is checked against.
 
     ``workflow`` may be the task's prepared execution copy, whose rewritten task prompt changes the
     definition revision. Result envelopes keep the identity of ``identity_workflow``, the workflow
@@ -7517,6 +7526,9 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
     if immutable:
         # Source-analysis outputs may already be published; verify, never rewrite their identity.
         policy = {**policy, 'max_corrections': 0}
+    clock = run_clock_piece(workflow.get(RUN_CLOCK_FIELD))
+    if policy is not saved_policy and not saved and clock:
+        policy = {**policy, RUN_CLOCK_POLICY_KEY: True}
     candidate = saved['original'] if saved else (
         output_value if isinstance(output_value, str) else json.dumps(output_value, ensure_ascii=False)
     )
@@ -7552,6 +7564,11 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
             evidence[f'saved:{input_index}:{row_index}'] = value
         if evidence_overflow:
             break
+    # What the task was given to write from. A statement about the run's own work is asked with it,
+    # as a chat step's is with the results it reads (from 1.0.273).
+    reads = [name for name in evidence if name != 'submitted_task_context']
+    if policy.get(RUN_CLOCK_POLICY_KEY) is True and clock:
+        evidence[TURN_PIECE] = clock
     client_binding = []
 
     def recheck():
@@ -7672,12 +7689,15 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
             candidate, instruction=instruction,
             contract=contract, evidence=evidence, policy=policy, answer_again=answer_again,
             invoke=invoke, validate=validate, checkpoint=checkpoint, saved_state=saved, recheck=recheck,
+            run_record=task_run_record(task, earlier_tasks, reads), results=tuple(reads),
             on_error=lambda error_type: log_event(
                 '[WORKFLOW_RUNNER] Task completeness verification unavailable.',
                 level=logging.WARNING, extra={'run_id': run_id, 'task_id': task['id'], 'error_type': error_type},
             ),
         )
-    if state['status'] == 'complete' and not immutable:
+    report = public_completeness_report(state)
+    delivered = mark_delivered(state, report)
+    if (state['status'] == 'complete' or delivered) and not immutable:
         result['reply'] = corrected
         result['authoritative_result'] = {
             'kind': output_kind, 'value': corrected if output_kind == 'text' else json.loads(corrected),
@@ -7685,8 +7705,20 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
     envelope = build_workflow_task_result(
         result, workflow=identity_workflow, run_id=run_id, task=task, attempt_count=envelope['identity']['attempt'],
     )
-    envelope['task_completeness'] = public_completeness_report(state)
+    envelope['task_completeness'] = report
     envelope['diagnostics']['task_completeness'] = state
+    if delivered:
+        log_event(
+            '[WORKFLOW_RUNNER] Task answer delivered with the findings of its check.',
+            level=logging.INFO, extra={
+                'run_id': run_id, 'task_id': task['id'], 'reason_code': state.get('reason_code'),
+                **{
+                    f'requirement_{status}_count': sum(
+                        1 for item in state.get('requirements') or () if item.get('status') == status
+                    ) for status in ('missing', 'unsupported', 'conflicting', 'uncertain')
+                },
+            },
+        )
     return result, envelope
 
 
@@ -12277,6 +12309,9 @@ def _merge_workflow_task_execution_results(task_results):
         if item.get('status') == 'succeeded':
             reply_text = str((item.get('result') or {}).get('reply') or '').strip()
             reply_sections.extend([f'## {task_name}', '', reply_text or 'No response was generated.', ''])
+            note = task_answer_note(item.get('result'))
+            if note:
+                reply_sections.extend([note, ''])
         else:
             reply_sections.extend([
                 f'## {task_name}',
@@ -13036,6 +13071,10 @@ def _execute_workflow_task_sequence(
                     task_result, checked_envelope = _check_workflow_completeness(
                         task_result, envelope, workflow=attempt_workflow or workflow, task=task,
                         identity_workflow=workflow,
+                        earlier_tasks=[
+                            {'task': item['task'], 'completed': item.get('status') == 'succeeded'}
+                            for item in task_results if isinstance(item.get('task'), dict)
+                        ],
                         settings=settings, run_id=run_id, durable=durable, unit_key=task_unit_key,
                         progress=lambda report: _save_workflow_task_run_item(
                             workflow, run_id, task, 'running', attempt_count=attempt_count,
@@ -13047,7 +13086,7 @@ def _execute_workflow_task_sequence(
                     envelope.update(checked_envelope)
                 validation = validate_workflow_task_output(envelope, task.get('output_contract'))
                 completeness = envelope.get('task_completeness') or {}
-                if completeness and completeness.get('status') != 'complete':
+                if check_withholds(completeness):
                     validation = dict(validation, eligible=False, status='incomplete')
                     validation['reason_codes'] = [
                         *validation.get('reason_codes', []),
@@ -13997,6 +14036,11 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                 execution_workflow = _apply_file_sync_context_to_workflow(workflow, file_sync_result)
 
             execution_workflow = _apply_workflow_run_time_context(execution_workflow, started_at)
+            # The answer check is given when the run started, however it was started (from 1.0.273).
+            execution_workflow = {
+                **execution_workflow,
+                RUN_CLOCK_FIELD: {'started_at': started_at, 'time_zone': run_record['time_zone']},
+            }
             _raise_if_workflow_run_cancelled(workflow, run_id)
             conversation = workflow_unit(
                 'conversation', lambda: _ensure_workflow_conversation(execution_workflow, run_record, run_id),

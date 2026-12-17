@@ -54,8 +54,11 @@ Before 1.0.201 the whole answer was checked in one model call and rewritten from
 requirements it missed. The claim check makes more model calls for each checked answer;
 see [the claim check](../explanation/features/ORCHESTRATION_CLAIM_CHECK.md).
 
-Each correction is checked again. After the allowance is exhausted, incomplete
-required output is not eligible for dependent tasks. Disabling the feature restores
+Each correction is checked again. Since **1.0.273**, when the allowance is spent and findings
+are left, the answer is delivered and the run completes, with a note below the answer that states
+what could not be confirmed. Tasks that depend on it run, and are given the answer without the
+note. An answer that breaks its required format, or whose check could not finish, is still
+incomplete and is not eligible for dependent tasks. Disabling the feature restores
 previous behavior. See [model-assisted completeness](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/MODEL_ASSISTED_COMPLETENESS.md)
 for failure categories, evidence limits and durable recovery.
 

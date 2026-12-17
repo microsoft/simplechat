@@ -118,6 +118,8 @@ _CLAIM_COUNT_FIELDS = (
     "web_piece_count", "unlinked_claim_count",
     # What waits for a step that runs after the answer step (from 1.0.147).
     "awaited_output_count", "awaited_item_count", "awaited_claim_count",
+    # Items the request puts a condition on, and those the answer shows are not called for (from 1.0.273).
+    "conditional_item_count", "not_called_for_count",
 )
 # A correction of a text answer replies with one JSON object, whose candidate is the answer
 # (from 1.0.51). A plain reply had no edge the server could read: an edit that copied its

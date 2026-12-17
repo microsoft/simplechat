@@ -30,8 +30,13 @@ format validation. Expand **Answer completeness** to review requested requiremen
 and the number of answer-only corrections. Older runs have no retroactive assessment.
 
 Admins enable this by default with up to two corrections and can choose check-only
-or opt out. Corrections use existing evidence; they do not rerun connectors. A task
-that cannot verify required content does not supply a successful downstream result.
+or opt out. Corrections use existing evidence; they do not rerun connectors.
+
+From **1.0.273**, an answer the check could not fully confirm is still delivered. The run
+completes, and a note below the answer lists the points to confirm. Its details show
+**Delivered with points to confirm**. A run still ends **Incomplete** when the answer is in the
+wrong format or the check could not finish. If an earlier run ended **Incomplete** only because
+of such points, choose **Resume run** to get the answer it had already written.
 See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
 
 ## Before you start

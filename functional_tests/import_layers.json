@@ -681,6 +681,7 @@
     "functions_workflow_alert_authoring": "services",
     "functions_workflow_alert_safety": "base",
     "functions_workflow_alerts": "services",
+    "functions_workflow_answer_check": "services",
     "functions_workflow_artifacts": "services",
     "functions_workflow_assist": "services",
     "functions_workflow_assist_editor": "base",
