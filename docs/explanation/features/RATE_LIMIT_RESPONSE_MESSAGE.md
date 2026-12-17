@@ -85,4 +85,5 @@ Documentation coverage is enforced by `functional_tests/test_docs_app_surface_co
 
 - Rate limits enforced at the edge, such as an Azure Front Door WAF rule or an API Management policy that rejects a request before it reaches the app, cannot be customized here. The request never arrives, so SimpleChat has no opportunity to render the message.
 - The message is global. There is no per-workspace, per-group, or per-endpoint variant.
-- This feature changes only what a user is told when a 429 happens. It does not add or configure any rate limit thresholds.
+- A used-up API Management token quota returns 403. From **1.0.277** chat shows this message for it when the gateway adds the header described in the [token limit guide](../../guides/limit-tokens-per-user-with-apim.md).
+- This feature changes only what a user is told when a limit is met. It does not add or configure any rate limit thresholds.

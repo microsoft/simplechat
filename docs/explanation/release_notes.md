@@ -14,6 +14,42 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The workflow answer check's log records now carry a hashed run id (`run_id_hash`) in place of the raw one.
     *   (Ref: `functions_workflow_node_results.py`, `functions_workflow_identity.py`, `functions_workflow_runtime.py`, `functions_workflow_runner.py`, `benchmark_workflow_record_authorization.py`, `test_workflow_record_authorization_cost.py`, `WORKFLOW_RECORD_AUTHORIZATION_COST_FIX.md`)
 
+### **(v1.0.277)**
+
+#### New Features
+
+*   **A Guide to Token Limits Per User With API Management**
+    *   A new admin guide shows how to give each user their own token rate and quota: what to set in SimpleChat, which policies to add in API Management, how to test them together, and what users see at a limit.
+    *   (Ref: `docs/guides/limit-tokens-per-user-with-apim.md`, `docs/admin/ai-models.md`)
+
+#### Bug Fixes
+
+*   **Background Model Calls Carry the Same User Key as Chat**
+    *   With the default identity value, workflows, document processing and other work without a signed-in session sent no identity header, so API Management could not count them against the user. They now send the same hashed value as the user's signed-in requests.
+    *   If you already use per-user limits, this work now counts toward them. Choices based on a user principal name still send no header on these calls.
+    *   (Ref: `functions_model_endpoint_identity_header.py`, `test_model_endpoint_identity_header.py`, `APIM_TOKEN_LIMIT_SUPPORT_FIX.md`)
+
+*   **A Used-Up Token Quota Shows Your Rate Limit Message**
+    *   API Management refuses a request over its quota with HTTP 403, which chat reported as a general error. With the policy from the new guide, chat shows the administrator's rate limit message and does not retry. Any other 403 is reported as before.
+    *   (Ref: `functions_provider_conditions.py`, `functions_model_endpoint_diagnostics.py`, `test_gateway_token_quota_condition.py`, `APIM_TOKEN_LIMIT_SUPPORT_FIX.md`)
+
+*   **Identity Header Help Text Says the Value Is Hashed**
+    *   The help text said a user principal name is readable in gateway logs. The value is always hashed before it is sent.
+    *   (Ref: `admin_settings_fields.py`)
+
+### **(v1.0.275)**
+
+#### New Features
+
+*   **Task Builder: Build a Workflow by Dragging Boxes**
+    *   **Open task builder** in a workflow's **Tasks** card fills the window with the workflow's tasks as boxes joined by lines, left to right or top to bottom. Drag a box onto a line to change when it runs, drag a new step from the list, or draw a line from one box to the next. Spacing takes care of itself, and a loop that grows pushes what comes after it.
+    *   There is a box for every kind of step: **Task**, **Decision**, **For each**, **Repeat until**, **Gather results** and **Skip ahead**. Select one to open its settings beside the canvas.
+    *   Every saved workflow opens in it as it is. Nothing is migrated, opening one changes nothing, and workflows run as before. A plain list of tasks stays a plain list until you add a decision or a loop, and the builder asks first, because that can't be undone after you save.
+    *   A step you add reads the result of the step before it. When you move, insert or remove steps, an input named **previous** follows the line. After a decision it reads whichever path ran. An input you pointed somewhere else keeps your choice.
+    *   Anything to fix before saving is shown on the box it is about. **Ask AI**, with the microphone when speech input is on, works on the whole workflow or on one task.
+    *   **List authoring** and **Flow authoring** are still there for structured workflows.
+    *   (Ref: `WorkflowTaskBuilder.tsx`, `workflowBuilder.ts`, `workflowFlow.ts`, `test_workflow_task_builder.py`, `test_v2_workflow_task_builder.py`, `WORKFLOW_TASK_BUILDER.md`)
+
 ### **(v1.0.274)**
 
 #### Bug Fixes
