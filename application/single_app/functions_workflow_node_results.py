@@ -8,6 +8,7 @@ from copy import deepcopy
 
 from functions_analysis_access import AnalysisResultUnavailable, analysis_source_snapshot
 from functions_workflow_definition_contract import WorkflowInputError
+from functions_workflow_definitions import WORKFLOW_DEFINITION_FIELDS
 from functions_workflow_identity import canonical_digest, workflow_node_identity
 from functions_workflow_limits import WORKFLOW_MAX_EXECUTION_ADMISSIONS
 from functions_workflow_result_store import load_workflow_node_result
@@ -62,6 +63,16 @@ def read_consumed_inputs(manifest, load_section):
 # admission limit allows. Passing either bound costs a second read or a second walk, never an answer.
 _WALK_ROWS_MAX = 16384
 _LINEAGE_CLOSURES_MAX = 32768
+
+
+# Every node and execution identity is derived from these fields and nothing else
+# (functions_workflow_identity._execution_digest), so two copies that agree on them prove the same lineage.
+_IDENTITY_FIELDS = ("id", "user_id", "group_id", *WORKFLOW_DEFINITION_FIELDS)
+
+
+def _same_definition(first, second):
+    """Whether two copies of a workflow are one definition, whatever run-time fields either carries."""
+    return first is second or all(first.get(name) == second.get(name) for name in _IDENTITY_FIELDS)
 
 
 class _WalkReads:
@@ -138,7 +149,14 @@ class WorkflowLineageAuthorization:
     Each proof is walked once. A worker keeps the closure of every finished proof for
     its own run, so a later walk that reaches the proof reports its sources and checks
     its publications for this reader without descending again. The closure holds no
-    reader's decision.
+    reader's decision. The worker's copy of the workflow and a caller's are one lineage when
+    they are one definition (``_same_definition``): the runner's copy carries run-time fields
+    the worker's snapshot does not (from 1.0.276; whole-copy equality kept the closures from
+    every reader the flow runner opened).
+
+    ``publications`` are the publications this authorization checked for its reader, walked or
+    replayed. They are the lineage's only facts about present access, so a reader that keeps
+    its proof checks exactly these again (``AuthorizedWorkflowRecordInput.recheck``).
     """
 
     def __init__(self, workflow, run_id, *, reader_user_id=None, load_result=load_workflow_node_result,
@@ -152,6 +170,7 @@ class WorkflowLineageAuthorization:
         self.loaded = OrderedDict()
         self.active, self.visited = set(), {}
         self.sources, self.source_ids = {}, set()
+        self.publications = {}
         self._frame = None
         self._proof_cache = None
         # Reuse immutable graph structure only within this active worker request;
@@ -159,7 +178,7 @@ class WorkflowLineageAuthorization:
         from functions_workflow_execution import current_workflow_execution
 
         execution = current_workflow_execution()
-        if execution and execution.run_id == run_id and execution.workflow == workflow:
+        if execution and execution.run_id == run_id and _same_definition(execution.workflow, workflow):
             self._proof_cache = getattr(execution, "lineage_proof_cache", None)
 
     @property
@@ -214,6 +233,7 @@ class WorkflowLineageAuthorization:
         authorize_publication_status_read(
             self.reader_user_id, publication, actor_user_id=reads.read()["actor_user_id"],
         )
+        self.publications.setdefault(canonical_digest(publication), publication)
         if self._frame is not None:
             self._frame.publications.append(publication)
 
@@ -483,7 +503,19 @@ def authorize_workflow_node_result_read(
 
 
 class AuthorizedWorkflowRecordInput:
-    """A lineage-verified immutable record range, not a preview or access token."""
+    """A lineage-verified immutable record range, not a preview or access token.
+
+    Opening it proves the lineage once: every saved result under the one it reads belongs to
+    this workflow and run, and its hashes, references and receipts chain. Those are facts about
+    rows written once and addressed by their content, so they hold for as long as this reader
+    does. ``recheck`` runs before every read and checks what can change (from 1.0.276; until
+    then it proved the whole lineage again, so reading N records one at a time cost N walks of
+    a lineage that itself grows with N): the run still exists, this reader may still see every
+    publication in the lineage, and the result being read is still stored unchanged. A saved
+    row under it that is altered after the proof is refused when the lineage is next opened.
+    Cancellation, the lease, workflow access and a document item's own access are checked by
+    the callers beside each read, as before.
+    """
 
     def __init__(self, workflow, run_id, identity, reference, *, output_name="authoritative",
                  reader_user_id=None, allow_partial=False, load_result=load_workflow_node_result,
@@ -560,9 +592,13 @@ class AuthorizedWorkflowRecordInput:
             reader_user_id=self.reader_user_id, load_result=self.load_result,
             source_resolver=self.source_resolver, include_sources=False, authorization=authorization,
         )
-        if getattr(self, "receipt", {}).get("repeat_state"):
+        binding = getattr(self, "receipt", {}).get("repeat_state")
+        if binding:
             authorization.walk([("receipt", self.receipt)])
             access = authorization.access()
+        self._proved_binding = canonical_digest(binding) if binding else None
+        self._publications = tuple(authorization.publications.values())
+        self._store = authorization.store
         return manifest, access
 
     def _load(self, reference):
@@ -577,7 +613,23 @@ class AuthorizedWorkflowRecordInput:
         return self._sections[key]
 
     def recheck(self):
-        _, self.access = self._authorize()
+        from functions_artifact_publication_access import authorize_publication_status_read
+
+        binding = self.receipt.get("repeat_state")
+        if (canonical_digest(binding) if binding else None) != self._proved_binding:
+            # A caller bound this input to a Repeat state after opening it; prove that once.
+            _, self.access = self._authorize()
+            return self.access
+        control = self._store.read()
+        for publication in self._publications:
+            authorize_publication_status_read(
+                self.reader_user_id, publication, actor_user_id=control["actor_user_id"],
+            )
+        current = load_node_result(
+            self.workflow, self.run_id, self.identity, self.reference, load_result=self.load_result,
+        )
+        if current != self.manifest:
+            raise AnalysisResultUnavailable("analysis_lineage_invalid")
         return self.access
 
     def read_records(self, *, offset=0, limit=100):

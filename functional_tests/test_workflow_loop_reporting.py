@@ -1,7 +1,7 @@
 # test_workflow_loop_reporting.py
 """
 Functional tests for exact, bounded saved workflow record reporting.
-Version: 0.261.231
+Version: 1.0.276
 Implemented in: 0.261.117
 Saved records stopped re-checking their sources in: 0.261.231
 
@@ -101,6 +101,8 @@ def original_record(index, count, width, kind):
 
 def make_input(monkeypatch, *, count=6, width=16000, kind="records"):
     workflow, store, container, clock = create_structured_runtime(definition(kind), monkeypatch)
+    # A reader opened outside the worker reads the run's control row before each read (from 1.0.276).
+    monkeypatch.setattr("functions_workflow_runtime_store.workflow_runtime_store", lambda *args: store)
     source = {
         "document_id": "authorized-source", "scope": "personal", "scope_id": "owner",
         "source_version": "1", "source_revision": "saved-source-revision", "source_kind": "narrative",

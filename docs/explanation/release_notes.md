@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.276)**
+
+#### Bug Fixes
+
+*   **Workflows That Loop Over Many Documents Finish Much Faster**
+    *   A workflow's own work grew with the square of the documents it looped over, because every saved record it read proved again where all the saved results came from. That is now proved once, when a step opens them, so the time grows in step with the number of documents.
+    *   A run over 100 documents took 477 seconds of the app's own work before this change and 23 seconds after, and makes 6 times fewer storage calls. A 200-document run now takes about a minute.
+    *   Access is still checked before every read: a deleted run, a lost workspace or a changed result stops the next one.
+    *   The workflow answer check's log records now carry a hashed run id (`run_id_hash`) in place of the raw one.
+    *   (Ref: `functions_workflow_node_results.py`, `functions_workflow_runner.py`, `benchmark_workflow_record_authorization.py`, `test_workflow_record_authorization_cost.py`, `WORKFLOW_RECORD_AUTHORIZATION_COST_FIX.md`)
+
 ### **(v1.0.274)**
 
 #### Bug Fixes
