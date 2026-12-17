@@ -572,18 +572,19 @@ class StepCalls:
         if len(functions) != 1:
             return told, None, 'function_not_offered'
         personal = function_name in PERSON_FIELDS and _is_m365(called_plugin(functions[0]))
+        asked_field = None
         if personal:
             definition = field_definition(function_name, field)
             if not definition or not definition['needed'] or self.gate is None:
                 return told, None, 'field_is_never_asked'
-            shown, required = None, True
         else:
             definitions, _stated = self._definitions(functions[0], {})
             if field not in definitions:
                 return told, None, 'field_not_a_parameter'
-            shown, required = _form_field(field, definitions[field]['schema']), definitions[field]['required'] is True
+            shown = _form_field(field, definitions[field]['schema'])
             if shown is None:
                 return told, None, 'field_cannot_be_asked'
+            asked_field = {'required': definitions[field]['required'] is True, **shown}
         key = (function_name, label.casefold())
         if key not in numbers:
             numbers[key] = self.gate.requested_item(function_name, entry.get('for')) if personal else (
@@ -594,12 +595,11 @@ class StepCalls:
             return {name: value for name, value in told.items() if name != 'item'}, None, problem
         if personal and self.gate.subject_of(function_name, told['item']):
             told['for'] = item_label(self.gate.subject_of(function_name, told['item']))
-        if personal:
-            return told, None, None
-        return told, {
+        point = None if asked_field is None else {
             'function': function_name, 'item': told['item'], 'field': field, 'reason': POINT_REQUESTED,
-            'label': label, 'required': required, **shown,
-        }, None
+            'label': label, **asked_field,
+        }
+        return told, point, None
 
     def _named_item(self, function, label):
         """``(number, problem)``: the item of an action its model names, by that name."""
