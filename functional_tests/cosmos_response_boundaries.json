@@ -2098,6 +2098,25 @@
         "functional_tests/test_data_management_backup_parallelism.py"
       ]
     },
+    "functional_tests/test_data_management_backup_retry.py::FakeJobContainer": {
+      "boundary": {
+        "sha256": "2e74d63897f887bad87deaf9b55734c961ab6a4bfb1a51f92857c5ac18e6eb63",
+        "methods": [
+          "create_item",
+          "read_item",
+          "replace_item",
+          "upsert_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "dd9e475ca9406d4ed69882c3593123ceea3a724514049b085e85f0d7f840aaf2"
+      },
+      "classification": "fault-injection",
+      "contract": "Data Management job and lock container double for backup retry: point reads, creates, replaces and upserts return installed-SDK CosmosDict responses with a new ETag on every write; a missing id raises CosmosResourceNotFoundError, a duplicate lock create raises CosmosResourceExistsError, and a stale-ETag replace raises CosmosAccessConditionFailedError. Job timeline query rows are plain JSON.",
+      "tests": [
+        "functional_tests/test_data_management_backup_retry.py"
+      ]
+    },
     "functional_tests/test_data_management_blob_backup_transfers.py::FakeCosmosContainer": {
       "boundary": {
         "sha256": "b51cde142a78c9e8d6925c1916a1308a3d79550b59f9f84efa70c492f4fb2b84",
@@ -13355,7 +13374,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_acquire_backup_source_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13379,7 +13398,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_acquire_migration_destination_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13398,7 +13417,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_can_skip_unused_screening_container: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed for 1.0.164: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
@@ -13419,7 +13438,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_count_documents_for_scope: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13440,7 +13459,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_count_migration_scope_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13467,7 +13486,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_delete_backup_latest_item_states: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13492,7 +13511,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_delete_data_management_job_items: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13511,7 +13530,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_delete_data_management_job_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13530,7 +13549,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_delete_target_cosmos_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13564,7 +13583,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_execute_restore_cosmos_resources: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13583,7 +13602,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_get_backup_retention_candidates: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13604,7 +13623,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_get_completed_migration_baseline_candidates: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13625,7 +13644,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_get_latest_successful_full_backup_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13646,7 +13665,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_get_target_cosmos_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13667,7 +13686,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_backup_cosmos_source_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13688,7 +13707,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_backup_manifest_entries: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13709,7 +13728,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_cosmos_container_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13730,7 +13749,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_mirror_deletion_candidates: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13762,7 +13781,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_selected_cosmos_records: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13783,7 +13802,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_selected_screening_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13815,7 +13834,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_target_cosmos_records: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13836,7 +13855,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_log_data_management_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -13855,7 +13874,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_preflight_target_cosmos_migration_access: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13876,7 +13895,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_query_data_management_history_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged.",
@@ -13897,7 +13916,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_query_migration_catalog_count: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13918,7 +13937,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_query_migration_catalog_page: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13939,7 +13958,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_read_backup_latest_item_state: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13960,7 +13979,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_read_data_management_migration_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -13981,7 +14000,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_read_data_management_restore_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14002,7 +14021,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_read_job: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14023,7 +14042,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_record_backup_latest_item_state: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14044,7 +14063,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_record_backup_retention_cleanup_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14065,7 +14084,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_release_backup_source_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14084,7 +14103,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_release_migration_destination_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14103,7 +14122,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_renew_backup_source_lock: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14124,7 +14143,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_renew_migration_destination_lock: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14145,7 +14164,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_replace_job: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14171,7 +14190,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_save_data_management_job: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14192,7 +14211,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_source_blob_reference_exists_in_plan: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed for 1.0.164: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged.",
@@ -14213,7 +14232,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_source_cosmos_document_exists: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14232,7 +14251,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_source_cosmos_identity_exists: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14251,7 +14270,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_sync_backup_latest_item_state_from_manifest: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14272,7 +14291,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_target_cosmos_container_has_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14293,7 +14312,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_validate_mirror_deletion_candidate: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14324,7 +14343,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_verify_target_cosmos_container_access: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14343,7 +14362,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_write_backup_manifest_batch: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14369,7 +14388,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "_write_cosmos_migration_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14388,7 +14407,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_write_migration_manifest_batch: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14409,7 +14428,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "_write_mirror_deletion_candidate_batch: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14430,7 +14449,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "check_due_data_management_jobs_once: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14449,7 +14468,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "consume_data_management_migration_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14468,7 +14487,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "consume_data_management_restore_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14487,7 +14506,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "create_data_management_job_item: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14508,7 +14527,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "create_data_management_migration_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14529,7 +14548,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "create_data_management_restore_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14550,7 +14569,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "execute_backup_job: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14569,7 +14588,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "generate_data_management_encryption_key: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14590,7 +14609,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "get_data_management_cosmos_editor_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14611,7 +14630,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "get_data_management_job_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14637,7 +14656,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "get_data_management_settings: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14658,7 +14677,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "get_recoverable_data_management_jobs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14679,7 +14698,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "iter_data_management_migration_manifest_entries: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14700,7 +14719,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "log_data_management_cosmos_editor_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14719,7 +14738,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "query_data_management_cosmos_editor_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14740,7 +14759,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "queue_data_management_job: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14766,7 +14785,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "release_data_management_migration_review_reservation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14792,7 +14811,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "release_data_management_restore_review_reservation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14813,7 +14832,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "reserve_data_management_migration_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14832,7 +14851,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "response-unused",
       "contract": "reserve_data_management_restore_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible.",
@@ -14851,7 +14870,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "resolve_data_management_migration_manifest_item: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -14877,7 +14896,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "save_data_management_cosmos_editor_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -14898,7 +14917,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a0d077deeeec36267331484ef6da1530c1cb29d4862eb2a5cbeedc1f8473a0db"
+        "module_sha256": "81b99ed5d70c5f1b00cb7a4b97b446dbaf459524c5dd47596bbe41b1e33bcc61"
       },
       "classification": "sdk-compatible",
       "contract": "update_data_management_settings: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners.",
@@ -35815,57 +35834,57 @@
     "application/single_app/functions_conversation_metadata.py::get_user_info_by_id": "64e9490cf9c8aa64fb9e7ab0e7b6ccd5ef75f438edcc383bb85bfbff964f3d2f",
     "application/single_app/functions_conversation_unread.py::mark_conversation_unread_guarded": "54460724dbc0d56d2b77baf55db436d2443cdec8b7e4a19268ed7000f244ce06",
     "application/single_app/functions_cosmos_stale_cleanup.py::_query_stale_cache_cleanup_candidates": "527c1da102010649ea00d3cb93fd2e337144e3e3c4a7b091707180ff27087b87",
-    "application/single_app/functions_data_management.py::_can_skip_unused_screening_container": "7b16daacea967b2928299d247395eee0a7ef74bc46fe1d446a1545863ea08bdb",
-    "application/single_app/functions_data_management.py::_count_documents_for_scope": "cc7a42e53b05524dd60131f4c9960a11d65f0dbe0857c5361578dc130c25cb87",
-    "application/single_app/functions_data_management.py::_count_migration_scope_documents": "3a3cab637e498c19b2b9871bd73c5d2ff1658240ce5cb9d6928339ef74079a63",
-    "application/single_app/functions_data_management.py::_get_backup_retention_candidates": "577434861f08cf185923adf06a8827a8d540a31b659e5b7d1931fb4751cd3268",
-    "application/single_app/functions_data_management.py::_get_completed_migration_baseline_candidates": "a4cfcb17d411de12f40143e9b3144aa5b87b90d52689173074e89668d43ab2ca",
-    "application/single_app/functions_data_management.py::_get_latest_successful_full_backup_id": "a01874e1a627844b71ed1a7a3744aeb64e930b65011dce2325e56ef752df8649",
-    "application/single_app/functions_data_management.py::_get_target_cosmos_document": "d63488faf706d6fa4adc9691c30dbedf0602901fc940d139e719e61c951a9c9a",
-    "application/single_app/functions_data_management.py::_iter_backup_cosmos_source_items": "2dcb1ce79dfb1736ee28987d055cc45665091b4f2a33c4d2e6ae8d8dd02374de",
-    "application/single_app/functions_data_management.py::_iter_backup_manifest_entries": "bcbf40f2fc4ec81517d6563b7e327b2c645d85781ffba740d9b22de6e939bcf7",
-    "application/single_app/functions_data_management.py::_iter_cosmos_container_items": "6630248e5591aa7f0228a9fcf99c5959d944fd34b4bacf5620ab26fc2e637f35",
-    "application/single_app/functions_data_management.py::_iter_mirror_deletion_candidates": "3d1ad784db8cca2dc7e3bcbcf84d6afe35d47f69144daf1c1d3002019dbd7f34",
-    "application/single_app/functions_data_management.py::_iter_selected_cosmos_records": "0e6a99190849c03c0430b7157e1188cfc56940757c6877eb41f105ff6409b38e",
-    "application/single_app/functions_data_management.py::_iter_selected_screening_records": "c884dffa31f3bb2032d5bf8b9ce385edc2560af0c3cb04d346988a7c5e9b8b20",
-    "application/single_app/functions_data_management.py::_iter_target_cosmos_records": "aa4393223ad32d261d80070549c8b537fce162343cb8b6511c3e7da15533c27d",
-    "application/single_app/functions_data_management.py::_preflight_target_cosmos_migration_access": "9dd09873f262b26744b5a1e028e86c85a68f5fd07ca142920be4df577b4d54bb",
-    "application/single_app/functions_data_management.py::_query_data_management_history_items": "9d0a85177514a3269400ddd4cde1539c8d63ee7001fd326a255ef281f802047f",
-    "application/single_app/functions_data_management.py::_query_migration_catalog_count": "a2f1b743f84ef520b0f355abb373f06285534b673e2991a22dbb65b7837604e2",
-    "application/single_app/functions_data_management.py::_query_migration_catalog_page": "0ae90217826831f23987f9ac67b7addfa58e8ca0b7d43d253a034e201ac15fe9",
-    "application/single_app/functions_data_management.py::_read_backup_latest_item_state": "d5fabe5f812962740fbef25990881034924db95f062f54603bdec240a743332f",
-    "application/single_app/functions_data_management.py::_read_data_management_migration_review_authorization": "adf80eaa5c1b5e4d7cb3b081bcdc4c9b244a7243f97ef9a2cd4974e2cc520aea",
-    "application/single_app/functions_data_management.py::_read_data_management_restore_review_authorization": "9ac3fe803242099495060a98a74f5b304d5ef3acdca2c4b2b418bada20e9c2c0",
-    "application/single_app/functions_data_management.py::_read_job": "efd722c69c6b5b9a32fddbed8c8094209906bcbe4aed780365b9d3b082e1e7ac",
-    "application/single_app/functions_data_management.py::_record_backup_latest_item_state": "482ae25a9ba7eb503ce92230ea8deff73aed44b20a03156a9c2e1e58ca382f1b",
-    "application/single_app/functions_data_management.py::_record_backup_retention_cleanup_run": "30f38e8c99ccad7cb73dfdc78c6978a060e48cab9d01b3014b12e98f7063a228",
-    "application/single_app/functions_data_management.py::_renew_backup_source_lock": "12dfb63a9ff966669a5a2156bf932f081932aeff961f45ecc70570eb60a09385",
-    "application/single_app/functions_data_management.py::_renew_migration_destination_lock": "81bf9365d351ffc01faba9f130cd6a85e93e77a7f10788d1ae12f8c1a50ea99d",
-    "application/single_app/functions_data_management.py::_replace_job": "590017e10812e164d6ee1c26f18c5d3f250d164b7d03852935147050505090cf",
-    "application/single_app/functions_data_management.py::_save_data_management_job": "3f586ac62c55a007765fdd4df55adf90b53e014a890ee82d83020791531c80c2",
-    "application/single_app/functions_data_management.py::_source_blob_reference_exists_in_plan": "346c587331761ba33e58a84dbe5fd353ed709d5565163cfa51db13506dfdebbd",
-    "application/single_app/functions_data_management.py::_sync_backup_latest_item_state_from_manifest": "bd28ba76540e79b74a820114c180a15d96bb937373cfce615f9ff14e428046ca",
-    "application/single_app/functions_data_management.py::_target_cosmos_container_has_records": "885c1736596209c0daa0b3795e0b5e3da4c55c605fab5cafd35ad2c3a6fde94c",
-    "application/single_app/functions_data_management.py::_validate_mirror_deletion_candidate": "941279243f68a8950b5f30589e159bf6ed9eb2832d768940ce50e45ec67f0b59",
-    "application/single_app/functions_data_management.py::_write_backup_manifest_batch": "ff4c3064014b32180a84b947480b05df6643ed5b760ed975a532ab15b031dde6",
-    "application/single_app/functions_data_management.py::_write_migration_manifest_batch": "5565c984d3bb411086ba751ec16809c9d173823a51475bba14cfcc574a582731",
-    "application/single_app/functions_data_management.py::_write_mirror_deletion_candidate_batch": "ef22fc51e05b1b74dfe5cdb6721b41e17d0c819a8f5193bb6e188139568298c1",
-    "application/single_app/functions_data_management.py::create_data_management_job_item": "e0be6b2bcf237b2cb25c4947a025daf778769b4f747520941dcd23c0d2c2c5de",
-    "application/single_app/functions_data_management.py::create_data_management_migration_review_authorization": "6d2e0a821a8612a659c85cf165fb755e5ed3ad4dfaa506c4adc97b07800190fe",
-    "application/single_app/functions_data_management.py::create_data_management_restore_review_authorization": "db01c231bcf8a6f3f0b4e02c967ce323226ba07479abd0aefb3a440023abafe0",
-    "application/single_app/functions_data_management.py::generate_data_management_encryption_key": "c545da35303758a420cea9614626e5543835649386d5e15e463e5f2042021f7c",
-    "application/single_app/functions_data_management.py::get_data_management_cosmos_editor_document": "38afe15aff0ac42ae5ed42939ded9d2aaad638c5f1f610d677de7b85cb8da349",
-    "application/single_app/functions_data_management.py::get_data_management_job_items": "2055db4626b901a874ffd125715e26422cf361c8c94f9a56d9b44de708453416",
-    "application/single_app/functions_data_management.py::get_data_management_settings": "807b687134834517b295285843e7c58178745f3adaf36787c2c6a80378e40a16",
-    "application/single_app/functions_data_management.py::get_recoverable_data_management_jobs": "b2d4260889251d51c56e77b658aa762a5872ddb49345828ed449d63723d09294",
-    "application/single_app/functions_data_management.py::iter_data_management_migration_manifest_entries": "7a0eb2c5f545be7c114aabd26c90a1bd5a39171d8f845a88fc33615217a14688",
-    "application/single_app/functions_data_management.py::query_data_management_cosmos_editor_documents": "616be737c16c247f32cb105289985f9f33dbcfe1a0777128b868f4ca016c67c3",
-    "application/single_app/functions_data_management.py::queue_data_management_job": "7e3d0ec6a5b4c57eea284f538d0a1b654bb9030038f71a28f6dc8be7e8f2b6f2",
-    "application/single_app/functions_data_management.py::release_data_management_migration_review_reservation": "a8feec289be328af32e90ec146c83bda64cb7d0f39364fae1bd54cd77861a40b",
-    "application/single_app/functions_data_management.py::release_data_management_restore_review_reservation": "26b61bb970fa9d3c1e7048aa24272b5e38b8519ed4a647b34f7c200ec9422f68",
-    "application/single_app/functions_data_management.py::resolve_data_management_migration_manifest_item": "cc65a7d3976da599ed4877fd5d1ffa2f1454fc4eae33f2771011067c56e8d997",
-    "application/single_app/functions_data_management.py::save_data_management_cosmos_editor_document": "4660dd64f267f66f59f368f9de602148f72c5f3aab69c3519dff8d39c9da7cc8",
-    "application/single_app/functions_data_management.py::update_data_management_settings": "3c233e9cf68df53ffba234acc28b0ceaa0b1fb290f7d679b559ec3b7d50e126f",
+    "application/single_app/functions_data_management.py::_can_skip_unused_screening_container": "1794e57eb5e34c365828164cd5a866c638495dcd84a3afc6aee156cc4ef66562",
+    "application/single_app/functions_data_management.py::_count_documents_for_scope": "0cdcd40b8290c800ef4dea1cf62db6da235b3e9c7ae630c438c84db7c0819d40",
+    "application/single_app/functions_data_management.py::_count_migration_scope_documents": "c7e7d3382a33ea4fc7e0c6a276e967547901f682082d2273bccf17f4637b3cc0",
+    "application/single_app/functions_data_management.py::_get_backup_retention_candidates": "a1815ee200115458fc8ed8406f39755336b303f789d2f8dd87dc455fcc7b8585",
+    "application/single_app/functions_data_management.py::_get_completed_migration_baseline_candidates": "ecab0f29521c9b9cc9371d1112a11609e0b4b455626c573ea514f48ddf07da09",
+    "application/single_app/functions_data_management.py::_get_latest_successful_full_backup_id": "fe46c5ec2fb09fc80c62f9ab562263c3840ef4559e5a8bf642f0190eaf110c3a",
+    "application/single_app/functions_data_management.py::_get_target_cosmos_document": "b9804e11c1cdc9f59000e474aa2b4594b23e201f9cca86bb6d5f0464aa01855f",
+    "application/single_app/functions_data_management.py::_iter_backup_cosmos_source_items": "e6d2890e1d7d01013bb6f379141d794a4d8b4c54aa6c6a141de843996a565564",
+    "application/single_app/functions_data_management.py::_iter_backup_manifest_entries": "7d0612c1e46a736c7fc3b3c5c8f20ffe79b3c932cc15bec23edb4d0bfc5bd3cb",
+    "application/single_app/functions_data_management.py::_iter_cosmos_container_items": "25882ee2a89e4643ab8ab42a9d57b87a8fcc39b40edd0dc2b67ca60dca4ecd48",
+    "application/single_app/functions_data_management.py::_iter_mirror_deletion_candidates": "a7c560508d31a63605dfa0b566603ed47ed3d1bde5e98daa4927c4210d38fb0f",
+    "application/single_app/functions_data_management.py::_iter_selected_cosmos_records": "ef9dc7b09474ac7651d1eeb5f98addd469fe50f331494910714478729624cd67",
+    "application/single_app/functions_data_management.py::_iter_selected_screening_records": "e957b2d54c944b38dc36edf9c4271d3a8548ba42926c9a1c6460a2c7ba334b23",
+    "application/single_app/functions_data_management.py::_iter_target_cosmos_records": "b34f4136471ad113bc616d02f04b5a0fe49db000b7d0d1026bd3584f2a3fedec",
+    "application/single_app/functions_data_management.py::_preflight_target_cosmos_migration_access": "9d9a9dff5d19d126856bea6e74103c6ba1d2721eff1e27d0bbcd61b0e7857f8d",
+    "application/single_app/functions_data_management.py::_query_data_management_history_items": "0197f746e9fab8dd352e1a5ce2fe2d6b0e515ba7a01abc6d1fe25eee523769d2",
+    "application/single_app/functions_data_management.py::_query_migration_catalog_count": "a0d8e3e794be594dc8b88dac2379d80f223098a714e00907087cd44eb4b8c9d0",
+    "application/single_app/functions_data_management.py::_query_migration_catalog_page": "fafa3af07a9d54210a1b0bbd51a1f8f15c050dacabfbcf570ad92555c5c812c2",
+    "application/single_app/functions_data_management.py::_read_backup_latest_item_state": "761360f0550f3783cc99feba930fa92d9548af185505059ca48e6bdee69c2375",
+    "application/single_app/functions_data_management.py::_read_data_management_migration_review_authorization": "c759710fd8119948ef8fd983b9c266cb7be1a7034f3de0d463a2c60e76d9f443",
+    "application/single_app/functions_data_management.py::_read_data_management_restore_review_authorization": "e37241e4af436a9e5be80a0e5fcf9baa299f64785e9f5393aec6b163d66a9d13",
+    "application/single_app/functions_data_management.py::_read_job": "2eaed14cb506562efb27bc015e966b5a7262d9cf45c644f87ddce7f69c97b606",
+    "application/single_app/functions_data_management.py::_record_backup_latest_item_state": "47dfcc0a544edbe91ac0acdbf7293f45b0e574b6532830764704c8ccf089eae5",
+    "application/single_app/functions_data_management.py::_record_backup_retention_cleanup_run": "be93b23cbade98de88196f782f7ac51e02c683408c22a8852dccee4c6b6d5d33",
+    "application/single_app/functions_data_management.py::_renew_backup_source_lock": "2a56011e7ff58947ac8c82a31e3cec5b5b8cc41a552841107dd38f18d00f982e",
+    "application/single_app/functions_data_management.py::_renew_migration_destination_lock": "32b3e92ec2ef121d529b56692ac27d0a86176399ba80501a0d2fba1ec7b6e1a3",
+    "application/single_app/functions_data_management.py::_replace_job": "cc0cc8e6550aba07e03578d4490d4195a477f77ffcb33e137218a4a198dd7470",
+    "application/single_app/functions_data_management.py::_save_data_management_job": "8a79879bf7decef4c23dd8ba14326af1a7c63485f5e619c08cb52de0949f76fe",
+    "application/single_app/functions_data_management.py::_source_blob_reference_exists_in_plan": "085f5c54bcf1662dde9eccdde6c770794270b86d15b0e9603d9cf81d46debcf8",
+    "application/single_app/functions_data_management.py::_sync_backup_latest_item_state_from_manifest": "2beedb7277172cedf48ac16ad31a98b93811ddf89cccddf214754c42ed8fc1d7",
+    "application/single_app/functions_data_management.py::_target_cosmos_container_has_records": "131b1f3acc02b3ffbac406812d5c26011f43e28b9a8e495ad6fa0dc740f870a2",
+    "application/single_app/functions_data_management.py::_validate_mirror_deletion_candidate": "3522b2f51562af036661ce37e3faf22d2307a275406992c4892f5c8db1ad046b",
+    "application/single_app/functions_data_management.py::_write_backup_manifest_batch": "98b74112bc7c19d27b8fb1379843859854393e1ee82d282f8660cf13e6fe4dd7",
+    "application/single_app/functions_data_management.py::_write_migration_manifest_batch": "e2faee10b7c206a54f41ad9e192c84194c3d264abae00f301c4192de1a42cd91",
+    "application/single_app/functions_data_management.py::_write_mirror_deletion_candidate_batch": "1fadc961c333fbd7379f3e59f87c05c702b1c2553b217bc1319d2bdae123e197",
+    "application/single_app/functions_data_management.py::create_data_management_job_item": "f6453c74101a25f8620cd371c79f92dab7c23ed23465854659b2831da8edd277",
+    "application/single_app/functions_data_management.py::create_data_management_migration_review_authorization": "5cefe8fd227a67c798095965e59e1ec38c815dea05e5f60af6a5cdae668df2a1",
+    "application/single_app/functions_data_management.py::create_data_management_restore_review_authorization": "5f90d6d0e76a901a746f994c135fbe8bb9a4cc2314d452e7a5c2ffe280fe5dca",
+    "application/single_app/functions_data_management.py::generate_data_management_encryption_key": "180609acd4cc6c1c003803594e556e129ef21327e867d2db81600930f5c4cfe8",
+    "application/single_app/functions_data_management.py::get_data_management_cosmos_editor_document": "17a709663874c75e11dcd2d8b15c2b1b201d5331491431f665b24f3209cef581",
+    "application/single_app/functions_data_management.py::get_data_management_job_items": "5a8c6215749e9b45a937f4344fcd4528b3a2c60d67860ceae3f85c2aa0a6e11c",
+    "application/single_app/functions_data_management.py::get_data_management_settings": "a73c6e96a83e4fa504e9ac3102407d8d4bbafe630c0d305056e1713dd58c4803",
+    "application/single_app/functions_data_management.py::get_recoverable_data_management_jobs": "856c80f9a9f76d8e99dfd9e118de43e6d21f66cf5fe04c17105e4cbb1085116b",
+    "application/single_app/functions_data_management.py::iter_data_management_migration_manifest_entries": "25fc18c39be2de340cb0a9a59cf8c15c9773ea157ec531836f3e82cec2508438",
+    "application/single_app/functions_data_management.py::query_data_management_cosmos_editor_documents": "c5879ada3125348324e795f125bb7446b19c45526f69100ada1a0acdfbf69947",
+    "application/single_app/functions_data_management.py::queue_data_management_job": "a2a1c9a65ee939e6b42ddf2d7203a1a975b4b19784bbbcde3201329ec57f12cf",
+    "application/single_app/functions_data_management.py::release_data_management_migration_review_reservation": "3c812d703d9939ead97b9e12646033b0a95cdd974afe7f00a580109df1f96d92",
+    "application/single_app/functions_data_management.py::release_data_management_restore_review_reservation": "b919e7e5d04f5f80e3a12b6f91c687d1ec545d5cd94bbac62546f71ad20657d7",
+    "application/single_app/functions_data_management.py::resolve_data_management_migration_manifest_item": "88937eea767d9d5445bd3d92d67c49a8287d14299e349f73643af8882d65c769",
+    "application/single_app/functions_data_management.py::save_data_management_cosmos_editor_document": "3049f753a42d99bf2ef08c82c3755734c51a9ade2e2d826be6144b3eee9508e3",
+    "application/single_app/functions_data_management.py::update_data_management_settings": "92872a37648ba3a6366c68388157e5ba82edd5e06f22d32f7ffe2bdfd41d9884",
     "application/single_app/functions_data_management_search_write_fence.py::_create_or_read_gate": "ffb90b09341ccbf0e8d77e41f95af5cfcde74453d0ce59dd2a0f0404631a152b",
     "application/single_app/functions_data_management_search_write_fence.py::_read_gate": "fc002ccbcc7d8d55ebf8239165585470136c964b2f80bc8aca9281ec7b2e0c7d",
     "application/single_app/functions_data_management_search_write_fence.py::_read_target_migration_coordinator": "e2065d4aa4740f90bd3ea0650b11272d691d29245e2356171eb51b12d4973a50",

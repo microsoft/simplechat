@@ -80,6 +80,7 @@ from functions_data_management_backup_state import (
     BACKUP_RESOURCE_STATUS_CANCELED,
     BACKUP_RESOURCE_STATUS_COMPLETED,
     BACKUP_RESOURCE_STATUS_FAILED,
+    BACKUP_RESOURCE_STATUS_PENDING,
     build_backup_configuration_fingerprint,
     complete_backup_attempt,
     complete_backup_resource,
