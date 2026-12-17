@@ -1,0 +1,95 @@
+# functions_answer_delivery.py
+
+"""
+What an answer's check does to the answer, for a chat turn and a saved workflow's task alike.
+
+The check is made by ``functions_task_completeness.check_and_correct``, and which findings an
+answer is delivered with is its ``answer_deliverable_with_gaps``. This module holds the rest of
+what both do with the outcome, so the two cannot drift apart:
+
+- the last attempt's rule (``last_attempt_delivers``, ``mark_last_attempt``): with no attempt to
+  follow, an answer that passed its format rules is delivered even when its check did not finish;
+- the notes the reply carries below the answer (``answer_check_notes``);
+- the local date and time the check is given (``local_time_piece``).
+
+Each caller says when an attempt is its last. A chat turn counts its attempts
+(``functions_orchestration_final_attempt``). A workflow task's check is always the last, because
+no attempt follows one that did not pass (``functions_workflow_answer_check``).
+
+Version: 1.0.273
+Implemented in: 1.0.273
+"""
+
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from functions_task_completeness import (
+    FINAL_ATTEMPT_KEY, PERSON_ONLY_NOTE_HEADING, answer_deliverable_with_gaps, person_only_note,
+    unmet_requirements_note,
+)
+
+FINAL_ATTEMPT_NOTE_HEADING = "This answer was delivered without passing its final check:"
+# The delivered-with-gaps note lists every verdict the check gave (from 1.0.83 a difference
+# too). What it cannot say is that the check never finished.
+CHECK_UNFINISHED_LINE = "The final check of this answer could not be completed."
+
+
+def last_attempt_delivers(state):
+    """Whether only being the last attempt delivers this answer.
+
+    True for a check that did not pass, whose answer the delivered-with-gaps rule alone withholds
+    and whose format rules passed. A broken format is never delivered.
+    """
+    return (
+        isinstance(state, dict) and state.get("status") in ("incomplete", "verification_unavailable")
+        and not answer_deliverable_with_gaps(state)
+        and answer_deliverable_with_gaps({**state, FINAL_ATTEMPT_KEY: True})
+    )
+
+
+def mark_last_attempt(state, report):
+    """Mark a check's state and public report, in place, as delivered by the last attempt's rule."""
+    state[FINAL_ATTEMPT_KEY] = True
+    if isinstance(report, dict):
+        report[FINAL_ATTEMPT_KEY] = True
+
+
+def final_attempt_note(reports):
+    """What the reply adds after an answer the last attempt delivered, or ''.
+
+    ``reports`` are public completeness reports. Only a report marked by ``mark_last_attempt`` and
+    delivered counts. ``unmet_requirements_note`` lists every verdict its check gave; this note
+    adds the one thing it cannot: a check that never finished, whose requirements were never all
+    assessed. Closed words only.
+    """
+    unfinished = any(
+        isinstance(report, dict) and report.get(FINAL_ATTEMPT_KEY) is True
+        and report.get("delivered_with_gaps") is True and report.get("status") == "verification_unavailable"
+        for report in reports or ()
+    )
+    return f"{FINAL_ATTEMPT_NOTE_HEADING}\n- {CHECK_UNFINISHED_LINE}" if unfinished else ""
+
+
+def answer_check_notes(reports, *, person_heading=PERSON_ONLY_NOTE_HEADING):
+    """The notes a reply carries below its answer, in order, without the empty ones.
+
+    What the check could not confirm, that it did not finish (from 1.0.85), and what only the
+    person can give, which the answer says it is missing (from 1.0.132); ``person_heading`` says where
+    they give it. Deterministic, model-free.
+    """
+    notes = (unmet_requirements_note(reports), final_attempt_note(reports), person_only_note(reports, person_heading))
+    return [note for note in notes if note]
+
+
+def local_time_piece(moment, zone):
+    """``moment``, an ISO time, as the local date, weekday and time in ``zone``; {} when unreadable."""
+    try:
+        started = datetime.fromisoformat(moment.replace("Z", "+00:00"))
+        local_zone = ZoneInfo(zone)
+    except (AttributeError, TypeError, ValueError, OSError, KeyError):
+        return {}
+    local = (started if started.tzinfo else started.replace(tzinfo=timezone.utc)).astimezone(local_zone)
+    return {
+        "local_date": local.date().isoformat(), "weekday": local.strftime("%A"),
+        "local_time": local.strftime("%H:%M"), "time_zone": zone,
+    }

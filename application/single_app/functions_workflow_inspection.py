@@ -8,7 +8,8 @@ import re
 from content_screening.contracts import ScreeningError
 from functions_analysis_access import AnalysisResultUnavailable, resolve_analysis_source_manifest
 from functions_document_analysis_results import normalize_analysis_options
-from functions_workflow_bindings import WorkflowInputError, authorize_workflow_reference
+from functions_workflow_bindings import authorize_workflow_reference
+from functions_workflow_definition_contract import WorkflowInputError
 from functions_workflow_definitions import (
     WorkflowDefinitionConflict, WorkflowDefinitionError, normalize_workflow_definition,
     normalize_workflow_references, workflow_definition_revision,

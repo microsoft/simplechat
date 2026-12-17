@@ -4,7 +4,7 @@
 import json
 from copy import deepcopy
 
-from functions_workflow_bindings import WorkflowInputError
+from functions_workflow_definition_contract import WorkflowInputError
 from functions_analysis_access import (
     ANALYSIS_UNAVAILABLE_CONTAINER,
     ANALYSIS_UNAVAILABLE_SAVED_RESULT,
@@ -17,9 +17,8 @@ from functions_workflow_identity import canonical_digest, workflow_execution_id,
 from functions_workflow_node_results import (
     authorize_workflow_node_result_read, load_workflow_node_input, open_workflow_record_input,
 )
-from functions_workflow_results import (
-    WorkflowResultNotReadyError, _build_task_result, persist_workflow_task_result, workflow_result_summary,
-)
+from functions_workflow_results import _build_task_result, persist_workflow_task_result, workflow_result_summary
+from functions_workflow_result_sections import WorkflowResultNotReadyError
 
 
 # Pause reasons for a loop item that could not be read, by AnalysisResultUnavailable.family.
@@ -89,7 +88,8 @@ class WorkflowFlowRunner:
         if source.get("kind", "node_output") != "repeat_state":
             return self.producer(source["node_id"])
         from functions_workflow_node_results import load_node_result
-        from functions_workflow_repeat_state import current_repeat_state, repeat_node
+        from functions_workflow_repeat_state import current_repeat_state
+        from functions_workflow_repeat_proofs import repeat_node
 
         slot, receipt = current_repeat_state(
             self.workflow, self.run_id, self.execution.iteration_path, source,
@@ -148,7 +148,7 @@ class WorkflowFlowRunner:
                 "control": True}
 
     def resolve(self, bindings, *, condition=None, stream_collections=False, metadata_only=False):
-        from functions_workflow_results import _require_completed_result
+        from functions_workflow_result_sections import _require_completed_result
 
         inputs, receipts, values, record_inputs = [], [], {}, []
         for binding in bindings:
@@ -412,9 +412,8 @@ class WorkflowFlowRunner:
             )
 
     def _for_each(self, node, region_id):
-        from functions_workflow_iterations import (
-            freeze_workflow_loop, frozen_item_receipt, read_frozen_item,
-        )
+        from functions_workflow_iterations import freeze_workflow_loop
+        from functions_workflow_loop_proofs import frozen_item_receipt, read_frozen_item
         from functions_workflow_loop_inputs import WorkflowLoopInputError
 
         parent_path = deepcopy(self.execution.iteration_path)
@@ -542,7 +541,7 @@ class WorkflowFlowRunner:
 
     def _collect(self, node, region_id):
         from functions_workflow_collect import collect_workflow_loop
-        from functions_workflow_iterations import load_frozen_loop, loop_execution_identity
+        from functions_workflow_loop_proofs import load_frozen_loop, loop_execution_identity
 
         loop_node = self.compiled["nodes"][node["source"]["loop_id"]]["node"]
         identity = loop_execution_identity(

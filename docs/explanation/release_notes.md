@@ -15,6 +15,28 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   **List authoring** and **Flow authoring** are still there for structured workflows.
     *   (Ref: `WorkflowTaskBuilder.tsx`, `workflowBuilder.ts`, `workflowFlow.ts`, `test_workflow_task_builder.py`, `test_v2_workflow_task_builder.py`, `WORKFLOW_TASK_BUILDER.md`)
 
+### **(v1.0.274)**
+
+#### Bug Fixes
+
+*   **Workflow Result Readers No Longer Import Each Other in a Ring**
+    *   The modules that read a workflow's saved results, loop items, Repeat until states, files and publications imported each other in a ring. Fourteen such links are gone.
+    *   The pieces both sides need moved into eight modules of their own, such as `functions_workflow_result_sections` and `functions_workflow_file_output`.
+    *   Workflows, saved analysis and file publication behave as before. The import layering guard's allow-list goes from 90 to 76 links.
+    *   (Ref: `functions_workflow_results.py`, `functions_workflow_node_results.py`, `functions_workflow_result_sections.py`, `import_layers.json`, `test_workflow_result_layering.py`, `IMPORT_LAYERING_WORKFLOW_RESULTS_FIX.md`)
+
+### **(v1.0.273)**
+
+#### Bug Fixes
+
+*   **Workflows Deliver Their Answer When the Answer Check Has Findings**
+    *   A workflow could write a full answer and still end **Incomplete**, showing "Task failed" in its place, because the answer check could not confirm one line. The answer is now delivered, with a note below it that states what could not be confirmed, as chat already does. The run completes and its later tasks run.
+    *   A line about the run itself, such as when a briefing was prepared, is now checked against the run's own start time and record. Before, it could never be confirmed.
+    *   Something you ask for only in some case, such as "say so when no new documents are found", is no longer reported missing when the answer shows the case does not apply. This holds in chat too.
+    *   An answer whose check could not finish is delivered too, and its note says so. Workflows and chat now use one shared set of rules for what a check does to an answer.
+    *   An answer in the wrong format still ends the run as incomplete. **Resume run** on an earlier run that stopped only because of the check delivers the answer it had already written.
+    *   (Ref: `functions_answer_delivery.py`, `functions_workflow_answer_check.py`, `functions_workflow_runner.py`, `functions_claim_check.py`, `test_workflow_answers_delivered.py`, `WORKFLOW_ANSWERS_DELIVERED_FIX.md`)
+
 ### **(v1.0.271)**
 
 #### Bug Fixes

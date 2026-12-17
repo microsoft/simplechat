@@ -846,33 +846,6 @@ def _replace_publication_destination(container, receipt, updates):
     raise RuntimeError("The publication destination is busy.")
 
 
-def authorize_publication_status_read(user_id, status, *, actor_user_id):
-    """A workflow viewer does not inherit the publisher's destination permissions."""
-    destination = status["destination"]
-    scope = destination["workspace_scope"]
-    if scope == "personal":
-        if user_id != actor_user_id:
-            raise PermissionError("This publication destination is private to its requester.")
-        container = cosmos_user_documents_container
-    elif scope == "group":
-        assert_group_role(user_id, destination["group_id"], allowed_roles=("Owner", "Admin", "DocumentManager", "User"))
-        container = cosmos_group_documents_container
-    elif scope == "public" and find_public_workspace_by_id(destination["public_workspace_id"]):
-        container = cosmos_public_documents_container
-    else:
-        raise PermissionError("Publication destination access could not be confirmed.")
-    try:
-        document = container.read_item(item=status["document_id"], partition_key=status["document_id"])
-    except CosmosResourceNotFoundError:
-        return
-    field = {"personal": "user_id", "group": "group_id", "public": "public_workspace_id"}[scope]
-    if (
-        document.get(field) != (actor_user_id if scope == "personal" else destination[field])
-        or document.get("generated_artifact_publication_receipt_id") != status["id"]
-    ):
-        raise PermissionError("Publication destination access could not be confirmed.")
-
-
 def read_artifact_publication_request(document):
     """Resolve an existing request without granting source-content access."""
     binding = document.get(PUBLICATION_BINDING) or {}

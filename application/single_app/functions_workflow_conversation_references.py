@@ -18,7 +18,7 @@ from functions_workflow_definitions import (
 
 
 def _input_error(message):
-    from functions_workflow_bindings import WorkflowInputError
+    from functions_workflow_definition_contract import WorkflowInputError
 
     return WorkflowInputError(message)
 

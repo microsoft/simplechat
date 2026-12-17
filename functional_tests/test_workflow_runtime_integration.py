@@ -1,8 +1,9 @@
 # test_workflow_runtime_integration.py
 """
 Functional tests for durable submission and the actual workflow runner.
-Version: 1.0.235
+Version: 1.0.273
 Implemented in: 0.261.111
+A later task reads an answer delivered with findings: 1.0.273
 
 Queue, recreated worker, task checkpoint, approval, and projections run through
 production functions with isolated service boundaries and deterministic data.
@@ -208,6 +209,44 @@ def test_semantic_failure_does_not_invalidate_completed_effectful_invocation(int
     assert len(requests) == 1
     runtime.continue_durable_workflow_run(workflow, run_id)
     assert len(requests) == 1
+
+
+def test_a_later_task_reads_an_answer_delivered_with_findings_and_the_run_completes(integration):
+    """From 1.0.273: the findings stay in the reply, and the next task is given the answer alone."""
+    workflow, runner, services, make_store, clock, requests = integration
+    settings = {"allow_user_workflows": True, "enable_workflow_completeness_check": True}
+    services["settings"] = lambda: settings
+    runner["get_settings"] = lambda: settings
+    seen, replies = [], []
+    merge = runner["_merge_workflow_task_execution_results"]
+
+    def delivered(result, envelope, **kwargs):
+        seen.append(([item["task"]["id"] for item in kwargs["earlier_tasks"]], kwargs["workflow"]["_run_clock"]))
+        return result, {**envelope, "task_completeness": {
+            "version": 2, "status": "incomplete", "reason_code": "completeness_requirements_unmet",
+            "corrections": 0, "checks": 1, "max_corrections": 0, "delivered_with_gaps": True,
+            "requirements": [{"id": "claims_hold", "requirement": "Claims", "status": "unsupported", "shown": "POINT TO CONFIRM"}],
+        }}
+
+    def merged(results):
+        value = merge(results)
+        replies.append(value["reply"])
+        return value
+
+    runner["_check_workflow_completeness"] = delivered
+    runner["_merge_workflow_task_execution_results"] = merged
+    queued = runtime.queue_durable_workflow_run(workflow, actor_user_id="owner")
+    run_id = queued["run"]["id"]
+    runtime.continue_durable_workflow_run(workflow, run_id)
+    saved = services["runs"].read_item(item=run_id, partition_key="owner")
+    assert saved["status"] == "completed" and saved["success"] is True
+    assert {item["status"] for item in saved["task_results"]} == {"succeeded"}
+    # The second task ran, and was given the first one's output without the note.
+    assert len(requests) == 2
+    assert "POINT TO CONFIRM" not in str(requests[1]["messages"])
+    assert "POINT TO CONFIRM" in replies[-1]
+    assert [earlier for earlier, _clock in seen] == [[], ["extract"]]
+    assert all(set(run_clock) == {"started_at", "time_zone"} for _earlier, run_clock in seen)
 
 
 def test_structured_submission_and_real_runner_use_genuine_runtime_and_task_identities(integration, monkeypatch):

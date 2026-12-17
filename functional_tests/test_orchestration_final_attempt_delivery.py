@@ -32,6 +32,7 @@ from test_orchestration_dependency_runtime import (  # noqa: E402,F401
 )
 
 completeness = importlib.import_module("functions_task_completeness")
+answer_delivery = importlib.import_module("functions_answer_delivery")
 final_attempt = importlib.import_module("functions_orchestration_final_attempt")
 progress = importlib.import_module("functions_orchestration_progress")
 
@@ -222,19 +223,19 @@ def test_the_note_says_only_what_the_delivered_with_gaps_note_cannot():
     }
     # Every verdict the check gave is the delivered-with-gaps note's (from 1.0.83 a
     # contradiction too), so a finished check adds nothing here.
-    assert final_attempt.final_attempt_note([None, marked]) == ""
+    assert answer_delivery.final_attempt_note([None, marked]) == ""
     assert completeness.unmet_requirements_note([marked]).startswith(completeness.UNMET_NOTE_HEADING)
     # A check that never finished says so, in closed words, once.
     unfinished = {**marked, "status": "verification_unavailable"}
-    assert final_attempt.final_attempt_note([unfinished, unfinished]) == "\n- ".join((
-        final_attempt.FINAL_ATTEMPT_NOTE_HEADING, final_attempt.CHECK_UNFINISHED_LINE,
+    assert answer_delivery.final_attempt_note([unfinished, unfinished]) == "\n- ".join((
+        answer_delivery.FINAL_ATTEMPT_NOTE_HEADING, answer_delivery.CHECK_UNFINISHED_LINE,
     ))
-    assert "MATCHING_SUPPORT_RETENTION" not in final_attempt.final_attempt_note([unfinished])
+    assert "MATCHING_SUPPORT_RETENTION" not in answer_delivery.final_attempt_note([unfinished])
     # A report the last attempt did not mark, or one not delivered, adds nothing.
     for report in (
         {**unfinished, completeness.FINAL_ATTEMPT_KEY: False}, {**unfinished, "delivered_with_gaps": False},
     ):
-        assert final_attempt.final_attempt_note([report]) == ""
+        assert answer_delivery.final_attempt_note([report]) == ""
     print("Test passed!")
 
 
@@ -346,7 +347,7 @@ def test_the_last_attempt_is_wired_into_the_run_and_the_reply():
     assert composition.index(
         "deliver_on_final_attempt(completeness_state, completeness_report, context, step)"
     ) < composition.index("delivered_with_gaps = answer_deliverable_with_gaps(completeness_state)")
-    assert "final_attempt_note(reports)" in read("functions_orchestration_execution.py")
+    assert "content.extend(answer_check_notes(reports))" in read("functions_orchestration_execution.py")
     print("Test passed!")
 
 

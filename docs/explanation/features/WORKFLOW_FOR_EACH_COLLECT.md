@@ -244,7 +244,8 @@ authorized snapshot; they are not access grants.
 
 The main implementation extends the workflow compiler/identity, flow runner,
 structured execution/journal, and existing result readers. Focused
-`functions_workflow_iterations.py`, `functions_workflow_collections.py`,
+`functions_workflow_iterations.py`, `functions_workflow_loop_proofs.py`,
+`functions_workflow_collections.py`,
 `functions_workflow_collect.py`, `functions_workflow_loop_inputs.py`, and
 `functions_workflow_reporting.py` reuse those boundaries rather than creating a
 separate engine.

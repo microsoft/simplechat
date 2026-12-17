@@ -159,6 +159,7 @@ class RunHarness:
         self.observed = {}
         exception = lambda name: type(name, (Exception,), {})  # noqa: E731
         namespace = {
+            "RUN_CLOCK_FIELD": "_run_clock",
             "m365_display_time_zone": citations.m365_display_time_zone,
             "workflow_run_time_context": schedules.workflow_run_time_context,
             "WORKFLOW_SCHEDULED_TRIGGER_TYPES": schedules.WORKFLOW_SCHEDULED_TRIGGER_TYPES,
