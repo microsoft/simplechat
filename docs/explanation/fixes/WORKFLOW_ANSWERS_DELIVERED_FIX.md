@@ -99,6 +99,11 @@ also carries the task's inputs.
   chat turn's last attempt for each kind of check result, a broken format that is still withheld, the clock and record, a corrected answer, resuming an earlier run, and conditional
   items that are settled, left open, or shown by a claim that does not hold.
 - What a real model answers is measured only by runs of the deployed application.
+- `functional_tests/test_workflow_handoff_end_to_end.py` skips its 200-document case. Its fixture
+  model cannot answer the check, so the run used to end at its first task; now it goes on to
+  authorize every saved record again at each read, which grows with the square of the documents.
+  With the check passing, 10, 20 and 40 documents take 5, 15 and 55 seconds with this fix and
+  without it. The case was a listed known failure before.
 
 ## Impact
 
