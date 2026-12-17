@@ -762,6 +762,13 @@ function Builder({
             <CanvasContext.Provider value={context}>
                 <div className="relative flex min-h-0 flex-1">
                     <div ref={canvasRef} className="wf-builder-flow relative min-h-0 min-w-0 flex-1" role="group" aria-label="Workflow steps"
+                        onKeyDownCapture={(event) => {
+                            // React Flow treats Escape on a box as "select it". Here Escape backs out instead.
+                            if (event.key !== 'Escape' || !(event.target as HTMLElement).closest('.react-flow__node')) return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            escape();
+                        }}
                         onKeyDown={(event) => {
                             const target = event.target as HTMLElement;
                             if (['Delete', 'Backspace'].includes(event.key) && selected && target.closest('.react-flow__node')) {
