@@ -903,24 +903,40 @@ function withProducer(available: Availability, id: string, definite: boolean): A
     };
 }
 
+/** One problem in a draft, with the block or region it is about; '' when it is about the workflow. */
+export interface WorkflowFlowIssue {
+    nodeId: string;
+    message: string;
+}
+
 export interface WorkflowFlowAnalysis {
     errors: string[];
+    /** The same problems as `errors`, each with the block it was found on. */
+    issues: WorkflowFlowIssue[];
     available: Map<string, Set<string>>;
     definite: Map<string, Set<string>>;
     branchEnds: Map<string, Set<string>>;
 }
 
 export function analyzeWorkflowFlow(workflow: WorkflowDefinition): WorkflowFlowAnalysis {
-    const errors: string[] = [];
+    const issues: WorkflowFlowIssue[] = [];
+    // The block being checked, so each problem is recorded against the block that has it.
+    let owner = '';
+    const errors = {
+        push: (...messages: string[]) => messages.forEach((message) => issues.push({ nodeId: owner, message })),
+    };
     const available = new Map<string, Set<string>>();
     const definite = new Map<string, Set<string>>();
     const branchEnds = new Map<string, Set<string>>();
-    const result = { errors, available, definite, branchEnds };
-    if (workflow.definition_version !== 3) return result;
+    const result = { available, definite, branchEnds };
+    const finish = (): WorkflowFlowAnalysis => ({
+        ...result, errors: [...new Set(issues.map((issue) => issue.message))], issues,
+    });
+    if (workflow.definition_version !== 3) return finish();
     const unsupported = flowUnsupportedReason(workflow);
     if (unsupported || !isFlowRegion(workflow.flow)) {
         errors.push(unsupported || 'Structured control flow is required.');
-        return result;
+        return finish();
     }
     if (workflow.durable_execution !== true) errors.push('Structured control flow requires durable execution.');
     const producers = new Map(flowProducers(workflow).map((producer) => [producer.id, producer]));
@@ -935,9 +951,11 @@ export function analyzeWorkflowFlow(workflow: WorkflowDefinition): WorkflowFlowA
         ids.add(id);
     };
     const shape = (region: WorkflowFlowRegion, depth: number) => {
+        const enclosing = owner;
         register(region.id);
         if (depth > FLOW_MAX_DEPTH) errors.push(`Structured flow supports at most ${FLOW_MAX_DEPTH} nested regions.`);
         region.nodes.forEach((node) => {
+            owner = node.id;
             register(node.id);
             if (node.kind === 'task') {
                 if (!tasks.has(node.task_id)) errors.push(`Node ${node.id} references a missing task.`);
@@ -953,6 +971,7 @@ export function analyzeWorkflowFlow(workflow: WorkflowDefinition): WorkflowFlowA
                     .map((error) => `${node.id}: ${error}`));
             }
         });
+        owner = enclosing;
     };
     shape(root, 1);
     if (ids.size > FLOW_MAX_NODES) errors.push(`Structured flow supports at most ${FLOW_MAX_NODES} IDs.`);
@@ -1052,11 +1071,13 @@ export function analyzeWorkflowFlow(workflow: WorkflowDefinition): WorkflowFlowA
         if (count > FLOW_MAX_PREDICATE_NODES || JSON.stringify(condition).length > 16384) errors.push(`${label} exceeds the condition size limit.`);
     };
     const walk = (region: WorkflowFlowRegion, incoming: Availability, parents: WorkflowLoopControl[] = [], branch = false): Availability => {
+        const enclosing = owner;
         if (parents.length > 3) errors.push('At most three enclosing For each or Repeat frames are supported.');
         const inputs = new Map<number, Availability[]>();
         const exits: Availability[] = [];
         let current = incoming;
         region.nodes.forEach((node, index) => {
+            owner = node.id;
             current = combineAvailability([current, ...(inputs.get(index) ?? [])]);
             available.set(node.id, new Set(current.possible));
             definite.set(node.id, new Set(current.definite));
@@ -1213,11 +1234,14 @@ export function analyzeWorkflowFlow(workflow: WorkflowDefinition): WorkflowFlowA
         branchEnds.set(region.id, end.possible);
         available.set(region.id, end.possible);
         definite.set(region.id, end.definite);
+        owner = enclosing;
         return end;
     };
     const end = walk(root, { possible: new Set(), definite: new Set() });
     available.set(root.id, end.possible);
+    owner = root.id;
     checkBindings(root.outputs ?? [], end, 'Final outputs', []);
+    owner = '';
     const limits = workflow.limits;
     if (!isRecord(limits) || !Number.isInteger(limits.max_executions) ||
         Number(limits.max_executions) < 1 || Number(limits.max_executions) > DEFAULT_FLOW_LIMITS.max_executions) {
@@ -1227,8 +1251,7 @@ export function analyzeWorkflowFlow(workflow: WorkflowDefinition): WorkflowFlowA
         Number(limits.deadline_seconds) < 1 || Number(limits.deadline_seconds) > DEFAULT_FLOW_LIMITS.deadline_seconds) {
         errors.push('Elapsed deadline must be a whole number from 1 to 86,400 seconds, including waits.');
     }
-    result.errors = [...new Set(errors)];
-    return result;
+    return finish();
 }
 
 export function predicateSummary(condition: WorkflowPredicate): string {

@@ -18,7 +18,7 @@ SimpleChat calls your models with one shared credential, so API Management (APIM
 
 You need both. The header alone limits nothing, and SimpleChat has no token limit setting of its own for this.
 
-Use version **1.0.277** or later. The identity header arrived in **0.250.203**, but earlier versions leave it out of some background calls and do not show your rate limit message when a quota runs out.
+Use version **1.0.277** or later.
 
 ## Before you start
 
