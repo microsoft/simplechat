@@ -2413,7 +2413,8 @@ def plan_request(
     ]
     person_fields['words'] = PersonWords(
         [written.get('request', context.get('original_message')), *(written.get('texts') or ()),
-         *answer_texts(person_fields['answers'])],
+         # A form's answer is for the one item it was asked for, so it is no text for every item.
+         *answer_texts(clarification_values(context.get('clarifications')))],
         addresses=written.get('addresses') or (),
         read_earlier=(lambda: read_messages(earlier_ids)) if callable(read_messages) and earlier_ids else None,
     )
@@ -3604,6 +3605,7 @@ def plan_request(
                     # next plan no longer names them.
                     people_told.extend(person_field_findings(
                         plan, person_fields['actions'], person_fields['answers'], words=person_fields['words'],
+                        kept=person_fields['kept'],
                     ).get(RULE_NOT_WRITTEN) or ())
                 if exc.rule in STANDING_RULES | PERSON_FIELD_RULES:
                     # Never what ends a turn (from 1.0.262). An output no step reads is asked about
@@ -3626,6 +3628,8 @@ def plan_request(
                         asked_again = True
                         break
                     standing.add(exc.rule)
+                    # The person fields are told all at once, so what was told with this stands too.
+                    standing.update(item['rule'] for item in feedback.get('person_fields_not_settled') or ())
                     if exc.rule == RULE_CHANGED_OUTPUT_NOT_REMADE:
                         not_remade = feedback.get('outputs_to_change_no_step_makes_again') or []
                     log_event(

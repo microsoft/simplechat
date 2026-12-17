@@ -78,13 +78,29 @@ class McpPlugin(BasePlugin):
         """
         if function_name in self.READ_ONLY_FUNCTIONS:
             return True
-        name, field = function_name, "function_name"
-        if function_name == "call_tool":
-            name, field = str((arguments or {}).get("tool_name") or "").strip(), "original_name"
-        tools = [tool for tool in self._tools if name and tool.get(field) == name]
+        tools = self._called_tools(function_name, arguments)
         return bool(tools) and all(
             (tool.get("annotations") or {}).get("readOnlyHint") is True for tool in tools
         )
+
+    def _called_tools(self, function_name, arguments=None):
+        name, field = function_name, "function_name"
+        if function_name == "call_tool":
+            name, field = str((arguments or {}).get("tool_name") or "").strip(), "original_name"
+        return [tool for tool in self._tools if name and tool.get(field) == name]
+
+    def call_parameters(self, function_name, arguments=None):
+        """The arguments a configured tool's own input schema states (from 1.0.269)."""
+        tools = self._called_tools(function_name, arguments)
+        schema = tools[0].get("input_schema") if len(tools) == 1 else None
+        properties = schema.get("properties") if isinstance(schema, dict) else None
+        if function_name == "call_tool" or not isinstance(properties, dict):
+            # ``call_tool`` takes the tool's arguments inside one of its own; it checks them itself.
+            return None
+        return {
+            name: {"required": name in (schema.get("required") or []), "schema": field}
+            for name, field in properties.items() if isinstance(field, dict)
+        }
 
     def _validate_manifest(self):
         if not isinstance(self.manifest, dict) or resolve_action_type(self.manifest) != MCP_PLUGIN_TYPE:
@@ -189,6 +205,8 @@ class McpPlugin(BasePlugin):
         tool_function.__name__ = function_name
         tool_function.__qualname__ = f"McpPlugin.{function_name}"
         wrapped_function = plugin_function_logger("McpPlugin")(tool_function)
+        # The function is not a method, so it names the plugin whose definition says what it does.
+        wrapped_function.simplechat_plugin = self
         return kernel_function(name=function_name, description=description)(wrapped_function)
 
     @plugin_function_logger("McpPlugin")

@@ -2,7 +2,7 @@
 # test_orchestration_person_fields.py
 """
 Functional test for the fields of an email or invite that only a person gives, as a plan states them.
-Version: 1.0.268
+Version: 1.0.269
 Implemented in: 1.0.268
 
 This test ensures, through the real planner loop on the scrubbed turns of TRE-15 and OIG-10 in
@@ -13,6 +13,7 @@ planner ends the turn, whatever it states; and that the values, forms and notes 
 statement are exact. The model is the only stub.
 """
 
+import importlib
 import json
 import os
 import sys
@@ -180,6 +181,279 @@ def test_a_person_already_asked_in_this_turn_is_not_asked_again(harness):  # noq
     kind, _plan, told, stood = plan_turn(harness, [plan, plan], person_field_answers=given)
     assert kind == "plan" and fields.RULE_ALREADY_ASKED in told[0]
     assert fields.RULE_ALREADY_ASKED in stood
+
+
+# --- one answer, one item -------------------------------------------------------------------------
+
+BOB, CAROL = "bob@example.test", "carol@example.test"
+BOBS_ANSWER = {"answers": [
+    {"function": "send_mail", "field": "to_recipients", "item": 1, "subject": "For Bob", "value": [BOB]},
+], "not_given": [
+    {"function": "send_mail", "field": "to_recipients", "item": 2, "subject": "For Carol", "reason": fields.NOT_GIVEN},
+]}
+
+
+def email(subject, origin="answer", item=1, **extra):
+    return stated("send_mail", "to_recipients", origin, item=item, **({"subject": subject} if subject else {}), **extra)
+
+
+def two_steps(first, second):
+    """The saved turn's plan with its two operation steps both sending mail."""
+    plan = plan_for("TRE-15", {"mail": first, "meeting": second})
+    next(step for step in plan["steps"] if step["step_id"] == "meeting")["arguments"]["action_ref"] = MAIL
+    return plan
+
+
+LAYOUTS = {
+    "same numbers": lambda **extra: plan_for("TRE-15", {
+        "mail": [email("For Bob"), email("For Carol", item=2, **extra)], "meeting": []}),
+    "swapped numbers": lambda **extra: plan_for("TRE-15", {
+        "mail": [email("For Carol", **extra), email("For Bob", item=2)], "meeting": []}),
+    "two steps": lambda **extra: two_steps([email("For Carol", **extra)], [email("For Bob")]),
+}
+
+
+def recipients_of(plan):
+    return {
+        entry["subject"]: (entry["origin"], entry.get("value"))
+        for step in plan["steps"] for entry in step.get("person_fields") or ()
+    }
+
+
+@pytest.mark.parametrize("extra", [{}, {"value": [BOB]}], ids=["no value", "the other email's value"])
+@pytest.mark.parametrize("layout", sorted(LAYOUTS))
+def test_a_replanned_turn_keeps_each_answer_with_its_own_email(harness, layout, extra):  # noqa: F811
+    """1.0.268 gave the second email the first one's address, whatever its number was."""
+    plan = LAYOUTS[layout](**extra)
+    kind, accepted, told, stood = plan_turn(harness, [plan, plan], person_field_answers=BOBS_ANSWER)
+    assert kind == "plan" and fields.RULE_NOT_ANSWERED in told[0] and "no_such_answer_for_this_item" in told[0]
+    assert fields.RULE_NOT_ANSWERED in stood
+    assert recipients_of(accepted) == {"For Bob": ("answer", [BOB]), "For Carol": ("ask", None)}
+
+
+@pytest.mark.parametrize("extra", [{}, {"value": [BOB]}], ids=["no value", "the answered value"])
+@pytest.mark.parametrize("swapped", [False, True])
+def test_a_replanned_turn_fills_in_nothing_where_two_steps_share_the_answered_subject(harness, swapped, extra):  # noqa: F811
+    """The answer was for one step's "Update". A new plan cannot say which of the two that was."""
+    given = {key: [{**entry, "subject": "Update"} for entry in entries] for key, entries in BOBS_ANSWER.items()}
+    steps = [[email("Update", **extra)], [email("Update", "ask")]]
+    plan = two_steps(*(reversed(steps) if swapped else steps))
+    kind, accepted, told, stood = plan_turn(harness, [plan, plan], person_field_answers=given)
+    assert kind == "plan" and "no_such_answer_for_this_item" in told[0] and "subject_shared" in told[0]
+    assert len(told) == 1 and stood, "every finding goes back at once, and only once"
+    for step_id in ("mail", "meeting"):
+        assert [(entry["origin"], entry.get("value")) for entry in entries_of(accepted, step_id)] == [("ask", None)]
+
+
+AUTOMATIC = ("auto_send", "draft_delayed")
+
+
+def answered_record(at_call=False, given=True):
+    """A run whose form asked for both recipients and was given Bob's, as the run keeps it."""
+    def point(number, subject):
+        return {
+            "key": f"earlier:send_mail:{number}:to_recipients", "step_id": "mail", "function": "send_mail",
+            "item": number, "field": "to_recipients", "type": "people", "subject": subject,
+            **({"reason": fields.POINT_VALUE_REQUIRED} if at_call else {}),
+        }
+    points = [point(1, "For Bob"), point(2, "For Carol")]
+    return {"step_field_requests": [{
+        "request_id": "input_1", "run_id": "run-1", "step_id": "mail", "outcome": "answered", "raised": True,
+        **({"at_call": True} if at_call else {}), "points": points, "expires_at": 0,
+        "values": {points[0]["key"]: [BOB]} if given else {},
+    }]}
+
+
+def relabelled(layout):
+    """Bob's email uses its answer. Carol's states the same address as given by the request."""
+    return LAYOUTS[layout](origin="request", value=[BOB])
+
+
+def made_with(plan, record, mode):
+    """What the steps of an accepted plan may then send, by the production form rules and write gate."""
+    forms = importlib.import_module("functions_orchestration_field_requests")
+    requests = forms.FieldRequests(
+        read=lambda: record, update=record.update, user_id="owner", conversation_id="conversation-1",
+        run_id="run-2", can_ask=True, drafts=lambda steps: [],
+    )
+    sent, unasked, reasons = [], [], {}
+    for step in plan["steps"]:
+        if not step.get("person_fields"):
+            continue
+        resolved = requests.resolve(step)
+        unasked += [point["subject"] for point in fields.asked_points(step) if point["key"] not in resolved]
+        gate = fields.PersonFieldGate(fields.gate_items(step, resolved), modes={"send_mail": mode})
+        for subject in dict.fromkeys(entry["subject"] for entry in step["person_fields"]):
+            parameters = {"subject": subject, "to_recipients": [BOB], "body_content": "The update."}
+            if gate.check("send_mail", parameters) is None:
+                gate.made("send_mail", parameters)
+                sent.append(subject)
+        reasons.update({entry["label"]: entry["reason"] for entry in gate.not_made()})
+    return sent, unasked, reasons
+
+
+@pytest.mark.parametrize("at_call", [False, True], ids=["form before the step", "form at a call"])
+@pytest.mark.parametrize("mode", AUTOMATIC)
+@pytest.mark.parametrize("layout", sorted(LAYOUTS))
+def test_calling_an_answer_the_request_does_not_give_it_to_another_email(harness, layout, mode, at_call):  # noqa: F811
+    """The form's answer is Bob's, whatever origin the plan states for it on Carol's email."""
+    record, plan = answered_record(at_call), relabelled(layout)
+    given = importlib.import_module("functions_orchestration_field_requests").person_field_answers(record)
+    kind, accepted, told, stood = plan_turn(
+        harness, [plan, plan], mode=mode, original_message="Email Bob and Carol.", person_field_answers=given,
+    )
+    assert kind == "plan" and len(told) == 1 and fields.RULE_NOT_WRITTEN in stood
+    assert fields.ADDRESS_OF_ANOTHER_ITEM in told[0] and fields.ADDRESS_NOT_WRITTEN not in told[0]
+    assert recipients_of(accepted) == {"For Bob": ("answer", [BOB]), "For Carol": ("ask", None)}
+    sent, unasked, reasons = made_with(accepted, record, mode)
+    assert sent == ["For Bob"] and unasked == [], "nothing goes to Bob for Carol, and nobody is asked again"
+    assert reasons == {"For Carol": fields.NOT_GIVEN}
+
+
+@pytest.mark.parametrize("mode", AUTOMATIC)
+def test_an_email_may_state_its_own_answer_as_given_by_the_request(harness, mode):  # noqa: F811
+    """The person did give it for this email. Each address of the list is judged by itself."""
+    typed = "ann@example.test"
+    plan = plan_for("TRE-15", {
+        "mail": [email("For Bob", "request", value=[BOB, typed]), email("For Carol", "ask", item=2)], "meeting": [],
+    })
+    given = {"answers": BOBS_ANSWER["answers"], "not_given": []}
+    kind, accepted, told, _stood = plan_turn(
+        harness, [plan, plan], mode=mode, original_message=f"Copy {typed}.", person_field_answers=given,
+    )
+    assert kind == "plan" and not any(fields.RULE_NOT_WRITTEN in text for text in told)
+    assert recipients_of(accepted)["For Bob"] == ("request", [BOB, typed])
+
+
+def test_each_address_is_told_with_its_own_problem(harness):  # noqa: F811
+    invented, typed = "made.up@example.test", "ann@example.test"
+    plan = plan_for("TRE-15", {"mail": [
+        email("For Bob"), email("For Carol", "request", item=2, value=[BOB, invented, typed]),
+    ], "meeting": []})
+    words = fields.PersonWords([f"Email {typed}."])
+    found = fields.person_field_findings(plan, offered(mode="auto_send"), BOBS_ANSWER["answers"], words=words)
+    assert [(item["item"], item["problem"], item["people"]) for item in found[fields.RULE_NOT_WRITTEN]] == [
+        (2, fields.ADDRESS_NOT_WRITTEN, [invented]), (2, fields.ADDRESS_OF_ANOTHER_ITEM, [BOB]),
+    ]
+
+
+@pytest.mark.parametrize("mode", AUTOMATIC)
+@pytest.mark.parametrize("words", [
+    {"original_message": f"Email {BOB} twice."},
+    {"original_message": "Email Bob twice.", "clarifications": [
+        {"question": "Who is it?", "action": "accept", "answer": {"who": BOB}},
+    ]},
+    {"original_message": "Email Bob twice.", "person_words": {"texts": [f"Send both to {BOB}."]}},
+], ids=["the message", "the planner's own question", "the plan editor"])
+def test_an_address_the_person_also_wrote_serves_every_email(harness, mode, words):  # noqa: F811
+    kind, accepted, told, _stood = plan_turn(
+        harness, [relabelled("same numbers")], mode=mode, person_field_answers=BOBS_ANSWER, **words,
+    )
+    assert kind == "plan" and told == []
+    assert recipients_of(accepted) == {"For Bob": ("answer", [BOB]), "For Carol": ("request", [BOB])}
+
+
+def test_a_reviewed_email_keeps_the_address_and_does_not_pass_it_on(harness):  # noqa: F811
+    kind, accepted, told, _stood = plan_turn(
+        harness, [relabelled("same numbers")], mode="draft_manual", original_message="Email Bob and Carol.",
+        person_field_answers=BOBS_ANSWER,
+    )
+    assert kind == "plan" and told == []
+    assert recipients_of(accepted)["For Carol"] == ("request", [BOB])
+    assert [entry.get(fields.REVIEWED_ONLY) for entry in entries_of(accepted, "mail")] == [None, True]
+    assert fields.given_addresses(accepted, BOBS_ANSWER["answers"]) == []
+
+
+@pytest.mark.parametrize("mode", AUTOMATIC)
+@pytest.mark.parametrize("typed", [False, True])
+def test_a_plan_made_from_one_that_held_anothers_answer_does_not_keep_it(harness, mode, typed):  # noqa: F811
+    """1.0.268 saved such an entry as given. Nothing in it says that a form gave the address."""
+    plan = relabelled("same numbers")
+    saved = {**plan, fields.PERSON_FIELDS_VERSION_KEY: fields.PERSON_FIELDS_VERSION}
+    assert fields.given_addresses(saved) == [BOB]
+    addresses = fields.given_addresses(saved, BOBS_ANSWER["answers"])
+    kind, accepted, told, _stood = plan_turn(
+        harness, [plan, plan], mode=mode, person_field_answers=BOBS_ANSWER,
+        original_message=f"Email {BOB} twice." if typed else "Email Bob and Carol.",
+        person_words={"texts": ["Make both shorter."], "addresses": addresses},
+    )
+    assert kind == "plan" and addresses == [] and len(told) == (0 if typed else 1)
+    assert recipients_of(accepted)["For Carol"] == (("request", [BOB]) if typed else ("ask", None))
+
+
+def test_a_copied_person_given_only_for_another_email_is_left_out_and_the_reason_is_true(harness):  # noqa: F811
+    plan = plan_for("TRE-15", {"mail": [
+        email("For Bob"), email("For Carol", "request", item=2, value=[CAROL]),
+        stated("send_mail", "cc_recipients", "request", item=2, subject="For Carol", value=[BOB]),
+    ], "meeting": []})
+    _kind, accepted, told, _stood = plan_turn(
+        harness, [plan, plan], mode="auto_send", original_message=f"Email {CAROL}.", person_field_answers=BOBS_ANSWER,
+    )
+    assert fields.ADDRESS_OF_ANOTHER_ITEM in told[0]
+    note = fields.left_out_note(accepted, [{"step_id": "mail", "status": "completed"}])
+    assert f"{BOB} is not copied on the email: you did not give the address for this email" in note
+
+
+@pytest.mark.parametrize("value, filled", [(None, False), ([BOB], True)])
+def test_an_answer_to_the_planners_own_question_is_never_filled_in(value, filled):
+    answers = fields.clarification_values([{"action": "accept", "answer": {"who": BOB}}])
+    given = {"value": value} if value else {}
+    plan = two_steps([email("First", **given)], [email("Second", "request", value=[CAROL])])
+    words = fields.PersonWords([CAROL, BOB])
+    found = fields.person_field_findings(plan, offered(), answers, words=words)
+    assert (fields.RULE_NOT_ANSWERED in found) is not filled
+    settled = recipients_of(fields.settle_person_fields(plan, offered(), answers, words=words))
+    assert settled["First"] == (("answer", [BOB]) if filled else ("ask", None))
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_an_answer_saved_without_a_subject_is_used_only_where_one_email_can_be_meant(split):
+    answer = {"function": "send_mail", "field": "to_recipients", "item": 1, "value": [BOB]}
+    single = plan_for("TRE-15", {"mail": [email(None)], "meeting": []})
+    assert fields.person_field_findings(single, offered(), [answer]) == {}
+    assert fields.RULE_NOT_ANSWERED in fields.person_field_findings(single, offered(), [{**answer, "one_of_several": True}])
+    entries = [email("For Bob"), email("For Carol", "ask", item=2)]
+    double = two_steps(entries[:1], entries[1:]) if split else plan_for("TRE-15", {"mail": entries, "meeting": []})
+    assert fields.RULE_NOT_ANSWERED in fields.person_field_findings(double, offered(), [answer])
+
+
+@pytest.mark.parametrize("first, second, problem", [
+    (email("Update", "ask"), email("Update", "request", item=2, value=[BOB]), "subject_shared"),
+    (email(None, "ask"), email("Update", "request", item=2, value=[BOB]), "subject_missing"),
+    (email("Update", "request", value=[CAROL]), email("Update", "request", item=2, value=[BOB]), None),
+    (email("Update", "ask"), email("Update ", "ask", item=2), "subject_shared"),
+    (email("Update", "ask"), email("update", "ask", item=2), None),
+])
+def test_a_subject_is_needed_only_where_a_value_has_to_find_its_email(first, second, problem):
+    for plan in (plan_for("TRE-15", {"mail": [first, second], "meeting": []}), two_steps([first], [second])):
+        for step in plan["steps"]:
+            if "person_fields" in step:
+                step["person_fields"] = fields.normalize_person_fields(step["person_fields"])
+        found = fields.person_field_findings(plan, offered(), words=fields.PersonWords([BOB, CAROL]))
+        problems = {item["problem"] for item in found.get(fields.RULE_NOT_TOLD_APART) or ()}
+        assert problems == ({problem} if problem else set())
+
+
+def test_emails_the_planner_never_tells_apart_are_not_asked_for_and_the_reason_is_true(harness):  # noqa: F811
+    plan = plan_for("TRE-15", {"mail": [email("Update", "ask"), email("Update", "ask", item=2)], "meeting": []})
+    kind, accepted, told, stood = plan_turn(harness, [plan, plan])
+    assert kind == "plan" and "subject_shared" in told[0] and fields.RULE_NOT_TOLD_APART in stood
+    step = next(step for step in accepted["steps"] if step["step_id"] == "mail")
+    assert fields.asked_points(step) == []
+    gate = fields.PersonFieldGate(fields.gate_items(step, {}), modes={"send_mail": "auto_send"})
+    assert {entry["reason"] for entry in gate.not_made()} == {fields.NOT_TOLD_APART}
+    assert "another one with the same subject" in fields.not_made_text(gate.not_made()[0])
+
+
+def test_a_form_names_each_email_by_its_subject():
+    step = next(
+        step for step in plan_for("TRE-15", {"mail": [email("For Bob", "ask"), email("For Carol", "ask", item=2)]})["steps"]
+        if step["step_id"] == "mail"
+    )
+    question, points = fields.form_question(fields.asked_points(step), modes={"send_mail": "auto_send"})
+    texts = [item["description"] for item in question["requested_schema"]["properties"].values()]
+    assert 'For the email "For Bob".' in texts[0] and 'For the email "For Carol".' in texts[1]
+    assert [point["subject"] for point in points] == ["For Bob", "For Carol"]
 
 
 def test_an_answer_of_the_turn_is_used_as_it_was_given(harness):  # noqa: F811

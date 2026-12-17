@@ -1,10 +1,11 @@
 # test_orchestration_operation_runtime.py
 """Policy-governed M365 effects and claimed recovery through the real action runner.
 
-Version: 1.0.268
+Version: 1.0.269
 Implemented in: 0.261.321
 Actual draft send and historical preparation wording added in: 0.261.325
 Calls held to the recipients a plan stated or the person gave added in: 1.0.268
+An email sent before a sign-in stop is not sent again on a confirmed retry, added in: 1.0.269
 Storage, Graph, tokens and the model are doubled; external network access is blocked.
 """
 
@@ -329,6 +330,42 @@ def test_sign_in_repair_before_effect_allows_same_request_to_continue(env, world
     world.token_error = None
     result, _ = run_step(env, world, execution_intent='operate', journal=world.journal())
     assert len(world.graph_calls) == 1 and result['operation_receipts']
+
+
+def test_an_email_sent_before_a_sign_in_stop_is_not_sent_again_on_the_retry(env, world, operations, monkeypatch):
+    """The stop offers a retry that asks first. The confirmed retry answers the send from its receipt."""
+    recovery = importlib.import_module('functions_orchestration_recovery')
+    world.action['additionalFields']['msgraph_mail_send_mode'] = 'auto_send'
+    read = tool_call()
+    signed_in, sent = [False], []
+    graph = requests.request
+
+    def request(method, url, **kwargs):
+        if method.upper() == 'POST':
+            sent.append(url)
+        world.graph_response = (202, {}) if method.upper() == 'POST' else (
+            (200, {'value': []}) if signed_in[0] else (401, {'error': {'code': 'InvalidAuthenticationToken'}})
+        )
+        return graph(method, url, **kwargs)
+
+    monkeypatch.setattr(requests, 'request', request)
+    world.replies = [send_call(), read]
+    with pytest.raises(env.orchestration.OrchestrationM365Error) as caught:
+        run_step(env, world, execution_intent='operate', journal=world.journal())
+    assert len(sent) == 1
+    failure = env.schema.failure_from_exception(caught.value)
+    assert failure['code'] == 'm365_sign_in_required'
+    stopped = {
+        'step_id': STEP, 'capability_id': 'action_invoke', 'status': 'failed', 'effects_uncertain': True,
+        'arguments': world.plan['plan']['steps'][0]['arguments'], 'failure': failure,
+    }
+    assert recovery._effects_uncertain(stopped) is True, 'its retry asks for confirmation'
+
+    signed_in[0] = True
+    world.replies = [send_call(), read]
+    result, _ = run_step(env, world, execution_intent='operate', journal=world.journal())
+    assert len(sent) == 1, 'the identical email is answered from its receipt'
+    assert [receipt['function_name'].split(':')[-1] for receipt in result['operation_receipts']] == ['send_mail']
 
 
 @pytest.mark.parametrize('sdk_responses', [False, True])

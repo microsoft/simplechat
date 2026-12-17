@@ -1,13 +1,18 @@
 # functions_orchestration_field_requests.py
-"""The form the server writes before a step that needs something only the person can give.
+"""The form the server writes for a step that needs something only the person can give.
 
-Version: 1.0.268
+Version: 1.0.269
 Implemented in: 1.0.268
 
 A plan states ``ask`` for a recipient or a time nobody gave (functions_orchestration_person_fields).
 Before the first step that asks, the server writes one form for every such field of the run, saves
 it as the same actor-private question an agent's form is, and the run waits as it does for an
 agent's. Nothing here calls a model.
+
+From 1.0.269 a step can also need a value it finds out about at a call
+(functions_orchestration_call_requests). The same form is raised there (``ask_at_call``), with
+whatever the plan states as ``ask`` for steps that could run now, and the step goes on from that
+call. Such an entry has ``at_call``.
 
 What was asked is also kept on the run, in ``step_field_requests``, because the question record is
 deleted 24 hours after it was made. Each entry has one outcome, settled once while the run is owned:
@@ -17,8 +22,8 @@ deleted 24 hours after it was made. Each entry has one outcome, settled once whi
 - ``expired``: nobody answered in time.
 
 A point without a value is a closed reason, and its email or invite is not made. A turn raises one
-form for what its plan states (``FORMS_PER_TURN`` is the bound for every kind of form together),
-and a point that was asked for is never asked for again.
+form for what its plan states, a step raises one at most, and ``FORMS_PER_TURN`` is the bound for
+every kind of form together. A point that was asked for is never asked for again.
 """
 
 import logging
@@ -35,8 +40,8 @@ from agent_interaction_contracts import UserInputError
 from functions_appinsights import log_event, workflow_log_context
 from functions_orchestration_completed_results import public_completed_results
 from functions_orchestration_person_fields import (
-    EXPIRED, FORM_UNAVAILABLE, LIMIT_REACHED, NO_ONE_TO_ASK, NOT_GIVEN, asked_points, form_question, form_values,
-    makes_only_asked,
+    ASKED_BEFORE, EXPIRED, FORM_UNAVAILABLE, LIMIT_REACHED, NO_ONE_TO_ASK, NOT_GIVEN, PersonWords, answer_texts, asked_points,
+    clarification_values, form_question, form_values, given_addresses, makes_only_asked, step_digest, step_functions,
 )
 from functions_user_input import (
     STEP_FIELDS_CHOICES, close_field_form, read_field_form, request_step_fields, safe_request,
@@ -52,6 +57,8 @@ OUTCOME_EXPIRED = 'expired'
 _REASONS = {OUTCOME_CONTINUED_WITHOUT: NOT_GIVEN, OUTCOME_EXPIRED: EXPIRED, OUTCOME_ANSWERED: NOT_GIVEN}
 
 LEDGER_ASKED = 'step_fields_asked'
+RAISED = 'raised'
+RAISED_AT_CALL = 'raised_at_call'
 LEDGER_SETTLED = 'step_fields_answered'
 LEDGER_NOT_ASKED = 'step_fields_not_asked'
 
@@ -70,16 +77,61 @@ def field_request_entries(record):
 def person_field_answers(record):
     """What this turn's forms asked and were given, as the planner is told. None when none was raised."""
     answers, not_given = [], []
+    # How many emails or invites each function was asked about without saying which, as before 1.0.269.
+    unnamed = {}
+    for entry in field_request_entries(record):
+        for point in entry.get('points') or ():
+            if not point.get('subject') and not point.get('label'):
+                unnamed.setdefault(point['function'], set()).add(
+                    (entry.get('run_id'), point.get('step_id'), point['item']),
+                )
     for entry in field_request_entries(record):
         if entry.get('outcome') == OUTCOME_PENDING:
             continue
         for point in entry.get('points') or ():
-            told = {key: point[key] for key in ('function', 'field', 'item')}
+            told = {
+                **{key: point[key] for key in ('function', 'field', 'item')},
+                **({'at_call': True} if entry.get('at_call') else {}),
+                **({'subject': point['subject']} if point.get('subject') else
+                   {'for': point['label']} if point.get('label') else
+                   {'one_of_several': True} if len(unnamed[point['function']]) > 1 else {}),
+            }
             if point['key'] in (entry.get('values') or {}):
                 answers.append({**told, 'value': deepcopy(entry['values'][point['key']])})
             else:
                 not_given.append({**told, 'reason': _REASONS[entry['outcome']]})
     return {'answers': answers, 'not_given': not_given} if answers or not_given else None
+
+
+def run_person_words(record, read_messages=None):
+    """What the person wrote that this run was made from, read from the saved run (from 1.0.269).
+
+    The same words its plan's addresses were compared with, for a step whose plan cannot state them.
+    A workflow's request carries the server's own lines, so its saved instructions are read. A saved
+    plan that is replayed keeps only a rewritten request, which is not the person's words.
+
+    Forms' answers count here because an agent's step has no planned items to tie them to. The
+    planner's words never hold them.
+    """
+    answers = (person_field_answers(record) or {}).get('answers')
+    snapshot = record.get('conversation_context') if isinstance(record.get('conversation_context'), dict) else {}
+    earlier = [
+        message['id'] for message in snapshot.get('messages') or ()
+        if isinstance(message, dict) and message.get('role') == 'user' and message.get('id')
+    ]
+    typed = record.get('web_search_request') if record.get('workflow_execution') else (
+        None if record.get('workflow_replay') else record.get('user_message')
+    )
+    return PersonWords(
+        [
+            typed, *answer_texts(clarification_values(record.get('answered_questions'))),
+            *answer_texts(answers),
+            *(turn.get('content') for turn in record.get('edit_chat') or ()
+              if isinstance(turn, dict) and turn.get('role') == 'user'),
+        ],
+        addresses=given_addresses(record.get('plan'), answers),
+        read_earlier=(lambda: read_messages(earlier)) if callable(read_messages) and earlier else None,
+    )
 
 
 def form_choices(record, request_id):
@@ -191,7 +243,7 @@ class FieldRequests:
             outcome, values = settled
             self._save({**entry, 'outcome': outcome, 'values': values, 'settled_at': self.clock()})
             self._record(context, LEDGER_SETTLED, outcome, len(values))
-            log_event('[ORCHESTRATION_RUNS] A form raised before a step was settled.', extra=self._log_facts(
+            log_event('[ORCHESTRATION_RUNS] A form the server wrote was settled.', extra=self._log_facts(
                 outcome=outcome, point_count=len(entry['points']), answered_count=len(values),
             ))
 
@@ -214,11 +266,19 @@ class FieldRequests:
         return None
 
     def owns(self, request_id, step_id):
-        """Whether the server wrote this question before this step of this run."""
-        return any(
-            (entry['request_id'], entry['run_id'], entry['step_id']) == (request_id, self.run_id, step_id)
-            for entry in self.entries()
-        )
+        """Whether the server wrote this question for this step of this run."""
+        return self._owned(request_id, step_id) is not None
+
+    def _owned(self, request_id, step_id):
+        return next((
+            entry for entry in self.entries()
+            if (entry['request_id'], entry['run_id'], entry['step_id']) == (request_id, self.run_id, step_id)
+        ), None)
+
+    def asked_before_step(self, request_id, step_id):
+        """Whether the step had not started when its form was raised, so no paused call is waiting."""
+        entry = self._owned(request_id, step_id)
+        return entry is not None and not entry.get('at_call')
 
     def waiting(self, request_id):
         """Whether this form still waits for the person."""
@@ -236,9 +296,23 @@ class FieldRequests:
         )
 
     def resolve(self, step):
-        """What each point of a step came to: a value, a closed reason, or nothing yet."""
+        """What each point a step's plan asks came to: a value, a closed reason, or nothing yet."""
+        return self.resolve_points(asked_points(step))
+
+    def outcomes_at_call(self, step):
+        """``[(point, outcome)]`` for what this step was already asked at a call in this turn."""
+        digest = step_digest(step)
+        points = {
+            point['key']: point for entry in self.entries()
+            if entry.get('at_call') and entry.get('outcome') != OUTCOME_PENDING
+            for point in entry['points'] if point.get('reason') and point['key'].startswith(f'{digest}:')
+        }
+        resolved = self.resolve_points(list(points.values()))
+        return [(point, resolved[key]) for key, point in points.items()]
+
+    def resolve_points(self, points):
         resolved, entries = {}, self.entries()
-        for point in asked_points(step):
+        for point in points:
             for entry in entries:
                 if entry.get('outcome') == OUTCOME_PENDING:
                     continue
@@ -246,32 +320,57 @@ class FieldRequests:
                     resolved[point['key']] = {'value': deepcopy(entry['values'][point['key']])}
                 elif any(asked['key'] == point['key'] for asked in entry['points']):
                     resolved[point['key']] = {'reason': _REASONS[entry['outcome']]}
-                elif any((asked['function'], asked['field']) == (point['function'], point['field'])
-                         for asked in entry['points'] if asked['key'] not in (entry.get('values') or {})):
-                    # A later plan of the turn asks again for what the person did not give.
-                    resolved.setdefault(point['key'], {'reason': _REASONS[entry['outcome']]})
+                    continue
+                left = [
+                    asked for asked in entry['points'] if asked['key'] not in (entry.get('values') or {})
+                    and (asked['function'], asked['field']) == (point['function'], point['field'])
+                ]
+                if point['key'] not in resolved and left:
+                    # A later plan of the turn asks again for what the person did not give. For
+                    # another item the reason says only that it was asked before.
+                    same = not point.get('reason') and any(
+                        asked.get('subject') == point.get('subject') for asked in left
+                    )
+                    resolved[point['key']] = {'reason': _REASONS[entry['outcome']] if same else ASKED_BEFORE}
             if point['key'] in self._unavailable:
                 resolved[point['key']] = {'reason': self._unavailable[point['key']]}
         return resolved
 
     # --- raising ----------------------------------------------------------------------
 
-    def _refuse(self, context, points, reason):
+    def refuse(self, context, points, reason):
+        """Give these points a closed reason without asking for them."""
         for point in points:
             self._unavailable[point['key']] = reason
         self._record(context, LEDGER_NOT_ASKED, reason, len(points))
-        log_event('[ORCHESTRATION_RUNS] A form was not raised before a step.', extra=self._log_facts(
+        log_event('[ORCHESTRATION_RUNS] A form was not raised for a step.', extra=self._log_facts(
             reason=reason, point_count=len(points),
         ))
 
-    def _raised_before(self, context):
-        """The forms this turn has raised, from the run and from the turn's ledger."""
-        kept = sum(1 for entry in self.entries() if entry['run_id'] != self.run_id or entry.get('raised'))
+    def _raised_before(self, context, *, for_plan=False):
+        """The forms this turn has raised, from the run and from the turn's ledger.
+
+        ``for_plan`` counts only those raised for what a plan states.
+        """
+        kept = sum(
+            1 for entry in self.entries() if (entry['run_id'] != self.run_id or entry.get('raised'))
+            and not (for_plan and entry.get('at_call'))
+        )
         ledger = getattr(context, 'turn_ledger', None)
-        recorded = sum(1 for entry in ledger.entries(kind='observation') if entry.get('code') == LEDGER_ASKED) if ledger else 0
+        recorded = sum(
+            1 for entry in ledger.entries(kind='observation') if entry.get('code') == LEDGER_ASKED
+            and not (for_plan and entry.get('outcome') == RAISED_AT_CALL)
+        ) if ledger else 0
         return max(kept, recorded)
 
-    def _open_points(self, steps, statuses):
+    def _unanswered_elsewhere(self):
+        """Forms another attempt raised and nobody answered, which this attempt's form replaces."""
+        return [
+            entry for entry in self.entries()
+            if entry['run_id'] != self.run_id and entry.get('outcome') == OUTCOME_PENDING
+        ]
+
+    def _open_points(self, steps, statuses, taken=0):
         """Every unasked point of the steps that can still run, whole items only, up to the form's limit."""
         points, resolved = [], {}
         for step in steps:
@@ -284,7 +383,7 @@ class FieldRequests:
         kept, left = [], []
         for item in dict.fromkeys((point['step_id'], point['function'], point['item']) for point in points):
             group = [point for point in points if (point['step_id'], point['function'], point['item']) == item]
-            (kept if len(kept) + len(group) <= MAX_FORM_FIELDS else left).extend(group)
+            (kept if taken + len(kept) + len(group) <= MAX_FORM_FIELDS else left).extend(group)
         return kept, left
 
     def ask(self, step, context, *, descriptor, modes):
@@ -296,7 +395,7 @@ class FieldRequests:
         points, left = self._open_points(steps, getattr(context, 'step_statuses', None) or {})
         mine = [point for point in asked_points(step) if point['key'] not in self.resolve(step)]
         if not self.can_ask:
-            self._refuse(context, mine, NO_ONE_TO_ASK)
+            self.refuse(context, mine, NO_ONE_TO_ASK)
             return None
         pending = next((
             entry for entry in self.entries()
@@ -304,18 +403,15 @@ class FieldRequests:
             and entry.get('outcome') == OUTCOME_PENDING
         ), None)
         if pending is None:
-            # A form another attempt raised and nobody answered is replaced by this attempt's.
-            replaced = [
-                entry for entry in self.entries()
-                if entry['run_id'] != self.run_id and entry.get('outcome') == OUTCOME_PENDING
-            ]
-            raised = self._raised_before(context)
-            if raised >= FORMS_PER_TURN or raised > len(replaced):
-                # What a plan states could have been asked with the turn's first form.
-                self._refuse(context, mine, LIMIT_REACHED)
+            replaced = self._unanswered_elsewhere()
+            if self._raised_before(context) >= FORMS_PER_TURN or self._raised_before(context, for_plan=True) > sum(
+                1 for entry in replaced if not entry.get('at_call')
+            ):
+                # What a plan states could have been asked with the turn's first form for it.
+                self.refuse(context, mine, LIMIT_REACHED)
                 return None
             if left:
-                self._refuse(context, left, LIMIT_REACHED)
+                self.refuse(context, left, LIMIT_REACHED)
             if not any(point['key'] == own['key'] for point in points for own in mine):
                 return None
             titles = {item['step_id']: item.get('title') for item in steps}
@@ -337,6 +433,59 @@ class FieldRequests:
         )
         return self._raise(pending, question, descriptor, context, [])
 
+    def ask_at_call(self, step, context, points, *, descriptor, modes):
+        """Raise a form where a step stands at a call. Returns the question to wait on, or None.
+
+        None means that each point now has a closed reason. The form also asks for what the plan
+        states as ``ask`` for steps that could run now, so the person is not asked twice.
+        """
+        if not self.can_ask:
+            self.refuse(context, points, NO_ONE_TO_ASK)
+            return None
+        wanted = {point['key'] for point in points}
+        mine = [
+            entry for entry in self.entries() if entry['run_id'] == self.run_id and (
+                entry['step_id'] == step['step_id']
+                or any(point['step_id'] == step['step_id'] for point in entry['points'])
+            )
+        ]
+        pending = next((
+            entry for entry in mine if entry.get('outcome') == OUTCOME_PENDING
+            and wanted <= {point['key'] for point in entry['points']}
+        ), None)
+        if pending is None and (
+            mine or len(points) > MAX_FORM_FIELDS or self._raised_before(context) >= FORMS_PER_TURN
+        ):
+            self.refuse(context, points, LIMIT_REACHED)
+            return None
+        steps = getattr(context, 'plan_steps', None) or [step]
+        statuses = getattr(context, 'step_statuses', None) or {}
+        ready = [
+            item for item in steps if item['step_id'] != step['step_id'] and item['step_id'] not in statuses
+            and all(statuses.get(dependency) == 'completed' for dependency in item.get('depends_on') or ())
+            and not self.held_by_another(item)
+        ]
+        others = self._open_points(ready, statuses, taken=len(points))[0] if pending is None else []
+        asking = pending['points'] if pending is not None else [*points, *others]
+        actions = getattr(context, 'action_catalog', None) or ()
+        for item in steps:
+            if item['step_id'] in {point['step_id'] for point in others}:
+                modes = {**step_functions(item, actions), **modes}
+        question, named = form_question(
+            asking, modes=modes, step_titles={item['step_id']: item.get('title') for item in steps},
+            time_zone=getattr(context, 'time_zone', None),
+        )
+        if pending is not None:
+            return self._raise(pending, question, descriptor, context, [])
+        producers = list(dict.fromkeys(
+            dependency for item in steps if item['step_id'] in {point['step_id'] for point in asking}
+            for dependency in item.get('depends_on') or ()
+        ))
+        return self._raise({
+            'request_id': None, 'run_id': self.run_id, 'step_id': step['step_id'], 'outcome': OUTCOME_PENDING,
+            'at_call': True, 'points': named, 'about': self.drafts(producers), 'asked_at': self.clock(), 'values': {},
+        }, question, descriptor, context, self._unanswered_elsewhere())
+
     def _raise(self, entry, question, descriptor, context, replaced):
         """Save the entry, then the question, then that it was raised.
 
@@ -356,19 +505,21 @@ class FieldRequests:
                 projected = safe_request(request)
         except _STORE_ERRORS as error:
             log_event(
-                '[ORCHESTRATION_RUNS] A form could not be raised before a step.', level=logging.WARNING,
+                '[ORCHESTRATION_RUNS] A form could not be raised for a step.', level=logging.WARNING,
                 extra=self._log_facts(error_type=type(error).__name__, validation_rule=getattr(error, 'rule', None)),
             )
             if entry.get('request_id') is not None:
                 self.update({'step_field_requests': [
                     item for item in self.entries() if item['request_id'] != entry['request_id']
                 ]})
-            self._refuse(context, entry['points'], FORM_UNAVAILABLE)
+            self.refuse(context, entry['points'], FORM_UNAVAILABLE)
             return None
         if created:
-            self._record(context, LEDGER_ASKED, 'raised', len(entry['points']))
-        log_event('[ORCHESTRATION_RUNS] A form was raised before a step.', extra=self._log_facts(
-            point_count=len(entry['points']), draft_count=len(entry['about']),
+            self._record(
+                context, LEDGER_ASKED, RAISED_AT_CALL if entry.get('at_call') else RAISED, len(entry['points']),
+            )
+        log_event('[ORCHESTRATION_RUNS] A form was raised for a step.', extra=self._log_facts(
+            point_count=len(entry['points']), draft_count=len(entry['about']), at_call=bool(entry.get('at_call')),
         ))
         return projected
 

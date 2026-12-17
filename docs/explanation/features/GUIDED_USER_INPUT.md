@@ -139,7 +139,10 @@ From **1.0.268** the server can also write a question itself, before an orchestr
 prepares an email or invite
 ([a form before a step](ORCHESTRATION_STEP_FIELD_FORM.md)). It uses the same record and routes, and
 adds `form: step_fields`, the drafts it is `about`, the choice `continue_without`, and a date and
-time field (`format: date-time`, answered as `YYYY-MM-DDTHH:MM`).
+time field (`format: date-time`, answered as `YYYY-MM-DDTHH:MM`). From **1.0.269** a step that is
+already running can raise the same question [at a call](ORCHESTRATION_STEP_FIELD_FORM.md#a-form-at-a-call),
+and goes on from that call. An agent step's own question no longer ends the step as one whose outcome
+is unknown.
 
 ## User experience
 

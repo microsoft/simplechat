@@ -815,9 +815,11 @@ def build_plan_edit_outcome(
     )
     # An address the person types while changing the plan is one they gave: what they asked for in
     # the editor is their own turn there. One the plan being changed already holds was compared then.
+    # Except one only a form gave, which is for the item it was asked for (from 1.0.269).
     planner_context['person_words'] = {
         'texts': [instruction, *(turn['content'] for turn in chat if turn.get('role') == 'user')],
-        'addresses': given_addresses(current_plan), 'read_messages': person_messages,
+        'addresses': given_addresses(current_plan, (planner_context.get('person_field_answers') or {}).get('answers')),
+        'read_messages': person_messages,
         # Whom that plan went without, which the reply still says if the changed plan does not.
         'left_out': left_out_findings(current_plan),
     }

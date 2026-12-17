@@ -168,7 +168,10 @@ def test_each_agent_kernel_build_is_recorded_with_its_time(monkeypatch):
             kernel.plugins['sql_schema'] = object()
             return kernel, {target['name']: SimpleNamespace(name=target['name'])}
 
-        monkeypatch.setitem(sys.modules, 'semantic_kernel', _module('semantic_kernel', Kernel=Kernel))
+        # An agent of a step is built on the step's kernel (from 1.0.269).
+        monkeypatch.setitem(sys.modules, 'functions_orchestration_step_kernel', _module(
+            'functions_orchestration_step_kernel', StepKernel=Kernel,
+        ))
         monkeypatch.setitem(sys.modules, 'semantic_kernel_loader', _module(
             'semantic_kernel_loader', load_agent_core_plugins=load_core, load_single_agent_for_kernel=load_agent,
         ))
