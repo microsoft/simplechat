@@ -78,7 +78,9 @@ def repeat_runtime(monkeypatch, *, definition=None, maximum=25, policy=25):
     monkeypatch.setattr(WorkflowRuntimeStore, "initialize", initialize)
     workflow, store, container, clock = create_structured_runtime(definition or repeat_definition(maximum), monkeypatch)
     for module in (
-        "functions_workflow_iterations", "functions_workflow_repeat_state", "functions_workflow_loop_history",
+        "functions_workflow_runtime_store",
+        "functions_workflow_iterations", "functions_workflow_loop_proofs", "functions_workflow_repeat_proofs",
+        "functions_workflow_loop_history",
         "functions_workflow_execution_history", "functions_workflow_repeat_history",
     ):
         monkeypatch.setattr(f"{module}.workflow_runtime_store", lambda *args: store)

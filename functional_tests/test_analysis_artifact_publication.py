@@ -272,11 +272,18 @@ def publication(monkeypatch):
         download_blob_content=download, queue_generated_document_processing=queue,
         _write_temp_generated_file=temporary_source["_write_temp_generated_file"])
     install("utils_cache", invalidate_group_search_cache=lambda *args: None, invalidate_personal_search_cache=lambda *args: None)
-    spec = importlib.util.spec_from_file_location("publication_under_test", APP / "functions_artifact_publication.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    def load(name, filename):
+        spec = importlib.util.spec_from_file_location(name, APP / filename)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    # The status check reads the same destinations, so it is loaded with them and only for this test.
+    access = load("functions_artifact_publication_access", "functions_artifact_publication_access.py")
+    monkeypatch.setitem(sys.modules, "functions_artifact_publication_access", access)
+    module = load("publication_under_test", "functions_artifact_publication.py")
     return types.SimpleNamespace(
-        module=module, state=state, calls=calls, messages=messages, destinations=destinations,
+        module=module, access=access, state=state, calls=calls, messages=messages, destinations=destinations,
         notifications=notifications, conversations=conversations, artifact=artifact,
     )
 
