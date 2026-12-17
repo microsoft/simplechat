@@ -12,6 +12,7 @@ import './test_support/tsResolve.mjs';
 const { buildRunReasoning, fetchRunReasoning } = await import(
     '../application/v2_ui/src/lib/orchestrationReasoning.ts'
 );
+const { STEP_STATUS_LABELS } = await import('../application/v2_ui/src/lib/orchestrationPlan.ts');
 
 function savedRun(overrides = {}) {
     return {
@@ -83,6 +84,21 @@ test('a step the ended run never finished does not read as running', () => {
     assert.match(entries[1].content, /The action could not be reached\./);
     assert.equal(entries[3].title, 'Report result · Not finished');
     assert.equal(entries[3].content, 'The run ended before this step finished.');
+});
+
+test('a step paused partway for a form waits, and reads as not finished once its run is stopped', () => {
+    const paused = [
+        { step_id: 'query', step_index: 0, status: 'waiting', summary: 'Waiting for your answers.' },
+        { step_id: 'answer', step_index: 2, status: 'waiting', summary: 'Waiting for required results.' },
+    ];
+    const waiting = buildRunReasoning(savedRun({ status: 'waiting', waiting_on: 'person' }), paused);
+    assert.equal(waiting[1].title, `Calculate peak hour · ${STEP_STATUS_LABELS.waiting}`);
+    assert.match(waiting[1].content, /Waiting for your answers\./);
+    assert.equal(waiting[3].content, 'Waiting for required results.');
+
+    const stopped = buildRunReasoning(savedRun({ status: 'cancelled' }), paused);
+    assert.equal(stopped[1].title, 'Calculate peak hour · Not finished');
+    assert.doesNotMatch(stopped[1].content, /Waiting/);
 });
 
 test('a run without a usable plan gives no steps', () => {

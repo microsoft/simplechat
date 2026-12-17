@@ -42,7 +42,7 @@ still saved.
 
 No route changed. The tab uses `GET /api/v2/orchestration/runs/<run_id>` and its `/steps` route, the
 two the Plan panel uses, so ownership checks and the hiding of summaries for a removed reply apply
-unchanged. A run the reader cannot open shows "The saved run behind this response isn't available
+unchanged. A run the reader cannot open shows "The saved run behind this response is not available
 to you." With `enable_thoughts` off, the run is not read.
 
 ### Limitations

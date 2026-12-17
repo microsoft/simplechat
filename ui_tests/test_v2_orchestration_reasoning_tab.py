@@ -130,7 +130,7 @@ def test_orchestrated_answer_shows_its_saved_steps_and_opens_the_plan(page, orig
 @pytest.mark.ui
 def test_a_run_the_reader_cannot_open_says_so(page, origin):
     bubble, _requested = open_reasoning(page, origin, run=NOT_FOUND)
-    expect(bubble.get_by_text("The saved run behind this response isn't available to you.")).to_be_visible()
+    expect(bubble.get_by_text("The saved run behind this response is not available to you.")).to_be_visible()
 
 
 @pytest.mark.ui

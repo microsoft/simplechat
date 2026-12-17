@@ -479,7 +479,7 @@ function ReasoningSection({ message }: { message: ChatMessage }) {
         return <Empty>Reasoning capture is turned off for this deployment.</Empty>;
     }
     if (runState === 'unavailable') {
-        return <Empty>The saved run behind this response isn't available to you.</Empty>;
+        return <Empty>The saved run behind this response is not available to you.</Empty>;
     }
     if (thoughts.length === 0) {
         return <Empty>No reasoning steps were recorded for this response.</Empty>;
