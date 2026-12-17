@@ -158,13 +158,14 @@ async def close_agent_resources(kernel):
 
 
 def _build_local_agent(target, settings, *, construction_profile="agent-core"):
-    from semantic_kernel import Kernel
+    from functions_orchestration_step_kernel import StepKernel
     from semantic_kernel_loader import load_agent_core_plugins, load_single_agent_for_kernel
 
     frame = current_agent_execution()
     capture_kwargs = {"invocation_capture": frame.invocation_capture} if frame.invocation_capture is not None else {}
     started = time.perf_counter()
-    kernel = Kernel()
+    # The plain kernel outside an orchestration step.
+    kernel = StepKernel()
     load_agent_core_plugins(kernel, settings, construction_profile=construction_profile, **capture_kwargs)
     core_seconds = time.perf_counter() - started
     kernel, agents = load_single_agent_for_kernel(
@@ -399,8 +400,17 @@ async def _execute_prepared_target(target, task, context, frame, settings, agent
                     current_operation_journal, integration_inputs_require_budget, require_integration_model_budget,
                 )
                 from semantic_kernel.filters import FilterTypes
+                from functions_action_credential_continuation import install_credential_filters, invoke_credential_agent
+                from functions_action_credentials import _continuation
+                from functions_operation_journal_context import current_step_calls
 
-                journal = current_operation_journal()
+                journal, step_calls = current_operation_journal(), current_step_calls()
+                if (journal is not None or step_calls is not None) and _continuation.get():
+                    # Before the journal's filter, so a wait is recorded with its call and no later
+                    # call of the batch is claimed (from 1.0.269).
+                    install_credential_filters(kernel)
+                if step_calls is not None:
+                    kernel.add_filter(FilterTypes.FUNCTION_INVOCATION, step_calls.function_filter)
                 if journal is not None:
                     kernel.add_filter(FilterTypes.FUNCTION_INVOCATION, journal.function_filter)
                 if integration_inputs_require_budget():
@@ -409,8 +419,6 @@ async def _execute_prepared_target(target, task, context, frame, settings, agent
                         [metadata.model_dump(mode="json") for metadata in kernel.get_full_list_of_function_metadata()],
                     )
                 _check_cancelled(frame)
-                from functions_action_credential_continuation import invoke_credential_agent
-
                 result = await invoke_credential_agent(agent, messages)
                 if journal is not None:
                     journal.require_valid()

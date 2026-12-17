@@ -1,14 +1,16 @@
 # test_v2_orchestration_step_field_form.py
 """UI test for the form a run raises before a step that needs what only the person can give.
 
-Version: 1.0.268
+Version: 1.0.269
 Implemented in: 1.0.268
 
 An email step has no recipient and an invite has no times. The server writes one form and the run
 waits. The page is following the run by polling when the form arrives. This test ensures that the
 fields and the prepared drafts render without a reload; that a draft opens from its own card; that
 the answer is posted with each date and time as it was entered; that the form can be continued
-without; and that a value the server refuses is explained on the form, which stays open.
+without; and that a value the server refuses is explained on the form, which stays open. From
+1.0.269 it also ensures that a form raised at a call, while its step runs, offers the people the
+directory found, posts only the one picked, and takes an address that is not among them.
 
 The shipped message list, stores, controller and SSE reader run unchanged. Only HTTP is simulated.
 """
@@ -133,3 +135,64 @@ def test_an_agents_own_question_is_offered_as_before(playwright, connect_options
         expect(region.get_by_label("Latitude", exact=True)).to_be_visible(timeout=NEXT_READ)
         expect(region.get_by_role("button", name="Decline to answer")).to_have_text("Continue without answers")
         expect(page.get_by_role("region", name=DRAFTS)).to_have_count(0)
+
+
+AT_CALL = r"""
+() => {
+    Object.assign(window.__server.input, {
+        question: {
+            elicitation_id: 'input', revision: 1, contract_version: 2,
+            conversation_id: 'conversation', turn_id: 'turn', run_id: 'run',
+            message: 'This detail is needed, and only you can give it.',
+            requested_schema: { type: 'object', properties: {
+                field_1: { type: 'array', items: { type: 'string' }, minItems: 1, title: 'Who should receive the email?',
+                    description: 'The directory found these people for "Sam". Choose who you mean, or enter another email address.' },
+            }, required: ['field_1'] },
+            ui_hints: { order: ['field_1'], pages: [['field_1']], fields: { field_1: {
+                input: 'choices', allow_custom: true, choices: [
+                    { value: 'sam.reed@example.test', label: 'Sam Reed (sam.reed@example.test)', description: 'Analyst' },
+                    { value: 'sam.reedy@example.test', label: 'Sam Reedy (sam.reedy@example.test)', description: 'Engineer' },
+                ],
+            } } },
+        },
+    });
+}
+"""
+
+
+def wait_for_form_at_call(page):
+    follow_run(page)
+    page.evaluate(SERVER_FORM)
+    page.evaluate(AT_CALL)
+    page.evaluate("window.__server.wait()")
+    region = page.get_by_role("region", name=FORM)
+    expect(region.get_by_text("Sam Reedy (sam.reedy@example.test)")).to_be_visible(timeout=NEXT_READ)
+    return region
+
+
+def send_answer(page, region):
+    region.get_by_role("button", name="Review answers", exact=True).click()
+    region.get_by_role("button", name="Use these answers", exact=True).click()
+    page.wait_for_function("() => Boolean(window.__server.continuation)")
+    return [call["body"]["response"] for call in calls(page, "/answer")]
+
+
+def test_a_form_at_a_call_offers_the_matches_and_posts_the_one_picked(playwright, connect_options):  # noqa: F811
+    errors = []
+    with input_page(playwright, connect_options, errors) as page:
+        region = wait_for_form_at_call(page)
+        expect(region.get_by_text("Analyst")).to_be_visible()
+        # Nobody is chosen for the person.
+        assert region.locator("input:checked").count() == 0
+        region.get_by_text("Sam Reedy (sam.reedy@example.test)").click()
+        assert send_answer(page, region) == [{"action": "accept", "content": {"field_1": ["sam.reedy@example.test"]}}]
+        expect(region).to_have_count(0)
+        assert not errors, errors
+
+
+def test_a_form_at_a_call_can_be_continued_without(playwright, connect_options):  # noqa: F811
+    with input_page(playwright, connect_options) as page:
+        region = wait_for_form_at_call(page)
+        region.get_by_role("button", name="Continue without", exact=True).click()
+        page.wait_for_function("() => Boolean(window.__server.continuation)")
+        assert [call["body"]["response"] for call in calls(page, "/answer")] == [{"action": "decline", "content": {}}]

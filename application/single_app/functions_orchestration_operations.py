@@ -23,7 +23,9 @@ from hashlib import sha256
 from threading import RLock
 
 from cosmos_document_utils import normalize_cosmos_document
-from functions_operation_journal_context import OPERATION_JOURNAL, current_operation_journal  # noqa: F401
+from functions_operation_journal_context import (  # noqa: F401
+    OPERATION_JOURNAL, current_operation_journal, current_step_calls,
+)
 from functions_orchestration_result_contracts import ResultContractError, canonical_bytes
 
 
@@ -276,10 +278,23 @@ class OperationJournal:
         self.person_gate = None
         # ``(function, arguments) -> bool``. An action step sets its own, which knows the action.
         self.can_write = call_can_write
+        # Calls in progress whose own calls are claimed one by one: a local delegated agent's.
+        self.open_delegations = set()
 
     def require_valid(self):
         if self.failure is not None:
             raise self.failure
+
+    def write_may_have_been_made(self):
+        """Whether any attempt of this step made a call that can write, or one that does not say."""
+        def look(body):
+            return any(
+                item.get('state') != 'refused' and item.get('can_write') is not False
+                for key, item in body['calls'].items() if key not in self.open_delegations
+            )
+
+        with self.lock:
+            return self._change(look)
 
     def mark_outcome_unknown(self):
         """A connector sent a write and lost its answer: end the step and keep the call claimed.
@@ -393,11 +408,21 @@ class OperationJournal:
         from functions_m365_pending_delivery import capture_workflow_delivery
 
         transport = plugin._transport_for_operation(name)
-        gate = self.person_gate
-        refusal = gate.check(name, parameters) if gate is not None else None
+        calls = current_step_calls()
+        gate, refusal, left_out = getattr(calls, 'gate', None) or self.person_gate, None, ()
+        if getattr(calls, 'gate', None) is not None:
+            # Also stops here for what only the person can give, so the call is not claimed yet.
+            asked = parameters
+            parameters, refusal, left_out = calls.check_person_fields(plugin, name, parameters)
+            if parameters is not asked:
+                make = invoke
+                invoke = lambda: make(parameters)
+        elif gate is not None:
+            refusal = gate.check(name, parameters)
         if refusal is not None:
             # Checked before the call is claimed or anything leaves: nothing was done.
             return refusal
+        made = {'left_out': left_out} if left_out else {}
         if name in {'send_mail', 'create_calendar_invite'}:
             context = require_m365_execution_context()
             capture_workflow_delivery(
@@ -409,7 +434,7 @@ class OperationJournal:
         if cached is not _NO_RECEIPT:
             self.receipts.append({'function_name': f'{transport.action_id}:{name}', 'result': deepcopy(cached)})
             if gate is not None and not (isinstance(cached, dict) and cached.get('error')):
-                gate.made(name, parameters)
+                gate.made(name, parameters, **made)
             return cached
         remote_started = False
         previous_callback = transport.before_request
@@ -441,7 +466,7 @@ class OperationJournal:
         else:
             self.finish(key, result)
             if gate is not None:
-                gate.made(name, parameters)
+                gate.made(name, parameters, **made)
         return result
 
     async def function_filter(self, invocation, next):
@@ -464,18 +489,27 @@ class OperationJournal:
             invocation.result = FunctionResult(function=invocation.function.metadata, value=cached)
             self.receipts.append({'function_name': name, 'result': deepcopy(cached)})
             return
+        from action_credential_contracts import SafeCredentialPause, find_credential_stop
+        from agent_interaction_contracts import find_agent_interaction
+
+        resumable = isinstance(plugin, SafeCredentialPause)
+        if resumable:
+            self.open_delegations.add(key)
         try:
             await next(invocation)
         except Exception as error:
-            from action_credential_contracts import SafeCredentialPause, find_credential_stop
-
-            if find_credential_stop(error) is not None and isinstance(plugin, SafeCredentialPause):
+            if resumable and (find_credential_stop(error) is not None or find_agent_interaction(error) is not None):
                 # The YAMCS adapter only reads; a suspended local-agent call
                 # retains its completed child tools in the credential journal.
                 self.finish(key, {"status": "credential_wait"}, refused=True)
                 raise
+            if find_agent_interaction(error) is not None and not self.can_write(invocation.function, invocation.arguments):
+                # An agent's own question waits for its answer; asking changed nothing (from 1.0.269).
+                raise
             self.failure = OperationRecoveryError()
             raise
+        finally:
+            self.open_delegations.discard(key)
         self.require_valid()
         value = invocation.result.value if invocation.result is not None else None
         if invocation.result is None:

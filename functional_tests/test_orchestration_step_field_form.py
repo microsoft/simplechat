@@ -2,7 +2,7 @@
 # test_orchestration_step_field_form.py
 """
 Functional test for the form a run raises before a step that needs what only the person can give.
-Version: 1.0.268
+Version: 1.0.269
 Implemented in: 1.0.268
 
 This test ensures, through the production executor, leases, checkpoints, question store and
@@ -11,7 +11,8 @@ email or invite step runs; that the answer reaches the write gate; that going on
 answering, letting the form expire and having nobody to ask each complete the run with the
 prepared content in the reply and the reason stated; that nothing is made in those cases; that
 only one caller completes an expired form; that a plan saved before 1.0.268 runs as it did; and that
-the reply names whoever an email went without, because the person never wrote their address.
+the reply names whoever an email went without, because the person never wrote their address. From
+1.0.269 it also takes a form raised at a call of a running step through the same run.
 
 Only the model, the action's own call and storage I/O are doubled.
 """
@@ -491,9 +492,6 @@ def test_a_point_the_person_left_out_is_not_asked_again_by_a_later_plan_of_the_t
     assert outcome == {"reason": "needed_fields_not_given"}
 
 
-if __name__ == "__main__":
-    raise SystemExit(pytest.main([__file__, "-q"]))
-
 
 def test_a_prepared_draft_can_be_opened_only_while_its_form_waits(world):
     """What the page's draft route reads: the reply still there, and a draft an open form lists."""
@@ -553,3 +551,126 @@ def test_a_workflow_replays_a_plan_with_the_version_it_was_saved_with(world):
         step.pop("person_fields", None)
     assert world.person_fields.states_person_fields(kept)
     assert not world.person_fields.states_person_fields(replay.normalize_plan_contract(older))
+
+
+# --- 1.0.269: a form raised where a running step stands at a call ---------------------------------
+
+@pytest.fixture
+def at_call(world, monkeypatch):
+    """The action's model makes one email its plan did not foresee, through the step's own checks."""
+    actions = importlib.import_module("functions_orchestration_actions")
+    running = importlib.import_module("functions_operation_journal_context")
+    credentials = importlib.import_module("functions_action_credentials")
+    world.resumed = []
+
+    async def invoke(action_ref, task, context, **kwargs):
+        calls = running.current_step_calls()
+        world.resumed.append(bool(credentials._continuation.get().get("resume")))
+        world.tasks.append(task)
+        parameters = {"to_recipients": "invented@example.test", "subject": "Update"}
+        for (function, field), outcome in calls.outcomes.items():
+            # The step's kernel puts the answer into the paused call (test_orchestration_field_request_at_call).
+            parameters.update({field: outcome["value"]} if "value" in outcome else {})
+        parameters, refusal, _left_out = calls.check_person_fields(None, "send_mail", parameters)
+        if refusal is None:
+            world.made.append(("send_mail", parameters))
+            calls.gate.made("send_mail", parameters)
+        return {
+            "root_id": None, "invocations": [], "calls": 1, "findings": "Handled.", "artifacts": [],
+            "operation_receipts": [],
+        }
+
+    monkeypatch.setattr(actions, "invoke_action", invoke)
+    world.save([operate("mail", [])], replies=["The prepared update.", "The reply."])
+    return world
+
+
+def test_a_form_raised_at_a_call_waits_and_its_answer_continues_that_step(at_call):
+    world = at_call
+    frames = world.start()
+    record = world.harness.read()
+    assert record["status"] == "waiting" and "user_input_required" in frames
+    assert len(world.tasks) == 1 and world.made == []
+    (entry,) = record["step_field_requests"]
+    assert (entry["at_call"], entry["step_id"], entry["outcome"]) == (True, "mail", "pending")
+    shown = world.questions.safe_request(world.request())
+    assert shown["form"] == "step_fields" and [draft["step_id"] for draft in shown["about"]] == ["draft"]
+    world.answer({"field_1": [PERSON]})
+    world.continue_answered()
+    done = world.harness.read()
+    assert done["status"] == "completed"
+    # The step goes on from its paused call; a form raised before a step starts that step instead.
+    assert world.resumed == [False, True]
+    assert [(name, values["to_recipients"]) for name, values in world.made] == [("send_mail", [PERSON])]
+    assert "Not sent or created" not in world.reply()
+
+
+def test_a_form_at_a_call_can_be_continued_without_and_the_reply_says_why(at_call):
+    world = at_call
+    world.start()
+    world.answer(action="decline")
+    world.continue_answered()
+    assert world.harness.read()["status"] == "completed" and world.made == []
+    assert "The email was not made: you chose to continue without giving the recipient." in world.reply()
+    assert "The prepared update." in json.dumps(world.harness.model_calls[-1]["messages"])
+
+
+def test_a_step_that_stands_at_a_call_is_continued_only_with_the_persons_session(at_call):
+    world = at_call
+    world.start()
+    waiting = world.harness.read()
+    assert waiting["continuation_requires_session"] is True
+    assert waiting["scheduler_not_before"] == world.forms.NO_SCHEDULED_TIME
+
+
+def test_an_expired_form_at_a_call_is_settled_when_the_person_returns(at_call):
+    world = at_call
+    world.start()
+    world.expire()
+    world.resume(world.claim())
+    done = world.harness.read()
+    assert done["status"] == "completed" and world.made == []
+    assert "the form asking for the recipient was not answered in time" in world.reply()
+
+
+def test_a_form_at_a_call_leaves_the_plans_own_form_to_be_raised(world):
+    """The turn's bound counts both. The rule that a plan asks once counts only what plans ask."""
+    point = {"key": "a:send_mail:1:to_recipients", "function": "send_mail", "field": "to_recipients", "item": 1}
+    record = {"step_field_requests": [{
+        "request_id": "input_1", "run_id": "run-1", "step_id": "mail", "outcome": "answered", "raised": True,
+        "at_call": True, "points": [point], "values": {point["key"]: [PERSON]}, "expires_at": 0,
+    }]}
+    requests = world.forms.FieldRequests(
+        read=lambda: record, update=record.update, user_id="owner", conversation_id="conversation-1", run_id="run-2",
+        can_ask=True, drafts=lambda steps: [],
+    )
+    assert requests._raised_before(None) == 1 and requests._raised_before(None, for_plan=True) == 0
+    # A later plan of the turn may still state another field as one to ask for.
+    told = world.forms.person_field_answers(record)
+    plan = {"steps": [operate("meeting", ask("create_calendar_invite", "start_datetime", "end_datetime"))]}
+    findings = world.person_fields.person_field_findings(plan, world.catalog, asked=told["answers"])
+    assert not any(finding["rule"] == world.person_fields.RULE_ALREADY_ASKED for finding in findings)
+
+
+def test_the_words_an_agents_addresses_are_held_to_leave_out_what_others_wrote(world, monkeypatch):
+    """The run's own history, for the messages this person typed."""
+    one_email(world)
+    execution = world.harness.prepare(execution_identity=world.identity())
+    monkeypatch.setattr(execution.context, "conversation_context", {"messages": [
+        {"id": "typed", "role": "user", "content": "Write to ada@example.test."},
+        {"id": "workflow", "role": "user", "content": "Write to bob@example.test."},
+        {"id": "other", "role": "user", "content": "Write to cy@example.test."},
+        {"id": "gone", "role": "user", "content": "Write to dee@example.test."},
+    ]})
+    for message_id, metadata in (
+        ("typed", {}), ("workflow", {"workflow_id": "workflow-1"}), ("other", {"user_info": {"user_id": "another"}}),
+    ):
+        world.harness.messages.create_item({
+            "id": message_id, "conversation_id": "conversation-1", "role": "user", "content": "x", "metadata": metadata,
+        })
+    read = execution._typed_messages(["typed", "workflow", "other", "gone"])
+    assert read == ["Write to ada@example.test."]
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q"]))

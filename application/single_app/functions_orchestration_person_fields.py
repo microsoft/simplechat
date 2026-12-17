@@ -1,7 +1,7 @@
 # functions_orchestration_person_fields.py
 """The fields of an outward item that only a person gives: who it goes to, and when it is.
 
-Version: 1.0.268
+Version: 1.0.269
 Implemented in: 1.0.268
 
 An email needs a recipient and an invite needs a start and an end. Before 1.0.268 a plan that had
@@ -17,6 +17,12 @@ application, so the action catalog, the plan rules, the form and the write gate 
 - ``person_field_findings`` says what a plan leaves unstated. ``settle_person_fields`` turns what
   still does not hold into ``ask``, so a plan always runs. None of it ever ends a turn.
 - ``PersonFieldGate`` holds each call to what was stated, before anything is sent.
+- ``WrittenAddressGate`` does it for an agent step, whose plan cannot state these fields: what an
+  agent sends without a card goes only to an address the person gave (from 1.0.269).
+
+Both gates also say what a call lacks that only the person can give (``open_points``, ``review``).
+The step then asks for it at that call (functions_orchestration_call_requests). Where the
+directory found more than one person for a name, the form lists them and the person picks.
 
 Values are compared as typed values: a set of addresses, an exact time. Nothing here looks for
 something that may be a value. One stated value is compared with text: where an item goes out
@@ -40,6 +46,10 @@ FIELD_MOMENT = 'date_time'
 FIELD_ZONE = 'time_zone'
 FIELD_FLAG = 'boolean'
 FIELD_TEXT = 'text'
+# Only for a field a step asked for at a call, whose type is its function's own (from 1.0.269).
+FIELD_NUMBER = 'number'
+FIELD_INTEGER = 'integer'
+FIELD_LIST = 'text_list'
 
 # The signed-in person, where a list of people names them.
 SELF = 'self'
@@ -69,6 +79,9 @@ DIRECTORY_FUNCTIONS = frozenset({'search_users', 'get_user_by_email'})
 PROFILE_FUNCTION = 'get_my_profile'
 _DIRECTORY_ADDRESS_KEYS = ('mail', 'userPrincipalName')
 SOURCE_DIRECTORY = 'directory'
+DIRECTORY_SEARCH = 'search_users'
+# How many people a form offers, and how many a repeated search is told to return.
+_MAX_PEOPLE_OFFERED = 25
 
 ORIGIN_REQUEST = 'request'
 ORIGIN_ANSWER = 'answer'
@@ -104,7 +117,11 @@ NOT_FOUND = 'needed_fields_not_found'
 VALUES_NOT_USED = 'stated_values_not_used'
 FORM_UNAVAILABLE = 'field_request_unavailable'
 NOT_WRITTEN = 'address_not_given_by_person'
+AFTER_WRITE = 'request_after_write'
 NOT_MADE_REASONS = {
+    AFTER_WRITE: (
+        'it needs {fields}, and its step had already made a change, or may have, so it could not stop to ask'
+    ),
     NOT_GIVEN: 'you chose to continue without giving {fields}',
     NO_ONE_TO_ASK: 'it needs {fields}, and there was nobody to ask in this run',
     EXPIRED: 'the form asking for {fields} was not answered in time',
@@ -132,6 +149,9 @@ _FIELD_WORDS = {
 }
 
 REFUSAL_CODE = 'person_field_changed'
+# Why a point was raised at a call (from 1.0.269). Closed, and set by the server.
+POINT_VALUE_REQUIRED = 'person_value_required'
+POINT_REQUESTED = 'step_requested'
 _MAX_ENTRIES = 60
 _MAX_VALUES = 100
 _MAX_TEXT = 320
@@ -174,6 +194,17 @@ def field_definitions(function):
 
 def field_definition(function, field):
     return next((item for item in field_definitions(function) if item['field'] == field), None)
+
+
+def point_definition(point):
+    """The definition of one form point: the list above, or what its own function states."""
+    return field_definition(point['function'], point['field']) or {
+        'field': point['field'], 'type': point['type'], 'needed': True, 'title': point['title'],
+    }
+
+
+def item_name(function):
+    return ITEM_NAMES.get(function, 'action')
 
 
 def planner_fields(function):
@@ -273,6 +304,12 @@ def typed_value(definition, value):
         return value.strip() if moment(value) is not None else None
     if kind == FIELD_FLAG:
         return _flag(value)
+    if kind in (FIELD_NUMBER, FIELD_INTEGER):
+        number = isinstance(value, (int, float)) and not isinstance(value, bool)
+        return value if number and (kind == FIELD_NUMBER or value == int(value)) else None
+    if kind == FIELD_LIST:
+        texts = [item.strip() for item in value if isinstance(item, str)] if isinstance(value, list) else []
+        return texts if texts and all(texts) and len(texts) == len(value) else None
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
@@ -583,7 +620,11 @@ def person_field_findings(plan, actions, answers=(), asked=(), words=None):
                     add(problem[0], **where, field=entry['field'], problem=problem[1], **(
                         {'people': _unwritten(entry, words)} if problem[0] == RULE_NOT_WRITTEN else {}
                     ))
-                elif entry['origin'] == ORIGIN_ASK and asked:
+                elif entry['origin'] == ORIGIN_ASK and any(
+                    # A form raised at a call asked for its own fields, not for what a plan states.
+                    not point.get('at_call') or (point['function'], point['field']) == (function, entry['field'])
+                    for point in asked
+                ):
                     add(RULE_ALREADY_ASKED, **where, field=entry['field'], problem='this_turn_already_asked')
     return findings
 
@@ -705,7 +746,7 @@ def states_person_fields(plan):
     return isinstance(plan, dict) and plan.get(PERSON_FIELDS_VERSION_KEY) == PERSON_FIELDS_VERSION
 
 
-def _step_digest(step):
+def step_digest(step):
     """What a step asks and does. A later attempt that runs the same step reuses its answer."""
     return hashlib.sha256(json.dumps(
         [step['step_id'], step.get('arguments'), step.get('person_fields')], sort_keys=True, default=str,
@@ -714,7 +755,7 @@ def _step_digest(step):
 
 def asked_points(step):
     """The fields this step asks the person for, each as one point of the form."""
-    digest = _step_digest(step)
+    digest = step_digest(step)
     return [
         {
             'key': f"{digest}:{entry['function']}:{entry.get('item', 1)}:{entry['field']}",
@@ -762,6 +803,28 @@ _DELIVERY_WORDS = {
 }
 _PEOPLE_HELP = 'One email address on each line.'
 _MISSING_ITEM_FIELD = 'Give every detail of the {item}, or leave all of them empty to continue without it.'
+_FORM_TYPES = {
+    FIELD_MOMENT: {'type': 'string', 'format': 'date-time'}, FIELD_FLAG: {'type': 'boolean'},
+    FIELD_NUMBER: {'type': 'number'}, FIELD_INTEGER: {'type': 'integer'}, FIELD_TEXT: {'type': 'string'},
+}
+
+
+def _point_help(point, definition, time_zone):
+    """What the form says beside one field."""
+    if definition['type'] == FIELD_PEOPLE:
+        if not point.get('choices'):
+            return [_PEOPLE_HELP]
+        named = f' for "{point["named"]}"' if point.get('named') else ''
+        return [f'The directory found these people{named}. Choose who you mean, or enter another email address.']
+    if definition['type'] == FIELD_MOMENT:
+        return [f"Time zone: {time_zone or 'UTC'}."]
+    return [point['description']] if point.get('description') else []
+
+
+def _point_property(point, definition, alone):
+    if definition['type'] in (FIELD_PEOPLE, FIELD_LIST):
+        return {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1 if alone else 0}
+    return {**_FORM_TYPES[definition['type']], **({'enum': list(point['values'])} if point.get('values') else {})}
 
 
 def form_question(points, *, modes, step_titles=None, time_zone=None):
@@ -771,39 +834,44 @@ def form_question(points, *, modes, step_titles=None, time_zone=None):
     one item every field is required. With several, an item whose fields stay empty is not made.
     """
     items = list(dict.fromkeys((point['step_id'], point['function'], point['item']) for point in points))
-    properties, named = {}, []
+    properties, named, choices = {}, [], {}
     for position, point in enumerate(points, 1):
-        definition = field_definition(point['function'], point['field'])
+        definition = point_definition(point)
         title = definition['title']
         if len(items) > 1:
             number = items.index((point['step_id'], point['function'], point['item'])) + 1
-            title = f"{ITEM_NAMES[point['function']].capitalize()} {number}: {title}"
-        help_text = [_PEOPLE_HELP] if definition['type'] == FIELD_PEOPLE else [f"Time zone: {time_zone or 'UTC'}."]
+            title = f"{item_name(point['function']).capitalize()} {number}: {title}"
+        help_text = _point_help(point, definition, time_zone)
         step_title = str((step_titles or {}).get(point['step_id']) or '').strip()
         if step_title:
             help_text.append(f'For the step "{step_title}".')
         name = f'field_{position}'
         properties[name] = {
-            **(
-                {'type': 'array', 'items': {'type': 'string'}, 'minItems': 1 if len(items) == 1 else 0}
-                if definition['type'] == FIELD_PEOPLE else {'type': 'string', 'format': 'date-time'}
-            ),
+            **_point_property(point, definition, len(items) == 1),
             'title': title, 'description': ' '.join(help_text),
         }
+        if point.get('choices'):
+            choices[name] = {'input': 'choices', 'allow_custom': True, 'choices': deepcopy(point['choices'])}
         named.append({**point, 'name': name})
     message = ['These details are needed, and only you can give them.']
     for function in dict.fromkeys(point['function'] for point in points):
         words = _DELIVERY_WORDS.get(modes.get(function))
         if words:
-            message.append(words.format(item=ITEM_NAMES[function]))
-    message.append('You can also continue without them: the content is then in the reply and nothing is sent or created.')
+            message.append(words.format(item=item_name(function)))
+    message.append(
+        'You can also continue without them: the content is then in the reply and nothing is sent or created.'
+        if all(point['function'] in PERSON_FIELDS for point in points)
+        else 'You can also continue without them: what needs them is then not done, and the reply says so.'
+    )
     return {
         'message': ' '.join(message),
         'requested_schema': {
             'type': 'object', 'properties': properties,
             'required': list(properties) if len(items) == 1 else [],
         },
-        'ui_hints': {'order': list(properties), 'pages': [list(properties)]},
+        'ui_hints': {
+            'order': list(properties), 'pages': [list(properties)], **({'fields': choices} if choices else {}),
+        },
     }, named
 
 
@@ -815,7 +883,7 @@ def form_values(points, content):
     """
     values, items = {}, {}
     for point in points:
-        definition = field_definition(point['function'], point['field'])
+        definition = point_definition(point)
         given = (content or {}).get(point['name'])
         item = items.setdefault((point['step_id'], point['function'], point['item']), {})
         if given in (None, '', []):
@@ -823,14 +891,15 @@ def form_values(points, content):
             continue
         value = typed_value(definition, given)
         if value is None:
-            return {}, (
-                'Enter each person as one email address.' if definition['type'] == FIELD_PEOPLE
-                else 'Enter both a date and a time.'
-            )
+            return {}, {
+                FIELD_PEOPLE: 'Enter each person as one email address.',
+                FIELD_MOMENT: 'Enter both a date and a time.', FIELD_INTEGER: 'Enter a whole number.',
+                FIELD_NUMBER: 'Enter a number.',
+            }.get(definition['type'], 'Enter a value.')
         values[point['key']] = item[point['field']] = value
     for (_step_id, function, _item), given in items.items():
         if any(value is None for value in given.values()) and any(value is not None for value in given.values()):
-            return {}, _MISSING_ITEM_FIELD.format(item=ITEM_NAMES[function])
+            return {}, _MISSING_ITEM_FIELD.format(item=item_name(function))
         start, end = moment(given.get('start_datetime')), moment(given.get('end_datetime'))
         if start and end and (start.tzinfo is None) == (end.tzinfo is None) and end <= start:
             return {}, 'The end must be after the start.'
@@ -895,6 +964,10 @@ def left_out_note(plan, execution_steps):
     lines = [
         f'- {text}' for step in (plan or {}).get('steps') or () if step.get('step_id') in ran
         for text in left_out_texts(step, ran[step['step_id']])
+    ] + [
+        # Whom an agent's email went without, which only its step knows (from 1.0.269).
+        f'- {text}' for step in execution_steps or () if isinstance(step, dict)
+        for text in left_out_texts({'person_fields': step.get('person_fields_left_out')})
     ]
     return 'Left out of an email or invite:\n' + '\n'.join(dict.fromkeys(lines)) if lines else ''
 
@@ -903,14 +976,20 @@ def left_out_note(plan, execution_steps):
 # The write gate
 # ----------------------------------------------------------------------------------------------
 
-def field_words(fields):
-    words = [_FIELD_WORDS[field] for field in fields if field in _FIELD_WORDS]
+def field_words(fields, titles=None):
+    titles = titles or {}
+    words = [
+        f'"{titles[field]}"' if field in titles else _FIELD_WORDS[field] for field in fields
+        if field in titles or field in _FIELD_WORDS
+    ]
     return ' and '.join([', '.join(words[:-1]), words[-1]] if len(words) > 1 else words) or 'its details'
 
 
 def not_made_text(entry):
     """One item that was not made and why, in the server's own words."""
-    reason = NOT_MADE_REASONS[entry['reason']].format(fields=field_words(entry['fields']))
+    reason = NOT_MADE_REASONS[entry['reason']].format(fields=field_words(entry['fields'], entry.get('titles')))
+    if entry['function'] not in ITEM_NAMES:
+        return f'One action was not run: {reason}.'
     return f"The {ITEM_NAMES[entry['function']]} was not made: {reason}."
 
 
@@ -936,54 +1015,39 @@ def prepared_content(named_inputs):
     return '\n\n'.join(texts)
 
 
-class PersonFieldGate:
-    """Holds one step's calls to the values its plan stated or the person gave.
+def _person_found(item):
+    """One person of a directory search, from its typed fields, or None without an address."""
+    if not isinstance(item, dict):
+        return None
+    addresses = [item[key].strip().lower() for key in _DIRECTORY_ADDRESS_KEYS if is_address(item.get(key))]
+    if not addresses:
+        return None
+    details = [item.get(key) for key in ('jobTitle', 'department', 'officeLocation')]
+    return {
+        'addresses': list(dict.fromkeys(addresses)), 'name': str(item.get('displayName') or '').strip()[:_MAX_TEXT],
+        'detail': ', '.join(
+            detail.strip() for detail in details if isinstance(detail, str) and detail.strip()
+        )[:_MAX_TEXT],
+    }
 
-    ``items`` is ``[{'function', 'item', 'fields': {field: typed value}, 'found': [{'field',
-    'source', 'value'}], 'reason': code or None, 'missing': [field]}]``. ``check`` runs before a
-    call has any effect. A call that differs is refused and the step's model is told what to use.
+
+def _name_key(name):
+    return ' '.join(str(name or '').split()).casefold()
+
+
+class DirectoryRecord:
+    """What the directory returned to one step, from typed fields only.
+
+    ``lookups`` keeps each search with everyone it found and whether the directory had more, so an
+    address the step's model took from a search that found several people is known as a choice.
     """
 
-    def __init__(self, items, *, named_inputs=None, self_address=None, time_zone=None, zone_name=None, modes=None):
-        self.items = [dict(item, made=False, refused=False) for item in items]
-        self.named_inputs = named_inputs or {}
+    def __init__(self, self_address=None):
         self.self_addresses = set(people(self_address)) if self_address else set()
-        self.time_zone = time_zone
-        # Gives a Microsoft (Windows) zone name's IANA name; supplied by its owner.
-        self.zone_name = zone_name or (lambda name: name)
-        self.modes = modes or {}
-        for item in self.items:
-            unseen = item.get(REVIEWED_ONLY)
-            if unseen and not item['reason'] and self.modes.get(item['function']) != REVIEWED_MODE:
-                # Planned for a card, and the action no longer shows one: nobody would see the address.
-                item.update(reason=NOT_WRITTEN, missing=list(dict.fromkeys(unseen)))
         self.directory = set()
-        self.unstated = {}
+        self.lookups = []
 
-    def fingerprint_value(self):
-        return [{key: item[key] for key in ('function', 'item', 'fields', 'found', 'reason')} for item in self.items]
-
-    def task(self):
-        """What the step's model is told: the values to use, who to look up, what not to make."""
-        told = []
-        for item in self.items:
-            entry = {'function': item['function'], 'item': item['item']}
-            if item['reason']:
-                entry['do_not_make'] = item['reason']
-            else:
-                entry['values'] = {
-                    field: sorted(self.self_addresses) + [person for person in value if person != SELF]
-                    if isinstance(value, list) and SELF in value and self.self_addresses else deepcopy(value)
-                    for field, value in item['fields'].items()
-                }
-                if item['function'] == 'create_calendar_invite' and 'timezone' not in entry['values'] and self.time_zone:
-                    entry['values']['timezone'] = self.time_zone
-                if item['found']:
-                    entry['look_up'] = deepcopy(item['found'])
-            told.append(entry)
-        return {'instructions': GATE_INSTRUCTIONS, 'items': told}
-
-    def observe(self, function, result):
+    def observe(self, function, result, parameters=None):
         """Keep the addresses the directory returned in this step, from their typed fields."""
         if function not in DIRECTORY_FUNCTIONS and function != PROFILE_FUNCTION:
             return
@@ -1005,6 +1069,265 @@ class PersonFieldGate:
                 pending.extend(value for value in item.values() if isinstance(value, (dict, list)))
             elif isinstance(item, list):
                 pending.extend(item)
+        if function == DIRECTORY_SEARCH and isinstance(result, dict) and not result.get('error'):
+            rows = result.get('value') if isinstance(result.get('value'), list) else []
+            self.lookups.append({
+                'query': _name_key((parameters or {}).get('query')), 'complete': not result.get('truncated'),
+                'people': [person for person in map(_person_found, rows[:_MAX_VALUES]) if person],
+            })
+
+    def directory_state(self):
+        return {
+            'directory': sorted(self.directory), 'self': sorted(self.self_addresses), 'lookups': deepcopy(self.lookups),
+        }
+
+    def restore_directory(self, state):
+        self.directory.update(state['directory'])
+        self.self_addresses.update(state['self'])
+        self.lookups = [*deepcopy(state['lookups']), *self.lookups]
+
+    def found_with(self, address):
+        """The searches that returned this address."""
+        return [found for found in self.lookups if any(address in person['addresses'] for person in found['people'])]
+
+    @staticmethod
+    def offered(lookups):
+        """The people these searches found, each once, as the form's choices."""
+        choices = {}
+        for person in (person for found in lookups for person in found['people']):
+            address = person['addresses'][0]
+            choices.setdefault(address, {
+                'value': address, 'label': (f"{person['name']} ({address})" if person['name'] else address)[:200],
+                'description': person['detail'],
+            })
+        return list(choices.values())[:_MAX_PEOPLE_OFFERED]
+
+    @staticmethod
+    def answered_value(point, outcome):
+        """An answer with the people of the call it did not ask about; a closed reason as it is."""
+        if 'value' not in outcome or point['type'] != FIELD_PEOPLE:
+            return outcome
+        return {'value': list(dict.fromkeys([*(point.get('keep') or ()), *outcome['value']]))}
+
+
+def _point(function, definition, item=1, **facts):
+    """One field a call needs from the person, before its step and key are added."""
+    return {
+        'function': function, 'item': item, 'field': definition['field'], 'type': definition['type'],
+        'reason': POINT_VALUE_REQUIRED, **{key: value for key, value in facts.items() if value},
+    }
+
+
+class PersonFieldGate(DirectoryRecord):
+    """Holds one step's calls to the values its plan stated or the person gave.
+
+    ``items`` is ``[{'function', 'item', 'fields': {field: typed value}, 'found': [{'field',
+    'source', 'value'}], 'reason': code or None, 'missing': [field]}]``. ``check`` runs before a
+    call has any effect. A call that differs is refused and the step's model is told what to use.
+
+    ``open_points`` says which fields a call needs that nobody has given yet. What the person then
+    answered, or did not, is kept in ``at_call``, never in ``items``: ``items`` is what the plan
+    stated, and is what the step's saved operations are recorded under.
+    """
+
+    def __init__(self, items, *, named_inputs=None, self_address=None, time_zone=None, zone_name=None, modes=None):
+        super().__init__(self_address)
+        self.items = [dict(item, made=False, refused=False) for item in items]
+        self.named_inputs = named_inputs or {}
+        # An item the plan did not foresee, once its fields were asked for at a call.
+        self.added = []
+        self.at_call = {}
+        self.told_to_search = set()
+        self.time_zone = time_zone
+        # Gives a Microsoft (Windows) zone name's IANA name; supplied by its owner.
+        self.zone_name = zone_name or (lambda name: name)
+        self.modes = modes or {}
+        for item in self.items:
+            unseen = item.get(REVIEWED_ONLY)
+            if unseen and not item['reason'] and self.modes.get(item['function']) != REVIEWED_MODE:
+                # Planned for a card, and the action no longer shows one: nobody would see the address.
+                item.update(reason=NOT_WRITTEN, missing=list(dict.fromkeys(unseen)))
+        self.unstated = {}
+
+    def fingerprint_value(self):
+        return [{key: item[key] for key in ('function', 'item', 'fields', 'found', 'reason')} for item in self.items]
+
+    def _view(self, item):
+        """An item with what the person gave at a call, or the closed reason that nobody did."""
+        given = self.at_call.get((item['function'], item['item']))
+        if not given:
+            return item
+        view = {**item, 'fields': dict(item['fields']), 'missing': list(item['missing'])}
+        view['found'] = [found for found in item['found'] if found['field'] not in given]
+        for field, outcome in given.items():
+            if 'value' in outcome:
+                view['fields'][field] = deepcopy(outcome['value'])
+            else:
+                view['reason'] = outcome['reason']
+                view['missing'].append(field)
+        return view
+
+    def settle_at_call(self, point, outcome):
+        """Keep what one field asked for at a call came to: ``{'value': ...}`` or ``{'reason': ...}``."""
+        function, number = point['function'], point['item']
+        if not any((item['function'], item['item']) == (function, number) for item in [*self.items, *self.added]):
+            self.added.append({
+                'function': function, 'item': number, 'fields': {}, 'found': [], 'reason': None, 'missing': [],
+                'made': False, 'refused': False,
+            })
+        outcome = self.answered_value(point, outcome)
+        self.at_call.setdefault((function, number), {})[point['field']] = outcome
+        return outcome
+
+    def stated_value(self, function, field):
+        """What the plan or the person already gave for a field of this function, or None."""
+        for item in map(self._view, [*self.items, *self.added]):
+            if item['function'] == function and not item['reason'] and item['fields'].get(field) not in (None, '', []):
+                return deepcopy(item['fields'][field])
+        return None
+
+    def requested_points(self, function, fields):
+        """The points of fields the step's model asks for, with who the directory found for them."""
+        items = [item for item in map(self._view, [*self.items, *self.added]) if item['function'] == function]
+        if not items:
+            # One form asks for everything the item needs.
+            return [_point(function, definition) for definition in field_definitions(function) if definition['needed']]
+        item = next((item for item in items if not item['reason']), items[0])
+        points = []
+        for field in fields:
+            names = [
+                name for found in item['found'] if found['field'] == field
+                for name in (found['value'] if isinstance(found.get('value'), list) else [found.get('value')]) if name
+            ]
+            searches = [found for found in self.lookups if found['query'] in {_name_key(name) for name in names}]
+            stated = item['fields'].get(field)
+            points.append(_point(
+                function, field_definition(function, field), item['item'], named=', '.join(names),
+                choices=self.offered(searches), keep=stated if isinstance(stated, list) else None,
+            ))
+        return points
+
+    def open_points(self, function, parameters):
+        """What this call needs that only the person can give: ``(points, names)``.
+
+        ``names`` are the people to search for by their whole stated name first: a search for less
+        than the name, or one the directory cut short, does not show whether one person is meant.
+        Nothing is open where the call only differs from what was stated: ``check`` refuses that.
+        """
+        if function not in PERSON_FIELDS:
+            return [], []
+        items = [item for item in [*self.items, *self.added] if item['function'] == function]
+        if not items:
+            return self.requested_points(function, ()), []
+        first = ([], [])
+        for item in map(self._view, items):
+            if item['reason']:
+                continue
+            wrong = {
+                definition['field'] for definition in field_definitions(function)
+                if not self._field_holds(item, definition, parameters.get(definition['field']))
+            }
+            points, names = self._unresolved(item, parameters)
+            if not points and not names and not wrong:
+                return [], []
+            if (points or names) and not any(first) and wrong <= {found['field'] for found in item['found']}:
+                first = (points, names)
+        return first
+
+    def _unresolved(self, item, parameters):
+        points, names = [], []
+        reviewed = self.modes.get(item['function']) == REVIEWED_MODE
+        for field in dict.fromkeys(found['field'] for found in item['found']):
+            definition = field_definition(item['function'], field)
+            sources = [found for found in item['found'] if found['field'] == field]
+            stated = list(item['fields'].get(field) or []) if definition['type'] == FIELD_PEOPLE else []
+            wanted = [name for found in sources for name in (
+                found['value'] if isinstance(found.get('value'), list) else [found.get('value')]
+            ) if name]
+            facts = {'item': item['item'], 'keep': stated}
+            if definition['type'] != FIELD_PEOPLE or all(found['source'] != SOURCE_DIRECTORY for found in sources):
+                readable = any(
+                    is_address(str(value)) or moment(str(value)) is not None
+                    for found in sources for value in self._source_values(found)
+                )
+                if not readable or not reviewed:
+                    points.append(_point(item['function'], definition, **facts))
+                continue
+            facts['named'] = ', '.join(wanted)
+            called = [
+                person for person in people(parameters.get(field)) if person in self.directory and person not in stated
+            ]
+            if not reviewed:
+                # Nobody sees this item before it goes out, so a person the directory found is asked about.
+                searches = [found for person in called for found in self.found_with(person)]
+                points.append(_point(item['function'], definition, choices=self.offered(searches), **facts))
+                continue
+            if not self.directory:
+                if self.lookups:
+                    points.append(_point(item['function'], definition, **facts))
+                continue
+            unsure = {person: self._others(person, wanted) for person in called}
+            unsure = {person: searches for person, searches in unsure.items() if searches}
+            whole = [name for name in wanted if _name_key(name) not in self.told_to_search and not any(
+                found['complete'] and found['query'] == _name_key(name) for found in self.lookups
+            )] if unsure else []
+            if whole:
+                names.extend(whole)
+            elif unsure:
+                facts['keep'] = [*stated, *(person for person in called if person not in unsure)]
+                points.append(_point(
+                    item['function'], definition,
+                    choices=self.offered([found for searches in unsure.values() for found in searches]), **facts,
+                ))
+        return points, names
+
+    def _others(self, person, wanted):
+        """The searches in which this person was one of several, or may have been; none when only they match."""
+        searches = self.found_with(person)
+        names = {_name_key(name) for name in wanted}
+        if any(
+            found['complete'] and len(found['people']) == 1 and (not names or found['query'] in names)
+            for found in searches
+        ):
+            return []
+        return [found for found in searches if len(found['people']) > 1 or not found['complete']]
+
+    def search_refusal(self, function, names):
+        """The refusal that has the step's model search for a whole name before anybody is asked."""
+        self.told_to_search.update(_name_key(name) for name in names)
+        item = next((item for item in self.items if item['function'] == function and not item['made']), None)
+        if item is not None:
+            # Not made unless the model comes back with the person it then finds.
+            item['refused'] = True
+        return {
+            'error': REFUSAL_CODE, 'error_type': 'invalid_argument', 'operation': function,
+            'reason': 'several_people_may_match', 'look_up': list(names), 'top': _MAX_PEOPLE_OFFERED,
+            'message': (
+                'The search that gave this address found several people, or the directory had more. Call '
+                'search_users with each whole name in look_up and this top, then make this call again. '
+                'Nothing was sent.'
+            ),
+        }
+
+    def task(self):
+        """What the step's model is told: the values to use, who to look up, what not to make."""
+        told = []
+        for item in map(self._view, [*self.items, *self.added]):
+            entry = {'function': item['function'], 'item': item['item']}
+            if item['reason']:
+                entry['do_not_make'] = item['reason']
+            else:
+                entry['values'] = {
+                    field: sorted(self.self_addresses) + [person for person in value if person != SELF]
+                    if isinstance(value, list) and SELF in value and self.self_addresses else deepcopy(value)
+                    for field, value in item['fields'].items()
+                }
+                if item['function'] == 'create_calendar_invite' and 'timezone' not in entry['values'] and self.time_zone:
+                    entry['values']['timezone'] = self.time_zone
+                if item['found']:
+                    entry['look_up'] = deepcopy(item['found'])
+            told.append(entry)
+        return {'instructions': GATE_INSTRUCTIONS, 'items': told}
 
     def _source_values(self, found):
         if found['source'] == SOURCE_DIRECTORY:
@@ -1062,12 +1385,13 @@ class PersonFieldGate:
         """None when the call may be made, else the refusal returned to the step's model."""
         if function not in PERSON_FIELDS:
             return None
-        items = [item for item in self.items if item['function'] == function]
+        items = [item for item in [*self.items, *self.added] if item['function'] == function]
         if not items:
             self.unstated[function] = NOT_STATED
             return self._refusal(function, [], NOT_STATED)
         differing = None
-        for item in items:
+        for base in items:
+            item = self._view(base)
             if item['reason']:
                 continue
             if item['found'] and self.modes.get(function) != REVIEWED_MODE:
@@ -1080,9 +1404,10 @@ class PersonFieldGate:
             if not wrong:
                 return None
             if differing is None or len(wrong) < len(differing[1]):
-                differing = (item, wrong)
+                differing = (base, wrong)
         if differing is None:
-            return self._refusal(function, items[0]['missing'], items[0]['reason'])
+            first = self._view(items[0])
+            return self._refusal(function, first['missing'], first['reason'])
         differing[0]['refused'] = True
         return self._refusal(function, differing[1], None)
 
@@ -1100,18 +1425,19 @@ class PersonFieldGate:
 
     def made(self, function, parameters):
         """Record that the item this call matches was made."""
-        for item in self.items:
+        for base in [*self.items, *self.added]:
+            item = self._view(base)
             if item['function'] == function and not item['reason'] and not item['made'] and all(
                 self._field_holds(item, definition, parameters.get(definition['field']))
                 for definition in field_definitions(function)
             ):
-                item['made'] = True
+                base['made'] = True
                 return
 
     def not_made(self):
         """The items this step did not make because of their person fields, with the closed reason."""
         outcomes = []
-        for item in self.items:
+        for item in map(self._view, [*self.items, *self.added]):
             if item['reason']:
                 outcomes.append({
                     'function': item['function'], 'item': item['item'], 'reason': item['reason'],
@@ -1136,3 +1462,98 @@ class PersonFieldGate:
                 'fields': [item['field'] for item in field_definitions(function) if item['needed']],
             })
         return outcomes
+
+
+class WrittenAddressGate(DirectoryRecord):
+    """Holds what an agent step sends to the addresses the person gave (from 1.0.269).
+
+    An agent's plan step cannot state person fields. Where the agent's action sends without showing
+    a card, an address stands only when it is one the person wrote (``PersonWords``), answered, or
+    their own: the rule a plan's ``request`` addresses meet. A recipient that is not is asked for;
+    an optional person who is not is left off and named in the reply. With a card, nothing is held
+    but a needed field left empty.
+    """
+
+    def __init__(self, read_words, *, self_address=None):
+        super().__init__(self_address)
+        self._read_words, self._words = read_words, None
+        self.answered = {}
+        self.left_out = []
+        self.refused = {}
+
+    def words(self):
+        """The person's words, read once and only when an address has to be compared with them."""
+        if self._words is None:
+            self._words = self._read_words()
+        return self._words
+
+    def _given(self, person):
+        return is_address(person) and (
+            person in self.self_addresses
+            or any(
+                person in people(outcome.get('value')) for (function, field), outcome in self.answered.items()
+                if field_definition(function, field)['type'] == FIELD_PEOPLE
+            )
+            or self.words().give(person)
+        )
+
+    def settle_at_call(self, point, outcome):
+        outcome = self.answered_value(point, outcome)
+        self.answered[(point['function'], point['field'])] = outcome
+        return outcome
+
+    def stated_value(self, function, field):
+        return deepcopy((self.answered.get((function, field)) or {}).get('value'))
+
+    def review(self, function, parameters, mode):
+        """``(points, parameters, left_out)``: what is open, and the call without people nobody gave."""
+        points, kept, left_out = [], dict(parameters), []
+        for definition in field_definitions(function):
+            field, value = definition['field'], parameters.get(definition['field'])
+            if definition['type'] == FIELD_PEOPLE:
+                called = people(value)
+                unwritten = [person for person in called if mode != REVIEWED_MODE and not self._given(person)]
+                written = [person for person in called if person not in unwritten]
+                if definition['needed'] and (unwritten or not called):
+                    searches = [found for person in unwritten for found in self.found_with(person)]
+                    points.append(_point(function, definition, keep=written, choices=self.offered(searches)))
+                elif unwritten:
+                    kept[field] = written or ''
+                    left_out.append({
+                        'function': function, 'field': field, 'item': 1, 'origin': ORIGIN_LEFT_OUT, 'value': unwritten,
+                    })
+            elif definition['needed'] and not str(value or '').strip():
+                points.append(_point(function, definition))
+        return points, kept, left_out
+
+    @staticmethod
+    def _call_key(function, parameters):
+        return function, _name_key(parameters.get('subject'))
+
+    def refuse(self, function, parameters, points):
+        """The refusal of a call whose needed values the person did not give, or gave differently."""
+        fields = [point['field'] for point in points]
+        outcomes = {field: self.answered.get((function, field)) or {} for field in fields}
+        reason = next((outcome['reason'] for outcome in outcomes.values() if 'reason' in outcome), None)
+        values = {field: deepcopy(outcome['value']) for field, outcome in outcomes.items() if 'value' in outcome}
+        # With an answer in hand this is another item, and the step has asked its one form.
+        self.refused[self._call_key(function, parameters)] = {
+            'function': function, 'reason': reason or LIMIT_REACHED, 'fields': fields,
+        }
+        return {
+            'error': REFUSAL_CODE, 'error_type': 'invalid_argument', 'operation': function, 'fields': fields,
+            'message': (
+                f'This {ITEM_NAMES[function]} is not to be made in this step. Nothing was sent.' if reason else
+                'The user gave the values in person_values for these fields. Make this call only with them, '
+                'or leave it out. Nothing was sent.'
+            ),
+            **({'reason': reason} if reason else {'person_values': values}),
+        }
+
+    def made(self, function, parameters, left_out=()):
+        """Record that a call was made, and whom it went without."""
+        self.refused.pop(self._call_key(function, parameters), None)
+        self.left_out.extend(entry for entry in deepcopy(list(left_out)) if entry not in self.left_out)
+
+    def not_made(self):
+        return [{**entry, 'item': number} for number, entry in enumerate(self.refused.values(), 1)]

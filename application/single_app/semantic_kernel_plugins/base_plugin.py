@@ -17,6 +17,22 @@ class BasePlugin(ABC):
         """
         return function_name in self.READ_ONLY_FUNCTIONS
 
+    def call_parameters(self, function_name: str, arguments: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+        """The parameters one call takes, as the action's stored definition states them (from 1.0.269).
+
+        ``{name: {"required": bool, "schema": JSON schema}}``, for a function that the kernel shows as
+        taking any arguments. None when the definition does not say: nothing is then claimed required.
+        """
+        return None
+
+    def missing_parameters(self, function_name: str, arguments: Optional[Dict[str, Any]] = None) -> List[str]:
+        """The required parameters this call does not give, by the names the definition uses."""
+        given = {name for name, value in (arguments or {}).items() if value is not None}
+        return [
+            name for name, parameter in (self.call_parameters(function_name, arguments) or {}).items()
+            if parameter["required"] and name not in given
+        ]
+
     @property
     @abstractmethod
     def metadata(self) -> Dict[str, Any]:

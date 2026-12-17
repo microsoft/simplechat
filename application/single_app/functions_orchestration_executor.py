@@ -990,6 +990,9 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # The emails and invites this step did not make, by closed reason (from 1.0.268). The reply
         # states each. Server-only: public_step_record does not name it.
         record['person_fields_not_made'] = deepcopy(result['person_fields_not_made'])
+    if result.get('person_fields_left_out'):
+        # Whom an agent's email or invite went without (from 1.0.269). Server-only, as above.
+        record['person_fields_left_out'] = deepcopy(result['person_fields_left_out'])
     if result.get('model_binding'):
         record['model_binding'] = deepcopy(result['model_binding'])
     if result.get('task_completeness'):

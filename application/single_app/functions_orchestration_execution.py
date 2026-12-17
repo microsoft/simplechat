@@ -133,6 +133,7 @@ from functions_orchestration_context import (
     resolve_agent_catalog,
     resolve_conversation_source_messages,
     resolve_elicitation_references,
+    typed_by_person,
     validate_clarification_answers,
     validate_conversation_snapshot,
 )
@@ -171,7 +172,7 @@ from functions_orchestration_approval import approval_run_id
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_planning import settle_planning_attempt
 from functions_orchestration_field_requests import (
-    FieldRequests, close_run_forms, scheduler_not_before, session_needed_after_forms,
+    FieldRequests, close_run_forms, run_person_words, scheduler_not_before, session_needed_after_forms,
 )
 from functions_orchestration_person_fields import left_out_note, not_made_note, states_person_fields
 from functions_orchestration_turn_ledger import COMPLETED_RESULTS_LISTED, ledger_scope, open_turn_ledger
@@ -1946,6 +1947,30 @@ class HarnessExecution:
             conversation_id=self.record["conversation_id"], run_id=self.record["id"], can_ask=can_ask,
             drafts=self._step_drafts, bridge=getattr(principal, "bridge", None),
         )
+        self.context.person_words = lambda: run_person_words(self.lease.read(), self._typed_messages)
+
+    def _typed_messages(self, message_ids):
+        """The text of these earlier messages that the person typed, as this run's history holds it.
+
+        The history was read and checked when the run began. Nothing is taken from a message whose
+        author cannot be read now (from 1.0.269).
+        """
+        shown = {
+            message.get("id"): message.get("content")
+            for message in (self.context.conversation_context or {}).get("messages") or ()
+        }
+        typed = []
+        for message_id in message_ids:
+            try:
+                message = self.lease.message_container.read_item(
+                    item=message_id, partition_key=self.record["conversation_id"],
+                )
+            except AzureError as exc:
+                _log_failure("An earlier message could not be read.", self.record, exc, stage="person_messages")
+                continue
+            if typed_by_person(message, self.record["user_id"]) and isinstance(shown.get(message_id), str):
+                typed.append(shown[message_id])
+        return typed
 
     def _step_drafts(self, step_ids):
         """The finished results a form concerns, as a reply with no answer would list them."""

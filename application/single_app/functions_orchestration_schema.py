@@ -210,7 +210,8 @@ ELICITATION_ACTIONS = (
 ELICITATION_PRIMITIVE_TYPES = ('string', 'number', 'integer', 'boolean')
 ELICITATION_MAX_PROPERTIES = 12
 ELICITATION_MAX_ENUM_VALUES = 40
-# String formats a question field may declare (from 1.0.179): a time of day as HH:MM.
+# String formats a question field may declare: a time of day as HH:MM (from 1.0.179), and a date
+# with its time of day as YYYY-MM-DDTHH:MM, in the turn's time zone (from 1.0.268).
 ELICITATION_STRING_FORMATS = ('time', 'date-time')
 ELICITATION_TIME_PATTERN = re.compile(r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
 ELICITATION_DATE_TIME_PATTERN = re.compile(r'^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$')

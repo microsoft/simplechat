@@ -67,6 +67,7 @@ from functions_orchestration_model_capture import azure_chat_construction_metada
 from functions_orchestration_operations import (
     INTEGRATION_INPUT_POLICY, current_operation_journal, named_arguments, require_integration_model_budget,
 )
+from functions_operation_journal_context import current_step_calls
 from functions_orchestration_person_fields import REFUSAL_CODE as PERSON_FIELD_CHANGED
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE,
@@ -917,7 +918,6 @@ async def invoke_action(
     retain format-compatible native access; task wording never changes admission.
     """
     # Keep the planner/registry importable without SK and the Azure application bootstrap.
-    from semantic_kernel import Kernel
     from semantic_kernel.connectors.ai.function_choice_behavior import FunctionChoiceBehavior
     from semantic_kernel.contents import ChatHistory
     from semantic_kernel.filters import FilterTypes
@@ -927,9 +927,12 @@ async def invoke_action(
     from agent_delegation_runtime import await_agent_operation
     from functions_settings import get_settings
     from action_credential_contracts import find_credential_stop
-    from functions_action_credential_continuation import CredentialJournal
+    from agent_interaction_contracts import find_agent_interaction
+    from functions_action_credential_continuation import CredentialJournal, install_credential_filters, returned_values
     from functions_action_credentials import _continuation
     from functions_action_credential_state import key_for
+    from functions_orchestration_call_requests import PERSON_REQUEST_PLUGIN_NAME
+    from functions_orchestration_step_kernel import StepKernel
 
     invocation_capture = require_invocation_capture(invocation_capture)
     visual_request = visual_request if isinstance(visual_request, dict) else {}
@@ -1054,7 +1057,7 @@ async def invoke_action(
         if bound_ids:
             # SK rejects excluded tool names before its invocation filters and asks the
             # model to try again. A bound reader refusal must instead stop this action.
-            class DocumentActionKernel(Kernel):
+            class DocumentActionKernel(StepKernel):
                 async def invoke_function_call(self, function_call, chat_history, **kwargs):
                     nonlocal failure
                     if function_call.name not in admitted_function_names:
@@ -1071,13 +1074,15 @@ async def invoke_action(
 
             kernel = DocumentActionKernel()
         else:
-            kernel = Kernel()
+            kernel = StepKernel()
         loader = create_logged_plugin_loader(kernel)
         history = ChatHistory()
         replies = []
         outputs = []
         retrieved = []
-        call_records = []
+        # What the step may ask its person at a call, with its call records where it can (1.0.269).
+        step_calls = current_step_calls()
+        call_records = step_calls.call_records if step_calls is not None else []
         chart_messages = []
         execution_settings = None
         model_configuration = None
@@ -1170,6 +1175,7 @@ async def invoke_action(
                 call_index = calls + server_reads + 1
                 if bound_ids:
                     trace_document_read(invocation, 'started', call_index)
+                asks_person = invocation.function.plugin_name == PERSON_REQUEST_PLUGIN_NAME
                 try:
                     current = get_settings()
                     _check_access(current, catalog, action_ref)
@@ -1293,6 +1299,15 @@ async def invoke_action(
                     for reader in getattr(context, 'integration_input_readers', {}).values():
                         reader.recheck()
                     journal = current_operation_journal()
+                    if asks_person:
+                        # A question, not a call of the action: nothing to journal or to report.
+                        await next(invocation)
+                        return
+                    if step_calls is not None:
+                        step_calls.note_call(not _call_only_reads(
+                            {}, getattr(invocation.function, 'name', None), manifest,
+                            getattr(loader, 'plugin_instances', ()), _call_arguments(invocation),
+                        ))
                     if journal is not None and not m365_step:
                         journal.can_write = lambda function, arguments: not _call_only_reads(
                             {}, getattr(function, 'name', None), manifest,
@@ -1319,6 +1334,11 @@ async def invoke_action(
                     if credential_stop is not None:
                         failure = credential_stop
                         raise credential_stop from None
+                    interaction = find_agent_interaction(exc)
+                    if interaction is not None:
+                        # The step waits for its person here (from 1.0.269). Nothing failed.
+                        failure = interaction
+                        raise interaction from None
                     # Contain arbitrary plugin exceptions before SK puts them in model context.
                     log_event(
                         '[ORCHESTRATION_ADAPTERS] Action function failed.',
@@ -1392,9 +1412,16 @@ async def invoke_action(
                     invocation, _note_function_result(context, invocation, call_index, manifest, plugins),
                     manifest, plugins,
                 ))
+                if step_calls is not None:
+                    step_calls.note_result(
+                        invocation.function.plugin_name, invocation.function.name,
+                        call_records[-1]['outcome'] == CALL_RETURNED,
+                    )
                 if bound_ids and invocation.result is not None:
                     _track_native_inventory_page(native_chains, invocation)
                 if invocation.result is not None:
+                    if step_calls is not None:
+                        step_calls.keep_returned()
                     outputs.append(invocation.result.value)
                     retrieved.append({
                         'function': getattr(invocation.function, 'name', '') or '',
@@ -1459,6 +1486,16 @@ async def invoke_action(
             )
             if cancel_requested():
                 raise AgentExecutionCancelled('Action execution was cancelled.')
+            if (
+                step_calls is not None and step_calls.can_ask and not bound_ids and invocation_capture is None
+            ):
+                from semantic_kernel_plugins.person_request_plugin import PersonRequestPlugin
+
+                kernel.add_plugin(PersonRequestPlugin(kernel), plugin_name=PERSON_REQUEST_PLUGIN_NAME)
+            if _continuation.get():
+                # The thread's filters come first, so a wait is recorded with its call before the
+                # step's own filter ends the batch, and no later call of it reaches that filter.
+                install_credential_filters(kernel)
             kernel.add_filter(FilterTypes.FUNCTION_INVOCATION, guard_function)
             kernel.add_filter(FilterTypes.AUTO_FUNCTION_INVOCATION, stop_after_failure)
             if invocation_capture is None:
@@ -1689,6 +1726,12 @@ async def invoke_action(
                     saved_history = credential_journal.load()
                     if saved_history is not None:
                         history = saved_history
+                        if step_calls is not None:
+                            # What the step had done before it waited is part of its result.
+                            calls = len(call_records)
+                            for name, value in returned_values(history, step_calls.returned):
+                                outputs.append(value)
+                                retrieved.append({'function': name, 'value': value})
                         await credential_journal.resume_calls(history, function_behavior=function_choice)
                     replies = await model_reply()
                     if credential_journal.pending or credential_journal.loaded:
@@ -1707,7 +1750,9 @@ async def invoke_action(
                 journal.require_valid()
             if invocation_capture is not None:
                 invocation_capture.require_valid(captured=True)
-            if not calls or not outputs:
+            # A value the person was asked for and did not give: the step says what it did not do.
+            not_given = step_calls is not None and bool(step_calls.not_made())
+            if (not calls or not outputs) and not not_given:
                 raise ActionExecutionError(
                     'The action did not return any function results.',
                     failure_code='action_results_missing',
@@ -1739,7 +1784,10 @@ async def invoke_action(
                     },
                     observation=observation, action_calls=_action_call_counts(call_records, not_done),
                 )
-            if not m365_step and CALL_RETURNED not in outcomes and CALL_NOT_FOUND not in outcomes:
+            if (
+                not m365_step and CALL_RETURNED not in outcomes and CALL_NOT_FOUND not in outcomes
+                and (outcomes or not not_given)
+            ):
                 # Every call returned an error, so the step gathered nothing (from 0.261.553).
                 # It used to complete, and the answer was written from the errors: one reply
                 # said a deck could not be prepared beside a deck built from a blocked lookup.
