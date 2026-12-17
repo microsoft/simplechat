@@ -639,6 +639,12 @@ function Builder({
         window.addEventListener('keydown', capture, true);
         return () => window.removeEventListener('keydown', capture, true);
     }, []);
+    /** Close a step's settings, and carry on from its box. */
+    const closeSettings = () => {
+        const id = selected;
+        onSelect(null);
+        if (id) requestAnimationFrame(() => canvasRef.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.focus());
+    };
     const escape = () => {
         if (heldEscape.current) {
             heldEscape.current = false;
@@ -646,7 +652,7 @@ function Builder({
         }
         if (adding) setAdding(null);
         else if (askAi?.open) askAi.onClose();
-        else if (selected) onSelect(null);
+        else if (selected) closeSettings();
         else onClose();
     };
 
@@ -731,7 +737,7 @@ function Builder({
                 <div className="flex shrink-0 items-center gap-1">
                     {/* A task's own fields offer Ask AI for that task. */}
                     {step && step.node.kind !== 'task' && askAbout ? <GlassButton type="button" size="sm" variant="subtle" className="!text-accent" onClick={() => askAbout(selected)}><Sparkles size={14} aria-hidden="true" /> Ask AI</GlassButton> : null}
-                    <GlassButton type="button" size="icon" aria-label="Close settings" title="Close settings" onClick={() => onSelect(null)}><X size={16} /></GlassButton>
+                    <GlassButton type="button" size="icon" aria-label="Close settings" title="Close settings" onClick={closeSettings}><X size={16} /></GlassButton>
                 </div>
             </header>
             <div className="@container min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
