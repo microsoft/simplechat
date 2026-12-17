@@ -569,7 +569,8 @@ def test_only_a_further_call_for_an_item_that_was_made_reads_as_a_further_one(fu
     for reason in fields.NOT_MADE_REASONS:
         entry = {"function": function, "item": 0, "reason": reason, "fields": [], "label": "Update"}
         starts[reason] = fields.not_made_text(entry).partition(' "Update" was not made: ')[0]
-    assert starts.pop(fields.VALUES_NOT_USED) == f"A further {name}"
+    further = starts.pop(fields.VALUES_NOT_USED)
+    assert further == f"A further {name}"
     assert set(starts.values()) == {f"The {name}"}
 
 

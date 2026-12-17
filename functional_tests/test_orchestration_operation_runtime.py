@@ -584,9 +584,11 @@ def test_a_card_made_before_a_wait_or_by_an_earlier_attempt_keeps_its_item(env, 
     assert again['operation_receipts'] == result['operation_receipts'] and len(world.graph_calls) == 1
     # Reading writes nothing, so a step that made no call leaves no record a later attempt is held to.
     world.journal_store.items.clear()
-    assert promised_journal(world).step_receipts() == [] and not world.journal_store.items
+    nothing_made = promised_journal(world).step_receipts()
+    assert nothing_made == [] and not world.journal_store.items
     # A step that promised nothing for approval reads nothing more.
-    assert promised_journal(world, promised=False).step_receipts() == []
+    nothing_promised = promised_journal(world, promised=False).step_receipts()
+    assert nothing_promised == []
 
 
 def test_an_email_whose_recipient_was_not_given_cannot_be_made(env, world, operations):
