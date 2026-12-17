@@ -33,7 +33,7 @@ import {
     type BuilderBox, type BuilderBoxText, type BuilderDirection, type BuilderLine, type BuilderPoint, type BuilderProblem,
     type BuilderStepKind,
 } from '../../lib/workflowBuilder';
-import type { WorkflowAuthoringFocus } from './WorkflowFlowAuthoring';
+import type { WorkflowAuthoringFocus } from './useWorkflowAuthoring';
 import './WorkflowTaskBuilder.css';
 
 const PALETTE_MIME = 'application/x-simplechat-workflow-step';
@@ -825,6 +825,80 @@ function Builder({
             </CanvasContext.Provider>
         </Modal>
     );
+}
+
+/* ---------- the same drawing, on the workflow page ---------- */
+
+const still = () => undefined;
+
+function Drawing({ workflow, triggerLabel, onOpen }: { workflow: WorkflowDefinition; triggerLabel: string; onOpen: () => void }) {
+    const flow = useReactFlow<BuilderNode, BuilderEdge>();
+    const ref = useRef<HTMLDivElement>(null);
+    const direction: BuilderDirection = 'lr';
+    const { layout, nodes, edges } = useMemo(() => {
+        const region = builderRegion(workflow);
+        if (!region) return { layout: null, nodes: [], edges: [] };
+        const steps = builderSteps(region);
+        const drawn = layoutWorkflowBuilder(region, direction);
+        return {
+            layout: drawn,
+            nodes: drawn.boxes.map((box): BuilderNode => {
+                const step = steps.get(box.id);
+                return {
+                    id: box.id, type: box.kind, position: { x: box.x, y: box.y }, width: box.width, height: box.height,
+                    measured: { width: box.width, height: box.height }, ...(box.parentId ? { parentId: box.parentId } : {}),
+                    data: { box, problems: 0, text: step ? builderBoxText(workflow, step.node, steps) : undefined },
+                };
+            }),
+            edges: drawn.lines.map((line): BuilderEdge => ({
+                id: line.id, type: 'line', source: line.source, target: line.target, sourceHandle: line.sourceHandle,
+                targetHandle: line.targetHandle, data: { line, after: '' }, markerEnd: marker(line), zIndex: line.frameId ? 1 : 0,
+            })),
+        };
+    }, [workflow]);
+    useEffect(() => {
+        const element = ref.current;
+        if (!element || !layout) return undefined;
+        const fit = () => {
+            const zoom = Math.max(MIN_ZOOM, Math.min(0.9, (element.clientWidth - 40) / layout.width, (element.clientHeight - 40) / layout.height));
+            void flow.setViewport({
+                x: Math.max(20, (element.clientWidth - layout.width * zoom) / 2), y: (element.clientHeight - layout.height * zoom) / 2, zoom,
+            });
+        };
+        const observer = new ResizeObserver(fit);
+        observer.observe(element);
+        const timer = window.setTimeout(fit, 40);
+        return () => {
+            observer.disconnect();
+            window.clearTimeout(timer);
+        };
+    }, [flow, layout]);
+    const context = useMemo<CanvasValue>(() => ({
+        direction, disabled: true, hotId: null, triggerLabel, canRemove: () => false, canShift: () => false,
+        onShift: still, onRemove: still, onAddAt: still,
+    }), [triggerLabel]);
+    if (!layout) return null;
+    return (
+        <CanvasContext.Provider value={context}>
+            <div ref={ref} className="wf-builder-flow relative h-64 overflow-hidden rounded-2xl border border-edge">
+                {/* A picture of the steps: they are named in the builder, which the button over it opens. */}
+                <div aria-hidden="true" ref={(element) => element?.setAttribute('inert', '')} className="h-full w-full">
+                    <ReactFlow<BuilderNode, BuilderEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+                        nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false}
+                        panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} preventScrolling={false} minZoom={MIN_ZOOM} maxZoom={1}>
+                        <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color="var(--edge-strong)" />
+                    </ReactFlow>
+                </div>
+                <button type="button" tabIndex={-1} aria-hidden="true" onClick={onOpen} title="Open task builder"
+                    className="absolute inset-0 cursor-pointer" />
+            </div>
+        </CanvasContext.Provider>
+    );
+}
+
+/** A workflow's steps as the task builder draws them, to look at. Clicking it opens the builder. */
+export function WorkflowTaskDrawing(props: { workflow: WorkflowDefinition; triggerLabel: string; onOpen: () => void }) {
+    return <ReactFlowProvider><Drawing {...props} /></ReactFlowProvider>;
 }
 
 export function WorkflowTaskBuilder(props: WorkflowTaskBuilderProps) {
