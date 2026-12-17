@@ -22,6 +22,7 @@ from functions_m365_operations import (
     orchestration_m365_capabilities,
     orchestration_m365_manifest,
 )
+from functions_orchestration_approval_items import ITEM_OF_FUNCTION
 from functions_orchestration_person_fields import planner_fields
 
 
@@ -409,6 +410,9 @@ def build_action_planner_projection(actions):
                     # The fields only a person gives, from their definition (from 1.0.268). Not part
                     # of the saved catalog, whose digest a run that waits across an upgrade is held to.
                     **({"person_fields": person_fields} if person_fields else {}),
+                    # What it makes that a person can be asked to approve (from 1.0.270).
+                    **({"item": ITEM_OF_FUNCTION[capability["function_name"]]}
+                       if capability.get("function_name") in ITEM_OF_FUNCTION else {}),
                 }
                 for capability in action["operation_capabilities"]
                 if isinstance(capability, dict)

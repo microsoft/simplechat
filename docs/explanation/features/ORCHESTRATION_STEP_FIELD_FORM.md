@@ -21,6 +21,7 @@ Dependencies: V2 chat, orchestration with the dependency executor, and a Microso
 calendar action that can send mail or create invites.
 
 Related:
+[Items for approval](ORCHESTRATION_DELIVERABLES.md#items-for-approval),
 [Guided user input](GUIDED_USER_INPUT.md),
 [Actions in plans](CHAT_ORCHESTRATION_ACTIONS.md),
 [The wait on a person](../fixes/WAITING_ON_PERSON_STATE_FIX.md).
@@ -176,7 +177,8 @@ not carried over this way: it still stands only for its own item.
 
 **A changed delivery setting.** An address that was accepted only because a card would show it is
 marked. If the action no longer shows a card when the plan runs, the item is not made, and the reply
-says why.
+says why. From **1.0.270** the same holds for every email and invite the plan promised for approval,
+whoever gave the address: the user asked to see it first.
 
 ## A form at a call
 

@@ -1072,12 +1072,15 @@ otherwise.
 Deliverables. List "deliverables" before the steps: everything the user asked to receive
 (requested "explicit") and anything you add yourself (requested "suggested"). Every object
 requires id, kind, requested, description, and status. kind is answer, file, image, chart,
-or diagram. Other fields depend on that kind; do not fill every possible field:
+diagram, or approval_item. Other fields depend on that kind; do not fill every possible field:
 - answer, chart, and diagram: omit BOTH format and quantity, even for one Markdown answer.
 - file: format is required and must be a file format id from
   capability_availability.deliverables (csv, xlsx, docx, pdf, pptx, json, md, ...).
   quantity is optional and counts files, not records, rows, pages, or answers.
 - image: quantity is optional and counts images; omit format.
+- approval_item: an email or a meeting invite the user asked to have prepared for their approval,
+  held on a card until they approve it. item is required: "email" or "meeting". requested is
+  explicit. Omit format and quantity; declare one for each email and each invite.
 Only status "unavailable" includes unavailable_reason, using the server's exact reason.
 A valid answer declaration is {"id":"answer","kind":"answer","requested":"explicit",
 "description":"The requested answer","status":"planned"}.
@@ -1092,7 +1095,14 @@ lists its id in "delivers": render_file delivers a file and its output_format mu
 deliverable's format; generate_image delivers an explicit image, one step per image; compose
 delivers the answer (the step final_response selects), charts, diagrams, and suggested images;
 action_invoke delivers a chart of the rows it retrieves only when its output is bound to the
-compose step final_response selects, which places that chart.
+compose step final_response selects, which places that chart; action_invoke also delivers an
+approval_item, with execution_intent "operate" and an action_ref that
+capability_availability.deliverables.approval_item lists for that item. Write its content with a
+compose step first, bind that to the action step and to the answer, and bind the action step's
+output to the answer. Missing recipients or times are not a reason to leave it out or mark it
+unavailable: state them in person_fields. An agent step never delivers an approval_item. When the
+item is unavailable, plan no step that sends or creates it, and write its full draft in the answer.
+A request to send something now is an operation as before and declares no approval_item.
 Plan from capability_availability.deliverables, the server's truth about what can be produced.
 When something the user asked for is unavailable there, keep it as a deliverable with status
 "unavailable" and the exact unavailable_reason given, then deliver the rest of the request.
@@ -2423,6 +2433,7 @@ def plan_request(
     # What this caller's plan can deliver, from the same resolution the planner is shown.
     deliverable_truth = build_deliverable_availability(
         settings, capabilities=capabilities, unavailable=unavailable, export_catalog=export_catalog,
+        actions=context.get('actions') or [],
     )
     context['capability_availability'] = {
         'available': available_ids,

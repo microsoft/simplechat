@@ -1876,7 +1876,7 @@ async def invoke_action(
                 'root_id': budget.root_id,
                 'calls': calls,
                 'charts': len(chart_titles),
-                'operation_receipts': deepcopy(journal.receipts) if journal is not None else [],
+                'operation_receipts': journal.step_receipts() if journal is not None else [],
                 # Every read that failed or found nothing beside the data, for the answer (from
                 # 1.0.259; before, a failed read was stated only beside one that found nothing).
                 'observation': observation if any(

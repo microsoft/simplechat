@@ -58,6 +58,11 @@ and automatic delivery submits it through the existing authorized path. Plan app
 does not turn manual delivery into automatic sending. A draft or schedule is not reported
 as sent, and Graph acceptance does not prove recipient delivery.
 
+From **1.0.270**, an email or invite the user asks to have prepared for approval is a deliverable of
+the plan. Only an action step with manual delivery can produce it, and it reads as prepared only when
+the step's own call made the card. See
+[items for approval](ORCHESTRATION_DELIVERABLES.md#items-for-approval).
+
 From **1.0.268**, a step that sends mail or creates an invite also states where each recipient,
 attendee and time comes from (`person_fields`). What nobody gave is asked for in one form before the
 step runs, and the write is held to the stated values. See

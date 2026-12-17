@@ -6,6 +6,7 @@
 **Requested visual styles and reference images for planned images added in version: 0.261.192**
 **Gathered results and charts must reach the user, with chart delivery checks, added in version: 0.261.293**
 **A hand-off may deliver the files its blueprint outputs name, added in version: 1.0.210**
+**An email or a meeting invite prepared for approval is a deliverable, added in version: 1.0.270**
 
 Deliverables shipped in the React V2 branch as 0.261.138. The V2 shared workspaces branch had already assigned 0.261.138 to its native group agents, so there deliverables arrive with the React V2 base merge in version **0.261.181**.
 
@@ -54,8 +55,9 @@ approves one at a time.
 | Field | Meaning |
 | --- | --- |
 | `id` | A name of letters, digits, `_` or `-`, starting with a letter. Unique in the plan. |
-| `kind` | `answer`, `file`, `image`, `chart`, or `diagram`. |
+| `kind` | `answer`, `file`, `image`, `chart`, `diagram`, or from 1.0.270 `approval_item`. `workflow` only where workflow proposals are on. |
 | `format` | For a file only: a format id from the export catalog (`csv`, `xlsx`, `docx`, `pdf`, `pptx`, `json`, `md`, ...). Catalog aliases such as `yml` are normalized. |
+| `item` | For an `approval_item` only: `email` or `meeting`. Required there (from 1.0.270). |
 | `requested` | `explicit` when the user asked for it, including through the Image control; `suggested` when the planner added it. |
 | `quantity` | Optional count of files or images, such as 3 for "an image of each of the first three presidents". |
 | `description` | A short description, shown to the user. |
@@ -80,6 +82,8 @@ is shown, so the two cannot disagree:
 - `image.explicit`: whether `generate_image` is available, its per-plan budget, and the
   sizes, qualities, and backgrounds the configured model accepts.
 - `image.suggested`: whether proposal cards are available.
+- `approval_item.email` and `approval_item.meeting` (from 1.0.270): whether one of the actions
+  the planner is shown holds that item for approval, and which (`action_refs`).
 - `unavailable_reasons`: the closed reason codes and their messages.
 - `facts`: that only `render_file` creates a file, that web search, URL reading, and deep
   research return text and links only and cannot retrieve images, that generated images
@@ -99,6 +103,7 @@ is shown, so the two cannot disagree:
 | `image_generation_disabled` | `enable_image_generation` is off. |
 | `image_generation_unavailable` | Image generation is on, but the configured image model cannot generate images. |
 | `image_budget_exceeded` | The plan already generates the maximum number of images. |
+| `approval_hold_not_configured` | No action available to this user holds the email or invite on a card until it is approved. |
 
 ### Validation
 
@@ -118,6 +123,8 @@ is shown, so the two cannot disagree:
   - a chart from a compose step with Markdown output or from `action_invoke`, which charts
     the rows it retrieves;
   - a diagram from a compose step with Markdown output;
+  - an approval item only from an `action_invoke` step with `execution_intent: operate` whose
+    action holds that item (see [Items for approval](#items-for-approval));
   - the answer from the step that `final_response` selects.
 - Every planned deliverable needs a producing step, and a `quantity` of files or explicit
   images needs that many producing steps.
@@ -256,6 +263,67 @@ everything you asked to receive."
   missed. An answer step is not listed there from 1.0.189 (see above). Running an action or agent step again repeats its calls, so such a retry asks
   for confirmation first, as a retry of a step with uncertain external effects does.
 
+### Items for approval
+
+From **1.0.270**, "prepare the summary email for my approval" is a deliverable of the kind
+`approval_item`, with `item` `email` or `meeting`. Only a request for one makes it: a suggested
+approval item is refused, and each email and each invite is declared on its own.
+
+```mermaid
+flowchart TD
+    A[The user asks for an email or a meeting for approval] --> B{Does an action hold that item on a card?}
+    B -- "No: every action sends at once or after a delay" --> U[Unavailable. The full draft is in the answer, with the reason]
+    B -- "Yes, draft_manual" --> C[A compose step writes it, an action step prepares it]
+    C --> D{Is a recipient or a time missing?}
+    D -- Yes --> E[One form asks for it]
+    E -- Continue without --> N[No card. The draft is in the answer, with the reason]
+    E -- Answered --> F
+    D -- No --> F[The action is called]
+    F --> G{Did the step make a card for every item of this kind?}
+    G -- Yes --> H[Prepared for approval. Nothing is sent until the user approves the card]
+    G -- No --> M[Not delivered, with which item has no card and why]
+```
+
+- **Which action can promise one.** The action catalog gives each function's delivery mode. Only
+  `draft_manual` holds an item. An action that sends at once or after a delay cannot produce one, and
+  neither can an agent step: what an agent's own actions do is not known before it runs, and the
+  calls of an agent hosted elsewhere are never seen here. A plan that says otherwise goes back to
+  the planner (`approval_item_producer_mismatch`).
+- **What counts as made.** The server reads the receipts of the step's own calls. An item counts when
+  its own function (`send_mail` or `create_calendar_invite`) returned a card that waits for the user.
+  Nothing a model wrote is read. A step that was to make a meeting and made an email made no meeting.
+  The receipts are kept with the step's result, so a step an earlier attempt finished counts too.
+  A card made before the step waited, or by an earlier attempt of it, counts too: it is read from the
+  step's saved operations.
+- **Several items.** Each item the step's `person_fields` state needs a card of its own. The call that
+  makes a card is tied to its item before it is made, and the item's number is saved with the call.
+  Two cards for one item are one item. Where the step states none, or delivers more than it states,
+  the others are counted. If one is missing, none of that kind reads as delivered, and the note names
+  it by its subject.
+- **A missing item does not fail the turn.** The answer is delivered with the draft. When the reply
+  already says why that very item was not made, the delivery note does not repeat it. A reason given
+  for a further call, or for another item, does not count.
+- **An action that changed after planning.** If it no longer holds the item when the step runs, the
+  call is refused and nothing is sent. The reply says so.
+- **The answer's check** is told of each card the answer step reads, as an email or invite this run
+  put on a card and did not send. Whether the user has approved it since is not stated, because an
+  answer can be written again later.
+- **A request to send something now** declares no approval item and works as before.
+
+| Delivery note | Meaning |
+| --- | --- |
+| No approval card was made for it. | The step finished and its calls made no card of that kind |
+| Only 1 of the 2 planned emails are on approval cards. No card was made for "For Carol". | An item has no card of its own. Items that share a subject are counted under it |
+| The step that prepares it did not finish. A card it already made is still yours to approve or cancel. | The step failed or was stopped |
+
+In the V2 interface the rows read **Email for approval** and **Meeting for approval**, and a made one
+reads **Prepared for approval**. A step that finished is not enough: until the server has read the
+receipts the row stays **In progress**. The receipts are also read when the run is stopped or ends with
+an error. Where they could not be, the row of a run that ended reads **Run ended**, and says that a
+card it already made is still the user's to approve or cancel. A page loaded before the upgrade leaves the row out and shows
+the rest of the plan. A saved plan with approval items cannot be frozen into a repeated workflow run,
+where nobody could approve them.
+
 ### The `generate_image` capability
 
 - Reason role, prepared content, cost class high, at most `MAX_GENERATED_IMAGES_PER_PLAN`
@@ -309,6 +377,7 @@ everything you asked to receive."
 | --- | --- |
 | `functions_orchestration_deliverables.py` | Server truth, validation, answer guidance, image placement, the chat projection, and delivery notes |
 | `functions_orchestration_images.py` | Image readiness and the `generate_image` adapter |
+| `functions_orchestration_approval_items.py` | The two approval items, which actions hold them, and what a step's receipts say was made (1.0.270) |
 | `functions_orchestration_registry.py` | The `generate_image` descriptor, budget, and readiness gate |
 | `functions_orchestration_result_contracts.py`, `functions_orchestration_results.py`, `functions_orchestration_result_runtime.py` | The `image-asset-v1` result kind |
 | `functions_orchestration_schema.py` | `delivers`, optional image inputs, and deliverable compilation |

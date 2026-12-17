@@ -51,6 +51,7 @@ from functions_assist_references import sanitize_reference_label
 from functions_message_block_revisions import resolve_block_sources_in_content
 from functions_message_deletion import is_soft_deleted_message
 from functions_message_masking import remove_masked_content
+from functions_orchestration_approval_items import KIND_APPROVAL_ITEM
 from functions_orchestration_attempts import (
     is_superseded_orchestration_attempt, superseded_orchestration_run_ids,
 )
@@ -2200,7 +2201,9 @@ def _outcome_deliverables(run):
             })
     for state in run.get('deliverable_states') or ():
         if isinstance(state, dict):
-            deliverables.append({'kind': 'visual', 'state': _code(state.get('state'))})
+            # A chart or diagram, or an email or invite prepared for approval (from 1.0.270).
+            kind = KIND_APPROVAL_ITEM if state.get('kind') == KIND_APPROVAL_ITEM else 'visual'
+            deliverables.append({'kind': kind, 'state': _code(state.get('state'))})
     return deliverables[:_OUTCOME_MAX_DELIVERABLES]
 
 

@@ -1,11 +1,12 @@
 # test_orchestration_operation_runtime.py
 """Policy-governed M365 effects and claimed recovery through the real action runner.
 
-Version: 1.0.269
+Version: 1.0.270
 Implemented in: 0.261.321
 Actual draft send and historical preparation wording added in: 0.261.325
 Calls held to the recipients a plan stated or the person gave added in: 1.0.268
 An email sent before a sign-in stop is not sent again on a confirmed retry, added in: 1.0.269
+What each delivery mode leaves on an approval card, and the plan's item each call was, added in: 1.0.270
 Storage, Graph, tokens and the model are doubled; external network access is blocked.
 """
 
@@ -23,6 +24,10 @@ from test_orchestration_m365_actions import (
     env, mail_agent, module, run_step, tool_call, world,
 )
 from test_support.m365 import CosmosContainer
+
+
+def held_items(receipts):
+    return importlib.import_module('functions_orchestration_approval_items').held_items(receipts)
 
 
 @pytest.fixture
@@ -100,6 +105,11 @@ def test_email_delivery_modes_and_retry_keep_one_effect(env, world, operations, 
     recovered, _ = run_step(env, world, execution_intent='operate', journal=world.journal())
     assert len(world.graph_calls) == 1
     assert recovered['operation_receipts'] == first['operation_receipts']
+    # What the plugin itself returned is on a card only where the person decides (from 1.0.270).
+    held = held_items([*first['operation_receipts'], *recovered['operation_receipts']])
+    assert [(item['item'], item['subject']) for item in held] == (
+        [('email', 'Verified event details')] if mode == 'draft_manual' else []
+    )
     assert len(scheduled) == (1 if mode == 'draft_delayed' else 0)
 
 
@@ -266,6 +276,9 @@ def test_calendar_modes_keep_configured_behavior(env, world, operations, monkeyp
         'Microsoft 365 created the calendar event.' if mode == 'auto_send'
         else 'Delivery was scheduled; the outgoing-action card shows the current delivery status.' if mode == 'draft_delayed'
         else 'Prepared for review; the outgoing-action card shows the current delivery status.'
+    )
+    assert [(item['item'], item['subject']) for item in held_items(result['operation_receipts'])] == (
+        [('meeting', 'Requested event')] if mode == 'draft_manual' else []
     )
 
 
@@ -539,6 +552,43 @@ def test_a_step_that_only_met_the_gate_finishes_and_says_what_was_not_made(env, 
     assert journal.person_gate.not_made() == [{
         'function': 'send_mail', 'item': 1, 'reason': 'stated_values_not_used', 'fields': ['to_recipients'],
     }]
+
+
+def promised_journal(world, promised=True):
+    """The journal of a step that was to prepare two emails for approval."""
+    person_fields = importlib.import_module('functions_orchestration_person_fields')
+    journal = world.journal()
+    journal.person_gate = person_fields.PersonFieldGate([{
+        'function': 'send_mail', 'item': number, 'subject': subject, 'found': [], 'reason': None, 'missing': [],
+        'fields': {'to_recipients': ['recipient@example.test']},
+    } for number, subject in ((1, 'Other'), (2, 'Update'))], modes={'send_mail': 'draft_manual'},
+        for_approval={'send_mail'} if promised else ())
+    return journal
+
+
+def test_a_card_made_before_a_wait_or_by_an_earlier_attempt_keeps_its_item(env, world, operations):
+    """The continued step does not make the call again, so only the saved record has it."""
+    world.graph_response = (200, {'id': 'draft-1', 'changeKey': 'draft-v1'})
+    world.replies = [mail_to('recipient@example.test')]
+    result, _ran = run_step(env, world, execution_intent='operate', journal=promised_journal(world))
+    assert [receipt['item'] for receipt in result['operation_receipts']] == [2]
+    continued = promised_journal(world)
+    refused = continued.person_gate.check('send_mail', {'to_recipients': 'invented@example.test', 'subject': 'Update'})
+    receipts = continued.step_receipts()
+    assert refused['error'] == 'person_field_changed' and receipts == result['operation_receipts']
+    # The card exists, so the refused call after it does not say that its email was not made.
+    assert continued.person_gate.not_made() == []
+    # The same call again is answered from the record: one card, with the same item, counted once.
+    world.replies = [mail_to('recipient@example.test')]
+    again, _context = run_step(env, world, execution_intent='operate', journal=promised_journal(world))
+    assert again['operation_receipts'] == result['operation_receipts'] and len(world.graph_calls) == 1
+    # Reading writes nothing, so a step that made no call leaves no record a later attempt is held to.
+    world.journal_store.items.clear()
+    nothing_made = promised_journal(world).step_receipts()
+    assert nothing_made == [] and not world.journal_store.items
+    # A step that promised nothing for approval reads nothing more.
+    nothing_promised = promised_journal(world, promised=False).step_receipts()
+    assert nothing_promised == []
 
 
 def test_an_email_whose_recipient_was_not_given_cannot_be_made(env, world, operations):
