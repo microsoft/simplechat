@@ -139,8 +139,7 @@ class PlanReplayRefused(WorkflowInputError):
 
     def __init__(self, code, message=None, *, step_id=None, refusals=None):
         text = message or REFUSAL_MESSAGES.get(code) or REFUSAL_MESSAGES['replay_execution_failed']
-        super().__init__(text)
-        self.code = code
+        super().__init__(text, code=code)
         self.step_id = step_id
         self.refusals = list(refusals or [])
 

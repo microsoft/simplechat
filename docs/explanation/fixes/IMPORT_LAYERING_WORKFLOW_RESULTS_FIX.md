@@ -40,7 +40,9 @@ piece down.
 | `functions_workflow_collection_contract` | the check of a collection against its declared contract | base |
 
 `WorkflowInputError` moved from `functions_workflow_bindings` to the existing
-`functions_workflow_definition_contract`, beside the error it derives from.
+`functions_workflow_definition_contract`, beside the error it derives from. It also gained a `code` argument. `WorkflowActionChoiceError` and
+`PlanReplayRefused` pass their code through it instead of assigning `code` after the superclass did,
+which clears two CodeQL notes. The errors carry the same values, and `failure_code` stays empty on both.
 
 ### Behaviour
 
@@ -61,6 +63,8 @@ module does not import the module its code came from, and that the six readers h
   `functions_workflow_collect.py`, `functions_workflow_bindings.py`: the definitions are replaced by
   imports of those still used there.
 - `functions_workflow_definition_contract.py`: gains `WorkflowInputError`.
+- `functions_workflow_action_choice.py`, `functions_workflow_plan_replay.py`: pass their error code to
+  the superclass.
 - The modules that use a moved definition import it from its new place.
 - `functional_tests/import_layers.json`: eight new modules, fourteen links removed.
 - Existing tests that load or patch the moved definitions use their new place. Assertions about
@@ -71,4 +75,5 @@ module does not import the module its code came from, and that the six readers h
 - `test_import_layering.py`: 76 allow-listed links, none added.
 - `test_workflow_result_layering.py` passes.
 - `scripts/check_cosmos_response_boundaries.py`: 0 review gaps.
-- Every moved definition was compared with the previous version by syntax tree and is the same.
+- Every moved definition was compared with the previous version by syntax tree and is the same,
+  except `WorkflowInputError`, which gained the `code` argument.

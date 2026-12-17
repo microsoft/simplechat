@@ -27339,7 +27339,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5e2aa1162681395c04dd36e8b05c53c1cb907d2ebc5069133249b2738e2735e6"
+        "module_sha256": "027f6fafacedebacc3fc527b0300a9acefff6faa32dd7a700263066046a6fac1"
       },
       "classification": "sdk-compatible",
       "contract": "_read_conversation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
@@ -27361,7 +27361,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5e2aa1162681395c04dd36e8b05c53c1cb907d2ebc5069133249b2738e2735e6"
+        "module_sha256": "027f6fafacedebacc3fc527b0300a9acefff6faa32dd7a700263066046a6fac1"
       },
       "classification": "sdk-compatible",
       "contract": "_read_message: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary.",
