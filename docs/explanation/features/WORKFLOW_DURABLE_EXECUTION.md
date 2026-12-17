@@ -264,7 +264,7 @@ editing types.
 `functions_workflow_runtime_store.py` owns the Cosmos journal and renewable
 lease. `functions_workflow_execution.py` provides operation-boundary checkpoints
 around the existing dispatcher. `functions_workflow_runtime.py` handles
-submission, runtime controls, and progress projections. From 1.0.278, the scheduler's
+submission, runtime controls, and progress projections. From 1.0.279, the scheduler's
 continuation of a run is in `functions_workflow_runtime_worker.py`, and the access
 check both repeat is in `functions_workflow_execution_access.py`.
 

@@ -45,7 +45,7 @@ Recursive workflow-control capabilities are not exposed by this integration.
 builds the existing composer seeds from saved source, agent and model choices.
 Current workflow, group and source access still apply. Existing server-authored
 owner-bound URL/deep-research grants provide only those optional roles; arbitrary
-stored roles are not restored. From 1.0.278, `functions_workflow_chat_cancellation.py`
+stored roles are not restored. From 1.0.279, `functions_workflow_chat_cancellation.py`
 cancels the chat runs a cancelled workflow run started.
 
 Each workflow run/task or structured task execution has a deterministic child

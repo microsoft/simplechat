@@ -26788,7 +26788,7 @@
         "module_sha256": "0e7e8b930e0c36b493d1854a9aba1d808b3202e7038bde739e46d2e13f586d53"
       },
       "classification": "sdk-compatible",
-      "contract": "Plain query selectors are restricted by audit partition, user and workflow/run binding, then re-read through the normalized orchestration-run owner before cancellation/fencing. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.91: the module change adds web_search_request, the task's own instructions, to the turn context a workflow task plans with; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Moved unchanged from functions_workflow_chat_execution.py at 1.0.278.",
+      "contract": "Plain query selectors are restricted by audit partition, user and workflow/run binding, then re-read through the normalized orchestration-run owner before cancellation/fencing. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.91: the module change adds web_search_request, the task's own instructions, to the turn context a workflow task plans with; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Moved unchanged from functions_workflow_chat_execution.py at 1.0.279.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_execution.py"
@@ -28549,7 +28549,7 @@
         "module_sha256": "17f335cd01fd7b98d10dc82e176728d4e58f7b3bf889264354108144577c1dc1"
       },
       "classification": "sdk-compatible",
-      "contract": "check_durable_workflows_once: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Moved unchanged from functions_workflow_runtime.py at 1.0.278.",
+      "contract": "check_durable_workflows_once: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Moved unchanged from functions_workflow_runtime.py at 1.0.279.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_execution.py::test_runtime_queue_projection_and_status_use_sdk_default_documents"
@@ -28570,7 +28570,7 @@
         "module_sha256": "17f335cd01fd7b98d10dc82e176728d4e58f7b3bf889264354108144577c1dc1"
       },
       "classification": "sdk-compatible",
-      "contract": "continue_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Moved from functions_workflow_runtime.py at 1.0.278; the first control read is no longer assigned, because the next call replaces it. Its reads are the same.",
+      "contract": "continue_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Moved from functions_workflow_runtime.py at 1.0.279; the first control read is no longer assigned, because the next call replaces it. Its reads are the same.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_execution.py::test_runtime_queue_projection_and_status_use_sdk_default_documents"
@@ -28591,7 +28591,7 @@
         "module_sha256": "17f335cd01fd7b98d10dc82e176728d4e58f7b3bf889264354108144577c1dc1"
       },
       "classification": "sdk-compatible",
-      "contract": "resume_m365_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Moved unchanged from functions_workflow_runtime.py at 1.0.278.",
+      "contract": "resume_m365_durable_workflow_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. SDK-default queue/projection/status execution provides representative real-owner runtime evidence; continuation selectors remain field projections, not strict outer-document validation. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Moved unchanged from functions_workflow_runtime.py at 1.0.279.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_chat_execution.py::test_runtime_queue_projection_and_status_use_sdk_default_documents"
